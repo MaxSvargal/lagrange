@@ -8,10 +8,10 @@ parked at its finish gate for no fault of its diff. The gate exited 75, class
 gatehouse.worktree.warm SLOT --from SIBLING" per dependency. The runner
 recorded `finish_gate passed:false failing:[] findings:[]` and
 `finish_parked` "the finish gate failed: ; log: ...", an item no person can
-act on. Earlier, task 7.4's coder could run no mix command: `File.CopyError`
+act on (`packages/lagrange_loop/lib/lagrange/loop/runner.ex`, `finish_red`). Earlier, task 7.4's coder could run no mix command: `File.CopyError`
 on `deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex`,
 permission denied, because the shared deps and builds were written 0644 by
-one loop account and runs use others. Owner, 2026-12-18: checks must never
+one loop account and runs use others. See design.md, Evidence. Owner, 2026-12-18: checks must never
 slow us down.
 
 ## What Changes
