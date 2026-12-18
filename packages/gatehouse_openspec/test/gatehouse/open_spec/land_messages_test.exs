@@ -14,6 +14,7 @@ defmodule Gatehouse.OpenSpec.LandMessagesTest do
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "repo")
     put(main, "README.md", "fixture\n")
+    put(main, ".gatehouse.exs", inspect(text: [cyrillic: :forbid]))
     git_init(main)
     commit(main, "Old " <> @russian)
 

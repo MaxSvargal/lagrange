@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.Refusals do
   change tree at the commit it reads differs. From the second identical
   refusal one inbox item tells the orchestrator. A refused loop with no
   `refused_start` event is not keyed and holds its change only while the
-  watch reads the commit it started from (`coding-loop/FR-015`).
+  watch reads the commit it started from (`coding-loop/FR-015`). A change
+  gone from both the refused commit and the commit the watch reads is held
+  with no retry until it is back (`coding-loop/FR-10176`).
   """
   @moduledoc tier: :internal
 
@@ -93,6 +95,14 @@ defmodule Lagrange.Loop.Refusals do
         "the commit the watch reads; it starts again once the base moves"
 
     Map.merge(h, %{until: nil, held: h.loop.commit == commit, reason: reason})
+  end
+
+  defp entry(root, change, commit, _now, %{key: {_, kind, nil, _}} = h) do
+    reason =
+      "its #{kind} start #{String.slice(h.loop.id, 0, 8)} was refused: its change no longer " <>
+        "exists; the watch does not start it again"
+
+    Map.merge(h, %{until: nil, held: Git.tree(root, commit, change) == nil, reason: reason})
   end
 
   defp entry(root, change, commit, now, h) do
