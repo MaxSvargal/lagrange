@@ -48,12 +48,12 @@ defmodule Gatehouse.HotfixLandTest do
     @tag scenario: "landing/FR-008/S2"
     test "a landing that runs tests runs every step in order, the tree check before the push" do
       assert HotfixLand.plan(%{@defaults | skip_tests: false}) ==
-               ~w(clean fetch merge compile static tests rehearse refetch tree_check push)a
+               ~w(clean fetch merge compile ash_sections static tests rehearse refetch tree_check push)a
     end
 
     test "skipped tests drop the tests step and --dry-run the push" do
       assert HotfixLand.plan(%{@defaults | dry_run: true}) ==
-               ~w(clean fetch merge compile static rehearse refetch tree_check)a
+               ~w(clean fetch merge compile ash_sections static rehearse refetch tree_check)a
     end
   end
 

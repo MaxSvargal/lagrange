@@ -6,11 +6,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshSync do
   `contract.md` (`verification/FR-074`, `verification/FR-1069`); see
   `Gatehouse.OpenSpec.AshSync`. `--check` writes nothing and fails on a
   stale file, or on an undescribed-action count over the `ash_sync:
-  [ceiling:]` file.
+  [ceiling:]` file; on a checkout that is not the base it regenerates the
+  sections first (`gates/FR-2000`).
 
       mix gatehouse.openspec.ash_sync [--check] [--capability NAME]
   """
   use Mix.Task
+
+  alias Gatehouse.OpenSpec.AshSync
 
   @requirements ["app.config"]
 
@@ -18,12 +21,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshSync do
   def run(argv) do
     {opts, _, _} = OptionParser.parse(argv, strict: [check: :boolean, capability: :string])
     check? = Keyword.get(opts, :check, false)
+    root = Gatehouse.Config.root()
+    domains = AshSync.project_domains()
 
-    Gatehouse.Config.root()
-    |> Gatehouse.OpenSpec.AshSync.run(Gatehouse.OpenSpec.AshSync.project_domains(),
-      check: check?,
-      capability: opts[:capability]
-    )
-    |> Gatehouse.OpenSpec.AshSync.report(check?)
+    if check? and Gatehouse.Base.skip(root, Gatehouse.Base.ref(root)) == nil,
+      do: AshSync.run(root, domains, capability: opts[:capability])
+
+    root
+    |> AshSync.run(domains, check: check?, capability: opts[:capability])
+    |> AshSync.report(check?)
   end
 end
