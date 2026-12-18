@@ -36,3 +36,51 @@ One row per refusing check. Class: block (refuses), autofix (a tool fixes it, th
 ## Risks
 
 - A warn-class finding no longer stops a lane; the digest and the friction report are where it is seen.
+
+## Forward review
+
+### Related changes
+
+- `keep-repository-text-in-english` (`verification/FR-1040`, `FR-1041`): its `:forbid` and `:allow` keep their meaning; the scoped form is added beside them.
+- `refuse-cyrillic-in-commit-messages-on-every-landing-path` and `let-a-mirror-follow-the-products-cyrillic-choice` (`verification/FR-1424`, `FR-1426`, `deployment/FR-604`): messages are now judged only under `:forbid`.
+- `end-every-gate-warning` (`verification/FR-1176`): warn-class steps take its `:report` form.
+
+### Options
+
+Two-way door: setting `text: [cyrillic: :forbid]` and restoring the dates in `@warns` brings every refusal back.
+
+### Load and time budget
+
+The text step reads only the code paths under `[code: :warn]`. The friction report runs one `git diff --name-only` per refusal of the last 14 days, on demand only.
+
+### Complexity
+
+One clause in `Gatehouse.Text`, one setting read in `Gatehouse.MessageCheck`, one table in `Gatehouse.Friction`, one clause in `Lagrange.Loop.Refusals` and one function in the runner.
+
+### Resource bounds
+
+The friction table reads the catch ledger's rows of 14 days; the runner's withdrawal reads the gone changes' waiting runs and open items by a filtered query.
+
+### Recursion and re-entry
+
+None. A second refused start of a gone change finds nothing open and withdraws nothing.
+
+### Failure and degraded mode
+
+A git diff that fails counts the refusal as no real catch. A base the runner cannot read counts the change as gone only when its tree is absent.
+
+### Security and tenancy
+
+n/a: no tenant data, credential or permission is read or written; security and tenant checks stay in the block class.
+
+### Public interface
+
+`Gatehouse.MessageCheck.text/2` takes the checkout; `text/1` keeps working on the current directory.
+
+### Observability
+
+Warnings print in the gate run and are `warned` rows of the catch ledger; the friction report lists them per check.
+
+### Second and third step
+
+Give `citations`, `forward review` and `metric line` advisory findings (606 of 1275 failed rows in the last 7 days); merge `tasks.md` conflicts at landing; retire steps with no real catch after 14 days of the report.

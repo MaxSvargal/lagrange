@@ -26,6 +26,8 @@ The owner on 2026-12-18 asked to stop refusing work over Cyrillic in specs and d
 - RESHER keeps `text: [cyrillic: :allow]`, which already refuses nothing; it may switch to `[code: :warn]` to see warnings in code.
 - A product with `:forbid` keeps every refusal it had.
 
+Cost: warnings in code paths no longer stop a lane; a product that wants refusals keeps `:forbid`.
+
 Escape hatch: set `text: [cyrillic: :forbid]` again.
 
 ## Metric

@@ -228,6 +228,7 @@ fun Gatehouse.MergeDrivers.tasks/4
 fun Gatehouse.MessageCheck.format/1
 fun Gatehouse.MessageCheck.range/2
 fun Gatehouse.MessageCheck.text/1
+fun Gatehouse.MessageCheck.text/2
 fun Gatehouse.Planner.Diff.plan/3
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
