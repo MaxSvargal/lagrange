@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-18 at about 12:10Z the RESHER loop on 178 ran 7 of 40 loops, held 28 and left about 45 runs `waiting` until the orchestrator moved them by hand. Each hand step was a class of fault the loop should handle itself (owner 2026-12-18: fix problems systematically, automate, let the loops finish every tail):
+See design.md, `## Evidence`. On 2026-12-18 at about 12:10Z the RESHER loop on 178 ran 7 of 40 loops, held 28 and left about 45 runs `waiting` until the orchestrator moved them by hand. Each hand step was a class of fault the loop should handle itself (owner 2026-12-18: fix problems systematically, automate, let the loops finish every tail):
 
 1. Decided, never delivered: runs 36609362, 88eea045, a6454b6d, d9e1ad0d, 385ad671, 7886dd04, 3adae86d and 8df0ca99 held an answer recorded hours earlier, their last event `delivery_started` or `delivery_failed` ("ran past the wall bound of 180 minutes", "did not begin its turn within 15 minutes", OOM). A hand `mix lagrange.loop deliver RUN` moved them.
 2. 19 orphaned runs whose last event was `slot_returned` waited with nothing to answer; `rule:orphaned` stops after 3 process ends, also when the host ended the process.
