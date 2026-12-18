@@ -129,6 +129,31 @@ defmodule Gatehouse.MergeDrivers do
     end
   end
 
+  @ash_marker "<!-- ash-derived:start"
+  @ash_subject "specs: regenerate Ash sections"
+
+  @doc """
+  Runs `mix gatehouse.openspec.ash_sync` in `dir` when a tracked Markdown
+  file holds a generated Ash region, and commits the Markdown it rewrote as
+  one derived commit, `#{@ash_subject}` (`gates/FR-2000`). `:ok`, or the
+  writer's or the commit's failure.
+  """
+  @spec ash_sections(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
+  def ash_sections(dir, env \\ []) do
+    with {_, 0} <- git(dir, ["grep", "-q", "-F", @ash_marker, "--", "*.md"], env),
+         {:cont, :ok} <- mix_writer(dir, ["gatehouse.openspec.ash_sync"], env),
+         {_, 0} <- git(dir, ["add", "-u", "--", "*.md"], env),
+         {_, 1} <- git(dir, ["diff", "--cached", "--quiet"], env) do
+      case git(dir, ["commit", "-q", "-m", @ash_subject], env ++ [{"GATEHOUSE_ACTOR", "runner"}]) do
+        {_, 0} -> :ok
+        {out, _} -> {:error, "committing the regenerated Ash sections failed in #{dir}:\n" <> out}
+      end
+    else
+      {:halt, error} -> error
+      _no_region_or_nothing_rewritten -> :ok
+    end
+  end
+
   defp run_writers(_dir, [], _env), do: :ok
 
   defp run_writers(dir, paths, env) do
@@ -156,7 +181,11 @@ defmodule Gatehouse.MergeDrivers do
   defp mix_writer(dir, args, env) do
     env = Enum.map(@unset, &{&1, nil}) ++ env
 
-    case System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true) do
+    case System.cmd(Gatehouse.Config.override(:mix) || "mix", args,
+           cd: dir,
+           env: env,
+           stderr_to_stdout: true
+         ) do
       {_, 0} ->
         {:cont, :ok}
 

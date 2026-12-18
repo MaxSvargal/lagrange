@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-1999/S1
+    test: packages/gatehouse/test/gatehouse/package_surface/stray_git_test.exs
+    app: gatehouse
+  - id: gates/FR-1999/S2
+    test: packages/gatehouse/test/gatehouse/package_surface/stray_git_test.exs
+    app: gatehouse

@@ -483,10 +483,11 @@ lagrange_health_disk_floor: 20
 # (`coding-loop/FR-2242`).
 lagrange_health_seat_max_gb: 20
 lagrange_health_seat_garbage_mb: 1024
-# On, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img, for a host
-# whose root filesystem clones without reflink (ext4); its size in G, empty for 60% of the free space at creation,
-# at most 500. Each directory of _loop and of _loop/slots moves in on its own while no process uses it.
-lagrange_loop_volume: false
+# true, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img; auto, only
+# where a `cp --reflink=always` probe at the loop root fails (ext4, deployment/FR-9354); false, never. Its size in G,
+# empty for 60% of the free space at creation, at most 500. Each directory of _loop and of _loop/slots moves in on
+# its own while no process uses it.
+lagrange_loop_volume: auto
 lagrange_loop_volume_gb: ""
 # The hourly disk keeper (deployment/FR-1682): as root, the apt cache, the container build caches and dangling
 # images of every engine, core dumps older than the core days and *.log files older than the log days in these dirs.

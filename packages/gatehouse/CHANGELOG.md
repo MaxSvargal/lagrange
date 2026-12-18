@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Gatehouse.Clone.copy/3` is the one tree copy (`coding-loop/FR-10237`): a clone first (`--reflink=auto` on Linux, `-c` on macOS), else a plain `cp -p -R` after removing a partial target. The lane.new, hand-back, commit-gate, repeat and task-gate copies use it; on Linux they no longer try GNU `cp -c` (a SELinux context, not a clone) first. `Gatehouse.Clone.full_copy/2` probes a root once per process; `mix lagrange.loop doctor` prints `copies: warning: copies are full copies on FSTYPE (ROOT)` from it (`coding-loop/FR-10238`).
 - `mix gatehouse.hotfix.land` runs in the `test` environment unless `MIX_ENV` names another, runs no test unless `--run-tests` or `--tests` asks, and runs `mix gatehouse.openspec.tree_check HEAD` before its fast-forward push (exit 15; `landing/FR-008`, change `land-fixes-in-minutes`). A product whose gate code names a test-only module now lands from a shell with no `MIX_ENV`.
 - `mix gatehouse.passed precommit` never asks for a whole precommit (`testing/FR-9182`): with no pass on the pushed tree, the pass of the newest passed ancestor (of the last 50) stands when only `openspec/`, `docs/` or `*.md` paths changed since it, else a checkout clean at the commit runs `mix gatehouse.run precommit --since ANCESTOR`, which now scopes `precommit` by the paths changed since the ref.
 - Opt into `:credo` with `Gatehouse.Planner.Diff` to lint changed Elixir files with `--strict` after compile. Changes to .credo.exs, .credo-baseline or mix.lock trigger the full check. Both presets remain unchanged (testing/FR-1539).
