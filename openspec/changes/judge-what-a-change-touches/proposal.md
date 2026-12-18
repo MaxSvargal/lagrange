@@ -5,7 +5,8 @@ with 2424 findings of `mix gatehouse.openspec.check`, none from new work: 669
 proposed contract, 608 unlinked, 577 scr status (mostly archived SCRs without
 `## Decision`), 219 archived scenarios, 143 unbacked dependency, 139 person
 files and 64 change metadata. Every one was in history or in debt the pin
-raise did not write. A new rule must never make a consumer's `main` red in one
+raise did not write (see design.md, Evidence, and
+`packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.check.ex`). A new rule must never make a consumer's `main` red in one
 pin step, and nobody should rewrite history to please a linter. The owner's
 best practice (2026-12-18): clean as you code, a baseline with a ratchet, and
 immutable history.
