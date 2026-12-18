@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.RoomHostTest do
   @moduletag :tmp_dir
 
   @quiet %{cpu_some: 2.0, io_full: 0.5, idle: 0.6, avail_mb: 40_000, swap_mb: 100}
-  @calm_swap [load_reader: fn -> %{swapped: 0} end]
+  defp calm_swap, do: [load_reader: fn -> %{swapped: 0} end]
 
   setup %{tmp_dir: dir} do
     Gatehouse.Config.put_scoped(:room, dir)
@@ -22,16 +22,16 @@ defmodule Lagrange.Loop.RoomHostTest do
       reading = %{@quiet | cpu_some: 32.45}
 
       assert {:wait, "waiting: cpu pressure 32.45 at or over 20.0 (some avg60)"} =
-               Room.check(@calm_swap ++ [reading: reading])
+               Room.check(calm_swap() ++ [reading: reading])
 
-      assert :ok = Room.check(@calm_swap ++ [reading: @quiet])
+      assert :ok = Room.check(calm_swap() ++ [reading: @quiet])
     end
 
     test "a turn waits behind a better-ranked lane", %{tmp_dir: dir} do
       File.write!(Path.join(dir, "1-000000-1-#{System.pid()}"), "lane")
 
       assert {:wait, "waiting: behind 1-000000-" <> _} =
-               Room.check(@calm_swap ++ [reading: @quiet])
+               Room.check(calm_swap() ++ [reading: @quiet])
     end
   end
 end
