@@ -2,7 +2,7 @@
 
 The owner, 2026-12-18: «Мы можем запустить больше продуктовых задач?» (asked three times), «нет лимитов на линии». `mix lagrange.loop status` on 178 for RESHER: "Seat server-ajhrku: target 40 loops, running 3, ask 11, gate_wait 3, hold 23", 2.5 task commits/h, while approved changes hold hundreds of open tasks (19: 113, 20: 104, 23: 102, 18: 93).
 
-What holds the places (code on base 23c361ba3ae, status of 2026-12-18 19:30Z):
+What holds the places (code on base 23c361ba3ae, `/home/gate/manual/rs-status.txt` of 2026-12-18 19:30Z, `packages/lagrange_loop/lib/lagrange/loop/store/loop_move.ex:283`):
 
 - A parked loop (outcome `waiting`) is no live loop and holds no seat place or turn (`Loop` read `:live`, `holding/1`). It does keep its change's key for ever (`LoopMove.moved/3`, `expires_at: nil`), and `Watch.leased/1` and `ended_with_open_tasks/4` make the whole change wait on it. 19 loops were parked, on changes 18, 20, 34, 74, 81, 92, 155 and others.
 - Most of those runs wait on no person: the runner's settle turned their asks into holds that lift by themselves (`waits_on_task`, `waits_on_change`, `coding-loop/FR-779`, `FR-1931`). Change 74 has 30 of 34 tasks open and 7 runs held on earlier tasks that nothing starts, since the change waits on its parked loop.
