@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-18
+status: draft
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: hosts
+metric: product_turns_started_per_hour_on_the_loop_host higher

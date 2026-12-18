@@ -11,7 +11,9 @@ defmodule LagrangeHost.Fleet do
   its products, named in `check_hosts` with the fleet key (`deployment/FR-1676`); a row of both
   roles routes to its own seats first and admits its own key (`deployment/FR-2201`); a row's
   `checks` keeps its routes to those check hosts alone, and a row of any role with `checks` is a
-  client of each (`deployment/FR-2307`); it needs a `fleet_key` and names check hosts only.
+  client of each (`deployment/FR-2307`); it needs a `fleet_key` and names check hosts only. A check
+  row with `fallback: true` comes last among a host's seats, marked so the route takes it only when
+  no other seat has room (testing/FR-9184).
   `workstations`, each a `name` and a public `key`, are authorized on every check host
   (`deployment/FR-484`).
   """
@@ -339,6 +341,8 @@ defmodule LagrangeHost.Fleet do
               (is_nil(names) or &1.name in names))
         )
 
+      checks = Enum.sort_by(checks, &fallback?/1)
+
       if role?(me, :check) and (is_nil(names) or me.name in names) and shared(me, me) != [],
         do: [me | checks],
         else: checks
@@ -381,7 +385,11 @@ defmodule LagrangeHost.Fleet do
     do:
       for(
         c <- seats_of(fleet, me),
-        do: %{"host" => c.ssh, "repos" => shared(c, me), "key" => @key}
+        do:
+          Map.merge(
+            %{"host" => c.ssh, "repos" => shared(c, me), "key" => @key},
+            Map.new(flag(c, "fallback"))
+          )
       )
 
   defp seats(fleet, me) do
@@ -393,6 +401,11 @@ defmodule LagrangeHost.Fleet do
         seats_text(checks, me.products)
     end
   end
+
+  # testing/FR-9184: a check row with `fallback: true` is asked last, only when no other seat has room.
+  defp fallback?(row), do: Map.get(row, :fallback) == true
+
+  defp flag(row, key), do: if(fallback?(row), do: [{key, true}], else: [])
 
   @doc "A workstation's seats file: every check host of `fleet` for each product it holds (`deployment/FR-484`)."
   @spec workstation_seats(t()) :: String.t()
@@ -406,7 +419,12 @@ defmodule LagrangeHost.Fleet do
       for product <- products,
           holders = Enum.filter(checks, &(product in &1.products)),
           holders != [],
-          do: {product, for(c <- holders, do: {c.name, [host: c.ssh, remote: url(c, product)]})}
+          do:
+            {product,
+             for(
+               c <- holders,
+               do: {c.name, [host: c.ssh, remote: url(c, product)] ++ flag(c, :fallback)}
+             )}
 
     inspect(rows, pretty: true, limit: :infinity) <> "\n"
   end

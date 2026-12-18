@@ -31,6 +31,13 @@ defmodule Lagrange.Loop.Gate.Route do
     end
   end
 
+  @doc "The fallback seat for `dir` other than `seat`, nil for none or when `seat` is one."
+  @spec fallback(Path.t(), Remote.seat()) :: Remote.seat() | nil
+  def fallback(dir, seat) do
+    if not Gatehouse.HeavyRun.Route.fallback?(seat),
+      do: Enum.find(Remote.seats(dir), &(Gatehouse.HeavyRun.Route.fallback?(&1) and &1 != seat))
+  end
+
   @doc """
   The five-minute load per core here and on `seat`, `{here, there}`, when
   this host is the busier of the two (`coding-loop/FR-1503`), else nil.

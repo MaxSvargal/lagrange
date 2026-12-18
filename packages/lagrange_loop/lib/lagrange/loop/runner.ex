@@ -3767,6 +3767,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp check_turn(st, run, task, a, turn, figures) do
     phase(st.loop, :gate)
+    st = Map.put(st, :placed, &phase(st.loop, &1))
 
     try do
       a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
@@ -6307,11 +6308,12 @@ defmodule Lagrange.Loop.Runner do
   # `task`: the lane is the change's branch, model and effort the
   # session's unless given.
   defp gate_opts(st, change, task),
-    do: [
-      env: env(st, change, task),
-      run: st.loop.id,
-      log_dir: HostProfile.gates_dir(st.profile)
-    ]
+    do:
+      [
+        env: env(st, change, task),
+        run: st.loop.id,
+        log_dir: HostProfile.gates_dir(st.profile)
+      ] ++ if(placed = st[:placed], do: [placed: placed], else: [])
 
   defp env(st, change, task, model \\ nil, effort \\ nil) do
     entry = (Map.get(st, :session) || %{})[:model] || []
