@@ -223,16 +223,10 @@ defmodule Gatehouse.OpenSpec do
 
   def steps(_gate, _root), do: []
 
-  @doc "Every check's findings, each blocking as its check does: the `{:openspec, #{inspect(__MODULE__)}}` gate step."
+  @doc "Every check's findings of the full sweep, judged against the baseline (`Gatehouse.OpenSpec.Scope`): the `{:openspec, #{inspect(__MODULE__)}}` gate step."
   @impl Gatehouse.Check
-  def findings(root) do
-    Enum.flat_map(checks(), fn check ->
-      blocks = Gatehouse.Check.blocking?(check)
-
-      for finding <- check.findings(root),
-          do: %{finding | blocking: Gatehouse.Finding.blocks?(finding, blocks)}
-    end)
-  end
+  def findings(root),
+    do: root |> Gatehouse.OpenSpec.Scope.judge(:all) |> Enum.flat_map(&elem(&1, 1))
 
   @impl Gatehouse.Check
   def blocking?, do: false

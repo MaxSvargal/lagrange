@@ -6,23 +6,28 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
   `mix gatehouse.openspec.status` (without `--fix`) on the `openspec/`
   tree of a commit, read from the repository's objects, never from the
   working tree (`testing/FR-1403`). Changes no file and writes no pass.
+  A status finding counts only in what SHA changed since it left the base,
+  `--base REF` or `Gatehouse.Base.ref/1`, its upstream when it has one;
+  `--all` counts every one (`verification/FR-9200`).
 
-      mix gatehouse.openspec.tree_check SHA
+      mix gatehouse.openspec.tree_check SHA [--base REF | --all]
   """
   use Mix.Task
 
-  alias Gatehouse.OpenSpec.{Ids, Status, Tree}
+  alias Gatehouse.OpenSpec.{Ids, Scope, Status, Tree}
 
   @impl Mix.Task
-  def run([sha]) do
+  def run([sha | argv]) do
+    {opts, []} = OptionParser.parse!(argv, strict: [base: :string, all: :boolean])
     root = Gatehouse.Config.root()
     settings = Gatehouse.OpenSpec.settings(root)
     tmp = Path.join(System.tmp_dir!(), "tree_check-#{System.unique_integer([:positive])}")
     File.mkdir_p!(tmp)
+    touched = if !opts[:all], do: touched(root, opts[:base] || Gatehouse.Base.ref(root), sha)
 
     try do
       extract!(root, sha, settings[:root], tmp)
-      report(sha, findings(Tree.load(tmp, settings), settings))
+      report(sha, findings(Tree.load(tmp, settings), settings, touched))
     after
       File.rm_rf(tmp)
     end
@@ -53,10 +58,32 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
 
   defp git(root, args), do: System.cmd("git", ["-C", root | args], stderr_to_stdout: true)
 
-  defp findings(tree, settings) do
+  defp touched(root, ref, sha) do
+    with base when base != nil <-
+           Enum.find_value([ref <> "@{upstream}", ref], &ok(git(root, ["merge-base", &1, sha]))),
+         files when files != nil <-
+           ok(git(root, ["diff", "--name-only", "--no-renames", base, sha])) do
+      String.split(files, "\n", trim: true)
+    end
+  end
+
+  defp ok({out, 0}), do: String.trim(out)
+  defp ok(_failed), do: nil
+
+  defp findings(tree, settings, touched) do
+    scoped? = &(touched == nil or Scope.touched?(&1.file, touched, settings))
+
     Enum.map(Ids.collisions(tree), &("  " <> Ids.describe(&1))) ++
-      Enum.map(Status.offenders(tree, settings), &"  #{&1.file}  #{Status.reason(&1, settings)}") ++
-      Enum.map(Status.marker_findings(tree), &"  #{&1.file}  #{&1.message}")
+      for(
+        row <- Status.offenders(tree, settings),
+        scoped?.(row),
+        do: "  #{row.file}  #{Status.reason(row, settings)}"
+      ) ++
+      for(
+        finding <- Status.marker_findings(tree),
+        scoped?.(finding),
+        do: "  #{finding.file}  #{finding.message}"
+      )
   end
 
   defp report(sha, []), do: Mix.shell().info("tree_check: #{sha}: no id or status finding")

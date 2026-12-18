@@ -39,7 +39,7 @@ defmodule Lagrange.Loop.Watch do
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Failures, Gc, Git, Handback}
-  alias Lagrange.Loop.{Inbox, Locks}
+  alias Lagrange.Loop.{HarnessVerdict, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.MachineParks
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
@@ -254,6 +254,7 @@ defmodule Lagrange.Loop.Watch do
     if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
     # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
     Lagrange.Loop.SeatWait.answer(root)
+    HarnessVerdict.sweep(root)
 
     limit =
       Lagrange.Loop.Limits.limit(
@@ -1796,7 +1797,12 @@ defmodule Lagrange.Loop.Watch do
 
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
-  @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
+  @restart [
+    "RestartForceExitStatus=75",
+    "StartLimitBurst=4",
+    "StartLimitIntervalSec=infinity",
+    "UMask=0002"
+  ]
   @no_units "no systemd-run on PATH; --unit needs the systemd user manager"
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
@@ -1824,15 +1830,23 @@ defmodule Lagrange.Loop.Watch do
     marked =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout", "reaped", ^Handback.kind()])
+      |> Ash.Query.filter(
+        kind in [
+          "orphaned",
+          "slot_timeout",
+          "reaped",
+          ^HarnessVerdict.requeued(),
+          ^Handback.kind()
+        ]
+      )
       |> Ash.read!()
 
     orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
 
     host =
       for e <- marked,
-          e.kind == "orphaned",
-          Crashes.host_orphan?(e),
+          (e.kind == "orphaned" and Crashes.host_orphan?(e)) or
+            e.kind == HarnessVerdict.requeued(),
           into: %{},
           do: {e.loop_id, e}
 
@@ -1852,7 +1866,11 @@ defmodule Lagrange.Loop.Watch do
     stopped = MapSet.new(for l <- loops, l.outcome == :stopped, do: l.id)
 
     resumable =
-      orphaned |> MapSet.union(platform) |> MapSet.union(stopped) |> MapSet.union(slot_timeouts)
+      orphaned
+      |> MapSet.union(MapSet.new(Map.keys(host)))
+      |> MapSet.union(platform)
+      |> MapSet.union(stopped)
+      |> MapSet.union(slot_timeouts)
 
     by_change =
       for l <- loops,

@@ -351,6 +351,7 @@ defmodule Lagrange.Loop.Warm do
     case seed(warm, key) do
       {:ok, %{dir: seed, source: source}} ->
         touch(seed)
+        share(seed)
         roots = [seed, source]
         File.rm_rf!(Path.join(slot, "deps"))
         link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot, scratch?)
@@ -374,6 +375,27 @@ defmodule Lagrange.Loop.Warm do
 
       other ->
         other
+    end
+  end
+
+  @doc """
+  Gives the loop group read and write on each entry under `path`, search where its owner
+  has it, and set-group-ID on each directory (`coding-loop/FR-10179`); links stay as they
+  are and an entry another account owns is left alone.
+  """
+  @spec share(Path.t()) :: :ok
+  def share(path) do
+    case File.lstat(path) do
+      {:ok, %File.Stat{type: type, mode: mode}} when type in [:regular, :directory] ->
+        mode = Bitwise.band(mode, 0o7777)
+        bits = Bitwise.bor(0o060, if(Bitwise.band(mode, 0o100) != 0, do: 0o010, else: 0))
+        bits = if type == :directory, do: Bitwise.bor(bits, 0o2000), else: bits
+        if Bitwise.band(mode, bits) != bits, do: File.chmod(path, Bitwise.bor(mode, bits))
+        if type == :directory, do: Enum.each(ls(path), &share(Path.join(path, &1)))
+        :ok
+
+      _ ->
+        :ok
     end
   end
 
