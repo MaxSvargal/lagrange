@@ -449,3 +449,7 @@ MEASURED 2026-11-22 on dev1, RESHER loop: the checkout `~/loops/resher` had no l
 ## From the health pass of a loop host (`bound-the-health-pass-to-seconds`, `deployment/FR-2637`)
 
 MEASURED 2026-12-12 on 178. Before, load 42 to 55: the pass's collector ran 600 s, reached 1.2 GB and was killed in the seat `du`. After, load 70 to 74: the pass mode took 1.6 s (3 runs) at 7 MB. Record: the change's design.md.
+
+## From the package_surface step (`bound-the-package-surface-steps-memory`, `gates/FR-1999`)
+
+MEASURED 2026-12-18 on 178 seats, `precommit-step:package_surface` alone. Before: unit peak 12212 and 10099 MB, anon 9598 and 8495 MB, BEAM `VmHWM` 10030 MB, wall 1589 and 2719 s; workers of `globbed/1` held 243 MB each, copies of a `find /tmp` listing a stray `/tmp/.git` started. After: unit peak 2072 MB, anon 1211 MB, wall 762 s, the same 842 finding lines. Record: the change's design.md.

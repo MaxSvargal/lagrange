@@ -605,7 +605,8 @@ defmodule Gatehouse.Config do
            contributors: [:product],
            merge: :append,
            tier: :public,
-           contract_test: LagrangeTestKit.ExtensionPointCase,
+           # An atom, not an alias: the test kit depends on Gatehouse.
+           contract_test: :"Elixir.LagrangeTestKit.ExtensionPointCase",
            since: "1.0"
          ]
        ]

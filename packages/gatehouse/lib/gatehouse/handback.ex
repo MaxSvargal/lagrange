@@ -425,17 +425,7 @@ defmodule Gatehouse.Handback do
         do: clone(Path.join(from, entry), Path.join(to, entry))
   end
 
-  defp clone(from, to) do
-    flags =
-      if match?({:unix, :darwin}, :os.type()),
-        do: ["-c", "-p", "-R"],
-        else: ["--reflink=auto", "-p", "-R"]
-
-    case System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      _ -> System.cmd("cp", ["-p", "-R", from, to], stderr_to_stdout: true)
-    end
-  end
+  defp clone(from, to), do: Gatehouse.Clone.copy(from, to)
 
   # Mix links a dependency's `priv/`, `include/` or `src/` from
   # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each

@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
   # answers that ask, in a unit of its own, by `rule:orphaned`, each time the
   # run is reaped back to it up to `Reap.limit/0` answers, in the tick that
   # reaps it, starts no other loop of the change, then alerts the orchestrator
-  # and asks no person (coding-loop/FR-10018), and never answers an ask the
+  # and asks no person (coding-loop/FR-10018), closing that alert once the run
+  # no longer waits on it (coding-loop/FR-10198), and never answers an ask the
   # coder parked on.
   use Lagrange.Loop.Case,
     async: false,
@@ -274,6 +275,24 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     loop!(root, ["answer", short, "go on"])
     loop!(root, ["deliver", short])
     assert_received {:turn_on, "half done"}
+  end
+
+  # On 178 on 2026-12-18 five orphan alerts stayed open after their runs were
+  # withdrawn, converged or ticked on main.
+  @tag scenario: "coding-loop/FR-10198/S1"
+  test "an orphan alert closes once its run no longer waits on the orphan ask", %{dir: dir} do
+    {root, _loop, run, _worktree} = orphan!(dir)
+    bin = fakes(dir)
+    Reap.reap(root)
+    for _ <- 1..Reap.limit(), do: answered_and_gone(root, run)
+    alerts = fn -> Enum.filter(Inbox.items(root), &(&1.key == Reap.alert_key(run))) end
+
+    unit_tick(root, bin)
+    assert [_] = alerts.()
+
+    Inbox.withdraw_run(root, Ash.get!(TaskRun, run.id), "the change converged")
+    unit_tick(root, bin)
+    assert alerts.() == []
   end
 
   @tag scenario: "coding-loop/FR-381/S8"

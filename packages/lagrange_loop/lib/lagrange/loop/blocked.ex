@@ -28,6 +28,13 @@ defmodule Lagrange.Loop.Blocked do
     {"template", ~r/\btemplates?\b/i},
     {"compile", ~r/\bcompil/i}
   ]
+  @faults [
+    {"permission", ~r/\bEPERM\b|\beacces\b|not owner|operation not permitted|permission denied/i},
+    {"disk", ~r/\bENOSPC\b|no space left/i},
+    {"tool",
+     ~r/command not found|executable (file )?not found|not installed on|is not installed/i},
+    {"template", ~r/\bseat template\b|\btemplate\b[^.\n]{0,40}\bfail/i}
+  ]
   @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
   @task_id ~r/\d+(?:\.\d+)+/
@@ -122,8 +129,19 @@ defmodule Lagrange.Loop.Blocked do
 
   def harness_cause(b) do
     text = [b.text, b.on, b.evidence] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
-    Enum.find_value(@harness, fn {cause, re} -> if text =~ re, do: cause end)
+    env_fault(text) || Enum.find_value(@harness, fn {cause, re} -> if text =~ re, do: cause end)
   end
+
+  @doc """
+  The machine fault `text` names (`coding-loop/FR-10195`): `permission`
+  (EPERM, "not owner"), `disk` (ENOSPC), `tool` (a missing command) or
+  `template` (a seat template failure), else nil.
+  """
+  @spec env_fault(String.t() | nil) :: String.t() | nil
+  def env_fault(text) when is_binary(text),
+    do: Enum.find_value(@faults, fn {cause, re} -> if text =~ re, do: cause end)
+
+  def env_fault(_text), do: nil
 
   defp task_wait(on) do
     case Regex.scan(@task_id, on) do
