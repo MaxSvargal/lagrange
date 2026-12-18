@@ -1,5 +1,7 @@
 #!/bin/sh
-# lagrange-loop-volume plan|move ROOT VOLUME
+# lagrange-loop-volume probe|plan|move ROOT VOLUME
+#   probe prints `reflink` when a `cp --reflink=always` of a scratch file at ROOT, or its nearest
+#   existing parent, clones, else `full FSTYPE`.
 #   Moves each directory of ROOT but slots, and each directory of ROOT/slots, onto the volume mounted
 #   at VOLUME on its own, while no process has its cwd, root, a file or a mapping under it, and
 #   bind-mounts it back at its path with an fstab line. A piece in use, or larger than the room left,
@@ -17,10 +19,24 @@ proc=${LAGRANGE_LOOP_VOLUME_PROC:-/proc}
 for p in "$root" "$vol"; do
   case "$p" in /*) ;; *) echo "lagrange-loop-volume: $p is not absolute" >&2; exit 2 ;; esac
 done
-case "$phase" in plan|move) ;; *) echo "lagrange-loop-volume: unknown phase $phase" >&2; exit 2 ;; esac
+case "$phase" in probe|plan|move) ;; *) echo "lagrange-loop-volume: unknown phase $phase" >&2; exit 2 ;; esac
 cd /
 
 mounted() { findmnt -rno TARGET --mountpoint "$1" >/dev/null 2>&1; }
+
+if [ "$phase" = probe ]; then
+  at=$root
+  while [ ! -d "$at" ]; do at=${at%/*}; at=${at:-/}; done
+  scratch=$(mktemp "$at/.loop-volume-probe.XXXXXX")
+  trap 'rm -f -- "$scratch" "$scratch.clone"' EXIT
+  echo probe >"$scratch"
+  if cp --reflink=always -- "$scratch" "$scratch.clone" 2>/dev/null; then
+    echo reflink
+  else
+    echo "full $(findmnt -no FSTYPE -T "$at" 2>/dev/null || echo unknown)"
+  fi
+  exit 0
+fi
 
 users() {
   {

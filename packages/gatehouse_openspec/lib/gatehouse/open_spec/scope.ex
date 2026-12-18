@@ -34,6 +34,7 @@ defmodule Gatehouse.OpenSpec.Scope do
   @spec live(Path.t(), [String.t()]) :: judged()
   def live(root, touched) do
     settings = Gatehouse.OpenSpec.settings(root)
+
     for check <- Gatehouse.OpenSpec.checks() do
       blocks = Gatehouse.Check.blocking?(check)
 

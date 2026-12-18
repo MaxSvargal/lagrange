@@ -558,7 +558,8 @@ defmodule Lagrange.Loop.Inbox do
   @doc """
   Withdraws each waiting run of `root` whose change has a newer code loop
   than the run's own, naming that loop (`coding-loop/FR-1946`); a loop
-  refused at start supersedes nothing. The withdrawn runs.
+  refused at start supersedes nothing, and a run held on a wait with no ask
+  lifts by itself instead (`coding-loop/FR-10234`). The withdrawn runs.
   """
   @spec withdraw_superseded(Path.t()) :: [struct()]
   def withdraw_superseded(root) do
@@ -578,6 +579,7 @@ defmodule Lagrange.Loop.Inbox do
       end)
 
     for run <- waiting(root),
+        is_binary(run.ask),
         match?(%{id: id} when id != run.loop_id, newest[run.change]),
         do:
           withdrawn(

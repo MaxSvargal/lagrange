@@ -521,13 +521,7 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp globbed(consumer_roots) do
-    SourceCache.memoized(fn memo ->
-      consumer_roots
-      |> Task.async_stream(&SourceCache.memoized(memo, fn -> {&1, walk(&1)} end),
-        timeout: :infinity
-      )
-      |> Map.new(fn {:ok, pair} -> pair end)
-    end)
+    SourceCache.memoized(fn _memo -> Map.new(consumer_roots, &{&1, walk(&1)}) end)
   end
 
   defp walk(root),

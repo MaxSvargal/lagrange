@@ -10,7 +10,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
       mix gatehouse.heavy cancel ID [--note TEXT]
       mix gatehouse.heavy status | boot
       mix gatehouse.heavy seat [--json] [--install]
-      mix gatehouse.heavy room [--running N] [--json]
+      mix gatehouse.heavy room [--running N] [--kind KIND] [--json]
       mix gatehouse.heavy claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N < LOG
       mix gatehouse.heavy pull
       mix gatehouse.heavy -- molecule test -s push_deploy
@@ -47,7 +47,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
   `--install` writes the `launchd` agent that runs `pull` every 120 s.
   `room` says whether new work may start here (`testing/FR-1433`): it compares
-  the five-minute load with the seat's ceiling as every gate does, prints
+  the five-minute load with the seat's ceiling as every gate does, then asks
+  `Gatehouse.HeavyRun.Room` for a start of `--kind` (`turn`, `lane`, `gate`, `heavy`;
+  default `turn`, `testing/FR-9330`), prints
   `room: ...` and exits 0, or with N (default 1) pieces of work running and
   the load at the ceiling prints `held: load L over ceiling C (one minute O)`
   and exits 75; `--json` prints the figures. It takes and writes nothing.
@@ -58,12 +60,12 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   use Mix.Task
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{Pull, Queue, RawIO, Seat}
+  alias Gatehouse.HeavyRun.{Pull, Queue, RawIO, Room, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
            "[--supersede] [--hotfix] [--class reproof] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | seat [--json] [--install] | " <>
-           "room [--running N] [--json] | " <>
+           "room [--running N] [--kind KIND] [--json] | " <>
            "claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N | pull | -- COMMAND [ARGS]"
 
   @impl Mix.Task
@@ -145,15 +147,25 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   end
 
   def run(["room" | args]) do
-    {opts, _, _} = OptionParser.parse(args, strict: [running: :integer, json: :boolean])
+    {opts, _, _} =
+      OptionParser.parse(args, strict: [running: :integer, json: :boolean, kind: :string])
+
     running = max(opts[:running] || 1, 0)
     loads = Seat.loads()
     ceiling = Seat.ceiling(root())
-    reason = if running > 0, do: Seat.over(loads, ceiling)
+    kind = opts[:kind] || "turn"
+
+    Map.has_key?(Room.costs(), kind) ||
+      Mix.raise(
+        "mix gatehouse.heavy room: --kind is one of #{Enum.join(Map.keys(Room.costs()), ", ")}"
+      )
+
+    reason = if running > 0, do: Seat.over(loads, ceiling) || Room.held(kind)
 
     if opts[:json] do
       %{
         room: reason == nil,
+        reason: reason,
         five: loads.five,
         one: loads.one,
         ceiling: ceiling,
@@ -241,7 +253,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
     do: "room: load #{Seat.number(five)} under ceiling #{Seat.number(ceiling)}"
 
   defp room_line(_running, %{one: one}, _ceiling, reason) do
-    if reason =~ "(one minute" or not is_number(one),
+    if reason =~ "(one minute" or not is_number(one) or not String.starts_with?(reason, "load "),
       do: "held: " <> reason,
       else: "held: #{reason} (one minute #{Seat.number(one)})"
   end

@@ -158,12 +158,14 @@ defmodule Gatehouse.Config do
      "1 makes a precommit's first red start no further step under GATEHOUSE_KEEP_GOING=0."},
     {"GATEHOUSE_PREPUSH_BY", :text, nil,
      "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
+    {"GATEHOUSE_PROC", :path, nil, "A directory read in place of /proc by the host's admission."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
     {"GATEHOUSE_PUSH_DRAFT", :text, nil,
      "The draft heads a push carries, for the approved-edit check."},
     {"GATEHOUSE_PUSH_REMOTE", :text, nil,
      "The remote a push goes to, for the approved-edit check."},
     {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},
+    {"GATEHOUSE_ROOM", :path, nil, "The host's waiting room of starts."},
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEAT", :text, nil, "The seat name a published prepush verdict carries."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
@@ -603,7 +605,8 @@ defmodule Gatehouse.Config do
            contributors: [:product],
            merge: :append,
            tier: :public,
-           contract_test: LagrangeTestKit.ExtensionPointCase,
+           # An atom, not an alias: the test kit depends on Gatehouse.
+           contract_test: :"Elixir.LagrangeTestKit.ExtensionPointCase",
            since: "1.0"
          ]
        ]

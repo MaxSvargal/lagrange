@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.Land do
   @moduledoc """
   Lands a branch on the base one at a time (`coding-loop/FR-032`): rebase
-  on the base head OLD, grade the rebased head with the finish gate, make
+  on the base head OLD, commit its regenerated Ash sections
+  (`gates/FR-2000`), grade the rebased head with the finish gate, make
   one `--no-ff` merge commit M naming the change, and move the base from
   OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
   or `git merge --ff-only M` in a checkout that has the base. A lost swap
@@ -152,6 +153,7 @@ defmodule Lagrange.Loop.Land do
          :ok <- rebase(worktree, old),
          :ok <- messages(worktree, old),
          :ok <- merged(worktree, opts[:merged]),
+         :ok <- ash_sections(worktree),
          :ok <- static(worktree, Keyword.get(opts, :static, true)),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
@@ -296,6 +298,17 @@ defmodule Lagrange.Loop.Land do
 
   defp merged(_worktree, nil), do: :ok
   defp merged(worktree, merged), do: merged.(worktree)
+
+  defp ash_sections(worktree) do
+    case Gatehouse.MergeDrivers.ash_sections(worktree, Git.runner_env()) do
+      :ok ->
+        :ok
+
+      {:error, out} ->
+        {:error, :gate,
+         [%{step: "ash_sections", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
+    end
+  end
 
   defp static(worktree, true) do
     with true <- File.exists?(Path.join(worktree, "mix.exs")),

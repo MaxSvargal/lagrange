@@ -165,6 +165,66 @@ defmodule Gatehouse.OpenSpec.AshSync do
     end
   end
 
+  @doc """
+  The `contract.md` paths among `paths`, relative to `root`, the readonly
+  step passes (`verification/FR-9201`): outside the generated region the
+  file reads as the commit `fork` holds it, and the whole file is what a
+  sync renders from the tree's domains. The domains are the `:ash_domains`
+  override, else the project's.
+  """
+  @spec written(Path.t(), String.t(), [String.t()]) :: [String.t()]
+  def written(root, fork, paths) do
+    spec_root = Gatehouse.OpenSpec.settings(root)[:root]
+    contract = ~r{\A#{Regex.escape(spec_root)}/specs/([^/]+)/contract\.md\z}
+
+    candidates =
+      for path <- paths,
+          [_, capability] <- [Regex.run(contract, path)],
+          frame_kept?(root, fork, path),
+          do: {path, capability}
+
+    case candidates do
+      [] -> []
+      _ -> regenerated(root, candidates)
+    end
+  end
+
+  defp frame_kept?(root, fork, path) do
+    with {held, 0} <-
+           System.cmd("git", ["show", "#{fork}:./#{path}"], cd: root, stderr_to_stdout: true),
+         now when is_binary(now) <- read(root, path),
+         true <- marked?(held) and marked?(now) do
+      frame(held) == frame(now)
+    else
+      _ -> false
+    end
+  end
+
+  defp frame(text), do: splice(text, "")
+
+  defp regenerated(root, candidates) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    mapping = Keyword.get(settings[:ash_sync], :capabilities, %{})
+    domains = domains()
+
+    for {path, capability} <- candidates,
+        Enum.any?(domains, fn domain ->
+          capability(domain, mapping) == capability and
+            sync(root, settings[:root], domain, capability, true) == {:current, capability}
+        end),
+        do: path
+  rescue
+    _ -> []
+  end
+
+  defp domains do
+    Gatehouse.Config.override(:ash_domains) ||
+      (
+        Mix.Task.run("app.config")
+        project_domains()
+      )
+  end
+
   defp read(root, path) do
     case File.read(Path.join(root, path)) do
       {:ok, text} -> text
