@@ -20,13 +20,15 @@ defmodule Lagrange.Loop.TaskGate do
 
   @doc """
   Runs the guard steps in `dir` with `mix gatehouse.step NAME --format json`
-  under `opts[:env]`. A step that blocks fails the check, and a blocked
+  under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`).
+  A step that blocks fails the check, and a blocked
   `readonly` or `test_integrity` marks it gaming. A step whose result cannot
   be read (a product without it, a crash) blocks nothing.
   """
   @spec guards(Path.t(), keyword()) :: map()
   def guards(dir, opts) do
-    results = Enum.map(@guards, &{&1, step(dir, &1, opts[:env] || [])})
+    env = List.keystore(opts[:env] || [], "MIX_ENV", 0, {"MIX_ENV", "test"})
+    results = Enum.map(@guards, &{&1, step(dir, &1, env)})
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
     failing = Enum.map(blocked, &elem(&1, 0))
 

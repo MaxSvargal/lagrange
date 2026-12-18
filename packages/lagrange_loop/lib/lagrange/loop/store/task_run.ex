@@ -172,8 +172,10 @@ defmodule Lagrange.Loop.Store.TaskRun do
     attribute(:kind, :string,
       public?: true,
       description:
-        "The park's kind (`coding-loop/FR-792`): harness, base_moved, stale_approval, wall_time (`coding-loop/FR-803`), heavy_run (`coding-loop/FR-1511`) or agent.",
-      constraints: [match: ~r/^(harness|base_moved|stale_approval|wall_time|heavy_run|agent)$/]
+        "The park's kind (`coding-loop/FR-792`): harness, base_moved, stale_approval, wall_time (`coding-loop/FR-803`), heavy_run (`coding-loop/FR-1511`), red_main (`coding-loop/FR-10187`) or agent.",
+      constraints: [
+        match: ~r/^(harness|base_moved|stale_approval|wall_time|heavy_run|red_main|agent)$/
+      ]
     )
 
     attribute(:ref, :string, public?: true)

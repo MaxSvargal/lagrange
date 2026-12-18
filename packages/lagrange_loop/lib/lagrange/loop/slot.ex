@@ -273,7 +273,8 @@ defmodule Lagrange.Loop.Slot do
   with every untracked and ignored file removed but `deps/` and `_build/`,
   an untracked directory holding only those (a build of a path the branch
   does not track) removed too, and each build tree of `_build/` that holds a file another account owns
-  removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
+  removed too (`own_build/2`), and each file of `deps/` another account owns
+  replaced by this account's copy (`own_deps/2`): `:ok`, or `{:error, {:dirty, status}}` when
   `git status` is not clean. Option `:uid` is the account the trees must be
   owned by (this process's).
 
@@ -293,7 +294,9 @@ defmodule Lagrange.Loop.Slot do
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- clean(path),
          {:ok, ""} <- status(path) do
-      own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
+      uid = Keyword.get_lazy(opts, :uid, &uid/0)
+      own_build(path, uid)
+      own_deps(path, uid)
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
@@ -439,6 +442,56 @@ defmodule Lagrange.Loop.Slot do
         File.rm_rf(Path.join(build, tree))
         Path.join("_build", tree)
       end
+    else
+      _ -> []
+    end
+  end
+
+  @own_copy ~S"""
+  for f; do
+    cp -p "$f" "$f.own-$$" 2>/dev/null && mv -f "$f.own-$$" "$f" 2>/dev/null ||
+      { rm -f "$f.own-$$"; printf '%s\n' "$f"; }
+  done
+  """
+
+  @doc """
+  Replaces each file under `path`'s `deps/` that account `uid` does not own
+  with its own copy, contents, mode and times kept, through the group-writable
+  directory: Mix copies a dependency's files with their mode, which only the
+  owner may set, so a file another pool account wrote fails the compile with
+  "not owner" (`coding-loop/FR-10190`). The files it could not replace,
+  relative to `path`, each logged.
+  """
+  @spec own_deps(Path.t(), String.t()) :: [String.t()]
+  def own_deps(path, uid) do
+    with true <- File.dir?(Path.join(path, "deps")),
+         {out, _} <-
+           System.cmd(
+             "find",
+             [
+               "deps",
+               "-type",
+               "f",
+               "!",
+               "-user",
+               uid,
+               "-exec",
+               "sh",
+               "-c",
+               @own_copy,
+               "sh",
+               "{}",
+               "+"
+             ],
+             cd: path,
+             stderr_to_stdout: true
+           ) do
+      left = String.split(out, "\n", trim: true)
+
+      if left != [],
+        do: Logger.warning("slot #{path}: another account's files kept: #{Enum.join(left, ", ")}")
+
+      left
     else
       _ -> []
     end

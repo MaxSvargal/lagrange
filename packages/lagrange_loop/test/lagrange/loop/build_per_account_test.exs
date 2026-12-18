@@ -1,4 +1,4 @@
-# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; deployment/FR-9345 a build root of the coder's name holding another account's files is copied again; coding-loop/FR-1979 a turn copies none of the slot's deps tree nor a build file
+# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; deployment/FR-9345 a build root of the coder's name holding another account's files is copied again; coding-loop/FR-1979 a turn copies none of the slot's deps tree nor a build file; coding-loop/FR-10191 a kept build root's link that resolves to nothing is pointed at the worktree's target before each turn
 defmodule Lagrange.Loop.BuildPerAccountTest do
   @moduledoc """
   On dev1 on 2026-11-21 RESHER run 91 failed to prepare its slot: "could not
@@ -158,6 +158,29 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
 
       assert File.read!(Path.join(root, "test/lib/app/priv/seed.csv")) == "rows"
       assert File.read_link!(Path.join(root, "test/lib/app/abs")) == "/abs/elsewhere"
+    end
+  end
+
+  describe "coding-loop/FR-10191/S1" do
+    @describetag scenario: "coding-loop/FR-10191/S1"
+
+    # 178 on 2026-12-18: `_build/as-dev3bel/test/lib/localize/priv -> ../../../../deps/localize/priv`
+    # in a kept root resolved to `_build/deps`, and the commit hook's compile failed.
+    test "a kept root's link that resolves to nothing is pointed at the worktree's target",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      put(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      put(Path.join(work, "deps/app/priv/seed.csv"), "rows")
+      put(Path.join(work, "_build/test/lib/app/ebin/app.app"))
+      File.ln_s!("../../../../deps/app/priv", Path.join(work, "_build/test/lib/app/priv"))
+
+      root = turn(dir, work)
+      link = Path.join(root, "test/lib/app/priv")
+      File.rm!(link)
+      File.ln_s!("../../../../deps/app/priv", link)
+
+      assert turn(dir, work) == root
+      assert File.read!(Path.join(link, "seed.csv")) == "rows"
     end
   end
 
