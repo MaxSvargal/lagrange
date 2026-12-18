@@ -31,16 +31,17 @@ if Code.ensure_loaded?(Igniter) do
           ) ::
             Igniter.t()
     def run(igniter, from, to, steps, checkout \\ nil) do
-      igniter = include_sources(igniter)
       checkout = checkout || "deps/lagrange"
 
-      for entry <- steps,
-          {commit, step} = {elem(entry, 0), elem(entry, 1)},
-          ancestor?(checkout, commit, from) != true,
-          ancestor?(checkout, commit, to) != false,
-          reduce: igniter do
-        igniter -> step.(igniter)
-      end
+      applied =
+        for entry <- steps,
+            ancestor?(checkout, elem(entry, 0), from) != true,
+            ancestor?(checkout, elem(entry, 0), to) != false,
+            do: elem(entry, 1)
+
+      if applied == [],
+        do: igniter,
+        else: Enum.reduce(applied, include_sources(igniter), & &1.(&2))
     end
 
     @doc false
@@ -1154,11 +1155,56 @@ if Code.ensure_loaded?(Igniter) do
 
     defp include_sources(igniter) do
       apps = Map.values(Mix.Project.apps_paths() || %{}) ++ Path.wildcard(Path.join("apps", "*"))
+      apps = Enum.map(Enum.uniq(apps), &Path.join(&1, "{lib,test,config}/**/*.{ex,exs}"))
 
-      for app <- Enum.uniq(apps), reduce: Igniter.include_all_elixir_files(igniter) do
-        igniter ->
-          Igniter.include_glob(igniter, Path.join(app, "{lib,test,config}/**/*.{ex,exs}"))
+      if igniter.assigns[:test_mode?] do
+        Enum.reduce(
+          apps,
+          Igniter.include_all_elixir_files(igniter),
+          &Igniter.include_glob(&2, &1)
+        )
+      else
+        folders = Igniter.Project.IgniterConfig.get(igniter, :source_folders)
+
+        globs =
+          Enum.map(folders, &Path.join(&1, "**/*.{ex,exs}")) ++ ["{test,config}/**/*.{ex,exs}"]
+
+        read_sources(igniter, globs ++ apps)
       end
+    end
+
+    # `platform/FR-373`
+    defp read_sources(igniter, globs) do
+      paths =
+        globs
+        |> Enum.flat_map(&Path.wildcard/1)
+        |> Enum.uniq()
+        |> Enum.reject(&(Rewrite.has_source?(igniter.rewrite, &1) or &1 in igniter.rms))
+
+      {sources, unparsed} =
+        paths
+        |> Task.async_stream(&read_source(igniter.rewrite, &1),
+          max_concurrency: System.schedulers_online(),
+          timeout: :infinity
+        )
+        |> Enum.map(fn {:ok, read} -> read end)
+        |> Enum.split_with(&is_struct(&1, Rewrite.Source))
+
+      if unparsed != [],
+        do:
+          Mix.raise(
+            "lagrange upgrade: #{length(unparsed)} product files do not parse; fix them and run it again:\n" <>
+              Enum.map_join(unparsed, "\n", fn {path, why} -> "  #{path}: #{why}" end)
+          )
+
+      %{igniter | rewrite: Enum.reduce(sources, igniter.rewrite, &Rewrite.put!(&2, &1))}
+    end
+
+    defp read_source(rewrite, path) do
+      {filetype, opts} = Rewrite.extension_for_file(rewrite, path)
+      filetype.read!(path, opts)
+    rescue
+      error -> {path, error |> Exception.message() |> String.split("\n") |> hd()}
     end
 
     defp update_sources(igniter, visit) do

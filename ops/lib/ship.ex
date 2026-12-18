@@ -6,7 +6,8 @@ defmodule Ops.Ship do
   before a landing. In a throwaway detached tree on the fetched
   `origin/main` it merges the branch, rewrites the generated files
   (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
-  and runs `mix compile`; a green head is pushed to `main` alone, leased on the main it
+  and runs `mix compile`, then the static steps (`gates/FR-1992`); a green
+  head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
   new main. A branch still conflicted after the drivers and the union of
@@ -22,6 +23,7 @@ defmodule Ops.Ship do
   alias Gatehouse.MergeDrivers
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.StaticCheck
   alias Ops.Land
   alias Ops.Land.Queue
 
@@ -134,7 +136,8 @@ defmodule Ops.Ship do
          :ok <- merge(ctx, branch),
          :ok <- regenerate(ctx, main),
          :ok <- deps(ctx, main),
-         :ok <- compile(ctx, branch) do
+         :ok <- compile(ctx, branch),
+         :ok <- static(ctx, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
   end
@@ -207,6 +210,20 @@ defmodule Ops.Ship do
       status ->
         {:red,
          "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
+    end
+  end
+
+  # gates/FR-1992
+  defp static(ctx, branch) do
+    with [] <- StaticCheck.unparsed(ctx.dir),
+         0 <- Land.run_mix(ctx.mix, ctx.dir, ["gatehouse.static"], ctx.env) do
+      :ok
+    else
+      [_ | _] = found ->
+        {:red, "#{branch} leaves files that do not parse:\n" <> StaticCheck.format(found)}
+
+      status ->
+        {:red, "`mix gatehouse.static` exited #{status} for #{branch}; its output is above"}
     end
   end
 

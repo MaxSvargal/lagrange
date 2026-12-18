@@ -36,7 +36,9 @@ defmodule Lagrange.Loop.Land do
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
   `:findings`; default passes), `:merged` (`fn worktree -> :ok | {:error, :gate,
   findings} end`, run on the rebased head before the grade, `coding-loop/FR-1543`),
-  `:attempts`, `:push`. `{:ok, m}`, or
+  `:attempts`, `:push`, `:static` (default true: the static steps of
+  `Gatehouse.StaticCheck` on the rebased head of a Mix project, `gates/FR-1992`).
+  `{:ok, m}`, or
   `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
@@ -150,6 +152,7 @@ defmodule Lagrange.Loop.Land do
          :ok <- rebase(worktree, old),
          :ok <- messages(worktree, old),
          :ok <- merged(worktree, opts[:merged]),
+         :ok <- static(worktree, Keyword.get(opts, :static, true)),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
          :ok <- graded_tree(worktree, branch, m, opts[:push]) do
@@ -291,6 +294,18 @@ defmodule Lagrange.Loop.Land do
 
   defp merged(_worktree, nil), do: :ok
   defp merged(worktree, merged), do: merged.(worktree)
+
+  defp static(worktree, true) do
+    with true <- File.exists?(Path.join(worktree, "mix.exs")),
+         {:error, out} <- Gatehouse.StaticCheck.run(worktree) do
+      {:error, :gate,
+       [%{step: "static", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
+    else
+      _green_or_no_project -> :ok
+    end
+  end
+
+  defp static(_worktree, false), do: :ok
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

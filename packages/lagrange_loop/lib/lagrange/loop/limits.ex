@@ -155,6 +155,16 @@ defmodule Lagrange.Loop.Limits do
     |> MapSet.size()
   end
 
+  @doc "The live loops among `owners` whose gate runs on a remote seat (coding-loop/FR-10185)."
+  @spec remote_units([String.t()]) :: non_neg_integer()
+  def remote_units([]), do: 0
+
+  def remote_units(owners) do
+    Loop
+    |> Ash.Query.filter(owner in ^owners and is_nil(outcome) and phase == :remote)
+    |> Ash.count!()
+  end
+
   @doc false
   def memory_slots(path, cost) do
     if bytes = slice_memory(path) || total_memory() do

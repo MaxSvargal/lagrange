@@ -154,7 +154,12 @@ defmodule Lagrange.Loop.Store.Loop do
     attribute(:code, :string, public?: true)
     attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)
     attribute(:owner, :string, public?: true)
-    attribute(:phase, :atom, constraints: [one_of: [:boot, :turn, :gate, :wait]], public?: true)
+
+    attribute(:phase, :atom,
+      constraints: [one_of: [:boot, :turn, :gate, :remote, :wait]],
+      public?: true
+    )
+
     attribute(:phase_at, :utc_datetime_usec, public?: true)
     attribute(:finished_at, :utc_datetime_usec, public?: true)
     create_timestamp(:inserted_at)
