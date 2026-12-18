@@ -480,7 +480,7 @@ defmodule LagrangeTestKit.Database do
 
   @doc """
   Deletes every row of `repo` whose #{Enum.join(@tenant_columns, ", ")} is
-  `tenant_id`, then its `tenants` row and the rows recorded with
+  `tenant_id`, then its row of `tenant_table/0` and the rows recorded with
   `committed/3`, retrying a delete a
   foreign key holds until the rows referring to it are gone.
   """
@@ -499,7 +499,7 @@ defmodule LagrangeTestKit.Database do
             do: {~s|DELETE FROM "#{table}" WHERE "#{column}"::text = $1|, [tenant_id]}
 
       keyed =
-        for {table, id} <- [{"tenants", tenant_id} | recorded],
+        for {table, id} <- [{tenant_table(), tenant_id} | recorded],
             do: {~s|DELETE FROM "#{table}" WHERE id::text = $1|, [id]}
 
       delete_in_order!(repo, tenant_rows ++ keyed)
@@ -507,6 +507,14 @@ defmodule LagrangeTestKit.Database do
     |> Task.async()
     |> Task.await(:infinity)
   end
+
+  @doc """
+  The table of the tenant rows: `tenant_table:` of
+  `config :lagrange_test_kit, LagrangeTestKit.Database`, default `"tenants"`
+  (`testing/FR-2190`).
+  """
+  @spec tenant_table() :: String.t()
+  def tenant_table, do: config()[:tenant_table] || "tenants"
 
   @doc false
   @spec tenant_tables(module()) :: [{String.t(), String.t()}]
