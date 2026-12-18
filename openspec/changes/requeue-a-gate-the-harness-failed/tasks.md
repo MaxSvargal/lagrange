@@ -5,7 +5,7 @@ Owner order of 2026-12-18 (lane lgfinish-1218); see proposal.md for the evidence
 ## 1. Never park a change on a harness verdict
 
 - [ ] 1.1 A finish gate verdict the harness caused is healed, graded once more and, when it stays the harness's, requeued with one `harness:` item and no `finish_parked`; a task gate's harness retry heals the slot first. Verify `coding-loop/FR-10177/S1` and `S2`: `mix test test/lagrange/loop/harness_verdict_test.exs` in packages/lagrange_loop green. {tier: deep}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1057 -- guarded the harness clause of finish_change with `false`; the S2 test failed on `assert events(loop, "finish_parked") == []`
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1077 -- guarded the harness clause of finish_change with `false`; the S2 test failed on `assert events(loop, "finish_parked") == []`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/harness_verdict_test.exs:56 -- a finish gate that names no failing step and no finding requeues, never parks
 - [ ] 1.2 The watch starts a requeued change after the host backoff and requeues the open finish questions whose reason names no failing step. Verify `coding-loop/FR-10178/S1` and `S2`: `mix test test/lagrange/loop/harness_verdict_test.exs` in packages/lagrange_loop green. {tier: deep}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:256 -- dropped the `HarnessVerdict.sweep/1` call from the tick; the S1 test failed
