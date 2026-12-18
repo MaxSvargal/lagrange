@@ -1,8 +1,8 @@
 ## Why
 
-The Ash sections of `openspec/specs/*/contract.md` are derived from the
+See design.md, Evidence. The Ash sections of `openspec/specs/*/contract.md` are derived from the
 resources by `mix gatehouse.openspec.ash_sync`
-(`Gatehouse.OpenSpec.AshSync`), but the whole file is read-only
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_sync.ex`), but the whole file is read-only
 (`readonly:`). Every product change that adds or edits Ash resources therefore
 stops at landing on a person step ("Ash sections diverge from the resources"):
 RESHER changes 81, 92, 175, 19, 21, 28 and 50 sit on it on 2026-12-18.
