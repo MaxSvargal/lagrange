@@ -16,8 +16,10 @@ defmodule Lagrange.Loop.Reap do
   reap kept is used as it is), and it is parked on an ask naming the owner
   that ended, with `orphaned: true` in the `reaped` event. The watch answers
   that ask as `rule:orphaned` (`Lagrange.Loop.Watch`) in the tick that reaps
-  it, while it answered fewer than `limit/0` times; past that it alerts the
-  orchestrator and asks no person (`coding-loop/FR-10018`).
+  it, while it answered fewer than `limit/0` times, not counting an answer to
+  a stop the watch made itself (`harness` in the `orphaned` event,
+  `coding-loop/FR-10174`); past that it alerts the orchestrator and asks no
+  person (`coding-loop/FR-10018`).
   """
   @moduledoc tier: :internal
 
@@ -173,6 +175,11 @@ defmodule Lagrange.Loop.Reap do
         for e <- events, e.kind == "answered", e.data["answered_by"] == @rule, do: e.task_run_id
       )
 
+    stops =
+      Enum.frequencies(
+        for e <- events, e.kind == "reaped", e.data["harness"] == true, do: e.task_run_id
+      )
+
     case Enum.uniq(parked) do
       [] ->
         []
@@ -191,9 +198,12 @@ defmodule Lagrange.Loop.Reap do
           id in ^(ids -- decided) and state == :waiting and like(ask, ^(@lead <> "%"))
         )
         |> Ash.read!()
-        |> Enum.map(&{&1, if(Map.get(answers, &1.id, 0) < @limit, do: :resume, else: :alert)})
+        |> Enum.map(&{&1, if(counted(answers, stops, &1.id) < @limit, do: :resume, else: :alert)})
     end
   end
+
+  # `coding-loop/FR-10174`: an answer to a stop the watch made spends no resume.
+  defp counted(answers, stops, id), do: Map.get(answers, id, 0) - Map.get(stops, id, 0)
 
   @doc "Who answers an orphan ask: `rule:orphaned`."
   @spec rule() :: String.t()
@@ -204,12 +214,12 @@ defmodule Lagrange.Loop.Reap do
   def limit, do: @limit
 
   # `coding-loop/FR-381`: a run with no ask whose loop was orphaned and whose
-  # worktree still exists; `{worktree, owner}` or `nil`.
+  # worktree still exists; `{worktree, owner, harness}` or `nil`.
   defp orphan(run) do
     with {:ok, loop} <- Ash.get(Loop, run.loop_id),
          true <- is_binary(loop.worktree) and File.dir?(loop.worktree),
          %{data: data} <- orphaned_event(loop) do
-      {loop.worktree, data["owner"] || loop.owner}
+      {loop.worktree, data["owner"] || loop.owner, data["harness"] == true}
     else
       _ -> nil
     end
@@ -226,7 +236,7 @@ defmodule Lagrange.Loop.Reap do
   # Keeps the worktree under the run's ref and parks on the orphan ask; a
   # clean worktree whose ref exists was kept by an earlier reap and parks on
   # that ref as it is. A keep that fails ends the run `failed` with why.
-  defp orphaned(run, {worktree, owner}) do
+  defp orphaned(run, {worktree, owner, harness}) do
     ref = "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
 
     kept =
@@ -246,7 +256,7 @@ defmodule Lagrange.Loop.Reap do
             "and the watch resumes it, up to #{@limit} times, then alerts the orchestrator"
 
         {"waiting", Ash.update!(run, %{ask: ask, ref: ref}, action: :park),
-         %{"orphaned" => true, "owner" => owner}}
+         %{"orphaned" => true, "owner" => owner, "harness" => harness}}
 
       {:error, why} ->
         {"failed", Ash.update!(run, %{}, action: :fault), %{"orphaned" => true, "keep" => why}}

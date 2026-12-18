@@ -7,7 +7,9 @@ defmodule Gatehouse.Text do
   lists, tracked or untracked but not ignored, holds no Cyrillic, unless a
   `text: [allow:]` entry, `{glob, reason}`, covers it. An entry with no
   reason, or one that covers no file holding Cyrillic, is a finding.
-  `cyrillic: :allow`, the default, checks nothing.
+  `cyrillic: [code: :warn]` warns on the code paths alone and refuses
+  nothing; specs, docs, priv text and messages are not judged
+  (`verification/FR-1041`). `cyrillic: :allow`, the default, checks nothing.
   """
   @moduledoc tier: :public
 
@@ -25,6 +27,7 @@ defmodule Gatehouse.Text do
               "u"
             )
   @sniff 8000
+  @code ["lib/**", "test/**", "config/**", "packages/*/lib/**", "packages/*/test/**"]
 
   # The UTF-8 lead bytes of the checked blocks: the first byte of a 2-byte
   # character, the first two of a 3-byte one (`0xD0` to `0xD4`, `0xE1 0xB2`,
@@ -36,6 +39,10 @@ defmodule Gatehouse.Text do
               <<lead::binary-size(2), _>> -> lead
             end
           end)
+
+  @doc false
+  @spec code_globs() :: [String.t()]
+  def code_globs, do: @code
 
   @doc false
   @spec cyrillic_ranges() :: [{non_neg_integer(), non_neg_integer()}]
@@ -102,14 +109,20 @@ defmodule Gatehouse.Text do
     case Keyword.get(section, :cyrillic, :allow) do
       :allow -> []
       :forbid -> scan(root, Keyword.get(section, :allow, []))
+      scoped when is_list(scoped) -> warn(root, Keyword.get(scoped, :code, :allow))
     end
   end
 
+  defp warn(root, :warn) do
+    for {rel, [first | _] = lines} <- held(root, @code),
+        do: %{finding(rel, first, stray(length(lines))) | advisory: true}
+  end
+
+  defp warn(_root, _setting), do: []
+
   defp scan(root, entries) do
     {entries, malformed} = Enum.split_with(entries, &valid?/1)
-
-    held =
-      for rel <- files(root), lines = cyrillic_lines(root, rel), lines != [], do: {rel, lines}
+    held = held(root, "**")
 
     strays =
       for {rel, [first | _] = lines} <- held,
@@ -164,5 +177,10 @@ defmodule Gatehouse.Text do
       not String.contains?(binary_part(text, 0, min(byte_size(text), @sniff)), <<0>>)
   end
 
-  defp files(root), do: Gatehouse.SourceRules.listed(root, "**", excluded: true)
+  defp held(root, globs) do
+    for rel <- Gatehouse.SourceRules.listed(root, globs, excluded: true),
+        lines = cyrillic_lines(root, rel),
+        lines != [],
+        do: {rel, lines}
+  end
 end

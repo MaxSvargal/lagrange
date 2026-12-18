@@ -14,6 +14,7 @@ defmodule Gatehouse.Friction do
   alias Gatehouse.Catches
 
   @window_days 7
+  @check_days 14
 
   @typedoc "A refusal's key and fix line."
   @type refusal :: {String.t(), String.t()}
@@ -196,8 +197,9 @@ defmodule Gatehouse.Friction do
   friction ledger and each failed catch-ledger step over a window, with its
   count, branches, repeats on one head and fix line; with `--transcripts DIR`
   the harness's own refusals, counted from session files by
-  `priv/harness_refusals.tsv`. `fixes` maps a `<gate>/<step>` key to its
-  fix line. It changes no gate and no ledger.
+  `priv/harness_refusals.tsv`; then each refused step's refusals, minutes
+  lost and real catches over #{@check_days} days. `fixes` maps a `<gate>/<step>`
+  key to its fix line. It changes no gate and no ledger.
   """
   @spec report(Path.t(), [String.t()], %{String.t() => String.t()}) :: String.t()
   def report(root, argv, fixes \\ %{}) do
@@ -209,10 +211,92 @@ defmodule Gatehouse.Friction do
     days = Keyword.get(opts, :since, @window_days)
     read = fn path -> if path && File.regular?(path), do: [File.read!(path)], else: [] end
 
-    rows = rows(read.(path(root))) ++ failed(read.(Catches.path(root)), fixes)
+    ledger = read.(Catches.path(root))
+    rows = rows(read.(path(root))) ++ failed(ledger, fixes)
     harness = if dir = opts[:transcripts], do: harness(dir)
+    now = DateTime.utc_now()
 
-    render(causes(rows, DateTime.utc_now(), days), days, harness)
+    render(causes(rows, now, days), days, harness) <> checks_text(checks(root, ledger, now))
+  end
+
+  # Each step of catch ledger `texts` refused in the last #{@check_days} days with its
+  # refusals, the minutes its red runs took and its real catches: refusals
+  # whose head differs from the head of the step's next passing row by a
+  # change to code (`Gatehouse.Text.code_globs/0`), not only to the check's
+  # own files (`verification/FR-9191`).
+  @spec checks(Path.t(), [String.t()], DateTime.t()) :: [map()]
+  defp checks(root, texts, now) do
+    since = DateTime.add(now, -@check_days, :day)
+    code = Gatehouse.Glob.to_regex(Gatehouse.Text.code_globs())
+
+    texts
+    |> Enum.flat_map(&String.split(&1, "\n", trim: true))
+    |> Enum.flat_map(fn line ->
+      with [time, gate, step, status, seconds | rest] <- String.split(line, "\t"),
+           {:ok, time, _} <- DateTime.from_iso8601(time),
+           true <- DateTime.compare(time, since) != :lt,
+           {seconds, _} <- Float.parse(seconds) do
+        [
+          %{
+            time: time,
+            key: "#{gate}/#{step}",
+            status: status,
+            seconds: seconds,
+            head: List.first(rest, "")
+          }
+        ]
+      else
+        _ -> []
+      end
+    end)
+    |> Enum.sort_by(& &1.time, DateTime)
+    |> Enum.group_by(& &1.key)
+    |> Enum.flat_map(fn {key, rows} ->
+      case Enum.filter(rows, &(&1.status == "failed")) do
+        [] ->
+          []
+
+        reds ->
+          [
+            %{
+              key: key,
+              refusals: length(reds),
+              minutes: Float.round(Enum.sum_by(reds, & &1.seconds) / 60, 1),
+              catches: Enum.count(reds, &caught?(root, &1, rows, code))
+            }
+          ]
+      end
+    end)
+    |> Enum.sort_by(&{-&1.refusals, &1.key})
+  end
+
+  defp caught?(root, red, rows, code) do
+    with %{head: fixed} <-
+           Enum.find(
+             rows,
+             &(&1.status in ["ok", "warned"] and DateTime.after?(&1.time, red.time))
+           ),
+         true <- fixed not in ["", red.head] and red.head != "",
+         {out, 0} <-
+           System.cmd("git", ["diff", "--name-only", red.head, fixed],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+      out |> String.split("\n", trim: true) |> Enum.any?(&Regex.match?(code, &1))
+    else
+      _ -> false
+    end
+  end
+
+  defp checks_text(checks) do
+    lines =
+      for c <- checks, into: "" do
+        "| `#{c.key}` | #{c.refusals} | #{c.minutes} | #{c.catches} |\n"
+      end
+
+    "\nPer check over the last #{@check_days} days\n\n" <>
+      "| Check | Refusals | Minutes lost | Real catches |\n|---|---|---|---|\n" <>
+      if(checks == [], do: "| no refusals | 0 | 0 | 0 |\n", else: lines)
   end
 
   # The report's text: the causes, then the harness's own refusals when counted.

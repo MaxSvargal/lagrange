@@ -142,6 +142,26 @@ defmodule Gatehouse.TextTest do
     end
   end
 
+  @tag subject: "verification/FR-9189/S1"
+  test "code: :warn warns on code paths alone and blocks nothing", %{tmp_dir: root} do
+    project(root, [cyrillic: [code: :warn]], %{
+      "lib/a.ex" => "# #{@word}\n",
+      "packages/p/test/b_test.exs" => "x\n#{@word}\n",
+      "docs/guide.md" => "#{@word}\n",
+      "openspec/specs/x/spec.md" => "#{@word}\n",
+      "packages/p/priv/text.txt" => "#{@word}\n"
+    })
+
+    found = Text.findings(root)
+
+    assert Enum.map(found, &{&1.file, &1.line}) == [
+             {"lib/a.ex", 1},
+             {"packages/p/test/b_test.exs", 2}
+           ]
+
+    refute Enum.any?(found, &Gatehouse.Finding.blocks?(&1, true))
+  end
+
   @tag subject: "verification/FR-1043/S1"
   test "the rule is off by default and when set to allow", %{tmp_dir: root} do
     project(root, [], %{"docs/guide.md" => "#{@word}\n"})

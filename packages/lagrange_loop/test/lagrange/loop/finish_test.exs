@@ -172,33 +172,30 @@ defmodule Lagrange.Loop.FinishTest do
     assert File.read!(Path.join(root, "lib/app.ex")) =~ "# both"
   end
 
-  test "coding-loop/FR-020/S3 a failing finish command goes to a repair; no reviewer runs",
+  @tag scenario: "coding-loop/FR-10172/S1"
+  test "coding-loop/FR-020/S3 coding-loop/FR-10172/S1 a failing finish command runs after the landing",
        %{dir: dir} do
     config =
-      "[models: [coder: \"opus\", fallback: \"sonnet\"], finish: [critical: [\"echo mutants survived; exit 3\"]]]"
+      "[models: [coder: \"opus\", fallback: \"sonnet\"], finish: [coupled: [\"echo mutants survived; exit 3\"]]]"
 
-    root = fixture(dir, radius: "critical", config: config)
-    head = git!(root, ["rev-parse", "main"])
-    review = ScriptedAgent.start([verdict("pass")])
+    root = fixture(dir, config: config)
 
-    {{:ok, :waiting, _}, script} =
-      run_loop(root, ["c"], edits(1) ++ [%{write: %{"lib/fix.ex" => "ok"}}], review: review)
+    {{:ok, :converged, loop}, script} = run_loop(root, ["c"], edits(1), review: [verdict("pass")])
 
-    [_task, repair | _] = ScriptedAgent.requests(script)
-    assert repair.prompt =~ "exited 3"
-    assert repair.prompt =~ "mutants survived"
-    assert ScriptedAgent.requests(review) == []
-    refute archived?(root)
-    assert git!(root, ["rev-parse", "main"]) == head
+    assert [_task] = ScriptedAgent.requests(script)
+    assert archived?(root)
+    assert first_parents(root) == ["c", "fixture"]
+    assert [landed] = events(loop, "landed")
+    assert [%{data: %{"findings" => [finding]}} = extras] = events(loop, "finish_commands")
+    assert finding =~ "mutants survived"
+    assert extras.seq > landed.seq
   end
 
   @tag scenario: "coding-loop/FR-005/S3"
   test "coding-loop/FR-005/S3 a blocked finish repair waits on a person and takes the answer",
        %{dir: dir} do
-    config =
-      "[models: [coder: \"opus\", fallback: \"sonnet\"], finish: [critical: [\"echo mutants survived; exit 3\"]]]"
-
-    root = fixture(dir, radius: "critical", config: config)
+    root = fixture(dir)
+    finding = %{"file" => "lib/c1.ex", "line" => 1, "message" => "mutants survived"}
 
     blocked = %{
       "partial" => true,
@@ -206,17 +203,23 @@ defmodule Lagrange.Loop.FinishTest do
       "learned" => "nothing",
       "fragile" => "nothing",
       "next" => "kill the mutants",
-      "blocked" => "the mutants need a decision"
+      "blocked" => %{
+        "kind" => "product_question",
+        "text" => "the mutants need a decision",
+        "evidence" => "lib/c1.ex:1"
+      }
     }
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], edits(1) ++ [%{note: blocked}, %{write: %{"lib/fix.ex" => "ok"}}],
-        review: [verdict("pass")]
+        review: [verdict("block", [finding]), verdict("pass")]
       )
 
     [_task, repair] = runs(loop)
     assert {repair.task, repair.state} == {"finish-1", :waiting}
-    assert repair.ask == "blocked: task finish-1: the mutants need a decision"
+
+    assert repair.ask ==
+             "blocked: task finish-1: product_question: the mutants need a decision (evidence: lib/c1.ex:1)"
 
     assert {:ok, :converged} =
              Runner.answer(root, String.slice(repair.id, 0, 8), "kill them",

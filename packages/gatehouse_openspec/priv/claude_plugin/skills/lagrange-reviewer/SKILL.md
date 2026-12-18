@@ -182,7 +182,7 @@ over a red or missing verdict.
 - Edit the lane's work, an approved spec, a contract or the principles.
 - Decide an escalation item, or accept or reject a landed change.
 - Push, or deploy to production.
-- Write Cyrillic or other non-English text into the repository.
+- Write Cyrillic or other non-English text into code (a warning, never a refusal; specs, docs and messages are not judged).
 - Append to a store by hand: a lesson goes through
   `mix lagrange.lessons add`, and `mix gatehouse.stores` names every
   store's writer.
