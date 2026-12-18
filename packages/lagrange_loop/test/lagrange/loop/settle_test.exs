@@ -469,4 +469,82 @@ defmodule Lagrange.Loop.SettleTest do
     assert Enum.sort(Enum.map(closed, & &1.id)) == Enum.sort([wait.id, ask.id, expired.id])
     assert Ash.get!(Item, live.id).closed_at == nil
   end
+
+  @by [by: :orchestrator, person: "runner", surface: "runner", session: nil]
+
+  @faults [
+    {"1.1",
+     "blocked: task 1.1: needs_person: cp deps/ash/priv/x: EPERM (not owner); the deps owner must fix it"},
+    {"1.2", "blocked: task 1.2: needs_person: mix test: ENOSPC, no space left on device"}
+  ]
+
+  # On 178 on 2026-12-18 runs 63d6a7cc, 07ed68de and a2b53b4f asked the person over
+  # a "not owner" copy into a slot's deps/, which the needs_person class matched on "owner".
+  @tag scenario: "coding-loop/FR-10195/S1"
+  test "a machine fault is retried on a fresh slot, then alerts the orchestrator, never the person",
+       %{dir: dir} do
+    root = root!(dir)
+    for {task, ask} <- @faults, do: parked!(root, task, ask)
+
+    assert [%{class: "environment", action: :retry}, %{class: "environment", action: :retry}] =
+             settle(root)
+
+    for _ <- 2..Blocked.env_limit() do
+      parked!(root, "1.1", elem(hd(@faults), 1))
+      assert [%{class: "environment", action: :retry}] = settle(root)
+    end
+
+    last = parked!(root, "1.1", elem(hd(@faults), 1))
+    assert [%{class: "environment", action: :alert}] = settle(root)
+    assert Ash.get!(TaskRun, last.id).state == :waiting
+    assert Decide.addressee(root, last) == "orchestrator"
+    assert [%{addressee: "orchestrator"}] = for(i <- Inbox.rows(root), i.kind == "alert", do: i)
+    assert Enum.filter(Inbox.rows(root), &(&1.addressee == "person")) == []
+  end
+
+  @tag scenario: "coding-loop/FR-10195/S1"
+  test "a missing tool and a seat template failure are machine faults; a product question is not" do
+    assert Blocked.env_fault("sh: 1: rebar3: command not found") == "tool"
+    assert Blocked.env_fault("the seat template failed to build: exit 2") == "template"
+    assert Blocked.env_fault("which owner of the invoice signs it?") == nil
+  end
+
+  @tag scenario: "coding-loop/FR-10197/S1"
+  test "a machine ask already escalated to the person is the runner's and the orchestrator's",
+       %{dir: dir} do
+    root = root!(dir)
+    {task, ask} = hd(@faults)
+    run = parked!(root, task, ask)
+    assert {:ok, _} = Decide.escalate(root, {:run, run.id}, @by)
+    assert Decide.addressee(root, run) == "person"
+
+    assert {:ok, :decided, _} = Decide.decide(root, {:run, run.id}, "resume", @by)
+
+    retried = parked!(root, task, ask)
+    assert {:ok, _} = Decide.escalate(root, {:run, retried.id}, @by)
+    assert [%{class: "environment", action: :retry}] = settle(root)
+    assert %{state: :failed} = Ash.get!(TaskRun, retried.id)
+
+    asked = parked!(root, "1.2", "which lot does the writer read?")
+    assert {:ok, _} = Decide.escalate(root, {:run, asked.id}, @by)
+    assert {:error, refused} = Decide.decide(root, {:run, asked.id}, "lot 2", @by)
+    assert refused =~ "addressed to the person"
+  end
+
+  # On 178 on 2026-12-18 the limit asks of product 153 stayed after the limit ended:
+  # their items were escalated to the person, which the runner's settle skipped.
+  @tag scenario: "coding-loop/FR-10197/S2"
+  test "a limit ask escalated to the person is retried once a probe is accepted", %{dir: dir} do
+    root = root!(dir)
+
+    run =
+      parked!(root, "1.1", Settle.limit_ask("every account is held until 2026-12-18T09:00:00Z"))
+
+    assert {:ok, _} = Decide.escalate(root, {:run, run.id}, @by)
+
+    assert [%{class: "limit", action: :retry}] =
+             Settle.tick(root, head(root), [], now: later(), probe: probe(true))
+
+    assert %{state: :failed} = Ash.get!(TaskRun, run.id)
+  end
 end

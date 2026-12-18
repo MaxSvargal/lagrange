@@ -251,6 +251,7 @@ defmodule Lagrange.Loop.Watch do
     # After `orphans/3`, which reads the units it orphans.
     if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1, config))
+    Reap.close_alerts(root, asks)
     if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
     # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
     Lagrange.Loop.SeatWait.answer(root)
@@ -3550,7 +3551,7 @@ defmodule Lagrange.Loop.Watch do
       addressee: "orchestrator",
       change: run.change,
       task: run.task,
-      key: "harness:#{run.change}:#{run.task}:orphaned",
+      key: Reap.alert_key(run),
       reason:
         "the process of run #{String.slice(run.id, 0, 8)} (#{run.change} #{run.task}) ended " <>
           "#{Reap.limit()} times after the watch resumed it; its work is kept at #{run.ref}",
