@@ -136,6 +136,20 @@ defmodule Gatehouse.GatesSinceTest do
     assert line =~ "no ancestor of HEAD"
   end
 
+  @tag scenario: "testing/FR-9182/S4"
+  test "a precommit since a ref runs only the steps whose paths changed since it",
+       %{dir: dir, base: base} do
+    change!(dir, "notes.md")
+    since = dir |> GitFixture.git!(~w(rev-parse HEAD)) |> String.trim()
+    Gates.main(:precommit, [gates: Gate], since: since)
+    assert ran(dir) == ["whole"]
+
+    File.rm!(Path.join(dir, "ran"))
+    change!(dir, "lib/a.ex")
+    Gates.main(:precommit, [gates: Gate], since: base)
+    assert ran(dir) == ["lib", "whole"]
+  end
+
   @tag scenario: "verification/FR-1180/S3"
   test "an unknown ref runs every step whole", %{dir: dir} do
     change!(dir, "notes.md")

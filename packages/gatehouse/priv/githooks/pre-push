@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A push to `main` waits on no `prepush` pass (owner 2026-12-10; the whole `mix prepush` proves main after it lands, testing/FR-1190): it needs the recorded `mix precommit` pass on its head, unless it changes only `.openspec.yaml` files on top of the remote's main, or the recorded `mix prepush` pass when it removes a package (testing/FR-1043), and a clean id and status check of its own tree. Any other push runs `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
+# A push to `main` waits on no `prepush` pass (owner 2026-12-10; the whole `mix prepush` proves main after it lands, testing/FR-1190): it needs the recorded `mix precommit` pass on its head (or a passed ancestor and the steps changed since it, testing/FR-9182), unless it changes only `.openspec.yaml` files on top of the remote's main, or the recorded `mix prepush` pass when it removes a package (testing/FR-1043), and a clean id and status check of its own tree. Any other push runs `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"

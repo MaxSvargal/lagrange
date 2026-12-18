@@ -2,9 +2,10 @@ defmodule Gatehouse.HotfixLand do
   @moduledoc """
   Lands the checked-out hotfix branch on a remote's `main` without the gates,
   as the owner's standing grant for hotfixes allows: merge the remote's main,
-  compile, run the tests the branch's diff reaches, rehearse the loop when the
-  `loop.rehearsal` step rejects the tree, then push fast-forward
-  (`mix gatehouse.hotfix.land`).
+  compile, run the tests the branch's diff reaches when asked, rehearse the loop
+  when the `loop.rehearsal` step rejects the tree, check the tree's OpenSpec ids
+  and statuses, then push fast-forward (`mix gatehouse.hotfix.land`,
+  `landing/FR-008`). Every child `mix` runs in the task's `Mix.env()`.
   """
   @moduledoc tier: :internal
 
@@ -12,8 +13,14 @@ defmodule Gatehouse.HotfixLand do
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Store}
 
-  @switches [remote: :string, tests: :string, skip_tests: :boolean, dry_run: :boolean]
-  @steps ~w(clean fetch merge compile tests rehearse refetch push)a
+  @switches [
+    remote: :string,
+    tests: :string,
+    run_tests: :boolean,
+    skip_tests: :boolean,
+    dry_run: :boolean
+  ]
+  @steps ~w(clean fetch merge compile tests rehearse refetch tree_check push)a
   @codes %{
     clean: 3,
     fetch: 7,
@@ -22,7 +29,8 @@ defmodule Gatehouse.HotfixLand do
     refetch: 11,
     tests: 12,
     rehearse: 13,
-    push: 14
+    push: 14,
+    tree_check: 15
   }
   @rehearsal_message "Rehearse the open changes on the hotfix's tree"
   @tail 30
@@ -46,14 +54,17 @@ defmodule Gatehouse.HotfixLand do
   defp options(opts) do
     tests = String.split(opts[:tests] || "", ",", trim: true)
 
-    if opts[:skip_tests] && tests != [] do
-      {:error, "--skip-tests and --tests contradict each other; pass one\n" <> usage()}
+    run_tests = opts[:run_tests] == true or tests != []
+
+    if opts[:skip_tests] && run_tests do
+      {:error,
+       "--skip-tests and --tests or --run-tests contradict each other; pass one\n" <> usage()}
     else
       {:ok,
        %{
          remote: opts[:remote],
          tests: tests,
-         skip_tests: opts[:skip_tests] == true,
+         skip_tests: not run_tests,
          dry_run: opts[:dry_run] == true
        }}
     end
@@ -61,7 +72,7 @@ defmodule Gatehouse.HotfixLand do
 
   defp usage,
     do:
-      "usage: mix gatehouse.hotfix.land [--remote REMOTE] [--tests FILE,...] [--skip-tests] [--dry-run]"
+      "usage: mix gatehouse.hotfix.land [--remote REMOTE] [--run-tests] [--tests FILE,...] [--skip-tests] [--dry-run]"
 
   @doc "The steps a landing under `opts` runs, in order."
   @spec plan(opts()) :: [atom()]
@@ -199,6 +210,18 @@ defmodule Gatehouse.HotfixLand do
         else:
           {:error, "NOT-FF: #{ctx.ref} moved to #{short(old)}, which HEAD lacks; run this again",
            ""}
+    end
+  end
+
+  defp step(:tree_check, ctx) do
+    head = rev(ctx.root, "HEAD")
+
+    with true <- Mix.Task.get("gatehouse.openspec.tree_check") != nil,
+         {_out, 0} <- mix(ctx.root, ["gatehouse.openspec.tree_check", head]) do
+      {:ok, "tree_check: #{short(head)} green", ctx}
+    else
+      false -> {:ok, "tree_check: no gatehouse.openspec.tree_check task here", ctx}
+      {out, _status} -> {:error, "tree_check: red on #{short(head)}", out}
     end
   end
 
@@ -353,6 +376,7 @@ defmodule Gatehouse.HotfixLand do
 
   defp mix(root, args, env \\ []) do
     mix = Config.override(:mix) || System.find_executable("mix") || "mix"
+    env = [{"MIX_ENV", Atom.to_string(Mix.env())} | env]
     System.cmd(mix, args, cd: root, env: env, stderr_to_stdout: true)
   end
 

@@ -10,12 +10,16 @@ defmodule Mix.Tasks.Gatehouse.Passed do
   names its line and the step to append (`testing/FR-1226`). A row in another
   worktree of the same repository counts when its tree is `commit`'s tree here and
   this checkout is clean, and the answer names that worktree (`testing/FR-1411`).
-  It runs no step, so the pre-push hook calls it.
+  It runs no step but the one below, so the pre-push hook calls it.
 
   `precommit`, the gate the trunk pre-push reads (`testing/FR-1190`), also
   passes on a green `precommit` verdict of the commit's tree
   (`testing/FR-1113`) and on a recorded `prepush` pass of the commit
-  (`testing/FR-9158`).
+  (`testing/FR-9158`). Short of those it never runs the whole gate
+  (`testing/FR-9182`): the pass of the newest passed ancestor stands when only
+  `openspec/`, `docs/` or `*.md` paths changed since it (`priv/gettext/` is
+  code), else the checkout clean at `commit` runs
+  `mix gatehouse.run precommit --since ANCESTOR`.
 
   With `openspec.check` it takes the commits a push sends and exits 0 when
   the tree of each has a green `openspec.check` verdict of the current check
@@ -27,6 +31,8 @@ defmodule Mix.Tasks.Gatehouse.Passed do
       mix gatehouse.passed openspec.check <commit>...
   """
   use Mix.Task
+
+  @ancestors 50
 
   @impl Mix.Task
   def run(["openspec.check" | commits]) when commits != [] do
@@ -90,14 +96,70 @@ defmodule Mix.Tasks.Gatehouse.Passed do
   defp precommit_passed(commit, root) do
     with :none <- precommit_verdict(commit, root),
          {:error, reason} <- recorded("precommit", commit, root),
-         {:error, _prepush} <- recorded("prepush", commit, root) do
+         {:error, _prepush} <- recorded("prepush", commit, root),
+         nil <- passed_ancestor(commit, root) do
       {:error, reason}
     else
       {:verdict, at} -> {:ok, "green verdict #{at} on its tree"}
       {:ok, nil} -> {:ok, "recorded"}
       {:ok, worktree} -> {:ok, "recorded in #{worktree}"}
+      ancestor when is_binary(ancestor) -> since_ancestor(commit, ancestor, root)
     end
   end
+
+  # testing/FR-9182: the newest of the commit's last @ancestors ancestors with a precommit pass.
+  defp passed_ancestor(commit, root) do
+    case git(root, ["rev-list", "--max-count=#{@ancestors}", commit <> "^"]) do
+      {out, 0} ->
+        out
+        |> String.split("\n", trim: true)
+        |> Enum.find(&Gatehouse.Gates.passed?("precommit", &1, root))
+
+      _no_parent ->
+        nil
+    end
+  end
+
+  defp since_ancestor(commit, ancestor, root) do
+    {out, 0} = git(root, ["diff", "--name-only", ancestor, commit])
+    paths = String.split(out, "\n", trim: true)
+    {head, _status} = git(root, ["rev-parse", "--verify", "-q", commit <> "^{commit}"])
+
+    cond do
+      Enum.all?(paths, &unread?/1) ->
+        {:ok,
+         "the pass of #{short(ancestor)} stands: #{length(paths)} paths no compile or test reads changed since"}
+
+      Gatehouse.Gates.clean_head(root) == String.trim(head) ->
+        run_since(ancestor, root)
+
+      true ->
+        {:error,
+         "#{short(ancestor)} passed; check out #{commit} clean and run `mix gatehouse.run precommit --since #{ancestor}`"}
+    end
+  end
+
+  defp unread?(path) do
+    not String.contains?("/" <> path, "/priv/gettext/") and
+      (String.starts_with?(path, ["openspec/", "docs/"]) or String.ends_with?(path, ".md"))
+  end
+
+  defp run_since(ancestor, root) do
+    mix = Gatehouse.Config.override(:mix) || System.find_executable("mix") || "mix"
+    Mix.shell().info("precommit: the steps whose inputs changed since #{short(ancestor)}")
+
+    case System.cmd(mix, ["gatehouse.run", "precommit", "--since", ancestor],
+           cd: root,
+           env: [{"MIX_ENV", System.get_env("MIX_ENV") || "test"}],
+           into: IO.stream(),
+           stderr_to_stdout: true
+         ) do
+      {_out, 0} -> {:ok, "the steps changed since #{short(ancestor)} green"}
+      {_out, status} -> {:error, "the steps changed since #{short(ancestor)} exited #{status}"}
+    end
+  end
+
+  defp git(root, args), do: System.cmd("git", args, cd: root, stderr_to_stdout: true)
 
   defp precommit_verdict(commit, root) do
     with {out, 0} <-

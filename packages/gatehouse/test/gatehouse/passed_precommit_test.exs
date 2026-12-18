@@ -86,4 +86,89 @@ defmodule Gatehouse.PassedPrecommitTest do
     assert passed(ctx.repo, "precommit", next) == nil
     assert passed(ctx.repo, "precommit", ctx.head) == {:shutdown, 1}
   end
+
+  # A `mix` that appends its argv to `calls` and exits `status`.
+  defp mix!(repo, status) do
+    dir = Path.join(Path.dirname(repo), "bin-#{Path.basename(repo)}")
+    calls = Path.join(dir, "calls")
+    File.rm(calls)
+    put!(dir, "mix", "#!/bin/sh\necho \"$*\" >> '#{calls}'\nexit #{status}\n")
+    File.chmod!(Path.join(dir, "mix"), 0o755)
+    Gatehouse.Config.put_scoped(:mix, Path.join(dir, "mix"))
+    calls
+  end
+
+  defp calls(path), do: if(File.exists?(path), do: File.read!(path), else: "")
+
+  defp head!(repo), do: repo |> git!(["rev-parse", "HEAD"]) |> String.trim()
+
+  @tag scenario: "testing/FR-9182/S1"
+  test "a commit whose tree is a passed tree passes and runs nothing", ctx do
+    calls = mix!(ctx.repo, 1)
+    in_root(ctx.repo, fn -> Mix.Tasks.Gatehouse.Passed.Record.run(["precommit"]) end)
+    git!(ctx.repo, ["commit", "-q", "--allow-empty", "-m", "reworded"])
+
+    assert passed(ctx.repo, "precommit", head!(ctx.repo)) == nil
+    assert calls(calls) == ""
+  end
+
+  @tag scenario: "testing/FR-9182/S2"
+  test "only paths no compile or test reads changed since a passed ancestor: its pass stands",
+       ctx do
+    calls = mix!(ctx.repo, 1)
+    :ok = Verdicts.record(ctx.repo, %{tree: ctx.tree, gate: "precommit", status: "ok"})
+    put!(ctx.repo, "openspec/changes/c/contract.yaml", "status: approved\n")
+    commit!(ctx.repo, "approve")
+    put!(ctx.repo, "docs/a.md", "doc\n")
+    put!(ctx.repo, "packages/p/README.md", "readme\n")
+    commit!(ctx.repo, "docs")
+
+    assert passed(ctx.repo, "precommit", head!(ctx.repo)) == nil
+    assert_received {:mix_shell, :info, ["precommit: passed on " <> how]}
+    assert how =~ "the pass of #{String.slice(ctx.head, 0, 12)} stands: 3 paths"
+    assert calls(calls) == ""
+  end
+
+  @tag scenario: "testing/FR-9182/S3"
+  test "code changed since a passed ancestor runs only the steps changed since it", ctx do
+    calls = mix!(ctx.repo, 0)
+    :ok = Verdicts.record(ctx.repo, %{tree: ctx.tree, gate: "precommit", status: "ok"})
+    put!(ctx.repo, "priv/gettext/en/LC_MESSAGES/x.md", "x\n")
+    commit!(ctx.repo, "gettext")
+
+    assert passed(ctx.repo, "precommit", head!(ctx.repo)) == nil
+    assert calls(calls) == "gatehouse.run precommit --since #{ctx.head}\n"
+
+    calls = mix!(ctx.repo, 1)
+    put!(ctx.repo, "a.txt", "code\n")
+    commit!(ctx.repo, "code")
+
+    assert passed(ctx.repo, "precommit", head!(ctx.repo)) == {:shutdown, 1}
+    assert calls(calls) == "gatehouse.run precommit --since #{ctx.head}\n"
+  end
+
+  @tag scenario: "testing/FR-9182/S3"
+  test "a commit the checkout is not at is refused with the command, running nothing", ctx do
+    calls = mix!(ctx.repo, 0)
+    :ok = Verdicts.record(ctx.repo, %{tree: ctx.tree, gate: "precommit", status: "ok"})
+    put!(ctx.repo, "a.txt", "code\n")
+    commit!(ctx.repo, "code")
+    pushed = head!(ctx.repo)
+    put!(ctx.repo, "a.txt", "dirty\n")
+
+    assert passed(ctx.repo, "precommit", pushed) == {:shutdown, 1}
+    assert_received {:mix_shell, :error, [refused]}
+    assert refused =~ "mix gatehouse.run precommit --since #{ctx.head}"
+    assert calls(calls) == ""
+  end
+
+  @tag scenario: "testing/FR-9182/S3"
+  test "with no passed ancestor the push is refused and no gate runs", ctx do
+    calls = mix!(ctx.repo, 0)
+    put!(ctx.repo, "a.txt", "code\n")
+    commit!(ctx.repo, "code")
+
+    assert passed(ctx.repo, "precommit", head!(ctx.repo)) == {:shutdown, 1}
+    assert calls(calls) == ""
+  end
 end

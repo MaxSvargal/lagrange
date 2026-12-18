@@ -1597,9 +1597,10 @@ defmodule Gatehouse.Gates do
 
   defp gate_run(:precommit, _config, steps, root, step_opts, opts) do
     fn ->
-      case scope(:precommit, opts) do
-        nil -> run(steps, [changed: nil] ++ step_opts)
-        changed -> run(steps, [changed: changed] ++ precommit_keys(steps, root, step_opts))
+      case {step_opts[:changed], scope(:precommit, opts)} do
+        {since, _scope} when is_list(since) -> run(steps, step_opts)
+        {nil, nil} -> run(steps, [changed: nil] ++ step_opts)
+        {nil, changed} -> run(steps, [changed: changed] ++ precommit_keys(steps, root, step_opts))
       end
     end
   end
@@ -1681,7 +1682,6 @@ defmodule Gatehouse.Gates do
     Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
   end
 
-  defp since(:precommit, _root, _ref), do: nil
   defp since(_gate, _root, nil), do: nil
 
   defp since(_gate, root, ref) do

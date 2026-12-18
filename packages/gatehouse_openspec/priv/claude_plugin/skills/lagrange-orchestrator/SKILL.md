@@ -187,7 +187,7 @@ After a landing, name the expected number and a check about two hours later as a
 
 ## Hotfixes
 
-A hotfix is a lane like any other, landed by `mix lagrange.ship` the moment it merges and compiles; its checks run after. Its effect reaches the hosts through the pin watch (`after_main`) and `mix host.converge --follow-main`, never a hand bump, restart or script copy: a step done by hand is a failed mechanism, so draft its fix in the same turn with the measurement as evidence.
+A fix lands with `mix gatehouse.hotfix.land` from its branch (`--dry-run` first, rerun on `NOT-FF`) or `mix lagrange.ship BRANCH`, never a plain `git push` to `main`: the landing merges, compiles in the test environment, runs no test unless `--run-tests` asks, checks the tree's OpenSpec ids and pushes fast-forward in minutes (`landing/FR-008`). A hotfix is a lane like any other, landed by `mix lagrange.ship` the moment it merges and compiles; its checks run after. Its effect reaches the hosts through the pin watch (`after_main`) and `mix host.converge --follow-main`, never a hand bump, restart or script copy: a step done by hand is a failed mechanism, so draft its fix in the same turn with the measurement as evidence.
 
 ## Decide or ask
 
