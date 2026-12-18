@@ -3263,7 +3263,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
 
     Git.run!(root, ["fetch", "-q", remote])
-    work = Path.join(System.tmp_dir!(), "lagrange-approve-#{System.pid()}-#{System.unique_integer([:positive])}")
+
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "lagrange-approve-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     base = Gatehouse.Base.ref(root)
     tip = if String.starts_with?(base, remote <> "/"), do: base, else: "#{remote}/#{base}"
     Git.run!(root, ["worktree", "add", "-q", "--detach", work, tip])
