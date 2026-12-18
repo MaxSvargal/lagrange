@@ -20,7 +20,7 @@
 
 ### Options
 
-Running the finish commands in a unit of their own after the landing was set aside: the run already holds the worktree, and a red command is recorded either way. Reading the row's file by the checkout's name was set aside: the row name is not the checkout's basename on every host.
+Two-way door: each edit reverts alone. Running the finish commands in a unit of their own after the landing was set aside: the run already holds the worktree, and a red command is recorded either way. Reading the row's file by the checkout's name was set aside: the row name is not the checkout's basename on every host.
 
 ### Load and time budget
 
