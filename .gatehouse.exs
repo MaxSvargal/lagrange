@@ -261,8 +261,8 @@
   # The lander proves a queued lane on this host (coding-loop/FR-682).
   land: [proof: :local, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
   text: [
-    # Owner 2026-12-18: Cyrillic is not blocked anywhere (specs, docs, code); English in code is a preference, not a gate.
-    cyrillic: :allow,
+    # Owner 2026-12-18: Cyrillic is not blocked anywhere; in code it warns (verification/FR-9189).
+    cyrillic: [code: :warn],
     allow: [
       {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
        "Russian translations; move out by ship-russian-translations-as-a-locale-package"},

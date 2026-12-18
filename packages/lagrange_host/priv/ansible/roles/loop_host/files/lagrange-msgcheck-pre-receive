@@ -43,15 +43,16 @@ if [ -e "$target" ] && printf '%s\n' "$updates" | grep -qE ' refs/(heads|tags|cl
 fi
 
 # deployment/FR-604: the product's own choice at the pushed tip decides. A tip whose `.gatehouse.exs` holds exactly one
-# `text: [...]` list whose first `cyrillic:` setting is `:allow` (verification/FR-1041) is not judged. The match is
+# `text: [...]` list whose first `cyrillic:` setting is `:allow` (verification/FR-1041) or a scoped list such as
+# `[code: :warn]` (verification/FR-9190) is not judged. The match is
 # deliberately narrower than Gatehouse's Elixir reader (comments cut, one list, one setting) so a doubtful file fails
 # closed: no file, `:forbid`, a commented or nested setting, or two `text:` lists all keep the check on.
 tip_allows() {
   flat=$(git show "$1:.gatehouse.exs" 2>/dev/null | sed 's/#.*//' | tr '\n' ' ') || return 1
   blocks=$(printf '%s\n' "$flat" | grep -oE '(^|[^[:alnum:]_])text:[[:space:]]*\[[^]]*') || return 1
   [ "$(printf '%s\n' "$blocks" | wc -l)" -eq 1 ] || return 1
-  first=$(printf '%s\n' "$blocks" | grep -oE '(^|[^[:alnum:]_])cyrillic:[[:space:]]*:[[:alnum:]_]+' | head -n 1) || return 1
-  case "$first" in *:allow) return 0 ;; esac
+  first=$(printf '%s\n' "$blocks" | grep -oE '(^|[^[:alnum:]_])cyrillic:[[:space:]]*(:[[:alnum:]_]+|\[)' | head -n 1) || return 1
+  case "$first" in *:allow | *\[) return 0 ;; esac
   return 1
 }
 

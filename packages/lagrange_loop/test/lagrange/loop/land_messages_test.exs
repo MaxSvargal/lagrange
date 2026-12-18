@@ -13,6 +13,7 @@ defmodule Lagrange.Loop.LandMessagesTest do
     root = Path.join(dir, "root")
     git!(dir, ["init", "-q", "-b", "main", root])
     File.write!(Path.join(root, "a.txt"), "a")
+    File.write!(Path.join(root, ".gatehouse.exs"), inspect(text: [cyrillic: :forbid]))
     git!(root, ["add", "-A"])
     git!(root, ["commit", "-q", "-m", "Old " <> @russian])
     git!(root, ["switch", "-q", "--detach"])

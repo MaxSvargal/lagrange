@@ -25,7 +25,11 @@ defmodule Gatehouse.OpenSpec.ApproveMessageTest do
   """
 
   defp fixture(root) do
-    config(root, [])
+    put(
+      root,
+      ".gatehouse.exs",
+      inspect(extensions: [Gatehouse.OpenSpec], text: [cyrillic: :forbid])
+    )
 
     change(root, "a", %{
       "proposal.md" => @proposal,

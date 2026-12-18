@@ -25,6 +25,7 @@ defmodule Gatehouse.MessageCheckTest do
     git!(dir, ["init", "-q", "-b", "main"])
     git!(dir, ["config", "user.email", "t@example.invalid"])
     git!(dir, ["config", "user.name", "T"])
+    File.write!(Path.join(dir, ".gatehouse.exs"), inspect(text: [cyrillic: :forbid]))
     # Old history holds Cyrillic: it must pass, only the range is judged.
     old = commit!(dir, "Old subject " <> @russian)
     git!(dir, ["update-ref", "refs/remotes/origin/main", old])
@@ -72,8 +73,21 @@ defmodule Gatehouse.MessageCheckTest do
   end
 
   @tag scenario: "verification/FR-1424/S5"
-  test "a message text is judged on its own", _ctx do
-    assert MessageCheck.text("Approve x\n\nPerson: Ann\n") == :ok
-    assert {:error, [%{line: 3}]} = MessageCheck.text("a\n\n" <> @russian <> "\n")
+  test "a message text is judged on its own", %{dir: dir} do
+    assert MessageCheck.text("Approve x\n\nPerson: Ann\n", dir) == :ok
+    assert {:error, [%{line: 3}]} = MessageCheck.text("a\n\n" <> @russian <> "\n", dir)
+  end
+
+  @tag scenario: "verification/FR-9190/S1"
+  test "without cyrillic: :forbid no message is judged", %{dir: dir} do
+    for setting <- [[code: :warn], :allow] do
+      File.write!(Path.join(dir, ".gatehouse.exs"), inspect(text: [cyrillic: setting]))
+      commit!(dir, "Subject " <> @russian)
+      assert MessageCheck.range(dir, "origin/main..HEAD") == :ok
+      assert MessageCheck.text("a\n\n" <> @russian <> "\n", dir) == :ok
+
+      assert {:error, [%{rule: :approved_by_by_hand}]} =
+               MessageCheck.text("a\n\nApproved-By: x", dir)
+    end
   end
 end

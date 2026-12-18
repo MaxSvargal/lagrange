@@ -51,7 +51,7 @@ A draft change is how a risk, an improvement or debt reaches the repository.
    resource modules in the proposal's Impact; otherwise
    `approve --by orchestrator` refuses it.
 4. `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`,
-   then commit on the base with a message naming the evidence. English only.
+   then commit on the base with a message naming the evidence.
 5. Add it to the operator's next batch: "approve, merge into X, or drop",
    with your recommendation.
 

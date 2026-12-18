@@ -114,12 +114,13 @@ You are working in a worktree for one change, for an orchestrator or for the loo
 - Send long output to a file and read its tail, not the whole stream.
 - A subagent has no session tools; it waits as above.
 - Quote any shell word with `*`, `=` or `[` (`'--include=*.ex'`, `'a[0]'`): zsh refuses an unquoted one.
-- No Python. English only in the repository.
+- No Python. English preferred in code, not checked elsewhere.
 
 ## Text
 
-- **English only** in every repository text: code, comments, specs, commit
-  messages, file names. Speak to a person in their language only in chat.
+- **English preferred in code**, not checked elsewhere: Cyrillic in code
+  paths is a warning (`text: [cyrillic: [code: :warn]]`), never a refusal;
+  specs, docs and commit messages are not judged. (check: text)
 - Never edit approved specs, an approved change's `contract.yaml` or the principles. If
   approved text cannot be met as written, write a spec change request where the product
   keeps them and go on with independent tasks. (check: readonly)
