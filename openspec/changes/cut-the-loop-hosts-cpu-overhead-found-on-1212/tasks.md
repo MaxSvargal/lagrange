@@ -1,7 +1,9 @@
 ## 1. Commit guards without a compile (`testing/FR-9166`)
 
-- [ ] 1.1 Write `testing/FR-9166/S1` and `S2` in `packages/gatehouse/test/gatehouse/step_run_guard_build_test.exs` on a copied fixture checkout. Then make `Mix.Tasks.Gatehouse.Step` run the guards of `Gatehouse.StepRun` (`readonly`, `test_integrity`, `task_ledger`) after `deps.loadpaths --no-deps-check --no-compile` on the build in place, with `Gatehouse.Budget` child flags. Fall back to the compile with its count line when no Gatehouse beam is on the path. {tokens: 30000} {tier: standard}
+- [x] 1.1 Write `testing/FR-9166/S1` and `S2` in `packages/gatehouse/test/gatehouse/step_run_guard_build_test.exs` on a copied fixture checkout. Then make `Mix.Tasks.Gatehouse.Step` run the guards of `Gatehouse.StepRun` (`readonly`, `test_integrity`, `task_ledger`) after `deps.loadpaths --no-deps-check --no-compile` on the build in place, with `Gatehouse.Budget` child flags. Fall back to the compile with its count line when no Gatehouse beam is on the path. {tokens: 30000} {tier: standard}
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/step_run_guard_build_test.exs test/gatehouse/step_run_test.exs` green.
+  Fault-injection: packages/gatehouse/priv/mix/step_alias.exs:31 -- a guard-only run takes the compiling path
+  Caught-by: packages/gatehouse/test/gatehouse/step_run_guard_build_test.exs:72 -- "a guard on a built checkout compiles nothing" (testing/FR-9166/S1) and S2 lost its count line
 
 ## 2. The shim's run here (`deployment/FR-2640`)
 
