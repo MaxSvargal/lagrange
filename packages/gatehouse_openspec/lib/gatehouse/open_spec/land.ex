@@ -545,6 +545,7 @@ defmodule Gatehouse.OpenSpec.Land do
          _ = beat.(:rebase),
          :ok <- Steps.rebase(lane, old),
          :ok <- Steps.messages(lane, old),
+         :ok <- Steps.format(lane),
          :ok <- Steps.gate(entry, lane, ctx.runner, beat),
          _ = beat.(:merge),
          {:ok, merge} <- Steps.merge(lane, branch, old, subject),

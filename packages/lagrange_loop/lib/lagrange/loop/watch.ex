@@ -478,6 +478,7 @@ defmodule Lagrange.Loop.Watch do
     )
 
     Lagrange.Loop.NoOutput.check(root, config, tick.now)
+    Lagrange.Loop.LandRatio.check(root, config, tick.now)
     idle = Keyword.take(opts, [:load, :cores])
 
     _ =

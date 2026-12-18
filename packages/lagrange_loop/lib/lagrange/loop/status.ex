@@ -118,9 +118,12 @@ defmodule Lagrange.Loop.Status do
   end
 
   defp output_line(root) do
+    landing =
+      Lagrange.Loop.LandRatio.line(Lagrange.Loop.LandRatio.figures(root, DateTime.utc_now()))
+
     case output(root) do
-      nil -> ""
-      summary -> Lagrange.Loop.NoOutput.line(summary) <> "\n\n"
+      nil -> landing <> "\n\n"
+      summary -> Lagrange.Loop.NoOutput.line(summary) <> "\n" <> landing <> "\n\n"
     end
   end
 
