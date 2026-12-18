@@ -60,6 +60,10 @@ fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.list/2
 fun Gatehouse.ChangedFiles.root/0
 fun Gatehouse.Check.blocking?/1
+fun Gatehouse.Clone.copy/2
+fun Gatehouse.Clone.copy/3
+fun Gatehouse.Clone.full_copy/1
+fun Gatehouse.Clone.full_copy/2
 fun Gatehouse.Config.ash_domains/1
 fun Gatehouse.Config.child_env/0
 fun Gatehouse.Config.env/1
@@ -546,6 +550,7 @@ module Gatehouse.Bookkeeping.CLI
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
+module Gatehouse.Clone
 module Gatehouse.Config
 module Gatehouse.DebtMarkers
 module Gatehouse.DebtMarkers.Annotation
