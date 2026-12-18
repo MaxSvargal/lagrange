@@ -1,6 +1,6 @@
 ## Why
 
-The owner on 2026-12-18 asked to stop refusing work over Cyrillic in specs and docs ("code preferably English only, but do not block") and to move blockers that protect nothing into warnings, autofixes or nothing. The store on 178 over three days held about 90 `refused_start` events on changes that no longer exist, 23 red landings (15 of them only a `tasks.md` conflict), 18 red finish gates on precommit and 201 dropped task gates; `mix gatehouse.report --friction` crashed in a product whose gates module declares no `steps/1`, so nobody saw which check cost what.
+Evidence: the design's `## Evidence`. The owner on 2026-12-18 asked to stop refusing work over Cyrillic in specs and docs ("code preferably English only, but do not block") and to move blockers that protect nothing into warnings, autofixes or nothing. The store on 178 over three days held about 90 `refused_start` events on changes that no longer exist, 23 red landings (15 of them only a `tasks.md` conflict), 18 red finish gates on precommit and 201 dropped task gates; `mix gatehouse.report --friction` crashed in a product whose gates module declares no `steps/1`, so nobody saw which check cost what.
 
 ## What Changes
 

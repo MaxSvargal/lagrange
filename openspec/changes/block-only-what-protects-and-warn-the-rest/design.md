@@ -2,6 +2,12 @@
 
 Owner, 2026-12-18: Cyrillic is not blocked in specs and docs; code is preferably English but never blocked; blockers move to warnings, notices or automation, and what is useless goes. The orchestrator took the recommendation under grant 13.
 
+## Evidence
+
+- The `events` store on 178, last 3 days to 2026-12-18: about 90 `refused_start` on changes no longer in the tree ("Unknown item"), 23 `land_red` (15 only "conflicting files: .../tasks.md"), 18 red `finish_gate` on precommit, 201 `task_gate_dropped`.
+- The catch ledger `.git/gatehouse/ledger.tsv` of the 178 checkout, 2026-12-11 to 2026-12-18: 109, 218, 80, 314, 81, 0, 243 and 230 failed step rows per day; the largest keys `citations` 248, `forward review` 196, `openspec.status.check` 167, `openspec.ids.check` 162, `metric line` 100, `consumers` 82, `proposed contract` 82, `bookkeeping.debt` 63.
+- `mix gatehouse.report --friction` in RESHER: `ResherGates.LoopGates.steps/1 is undefined` from `Gatehouse.Gates.steps/2`.
+
 ## Decisions
 
 - D1. The scoped form `text: [cyrillic: [code: :warn]]` keeps `:forbid` and `:allow` as they are, so a product's setting keeps its meaning. The code paths are fixed (`Gatehouse.Text.code_globs/0`); no product asked for its own.
