@@ -217,7 +217,7 @@ defmodule Gatehouse.HotfixLand do
     head = rev(ctx.root, "HEAD")
 
     with true <- Mix.Task.get("gatehouse.openspec.tree_check") != nil,
-         {_out, 0} <- mix(ctx.root, ["gatehouse.openspec.tree_check", head]) do
+         {_out, 0} <- mix(ctx.root, ["gatehouse.openspec.tree_check", head, "--base", ctx.ref]) do
       {:ok, "tree_check: #{short(head)} green", ctx}
     else
       false -> {:ok, "tree_check: no gatehouse.openspec.tree_check task here", ctx}

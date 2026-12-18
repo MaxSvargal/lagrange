@@ -1,0 +1,36 @@
+# Blocking findings per check of `mix gatehouse.openspec.check --all`; counts only fall.
+# `mix gatehouse.openspec.check --baseline` rewrites it.
+Gatehouse.OpenSpec.ApprovedEdits	0
+Gatehouse.OpenSpec.ArchiveBinaries	0
+Gatehouse.OpenSpec.ArchiveIndex	0
+Gatehouse.OpenSpec.ArchivedScenarios	0
+Gatehouse.OpenSpec.ChangeFiles	0
+Gatehouse.OpenSpec.ChangeFolder	0
+Gatehouse.OpenSpec.ChangePathRefs	0
+Gatehouse.OpenSpec.ChangeShape	0
+Gatehouse.OpenSpec.CitedIds	0
+Gatehouse.OpenSpec.CitedIds.Lowered	0
+Gatehouse.OpenSpec.Consumers	1
+Gatehouse.OpenSpec.ContractTestLocation	0
+Gatehouse.OpenSpec.DesignBytes	0
+Gatehouse.OpenSpec.Effect	0
+Gatehouse.OpenSpec.Freeze	0
+Gatehouse.OpenSpec.GraderRefs	0
+Gatehouse.OpenSpec.HostAddresses	0
+Gatehouse.OpenSpec.Ids	0
+Gatehouse.OpenSpec.InferredDependencies	0
+Gatehouse.OpenSpec.MetricLine	1
+Gatehouse.OpenSpec.ObligationLock	0
+Gatehouse.OpenSpec.PendingGraders	0
+Gatehouse.OpenSpec.PersonFiles	0
+Gatehouse.OpenSpec.ProposedContract	1
+Gatehouse.OpenSpec.RaiseDecided	0
+Gatehouse.OpenSpec.ScenarioLinks	0
+Gatehouse.OpenSpec.ScrStatus	0
+Gatehouse.OpenSpec.SpecBytes	0
+Gatehouse.OpenSpec.SpecRefs	0
+Gatehouse.OpenSpec.Status	0
+Gatehouse.OpenSpec.TickedWithoutContract	0
+Gatehouse.OpenSpec.UnreservedIds	0
+Gatehouse.OpenSpec.Validity	0
+Gatehouse.Store.Journals	0
