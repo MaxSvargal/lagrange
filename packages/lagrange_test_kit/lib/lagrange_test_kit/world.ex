@@ -229,7 +229,9 @@ defmodule LagrangeTestKit.World do
       for {_state, %{tenant: %{__meta__: %{source: source}}}} <- members, do: {source, "id"}
 
     Enum.filter(
-      Enum.uniq(tenanted ++ tenants ++ Database.tenant_tables(repo) ++ [{"tenants", "id"}]),
+      Enum.uniq(
+        tenanted ++ tenants ++ Database.tenant_tables(repo) ++ [{Database.tenant_table(), "id"}]
+      ),
       &plain_table?(repo, &1)
     )
   end

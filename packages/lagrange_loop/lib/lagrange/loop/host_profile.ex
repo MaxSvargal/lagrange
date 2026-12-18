@@ -403,6 +403,25 @@ defmodule Lagrange.Loop.HostProfile do
   def answers(nil), do: @answers
   def answers(%__MODULE__{answers: answers}), do: answers
 
+  @doc """
+  The line `status` prints when the `slots` of `profile` differ from the
+  inventory row's the loop_host role recorded in the file as `# inventory
+  slots: N` (`coding-loop/FR-10194`), naming both; else nil.
+  """
+  @spec slots_drift(t() | nil) :: String.t() | nil
+  def slots_drift(%__MODULE__{file: file, slots: slots}) when is_binary(file) do
+    with {:ok, text} <- File.read(file),
+         [_, row] <- Regex.run(~r/^# inventory slots: (\d+)$/m, text),
+         true <- row != to_string(slots) do
+      "Slots: #{inspect(slots)} in the host profile #{file}, #{row} in its inventory row; " <>
+        "converge the host to apply the row\n\n"
+    else
+      _ -> nil
+    end
+  end
+
+  def slots_drift(_profile), do: nil
+
   @doc "The profile block `status` prints: its file, values and budgets."
   @spec block(t(), keyword()) :: map()
   def block(%__MODULE__{} = profile, config) do
