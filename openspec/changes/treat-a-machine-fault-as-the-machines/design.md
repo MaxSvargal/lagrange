@@ -26,3 +26,49 @@ Goals: no machine fault reaches the person; the four refused runs are retried by
 
 - [A product question that names "permission denied" is retried as a machine fault] -> it is retried at most three times, then alerted to the orchestrator, who can answer it.
 - [Group write does not lift "not owner": `File.cp!` keeps the mode, and only the owner may chmod. Seen in this lane on 2026-12-18: phoenix's compile alias copied `installer/templates/phx_web/components/core_components.ex.eex` onto a gate-owned `deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex`] -> such a fault is retried and alerted, never asked; compiling `deps/` only as the runner (or a per-account deps root) is the follow-up that removes it.
+
+## Forward review
+
+### Related changes
+
+`heal-the-loops-own-stalls` (`coding-loop/FR-10182`) holds a coder's escalation naming a harness word on `env:CAUSE`; this change adds the OS faults to the same classifier and covers the settle route and escalated items. `requeue-a-gate-the-harness-failed` owns slot warm and seed permissions; this change only shares after the deps sync.
+
+### Options
+
+Two-way door: each edit reverts alone. Per-account `deps/` roots (rejected for now: a copy of every dependency per account, and `coding-loop/FR-1979` keeps one tree); widening `@needs_person` exclusions word by word (rejected: the classifier would stay split between two routes).
+
+### Load and time budget
+
+One regex scan per open ask per settle tick; one `find` over the slot after a deps sync that moved something; one query per watch tick for the orphan alerts.
+
+### Complexity
+
+Four small edits to existing passes; no new process, table or setting.
+
+### Resource bounds
+
+The orphan alert query reads only open items of one repository with keys under `harness:%:orphaned`; the retry count is bounded by `Blocked.env_limit/0` per task.
+
+### Recursion and re-entry
+
+A retried run re-enters the normal start; a fourth machine fault of a task alerts and stops retrying.
+
+### Failure and degraded mode
+
+A share that cannot change a mode leaves it as it was (`find` errors are ignored as before); a fault that remains is alerted to the orchestrator.
+
+### Security and tenancy
+
+The share touches only entries the runner's account owns, inside the pool's set-group-ID directory; a person's real question stays refused to the orchestrator.
+
+### Public interface
+
+`Blocked.env_fault/1`, `Settle.machine_ask?/1`, `Reap.close_alerts/2` and `Reap.alert_key/1`, all internal tier.
+
+### Observability
+
+Each retry and alert is a `settled` event of class `environment` with its log line; a closed orphan alert keeps its reason under `closed`.
+
+### Second and third step
+
+Compile `deps/` only as the runner during slot preparation, so a coder's compile never re-copies a dependency's files (the phoenix template copy seen in this lane).
