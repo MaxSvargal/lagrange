@@ -844,34 +844,46 @@ defmodule Lagrange.Loop.Runner do
   # run is held for this run on that run, read from the store, and no
   # session starts on it; an answered run no longer waits, so it holds nothing.
   # A run this loop supersedes holds nothing either (`coding-loop/FR-954`).
+  # A run held on a wait with no ask holds only its own task while the change
+  # has another (`coding-loop/FR-10234`).
   defp hold_parked(st, tasks, done) do
     Inbox.withdraw_superseded(st.root)
     waiting = Inbox.waiting(st.root)
 
-    parked =
+    {parked, kept} =
       tasks
       |> Enum.group_by(& &1.change)
-      |> Enum.flat_map(fn {change, mine} ->
-        ids = Enum.map(mine, & &1.id)
+      |> Enum.reduce({[], []}, fn {change, mine}, {parked, kept} ->
+        runs = for t <- mine, run <- waiting, run.change == change, run.task == t.id, do: run
 
-        case Enum.find(waiting, &(&1.change == change and &1.task in ids)) do
-          nil -> []
-          run -> [{change, run}]
+        cond do
+          runs == [] ->
+            {parked, kept}
+
+          asked = Enum.find(runs, &is_binary(&1.ask)) ->
+            {[{change, asked} | parked], kept}
+
+          length(Enum.uniq_by(runs, & &1.task)) == length(mine) ->
+            {[{change, hd(runs)} | parked], kept}
+
+          true ->
+            {parked, kept ++ runs}
         end
       end)
 
-    for {change, run} <- parked,
+    for run <- Enum.map(parked, &elem(&1, 1)) ++ kept,
         do:
-          record(st, nil, change, "held", %{
+          record(st, nil, run.change, "held", %{
             "task" => run.task,
             "run" => run.id,
             "reason" => "waits on #{String.slice(run.id, 0, 8)}"
           })
 
     held = Enum.map(parked, &elem(&1, 0))
+    skip = MapSet.new(kept, &{&1.change, &1.task})
+    tasks = Enum.reject(tasks, &(&1.change in held or {&1.change, &1.id} in skip))
 
-    {%{st | held: Enum.into(held, st.held)}, Enum.reject(tasks, &(&1.change in held)),
-     Enum.map(held, &{&1, :waiting}) ++ done}
+    {%{st | held: Enum.into(held, st.held)}, tasks, Enum.map(held, &{&1, :waiting}) ++ done}
   end
 
   # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left

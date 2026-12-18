@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-363 a task with a waiting run starts no session in a later run, and a repeated ask is one counted item
+# protects: coding-loop/FR-363 a task with a waiting run starts no session in a later run, and a repeated ask is one counted item; coding-loop/FR-10234 a task held on a wait holds only itself
 defmodule Lagrange.Loop.ParkedTaskHoldTest do
   use Lagrange.Loop.Case, async: true
 
@@ -58,6 +58,31 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
     assert held.data["run"] == parked.id
     assert Enum.map(runs(loop), &{&1.change, &1.state}) == [{"y", :converged}]
     assert Ash.get!(TaskRun, parked.id).state == :waiting
+  end
+
+  @tag scenario: "coding-loop/FR-10234/S3"
+  test "a task held on a wait holds only itself; the change's other task runs", %{dir: dir} do
+    root = root!(dir)
+    parked = parked_loop!(root, "x")
+
+    held =
+      TaskRun
+      |> Ash.create!(
+        %{loop_id: parked.id, repo_root: root, change: "x", task: "2.1", branch: "b"},
+        action: :start
+      )
+      |> Ash.update!(%{}, action: :hold)
+
+    LoopMove.finish(parked, :converged)
+
+    {{:ok, _outcome, loop}, script} = run_loop(root, ["x"], [%{write: %{"lib/b.ex" => "b"}}])
+
+    assert [request] = ScriptedAgent.requests(script)
+    assert request.prompt =~ "2.2"
+    refute request.prompt =~ "Build the lot"
+    assert [%{data: %{"run" => id}}] = events(loop, "held")
+    assert id == held.id
+    assert Ash.get!(TaskRun, held.id).state == :waiting
   end
 
   @tag scenario: "coding-loop/FR-954/S3"
