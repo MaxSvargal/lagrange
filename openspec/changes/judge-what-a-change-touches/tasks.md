@@ -6,7 +6,6 @@
 - [ ] 1.2 Lagrange's `openspec/check.baseline` and the ops test that fails precommit on a registry check with no row. Verify `verification/FR-9200/S6`: `mix test test/openspec_check_baseline_test.exs` in ops green. {tier: mechanical}
   Fault-injection: openspec/check.baseline:1 -- removed the Gatehouse.OpenSpec.Validity row
   Caught-by: ops/test/openspec_check_baseline_test.exs:8 -- every registry check enters with its baseline row
-- [ ] 1.3 {later: the lgsoftgates register has not landed} Per-check levels from lane lgsoftgates' register replace the `TODO(lgsoftgates)` seam in `Gatehouse.OpenSpec.Scope.live/2`. {tier: standard}
 
 ## 2. Gates
 

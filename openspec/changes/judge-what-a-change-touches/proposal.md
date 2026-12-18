@@ -42,6 +42,6 @@ immutable history.
 gatehouse.openspec.check` (`--base`, `--all`, `--baseline`), `mix
 gatehouse.openspec.tree_check` (`--base`, `--all`), `Gatehouse.OpenSpec.findings/1`.
 `gatehouse`: `Gatehouse.HotfixLand` passes its base to the tree check.
-Lagrange gains `openspec/check.baseline`. Per-check levels (block, autofix,
-warn, remove) come from lane lgsoftgates' register when it lands; this change
-leaves the seam in `Gatehouse.OpenSpec.Scope.live/2`.
+Lagrange gains `openspec/check.baseline`. A check's level stays its `blocking?/0`; the refusal register of
+`block-only-what-protects-and-warn-the-rest` classes Lagrange's gate steps and
+needs no second register here.

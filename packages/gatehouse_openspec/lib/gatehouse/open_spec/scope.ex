@@ -34,7 +34,6 @@ defmodule Gatehouse.OpenSpec.Scope do
   @spec live(Path.t(), [String.t()]) :: judged()
   def live(root, touched) do
     settings = Gatehouse.OpenSpec.settings(root)
-    # TODO(lgsoftgates): read each check's level from the block/autofix/warn/remove register.
     for check <- Gatehouse.OpenSpec.checks() do
       blocks = Gatehouse.Check.blocking?(check)
 
