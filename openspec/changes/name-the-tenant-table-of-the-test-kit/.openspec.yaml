@@ -5,3 +5,4 @@ level: process
 blast_radius: contained
 autonomy: unattended
 stream: testing
+metric: tenant_cleanup_misses lower

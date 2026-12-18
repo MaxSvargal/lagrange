@@ -6,7 +6,8 @@ defmodule Ops.Ship do
   before a landing. In a throwaway detached tree on the fetched
   `origin/main` it merges the branch, rewrites the generated files
   (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
-  and runs `mix compile`, then the static steps (`gates/FR-1992`); a green
+  and runs `mix compile`, commits the regenerated Ash sections
+  (`gates/FR-2000`), then the static steps (`gates/FR-1992`); a green
   head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
@@ -137,6 +138,7 @@ defmodule Ops.Ship do
          :ok <- regenerate(ctx, main),
          :ok <- deps(ctx, main),
          :ok <- compile(ctx, branch),
+         :ok <- ash_sections(ctx),
          :ok <- static(ctx, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
@@ -188,6 +190,13 @@ defmodule Ops.Ship do
 
   defp regenerate(ctx, main) do
     case MergeDrivers.regenerate(ctx.dir, main, ctx.env) do
+      :ok -> :ok
+      {:error, message} -> {:red, message}
+    end
+  end
+
+  defp ash_sections(ctx) do
+    case MergeDrivers.ash_sections(ctx.dir, ctx.env) do
       :ok -> :ok
       {:error, message} -> {:red, message}
     end

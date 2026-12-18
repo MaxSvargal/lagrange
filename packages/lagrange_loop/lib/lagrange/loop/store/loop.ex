@@ -6,6 +6,10 @@ defmodule Lagrange.Loop.Store.Loop do
   postgres do
     table("loops")
     repo(Lagrange.Loop.Repo)
+
+    custom_indexes do
+      index([:repo_root, :inserted_at], name: "loops_repo_root_inserted_at_index")
+    end
   end
 
   actions do

@@ -222,14 +222,7 @@ defmodule Gatehouse.Tests.Repeat do
 
   defp clone(from, to) do
     File.mkdir_p!(Path.dirname(to))
-
-    flags =
-      if match?({:unix, :darwin}, :os.type()),
-        do: ["-c", "-p", "-R"],
-        else: ["-p", "-R", "--reflink=auto"]
-
-    {_, status} = System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true)
-    if status != 0, do: System.cmd("cp", ["-p", "-R", from, to], stderr_to_stdout: true)
+    Gatehouse.Clone.copy(from, to)
   end
 
   # `{:base, data}` when `entry`'s test fails in a run of its file at the

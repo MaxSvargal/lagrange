@@ -177,4 +177,74 @@ defmodule Gatehouse.OpenSpec.AshSyncTest do
 
     assert AshSync.project_domains(read) == [Shop.SalesOrders]
   end
+
+  describe "the readonly step and a read-only contract.md" do
+    @contract_path "openspec/specs/sales-orders/contract.md"
+
+    defp held_repo!(root) do
+      put(
+        root,
+        ".gatehouse.exs",
+        inspect(extensions: [Gatehouse.OpenSpec], openspec: [], readonly: ["openspec/specs/**"])
+      )
+
+      seed(root, "sales-orders", fenced())
+      sync(root)
+      put(root, @contract_path, contract(root, "sales-orders") <> "\nHand-written note.\n")
+      git_init(root)
+      commit(root, "base")
+      git(root, ~w(checkout -q -b work))
+    end
+
+    defp stale!(root) do
+      text = contract(root, "sales-orders")
+      put(root, @contract_path, String.replace(text, "Lists the orders.", "Lists them."))
+      commit(root, "stale")
+      git(root, ~w(branch -f main))
+    end
+
+    defp readonly(root) do
+      Gatehouse.Config.with_scoped(:ash_domains, [Shop.SalesOrders], fn ->
+        Gatehouse.Readonly.run(root, base: "main", actor: :agent)
+      end)
+    end
+
+    @tag scenario: "verification/FR-9201/S1"
+    test "a regenerated Ash section passes", %{tmp_dir: root} do
+      held_repo!(root)
+      stale!(root)
+
+      sync(root)
+
+      refute contract(root, "sales-orders") =~ "Lists them."
+      assert readonly(root) == :ok
+    end
+
+    @tag scenario: "verification/FR-9201/S2"
+    test "an edit to a line outside the generated section is refused", %{tmp_dir: root} do
+      held_repo!(root)
+      stale!(root)
+      sync(root)
+
+      put(
+        root,
+        @contract_path,
+        String.replace(contract(root, "sales-orders"), "Hand-written note.", "A note.")
+      )
+
+      assert {:error, text} = readonly(root)
+      assert text =~ "#{@contract_path}: modified"
+    end
+
+    @tag scenario: "verification/FR-9201/S3"
+    test "a hand-edited Ash section that differs from the sync's output is refused",
+         %{tmp_dir: root} do
+      held_repo!(root)
+      text = contract(root, "sales-orders")
+      put(root, @contract_path, String.replace(text, "Lists the orders.", "Lists all orders."))
+
+      assert {:error, found} = readonly(root)
+      assert found =~ "#{@contract_path}: modified"
+    end
+  end
 end

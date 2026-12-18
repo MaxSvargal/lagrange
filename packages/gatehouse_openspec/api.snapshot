@@ -17,6 +17,7 @@ fun Gatehouse.OpenSpec.AshSync.project_domains/1
 fun Gatehouse.OpenSpec.AshSync.report/2
 fun Gatehouse.OpenSpec.AshSync.run/2
 fun Gatehouse.OpenSpec.AshSync.run/3
+fun Gatehouse.OpenSpec.AshSync.written/3
 fun Gatehouse.OpenSpec.AshVerify.Solo.arg/1
 fun Gatehouse.OpenSpec.AshVerify.Solo.children/3
 fun Gatehouse.OpenSpec.AshVerify.Solo.formatter/0

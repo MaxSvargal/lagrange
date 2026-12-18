@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10237/S1
+    test: test/clone_every_tree_copy_and_show_a_full_copy_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10237/S2
+    test: test/clone_every_tree_copy_and_show_a_full_copy_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10238/S1
+    test: test/clone_every_tree_copy_and_show_a_full_copy_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10238/S2
+    test: test/clone_every_tree_copy_and_show_a_full_copy_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-9354/S1
+    test: test/loop_host_loop_volume_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9354/S2
+    test: test/loop_host_loop_volume_test.exs
+    app: lagrange_host
