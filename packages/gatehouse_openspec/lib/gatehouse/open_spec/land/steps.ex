@@ -23,6 +23,8 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}]
   @tail_lines 20
+  @progress ~r/^(Compiling \d+ files? \(|Compiling .+\(it's taking more than \d+s\)$|Generated \S+ app$|==> \S+$)/
+  @missing_helper ~r{(/usr/local/bin/[\w.-]+|lagrange-[\w-]+)(?:: line \d+)?: (?:No such file or directory|not found|command not found)}
 
   @doc "The finish gate's steps, in order."
   @spec gate_steps() :: [atom()]
@@ -117,12 +119,49 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
 
     case System.cmd("mix", args, cd: lane, env: env, stderr_to_stdout: true) do
       {_, 0} -> :ok
-      {out, _} -> {:error, tail(out)}
+      {out, _} -> failure(out)
     end
   end
 
-  defp tail(out) do
-    out |> String.split("\n", trim: true) |> Enum.take(-@tail_lines) |> Enum.join("\n")
+  @doc """
+  What a failed step's output `out` says (`coding-loop/FR-10240`): a missing
+  host helper is `{:wait, finding}`, an environment fault the host's converge
+  heals; otherwise `{:error, finding}`, its `gatehouse: red` verdict lines
+  when it has any, else its last lines, progress lines never.
+  """
+  @spec failure(String.t()) :: {:error, String.t()} | {:wait, String.t()}
+  def failure(out) do
+    lines = out |> String.split("\n", trim: true) |> Enum.reject(&Regex.match?(@progress, &1))
+
+    case {Regex.run(@missing_helper, out), Enum.filter(lines, &(&1 =~ ~r/^gatehouse: red /))} do
+      {[_, helper | _], _} ->
+        {:wait,
+         "environment: the host helper #{helper} is missing; mix host.converge installs it"}
+
+      {nil, reds} ->
+        {:error, Enum.join(Enum.take(if(reds == [], do: lines, else: reds), -@tail_lines), "\n")}
+    end
+  end
+
+  @doc """
+  Runs `mix format` in `lane` and commits what it changed, so a format red
+  never returns a branch (`coding-loop/FR-10240`).
+  """
+  @spec format(Path.t()) ::
+          :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
+  def format(lane) do
+    with true <- File.exists?(Path.join(lane, "mix.exs")),
+         :ok <- mix(lane, ["format"]),
+         {:ok, changed} when changed != "" <-
+           git(lane, ["status", "--porcelain", "--untracked-files=no"]),
+         {:ok, _} <-
+           git(lane, ["commit", "-q", "-a", "-m", "Format the landing"], env: @runner_env) do
+      :ok
+    else
+      {:error, out} -> {:error, "format", out}
+      {:wait, finding} -> {:wait, "format", finding}
+      _formatted -> :ok
+    end
   end
 
   @doc "Checks that `lane` is a clean worktree on `branch`."
@@ -155,25 +194,68 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     with {:error, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]) do
       {:ok, before} = git(lane, ["rev-parse", "HEAD"])
 
-      case git(lane, ["rebase", "-q", old], env: @runner_env) do
-        {:ok, _} ->
-          ready(lane, before, "HEAD", "rebase")
+      with {:error, out} <- git(lane, ["rebase", "-q", old], env: @runner_env),
+           {:conflict, files} <- resolve_archived(lane) do
+        _ = git(lane, ["rebase", "--abort"])
 
-        {:error, out} ->
-          {:ok, files} = git(lane, ["diff", "--name-only", "--diff-filter=U"])
-          _ = git(lane, ["rebase", "--abort"])
+        named =
+          if files == [],
+            do: out,
+            else: "conflicting files: " <> Enum.join(files, ", ")
 
-          named =
-            if files == "",
-              do: out,
-              else: "conflicting files: " <> String.replace(files, "\n", ", ")
-
-          {:error, "rebase", named}
+        {:error, "rebase", named}
+      else
+        _rebased -> ready(lane, before, "HEAD", "rebase")
       end
     else
       {:ok, _} -> :ok
     end
   end
+
+  @doc """
+  Goes on with the stopped rebase in `dir` while every conflicting file is an
+  archived change's `tasks.md`, taking the base's side of each
+  (`coding-loop/FR-10240`): `:ok` once the rebase ends, else `{:conflict,
+  files}` with the rebase still stopped.
+  """
+  @spec resolve_archived(Path.t()) :: :ok | {:conflict, [String.t()]}
+  def resolve_archived(dir) do
+    {:ok, out} = git(dir, ["diff", "--name-only", "--diff-filter=U"])
+    files = String.split(out, "\n", trim: true)
+
+    cond do
+      not rebasing?(dir) ->
+        :ok
+
+      files != [] and Enum.all?(files, &archived_tasks?/1) ->
+        {:ok, _} = git(dir, ["checkout", "--ours", "--" | files])
+        {:ok, _} = git(dir, ["add", "--" | files])
+
+        case git(dir, ["rebase", "--continue"], env: [{"GIT_EDITOR", "true"} | @runner_env]) do
+          {:ok, _} -> resolve_archived(dir)
+          {:error, _} -> if rebasing?(dir), do: {:conflict, unmerged(dir)}, else: :ok
+        end
+
+      true ->
+        {:conflict, files}
+    end
+  end
+
+  defp unmerged(dir) do
+    {:ok, out} = git(dir, ["diff", "--name-only", "--diff-filter=U"])
+    String.split(out, "\n", trim: true)
+  end
+
+  defp rebasing?(dir) do
+    Enum.any?(["rebase-merge", "rebase-apply"], fn name ->
+      {:ok, path} = git(dir, ["rev-parse", "--git-path", name])
+      File.dir?(Path.expand(path, dir))
+    end)
+  end
+
+  defp archived_tasks?(file),
+    do:
+      String.starts_with?(file, "openspec/changes/archive/") and Path.basename(file) == "tasks.md"
 
   @doc """
   Judges the messages of the commits `old..HEAD` of `lane` (`verification/FR-1426`):

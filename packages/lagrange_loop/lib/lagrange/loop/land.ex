@@ -247,12 +247,14 @@ defmodule Lagrange.Loop.Land do
         :ok
 
       {:error, {_, out}} ->
-        files =
-          Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"])
-          |> String.split("\n", trim: true)
+        case Gatehouse.OpenSpec.Land.Steps.resolve_archived(worktree) do
+          :ok ->
+            :ok
 
-        _ = Git.run(worktree, ["rebase", "--abort"])
-        {:error, :conflict, %{files: files, output: out}}
+          {:conflict, files} ->
+            _ = Git.run(worktree, ["rebase", "--abort"])
+            {:error, :conflict, %{files: files, output: out}}
+        end
     end
   end
 

@@ -1,9 +1,10 @@
 schema: lagrange
 created: 2026-12-18
-status: draft
+status: approved
 level: 2
 depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: loop
 origin: agent
+metric: loop_store_rows lower

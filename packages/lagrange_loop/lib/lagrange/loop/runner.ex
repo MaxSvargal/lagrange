@@ -999,6 +999,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_one(st, task, rest, done) do
     {st, outcome} = run_task(st, task)
+    st = if outcome == :converged, do: land_task(st, task, rest), else: st
     done = [{task.change, outcome} | done]
 
     st =
@@ -1022,6 +1023,52 @@ defmodule Lagrange.Loop.Runner do
           end
 
         run_tasks(code_moved(st, task, rest), rest, done)
+    end
+  end
+
+  # `coding-loop/FR-10175`: a converged task lands on its precommit at once; the change's
+  # last task lands through the finish, and a failed landing waits for the next one.
+  defp land_task(st, task, rest) do
+    with true <- st.land and st.mode == :code and is_binary(st.branches[task.change]),
+         false <- Enum.any?(rest, &(&1.change == task.change)),
+         false <- finished?(st.worktree, task.change),
+         {%{} = st, _} <- switch(st, task.change) do
+      branch = st.branches[task.change]
+      base = Land.branch_of(st.root, st.base)
+      mode = push_mode(st.config, base)
+
+      result =
+        try do
+          Land.queued(st.root, st.worktree, branch, base,
+            subject: task.change,
+            body: "Lands its converged task #{task.id}.",
+            grade: &graded(st, &1, task.change),
+            merged: &Finish.merged(&1, st.config[:finish][:merged]),
+            push: mode,
+            steps: st.land_steps
+          )
+        catch
+          {:seat_wait, gate} -> {:error, :seat, gate}
+        end
+
+      case result do
+        {:ok, m} ->
+          pushed = mode != nil or push(st, base)
+          data = %{"task" => task.id, "merge" => m, "pushed" => pushed}
+          record(st, nil, task.change, "task_landed", data)
+          if base == "main", do: task_landed(st, task.change, m)
+
+        {:error, kind, detail} ->
+          record(st, nil, task.change, "task_land_failed", %{
+            "task" => task.id,
+            "step" => Atom.to_string(kind),
+            "detail" => inspect(detail, limit: 20)
+          })
+      end
+
+      st
+    else
+      _not_landed_here -> st
     end
   end
 
