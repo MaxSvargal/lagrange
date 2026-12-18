@@ -146,18 +146,18 @@ defmodule Lagrange.Loop.Runner do
                 Accounts.pool(profile, config)
               )
 
-            {Preflight.run(
-               %{
-                 root: root,
-                 changes: changes,
-                 base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
-                 config: config,
-                 env: opts[:env] || System.get_env(),
-                 sign_ins: sign_ins,
-                 carry: carry
-               },
-               preflight
-             ), sign_ins, opts}
+            pre = %{
+              root: root,
+              changes: changes,
+              base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
+              config: config,
+              env: opts[:env] || System.get_env(),
+              sign_ins: sign_ins,
+              carry: carry
+            }
+
+            Enum.each(Preflight.warnings(pre), &preflight_warning(root, &1))
+            {Preflight.run(pre, preflight), sign_ins, opts}
         end
 
       if reasons == [] do
@@ -354,6 +354,17 @@ defmodule Lagrange.Loop.Runner do
     |> Ash.Query.filter(change in ^gone)
     |> Ash.read!()
     |> Enum.each(&Inbox.close_item(&1, why))
+  end
+
+  # `coding-loop/FR-10183`: a start warning is one open notice per change, never a refusal.
+  defp preflight_warning(root, {change, text}) do
+    Inbox.open(root, %{
+      kind: "notice",
+      addressee: "orchestrator",
+      change: change,
+      reason: text,
+      key: "preflight:mutate:" <> change
+    })
   end
 
   # coding-loop/FR-2135, coding-loop/FR-2136: one open notice per host while it reaches no API.
@@ -5808,6 +5819,8 @@ defmodule Lagrange.Loop.Runner do
 
     case rule == nil && Blocked.hold(b) do
       hold when is_binary(hold) ->
+        data = env_hold(st, task, hold, data)
+
         record(
           st,
           run,
@@ -5835,6 +5848,34 @@ defmodule Lagrange.Loop.Runner do
         park_kept(st, run, task, ask, ref, data)
     end
   end
+
+  # `coding-loop/FR-10182`: a harness cause an escalation names holds as an environment
+  # fault, which the next pass retries, and alerts the orchestrator at `Blocked.env_limit/0`.
+  defp env_hold(st, task, "env:" <> cause, data) do
+    held = Blocked.env_holds(st.root, task.change, task.id) + 1
+
+    if held >= Blocked.env_limit(),
+      do:
+        Inbox.alert(st.root, st.config, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          change: task.change,
+          task: task.id,
+          key: "harness:#{task.change}:#{task.id}:#{cause}",
+          reason:
+            "harness:#{cause}: #{data["evidence"]}; held #{held} times, each pass retries; " <>
+              "heal the #{cause} on the host",
+          data: %{"cause" => cause, "held" => held}
+        })
+
+    Map.merge(data, %{
+      "blocked_kind" => "environment",
+      "asked" => data["blocked_kind"],
+      "cause" => cause
+    })
+  end
+
+  defp env_hold(_st, _task, _hold, data), do: data
 
   # `coding-loop/FR-808`: an ask to approve a contract the change does not have goes
   # back to its session with the reason and opens no item; the same ask again

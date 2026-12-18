@@ -2,9 +2,10 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
   # protects: coding-loop/FR-462 every delivery of a recorded answer ends with
   # a recorded result, and one that waits for a free slot waits in line
   # without using up the decision's tries.
+  # protects: coding-loop/FR-10180 a failed delivery retries with a backoff, then raises one harness item.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Decide, Delivery, Runner}
+  alias Lagrange.Loop.{Decide, Delivery, Inbox, Runner}
   alias Lagrange.Loop.Store.{Event, Item}
 
   @scr "openspec/changes/c/scr/001-why.md"
@@ -71,5 +72,28 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
     assert Delivery.failed(root, {run, rec_item}, "boom") == :retry
     assert Delivery.failed(root, {run, rec_item}, "boom") == :reopened
     assert item(run).decision == nil
+  end
+
+  @tag scenario: "coding-loop/FR-10180/S1"
+  test "a failed delivery is due again after a backoff and its last try raises one harness item",
+       %{dir: dir} do
+    {root, run, _script} = parked!(dir, %{write: %{"lib/a.ex" => "a"}})
+    [{^run, rec_item}] = Enum.filter(Delivery.recorded(root), fn {r, _} -> r.id == run.id end)
+    rec = {run, rec_item}
+    now = DateTime.utc_now()
+
+    assert Delivery.failed(root, rec, "ran past the wall bound of 180 minutes") == :retry
+    assert Delivery.due?(root, rec, now)
+    assert Delivery.failed(root, rec, "did not begin its turn within 15 minutes") == :retry
+    refute Delivery.due?(root, rec, DateTime.utc_now())
+    assert Delivery.due?(root, rec, DateTime.add(DateTime.utc_now(), 61))
+
+    assert Delivery.failed(root, rec, "oom") == :reopened
+    key = "harness:delivery:" <> String.slice(run.id, 0, 8)
+
+    assert [%{addressee: "orchestrator", reason: reason}] =
+             Enum.filter(Inbox.items(root), &(&1.key == key))
+
+    assert reason =~ "was not delivered after 3 tries"
   end
 end

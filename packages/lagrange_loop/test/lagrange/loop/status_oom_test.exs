@@ -2,7 +2,10 @@ defmodule Lagrange.Loop.StatusOomTest do
   # protects: coding-loop/FR-322 a run unit or the watch's own unit ended by the OOM killer
   # is recorded once as an oom_killed event with one orchestrator item, and the day that
   # holds it counts it and is not unattended
+  # protects: coding-loop/FR-10181 a unit the host killed orphans its loop as a harness stop
   use Lagrange.Loop.Case, async: false
+
+  require Ash.Query
 
   alias Lagrange.Loop.{Inbox, Status, Watch}
   alias Lagrange.Loop.Store.{Event, Loop}
@@ -69,6 +72,24 @@ defmodule Lagrange.Loop.StatusOomTest do
   end
 
   defp items(root), do: Enum.filter(Inbox.items(root), &(&1.kind == "oom_killed"))
+
+  @tag scenario: "coding-loop/FR-10181/S1"
+  test "a run unit the host killed is a harness stop, one that failed otherwise is not", %{
+    dir: dir
+  } do
+    for {result, harness} <- [{"oom-kill", true}, {"exit-code", false}] do
+      root = repo!(Path.join(dir, result), %{"draft" => unplanned()})
+      unit_loop!(root, "c")
+
+      watch(root, manager!(Path.join(dir, result), result))
+
+      assert [%{data: %{"harness" => ^harness}}] =
+               Event
+               |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+               |> Ash.Query.filter(kind == "orphaned")
+               |> Ash.read!()
+    end
+  end
 
   @tag scenario: "coding-loop/FR-322/S1"
   test "a run unit's kill shows in the metrics", %{dir: dir} do

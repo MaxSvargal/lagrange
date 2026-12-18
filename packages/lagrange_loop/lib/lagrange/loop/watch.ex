@@ -262,7 +262,9 @@ defmodule Lagrange.Loop.Watch do
 
     {kinds, waits} = in_flight(live, host)
     flight = Enum.sum(Map.values(kinds))
-    delivering = deliveries(root, max(limit - flight, 0), opts, config)
+    cost = opts[:profile] && opts[:profile].run_memory
+    slots = min(limit, Lagrange.Loop.Limits.slice_slots(host, flight, cost) || limit)
+    delivering = deliveries(root, max(slots - flight, 0), opts, config)
 
     crash = %{
       commit: commit,
@@ -894,7 +896,9 @@ defmodule Lagrange.Loop.Watch do
 
   defp phase_room(path, config, profile, limit, flight, waits) do
     bound = Lagrange.Loop.Limits.gate_waits({config, limit})
-    memory = Lagrange.Loop.Limits.memory_slots(path, profile && profile.run_memory) || limit
+    cost = profile && profile.run_memory
+    memory = Lagrange.Loop.Limits.memory_slots(path, cost) || limit
+    memory = min(memory, Lagrange.Loop.Limits.slice_slots(path, flight, cost) || memory)
     %{bound: bound, waits: waits, memory: Lagrange.Loop.Limits.under_memory(memory, flight)}
   end
 
@@ -2730,7 +2734,10 @@ defmodule Lagrange.Loop.Watch do
           kind: "orphaned",
           data:
             data
-            |> Map.merge(%{"owner" => loop.owner, "harness" => lapse != nil})
+            |> Map.merge(%{
+              "owner" => loop.owner,
+              "harness" => lapse != nil or data["class"] == "platform"
+            })
             |> Map.merge(lapse || %{})
         },
         action: :record
@@ -3528,10 +3535,19 @@ defmodule Lagrange.Loop.Watch do
       |> Delivery.recorded()
       |> Enum.reduce({[], [], []}, fn {run, _} = rec, {live, busy, ready} ->
         case delivery(root, rec, opts, config) do
-          {:live, owner} -> {[owner | live], [run.loop_id | busy], ready}
-          :busy -> {live, [run.loop_id | busy], ready}
-          :ready -> {live, busy, [rec | ready]}
-          :none -> {live, busy, ready}
+          {:live, owner} ->
+            {[owner | live], [run.loop_id | busy], ready}
+
+          :busy ->
+            {live, [run.loop_id | busy], ready}
+
+          :ready ->
+            if Delivery.due?(root, rec, opts[:delivery_bounds].now),
+              do: {live, busy, [rec | ready]},
+              else: {live, busy, ready}
+
+          :none ->
+            {live, busy, ready}
         end
       end)
 
