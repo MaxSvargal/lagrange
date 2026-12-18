@@ -1038,7 +1038,7 @@ defmodule Lagrange.Loop.Runner do
     end)
   end
 
-  defp finish_change(st, change, done, next \\ &settle/3, repairs \\ 0) do
+  defp finish_change(st, change, done, next \\ &review/3, repairs \\ 0) do
     check =
       if handoff?(st) do
         %{passed: true, findings: [], failing: []}
@@ -1201,17 +1201,16 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp settle(st, change, k) do
+  # `coding-loop/FR-10172`: the finish commands run after the landing, as fix-forward work.
+  defp extras(st, change) do
     case Finish.commands(st.worktree, st.config, st.radius[change]) do
       [] ->
-        review(st, change, k)
+        :ok
 
       findings ->
         record(st, nil, change, "finish_commands", %{
           "findings" => Enum.map(findings, & &1.message)
         })
-
-        fix(st, change, :finish, findings, k, &settle/3)
     end
   end
 
@@ -1405,6 +1404,7 @@ defmodule Lagrange.Loop.Runner do
         )
       )
 
+      extras(st, change)
       {st, :converged}
     else
       error ->
@@ -1448,6 +1448,7 @@ defmodule Lagrange.Loop.Runner do
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
         if not pushed, do: unpushed(st, change, m, base)
         if base == "main", do: task_landed(st, change, m)
+        extras(st, change)
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
 
       {:error, :conflict, detail} ->

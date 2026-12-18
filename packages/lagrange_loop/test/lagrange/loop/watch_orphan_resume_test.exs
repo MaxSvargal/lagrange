@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
   # A code loop of `c` owned by 4242, its worktree on the run's branch with
   # an uncommitted change to `lib/a.ex`, a task run `running` with no ask,
   # and the `orphaned` event the watch records when the owner is gone.
-  defp orphan!(dir) do
+  defp orphan!(dir, orphaned \\ %{}) do
     root = repo!(dir, @one)
 
     loop =
@@ -45,7 +45,12 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
 
     Ash.create!(
       Event,
-      %{loop_id: loop.id, repo_root: root, kind: "orphaned", data: %{"owner" => "4242"}},
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        kind: "orphaned",
+        data: Map.put(orphaned, "owner", "4242")
+      },
       action: :record
     )
 
@@ -297,5 +302,20 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert Ash.get!(TaskRun, run.id).state == :failed
     assert [%{task_run_id: id, data: %{"to" => "failed"}}] = events(loop, "reaped")
     assert id == run.id
+  end
+
+  @tag scenario: "coding-loop/FR-10174/S1"
+  test "a stop the watch made spends none of the run's resumes", %{dir: dir} do
+    {root, _loop, run, _worktree} = orphan!(dir, %{"harness" => true})
+    short = String.slice(run.id, 0, 8)
+    bin = fakes(dir)
+    Reap.reap(root)
+    for _ <- 1..Reap.limit(), do: answered_and_gone(root, run)
+
+    unit_tick(root, bin)
+
+    assert [call] = calls(bin)
+    assert call =~ "--unit lagrange-answer-#{short} "
+    assert Enum.filter(Inbox.items(root), &(&1.key == "harness:c:1.1:orphaned")) == []
   end
 end

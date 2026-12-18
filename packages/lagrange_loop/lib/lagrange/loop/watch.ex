@@ -2728,7 +2728,10 @@ defmodule Lagrange.Loop.Watch do
           loop_id: loop.id,
           repo_root: root,
           kind: "orphaned",
-          data: data |> Map.put("owner", loop.owner) |> Map.merge(lapse || %{})
+          data:
+            data
+            |> Map.merge(%{"owner" => loop.owner, "harness" => lapse != nil})
+            |> Map.merge(lapse || %{})
         },
         action: :record
       )
@@ -2769,6 +2772,7 @@ defmodule Lagrange.Loop.Watch do
           stop_unit(unit, path)
           data = %{"unit" => unit, "owner" => loop.owner, "reason" => reason}
           record_unit(root, loop, "unit_stopped", data)
+          data = Map.put(data, "harness", true)
 
           if is_nil(loop.outcome) do
             record_unit(root, loop, "orphaned", data)
@@ -3383,12 +3387,11 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp own_unit(root, name, command, opts) do
-    env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
-
     with {:ok, mix} <- toolchain_mix(opts) do
       args =
         ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice()] ++
-          ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
+          ["--collect", "--working-directory", root] ++
+          Enum.flat_map(env_files(), &["-p", &1]) ++
           Enum.flat_map(@passed, &["--setenv", &1]) ++
           ["--", mix | command]
 
@@ -3397,6 +3400,16 @@ defmodule Lagrange.Loop.Watch do
         {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
       end
     end
+  end
+
+  # `coding-loop/FR-10173`: a unit the watch starts reads the loop's env file, then the row's
+  # the watch unit names in `LAGRANGE_LOOP_ROW_ENV`.
+  defp env_files do
+    loop = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
+
+    for file <- [loop, Lagrange.Env.get("LAGRANGE_LOOP_ROW_ENV")],
+        file not in [nil, ""],
+        do: "EnvironmentFile=-" <> file
   end
 
   # `coding-loop/FR-2236`: a unit the watch starts runs the watch's own mix;
@@ -3463,15 +3476,13 @@ defmodule Lagrange.Loop.Watch do
 
   defp systemd_run(root, {name, run}, props, command, opts, mix) do
     path = path(opts)
-    env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
     reap = Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")
 
     args =
       ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
         ["--working-directory", root] ++
         Enum.flat_map(
-          [Units.success_property() | props] ++
-            ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
+          [Units.success_property() | props] ++ env_files() ++ ["ExecStopPost=-" <> reap],
           &["-p", &1]
         ) ++
         Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++

@@ -1,4 +1,4 @@
-# The row's `env` reaches its loop unit through a file only the owner reads (deployment/FR-301).
+# The row's `env` reaches its loop unit through a file only the owner reads (deployment/FR-301); the watch passes the file to the run units it starts (coding-loop/FR-10173).
 - name: The row's env file and the unit drop-in that reads it
   ansible.builtin.set_fact:
     lagrange_repo_env_file: "{{ lagrange_acct_home }}/.config/lagrange/{{ lagrange_repo_name }}.env"
@@ -32,6 +32,7 @@
       # Managed by ops/ansible (role loop_host, deployment/FR-301).
       [Service]
       EnvironmentFile={{ lagrange_repo_env_file }}
+      Environment=LAGRANGE_LOOP_ROW_ENV={{ lagrange_repo_env_file }}
     dest: "{{ lagrange_repo_env_dropin }}/20-row-env.conf"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
