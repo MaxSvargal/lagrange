@@ -321,7 +321,16 @@ defmodule Lagrange.Loop.Watch do
 
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
-    {ran, resume, ended} = ended_with_open_tasks(root, commit, {ran, resume, ended}, newest)
+
+    {ran, resume, ended} =
+      ended_with_open_tasks(
+        root,
+        commit,
+        {ran, resume, ended},
+        newest,
+        Map.new(rows, &{&1.id, &1.tasks})
+      )
+
     {ran, ended} = ceiling(root, config, rows, {ran, ended}, crash.now)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
@@ -491,6 +500,7 @@ defmodule Lagrange.Loop.Watch do
 
     prompt_adherence(root, tick.now)
     gate_spend(root, tick.now)
+    Lagrange.Loop.Retention.prune(root, tick.now)
     Lagrange.Loop.Health.chains(root, view, settings, config, roadmap)
 
     Lagrange.Loop.Runway.tick(root, rows, config, %{
@@ -2144,8 +2154,9 @@ defmodule Lagrange.Loop.Watch do
   # and that no other rule names still has open tasks (`decide/2` reads only the
   # unfinished ones from `ran`): it waits on its runs' asks, or on the next base
   # commit while a loop of it started at this one or its loop names no other, or
-  # it starts again.
-  defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
+  # it starts again. A loop parked only on its own runs' holds, with more open
+  # tasks than those runs, ends and frees the change for them (`coding-loop/FR-10234`).
+  defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest, open) do
     asking = Enum.group_by(Inbox.waiting(root), & &1.change)
 
     holds =
@@ -2162,6 +2173,13 @@ defmodule Lagrange.Loop.Watch do
         runs = asking[change] || []
 
         cond do
+          held_only?(runs, holds, newest[change], open[change]) ->
+            if newest[change].outcome == :waiting,
+              do: LoopMove.finish(newest[change], :converged)
+
+            {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]),
+             ended}
+
           run = Enum.find(runs, &is_binary(&1.ask)) || List.first(runs) ->
             {ran, resume, Map.put(ended, change, run_wait(run, holds))}
 
@@ -2192,6 +2210,13 @@ defmodule Lagrange.Loop.Watch do
         end
     end
   end
+
+  defp held_only?([_ | _] = runs, holds, loop, open) when is_integer(open),
+    do:
+      length(runs) < open and
+        Enum.all?(runs, &(is_binary(holds[&1.id]) and &1.loop_id == loop.id))
+
+  defp held_only?(_runs, _holds, _loop, _open), do: false
 
   # `coding-loop/FR-2235`: a run a blocked note holds (`coding-loop/FR-779`)
   # names its hold, not an ask.

@@ -12,6 +12,11 @@ defmodule Lagrange.Loop.Store.TaskRun do
   postgres do
     table("task_runs")
     repo(Lagrange.Loop.Repo)
+
+    custom_indexes do
+      index([:repo_root, :state], name: "task_runs_repo_root_state_index")
+      index([:loop_id, :inserted_at], name: "task_runs_loop_id_inserted_at_index")
+    end
   end
 
   state_machine do
