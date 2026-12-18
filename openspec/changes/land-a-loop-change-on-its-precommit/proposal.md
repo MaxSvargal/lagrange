@@ -1,6 +1,6 @@
 ## Why
 
-The RESHER loop converged 86 task runs in 72 hours and landed none: no
+See design.md, Evidence, and `packages/lagrange_loop/lib/lagrange/loop/runner.ex`. The RESHER loop converged 86 task runs in 72 hours and landed none: no
 `land_queued`, no `landed` event since 2026-11-17 (gate@178, store
 `lagrange_loop_gate`, 2026-12-18). Three causes, each in the platform:
 
