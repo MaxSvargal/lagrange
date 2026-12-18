@@ -74,7 +74,9 @@ defmodule LagrangeHost.LoopRepoEnvTest do
       %File.Stat{mode: mode, uid: uid} = File.stat!(file)
       assert Bitwise.band(mode, 0o777) == 0o640
       assert to_string(uid) == id("-u")
-      assert File.read!(dropin) =~ "\n[Service]\nEnvironmentFile=#{file}\n"
+
+      assert File.read!(dropin) =~
+               "\n[Service]\nEnvironmentFile=#{file}\nEnvironment=LAGRANGE_LOOP_ROW_ENV=#{file}\n"
 
       assert {_, 0} = converge(dir, %{"name" => "resher", "env" => env})
 

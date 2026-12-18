@@ -89,6 +89,8 @@ defmodule Lagrange.Loop.LeaseTest do
     assert data["holder"] == holder
     assert data["renewed_at"] == DateTime.to_iso8601(renewed)
     assert data["reason"] == "lease lapsed"
+    assert data["harness"] == true
+    assert [%{data: %{"orphaned" => true, "harness" => true}}] = events(a, "reaped")
 
     parked = Ash.get!(TaskRun, run.id)
     assert parked.state == :waiting
