@@ -451,22 +451,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     do: IO.puts(:stderr, "note: #{target} was not replaced: #{reason}")
 
   defp copy(source, target) do
-    with {_, status} when status != 0 <-
-           System.cmd("cp", fast_flags() ++ [source, target], stderr_to_stdout: true),
-         _ <- File.rm_rf(target),
-         {out, status} when status != 0 <-
-           System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true) do
-      {:error, String.trim(out)}
-    else
+    case Gatehouse.Clone.copy(source, target, flags: ["-H"]) do
       {_, 0} -> :ok
-    end
-  end
-
-  defp fast_flags do
-    case :os.type() do
-      {:unix, :darwin} -> ["-c", "-p", "-R", "-H"]
-      {:unix, :linux} -> ["-p", "-R", "-H", "--reflink=auto"]
-      _ -> ["-p", "-R", "-H"]
+      {out, _} -> {:error, String.trim(out)}
     end
   end
 

@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-18
+status: draft
+level: platform
+capabilities: [deployment, coding-loop]
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: host
+origin: person
+metric: lane_new_copy_bytes lower

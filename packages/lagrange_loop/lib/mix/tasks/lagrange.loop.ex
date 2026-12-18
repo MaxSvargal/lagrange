@@ -2866,6 +2866,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         root: root,
         base: opts[:base] || Gatehouse.Base.ref(root),
         config: config,
+        copy_root: profile.root,
         env: runner[:env] || System.get_env(),
         sign_ins: sign_ins
       })
@@ -2878,6 +2879,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp checked(_name, :unknown), do: "unknown"
   defp checked("sign-in", {:error, reasons}), do: "signed out: " <> Enum.join(reasons, "; ")
   defp checked(_name, {:error, reasons}), do: Enum.join(reasons, "; ")
+  defp checked(_name, {:warning, reasons}), do: "warning: " <> Enum.join(reasons, "; ")
 
   defp loop(changes, opts, profile) do
     Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())

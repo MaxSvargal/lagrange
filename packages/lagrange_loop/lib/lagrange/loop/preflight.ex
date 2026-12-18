@@ -93,7 +93,20 @@ defmodule Lagrange.Loop.Preflight do
       {name, reasons} -> {name, {:error, reasons}}
     end)
     |> Kernel.++([{"sign-in", sign_in_state(start[:sign_ins] || [])}])
+    |> Kernel.++(copies(start))
   end
+
+  # coding-loop/FR-10238: a full copy under the loop root warns and refuses nothing.
+  defp copies(%{copy_root: root, env: env}) do
+    cp = :os.find_executable(~c"cp", String.to_charlist(env["PATH"] || ""))
+
+    case Gatehouse.Clone.full_copy(root, cp: cp && to_string(cp)) do
+      nil -> [{"copies", :ok}]
+      finding -> [{"copies", {:warning, [finding]}}]
+    end
+  end
+
+  defp copies(_start), do: []
 
   defp sign_in_state(sign_ins) do
     cond do
