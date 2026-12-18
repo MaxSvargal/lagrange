@@ -47,6 +47,12 @@ Converge `--check` first: `lagrange-loop-volume plan` lists each piece it would 
 process holds it, so `worktrees` and busy slot pools stay on ext4 (`left:`) until idle; new pieces land on the volume
 once `_loop` itself is mounted from it. Set `lagrange_loop_volume_gb` on 178 so that ext4 keeps 60 G free.
 
+## Consumers
+
+- `packages/lagrange_host/priv/ansible/roles/loop_host`: every loop host (178, 217) at its next converge after the pin bump. Cost: one converge and the idle window each piece needs to move.
+  Escape hatch: `lagrange_loop_volume: false`.
+- Products: none change code; their lanes, gates and loop slots copy through the helper.
+
 ## Metric
 
 - `lane_new_copy_bytes`: 585.8 MB a lane on ext4 now; target near 0 (metadata only) on the volume.
