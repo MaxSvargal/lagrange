@@ -4,7 +4,8 @@ defmodule Lagrange.Loop.MainRepair do
   to the culprit the check named (`coding-loop/FR-10023`).
   Each watch tick reads the proof markers of the checkout's mirror: the
   `lagrange-green-failed` marker (`deployment/FR-258`) and a `failed` row of
-  `lagrange-green-full` (`deployment/FR-9340`). A red sha keeps one
+  `lagrange-green-full` (`deployment/FR-9340`), else the red tip the main
+  static watch judged (`coding-loop/FR-10188`). A red sha keeps one
   `main_repair` item keyed `main-repair:SHA`, holding the failure log; an item
   of another sha is closed as superseded, and no marker closes every item.
 
@@ -50,7 +51,7 @@ defmodule Lagrange.Loop.MainRepair do
   def tick(root, base, opts \\ []) do
     mirror = opts[:mirror] || mirror(root)
 
-    case red(mirror) do
+    case red(mirror) || Lagrange.Loop.MainStatic.red(root) do
       nil ->
         for item <- items(root), do: close(root, item, "main_repair_green", %{})
         :green
