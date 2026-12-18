@@ -11,6 +11,8 @@
 - The reviewer stays in front of the landing; only the `finish:` commands move after it, as `coding-loop/FR-10026` names precommit the only refusal.
 - `land_here` stays the default; with the row's env in its runs a product's push switch reaches the runner.
 - Every stop the watch makes counts as a harness stop.
+- A task landing goes through `land_here`'s path (`Land.queued`, the finish gate) also under `land: [handoff: true]`: the run keeps its worktree for its next task, which a hand-off's detach would take.
+- The ratio counts `landed` and `task_landed` events per `closed` task run: each converged task lands once, by its own landing or its change's.
 
 ## Forward review
 
@@ -56,4 +58,4 @@ A new environment variable `LAGRANGE_LOOP_ROW_ENV` in the watch unit; `harness` 
 
 ### Second and third step
 
-Land each converged task on the base at once, its tasks.md tick with its code, the archive at the last task (`coding-loop/FR-10175` reserved).
+A task that converges before another task of its change in the same run waits for that task; landing it too would cost one landing per task where one does (`coding-loop/FR-020/S1`). Converge-time steward action to install a missing host helper (`mix host.converge`), not wired yet.
