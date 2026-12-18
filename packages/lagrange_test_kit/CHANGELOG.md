@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `tenant_table:` of `config :lagrange_test_kit, LagrangeTestKit.Database` names the table of a product's tenant rows (default `"tenants"`); `Database.delete_tenant!/2` and the world sweep use it (`testing/FR-2190`).
+
 - `use LagrangeTestKit.Laws` defines, for each resource no kit's law covers, one test skipped with a reason naming the resource and the extensions no kit lists, and one failing test instead when no resource of the domains has a law; `LagrangeTestKit.Kit.uncovered/2` is the set the kits check and the skip reason share (`testing/FR-1641`).
 - `LagrangeTestKit.start/1` gives the run an `XDG_CONFIG_HOME` of its own, so no host profile, seats or hosts file of the machine under `~/.config` reaches a test.
 - `mix lagrange_test_kit.inventory` lists each declaration fact the kits can hold with its checker, requirement and mutant, its `custom` reason, or no checker, and counts facts, covered and `custom` per resource; it fails on an uncovered fact only under `config :lagrange_test_kit, inventory: :gate` (`testing/FR-1268`).

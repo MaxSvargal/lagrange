@@ -65,6 +65,7 @@ defmodule Lagrange.Loop.Runner do
     PlanCheck,
     LaunchWindow,
     LimitHold,
+    MainStatic,
     PlanRun,
     Pin,
     Preflight,
@@ -4518,6 +4519,16 @@ defmodule Lagrange.Loop.Runner do
       findings = person_red(check) ->
         person_park(st, run, task, findings)
 
+      files = main_red(st, check) ->
+        park(
+          st,
+          run,
+          task,
+          "main is red outside this task's diff in #{Enum.join(files, ", ")}; " <>
+            "the loop repairs main and resumes this task once main's static steps are green",
+          %{"red_main" => files}
+        )
+
       scr != [] ->
         file = hd(scr)
 
@@ -6044,6 +6055,8 @@ defmodule Lagrange.Loop.Runner do
   defp park_kind(_st, _task, %{"environment" => env}) when env in ["harness", "slot"],
     do: "harness"
 
+  defp park_kind(_st, _task, %{"red_main" => _files}), do: "red_main"
+
   # `coding-loop/FR-803`
   defp park_kind(_st, _task, %{"environment" => "wall_time"}), do: "wall_time"
 
@@ -6311,7 +6324,7 @@ defmodule Lagrange.Loop.Runner do
   """
   def trace(st, change, task, gate, check) do
     exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
-    outcome = outcome(check, exit)
+    outcome = outcome(check, exit, if(check.passed, do: nil, else: touched(st)))
 
     data = %{
       "task" => task,
@@ -6376,16 +6389,47 @@ defmodule Lagrange.Loop.Runner do
   defp fingerprint(st, change, task),
     do: (st[:fingerprint] || (&Gatehouse.Environment.fingerprint/1)).(env(st, change, task))
 
-  @doc "The `coding-loop/FR-527` outcome of `check`, whose gate exited `exit`."
-  @spec outcome(map(), integer() | nil) :: String.t()
-  def outcome(check, exit) do
+  @doc """
+  The `coding-loop/FR-527` outcome of `check`, whose gate exited `exit`: a red
+  whose findings all lie outside `touched`, the task's diff, is `red_main`
+  (`coding-loop/FR-10187`).
+  """
+  @spec outcome(map(), integer() | nil, [String.t()] | nil) :: String.t()
+  def outcome(check, exit, touched \\ nil) do
     cond do
-      exit == 0 and check.passed -> "green"
-      exit == 75 -> "capped"
-      Map.get(check, :environment) in [:harness, :slot] -> "harness"
-      person_red(check) != nil -> "red_person"
-      true -> "red_agent"
+      exit == 0 and check.passed ->
+        "green"
+
+      exit == 75 ->
+        "capped"
+
+      Map.get(check, :environment) in [:harness, :slot] ->
+        "harness"
+
+      person_red(check) != nil ->
+        "red_person"
+
+      touched && check.passed == false && MainStatic.outside(check.findings, touched) ->
+        "red_main"
+
+      true ->
+        "red_agent"
     end
+  end
+
+  defp touched(%{worktree: wt} = st) when is_binary(wt) do
+    if since = Map.get(st, :brings) || Map.get(st, :base),
+      do: Git.touched(wt, Git.fork_point(wt, since))
+  end
+
+  defp touched(_st), do: nil
+
+  defp main_red(st, check) do
+    with false <- check.passed,
+         nil <- Map.get(check, :environment),
+         touched when is_list(touched) <- touched(st),
+         do: MainStatic.outside(check.findings, touched),
+         else: (_ -> nil)
   end
 
   # The `GATEHOUSE_*` context of a gate run or event for `change` and
