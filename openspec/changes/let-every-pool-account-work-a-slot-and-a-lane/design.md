@@ -41,7 +41,7 @@ lgauto-1218, lgoverflow-1218 or lgstaticland-1218 is touched.
 
 ### Options
 
-Two-way doors, each a revert. Class 1: `chown` needs root, refusing the slot
+Two-way door: each class is undone by a revert. Class 1: `chown` needs root, refusing the slot
 stops the loop; a copy in place keeps the warm build. Class 2: moving the root
 to the depth of `_build` would leave `git clean` and `own_build/2` to change;
 repointing dangling links keeps the layout. Class 4: a refusal (today) needs a
