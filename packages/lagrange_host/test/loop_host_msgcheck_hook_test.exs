@@ -113,6 +113,14 @@ defmodule LagrangeHost.LoopHostMsgcheckHookTest do
     assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main"])
   end
 
+  @tag scenario: "verification/FR-9190/S2"
+  test "a tip that scopes the check to code passes Cyrillic messages", ctx do
+    commit_config!(ctx.work, "  text: [cyrillic: [code: :warn]]", "Warn " <> @russian)
+    commit!(ctx.work, "b.txt", "Second " <> @russian)
+
+    assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main"])
+  end
+
   @tag scenario: "deployment/FR-604/S8"
   test "no setting, forbid, a comment, another key, a longer name or two lists keep the check",
        ctx do

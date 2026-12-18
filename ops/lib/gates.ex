@@ -137,37 +137,26 @@ defmodule Ops.Gates do
   }
 
   # verification/FR-1176: the owner and end of each warning, by the verdicts
-  # of end-every-gate-warning (design D3).
+  # of end-every-gate-warning (design D3); `:report` for the warn class of
+  # the refusal register (verification/FR-9192).
   @warns %{
     "bookkeeping.debt" => :report,
     "source_rules" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
-    "prompt_names" => [
-      change: "make-the-principles-template-product-neutral",
-      until: ~D[2026-12-31]
-    ],
-    "complexity" => [
-      change: "fit-every-package-under-its-complexity-ceiling",
-      until: ~D[2026-12-31]
-    ],
-    "layers" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
-    "package_surface" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
-    "deprecations" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "prompt_names" => :report,
+    "complexity" => :report,
+    "layers" => :report,
+    "package_surface" => :report,
+    "deprecations" => :report,
     "registries" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
-    "rule_tests" => [change: "end-every-gate-warning", until: ~D[2026-12-31]],
-    "spec bytes" => [change: "split-the-testing-capability", until: ~D[2026-12-31]],
-    "person files" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
-    "scr status" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
-    "change folder" => [
-      change: "keep-orchestration-state-in-one-store",
-      until: ~D[2026-12-31]
-    ],
-    "docs.rules" => [change: "budget-the-ratchets-with-headroom", until: ~D[2026-12-31]],
-    "consumers" => [change: "take-the-mirror-and-seat-from-the-estate", until: ~D[2026-12-31]],
-    "time_budget" => [change: "cut-the-cost-of-the-slowest-tests", until: ~D[2026-12-31]],
-    "package_tests" => [
-      change: "give-every-ratchet-an-owner-and-an-end",
-      until: ~D[2026-12-31]
-    ]
+    "rule_tests" => :report,
+    "spec bytes" => :report,
+    "person files" => :report,
+    "scr status" => :report,
+    "change folder" => :report,
+    "docs.rules" => :report,
+    "consumers" => :report,
+    "time_budget" => :report,
+    "package_tests" => [change: "give-every-ratchet-an-owner-and-an-end", until: ~D[2026-12-31]]
   }
 
   @impl true

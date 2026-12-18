@@ -46,7 +46,7 @@ defmodule Lagrange.Loop.Land do
     grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
 
     with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok),
-         :ok <- merge_message(opts) do
+         :ok <- merge_message(worktree, opts) do
       attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
     end
   end
@@ -262,10 +262,10 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  defp merge_message(opts) do
+  defp merge_message(worktree, opts) do
     text = Enum.join(Enum.reject([opts[:subject], opts[:body]], &is_nil/1), "\n\n")
 
-    case Gatehouse.MessageCheck.text(text) do
+    case Gatehouse.MessageCheck.text(text, worktree) do
       :ok ->
         :ok
 
