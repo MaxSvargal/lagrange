@@ -64,7 +64,8 @@ lagrange_loop_mirror_root: /srv/git
 lagrange_loop_canary_products: null
 # The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
 lagrange_loop_gate_clients: []
-# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
+# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`, and `fallback: true` on a host
+# taken only when no other has room, its run refused there over its CPU ceiling (testing/FR-9184). The converge makes one client key,
 # forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
 lagrange_loop_check_hosts: []
 # The check hosts the mix and the canary use: the hand rows, else a fleet host's derived check rows, each with its `key`

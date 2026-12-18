@@ -1,4 +1,5 @@
 # protects: coding-loop/FR-492 the watch starts first the changes the most work waits on, inherits priority down unmet dependencies, and status names where it came from
+# protects: coding-loop/FR-10186 a product change starts before a tooling or platform change of its priority
 defmodule Lagrange.Loop.WatchRankTest do
   use Lagrange.Loop.Case, async: true
 
@@ -89,6 +90,16 @@ defmodule Lagrange.Loop.WatchRankTest do
     assert decision.start == [["b"]]
     assert {"a", @limit} in decision.waiting
     assert ranked(rows, "a").waiting == 10
+  end
+
+  @tag scenario: "coding-loop/FR-10186/S1"
+  test "a product change starts before a tooling change of its priority at the limit" do
+    rows = [Map.put(row("a", 1), :level, "process"), Map.put(row("b", 1), :level, "product")]
+
+    decision = Watch.decide(rows, ctx(%{limit: 1}))
+
+    assert decision.start == [["b"]]
+    assert {"a", @limit} in decision.waiting
   end
 
   @tag scenario: "coding-loop/FR-492/S3"

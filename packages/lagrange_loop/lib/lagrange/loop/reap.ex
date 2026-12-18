@@ -229,6 +229,7 @@ defmodule Lagrange.Loop.Reap do
     Event
     |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
     |> Ash.Query.filter(kind == "orphaned")
+    |> Ash.Query.sort(seq: :desc)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
   end

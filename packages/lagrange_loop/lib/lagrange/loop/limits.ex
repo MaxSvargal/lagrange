@@ -155,6 +155,16 @@ defmodule Lagrange.Loop.Limits do
     |> MapSet.size()
   end
 
+  @doc "The live loops among `owners` whose gate runs on a remote seat (coding-loop/FR-10185)."
+  @spec remote_units([String.t()]) :: non_neg_integer()
+  def remote_units([]), do: 0
+
+  def remote_units(owners) do
+    Loop
+    |> Ash.Query.filter(owner in ^owners and is_nil(outcome) and phase == :remote)
+    |> Ash.count!()
+  end
+
   @doc false
   def memory_slots(path, cost) do
     if bytes = slice_memory(path) || total_memory() do
@@ -162,14 +172,32 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
-  defp slice_memory(nil), do: nil
+  @doc """
+  The slots the run slice's measured memory leaves (`coding-loop/FR-10184`): the
+  `flight` running plus the slice's headroom, `MemoryMax` less `MemoryCurrent`,
+  over the larger of a running unit's mean use and `cost`; nil when nothing runs or
+  the user manager on `path` gives no bound in bytes.
+  """
+  @spec slice_slots(String.t() | nil, non_neg_integer(), pos_integer() | nil) ::
+          non_neg_integer() | nil
+  def slice_slots(path, flight, cost) when flight > 0 do
+    with bound when is_integer(bound) <- slice_memory(path),
+         used when is_integer(used) <- slice_memory(path, "MemoryCurrent") do
+      flight + div(max(bound - used, 0), max(div(used, flight), cost || @run_memory))
+    end
+  end
 
-  defp slice_memory(path) do
+  def slice_slots(_path, _flight, _cost), do: nil
+
+  defp slice_memory(path, property \\ "MemoryMax")
+  defp slice_memory(nil, _property), do: nil
+
+  defp slice_memory(path, property) do
     with exe when is_list(exe) <- :os.find_executable(~c"systemctl", String.to_charlist(path)),
          {out, 0} <-
            System.cmd(
              List.to_string(exe),
-             ["--user", "show", @slice, "-p", "MemoryMax", "--value"],
+             ["--user", "show", @slice, "-p", property, "--value"],
              stderr_to_stdout: true
            ),
          bytes when is_integer(bytes) <- bytes(out) do

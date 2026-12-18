@@ -45,8 +45,8 @@ defmodule Lagrange.Loop.PreflightTest do
     refute_received {:check, "prepush", _, ^base}
   end
 
-  @tag scenario: "coding-loop/FR-021/S3"
-  test "a critical change whose finish names no mutation run refuses", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-10183/S1"
+  test "a critical change whose finish names no mutation run starts with one notice", %{dir: dir} do
     change = %{tasks: tasks(["1.1 One"]), radius: "critical"}
 
     root =
@@ -54,12 +54,16 @@ defmodule Lagrange.Loop.PreflightTest do
         config: ~s([finish: [critical: ["mix gatehouse.openspec.check"]]])
       )
 
-    {{:refused, [reason]}, script} =
+    {{:ok, :converged, _}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], preflight: @pre, env: %{})
+
+    assert [_ | _] = ScriptedAgent.requests(script)
+
+    assert [%{kind: "notice", addressee: "orchestrator", reason: reason}] =
+             for(i <- Lagrange.Loop.Inbox.items(root), i.key == "preflight:mutate:c", do: i)
 
     assert reason =~ "finish: [critical:]"
     assert reason =~ "gatehouse.mutate"
-    assert ScriptedAgent.requests(script) == []
 
     with_mutants =
       repo!(Path.join(dir, "b"), %{"c" => change},
@@ -68,6 +72,9 @@ defmodule Lagrange.Loop.PreflightTest do
 
     {{:ok, :converged, _}, _} =
       run_loop(with_mutants, ["c"], [%{write: %{"lib/a.ex" => "a"}}], preflight: @pre, env: %{})
+
+    assert for(i <- Lagrange.Loop.Inbox.items(with_mutants), i.key == "preflight:mutate:c", do: i) ==
+             []
   end
 
   @proposal "## Why\n\nA reason that is long enough to pass the validation of a proposal.\n\n## What Changes\n\n- Adds a level.\n"

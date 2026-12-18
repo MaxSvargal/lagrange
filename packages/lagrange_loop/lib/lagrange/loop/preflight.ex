@@ -7,9 +7,8 @@ defmodule Lagrange.Loop.Preflight do
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides
-  `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
-  has a `finish: [critical:]` command running `mix gatehouse.mutate`, and no
-  hand-back branch that can land carries a change (`coding-loop/FR-10011`,
+  `lagrange-lane-protocol` (`coding-loop/FR-144`), and no hand-back branch that
+  can land carries a change (`coding-loop/FR-10011`,
   `coding-loop/FR-10159`; `start.carry` is `Gatehouse.OpenSpec.Carried.loop_start/2`
   when the runner read it already). It
   runs no finish gate and refuses nothing over the state of the base
@@ -57,7 +56,6 @@ defmodule Lagrange.Loop.Preflight do
         else: []
       ),
       for({_, {:error, reasons}} <- machine, do: reasons),
-      mutants(start),
       carried(start),
       signed_out(start[:sign_ins] || []),
       needs_cli(start, sign_in)
@@ -210,7 +208,12 @@ defmodule Lagrange.Loop.Preflight do
         "the agent CLI is not signed in for #{dir} (#{status}); sign in as the loop's user with `#{login}`"
   end
 
-  defp mutants(start) do
+  @doc """
+  The start's warnings, which refuse nothing (`coding-loop/FR-10183`): a critical
+  change whose `finish: [critical:]` names no `mix gatehouse.mutate`.
+  """
+  @spec warnings(map()) :: [{String.t(), String.t()}]
+  def warnings(start) do
     mutate? =
       Enum.any?(List.wrap((start.config[:finish] || [])[:critical]), &(&1 =~ "gatehouse.mutate"))
 
@@ -218,7 +221,8 @@ defmodule Lagrange.Loop.Preflight do
         !mutate?,
         Tasks.radius(start.root, change) == :critical,
         do:
-          "#{change} is critical and finish: [critical:] names no mix gatehouse.mutate command, so its tests are never checked against mutants"
+          {change,
+           "#{change} is critical and finish: [critical:] names no mix gatehouse.mutate command, so its tests are never checked against mutants"}
   end
 
   defp error(:ok), do: []
