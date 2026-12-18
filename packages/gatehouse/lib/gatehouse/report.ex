@@ -276,11 +276,20 @@ defmodule Gatehouse.Report do
   defp friction(argv, config) do
     fixes =
       for gate <- gates(config),
-          step <- Gates.steps(gate, config),
+          step <- declared_steps(gate, config),
           into: %{},
           do: {"#{gate}/#{step.name}", Gates.fix_text(step.fix)}
 
     Config.root() |> Friction.report(argv, fixes) |> Mix.shell().info()
+  end
+
+  # A gates module that declares no `steps/1` names no fix lines (`verification/FR-9191`).
+  defp declared_steps(gate, config) do
+    module = Gates.module(config)
+
+    if module == nil or function_exported?(module, :steps, 1),
+      do: Gates.steps(gate, config),
+      else: []
   end
 
   defp gates(config) do
