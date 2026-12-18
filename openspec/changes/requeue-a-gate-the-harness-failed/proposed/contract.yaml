@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-10177/S1
+    test: test/lagrange/loop/harness_verdict_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10177/S2
+    test: test/lagrange/loop/harness_verdict_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10178/S1
+    test: test/lagrange/loop/harness_verdict_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10178/S2
+    test: test/lagrange/loop/harness_verdict_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10179/S1
+    test: test/lagrange/loop/harness_verdict_test.exs
+    app: lagrange_loop

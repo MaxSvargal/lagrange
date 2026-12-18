@@ -19,8 +19,9 @@ defmodule Lagrange.Loop.Runner do
   holding `env:`, default `Lagrange.Loop.Gate.check/4`), `:worktrees`,
   `:prepare` (default true), `:refetch` (`fn dir -> :ok | {:error, reason}
   end`, refetching a rule merge's dependencies, default
-  `Lagrange.Loop.Worktree.prepare/1` when preparing), `:preflight` (options of
-  `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
+  `Lagrange.Loop.Worktree.prepare/1` when preparing), `:heal` (`fn worktree,
+  root -> mended end`, default `Lagrange.Loop.HarnessVerdict.heal/2`),
+  `:preflight` (options of `Lagrange.Loop.Preflight.run/2`, or `false`), `:env` (the
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
@@ -55,6 +56,7 @@ defmodule Lagrange.Loop.Runner do
     Gc,
     Git,
     Handoff,
+    HarnessVerdict,
     Health,
     HostProfile,
     Inbox,
@@ -669,6 +671,7 @@ defmodule Lagrange.Loop.Runner do
       agent_opts: Keyword.get(opts, :agent_opts, []),
       branches: branches,
       waits: Keyword.get(opts, :waits, []),
+      heal: opts[:heal],
       depends: depends,
       held: MapSet.new(),
       passed_holds: Keyword.get(opts, :passed_holds, []),
@@ -1065,12 +1068,16 @@ defmodule Lagrange.Loop.Runner do
       else
         check = graded(st, st.worktree, change)
         record(st, nil, change, "finish_gate", check_data(check))
-        check
+        healed(st, change, check)
       end
 
     shape = shape(st, change)
 
     cond do
+      HarnessVerdict.harness?(check) ->
+        {st, outcome} = requeue(st, change, check)
+        {st, done ++ [{change, outcome}]}
+
       not (check.passed and shape) ->
         {st, outcome} = finish_red(st, change, {check, shape}, {next, repairs})
         if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
@@ -1086,6 +1093,40 @@ defmodule Lagrange.Loop.Runner do
     {:seat_wait, gate} ->
       {st, outcome} = park_to(st, change, seat_ask(gate), "heavy_run", "orchestrator")
       {st, done ++ [{change, outcome}]}
+  end
+
+  # `coding-loop/FR-10177`: a harness verdict is healed and graded once more; one that
+  # stays the harness's requeues the change with one `harness:` item, never a park.
+  defp healed(st, change, check) do
+    if HarnessVerdict.harness?(check) do
+      mended = heal(st)
+      record(st, nil, change, "harness_heal", %{"log" => check[:log], "mended" => length(mended)})
+      again = graded(st, st.worktree, change)
+      record(st, nil, change, "finish_gate", check_data(again))
+      again
+    else
+      check
+    end
+  end
+
+  defp heal(st), do: (st[:heal] || (&HarnessVerdict.heal/2)).(st.worktree, st.root)
+
+  defp requeue(st, change, check) do
+    log = check[:log]
+    record(st, nil, change, HarnessVerdict.requeued(), %{"log" => log, "exit" => check[:exit]})
+
+    Inbox.alert(st.root, st.config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: change,
+      key: "harness:finish:#{change}",
+      reason:
+        "harness: the finish gate of #{change} failed outside the diff after a heal; " <>
+          "log: #{log}; the watch runs it again after its backoff",
+      data: %{"log" => log}
+    })
+
+    {st, :waiting}
   end
 
   # `coding-loop/FR-641`: agent-owned failing steps get a repair turn, up to
@@ -4780,6 +4821,7 @@ defmodule Lagrange.Loop.Runner do
 
     record(st, run, task.change, "harness_retry", data)
     AskStream.rule_answered(run, "harness_retry", data)
+    heal(st)
     if kind in [:not_ready, :slot] and st[:refetch], do: st.refetch.(st.worktree)
     check = ticked_check(st, task, turn, length(a.turns))
 
@@ -4839,6 +4881,7 @@ defmodule Lagrange.Loop.Runner do
 
         record(st, run, task.change, "harness_retry", data)
         AskStream.rule_answered(run, "harness_retry", data)
+        heal(st)
         clear(st, cause)
         again = ticked_check(st, task, turn, length(a.turns))
 

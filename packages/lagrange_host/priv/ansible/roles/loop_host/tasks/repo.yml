@@ -441,6 +441,7 @@
   when: lagrange_repo_unit_file.stat.exists
 
 # deployment/FR-2630: the loop unit, and the build it runs, is first on the CPU; a moved unit restarts below.
+# coding-loop/FR-10179: what it and its runs write is the loop group's to write too.
 - name: The loop unit's drop-in directory
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d"
@@ -456,6 +457,7 @@
       # Written by the loop_host role (deployment/FR-2630); a hand edit is restored.
       [Service]
       Slice=loop.slice
+      UMask=0002
     dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/10-loop-slice.conf"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
