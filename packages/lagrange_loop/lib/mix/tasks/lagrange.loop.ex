@@ -362,6 +362,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
             opts[:waste] -> waste_metrics(opts)
             opts[:tokens] -> token_metrics(opts)
             opts[:gate_time] -> gate_time_metrics(opts)
+            opts[:no_edit] -> no_edit_metrics(opts)
             opts[:autonomy] -> autonomy_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
             true -> metrics(opts)
@@ -966,6 +967,21 @@ defmodule Mix.Tasks.Lagrange.Loop do
           do:
             Mix.shell().info(
               "#{t["test"]}  changes #{t["changes"]}  runs #{t["runs"]}  timed out #{t["timed_out"]}"
+            )
+    end
+  end
+
+  defp no_edit_metrics(opts) do
+    since = DateTime.add(DateTime.utc_now(), -(opts[:days] || 1) * 86_400)
+    rows = Lagrange.Loop.Vitals.no_edit_hours(cwd(), since)
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(rows))
+    else
+      for r <- rows,
+          do:
+            Mix.shell().info(
+              "#{r["window"]}  turns #{r["turns"] || "-"}  no edit #{r["no_edit"] || "-"}"
             )
     end
   end

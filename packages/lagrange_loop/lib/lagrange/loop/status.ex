@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Status do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Chains, Roadmap}
-  alias Lagrange.Loop.{Config, HostProfile, Slot}
+  alias Lagrange.Loop.{Config, HostProfile, Runtime, Slot}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
@@ -56,6 +56,7 @@ defmodule Lagrange.Loop.Status do
         in_progress(root) <>
         answers_waiting(root, profile) <>
         checkout_line(root) <>
+        platform_line(root) <>
         Lagrange.Loop.PinWatch.lines(root) <>
         approved(root) <> text
 
@@ -101,6 +102,18 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.Git.run(root, ["log", "--format=%ct" | args]) do
       {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&String.to_integer/1)
       {:error, _} -> []
+    end
+  end
+
+  # coding-loop/FR-10245: the commit the watch runs beside the pin.
+  defp platform_line(root),
+    do: Runtime.line(Runtime.last(root)) <> "\n\n"
+
+  defp platform(root) do
+    with %{} = last <- Runtime.last(root) do
+      last.data
+      |> Map.take(["running", "pinned"])
+      |> Map.put("since", DateTime.to_iso8601(last.inserted_at))
     end
   end
 
@@ -817,6 +830,7 @@ defmodule Lagrange.Loop.Status do
       "output" => output(root),
       "handbacks" => Lagrange.Loop.Handbacks.json(root),
       "pins" => Lagrange.Loop.PinWatch.json(root),
+      "platform" => platform(root),
       "claims" => claims_json(root)
     }
   end

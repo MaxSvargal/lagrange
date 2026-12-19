@@ -473,6 +473,19 @@ defmodule Gatehouse.Config do
   end
 
   @doc """
+  `:ok` when `read/1` loads the file under `root` with the running code and
+  every extension's validation, else `{:error, message}` naming the file and
+  the refusal (`gates/FR-2001`).
+  """
+  @spec check(Path.t()) :: :ok | {:error, String.t()}
+  def check(root) do
+    _ = read(root)
+    :ok
+  rescue
+    e -> {:error, "#{path(root)}: " <> Exception.message(e)}
+  end
+
+  @doc """
   The value at the key path `path` under `root` and its source: `"file"`,
   `{:extension, module}` for a value an extension's `defaults/0` supplies,
   or `:error` when neither holds it.

@@ -214,6 +214,13 @@
       tags: [loop_host]
   when: lagrange_loop_checkout_repos | length > 0
 
+- name: The scheduled repack of the account's repositories
+  ansible.builtin.include_tasks:
+    file: git_maintain.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_loop_checkout_repos | length > 0
+
 - name: The sweep of the build caches of quiet worktrees (`deployment/FR-1622`)
   ansible.builtin.include_tasks:
     file: worktree_sweep.yml

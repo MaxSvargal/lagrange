@@ -334,6 +334,10 @@ lagrange_loop_filler_memory_max: "30%"
 lagrange_loop_filler_calm_s: 300
 lagrange_loop_filler_repeat: 5
 lagrange_loop_filler: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-filler"
+lagrange_loop_git_maintain: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-git-maintain"
+# When each account's lagrange-git-maintain.timer repacks the repositories of its seat registry and the mirrors,
+# in place of git's auto gc, which every loop account has off.
+lagrange_loop_git_maintain_schedule: hourly
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 

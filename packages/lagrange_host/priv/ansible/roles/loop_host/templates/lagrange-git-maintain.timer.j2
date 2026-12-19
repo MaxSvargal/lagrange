@@ -1,0 +1,11 @@
+# Written by the loop_host role; a hand edit is restored.
+[Unit]
+Description=Repack the git repositories of {{ lagrange_acct.name }} each hour
+
+[Timer]
+OnCalendar={{ lagrange_loop_git_maintain_schedule }}
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

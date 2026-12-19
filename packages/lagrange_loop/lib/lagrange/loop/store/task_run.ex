@@ -71,6 +71,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
 
       accept([:ref, :session_id])
       change(transition_state(:waiting))
+      change(set_attribute(:ask, nil))
       require_atomic?(false)
     end
 

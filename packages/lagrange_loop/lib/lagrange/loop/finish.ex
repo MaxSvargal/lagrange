@@ -10,6 +10,8 @@ defmodule Lagrange.Loop.Finish do
   alias Lagrange.Loop.{DesignChecklist, Git}
 
   @diff_bytes 60_000
+  @stat_files 300
+  @left_out ~w(**/*.lock **/*.po **/*.pot **/package-lock.json)
   @library ~r{(^|/)lib/.+\.ex$}
 
   @doc """
@@ -36,12 +38,25 @@ defmodule Lagrange.Loop.Finish do
     |> Enum.filter(&(&1 =~ @library))
   end
 
-  @doc "The reviewer's prompt for `change` in `worktree`, with the diff and its stat against `base`."
+  @doc """
+  The reviewer's prompt for `change` in `worktree`, with the diff and its stat against `base`:
+  lock, translation and generated files left out, the diff cut at #{@diff_bytes} bytes and the
+  stat at #{@stat_files} files.
+  """
   @spec prompt(Path.t(), String.t(), String.t()) :: String.t()
   def prompt(worktree, change, base) do
     dir = "openspec/changes/#{change}"
-    diff = Git.run!(worktree, ["diff", base <> "...HEAD"])
-    stat = Git.run!(worktree, ["diff", "--stat=200", base <> "...HEAD"])
+    range = base <> "...HEAD"
+
+    paths = [
+      "--",
+      "." | Enum.map(@left_out ++ Map.keys(generated(worktree)), &(":(exclude,glob)" <> &1))
+    ]
+
+    diff = Git.run!(worktree, ["diff", range | paths])
+
+    stat =
+      Git.run!(worktree, ["diff", "--stat=200", "--stat-count=#{@stat_files}", range | paths])
 
     diff =
       if byte_size(diff) > @diff_bytes,
@@ -57,7 +72,7 @@ defmodule Lagrange.Loop.Finish do
     Name each finding with its file and line.
     #{DesignChecklist.prompt(DesignChecklist.subjects(worktree, change, base))}
 
-    Files changed:
+    Files changed, lock, translation and generated files left out:
 
     #{stat}
 

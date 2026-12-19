@@ -95,6 +95,11 @@ defmodule Lagrange.Loop.Prompt do
         "type" => "string",
         "description" =>
           "optional: a short English sentence naming what the task changed, the commit subject; without it the subject is the change and the task id"
+      },
+      "waits_on" => %{
+        "type" => "string",
+        "description" =>
+          "when you stop because a prerequisite is not on this branch: an earlier task of this change (`6.1`), a task of another change (`CHANGE#6.1`) or another change's name; make no edit and end the turn: the runner holds the run until it is on the base"
       }
     },
     "required" => ["done", "fragile", "next"]
