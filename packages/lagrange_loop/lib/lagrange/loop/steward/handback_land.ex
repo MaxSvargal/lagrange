@@ -1,0 +1,181 @@
+defmodule Lagrange.Loop.Steward.HandbackLand do
+  @moduledoc """
+  The steward lands the lanes its host's lane reports mark done
+  (`lane_reports` of `Lagrange.Loop.HostProfile`): a report `NAME.report`
+  whose last line is `NAME-DONE SHA`, for a `lane/NAME` of `origin` that
+  `origin/main` does not hold, goes through `mix lagrange.ship lane/NAME`.
+  The outcome ends the report, so a report is acted on once per hand-back:
+  `NAME-LANDED`, or on a first conflict a `Pass N: merge origin/main,
+  resolve, push` section appended to `NAME.task`, the lane relaunched by the
+  argv of `NAME.launch` (`mix lagrange.lane launch`) and `NAME-RELAUNCHED
+  pass N`; a second conflict, a red or a failed relaunch opens one
+  orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Git, Inbox, Spawn}
+
+  @deadline 3_600_000
+
+  @doc """
+  Acts on the done reports in `dir` for the repository at `root`; the
+  `{name, outcome}` of each. Options: `:ship` and `:launch` (the verbs),
+  `:alert` (the item opener), `:config`.
+  """
+  @spec check(Path.t(), Path.t() | nil, keyword()) :: [{String.t(), String.t()}]
+  def check(root, dir, opts \\ [])
+  def check(_root, nil, _opts), do: []
+
+  def check(root, dir, opts) do
+    Git.run(root, ["fetch", "-q", "origin"])
+
+    for {name, sha} <- done(dir), lane?(root, name) do
+      outcome =
+        if landed?(root, sha),
+          do: {:landed, sha},
+          else: ship(root, dir, name, opts)
+
+      {name, finish(root, dir, name, outcome, opts)}
+    end
+  end
+
+  defp done(dir) do
+    for path <- Path.wildcard(Path.join(dir, "*.report")),
+        name = Path.basename(path, ".report"),
+        sha = last_done(path, name),
+        sha != nil,
+        do: {name, sha}
+  end
+
+  defp last_done(path, name) do
+    last = path |> File.read!() |> String.split("\n", trim: true) |> List.last()
+
+    case last && Regex.run(~r/^#{Regex.escape(name)}-DONE\s+([0-9a-f]{7,40})\b/, last) do
+      [_, sha] -> sha
+      _ -> nil
+    end
+  end
+
+  defp lane?(root, name),
+    do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "origin/lane/" <> name]))
+
+  defp landed?(root, sha),
+    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", sha, "origin/main"]))
+
+  defp ship(root, dir, name, opts) do
+    branch = "lane/" <> name
+
+    case (opts[:ship] || (&ship_cmd/2)).(root, branch) do
+      {out, 0} ->
+        {:landed, landed_sha(out, branch)}
+
+      {out, _} ->
+        if out =~ "conflicted, for one agent",
+          do: conflict(root, dir, name, conflicted(out, branch), opts),
+          else: {:refused, "mix lagrange.ship #{branch} did not land it: #{tail(out)}"}
+    end
+  end
+
+  defp ship_cmd(root, branch),
+    do:
+      Spawn.cmd("mix", ["lagrange.ship", branch],
+        cd: root,
+        stderr_to_stdout: true,
+        deadline: @deadline
+      )
+
+  defp landed_sha(out, branch) do
+    case Regex.run(~r/^landed: #{Regex.escape(branch)} at (\S+)/m, out) do
+      [_, sha] -> sha
+      nil -> ""
+    end
+  end
+
+  defp conflicted(out, branch) do
+    case Regex.run(~r/^  #{Regex.escape(branch)}: (.+)$/m, out) do
+      [_, paths] -> paths
+      nil -> "files the ship names"
+    end
+  end
+
+  defp conflict(root, dir, name, paths, opts) do
+    report = Path.join(dir, name <> ".report")
+    passes = Regex.scan(~r/^#{Regex.escape(name)}-RELAUNCHED/m, File.read!(report)) |> length()
+    pass = passes + 2
+
+    if passes > 0 do
+      {:refused, "lane/#{name} conflicts with main again after pass #{pass - 1}: #{paths}"}
+    else
+      File.write!(Path.join(dir, name <> ".task"), section(name, pass, paths), [:append])
+
+      case (opts[:launch] || (&launch/3)).(root, dir, name) do
+        :ok -> {:relaunched, pass}
+        {:error, why} -> {:refused, "lane/#{name} conflicts with main and #{why}: #{paths}"}
+      end
+    end
+  end
+
+  defp section(name, pass, paths) do
+    """
+
+    ## Pass #{pass}: merge origin/main, resolve, push
+
+    `mix lagrange.ship lane/#{name}` refused the hand-back on a conflict with main in #{paths}.
+    Merge current origin/main into lane/#{name}, resolve each conflict keeping both sides' intent,
+    compile and run the focused tests of the files you resolved, commit, push lane/#{name}, and end
+    the report with a new `#{name}-DONE <tip>` line.
+    """
+  end
+
+  defp launch(root, dir, name) do
+    with {:ok, text} <- File.read(Path.join(dir, name <> ".launch")),
+         [_ | _] = args <- OptionParser.split(String.trim(text)),
+         {_, 0} <- Spawn.cmd("mix", args, cd: root, stderr_to_stdout: true, deadline: @deadline) do
+      :ok
+    else
+      {:error, _} -> {:error, "#{name}.launch names no launch"}
+      [] -> {:error, "#{name}.launch is empty"}
+      {out, status} -> {:error, "its relaunch exited #{status}: #{tail(out)}"}
+    end
+  end
+
+  defp finish(root, dir, name, outcome, opts) do
+    line =
+      case outcome do
+        {:landed, sha} ->
+          "#{name}-LANDED #{sha}"
+
+        {:relaunched, pass} ->
+          "#{name}-RELAUNCHED pass #{pass}"
+
+        {:refused, why} ->
+          alert(root, opts, %{
+            kind: "alert",
+            addressee: "orchestrator",
+            key: "lane_land:" <> name,
+            reason: why,
+            data: %{"lane" => name, "branch" => "lane/" <> name}
+          })
+
+          "#{name}-LAND-REFUSED #{why}"
+      end
+
+    File.write!(Path.join(dir, name <> ".report"), line <> "\n", [:append])
+    line
+  end
+
+  defp alert(root, opts, attrs) do
+    case opts[:alert] do
+      nil -> Inbox.alert(root, opts[:config], attrs)
+      fun -> fun.(attrs)
+    end
+  end
+
+  defp tail(out),
+    do:
+      out
+      |> String.split("\n", trim: true)
+      |> Enum.take(-3)
+      |> Enum.join(" / ")
+      |> String.slice(0, 300)
+end

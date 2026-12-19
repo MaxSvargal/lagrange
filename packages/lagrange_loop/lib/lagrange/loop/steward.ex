@@ -35,7 +35,8 @@ defmodule Lagrange.Loop.Steward do
   the cause and the slots.
 
   Every act pass, held or not, keeps the repository's stall item
-  (`Lagrange.Loop.Steward.Stall`).
+  (`Lagrange.Loop.Steward.Stall`). An act pass not held lands the lanes the host's
+  lane reports mark done (`Lagrange.Loop.Steward.HandbackLand`).
   """
   @moduledoc tier: :internal
 
@@ -49,6 +50,7 @@ defmodule Lagrange.Loop.Steward do
     Deny,
     Digest,
     Drafts,
+    HandbackLand,
     HostActions,
     Pause,
     Policy,
@@ -337,6 +339,7 @@ defmodule Lagrange.Loop.Steward do
     ctx = context(opts)
     held = held(ctx)
     if not ctx.shadow, do: stall(ctx)
+    if not ctx.shadow and is_nil(held), do: land_handbacks(ctx)
 
     cond do
       # FR-497: a shadow names the hold and decides as if it were lifted.
@@ -351,6 +354,16 @@ defmodule Lagrange.Loop.Steward do
     Stall.check(ctx.repo, Lagrange.Loop.Config.load(ctx.root), ctx.now)
   rescue
     e -> IO.puts(:stderr, "warning: the steward's stall check failed: #{Exception.message(e)}")
+  end
+
+  defp land_handbacks(ctx) do
+    with {:ok, profile} <- Lagrange.Loop.HostProfile.load(ctx.root) do
+      config = Lagrange.Loop.Config.load(ctx.root)
+      HandbackLand.check(ctx.root, profile.lane_reports, config: config)
+    end
+  rescue
+    e ->
+      IO.puts(:stderr, "warning: the steward's hand-back landing failed: #{Exception.message(e)}")
   end
 
   defp decide(ctx, first) do

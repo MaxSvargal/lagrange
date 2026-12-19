@@ -40,6 +40,8 @@ defmodule Lagrange.Loop.HostProfile do
   turn takes a seat.
   `providers` declares the host's capacity providers and `tenant` names the
   loop's tenant their grants name (`coding-loop/FR-184`, `Lagrange.Loop.Providers`).
+  `lane_reports` is the directory of the host's lane briefs and reports, whose
+  done lanes the steward lands (`Lagrange.Loop.Steward.HandbackLand`); without it none.
   """
   @moduledoc tier: :internal
 
@@ -70,7 +72,8 @@ defmodule Lagrange.Loop.HostProfile do
     :ignore_units,
     :agent_seats,
     :providers,
-    :tenant
+    :tenant,
+    :lane_reports
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -569,7 +572,8 @@ defmodule Lagrange.Loop.HostProfile do
         effect_commands: [],
         ignore_units: [],
         providers: [],
-        tenant: nil
+        tenant: nil,
+        lane_reports: nil
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -641,6 +645,7 @@ defmodule Lagrange.Loop.HostProfile do
        do: {:ok, v}
 
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
+  defp value(:lane_reports, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
 
   defp value(:agent_seats, v) when is_binary(v) and v != "" do
     if Path.type(v) == :absolute, do: {:ok, v}, else: :error

@@ -319,17 +319,7 @@ defmodule Lagrange.Loop.Decide do
   of `root`'s repository (`coding-loop/FR-10302`), or nil.
   """
   @spec delegation(Path.t()) :: String.t() | nil
-  def delegation(root) do
-    with {:ok, %{estate: estate, repo: repo}} when is_binary(repo) <-
-           Gatehouse.Estate.locate(root),
-         [_ | _] = keys <- get_in(estate.repos, [repo, :keys, :person_delegate]),
-         :orchestrator <- keys[:to],
-         grant when not is_nil(grant) <- keys[:grant] do
-      to_string(grant)
-    else
-      _ -> nil
-    end
-  end
+  def delegation(root), do: Gatehouse.Estate.person_grant(root)
 
   defp delegated(root, opts) do
     if Keyword.get(opts, :by) == :orchestrator,
