@@ -3,7 +3,9 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   The read-only paths an archive wrote (`verification/FR-9155`): a change's
   files moved unchanged from `<changes>/C/` to
   `<changes>/archive/<date>-C/`, and the living specs as
-  `Gatehouse.OpenSpec.Archive` writes them archiving `C` over the base.
+  `Gatehouse.OpenSpec.Archive` writes them archiving `C` over the base. A
+  path only an archive commit since the fork changed passes when that commit
+  is exactly the archive replayed on its parent (`verification/FR-9202`).
   """
   @moduledoc tier: :public
 
@@ -18,15 +20,129 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   @spec written(Path.t(), String.t(), [String.t()]) :: [String.t()]
   def written(root, fork, paths) do
     spec_root = Gatehouse.OpenSpec.settings(root)[:root]
+    changes = Tree.changes_dir(spec_root)
 
-    case moves(root, fork, Tree.changes_dir(spec_root)) do
-      [] ->
+    staged =
+      case moves(root, fork, changes) do
+        [] ->
+          []
+
+        moves ->
+          moved = Enum.filter(paths, &moved?(root, fork, moves, &1))
+          specs = Enum.filter(paths -- moved, &String.starts_with?(&1, spec_root <> "/specs/"))
+          moved ++ synced(root, fork, spec_root, moves, specs)
+      end
+
+    staged ++ committed(root, fork, spec_root, changes, paths -- staged)
+  end
+
+  defp committed(_root, _fork, _spec_root, _changes, []), do: []
+
+  defp committed(root, fork, spec_root, changes, paths) do
+    by_path = commits_by_path(root, fork, paths)
+    dirty = dirty(root, paths)
+
+    for {sha, archived} <- archive_commits(root, fork, changes),
+        mine = for(p <- paths, by_path[p] == [sha], p not in dirty, do: p),
+        mine != [],
+        path <- replayed(root, sha, spec_root, changes, archived, mine),
+        do: path
+  end
+
+  defp archive_commits(root, fork, changes) do
+    case git(root, log(fork, ["--diff-filter=D", "--", changes])) do
+      {:ok, out} ->
+        for {sha, files} <- commits(out),
+            archived =
+              for(
+                f <- files,
+                [c | _] <- [Path.split(String.replace_prefix(f, changes <> "/", ""))],
+                c != "archive",
+                uniq: true,
+                do: c
+              ),
+            archived != [],
+            do: {sha, archived}
+
+      :error ->
         []
+    end
+  end
 
-      moves ->
-        moved = Enum.filter(paths, &moved?(root, fork, moves, &1))
-        specs = Enum.filter(paths -- moved, &String.starts_with?(&1, spec_root <> "/specs/"))
-        moved ++ synced(root, fork, spec_root, moves, specs)
+  defp commits_by_path(root, fork, paths) do
+    case git(root, log(fork, ["--" | paths])) do
+      {:ok, out} ->
+        for {sha, files} <- commits(out), f <- files, reduce: %{} do
+          acc -> Map.update(acc, f, [sha], &[sha | &1])
+        end
+
+      :error ->
+        %{}
+    end
+  end
+
+  defp log(fork, rest),
+    do: [
+      "log",
+      "--first-parent",
+      "--no-renames",
+      "--format=%x01%H",
+      "--name-only",
+      "#{fork}..HEAD" | rest
+    ]
+
+  defp commits(out) do
+    for chunk <- String.split(out, <<1>>, trim: true),
+        [sha | files] = String.split(chunk, "\n", trim: true),
+        do: {sha, files}
+  end
+
+  defp dirty(root, paths) do
+    case git(root, ["status", "--porcelain", "--no-renames", "--" | paths]) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n", trim: true), do: String.slice(line, 3..-1//1)
+
+      :error ->
+        paths
+    end
+  end
+
+  defp replayed(root, sha, spec_root, changes, archived, paths) do
+    tmp = Path.join(System.tmp_dir!(), "gatehouse-archive-#{System.unique_integer([:positive])}")
+
+    try do
+      with :ok <- base_tree(root, sha <> "^", spec_root, tmp),
+           true <- Enum.all?(archived, &(Archive.run(tmp, &1, validate: false) == :ok)) do
+        Enum.filter(paths, &(blob(root, sha, &1) == File.read(replay_path(tmp, changes, &1))))
+      else
+        _ -> []
+      end
+    rescue
+      _ -> []
+    after
+      File.rm_rf(tmp)
+    end
+  end
+
+  defp blob(root, sha, path) do
+    case git(root, ["cat-file", "-e", "#{sha}:./#{path}"]) do
+      {:ok, _} ->
+        {out, 0} = System.cmd("git", ["show", "#{sha}:./#{path}"], cd: root)
+        {:ok, out}
+
+      :error ->
+        {:error, :enoent}
+    end
+  end
+
+  defp replay_path(tmp, changes, path) do
+    with rest when is_binary(rest) <- below(path, Path.join(changes, "archive")),
+         [name | tail] when tail != [] <- Path.split(rest),
+         [_, change] <- Regex.run(@dated, name),
+         [dir | _] <- Path.wildcard(Path.join([tmp, changes, "archive", "*-" <> change])) do
+      Path.join([dir | tail])
+    else
+      _ -> Path.join(tmp, path)
     end
   end
 

@@ -50,6 +50,7 @@ defmodule Lagrange.Loop.Runner do
     DesignChecklist,
     FileHold,
     Finish,
+    Followup,
     Gate,
     GateClass,
     GateTask,
@@ -1121,12 +1122,21 @@ defmodule Lagrange.Loop.Runner do
           {st, done ++ [{change, :waiting}]}
 
         false ->
-          idle? = mine == [] and st.land and st.mode == :code
+          code? = st.land and st.mode == :code
+          idle? = mine == [] and code?
 
           cond do
-            idle? and finished?(st.worktree, change) -> arrived(st, change, done)
-            idle? and archived_unlanded?(st, change) -> relanded(st, change, done)
-            true -> {st, done}
+            idle? and finished?(st.worktree, change) ->
+              arrived(st, change, done)
+
+            idle? and archived_unlanded?(st, change) ->
+              relanded(st, change, done)
+
+            code? and Enum.all?(mine, &(&1 == :waiting)) ->
+              rest_elsewhere(st, change, Blocked.change_holds(st.root, change), done)
+
+            true ->
+              {st, done}
           end
       end
     end)
@@ -1320,6 +1330,50 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-2635`: a deferred task does not hold the finish.
   defp finished?(worktree, change),
     do: Gatehouse.OpenSpec.DependencyMet.finished?(Tasks.all(worktree, change))
+
+  # `coding-loop/FR-10298`: tasks held on other changes move to a follow-up draft, then the
+  # change finishes through the normal archive path.
+  defp rest_elsewhere(st, _change, holds, done) when holds == %{}, do: {st, done}
+
+  defp rest_elsewhere(st, change, holds, done) do
+    with {%{} = st, _} <- switch(st, change),
+         [_ | _] = moved <- Followup.rest(Tasks.all(st.worktree, change), Map.keys(holds)) do
+      holders = moved |> Enum.map(&elem(holds[&1.id], 0)) |> Enum.uniq()
+
+      changes =
+        Gatehouse.OpenSpec.Tree.changes_dir(Gatehouse.OpenSpec.settings(st.worktree)[:root])
+
+      id = Followup.write(st.worktree, changes, change, moved, holders)
+      message = "#{change}: move the tasks held elsewhere to #{id}"
+
+      with {:ok, _} <- Git.run(st.worktree, ["add", "-A"]),
+           {:ok, _} <-
+             Git.run(st.worktree, ["commit", "-q", "-m", message], env: Git.runner_env()) do
+        Enum.each(moved, &Inbox.withdraw_run(st.root, elem(holds[&1.id], 1), "moved to #{id}"))
+
+        record(st, nil, change, "followup", %{
+          "draft" => id,
+          "tasks" => Enum.map(moved, & &1.id),
+          "holders" => holders
+        })
+
+        arrived(st, change, Enum.reject(done, &(&1 == {change, :waiting})))
+      else
+        {:error, {_status, out}} ->
+          _ = Git.run(st.worktree, ["reset", "-q", "--hard"])
+          _ = Git.run(st.worktree, ["clean", "-fdq", "--", changes])
+          record(st, nil, change, "rest_refused", %{"followup" => id, "tail" => out})
+          {st, done}
+      end
+    else
+      {:error, reason} ->
+        record(st, nil, change, "harness_fault", %{"reason" => reason})
+        {st, done}
+
+      [] ->
+        {st, done}
+    end
+  end
 
   # `coding-loop/FR-640`: graded by the finish gate before its archive.
   defp arrived(st, change, done) do

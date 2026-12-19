@@ -1,11 +1,11 @@
 ## Why
 
-Measured on RESHER 2026-12-18 (orchestrator, lane lgdepwait-1219): 41% of 234 coder turns made no edit. Their stop notes name a prerequisite that is not on the branch: 22-enter-opening-balances 6.1 resumed five times ("None of 6.1's dependencies has landed, so I made no code change"), 153 4.3 three times ("Task 4.1 is still not on the branch"), 152 3.6 ("183 task 3.10 is still open"), 175 5.2 and 6.2 ("5.1 is still open on this branch"). A stop without a `blocked` object parks with an ask (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:5907`), the ask is answered with "make no edit and end the turn" and the run resumes; each resume takes a slot, a base merge, a prepared seat and a session, and edits nothing.
+Measured on RESHER 2026-12-18 (orchestrator, lane lgdepwait-1219): 41% of 234 coder turns made no edit. Their stop notes name a prerequisite that is not on the branch: 22-enter-opening-balances 6.1 resumed five times ("None of 6.1's dependencies has landed, so I made no code change"), 153 4.3 three times ("Task 4.1 is still not on the branch"), 152 3.6 ("183 task 3.10 is still open"), 175 5.2 and 6.2 ("5.1 is still open on this branch"). A stop without a `blocked` object parks with an ask (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:5929`), the ask is answered with "make no edit and end the turn" and the run resumes; each resume takes a slot, a base merge, a prepared seat and a session, and edits nothing.
 
 ## Evidence
 
 - The orchestrator's RESHER count of 2026-12-18 (lane brief lgdepwait-1219): 41% of 234 coder turns made no edit; the stop notes quoted above.
-- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:5907`: a stop note without `blocked` parks with the ask "blocked: task ID: NOT_DONE".
+- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:5929`: a stop note without `blocked` parks with the ask "blocked: task ID: NOT_DONE".
 - `packages/lagrange_loop/lib/lagrange/loop/steward/ask_rules.ex:82`: the rule `waits_on_task` answers an open prerequisite with "make no edit and end the turn", which resumes the run.
 - `packages/lagrange_loop/lib/lagrange/loop/store/task_run.ex:67`: the action `:hold` kept the ask of an earlier park, so a run held after an answer was not read as held (`Blocked.held/1` reads only runs with no ask).
 
