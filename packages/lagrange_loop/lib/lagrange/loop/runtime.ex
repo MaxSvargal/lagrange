@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Runtime do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, HostProfile, Inbox, Pin, ServiceUnit}
+  alias Lagrange.Loop.{Config, Git, HostProfile, Inbox, Pin, PrivateBuild, ServiceUnit}
   alias Lagrange.Loop.Store.Event
 
   @lag_s 1800
@@ -90,6 +90,7 @@ defmodule Lagrange.Loop.Runtime do
          {:ok, mix} <- ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))),
          run_env = [{"LAGRANGE_PATH", copy}, {"MIX_BUILD_ROOT", build}],
          :ok <- cmd(mix, ["deps.get"], cd: root, env: run_env),
+         :ok <- intact(build),
          :ok <- cmd(mix, ["compile"], cd: root, env: run_env),
          :ok <- cmd(mix, ["lagrange.loop", "migrate"], cd: root, env: run_env) do
       pointed(root, env, run_env, opts)
@@ -130,7 +131,22 @@ defmodule Lagrange.Loop.Runtime do
   defp seeded(from, build) do
     if File.dir?(build) or not File.dir?(from),
       do: :ok,
-      else: cmd("cp", ["-a", "--reflink=auto", from, build], [])
+      else: seed(from, build)
+  end
+
+  defp seed(from, build) do
+    with :ok <- cmd("cp", ["-a", "--reflink=auto", from, build], []),
+         do: PrivateBuild.repoint(from, build)
+  end
+
+  defp intact(build) do
+    case PrivateBuild.dangling(build) do
+      [] ->
+        :ok
+
+      links ->
+        {:error, "build root #{build} holds dangling priv links: " <> Enum.join(links, ", ")}
+    end
   end
 
   defp dropin(root, env, opts),

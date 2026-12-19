@@ -100,6 +100,22 @@ defmodule Lagrange.Loop.PrivateBuildTest do
     assert PrivateBuild.run(dir, "openspec_check", ["openspec_check"], & &1) == []
   end
 
+  test "a build copied one level deeper holds no dangling priv link once repointed", %{
+    dir: dir,
+    build: build
+  } do
+    deeper = Path.join(dir, "deeper/more/test")
+    File.mkdir_p!(Path.dirname(deeper))
+    {_, 0} = System.cmd("cp", ["-a", build, deeper])
+
+    assert PrivateBuild.dangling(build) == []
+    assert PrivateBuild.dangling(deeper) == [Path.join(deeper, "lib/dep_a/priv")]
+
+    assert :ok = PrivateBuild.repoint(build, deeper)
+    assert PrivateBuild.dangling(deeper) == []
+    assert File.read!(Path.join(deeper, "lib/dep_a/priv/data.txt")) == "data"
+  end
+
   test "read_only defaults to none and refuses what is not a list of gate names" do
     assert Lagrange.Loop.Config.validate([])[:read_only] == []
 
