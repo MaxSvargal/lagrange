@@ -662,6 +662,46 @@ defmodule Gatehouse.OpenSpec.Land do
     }
   end
 
+  @doc """
+  `coding-loop/FR-650`: the queue of the repository holding `root` is
+  overdue when its oldest entry has waited `hours` or more at `now`. Returns
+  that entry, its whole hours of wait and what holds the queue (`{:lander,
+  pid}`, `{:owner, pid}` for the entry's live owner, or `:nothing`), or nil
+  when it is not overdue or `hours` is nil (no `land: [cadence_hours:]`).
+  """
+  @spec overdue(Path.t(), pos_integer() | nil, DateTime.t()) ::
+          %{entry: map(), wait_h: non_neg_integer(), holder: {atom(), String.t()} | :nothing}
+          | nil
+  def overdue(_root, nil, _now), do: nil
+
+  def overdue(root, hours, now) do
+    dir = Store.dir(root)
+
+    dated =
+      for entry <- Store.entries(dir),
+          {:ok, at, _} <- [DateTime.from_iso8601(entry["queued"] || "")],
+          do: {entry, at}
+
+    with [_ | _] <- dated,
+         {entry, at} = Enum.min_by(dated, fn {_e, at} -> at end, DateTime),
+         wait = DateTime.diff(now, at),
+         true <- wait >= hours * 3600 do
+      %{entry: entry, wait_h: div(wait, 3600), holder: holder(dir, entry)}
+    else
+      _ -> nil
+    end
+  end
+
+  defp holder(dir, entry) do
+    lock = Lock.read(dir)
+
+    cond do
+      Lock.live?(lock) -> {:lander, lock["pid"]}
+      Lock.live?(entry["owner"]) -> {:owner, entry["owner"]["pid"]}
+      true -> :nothing
+    end
+  end
+
   defp lead(dir) do
     leads =
       for %{"outcome" => "landed", "lead_s" => s} when is_integer(s) <-
@@ -752,7 +792,8 @@ defmodule Gatehouse.OpenSpec.Land do
         end
 
       ["status"] ->
-        {0, render(status(root))}
+        hours = Keyword.get(Gatehouse.Config.section(:land, root), :cadence_hours)
+        {0, render(status(root), overdue(root, hours, clock()))}
 
       _ ->
         {2,
@@ -794,7 +835,7 @@ defmodule Gatehouse.OpenSpec.Land do
   defp urgent_note(%{"priority" => "urgent", "grant" => grant}), do: " urgent by grant #{grant}"
   defp urgent_note(_entry), do: ""
 
-  defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}) do
+  defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}, overdue) do
     lander_line =
       case lander do
         nil ->
@@ -812,11 +853,22 @@ defmodule Gatehouse.OpenSpec.Land do
       end)
 
     Enum.join(
-      [lander_line, lead_line(lead), "queue (#{length(queue)}):" | queue_lines] ++
+      [lander_line, lead_line(lead)] ++
+        overdue_line(overdue) ++
+        ["queue (#{length(queue)}):" | queue_lines] ++
         ["last outcomes:" | Enum.map(outcomes, &("  " <> describe(&1)))],
       "\n"
     )
   end
+
+  defp overdue_line(nil), do: []
+
+  defp overdue_line(%{entry: entry, wait_h: hours, holder: holder}),
+    do: ["overdue: #{entry["branch"]} waited #{hours}h, #{holder_text(holder)}"]
+
+  defp holder_text(:nothing), do: "nothing holds it"
+  defp holder_text({:lander, pid}), do: "held by the lander pid #{pid}"
+  defp holder_text({:owner, pid}), do: "held by its owner pid #{pid}"
 
   defp held_note(%{"held" => cause}), do: " HELD by " <> (cause |> Map.drop(["sha"]) |> inspect())
   defp held_note(_entry), do: ""
@@ -859,8 +911,10 @@ defmodule Gatehouse.OpenSpec.Land do
   defp short(nil), do: "-"
   defp short(sha), do: String.slice(sha, 0, 9)
 
-  defp now do
+  defp now, do: clock() |> DateTime.to_iso8601()
+
+  defp clock do
     clock = Gatehouse.Config.override(:land_now) || (&DateTime.utc_now/0)
-    clock.() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    DateTime.truncate(clock.(), :second)
   end
 end

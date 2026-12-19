@@ -104,12 +104,7 @@ defmodule Gatehouse.Handback.Host do
   end
 
   defp import_pass(cmd, root, host, sha, records) do
-    runner = fn target, path ->
-      case ssh(cmd, target, "cat -- " <> shell_word(path)) do
-        {out, 0} -> {:ok, out}
-        {out, status} -> {:error, "ssh exited #{status}: #{first_line(out)}"}
-      end
-    end
+    runner = reader(cmd)
 
     remote = %{target: host.host, path: host.path}
 
@@ -129,16 +124,48 @@ defmodule Gatehouse.Handback.Host do
     end
   end
 
-  defp records_path(waited) do
+  @doc """
+  The `Gatehouse.PassImport` runner that reads a file on the host with
+  `ssh TARGET cat -- PATH` through `cmd`, the `host_cmd` of `run/4`
+  (`coding-loop/FR-649` reuses it).
+  """
+  @spec reader((String.t(), [String.t()] -> {String.t(), integer()})) ::
+          (String.t(), String.t() -> {:ok, String.t()} | {:error, String.t()})
+  def reader(cmd \\ &cmd/2) do
+    fn target, path ->
+      case ssh(cmd, target, "cat -- " <> shell_word(path)) do
+        {out, 0} -> {:ok, out}
+        {out, status} -> {:error, "ssh exited #{status}: #{first_line(out)}"}
+      end
+    end
+  end
+
+  @doc """
+  The records patch beside the log a passed wait names
+  (`prepush S passed; log STEM.log` gives `STEM.records.patch`), or nil.
+  """
+  @spec records_path(String.t()) :: String.t() | nil
+  def records_path(waited) do
     case Regex.run(~r/^prepush \S+ passed; log (\S+)\.log$/m, waited) do
       [_, stem] -> stem <> ".records.patch"
       nil -> nil
     end
   end
 
-  defp fetch_records(_cmd, _host, nil), do: {:ok, nil}
+  @doc """
+  Copies the records patch `path` from `host` through `cmd` to a temporary
+  file: `{:ok, file}`, `{:ok, nil}` when there is none, else
+  `{:pending, reason}`. The caller removes the file.
+  """
+  @spec fetch_records(
+          (String.t(), [String.t()] -> {String.t(), integer()}),
+          String.t(),
+          String.t() | nil
+        ) ::
+          {:ok, Path.t() | nil} | {:pending, String.t()}
+  def fetch_records(_cmd, _host, nil), do: {:ok, nil}
 
-  defp fetch_records(cmd, host, path) do
+  def fetch_records(cmd, host, path) do
     word = shell_word(path)
 
     case ssh(cmd, host, "if test -e #{word}; then cat -- #{word}; fi") do

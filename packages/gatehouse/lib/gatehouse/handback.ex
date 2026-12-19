@@ -337,9 +337,15 @@ defmodule Gatehouse.Handback do
   defp command(nil), do: ["mix", "gatehouse.run", "prepush", "--json"]
   defp command(host), do: host.fast
 
-  # The loop host `handback:` in `.gatehouse.exs` names, by `host:` or by the
-  # seat `seat:` names in the seats the heavy router reads (`gates/FR-068`), or nil.
-  defp loop_host(root) do
+  @doc """
+  The loop host `handback:` in `.gatehouse.exs` names, by `host:` or by the
+  seat `seat:` names in the seats the heavy router reads (`gates/FR-068`):
+  `{:ok, %{host:, path:, remote:, fast:}}`, `{:ok, nil}` when none is named,
+  or `{:error, reason}`. `mix lagrange.land --prepush` lands from it
+  (`coding-loop/FR-649`).
+  """
+  @spec loop_host(Path.t()) :: {:ok, map() | nil} | {:error, String.t()}
+  def loop_host(root) do
     section = Config.section(:handback, root)
 
     case {section[:host] || seat_host(section[:seat], root), section[:path]} do
