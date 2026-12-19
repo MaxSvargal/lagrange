@@ -47,7 +47,7 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp step(dir, name, env) do
     {out, _status} =
-      Lagrange.Loop.SlotEnv.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+      Lagrange.Loop.SlotEnv.cmd(mix(), ["gatehouse.step", name, "--format", "json"],
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -68,6 +68,13 @@ defmodule Lagrange.Loop.TaskGate do
           nil
       end
     end)
+  end
+
+  defp mix do
+    case :os.find_executable(~c"mix", String.to_charlist(Lagrange.Env.get("PATH", ""))) do
+      false -> "mix"
+      path -> to_string(path)
+    end
   end
 
   defp finding(step, f) do

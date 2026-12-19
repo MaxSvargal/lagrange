@@ -4,6 +4,8 @@ defmodule Lagrange.Loop.SlotEnvTest do
   # guards: the unset table of env/1 and a source scan; the scan is the only way to see a new call site.
   use ExUnit.Case, async: true
 
+  import LagrangeTestKit.Env, only: [with_env: 1]
+
   alias Lagrange.Loop.SlotEnv
 
   test "env/1 unsets the runtime variables the caller does not name" do
@@ -17,8 +19,7 @@ defmodule Lagrange.Loop.SlotEnvTest do
   end
 
   test "cmd/3 runs with the runtime variables unset" do
-    System.put_env("MIX_BUILD_ROOT", "/runtime/build")
-    on_exit(fn -> System.delete_env("MIX_BUILD_ROOT") end)
+    with_env(%{"MIX_BUILD_ROOT" => "/runtime/build"})
 
     assert {"[]\n", 0} = SlotEnv.cmd("sh", ["-c", ~s(echo "[$MIX_BUILD_ROOT]")], cd: "/tmp")
   end

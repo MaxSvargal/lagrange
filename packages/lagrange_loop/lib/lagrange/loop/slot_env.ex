@@ -18,8 +18,11 @@ defmodule Lagrange.Loop.SlotEnv do
           do: {name, nil}
   end
 
-  @doc "`System.cmd/3` with `env/1` applied to its `:env` option."
+  @doc "`System.cmd/3` with `env/1` applied to its `:env` option, over the variables `Lagrange.Env` declares."
   @spec cmd(String.t(), [String.t()], keyword()) :: {Collectable.t(), non_neg_integer()}
   def cmd(exe, args, opts \\ []),
-    do: System.cmd(exe, args, Keyword.update(opts, :env, env(), &env/1))
+    do: System.cmd(exe, args, Keyword.put(opts, :env, child_env(Keyword.get(opts, :env, []))))
+
+  defp child_env(env),
+    do: Map.to_list(Map.merge(Map.new(Lagrange.Env.child()), Map.new(env(env))))
 end
