@@ -24,7 +24,7 @@ defmodule Lagrange.Loop.Prompt do
   choice and its source in the closing note, and finish the task. These are \
   never blockers: #{Lagrange.Loop.Blocked.listed(:never)}. An external service or \
   live source this checkout cannot reach is not a missing machine: build on fixtures made from its \
-  published schemas or documents, mark the live part of the task `{later: live check SOURCE}` and \
+  published schemas or documents, mark the live part of the task `{later: TARGET live check SOURCE}`, TARGET the open change or the doc it moves to, and \
   finish the rest. Before you end a task's turn, run `mix format` and \
   the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground and fix what fails: the runner's \
   check after the turn is the task's proof and runs the affected selection. The runner ticks your \

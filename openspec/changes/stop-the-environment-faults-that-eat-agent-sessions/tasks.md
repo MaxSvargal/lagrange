@@ -15,7 +15,7 @@
 - [ ] 1.5 A switched slot invokes the platform's skills by name (`coding-loop/FR-10459`). Verify: `mix test test/lagrange/loop/slot_test.exs` in packages/lagrange_loop green.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- `link_skills/1` not called; `Skills.find/2` returned `:error`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- a switched slot invokes the platform's skills by name and stays clean
-- [ ] 1.6 {later: a RESHER lane} Package test configs reach a socket `PGHOST` with the OS user, as the product's own config does (`packages/dated_records/config/test.exs` and `packages/_template` in RESHER).
+- [ ] 1.6 {later: docs/agents/later.md a RESHER lane} Package test configs reach a socket `PGHOST` with the OS user, as the product's own config does (`packages/dated_records/config/test.exs` and `packages/_template` in RESHER).
 
 ## 2. Gates
 

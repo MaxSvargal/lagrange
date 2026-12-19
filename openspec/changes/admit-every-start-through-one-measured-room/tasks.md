@@ -13,4 +13,4 @@
 ## 4. Gates
 
 - [ ] 4.1 {no-behavior: gate runs} Run `mix gatehouse.openspec.check`, `openspec validate admit-every-start-through-one-measured-room --strict` and the lane gate. Verify each exits 0.
-- [ ] 4.2 {later: a day of 178 under the new rule} Record MEASURED in design.md: load5 per core, CPU and IO pressure and DBConnection errors per hour a day after the landing, against 2026-12-19.
+- [ ] 4.2 {later: docs/agents/measurements.md a day of 178 under the new rule} Record MEASURED in design.md: load5 per core, CPU and IO pressure and DBConnection errors per hour a day after the landing, against 2026-12-19.

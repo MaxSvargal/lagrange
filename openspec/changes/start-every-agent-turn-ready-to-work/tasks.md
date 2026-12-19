@@ -27,4 +27,4 @@
 
 ## 2. Host
 
-- [ ] 2.1 {later: orchestrator converge on 178} Converge role `loop_host` on 178 and check each pool user has `/run/user/UID/docker.sock`. {tokens: 5000} {tier: deep}
+- [ ] 2.1 {later: docs/agents/later.md orchestrator converge on 178} Converge role `loop_host` on 178 and check each pool user has `/run/user/UID/docker.sock`. {tokens: 5000} {tier: deep}

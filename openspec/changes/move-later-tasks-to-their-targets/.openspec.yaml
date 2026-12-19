@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+level: process
+depends_on: [defer-task-depth-and-whole-changes]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: task_time_waiting_on_a_dependency_pct lower

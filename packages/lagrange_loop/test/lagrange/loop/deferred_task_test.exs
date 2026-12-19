@@ -67,7 +67,7 @@ defmodule Lagrange.Loop.DeferredTaskTest do
 
     assert {:resume, line} = Blocked.check(b, dir, "c")
     assert line =~ "fixtures"
-    assert line =~ "{later: live check zakupki.gov.ru}"
+    assert line =~ "{later: TARGET live check zakupki.gov.ru}"
   end
 
   @tag scenario: "coding-loop/FR-2636/S2"
