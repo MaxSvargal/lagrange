@@ -6,15 +6,17 @@ started (lane report `/home/gate/manual/lanes-1218/rsarch-1219.report`:
 43, 40 and 18 unlinked scenarios on three finished changes). Three causes:
 
 - `Gatehouse.OpenSpec.ScenarioLinks`
-  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_links.ex`) keys a test by `tests: [key_tags:]`
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_links.ex:578`) keys a test by `tests: [key_tags:]`
   (`subject`, `scenario`), while `docs/agents/conventions.md` told products
   to key scenarios by `@tag criterion:`. The results formatter
   (`LagrangeTestKit.ScenarioReport`) reads a second setting,
   `scenario_tags:`. Two settings for one vocabulary, and docs naming a third.
-- `verification/FR-1002` refuses an agent's diff that only adds
+- `verification/FR-1002` refuses an agent's diff
+  (`packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex:344`) that only adds
   `@tag scenario:` lines to existing tests, though such a diff changes no
   assertion; keying a test needed a person.
-- `coding-loop/FR-269` parks a finished change whose archive check is red
+- `coding-loop/FR-269` parks a finished change
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1421`) whose archive check is red
   with a person item, even when the only reasons are scenarios the archived
   tree leaves unlinked: agent work no person was going to do.
 
