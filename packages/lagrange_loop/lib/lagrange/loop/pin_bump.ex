@@ -163,7 +163,11 @@ defmodule Lagrange.Loop.PinBump do
   end
 
   defp upgrade(dir, tag),
-    do: System.cmd("mix", ["lagrange.upgrade", tag, "--json"], cd: dir, stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.SlotEnv.cmd("mix", ["lagrange.upgrade", tag, "--json"],
+        cd: dir,
+        stderr_to_stdout: true
+      )
 
   defp failed_step(out) do
     out

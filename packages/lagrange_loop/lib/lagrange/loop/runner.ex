@@ -1861,7 +1861,8 @@ defmodule Lagrange.Loop.Runner do
 
     if commands != [] and Enum.any?(st.loop.locks || [], &String.starts_with?(&1, "shape:")) do
       Enum.all?(commands, fn cmd ->
-        {out, status} = System.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
+        {out, status} =
+          Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
 
         record(st, nil, change, "finish_shape", %{
           "command" => cmd,

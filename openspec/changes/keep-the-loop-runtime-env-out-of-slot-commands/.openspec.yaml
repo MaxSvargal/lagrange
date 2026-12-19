@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

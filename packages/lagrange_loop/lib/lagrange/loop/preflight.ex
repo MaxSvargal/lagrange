@@ -367,7 +367,10 @@ defmodule Lagrange.Loop.Preflight do
         {:error, "openspec is not on PATH, so #{change} cannot be validated"}
 
       exe ->
-        case System.cmd(exe, ["validate", change, "--strict"], cd: root, stderr_to_stdout: true) do
+        case Lagrange.Loop.SlotEnv.cmd(exe, ["validate", change, "--strict"],
+               cd: root,
+               stderr_to_stdout: true
+             ) do
           {_, 0} -> :ok
           {out, _} -> {:error, refusal(change, out)}
         end

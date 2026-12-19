@@ -118,7 +118,7 @@ defmodule Lagrange.Loop.Preformat do
 
       mix ->
         env =
-          for {key, value} <- Keyword.get(opts, :env, []),
+          for {key, value} <- Lagrange.Loop.SlotEnv.env(Keyword.get(opts, :env, [])),
               do: {String.to_charlist(key), if(value, do: String.to_charlist(value), else: false)}
 
         port =

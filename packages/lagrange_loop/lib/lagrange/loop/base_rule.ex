@@ -131,7 +131,12 @@ defmodule Lagrange.Loop.BaseRule do
         for {path, "both"} <- rules, conflicted?(tmp, path), do: both(tmp, path)
 
         for {path, "writer"} <- rules do
-          {_, _} = System.cmd("sh", ["-c", writers[path]], cd: tmp, stderr_to_stdout: true)
+          {_, _} =
+            Lagrange.Loop.SlotEnv.cmd("sh", ["-c", writers[path]],
+              cd: tmp,
+              stderr_to_stdout: true
+            )
+
           Git.run!(tmp, ["add", "--", path])
         end
 

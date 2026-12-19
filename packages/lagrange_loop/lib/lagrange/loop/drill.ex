@@ -289,7 +289,7 @@ defmodule Lagrange.Loop.Drill do
       {:error, "no injection for #{fault}: name its command under faults in the copy's drill.exs"}
 
   defp shell(cmd, root) do
-    case System.cmd("sh", ["-c", cmd], cd: root, stderr_to_stdout: true) do
+    case Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: root, stderr_to_stdout: true) do
       {_, 0} -> :ok
       {out, status} -> {:error, "`#{cmd}` exited #{status}: #{String.trim(out)}"}
     end

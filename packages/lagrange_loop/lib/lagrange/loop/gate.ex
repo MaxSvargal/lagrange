@@ -586,7 +586,7 @@ defmodule Lagrange.Loop.Gate do
     [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
 
     {out, status} =
-      System.cmd(exe, head ++ [gate, "--seat", seat.name],
+      Lagrange.Loop.SlotEnv.cmd(exe, head ++ [gate, "--seat", seat.name],
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -652,7 +652,7 @@ defmodule Lagrange.Loop.Gate do
       :ok ->
         [exe | head] = Keyword.get(opts, :deps_command, ["mix", "deps.compile"])
 
-        case System.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
+        case Lagrange.Loop.SlotEnv.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
           {_out, 0} -> :ok
           {out, _status} -> {:refused, out}
         end
@@ -698,7 +698,7 @@ defmodule Lagrange.Loop.Gate do
   end
 
   defp run([exe | args], dir, env, nil, _opts),
-    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+    do: Lagrange.Loop.SlotEnv.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
 
   defp run(argv, dir, env, host, opts) do
     ssh = Keyword.get(opts, :ssh, "ssh")
