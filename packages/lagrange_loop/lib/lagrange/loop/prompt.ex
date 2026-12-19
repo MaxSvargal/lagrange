@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Progress, RolePrompt}
+  alias Lagrange.Loop.{CodeIndex, Config, Progress, RolePrompt}
 
   @system """
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
@@ -587,11 +587,12 @@ defmodule Lagrange.Loop.Prompt do
 
   defp passing(_ctx), do: ""
 
-  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests.
-  defp check(%{task: %{text: text}}) when is_binary(text) do
-    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests, else of
+  # the contract tests of the requirements it names.
+  defp check(ctx) do
+    case tests(ctx) do
       [] ->
-        ""
+        "Your check: the task and its contract name no test file; run `mix lagrange.where PATH` on a file you edit and `mix lagrange.focus` the covering test it prints."
 
       files ->
         files = Enum.join(files, " ")
@@ -599,7 +600,32 @@ defmodule Lagrange.Loop.Prompt do
     end
   end
 
-  defp check(_ctx), do: ""
+  defp tests(%{task: %{text: text}} = ctx) when is_binary(text) do
+    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+      [] -> contract_tests(ctx, text)
+      files -> files
+    end
+  end
+
+  defp tests(_ctx), do: []
+
+  defp contract_tests(%{fixed: %{worktree: wt}, task: %{change: change}}, text)
+       when is_binary(wt) do
+    dir = Path.join([wt, "openspec", "changes", change])
+
+    rows =
+      for name <- ["contract.yaml", "proposed/contract.yaml"],
+          {:ok, body} <- [File.read(Path.join(dir, name))],
+          row <- CodeIndex.contract_rows(body),
+          do: row
+
+    rows
+    |> Enum.filter(fn {id, _} -> String.contains?(text, String.replace(id, ~r{/S\d+$}, "")) end)
+    |> Enum.map(&elem(&1, 1))
+    |> Enum.uniq()
+  end
+
+  defp contract_tests(_ctx, _text), do: []
 
   defp rules(%{rules: [_ | _] = rules}),
     do:
