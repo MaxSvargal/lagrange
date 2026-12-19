@@ -342,6 +342,7 @@ defmodule Lagrange.Loop.Orchestrator do
     settings = config[:orchestrator]
 
     sections = [
+      critical(root),
       vitals(root),
       part("loops", loops(root), "mix lagrange.loop status"),
       part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
@@ -390,6 +391,21 @@ defmodule Lagrange.Loop.Orchestrator do
   # out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # The open critical items, kept whole before every other part.
+  defp critical(root) do
+    case for(
+           i <- Lagrange.Loop.Inbox.items(root),
+           i.severity == "critical",
+           do: "#{i.key}: #{i.reason}"
+         ) do
+      [] ->
+        nil
+
+      rows ->
+        part("critical", rows, nil, ["mix lagrange.loop inbox --for orchestrator --critical"])
+    end
+  end
 
   # `coding-loop/FR-2039`: the newest vitals entry not acted on, before every other part.
   defp vitals(root) do

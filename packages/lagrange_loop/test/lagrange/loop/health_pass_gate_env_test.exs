@@ -37,7 +37,7 @@ defmodule Lagrange.Loop.HealthPassGateEnvTest do
           do: row("pg_deadlock_40P01", time, slice)
 
     assert [f] = GateEnv.findings(stream!(dir, three), @now, HealthPass.limits())
-    assert f.key == "gate_env:pg_deadlock_40P01:2026-11-28"
+    assert f.key == "gate_env:pg_deadlock_40P01"
     for slice <- ~w(gatehouse lagrange_loop ops), do: assert(f.cause =~ slice)
 
     two = Enum.take(three, 2) ++ [row("oom_137", "2026-11-28T06:00:00Z", "ops")]
