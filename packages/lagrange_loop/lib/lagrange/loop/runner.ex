@@ -741,6 +741,7 @@ defmodule Lagrange.Loop.Runner do
 
     {st, done} = skip(st, skipped)
     {st, tasks, done} = hold_parked(st, tasks, done)
+    {st, tasks, done} = hold_waits(st, tasks, done, opts[:start_at] || base)
     {st, done} = hold_out(st, out, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
@@ -887,6 +888,35 @@ defmodule Lagrange.Loop.Runner do
     tasks = Enum.reject(tasks, &(&1.change in held or {&1.change, &1.id} in skip))
 
     {%{st | held: Enum.into(held, st.held)}, tasks, Enum.map(held, &{&1, :waiting}) ++ done}
+  end
+
+  # `coding-loop/FR-10400`: a task whose last closing note waited on a task or a
+  # change still unmet at `base` gets no turn; later tasks wait as on a held run.
+  defp hold_waits(st, tasks, done, base) do
+    unmet = Blocked.unmet(st.root, st.worktree, base, tasks)
+    {held, tasks} = Enum.split_with(tasks, &Map.has_key?(unmet, {&1.change, &1.id}))
+
+    {st, skipped} =
+      skip(
+        st,
+        for(
+          t <- held,
+          do: {t, "waits on #{unmet[{t.change, t.id}]}, unmet at #{base}, as its last stop named"}
+        )
+      )
+
+    waits =
+      Enum.reduce(held, Map.get(st, :wait_holds, %{}), fn t, acc ->
+        on =
+          case unmet[{t.change, t.id}] do
+            "after:" <> on -> on |> String.split(" ") |> List.last()
+            _change -> :change
+          end
+
+        Map.update(acc, t.change, [{t.id, on}], &[{t.id, on} | &1])
+      end)
+
+    {Map.put(st, :wait_holds, waits), tasks, skipped ++ done}
   end
 
   # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left

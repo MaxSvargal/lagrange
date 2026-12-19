@@ -447,6 +447,44 @@ defmodule Lagrange.Loop.Blocked do
   defp all_ticked?(text),
     do: text |> Gatehouse.OpenSpec.Tasks.parse() |> Gatehouse.OpenSpec.DependencyMet.finished?()
 
+  @doc """
+  The waits of `tasks` still unmet (`coding-loop/FR-10400`): `{change, id}` to
+  the `after:` or `change:` hold of the task's last `held` verdict in `root`,
+  met neither at `base` nor on the `HEAD` of `dir`.
+  """
+  @spec unmet(Path.t(), Path.t(), String.t(), [map()]) :: %{
+          {String.t(), String.t()} => String.t()
+        }
+  def unmet(_root, _dir, _base, []), do: %{}
+
+  def unmet(root, dir, base, tasks) do
+    changes = tasks |> Enum.map(& &1.change) |> Enum.uniq()
+    ids = tasks |> Enum.map(& &1.id) |> Enum.uniq()
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      change in ^changes and task in ^ids and kind == "verdict" and
+        fragment("?->>'verdict'", data) == "held"
+    )
+    |> Ash.Query.distinct([:change, :task])
+    |> Ash.Query.distinct_sort(inserted_at: :desc, seq: :desc)
+    |> Ash.read!()
+    |> Enum.flat_map(fn %{change: change, task: id, data: data} ->
+      hold = data["hold"]
+
+      if waits?(hold) and not lifted?(dir, base, change, hold) and
+           not lifted?(dir, "HEAD", change, hold),
+         do: [{{change, id}, hold}],
+         else: []
+    end)
+    |> Map.new()
+  end
+
+  defp waits?("after:" <> _), do: true
+  defp waits?("change:" <> _), do: true
+  defp waits?(_hold), do: false
+
   @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."
   @spec held(Path.t()) :: [{struct(), map()}]
   def held(root) do
