@@ -1,0 +1,47 @@
+route mix precommit: local server-ajhrku.localdomain 897 s (0 held, 0 queued, 1 heavy seats, 897 s median of 5 history, load 58.29/96); dev1@130.17.17.61 not answering (does not answer within 20 s) -> local (overflow: no seat has room)
+lane-gate: admitted at cost 0.494271 with 0.494271 of 50 cores in use
+lane-gate: seat 1 of lagrange runs tree 1f3816c628898eeb7ce0a53bdb18b179e86b27ad in lagrange-runs.slice as lagrange-lane-gate-lagrange-1; /tmp/gl-*: 4, oldest 56 h
+==> muontrap
+==> lagrange_workspace
+base: main (from --base)
+==> compile
+{"name":"compile","owner":"agent","status":"ok","fix":"edit the file and line the compiler above","findings":[]}
+==> format
+{"name":"format","owner":"agent","status":"ok","fix":"run `mix format`","findings":[]}
+{"name":"signal_listeners","owner":"agent","status":"cached","kind":"key","fix":"edit each listener above: deliver it with AshOban.Signals, or make the operation a Reactor","findings":[]}
+{"name":"migrations.check","owner":"agent","status":"cached","kind":"key","fix":"edit each migration above: ship it as expand then contract, or mark it `@contraction true` with its `@moves`","findings":[]}
+{"name":"image_packages","owner":"agent","status":"cached","kind":"key","fix":"run `mix host.image_packages`","findings":[]}
+[deps.unlock] ==> deps.unlock
+[shebang_mode] ==> shebang_mode
+[readonly] ==> readonly
+[loop.rehearsal] ==> loop.rehearsal
+{"name":"alias_check","owner":"agent","status":"unaffected","fix":"edit the alias above in mix.exs: end its list with `gatehouse.passed.record GATE`","findings":[]}
+[tree_guards] ==> tree_guards
+{"name":"replay_keys","owner":"agent","status":"unaffected","fix":"edit packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`","findings":[]}
+{"name":"check_comments","owner":"agent","status":"unaffected","fix":"edit each file:line above: rewrite the comment as a rule for the application","findings":[]}
+[doc_links] ==> doc_links
+{"name":"readonly","owner":"agent","status":"ok","fix":"edit nothing under the path above: undo the change, and ask a person to make it if it is needed","findings":[]}
+[loop.rehearsal] loop.rehearsal: scope touched, 1 changes judged
+{"name":"loop.rehearsal","owner":"agent","status":"ok","fix":"run `mix lagrange.loop rehearse CHANGE`","findings":[]}
+{"name":"shebang_mode","owner":"agent","status":"ok","fix":"edit each file above: run the `git update-index --chmod=+x` command it names","findings":[]}
+[doc_links] doc_links: clean
+{"name":"doc_links","owner":"agent","status":"ok","fix":"edit each file:line above: retarget the link, or drop the sentence","findings":[]}
+[deps.unlock] 
+{"name":"deps.unlock","owner":"agent","status":"ok","fix":"run `mix deps.unlock --unused`","findings":[]}
+[tree_guards] tree_guards: 15 files passed
+{"name":"tree_guards","owner":"agent","status":"ok","fix":"edit the guard test above: the package file it names","findings":[]}
+==> package_surface
+gatehouse.api: 32 snapshot(s) match
+lagrange_admin_kit: cheat sheets match
+lagrange_engine: cheat sheets match
+lagrange_kernel: cheat sheets match
+lagrange_resource: cheat sheets match
+package_surface: packages/lagrange_platform within its baseline
+package_surface: packages/live_optimistic within its baseline
+gatehouse: this VM holds 8421 MB, over its ceiling of 8192 MB (GATEHOUSE_VM_CEILING); halting `/opt/mise/installs/elixir/1.20.4-otp-29/bin/mix gatehouse.run precommit --base main --json` in <dir>
+  processes 7672 MB, binary 343 MB, ets 354 MB
+  largest: #PID<0.85090.0> 292 MB :proc_lib.init_p/5; #PID<0.85086.0> 292 MB :proc_lib.init_p/5; #PID<0.85085.0> 292 MB :proc_lib.init_p/5; #PID<0.85088.0> 292 MB :proc_lib.init_p/5; #PID<0.85089.0> 292 MB :proc_lib.init_p/5
+lane-gate: seat 1 of lagrange mix:<cut>
+fatal: update_ref failed for ref 'refs/worktree/lagrange-mix/accepted': cannot update ref 'refs/worktree/lagrange-mix/accepted': trying to write ref 'refs/worktree/lagrange-mix/accepted' with nonexistent object 297d6260d85c5fc9d9fed6aac424bd3a6111a0b7
+error: some prerequisite commits exist in the object store, but are not connected to the repository's history
+lagrange-mix: the seat's result does not read; nothing came back

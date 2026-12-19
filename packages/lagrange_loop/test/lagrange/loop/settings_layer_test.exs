@@ -25,6 +25,25 @@ defmodule Lagrange.Loop.SettingsLayerTest do
     assert command =~ "LAGRANGE_LOOP_SOFT"
   end
 
+  @runner_gates [
+    "Bash(mix openspec.check:*)",
+    "Bash(mix gatehouse.openspec.ids:*)",
+    "Bash(mix gatehouse.openspec.check:*)",
+    "Bash(mix precommit:*)",
+    "Bash(mix gatehouse.quiet:*)"
+  ]
+
+  test "the coder's layer denies the gates the runner runs after the turn, and the brief says so",
+       %{dir: dir} do
+    for request <- [
+          first_request(dir, nil),
+          first_request(Path.join(dir, "allow"), "[turn_waits: :allow]")
+        ] do
+      assert JSON.decode!(request.settings)["permissions"]["deny"] == @runner_gates
+      refute request.system =~ "gatehouse.quiet"
+    end
+  end
+
   defp first_request(dir, config) do
     opts = if config, do: [config: config], else: []
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, opts)

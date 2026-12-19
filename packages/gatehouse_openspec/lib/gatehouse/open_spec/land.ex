@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.Land do
   out by the steps of `Gatehouse.OpenSpec.Land.Steps` until the queue is
   empty, then releases the lock. A landed entry leaves the queue with its
   merge sha in the land log. An entry whose step fails is logged with the
-  step and its finding, and the lander stops there, the entry still queued.
+  step and its finding and stays queued, skipped by every lander until its
+  head changes, and the lander goes on with the entries behind it
+  (`coding-loop/FR-10394`). Before the finish gate an entry passes
+  `Gatehouse.Landing.checks/2` against the base (`coding-loop/FR-10391`).
   The loop runner queues its branch as the entry's owner and lands it itself
   when its turn comes, under the same lock (`run/2`'s `:own`).
   A branch the lander itself landed has its finished worktree pruned
@@ -240,9 +243,14 @@ defmodule Gatehouse.OpenSpec.Land do
     end)
   end
 
+  # `coding-loop/FR-10395`: the branch's own ref, rebased in its lane, counts too, so an
+  # entry swapped onto the base before a crash kept its outcome is not landed twice.
   defp drop_merged(ctx) do
+    ref = "refs/heads/" <> ctx.base
+
     for entry <- Store.entries(ctx.dir),
-        ancestor?(ctx.root, entry["head"], "refs/heads/" <> ctx.base) do
+        ancestor?(ctx.root, entry["head"], ref) or
+          ancestor?(ctx.root, tip(ctx.root, entry["branch"]), ref) do
       supersede(ctx.dir, entry, "merged", %{"by" => ctx.base})
     end
 
@@ -261,6 +269,13 @@ defmodule Gatehouse.OpenSpec.Land do
     case Regex.run(~r/^status:\s*(\S+)/m, yaml, capture: :all_but_first) do
       [status] -> status
       nil -> nil
+    end
+  end
+
+  defp tip(root, branch) do
+    case Steps.git(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> branch]) do
+      {:ok, sha} -> sha
+      {:error, _} -> nil
     end
   end
 
@@ -456,9 +471,16 @@ defmodule Gatehouse.OpenSpec.Land do
     drop_merged(ctx)
     lift_holds(ctx, landed(done))
 
-    case Enum.reject(Store.entries(ctx.dir), & &1["held"]) do
+    failed = failed(ctx.dir)
+
+    case Enum.reject(
+           Store.entries(ctx.dir),
+           &(&1["held"] || {&1["branch"], &1["head"]} in failed)
+         ) do
       [] ->
-        {:ok, Enum.reverse(done)}
+        if Enum.any?(done, &(&1["outcome"] == "failed" and not Map.has_key?(&1, :result))),
+          do: {:error, Enum.reverse(done)},
+          else: {:ok, Enum.reverse(done)}
 
       [entry | _] ->
         me = Lock.heartbeat(ctx.dir, me, %{"branch" => entry["branch"], "step" => "start"})
@@ -491,10 +513,22 @@ defmodule Gatehouse.OpenSpec.Land do
                 {:waiting, Enum.reverse([outcome | done])}
 
               _failed ->
-                {:error, Enum.reverse([outcome | done])}
+                drain(ctx, me, [outcome | done])
             end
         end
     end
+  end
+
+  # `coding-loop/FR-10394`: an entry whose head failed stays queued for its owner or the
+  # train to settle, and no lander lands it again or stops behind it.
+  defp failed(dir) do
+    dir
+    |> Store.outcomes(@log_window)
+    |> Enum.group_by(&{&1["branch"], &1["head"]})
+    |> Enum.flat_map(fn {key, rows} ->
+      if List.last(rows)["outcome"] == "failed", do: [key], else: []
+    end)
+    |> MapSet.new()
   end
 
   # ⚠️ An owned entry leaves the queue whatever its outcome: its owner holds the result and
@@ -546,6 +580,8 @@ defmodule Gatehouse.OpenSpec.Land do
          :ok <- Steps.rebase(lane, old),
          :ok <- Steps.messages(lane, old),
          :ok <- Steps.format(lane),
+         _ = beat.(:static),
+         :ok <- Steps.landing(lane, old),
          :ok <- Steps.gate(entry, lane, ctx.runner, beat),
          _ = beat.(:merge),
          {:ok, merge} <- Steps.merge(lane, branch, old, subject),

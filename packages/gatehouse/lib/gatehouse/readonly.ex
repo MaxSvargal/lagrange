@@ -12,7 +12,8 @@ defmodule Gatehouse.Readonly do
   `contract.yaml` (`draft_contract?/3`, `verification/FR-1342`), and a path
   an extension's `readonly_written/3` says its tool wrote
   (`verification/FR-9155`). With no
-  `readonly:` the step finds nothing, and on the base it ends `skipped`. An
+  `readonly:` the step finds nothing, and on the base it ends `skipped`; where git
+  cannot read the checkout it fails, never passes (`coding-loop/FR-10399`). An
   `append_only:` path changed in place passes too (`coding-loop/FR-712`).
   """
   @moduledoc tier: :internal
@@ -68,9 +69,17 @@ defmodule Gatehouse.Readonly do
 
       Actor.outcome("readonly", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
     else
+      "not a git checkout" -> {:error, unread(root)}
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
     end
+  end
+
+  defp unread(root) do
+    {out, _} =
+      System.cmd("git", ~w(rev-parse --is-inside-work-tree), cd: root, stderr_to_stdout: true)
+
+    "readonly cannot read the git checkout at #{root}, so it judges nothing: #{String.trim(out)}"
   end
 
   defp written(_root, _base, []), do: []
