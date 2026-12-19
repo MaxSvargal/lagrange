@@ -190,7 +190,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
   defp mix(root, args) do
     command = Enum.join(["mix" | args], " ")
 
-    case System.cmd("mix", args, cd: root, stderr_to_stdout: true) do
+    case Lagrange.Loop.SlotEnv.cmd("mix", args, cd: root, stderr_to_stdout: true) do
       {out, 0} -> {:ok, %{command: command, result: last_line(out)}}
       {out, status} -> {:error, "#{command} exited #{status}: #{last_line(out)}"}
     end

@@ -27,7 +27,10 @@ defmodule Lagrange.Loop.TaskGate do
   """
   @spec guards(Path.t(), keyword()) :: map()
   def guards(dir, opts) do
-    env = List.keystore(opts[:env] || [], "MIX_ENV", 0, {"MIX_ENV", "test"})
+    env =
+      (opts[:env] || [])
+      |> List.keystore("MIX_ENV", 0, {"MIX_ENV", "test"})
+
     results = Enum.map(@guards, &{&1, step(dir, &1, env)})
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
     failing = Enum.map(blocked, &elem(&1, 0))
@@ -44,7 +47,7 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp step(dir, name, env) do
     {out, _status} =
-      System.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+      Lagrange.Loop.SlotEnv.cmd("mix", ["gatehouse.step", name, "--format", "json"],
         cd: dir,
         env: env,
         stderr_to_stdout: true

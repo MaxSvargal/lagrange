@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Drill do
 
   require Ash.Query
 
+  alias Lagrange.Loop.DrillRepo
   alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
   # name => {drill, fault, detect bound, heal bound, alert key prefix}, minutes
@@ -109,7 +110,10 @@ defmodule Lagrange.Loop.Drill do
   the fault, waits for its detection and heal and records one `drill` event
   with the times and the verdict. Options: `:live` (the live loops'
   database URLs, default `LAGRANGE_LOOP_LIVE_DATABASES` split on commas),
-  `:live_users`, `:inject` (`fn fault, profile`), `:observe` (`fn fault,
+  `:live_users`, `:user` (the OS user, default `id -un`; it must be the
+  profile's), `:repo` (the repo of every fault, event and poll, default
+  `Lagrange.Loop.DrillRepo` started on the profile's database; it must answer
+  on that database), `:inject` (`fn fault, profile`), `:observe` (`fn fault,
   injected_at` returning `{detected_at, healed_at}`, each `nil` when it did
   not happen) and `:now`.
   """
@@ -123,14 +127,51 @@ defmodule Lagrange.Loop.Drill do
              {:error, "no drill #{fault}; drills: #{Enum.join(faults(), ", ")}"},
          {:ok, profile} <- profile(dir),
          :ok <- guard(profile, live, users),
+         :ok <- same_user(profile, Keyword.get_lazy(opts, :user, &os_user/0)),
+         {:ok, ctx} <- bind(profile, opts[:repo] || DrillRepo),
          now = opts[:now] || DateTime.utc_now(),
-         :ok <- (opts[:inject] || (&inject/2)).(fault, profile) do
-      {detected, healed} = (opts[:observe] || (&observe/2)).(fault, now)
+         :ok <- (opts[:inject] || (&inject(&1, &2, ctx))).(fault, profile) do
+      {detected, healed} = (opts[:observe] || (&observe(&1, &2, ctx))).(fault, now)
       result = verdict(fault, now, detected, healed)
-      record!(profile, fault, now, detected, healed, result)
+      record!(profile, fault, now, detected, healed, result, ctx)
       {:ok, result}
     end
   end
+
+  defp os_user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
+
+  defp same_user(%{user: user}, user), do: :ok
+
+  defp same_user(%{user: user}, me),
+    do: {:error, "the drill runs as #{me}, the copy's user is #{user}: nothing is injected"}
+
+  # The Ash context that sends every call of the drill to `repo`, once `repo`
+  # answers on the profile's database.
+  defp bind(profile, repo) do
+    with :ok <- start(repo, profile.database),
+         {:ok, %{rows: [[database]]}} <-
+           Ecto.Adapters.SQL.query(repo, "select current_database()", []),
+         true <- database == key(profile.database) |> elem(2) do
+      {:ok, %{data_layer: %{repo: repo}}}
+    else
+      false ->
+        {:error,
+         "the drill's repo #{inspect(repo)} is not on the copy's database #{name(profile.database)}"}
+
+      {:error, why} ->
+        {:error, "the copy's database #{name(profile.database)} cannot be used: #{inspect(why)}"}
+    end
+  end
+
+  defp start(DrillRepo, url) do
+    case DrillRepo.start_link(url: url, pool_size: 2, log: false) do
+      {:ok, _} -> :ok
+      {:error, {:already_started, _}} -> :ok
+      {:error, why} -> {:error, why}
+    end
+  end
+
+  defp start(_repo, _url), do: :ok
 
   defp env_list(name) do
     case Lagrange.Env.get(name) do
@@ -189,7 +230,7 @@ defmodule Lagrange.Loop.Drill do
   defp shown(nil), do: "never"
   defp shown(value), do: "#{value}"
 
-  defp record!(profile, fault, injected, detected, healed, result) do
+  defp record!(profile, fault, injected, detected, healed, result, ctx) do
     Ash.create!(
       Event,
       %{
@@ -208,29 +249,30 @@ defmodule Lagrange.Loop.Drill do
           "verdict" => Atom.to_string(result.verdict)
         }
       },
-      action: :record
+      action: :record,
+      context: ctx
     )
   end
 
   # The injection of `fault` in the copy: the profile's command when it names
   # one, else the built-in one, else a refusal.
-  defp inject(fault, profile) do
+  defp inject(fault, profile, ctx) do
     root = to_string(profile[:root])
 
     case (profile[:faults] || %{})
          |> Map.new(fn {k, v} -> {to_string(k), v} end)
          |> Map.get(fault) do
       cmd when is_binary(cmd) -> shell(cmd, root)
-      nil -> builtin(fault, root)
+      nil -> builtin(fault, root, ctx)
     end
   end
 
-  defp builtin("build_deleted", root), do: shell("rm -rf _build", root)
+  defp builtin("build_deleted", root, _ctx), do: shell("rm -rf _build", root)
 
-  defp builtin("checker_stopped", root),
+  defp builtin("checker_stopped", root, _ctx),
     do: shell("systemctl --user stop lagrange-health.timer", root)
 
-  defp builtin("disk_floor", root) do
+  defp builtin("disk_floor", root, _ctx) do
     case Lagrange.Loop.HealthPass.df(root) do
       {:ok, free, total} ->
         fill = free - div(total * 11, 100)
@@ -244,12 +286,13 @@ defmodule Lagrange.Loop.Drill do
     end
   end
 
-  defp builtin("stuck_lock", root) do
+  defp builtin("stuck_lock", root, ctx) do
     loop =
       Ash.create!(
         Loop,
         %{repo_root: root, changes: ["drill"], base: "main", kind: "code", locks: ["drill"]},
-        action: :start
+        action: :start,
+        context: ctx
       )
 
     Ash.create!(
@@ -261,13 +304,14 @@ defmodule Lagrange.Loop.Drill do
         task: "0.0",
         branch: "drill/stuck-lock"
       },
-      action: :start
+      action: :start,
+      context: ctx
     )
 
     :ok
   end
 
-  defp builtin("self_hold", root) do
+  defp builtin("self_hold", root, ctx) do
     Ash.create!(
       Hold,
       %{
@@ -278,42 +322,47 @@ defmodule Lagrange.Loop.Drill do
         lifts: "resume",
         until: DateTime.utc_now()
       },
-      action: :place
+      action: :place,
+      context: ctx
     )
 
     :ok
   end
 
-  defp builtin(fault, _root),
+  defp builtin(fault, _root, _ctx),
     do:
       {:error, "no injection for #{fault}: name its command under faults in the copy's drill.exs"}
 
   defp shell(cmd, root) do
-    case System.cmd("sh", ["-c", cmd], cd: root, stderr_to_stdout: true) do
+    case Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: root, stderr_to_stdout: true) do
       {_, 0} -> :ok
       {out, status} -> {:error, "`#{cmd}` exited #{status}: #{String.trim(out)}"}
     end
   end
 
   # Polls the copy's alert items for the fault's key until it is opened and
-  # closed, or the heal bound and a margin passed.
-  defp observe(fault, injected) do
+  # closed, or the heal bound and a margin passed. An alert open when the fault
+  # went in counts as detected at the injection.
+  defp observe(fault, injected, ctx) do
     {_, _, _, heal_bound, prefix} = Map.fetch!(@faults, fault)
     deadline = DateTime.add(injected, heal_bound * 60 + @margin_s)
-    poll("alert:" <> prefix, injected, deadline, nil)
+    poll("alert:" <> prefix, injected, deadline, nil, ctx)
   end
 
-  defp poll(prefix, injected, deadline, detected) do
+  defp poll(prefix, injected, deadline, detected, ctx) do
     item =
       Item
-      |> Ash.Query.filter(kind == "alert" and inserted_at >= ^injected)
+      |> Ash.Query.filter(
+        kind == "alert" and
+          (inserted_at >= ^injected or is_nil(closed_at) or closed_at >= ^injected)
+      )
       |> Ash.Query.filter(like(key, ^(prefix <> "%")))
       |> Ash.Query.sort(inserted_at: :asc)
       |> Ash.Query.limit(1)
-      |> Ash.read!()
+      |> Ash.read!(context: ctx)
       |> List.first()
 
-    detected = detected || (item && item.inserted_at)
+    detected = detected || (item && Enum.max([item.inserted_at, injected], DateTime))
     healed = item && item.closed_at
 
     cond do
@@ -325,7 +374,7 @@ defmodule Lagrange.Loop.Drill do
 
       true ->
         Process.sleep(@poll_ms)
-        poll(prefix, injected, deadline, detected)
+        poll(prefix, injected, deadline, detected, ctx)
     end
   end
 

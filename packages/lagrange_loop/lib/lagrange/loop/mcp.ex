@@ -7,14 +7,15 @@ defmodule Lagrange.Loop.Mcp do
   a `Lagrange.Loop.Store.Presence` row, and `present/1` counts a row only
   while its process lives.
 
-  A tool's failure is a result marked `isError`, never a JSON-RPC error, as
+  A host entry of another machine runs each tool there over SSH
+  (`coding-loop/FR-10304`). A tool's failure is a result marked `isError`, never a JSON-RPC error, as
   in `Lagrange.Engine.Mcp`.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Commands, Orchestrator}
+  alias Lagrange.Loop.{Commands, Hosts, Orchestrator}
   alias Lagrange.Loop.Store.Presence
 
   @protocol "2025-06-18"
@@ -27,8 +28,9 @@ defmodule Lagrange.Loop.Mcp do
   Serves until the input ends. Options: `:read` (a function returning the
   next line or `:eof`, default standard input), `:write` (a function of one
   output line, default standard output), `:root` (default the working
-  directory) and `:runner`, options `answer` and `decide` pass to the run
-  they resume.
+  directory), `:runner`, options `answer` and `decide` pass to the run
+  they resume, and `:env` and `:host_cmd`, the hosts file's environment and
+  the SSH runner of `Lagrange.Loop.Hosts.check/3`.
   """
   @spec serve(keyword()) :: :ok
   def serve(opts \\ []) do
@@ -39,7 +41,7 @@ defmodule Lagrange.Loop.Mcp do
     row = open(root)
 
     try do
-      loop(read, write, Keyword.take(opts, [:runner]))
+      loop(read, write, Keyword.take(opts, [:runner, :env, :host_cmd]) ++ [root: root])
     after
       Ash.destroy!(row)
     end
@@ -128,9 +130,52 @@ defmodule Lagrange.Loop.Mcp do
   defp args(text) when is_binary(text), do: OptionParser.split(text)
   defp args(list) when is_list(list), do: Enum.map(list, &to_string/1)
 
-  # The command runs as on the command line, its output captured. The
+  # A host entry of another machine runs the command there over SSH; else
+  # it runs here as on the command line, its output captured. The
   # environment a command sets for its own process is restored after it.
   defp call(name, args, opts) do
+    case remote(opts[:root] || File.cwd!(), opts) do
+      nil -> here(name, args, opts)
+      host -> on_host(host, name, args, opts)
+    end
+  end
+
+  defp remote(root, opts) do
+    hosts = Hosts.list(root, Keyword.take(opts, [:env]))
+    host = Enum.find(hosts, &(&1["default"] == true)) || List.first(hosts)
+    if host && is_binary(host["ssh"]) && !local?(host["ssh"]), do: host
+  end
+
+  defp local?(ssh) do
+    name = ssh |> String.split("@") |> List.last() |> String.split(":") |> hd()
+    name in ["localhost", "127.0.0.1", host()]
+  end
+
+  defp on_host(host, name, args, opts) do
+    cmd = Keyword.get(opts, :host_cmd, &System.cmd(&1, &2, stderr_to_stdout: true))
+
+    line =
+      "cd #{shell(host["dir"] || ".")} && mix lagrange.loop " <>
+        Enum.map_join([name | args], " ", &shell/1)
+
+    case cmd.("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host["ssh"], line]) do
+      {out, 0} ->
+        %{"content" => [text(out)]}
+
+      {out, 255} ->
+        failure(
+          "host #{host["name"]} (#{host["ssh"]}) is not reachable: #{out}" <>
+            "no answer from this machine: its loop store is local and stale\n"
+        )
+
+      {out, code} ->
+        %{"content" => [text(out <> "exit status #{code}\n")]}
+    end
+  end
+
+  defp shell(value), do: "'" <> String.replace(value, "'", "'\\''") <> "'"
+
+  defp here(name, args, opts) do
     {:ok, io} = StringIO.open("")
     leader = Process.group_leader()
     actor = System.get_env("GATEHOUSE_ACTOR")

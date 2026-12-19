@@ -436,17 +436,19 @@ defmodule Lagrange.Loop.Invariants do
   end
 
   @doc """
-  `coding-loop/FR-1960` I6: one alert per build or test that `builds`
+  `coding-loop/FR-1960` I6: one alert for the builds and tests that `builds`
   (`fn -> [command line]`) finds on the agents host.
   """
   @spec agents_host((-> [String.t()]) | nil) :: [finding()]
   def agents_host(nil), do: []
 
   def agents_host(builds) do
-    for line <- builds.() do
+    for [_ | _] = lines <- [builds.()] do
       %{
-        key: "agents-host:build:#{:erlang.phash2(line)}",
-        cause: "a build or test runs on the agents host: #{String.slice(line, 0, 160)}",
+        key: "agents-host:build",
+        cause:
+          "#{length(lines)} builds or tests run on the agents host: " <>
+            Enum.map_join(Enum.take(lines, 3), "; ", &String.slice(&1, 0, 160)),
         evidence: "ps -eo args on the agents host",
         act: "route it to the check host 178 and stop it here"
       }

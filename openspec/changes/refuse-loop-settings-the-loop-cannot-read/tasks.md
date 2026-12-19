@@ -1,6 +1,6 @@
 ## 1. Refuse and alert (`gates/FR-2001`, `deployment/FR-9355`, `coding-loop/FR-10243`)
 
-- [ ] 1.1 Add `Gatehouse.Config.check/1` and the step `settings` (`paths: [".gatehouse.exs"]`), list it in the product preset's precommit and in `Ops.Gates`, with its rows in `ops/baselines/gate_steps.tsv`; write `gates/FR-2001/S1` in `packages/gatehouse/test/gatehouse/settings_step_test.exs` and `S2` in `packages/lagrange_loop/test/lagrange/loop/settings_unreadable_test.exs`. {tokens: 15000} {tier: standard}
+- [ ] 1.1 Add `Gatehouse.Config.check/1` and the step `settings` (`paths: [".gatehouse.exs"]`), list it in the product preset's precommit; write `gates/FR-2001/S1` in `packages/gatehouse/test/gatehouse/settings_step_test.exs` and `S2` in `packages/lagrange_loop/test/lagrange/loop/settings_unreadable_test.exs`. {tokens: 15000} {tier: standard}
   Fault-injection: packages/gatehouse/lib/gatehouse/config.ex -- `check/1` skips `read/1`
   Caught-by: packages/gatehouse/test/gatehouse/settings_step_test.exs -- S1 got `:ok`; packages/lagrange_loop/test/lagrange/loop/settings_unreadable_test.exs -- S2 got `:ok` (seat 4, 2026-12-19)
 - [ ] 1.2 Load a changed `.gatehouse.exs` of `main` in `lagrange-msgcheck-pre-receive` with the libraries `lagrange-settings-check` names, which `mirrors.yml` writes for each row with a loop checkout; write `deployment/FR-9355/S1` and `S2` in `packages/lagrange_host/test/loop_host_settings_hook_test.exs`. {tokens: 15000} {tier: standard}

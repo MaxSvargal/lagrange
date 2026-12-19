@@ -202,7 +202,7 @@ defmodule Lagrange.Loop.Pin do
 
   @doc """
   Runs `fun`, a read of the product's settings: `{:ok, value}`, or, when
-  the running code rejects them with an `ArgumentError`, the
+  the running code rejects them with any exception, the
   `pin:<base>` item, the `settings-unreadable:<repo>` alert naming the
   base's commit (`coding-loop/FR-10243`) and
   `{:held, {".gatehouse.exs", reason}}`.
@@ -212,7 +212,7 @@ defmodule Lagrange.Loop.Pin do
   def settings(root, base, fun) do
     {:ok, fun.()}
   rescue
-    e in ArgumentError ->
+    e ->
       reason =
         "the loop settings on #{base} are not readable by the running code: " <>
           Exception.message(e)
@@ -310,7 +310,7 @@ defmodule Lagrange.Loop.Pin do
   @spec deps_get(Path.t(), Path.t()) :: :ok | {:error, String.t()}
   def deps_get(root, elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
     with {:ok, mix} <- ServiceUnit.mix(elixir_lib) do
-      case System.cmd(mix, ["deps.get"], cd: root, stderr_to_stdout: true) do
+      case Lagrange.Loop.SlotEnv.cmd(mix, ["deps.get"], cd: root, stderr_to_stdout: true) do
         {_, 0} -> :ok
         {out, _} -> {:error, out}
       end

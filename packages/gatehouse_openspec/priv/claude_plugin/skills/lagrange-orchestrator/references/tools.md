@@ -8,9 +8,14 @@ loop's machine:
 claude mcp add lagrange-loop -- ssh HOST 'cd /srv/PRODUCT && mix lagrange.loop mcp'
 ```
 
-Outside the plugin, `mix gatehouse.openspec.skills --role operator
---agents claude,codex` installs this skill and each host's MCP entry,
-git-ignored, in this checkout only.
+In a product's checkout, `mix gatehouse.openspec.skills --role operator
+--agents claude,codex` installs this skill and the `lagrange-loop` MCP
+entry, git-ignored, in this checkout only. For Claude Code it also enables
+the gatehouse-openspec plugin at local scope (`.claude/settings.local.json`),
+so its hooks run in the product's sessions. When the estate names a loop
+host for the product, the entry is `ssh LOOP_OWNER@ADDRESS 'cd
+~/loops/PRODUCT && mix lagrange.loop mcp'`, never the local store; on the
+loop host itself it stays `mix lagrange.loop mcp`.
 
 Start a session as the orchestrator: in Claude Code, `claude --agent
 gatehouse-openspec:lagrange-orchestrator`, the plugin's agent, which only
@@ -18,6 +23,13 @@ loads this skill; in Codex or Cursor, which run no plugin agent, set
 `LAGRANGE_ROLE=orchestrator` and ask for this skill by name in the first
 message. Where the plugin's SessionStart hook runs, it then prepares the
 opening block.
+
+Loading this skill or starting as the plugin's agent marks the session an
+orchestrator on the machine where the chat runs, wherever `brief` runs.
+After each compaction the plugin then tells the session to load this skill
+again, run `brief --orchestrator` through the host's MCP server or ssh
+before any other loop call, start the inbox wait, and read the memory
+index's hard rules. Do that first.
 
 Each tool is one `mix lagrange.loop` command, named `mcp__lagrange-loop__<command>`,
 taking the command line's arguments. Below, calls are written in command

@@ -4,7 +4,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/blocked.ex:349 -- `lifted?/4` of an `after:` hold answers true on an unchanged base
   Caught-by: packages/lagrange_loop/test/lagrange/loop/hold_a_run_on_its_unready_prerequisite_test.exs:47 -- the rerun on the unchanged base sent a turn
 - [ ] 1.2 Hold a second stop with no edit on unchanged base content on `base:DIGEST PATH...` in `Runner`, and clear a stale ask in the `TaskRun` action `:hold` (`coding-loop/FR-10295/S1`). Verify: `mix test test/lagrange/loop/hold_a_run_on_its_unready_prerequisite_test.exs` in `packages/lagrange_loop`. {tier: standard} {tokens: 40000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:5931 -- the repeat stop parks on an ask instead of holding
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:5951 -- the repeat stop parks on an ask instead of holding
   Caught-by: packages/lagrange_loop/test/lagrange/loop/hold_a_run_on_its_unready_prerequisite_test.exs:89 -- no `base:` hold was recorded
 - [ ] 1.3 Print the held runs one line per prerequisite with their count in `Blocked.lines/1`, and update the two status assertions of `test/lagrange/loop/blocked_kind_test.exs` (`coding-loop/FR-10296/S1`). Verify: `mix test test/lagrange/loop/hold_a_run_on_its_unready_prerequisite_test.exs test/lagrange/loop/blocked_kind_test.exs` in `packages/lagrange_loop`. {tier: standard} {tokens: 20000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/blocked.ex:492 -- one group per held run, so two runs on one prerequisite print two lines

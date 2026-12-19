@@ -6,13 +6,15 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
   Role `:loop` installs the skills `.gatehouse.exs` declares, recorded in
   `.gatehouse/skills.json`; `:operator` installs the others and the MCP
   entry as local-only files (`.gatehouse/skills.local.json`, listed in
-  `.git/info/exclude`). Each target is recorded with the SHA-256 of what
-  was written; a foreign, edited or (operator) tracked target is reported
-  and never overwritten, and a recorded target no longer wanted is stale.
+  `.git/info/exclude`), enables the plugin for Claude Code, and runs the
+  MCP server over ssh on a loop host (`coding-loop/FR-10307`). Each target
+  is recorded with the SHA-256 of what was written; a foreign, edited or
+  (operator) tracked target is reported and never overwritten, and a
+  recorded target no longer wanted is stale.
 
   `run/2` takes the mode (`:install`, `:check`, `:uninstall`) and options
-  `:root`, `:agents`, `:role`, `:declared`, `:source`, `:scope`, `:loop?`;
-  it returns `%{changed: [{action, key}], reports: [{kind, key}], notes: [text]}`.
+  `:root`, `:agents`, `:role`, `:declared`, `:source`, `:scope`, `:loop?`,
+  `:host`; it returns `%{changed: [...], reports: [...], notes: [text]}`.
   """
   @moduledoc tier: :public
 
@@ -20,10 +22,15 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
 
   @records %{loop: ".gatehouse/skills.json", operator: ".gatehouse/skills.local.json"}
   @server "lagrange-loop"
-  @entry %{"command" => "mix", "args" => ["lagrange.loop", "mcp"]}
-  @toml ~s([mcp_servers.lagrange-loop]\ncommand = "mix"\nargs = ["lagrange.loop", "mcp"]\n)
+  @command ["mix", "lagrange.loop", "mcp"]
+  @plugin ".claude/settings.local.json#enabledPlugins/gatehouse-openspec@gatehouse"
   @agents %{
-    claude: %{skills: ".claude/skills", mcp: {:json, ".mcp.json"}, reads: []},
+    claude: %{
+      skills: ".claude/skills",
+      mcp: {:json, ".mcp.json"},
+      reads: [],
+      plugin: @plugin
+    },
     cursor: %{
       skills: ".cursor/skills",
       mcp: {:json, ".cursor/mcp.json"},
@@ -32,6 +39,22 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
     codex: %{skills: ".agents/skills", mcp: {:toml, ".codex/config.toml"}, reads: []},
     agents: %{skills: ".agents/skills", mcp: nil, reads: []}
   }
+
+  @doc """
+  The `{ssh target, checkout}` of the loop host the located estate names for
+  this checkout's repository, nil when it names none or this is that host.
+  """
+  def loop_host({:ok, %{source: source, repo: name, estate: estate}})
+      when source != :host_copy and is_binary(name) do
+    with %{host: host} when is_binary(host) <- estate.repos[name],
+         %{loop_owner: owner, address: address} <- estate.hosts[host] do
+      {"#{owner}@#{address}", "~/loops/#{name}"}
+    else
+      _ -> nil
+    end
+  end
+
+  def loop_host(_located), do: nil
 
   @doc "The agents the command knows."
   def agents, do: Map.keys(@agents)
@@ -155,12 +178,20 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
           rel <- shipped(source, skill),
           do: {:file, Path.join(dir, rel), File.read!(Path.join(source, rel))}
 
+    local? = role == :operator and opts[:scope] == :project
+
     mcp =
-      if role == :operator and opts[:scope] == :project and opts[:loop?],
-        do: Enum.flat_map(agents, &mcp_target(@agents[&1].mcp)),
+      if local? and (opts[:loop?] || opts[:host]),
+        do: Enum.flat_map(agents, &mcp_target(@agents[&1].mcp, command(opts[:host]))),
         else: []
 
-    files ++ mcp
+    plugin =
+      if local?,
+        do:
+          for(agent <- agents, key <- List.wrap(@agents[agent][:plugin]), do: {:json, key, true}),
+        else: []
+
+    files ++ mcp ++ plugin
   end
 
   defp skill_dirs(agents) do
@@ -172,9 +203,19 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
       else: written
   end
 
-  defp mcp_target({:json, file}), do: [{:mcp, file <> "#" <> @server, @entry}]
-  defp mcp_target({:toml, file}), do: [{:file, file, @toml}]
-  defp mcp_target(nil), do: []
+  defp command(nil), do: @command
+  defp command({target, dir}), do: ["ssh", target, "cd #{dir} && #{Enum.join(@command, " ")}"]
+
+  defp mcp_target({:json, file}, [command | args]),
+    do: [{:json, file <> "#" <> @server, %{"command" => command, "args" => args}}]
+
+  defp mcp_target({:toml, file}, [command | args]),
+    do: [
+      {:file, file,
+       "[mcp_servers.#{@server}]\ncommand = #{JSON.encode!(command)}\nargs = [#{Enum.map_join(args, ", ", &JSON.encode!/1)}]\n"}
+    ]
+
+  defp mcp_target(nil, _command), do: []
 
   # ⚠️ A symlink is not followed, so a link inside the shipped tree cannot pull in files
   # from elsewhere.
@@ -204,7 +245,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
             if(:cursor in agents, do: " or add it to .cursor/mcp.json", else: "")
         ]
 
-      not opts[:loop?] ->
+      !opts[:loop?] and !opts[:host] ->
         [
           "the loop is not installed (Mix.Tasks.Lagrange.Loop does not load): no MCP entry written"
         ]
@@ -275,7 +316,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
 
   # ⚠️ Keeps the file when the other role's record also holds it.
   defp drop(root, key, state) do
-    kind = if String.contains?(key, "#"), do: :mcp, else: :file
+    kind = if String.contains?(key, "#"), do: :json, else: :file
     current = Store.current(root, kind, key)
 
     cond do
@@ -299,7 +340,8 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
   defp owned(record, agents) do
     prefixes =
       Enum.flat_map(agents, fn agent ->
-        [@agents[agent].skills <> "/" | mcp_prefix(@agents[agent].mcp)]
+        [@agents[agent].skills <> "/" | mcp_prefix(@agents[agent].mcp)] ++
+          List.wrap(@agents[agent][:plugin])
       end)
 
     record |> Map.keys() |> Enum.filter(&String.starts_with?(&1, prefixes)) |> Enum.sort()

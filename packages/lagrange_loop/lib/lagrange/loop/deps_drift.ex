@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.DepsDrift do
   alias Lagrange.Loop.{Git, Inbox}
   alias Lagrange.Loop.Store.Event
 
-  @unset ~w(CLAUDE_PROJECT_DIR MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
+  @unset ~w(CLAUDE_PROJECT_DIR MIX_ENV MIX_EXS)
 
   @typedoc "What happened to a candidate's lane, by its name."
   @type outcome :: {String.t(), :held | :passed | {:failed, String.t(), Path.t()}}
@@ -252,7 +252,7 @@ defmodule Lagrange.Loop.DepsDrift do
 
   defp shell(command, dir, log) do
     {_, status} =
-      System.cmd("sh", ["-c", command],
+      Lagrange.Loop.SlotEnv.cmd("sh", ["-c", command],
         cd: dir,
         stderr_to_stdout: true,
         into: File.stream!(log, [:append]),

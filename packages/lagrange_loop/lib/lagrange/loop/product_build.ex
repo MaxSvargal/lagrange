@@ -86,7 +86,7 @@ defmodule Lagrange.Loop.ProductBuild do
 
   defp mix_compile(args, dir, elixir_lib) do
     case ServiceUnit.mix(elixir_lib || to_string(:code.lib_dir(:elixir))) do
-      {:ok, mix} -> System.cmd(mix, args, cd: dir, stderr_to_stdout: true)
+      {:ok, mix} -> Lagrange.Loop.SlotEnv.cmd(mix, args, cd: dir, stderr_to_stdout: true)
       {:error, reason} -> {reason, 127}
     end
   end

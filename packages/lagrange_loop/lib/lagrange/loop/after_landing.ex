@@ -120,7 +120,7 @@ defmodule Lagrange.Loop.AfterLanding do
     task =
       Task.async(fn ->
         try do
-          System.cmd(exe, args, cd: root, stderr_to_stdout: true)
+          Lagrange.Loop.SlotEnv.cmd(exe, args, cd: root, stderr_to_stdout: true)
         rescue
           error -> {Exception.message(error), 127}
         end

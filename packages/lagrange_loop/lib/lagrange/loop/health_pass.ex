@@ -116,9 +116,15 @@ defmodule Lagrange.Loop.HealthPass do
 
     findings =
       findings(Keyword.put(opts, :config, config)) ++
-        Invariants.findings(
-          repo,
-          opts |> Keyword.put_new(:checks, checks(opts)) |> Keyword.merge(probes(root, opts))
+        check(
+          :invariants,
+          fn ->
+            invariants =
+              Keyword.merge(Keyword.put_new(opts, :checks, checks(opts)), probes(root, opts))
+
+            Invariants.findings(repo, invariants)
+          end,
+          opts[:fault]
         )
 
     open =
@@ -129,6 +135,7 @@ defmodule Lagrange.Loop.HealthPass do
           do: {i.key, i}
 
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
+    Inbox.seen_all(for f <- findings, item = open[@prefix <> f.key], do: item.id)
     Enum.each(opened, &notify(root, config, &1, findings))
     new = Enum.filter(findings, &((@prefix <> &1.key) in opened))
     channel = opts[:channel] || Invariants.channel(opts[:units])
@@ -137,6 +144,7 @@ defmodule Lagrange.Loop.HealthPass do
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
+    Inbox.expire(opts[:now] || DateTime.utc_now())
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
   end
 
@@ -156,24 +164,29 @@ defmodule Lagrange.Loop.HealthPass do
     end
   end
 
-  # Revises the open item of `key`, or opens it: true when it is new.
+  # Revises the open item of `key` when its reason differs, or opens it: true when it is new.
   defp kept(repo, open, key, f) do
     reason = reason(f)
 
-    if Map.has_key?(open, key) do
-      Inbox.revise(repo, key, reason)
-      false
-    else
-      Inbox.open(repo, %{
-        kind: "alert",
-        addressee: "orchestrator",
-        reason: reason,
-        evidence: f.evidence,
-        key: key,
-        data: %{"key" => f.key, "act" => f.act}
-      })
+    case open[key] do
+      %{reason: ^reason} ->
+        false
 
-      true
+      %{} = item ->
+        Ash.update!(item, %{reason: reason}, action: :revise)
+        false
+
+      nil ->
+        Inbox.open(repo, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          reason: reason,
+          evidence: f.evidence,
+          key: key,
+          data: %{"key" => f.key, "act" => f.act}
+        })
+
+        true
     end
   end
 
@@ -232,37 +245,63 @@ defmodule Lagrange.Loop.HealthPass do
     now = opts[:now] || DateTime.utc_now()
     limits = Keyword.merge(@limits, opts[:limits] || [])
     log = Keyword.get(opts, :log) || Audit.path([])
+    config = opts[:config] || []
+    units = opts[:units]
+    main = opts[:main]
 
-    Sessions.health(now, opts[:config] || [], opts[:sessions] || []) ++
-      steward(log, now, limits) ++
-      Units.findings(opts[:units], now, limits) ++
-      Trainq.findings(opts[:units], now, limits) ++
-      SeatDisk.findings(opts[:units], limits) ++
-      BareCheckout.findings(opts[:units]) ++
-      LoopCheckout.findings(opts[:units]) ++
-      idle(opts[:units], now, limits) ++
-      ticks(now, limits) ++
-      asks(now, limits) ++
-      directions(now, opts[:config] || []) ++
-      accounts() ++
-      LaunchWindow.findings(now) ++
-      disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
-      Waste.findings(now: now, limits: limits) ++
-      Tokens.findings(now: now, limits: limits) ++
-      Canary.findings(opts[:canary], log, now) ++
-      if(opts[:slo], do: Slo.findings(log, now), else: []) ++
-      GateEnv.findings(opts[:gate_env], now, limits) ++
-      Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
-      Green.behind(opts[:mirrors] || [], now, limits) ++
-      Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits) ++
-      MainRed.findings(opts[:main]) ++
-      MainRepair.findings(now, opts[:config] || []) ++
-      LandedDraft.findings(opts[:main]) ++
-      Endings.findings(opts[:main], now, opts[:endings] || []) ++
-      agent_share(opts[:agent_share], opts[:config] || [], now) ++
-      Reviews.findings(opts[:reviews], now) ++
-      heartbeat(opts[:heartbeat], now) ++
-      tunings()
+    [
+      sessions: fn -> Sessions.health(now, config, opts[:sessions] || []) end,
+      steward: fn -> steward(log, now, limits) end,
+      units: fn -> Units.findings(units, now, limits) end,
+      trainq: fn -> Trainq.findings(units, now, limits) end,
+      seat_disk: fn -> SeatDisk.findings(units, limits) end,
+      bare_checkout: fn -> BareCheckout.findings(units) end,
+      loop_checkout: fn -> LoopCheckout.findings(units) end,
+      idle: fn -> idle(units, now, limits) end,
+      ticks: fn -> ticks(now, limits) end,
+      asks: fn -> asks(now, limits) end,
+      directions: fn -> directions(now, config) end,
+      accounts: &accounts/0,
+      launch_window: fn -> LaunchWindow.findings(now) end,
+      disk: fn -> disk(opts[:disk] || [], opts[:df] || (&df/1), limits) end,
+      waste: fn -> Waste.findings(now: now, limits: limits) end,
+      tokens: fn -> Tokens.findings(now: now, limits: limits) end,
+      canary: fn -> Canary.findings(opts[:canary], log, now) end,
+      slo: fn -> if(opts[:slo], do: Slo.findings(log, now), else: []) end,
+      gate_env: fn -> GateEnv.findings(opts[:gate_env], now, limits) end,
+      delivery: fn ->
+        Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
+      end,
+      green_behind: fn -> Green.behind(opts[:mirrors] || [], now, limits) end,
+      green_proofs: fn ->
+        Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits)
+      end,
+      main_red: fn -> MainRed.findings(main) end,
+      main_repair: fn -> MainRepair.findings(now, config) end,
+      landed_draft: fn -> LandedDraft.findings(main) end,
+      endings: fn -> Endings.findings(main, now, opts[:endings] || []) end,
+      agent_share: fn -> agent_share(opts[:agent_share], config, now) end,
+      reviews: fn -> Reviews.findings(opts[:reviews], now) end,
+      heartbeat: fn -> heartbeat(opts[:heartbeat], now) end,
+      tunings: &tunings/0
+    ]
+    |> Enum.flat_map(fn {name, check} -> check(name, check, opts[:fault]) end)
+  end
+
+  # `coding-loop/FR-10325`: a check that raises is one critical finding naming it; the rest run.
+  defp check(name, check, fault) do
+    if fault == name, do: raise("injected fault in health check #{name}")
+    check.()
+  rescue
+    e ->
+      [
+        %{
+          key: "health-check:#{name}",
+          cause: "the health check #{name} raised: #{Exception.message(e)}",
+          evidence: :error |> Exception.format(e, __STACKTRACE__) |> String.slice(0, 600),
+          act: "fix the record or setting the error names; the other checks ran"
+        }
+      ]
   end
 
   defp tunings do
