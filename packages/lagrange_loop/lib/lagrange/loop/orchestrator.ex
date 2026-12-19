@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Decision, Git, Inbox, Steer}
+  alias Lagrange.Loop.{Config, Decide, Decision, Git, Inbox, Runtime, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
@@ -510,6 +510,7 @@ defmodule Lagrange.Loop.Orchestrator do
     brief of #{Path.basename(root)} on #{base} #{String.slice(sha, 0, 12)}
     settings #{String.slice(hash(settings), 0, 12)}: #{settings}
     rev: #{rev}
+    #{Runtime.line(Runtime.last(root))}
     """
   end
 
