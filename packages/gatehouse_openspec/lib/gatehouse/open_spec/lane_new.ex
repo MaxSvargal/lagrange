@@ -370,8 +370,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   defp config_mtime(from, to) do
     files = fn root ->
-      for path <- Path.wildcard(Path.join(root, "config/**/*.exs")),
-          do: Path.relative_to(path, root)
+      Gatehouse.SourceRules.listed(root, "config/**/*.exs")
     end
 
     names = ["mix.lock" | Enum.sort(files.(to))]

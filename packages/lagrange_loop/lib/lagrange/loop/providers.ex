@@ -289,7 +289,7 @@ defmodule Lagrange.Loop.Providers do
     {cmd, args} =
       if argv, do: {"sudo", argv}, else: {"claude", ["--version"]}
 
-    case System.cmd(cmd, args, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(cmd, args, stderr_to_stdout: true, deadline: 15_000) do
       {out, 0} ->
         case Regex.run(~r/\d+\.\d+\.\d+/, out),
           do: (
@@ -309,7 +309,10 @@ defmodule Lagrange.Loop.Providers do
   defp sudo?(account) do
     match?(
       {_, 0},
-      System.cmd("sudo", ["-n", "-l", @lagrange_as, account], stderr_to_stdout: true)
+      Lagrange.Loop.Spawn.cmd("sudo", ["-n", "-l", @lagrange_as, account],
+        stderr_to_stdout: true,
+        deadline: 15_000
+      )
     )
   rescue
     _ -> false

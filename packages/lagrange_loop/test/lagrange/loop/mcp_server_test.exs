@@ -217,7 +217,9 @@ defmodule Lagrange.Loop.McpServerTest do
     end)
   end
 
-  test "the tools are the commands but mcp and setup, and list over the protocol", %{dir: dir} do
+  test "the tools are the commands but mcp, setup and migrate, and list over the protocol", %{
+    dir: dir
+  } do
     {:docs_v1, _, _, _, %{"en" => doc}, _, _} = Code.fetch_docs(Mix.Tasks.Lagrange.Loop)
 
     commands =
@@ -227,7 +229,7 @@ defmodule Lagrange.Loop.McpServerTest do
       |> Enum.uniq()
 
     assert "mcp" in commands
-    assert Enum.sort(Mcp.tools()) == Enum.sort(commands -- ["mcp", "setup", "doctor"])
+    assert Enum.sort(Mcp.tools()) == Enum.sort(commands -- ["mcp", "setup", "migrate", "doctor"])
 
     root = repo!(dir, %{"c" => planned()})
 

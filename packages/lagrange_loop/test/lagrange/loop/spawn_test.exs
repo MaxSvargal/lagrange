@@ -2,7 +2,9 @@ defmodule Lagrange.Loop.SpawnTest do
   @moduledoc "Every child the loop starts goes through one helper (`coding-loop/FR-10330`, `coding-loop/FR-10390`)."
   # protects: coding-loop/FR-10330, coding-loop/FR-10390
   # guards: real child processes with grandchildren under a poisoned parent env, and a source scan; the scan is the only way to see a new call site.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.Spawn
 
@@ -18,14 +20,7 @@ defmodule Lagrange.Loop.SpawnTest do
     "GIT_INDEX_FILE" => "/sentinel/index"
   }
 
-  defp poison! do
-    before = Map.new(@poison, fn {k, _} -> {k, System.get_env(k)} end)
-    System.put_env(@poison)
-
-    on_exit(fn ->
-      for {k, v} <- before, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
-    end)
-  end
+  defp poison!, do: with_env(@poison)
 
   defp alive?(pid), do: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
 

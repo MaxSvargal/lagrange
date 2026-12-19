@@ -126,11 +126,14 @@ defmodule Gatehouse.OpenSpec.Scope do
   def read(root) do
     case File.read(Path.join(root, path(root))) do
       {:ok, text} ->
+        known = Map.new(Gatehouse.OpenSpec.checks(), &{inspect(&1), &1})
+
         for line <- String.split(text, "\n", trim: true),
             not String.starts_with?(line, "#"),
             [name, count] = String.split(line, "\t"),
+            check = known[name],
             into: %{},
-            do: {Module.concat([name]), String.to_integer(count)}
+            do: {check, String.to_integer(count)}
 
       {:error, _} ->
         nil
