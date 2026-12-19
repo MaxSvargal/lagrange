@@ -7,6 +7,13 @@ Found 2026-12-19 in a product's orchestrator session (Claude Code desktop on a M
 3. `handoff.on_compaction` defaults to false, and its text only says "run brief, then hand off". After a compaction the harness cuts the skill's text; nothing tells the session to reload `lagrange-orchestrator` and re-read its rules.
 4. The product's `lagrange-loop` MCP entry runs `mix lagrange.loop mcp` locally, against a stale local store, though the loop lives on a host.
 
+## Evidence
+
+- `packages/gatehouse_openspec/priv/claude_plugin/scripts/orchestrator-handoff.sh:31` on base `6c7a5df7a4`: `[ -f "$client" ] || exit 0`, the client file written only by `Lagrange.Loop.ClientHandoff.register/3` (`packages/lagrange_loop/lib/lagrange/loop/client_handoff.ex`), which runs where `brief --orchestrator` runs.
+- `packages/gatehouse_openspec/priv/claude_plugin/scripts/orchestrator-handoff.sh:79` on the same base: the compaction text is added only when `on_compaction` is true and only once per session.
+- `packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install.ex:23` on the same base: the `lagrange-loop` entry is always `mix lagrange.loop mcp`.
+- MEASURED 2026-12-19 in the product's orchestrator session on the Mac: no plugin hook ran after a compaction; the plugin was installed only at project scope for the Lagrange checkout (2026-11-08).
+
 ## What Changes
 
 - **The client registers on its own side (`coding-loop/FR-10305`).** `orchestrator-handoff.sh` writes the session's client file on a `PostToolUse` of the Skill tool that loads `lagrange-orchestrator`, and on a `SessionStart` whose agent is the plugin's `lagrange-orchestrator`, wherever `brief` runs. The Stop hook's inbox wait (`coding-loop/FR-756`) then holds such a session too.
