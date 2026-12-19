@@ -262,6 +262,26 @@ if Mix.env() == :test do
       held!(row, own, resource, builder)
     end
 
+    @doc """
+    Seeds a row `Generator.document/2` drew: the row, then each of its lines
+    with the row's key, its tenant key and its required parents
+    (`verification/FR-10454`).
+    """
+    @spec document(module(), map(), struct()) :: struct()
+    def document(resource, drawn, tenant) do
+      lines = Generator.lines(resource)
+      {children, attributes} = Map.split(drawn, Enum.map(lines, & &1.name))
+      row = seed(resource, Generator.unique(attributes, resource), tenant)
+
+      for line <- lines, child <- Map.get(children, line.name, []) do
+        key = Map.fetch!(row, line.source_attribute)
+        child = Generator.unique(child, line.destination)
+        seed(line.destination, Map.put(child, line.destination_attribute, key), tenant)
+      end
+
+      row
+    end
+
     # One draw for a resource, the attributes a row names and the place of the row among the
     # process's seeds, on every run: a test is a process, so its rows come out the same each run
     # and two rows of one resource in it differ (an identity the row leaves unset stays free).

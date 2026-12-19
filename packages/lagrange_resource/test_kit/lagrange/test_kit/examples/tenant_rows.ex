@@ -26,6 +26,42 @@ if Mix.env() == :test do
       )
     end
 
+    @doc """
+    The resources a law of `resource` compares (`verification/FR-10454`):
+    its domain's, those its relationships reach and those of `moves`.
+    """
+    @spec compared(module(), [module()]) :: [module()]
+    def compared(resource, moves) do
+      reached = resource |> Info.relationships() |> Enum.map(& &1.destination)
+      resources([resource, Info.domain(resource) | reached ++ moves])
+    end
+
+    @doc "Whether `rows`, as `rows/2` named them over `before`, add, change or drop a row of `moves`."
+    @spec moved?(rows(), [Ash.Resource.record()], [module()]) :: boolean()
+    def moved?(_rows, _before, []), do: false
+
+    def moved?(rows, before, moves) do
+      moving = resources(moves)
+
+      rows
+      |> MapSet.new()
+      |> MapSet.symmetric_difference(MapSet.new(rows(before, before)))
+      |> Enum.any?(&(elem(&1, 0) in moving))
+    end
+
+    @doc "Raises unless `moves` is empty or a draw of `subject` counted on `moved` moved a row of it."
+    @spec moved!(String.t(), [module()], :counters.counters_ref()) :: :ok
+    def moved!(subject, moves, moved) do
+      if moves != [] and :counters.get(moved, 1) == 0 do
+        raise ExUnit.AssertionError,
+          message:
+            "#{subject}: no draw moved a row of #{inspect(moves)} in " <>
+              "#{Lagrange.Examples.Properties.runs()} runs"
+      end
+
+      :ok
+    end
+
     @doc "The records of `resources` in `built`'s tenant."
     @spec records([module()], map()) :: [Ash.Resource.record()]
     def records(resources, %{tenant: tenant} = built) do

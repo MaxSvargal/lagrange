@@ -301,8 +301,9 @@ commutes actions
 
 
 Independent documents of these actions, run in either order from one
-state, leave the same state. The state is the rows of the domain's
-tenant-scoped resources.
+state, leave the same state. The state is the rows of the tenant-scoped
+resources of the domain, of the resources its relationships reach and of
+`on`.
 
 
 
@@ -319,7 +320,11 @@ commutes [:post, :void]
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`actions`](#verification-commutes-actions){: #verification-commutes-actions .spark-required} | `atom \| list(atom)` |  | The actions. |
+### Options
 
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`on`](#verification-commutes-on){: #verification-commutes-on } | `atom \| list(atom)` | `[]` | Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`). |
 
 
 
@@ -356,6 +361,7 @@ conserves :quantity, over: [:transfer]
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`over`](#verification-conserves-over){: #verification-conserves-over .spark-required} | `atom \| list(atom)` |  | The actions that keep the sum. |
+| [`on`](#verification-conserves-on){: #verification-conserves-on } | `atom \| list(atom)` | `[]` | Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`). |
 
 
 
