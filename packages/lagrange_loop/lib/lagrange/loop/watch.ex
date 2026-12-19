@@ -3121,7 +3121,10 @@ defmodule Lagrange.Loop.Watch do
         String.split(line, <<0>>, trim: true)
 
       _ ->
-        case System.cmd("ps", ["-o", "args=", "-p", pid], stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd("ps", ["-o", "args=", "-p", pid],
+               stderr_to_stdout: true,
+               deadline: 10_000
+             ) do
           {out, 0} -> String.split(out)
           _ -> []
         end
@@ -3134,7 +3137,10 @@ defmodule Lagrange.Loop.Watch do
         String.trim(comm)
 
       _ ->
-        case System.cmd("ps", ["-o", "comm=", "-p", pid], stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd("ps", ["-o", "comm=", "-p", pid],
+               stderr_to_stdout: true,
+               deadline: 10_000
+             ) do
           {out, 0} -> out |> String.trim() |> Path.basename()
           _ -> ""
         end
@@ -3296,7 +3302,10 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp systemd(path, name, args) do
-    case System.cmd(find(name, path) || name, args, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(find(name, path) || name, args,
+           stderr_to_stdout: true,
+           deadline: 60_000
+         ) do
       {out, 0} -> {:ok, out}
       {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
     end
@@ -3316,7 +3325,11 @@ defmodule Lagrange.Loop.Watch do
   def alive?(owner, _path) do
     if owner == System.pid(),
       do: true,
-      else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))
+      else:
+        match?(
+          {_, 0},
+          Lagrange.Loop.Spawn.cmd("kill", ["-0", owner], stderr_to_stdout: true, deadline: 10_000)
+        )
   end
 
   defp active?(unit, path) do
@@ -3574,7 +3587,13 @@ defmodule Lagrange.Loop.Watch do
 
           [
             start: &own_unit(root, unit.(&1), ["lagrange.loop", "raise", &1, "--to", &2], opts),
-            live: &match?({_, 0}, System.cmd(systemctl, ["--user", "is-active", unit.(&1)]))
+            live:
+              &match?(
+                {_, 0},
+                Lagrange.Loop.Spawn.cmd(systemctl, ["--user", "is-active", unit.(&1)],
+                  deadline: 10_000
+                )
+              )
           ]
 
         :task ->
@@ -3600,7 +3619,10 @@ defmodule Lagrange.Loop.Watch do
           Enum.flat_map(@passed, &["--setenv", &1]) ++
           ["--", mix | command]
 
-      case System.cmd(find("systemd-run", path(opts)), args, stderr_to_stdout: true) do
+      case Lagrange.Loop.Spawn.cmd(find("systemd-run", path(opts)), args,
+             stderr_to_stdout: true,
+             deadline: 60_000
+           ) do
         {_, 0} -> :ok
         {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
       end
@@ -3693,7 +3715,10 @@ defmodule Lagrange.Loop.Watch do
         Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++
         ["--", mix, "lagrange.loop" | command]
 
-    System.cmd(find("systemd-run", path), args, stderr_to_stdout: true)
+    Lagrange.Loop.Spawn.cmd(find("systemd-run", path), args,
+      stderr_to_stdout: true,
+      deadline: 60_000
+    )
   end
 
   # `coding-loop/FR-381`: the answer `resume` to a run's orphan ask, by

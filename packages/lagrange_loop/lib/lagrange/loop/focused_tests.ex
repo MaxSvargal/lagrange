@@ -191,10 +191,12 @@ defmodule Lagrange.Loop.FocusedTests do
       IO.puts("route: no docker here; " <> Enum.join(["lagrange-lane-run" | args], " "))
 
       {_, code} =
-        Lagrange.Loop.SlotEnv.cmd(exe, args,
+        Lagrange.Loop.Spawn.cmd(exe, args,
           cd: dir,
           into: IO.stream(:stdio, :line),
-          stderr_to_stdout: true
+          stderr_to_stdout: true,
+          max_output: :infinity,
+          deadline: 1_900_000
         )
 
       code
@@ -215,7 +217,8 @@ defmodule Lagrange.Loop.FocusedTests do
 
   defp docker? do
     with exe when is_binary(exe) <- find("docker"),
-         {_, 0} <- System.cmd("timeout", ["10", exe, "info"], stderr_to_stdout: true) do
+         {_, 0} <-
+           Lagrange.Loop.Spawn.cmd(exe, ["info"], stderr_to_stdout: true, deadline: 10_000) do
       true
     else
       _ -> false
@@ -223,7 +226,10 @@ defmodule Lagrange.Loop.FocusedTests do
   end
 
   defp repo(dir) do
-    case System.cmd("git", ["-C", dir, "remote", "get-url", "origin"], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("git", ["-C", dir, "remote", "get-url", "origin"],
+           stderr_to_stdout: true,
+           deadline: 30_000
+         ) do
       {url, 0} -> url |> String.trim() |> Path.basename(".git")
       _ -> Path.basename(Path.expand(dir))
     end
@@ -232,7 +238,8 @@ defmodule Lagrange.Loop.FocusedTests do
   defp local(dir, groups) do
     Enum.reduce(groups, 0, fn {app, args, env}, status ->
       {_, code} =
-        Lagrange.Loop.SlotEnv.cmd("mix", ["test" | args],
+        Lagrange.Loop.Spawn.cmd("mix", ["test" | args],
+          deadline: 3_600_000,
           cd: Path.join(dir, app),
           env: env,
           into: IO.stream(:stdio, :line),

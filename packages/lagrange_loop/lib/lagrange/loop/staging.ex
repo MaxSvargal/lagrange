@@ -584,7 +584,13 @@ defmodule Lagrange.Loop.Staging do
   end
 
   defp cmd([exe | args], dir, env),
-    do: Lagrange.Loop.SlotEnv.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.Spawn.cmd(exe, args,
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true,
+        deadline: 3_600_000
+      )
 
   defp event(root, kind, data),
     do: Ash.create!(Event, %{repo_root: root, kind: kind, data: data}, action: :record)

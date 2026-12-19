@@ -35,8 +35,14 @@ defmodule Lagrange.Loop.HostCheck do
 
   defp cli?(executable, home) do
     case Lagrange.Loop.Agent.Cli.locate(executable, home) do
-      nil -> false
-      path -> match?({_, 0}, System.cmd(path, ["--version"], stderr_to_stdout: true))
+      nil ->
+        false
+
+      path ->
+        match?(
+          {_, 0},
+          Lagrange.Loop.Spawn.cmd(path, ["--version"], stderr_to_stdout: true, deadline: 10_000)
+        )
     end
   rescue
     ErlangError -> false

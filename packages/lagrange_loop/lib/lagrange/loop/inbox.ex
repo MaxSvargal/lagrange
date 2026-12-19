@@ -919,7 +919,8 @@ defmodule Lagrange.Loop.Inbox do
         File.write!(file, JSON.encode!(input))
 
         result =
-          System.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
+          Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
+            deadline: 300_000,
             cd: root,
             env: [{"LOOP_ON_WAIT_INPUT", file}],
             stderr_to_stdout: true

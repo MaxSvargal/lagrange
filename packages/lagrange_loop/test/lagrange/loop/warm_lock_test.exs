@@ -37,7 +37,11 @@ defmodule Lagrange.Loop.WarmLockTest do
     File.write!(log, "")
     {dead, 0} = System.cmd("sh", ["-c", "echo $$"])
     File.write!(Path.join(warm, "k.lock"), String.trim(dead))
-    ebin = Path.dirname(:code.which(Warm))
+
+    pa =
+      for m <- [Warm, Gatehouse.Worktrees.Add, Lagrange.Env],
+          do: ["-pa", Path.dirname(:code.which(m))]
+
     elixir = System.find_executable("elixir")
 
     ports =
@@ -45,7 +49,7 @@ defmodule Lagrange.Loop.WarmLockTest do
         Port.open({:spawn_executable, elixir}, [
           :binary,
           :exit_status,
-          args: ["--erl", "+S 1", "-pa", ebin, "-e", @worker, warm, log, "12"]
+          args: ["--erl", "+S 1"] ++ List.flatten(pa) ++ ["-e", @worker, warm, log, "12"]
         ])
       end
 

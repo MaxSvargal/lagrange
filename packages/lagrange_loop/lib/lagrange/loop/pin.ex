@@ -297,7 +297,11 @@ defmodule Lagrange.Loop.Pin do
   @spec deps_get(Path.t(), Path.t()) :: :ok | {:error, String.t()}
   def deps_get(root, elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
     with {:ok, mix} <- ServiceUnit.mix(elixir_lib) do
-      case Lagrange.Loop.SlotEnv.cmd(mix, ["deps.get"], cd: root, stderr_to_stdout: true) do
+      case Lagrange.Loop.Spawn.cmd(mix, ["deps.get"],
+             cd: root,
+             stderr_to_stdout: true,
+             deadline: 3_600_000
+           ) do
         {_, 0} -> :ok
         {out, _} -> {:error, out}
       end

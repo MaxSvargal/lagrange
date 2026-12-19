@@ -99,6 +99,12 @@ defmodule Lagrange.Loop.TurnSlots do
     kill =
       :os.find_executable(~c"kill", String.to_charlist(Lagrange.Env.get("PATH", ""))) || ~c"kill"
 
-    match?({_, 0}, System.cmd(to_string(kill), ["-0", os_pid], stderr_to_stdout: true))
+    match?(
+      {_, 0},
+      Lagrange.Loop.Spawn.cmd(to_string(kill), ["-0", os_pid],
+        stderr_to_stdout: true,
+        deadline: 10_000
+      )
+    )
   end
 end

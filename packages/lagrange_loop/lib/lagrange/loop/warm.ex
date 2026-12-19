@@ -29,6 +29,7 @@ defmodule Lagrange.Loop.Warm do
   @envs ["test", "dev"]
   @keep 3
   @unused_days 7
+  @lock_ms 86_400_000
   @wait_ms 2_000
 
   @doc """
@@ -811,11 +812,12 @@ defmodule Lagrange.Loop.Warm do
   @spec take_lock(Path.t()) :: :ok | :busy
   def take_lock(path) do
     port =
-      Port.open({:spawn_executable, flock()}, [
-        :binary,
-        :exit_status,
-        args: ["-n", "-E", "75", path, "sh", "-c", "echo held; read x"]
-      ])
+      Lagrange.Loop.Spawn.open(
+        flock(),
+        ["-n", "-E", "75", path, "sh", "-c", "echo held; while :; do sleep 3600; done"],
+        deadline: @lock_ms,
+        port: [:binary, :exit_status]
+      )
 
     receive do
       {^port, {:data, "held" <> _}} ->
@@ -831,26 +833,18 @@ defmodule Lagrange.Loop.Warm do
   @doc "Releases the lock `path` the calling process took, once its holder exited."
   @spec release_lock(Path.t()) :: :ok
   def release_lock(path) do
-    with port when is_port(port) <- Process.delete({__MODULE__, path}) do
-      try do
-        Port.command(port, "\n")
-      rescue
-        ArgumentError -> :ok
-      end
-
-      receive do
-        {^port, {:exit_status, _}} -> :ok
-      after
-        5_000 -> Port.close(port)
-      end
-    end
+    with port when is_port(port) <- Process.delete({__MODULE__, path}),
+         do: Lagrange.Loop.Spawn.stop(port, 5_000)
 
     :ok
   end
 
   defp held?(path) do
     File.exists?(path) and
-      match?({_, 75}, System.cmd(flock(), ["-n", "-E", "75", path, "true"]))
+      match?(
+        {_, 75},
+        Lagrange.Loop.Spawn.cmd(flock(), ["-n", "-E", "75", path, "true"], deadline: 10_000)
+      )
   end
 
   defp flock, do: System.find_executable("flock") || "/usr/bin/flock"

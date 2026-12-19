@@ -339,7 +339,7 @@ defmodule Lagrange.Loop.Sessions do
           {"sh", ["-c", @start, "sh", spec.cwd, spec.log] ++ spec.argv,
            if(spec.account, do: [{"CLAUDE_CONFIG_DIR", spec.account}], else: [])}
 
-    case System.cmd(cmd, args, env: env, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(cmd, args, env: env, stderr_to_stdout: true, deadline: 60_000) do
       {_, 0} -> :ok
       {out, status} -> {:error, "exit #{status}: #{String.slice(String.trim(out), 0, 300)}"}
     end
@@ -496,7 +496,7 @@ defmodule Lagrange.Loop.Sessions do
   end
 
   defp offset(zone) do
-    case System.cmd("date", ["+%z"], env: [{"TZ", zone}]) do
+    case Lagrange.Loop.Spawn.cmd("date", ["+%z"], env: [{"TZ", zone}], deadline: 10_000) do
       {<<sign, h::binary-size(2), m::binary-size(2), _::binary>>, 0} when sign in [?+, ?-] ->
         s = String.to_integer(h) * 3600 + String.to_integer(m) * 60
         if sign == ?-, do: -s, else: s
