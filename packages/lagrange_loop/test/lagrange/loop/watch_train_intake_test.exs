@@ -60,6 +60,7 @@ defmodule Lagrange.Loop.WatchTrainIntakeTest do
   @tag scenario: "coding-loop/FR-599/S1"
   test "coding-loop/FR-599/S1 a pushed lane is queued and landed", %{dir: dir} do
     w = world(dir)
+    green = git!(w.mirror, ["rev-parse", "refs/heads/green"])
     head = push!(w, "train/x", "lib/x.ex", "Change: x")
 
     watch(w)
@@ -75,7 +76,7 @@ defmodule Lagrange.Loop.WatchTrainIntakeTest do
     watch(w)
 
     assert git!(w.mirror, ["rev-parse", "refs/heads/main"]) == merge
-    assert git!(w.mirror, ["rev-parse", "refs/heads/green"]) == merge
+    assert git!(w.mirror, ["rev-parse", "refs/heads/green"]) == green, "coding-loop/FR-10391"
     refute mirror_heads(w) =~ "refs/heads/train/x"
     refute File.exists?(lane)
     assert Queue.queue(w.root) == []

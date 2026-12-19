@@ -4,8 +4,10 @@ defmodule Gatehouse.OpenSpec.Land.Lock do
   land directory, created with `:exclusive` so only one creator wins. It
   holds the lander's OS pid and that process's start time as `ps -o lstart=`
   prints it. A lock whose pid is not alive, or alive with another start
-  time, is stale: a reader removes it and tries the exclusive create again,
-  so of two readers racing on a stale lock only one create succeeds. The
+  time, is stale: a reader holding the takeover guard removes it while it
+  is still the stale lock it read, then tries the exclusive create again,
+  so of readers racing on a stale lock only one create succeeds
+  (`coding-loop/FR-10395`). The
   lander rewrites the lock after each step (`heartbeat/3`) through a rename,
   so the file never goes missing while it is held.
   """
@@ -51,26 +53,46 @@ defmodule Gatehouse.OpenSpec.Land.Lock do
         {:ok, me}
 
       {:error, :eexist} ->
-        held = read(dir)
-
-        cond do
-          left > 0 and stale?(held, file) ->
-            File.rm(file)
-            take(dir, me, left - 1)
-
-          true ->
-            {:busy, held || %{"pid" => "unknown"}}
+        with {:ok, text} <- File.read(file),
+             held = decoded(text),
+             true <- left > 0 and stale?(held, file) do
+          grab(file, text)
+          take(dir, me, left - 1)
+        else
+          {:error, _gone} when left > 0 -> take(dir, me, left - 1)
+          _ -> {:busy, read(dir) || %{"pid" => "unknown"}}
         end
+    end
+  end
+
+  # `coding-loop/FR-10395`: one taker at a time, holding `.takeover`, removes the lock, and
+  # only while it is still the stale text it read; a crashed taker's guard ages out.
+  defp grab(file, text) do
+    guard = file <> ".takeover"
+
+    case File.open(guard, [:write, :exclusive]) do
+      {:ok, io} ->
+        File.close(io)
+        if File.read(file) == {:ok, text}, do: File.rm(file)
+        File.rm(guard)
+
+      {:error, _held} ->
+        if stale?(nil, guard), do: File.rm(guard)
     end
   end
 
   @doc "The lock in `dir`, or nil when there is none or it does not parse."
   @spec read(Path.t()) :: map() | nil
   def read(dir) do
-    with {:ok, text} <- File.read(path(dir)),
-         {:ok, %{} = lock} <- JSON.decode(text) do
-      lock
-    else
+    case File.read(path(dir)) do
+      {:ok, text} -> decoded(text)
+      {:error, _} -> nil
+    end
+  end
+
+  defp decoded(text) do
+    case JSON.decode(text) do
+      {:ok, %{} = lock} -> lock
       _ -> nil
     end
   end
