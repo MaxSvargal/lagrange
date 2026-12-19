@@ -60,6 +60,7 @@ defmodule Lagrange.Loop.Runner do
     Health,
     HostProfile,
     Inbox,
+    InheritedRed,
     Pack,
     Land,
     PlanCheck,
@@ -1139,7 +1140,7 @@ defmodule Lagrange.Loop.Runner do
       else
         check = graded(st, st.worktree, change)
         record(st, nil, change, "finish_gate", check_data(check))
-        healed(st, change, check)
+        st |> healed(change, check) |> inherited(st, change)
       end
 
     shape = shape(st, change)
@@ -1584,7 +1585,7 @@ defmodule Lagrange.Loop.Runner do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
 
-    grade = fn wt -> graded(st, wt, change) end
+    grade = fn wt -> st |> graded(wt, change) |> inherited(st, change) end
     mode = push_mode(st.config, base)
 
     case Land.queued(st.root, st.worktree, branch, base,
@@ -1707,13 +1708,70 @@ defmodule Lagrange.Loop.Runner do
     # coding-loop/FR-729: a finish gate a product sets to the full proof is routed.
     pin_forward(st, wt, change)
 
-    check =
-      gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"])
-
-    trace(st, change, nil, gate, check)
-    check = ran_out(check, st, change, gate)
+    check = finish_gated(st, wt, change)
+    %{data: data} = trace(st, change, nil, gate, check)
+    check = ran_out(Map.put(check, :tests, data["tests"] || []), st, change, gate)
     if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
     check
+  end
+
+  defp finish_gated(st, wt, change),
+    do:
+      gated(
+        st,
+        wt,
+        st.config[:finish_gate],
+        gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"]
+      )
+
+  # `coding-loop/FR-10312`: a red whose every failure the base has lands, with one
+  # `inherited_red` event and the base's red item kept open; any other red stays the change's.
+  defp inherited(%{passed: false} = check, st, change) do
+    mine = InheritedRed.failures(Map.get(check, :failing, []), Map.get(check, :tests, []))
+    base = Git.run!(st.root, ["rev-parse", st.base])
+
+    with nil <- Map.get(check, :environment),
+         [_ | _] <- mine,
+         [_ | _] = shared <- InheritedRed.shared(mine, base_failures(st, change, base)) do
+      record(st, nil, change, "inherited_red", %{"base" => base, "inherited_red" => shared})
+
+      Inbox.open(st.root, %{
+        kind: "red_base",
+        addressee: "orchestrator",
+        key: "red:" <> base,
+        reason: "the base is red at #{base}: #{Enum.join(shared, ", ")}; fix it forward",
+        evidence: "the inherited_red event of #{change}",
+        data: %{"sha" => base, "failures" => shared}
+      })
+
+      %{check | passed: true, failing: [], findings: []}
+    else
+      _ -> check
+    end
+  end
+
+  defp inherited(check, _st, _change), do: check
+
+  defp base_failures(st, change, base) do
+    tree = Git.run!(st.root, ["rev-parse", base <> "^{tree}"])
+
+    InheritedRed.recorded(st.root, tree, st.config[:finish_gate], change) ||
+      base_run(st, change, base, tree)
+  end
+
+  # A base with no recorded verdict is graded once in a throwaway worktree; its
+  # `gate_run` is the cache `InheritedRed.recorded/4` reads next.
+  defp base_run(st, change, base, tree) do
+    dir = Path.join(System.tmp_dir!(), "loop-base-#{System.unique_integer([:positive])}")
+    Git.run!(st.root, ["worktree", "add", "-q", "--detach", dir, base])
+
+    try do
+      check = Map.put(finish_gated(st, dir, change), :tree, tree)
+      %{data: d} = trace(st, change, "base", st.config[:finish_gate], check)
+      InheritedRed.failures(d["failing"] || [], d["tests"] || [])
+    after
+      _ = Git.run(st.root, ["worktree", "remove", "--force", dir])
+    end
   end
 
   defp archive_run(st, change, done) do

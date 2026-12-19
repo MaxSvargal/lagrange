@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+level: process
+depends_on: [never-hold-development-on-anything-but-precommit]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: landings_held_by_reds_main_already_has lower
