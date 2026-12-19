@@ -4836,6 +4836,9 @@ defmodule Lagrange.Loop.Runner do
           elem(rule, 1)
         )
 
+      line = overflow == nil and note != nil and settled_line(st, run, task, note, a) ->
+        settled_resume(st, run, task, a, {figures, note, soft}, line)
+
       overflow == nil and note != nil and (partial?(note) or Blocked.read(note) != nil) ->
         stopped(st, run, task, figures, note, soft)
 
@@ -6267,6 +6270,47 @@ defmodule Lagrange.Loop.Runner do
     prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: line})
     a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
     attempt(st, run, task, Map.put(a, :decided, true))
+  end
+
+  # `coding-loop/FR-10402`: a stop that names no block gets the settle pass's answer
+  # in its session, once, before any ask opens.
+  defp settled_line(st, run, task, note, a) do
+    with true <- partial?(note) and Blocked.read(note) == nil and !a[:settled],
+         base when is_binary(base) <- Git.commit(st.worktree, base_ref(st)) do
+      reason = Enum.find_value(["not_done", "next"], fn key -> first_line(note[key]) end)
+      Settle.in_session(st.root, base, run, "blocked: task #{task.id}: #{reason}")
+    else
+      _ -> nil
+    end
+  end
+
+  defp settled_resume(st, run, task, a, {figures, note, soft}, {class, line}) do
+    base =
+      if !figures.edited,
+        do: Blocked.base_hold(st.worktree, base_ref(st), Map.get(task, :paths, []))
+
+    record(st, run, task.change, "stopped", %{
+      "task" => task.id,
+      "peak" => figures.peak,
+      "soft" => soft,
+      "note" => note,
+      "edited" => figures.edited,
+      "base_hold" => base
+    })
+
+    record(st, run, task.change, "settled", %{
+      "task" => task.id,
+      "run" => run.id,
+      "class" => class,
+      "action" => "answer",
+      "reason" => line,
+      "in_session" => true
+    })
+
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+    prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: line})
+    a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
+    attempt(st, run, task, Map.put(a, :settled, true))
   end
 
   # `coding-loop/FR-780`: a blocked note that is not one goes back to its session
