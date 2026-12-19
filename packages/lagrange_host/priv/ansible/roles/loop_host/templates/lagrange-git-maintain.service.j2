@@ -1,0 +1,11 @@
+# Written by the loop_host role; a hand edit is restored.
+[Unit]
+Description=Repack the git repositories of {{ lagrange_acct.name }} without a full gc
+
+[Service]
+Type=oneshot
+Slice=lagrange-runs.slice
+ExecStart={{ lagrange_loop_git_maintain }}
+TimeoutStartSec=1h
+Nice=19
+IOSchedulingClass=idle
