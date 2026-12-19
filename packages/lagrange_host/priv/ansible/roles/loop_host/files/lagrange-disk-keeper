@@ -22,9 +22,9 @@
 # gitdir is gone and that holds no other checkout, quiet --dead-days N (default 7); the _build and deps beside a
 # mix.exs, out of _loop/warm, with nothing in them or in their project's top entries changed for --quiet-days N
 # (default 2); git's aborted tmp_pack_*, tmp_obj_* and tmp_idx_* under objects/, as old; each DIR/.cache/lagrange-mix
-# deps-* as old, under its lock; and /tmp/lagrange-mix.* as quiet. Still under PCT after the pass, it writes
-# `<3>lagrange-disk-keeper: free F% of P, under the floor of PCT%` and exits 1, so the failed unit reaches the health
-# pass.
+# deps-* as old, under its lock, but one a _build link under DIR points into; and /tmp/lagrange-mix.* as quiet. Still
+# under PCT after the pass, it writes `<3>lagrange-disk-keeper: free F% of P, under the floor of PCT%` and exits 1, so
+# the failed unit reaches the health pass.
 set -uo pipefail
 
 path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held=
@@ -214,13 +214,17 @@ reclaim_home() {
   return "$rc"
 }
 
-# The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock.
+# The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock; one a link of a _build
+# under HOME points into is kept (coding-loop/FR-10191).
 reclaim_mix_cache() {
-  local d size rc=0
+  local d size rc=0 linked
+  linked="$(find "$1" -xdev -ignore_readdir_race \( -path "$1/.*" -o -name deps -o -name node_modules -o -name .git \) -prune -o \
+    -path "*/_build/*" -type l -lname "$1/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)"
   for d in "$1"/.cache/lagrange-mix/*/deps-*/; do
     d="${d%/}"
     [ -d "$d" ] && [ ! -L "$d" ] || continue
     held_dir "$d" && continue
+    grep -qF -e "$d/" <<<"$linked" && continue
     quiet "$d" "$quiet_days" || continue
     size="$(du -sxb -- "$d" 2>/dev/null | cut -f1)"
     if [ -e "$d.lock" ]; then flock -n -x "$d.lock" rm -rf -- "$d" || continue; else rm -rf -- "$d" || { rc=1; continue; }; fi

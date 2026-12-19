@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
-  # protects: a worktree's build is warm, and a missing dependency artifact is refused within seconds (testing/FR-1326, testing/FR-1327)
+  # protects: a worktree's build is warm, and a missing dependency artifact is refused within seconds (testing/FR-1326, testing/FR-1327); a dangling build link is pointed at the worktree's own deps/ (coding-loop/FR-10191)
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.Warm
@@ -102,6 +102,28 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     assert :counters.get(seen, 1) > 0, "the check listed no directory: it globs priv/ again"
     entries = :counters.get(seen, 2)
     assert entries <= 10, "the check listed #{entries} entries for one built dependency"
+  end
+
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "a dangling link of each build root is pointed at the worktree's own deps/", %{
+    tmp_dir: dir
+  } do
+    tree(dir)
+    File.mkdir_p!(Path.join(dir, "deps/pure/include"))
+    gone = Path.join(dir, "cache/deps-gone/deps")
+    test_link = Path.join(dir, "_build/test/lib/pure/include")
+    as_link = Path.join(dir, "_build/as-dev2/test/lib/nif/priv")
+    kept = Path.join(dir, "_build/test/lib/pure/elsewhere")
+    File.mkdir_p!(Path.dirname(as_link))
+    File.ln_s!(Path.join(gone, "pure/include"), test_link)
+    File.ln_s!("../../../../deps/nif/priv", as_link)
+    File.ln_s!(Path.join(gone, "pure/missing"), kept)
+
+    assert Enum.sort(Warm.relink(dir)) == Enum.sort([test_link, as_link])
+    assert File.read_link!(test_link) == Path.join(dir, "deps/pure/include")
+    assert File.read!(Path.join(as_link, "nif_nif.so")) == "elf"
+    assert File.read_link!(kept) == Path.join(gone, "pure/missing")
+    assert Warm.relink(dir) == []
   end
 
   @tag scenario: "testing/FR-1327/S3"

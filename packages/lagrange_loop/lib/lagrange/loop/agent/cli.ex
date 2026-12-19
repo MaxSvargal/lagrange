@@ -69,7 +69,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       [ -e "$l" ] && continue
       o="_build/${l#"$MIX_BUILD_ROOT/"}"
       t=$(readlink "$o") || continue
-      case $t in /*) ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" 2>/dev/null ;; esac
+      case $t in /*) [ ! -e "$t" ] || ln -sfn "$t" "$l" 2>/dev/null ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" 2>/dev/null ;; esac
     done
     f=$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)
     [ -z "$f" ] ||

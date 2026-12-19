@@ -25,9 +25,14 @@ defmodule Lagrange.Loop.HarnessVerdict do
   @spec requeued() :: String.t()
   def requeued, do: @requeued
 
-  @doc "Warms `worktree` from the checkout `root` when a build link of it dangles; the findings it mended."
+  @doc """
+  Points `worktree`'s dangling build links at its own `deps/` (`Warm.relink/1`), then warms it
+  from the checkout `root` when a build link still dangles; the findings it mended.
+  """
   @spec heal(Path.t(), Path.t()) :: [Warm.finding()]
   def heal(worktree, root) do
+    Warm.relink(worktree)
+
     case Warm.check(worktree) do
       [] ->
         []

@@ -6222,7 +6222,7 @@ defmodule Lagrange.Loop.Runner do
       "commit" => split.commit
     })
 
-    :ok = Worktree.restore(st.worktree, ref)
+    split_kept(st, run, task, ref)
     st = %{st | session: nil, last_check: nil}
     [first | rest] = Enum.filter(Tasks.all(st.worktree, task.change), &(&1.id in split.ids))
 
@@ -6230,6 +6230,33 @@ defmodule Lagrange.Loop.Runner do
       sub, {st, :converged} -> {:cont, run_task(st, sub)}
       _sub, done -> {:halt, done}
     end)
+  end
+
+  # The kept diff on the split commit: a path both edited (the change's `tasks.md`) keeps the
+  # split's side and the rest of the diff stays; a restore that fails otherwise leaves the
+  # clean tree. The whole diff stays under `ref` either way.
+  defp split_kept(st, run, task, ref) do
+    wt = st.worktree
+
+    with {:error, reason} <- Worktree.restore(wt, ref) do
+      paths = unmerged(wt)
+      if paths != [], do: Git.run!(wt, ["checkout", "HEAD", "--" | paths])
+      _ = Git.run(wt, ["cherry-pick", "--quit"])
+
+      if paths == [] do
+        Git.run!(wt, ["reset", "-q", "--hard"])
+        Git.run!(wt, ["clean", "-q", "-fd"])
+      else
+        Git.run!(wt, ["reset", "-q"])
+      end
+
+      record(st, run, task.change, "split_kept_conflict", %{
+        "task" => task.id,
+        "ref" => ref,
+        "paths" => paths,
+        "reason" => one_line(reason)
+      })
+    end
   end
 
   # `coding-loop/FR-10295`: a stop with no edit on the base content of the task's

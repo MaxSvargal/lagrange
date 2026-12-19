@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2241 and coding-loop/FR-10150 (again after an answer merges the base) a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018), what it writes shared with the pool group (coding-loop/FR-10196)
+# protects: coding-loop/FR-2241 and coding-loop/FR-10150 (again after an answer merges the base) a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018), what it writes shared with the pool group (coding-loop/FR-10196); coding-loop/FR-10191 each build root's link into a gone deps cache is repointed at the slot's deps/ before a turn
 defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
   @moduledoc """
   On host 178 on 2026-12-08 slot 3 took a branch whose `mix.lock` pinned
@@ -75,6 +75,27 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
 
     assert head(checkout) == new
     assert {:ok, []} = SlotDeps.sync(slot, fetch: fn _ -> flunk("fetched a synced slot") end)
+  end
+
+  # RESHER slots on 178 on 2026-12-19: 33 to 99 build links each into a deps cache whose key had moved.
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "before a turn each build root's link into a gone deps cache reaches the slot's deps/", %{
+    dir: dir
+  } do
+    slot = Path.join(dir, "slot")
+    File.mkdir_p!(Path.join(slot, "deps/dep/priv"))
+    File.write!(Path.join(slot, "mix.lock"), "%{}\n")
+
+    links =
+      for root <- ["_build/test", "_build/dev", "_build/as-dev2/test"] do
+        link = Path.join([slot, root, "lib/dep/priv"])
+        File.mkdir_p!(Path.dirname(link))
+        File.ln_s!(Path.join(dir, "cache/deps-gone/deps/dep/priv"), link)
+        link
+      end
+
+    assert {:ok, []} = SlotDeps.sync(slot, fetch: fn _ -> flunk("fetched a synced slot") end)
+    for link <- links, do: assert(File.read_link!(link) == Path.join(slot, "deps/dep/priv"))
   end
 
   # On 178 on 2026-12-18 runs 63d6a7cc, 07ed68de and a2b53b4f failed "not owner" on
