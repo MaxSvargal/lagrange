@@ -6,7 +6,11 @@ defmodule Ops.Ship do
   before a landing. In a throwaway detached tree on the fetched
   `origin/main` it merges the branch, rewrites the generated files
   (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
-  and runs `mix compile`, commits the regenerated Ash sections
+  and runs `mix compile`; when the branch changes a project's migrations
+  (`priv/repo/*migrations/`), that project's test helper builds their
+  chain on a scratch database (`mix test --exclude test`, the test kit's
+  template build) and a red names the migration it broke at
+  (`coding-loop/FR-10242`); it commits the regenerated Ash sections
   (`gates/FR-2000`), then the static steps (`gates/FR-1992`); a green
   head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
@@ -27,6 +31,8 @@ defmodule Ops.Ship do
   alias Gatehouse.StaticCheck
   alias Ops.Land
   alias Ops.Land.Queue
+
+  @migration ~r{[\w./-]*priv/repo/\w*migrations/\d+_\w+\.exs}
 
   @type report :: %{
           landed: [{String.t(), String.t()}],
@@ -138,6 +144,7 @@ defmodule Ops.Ship do
          :ok <- regenerate(ctx, main),
          :ok <- deps(ctx, main),
          :ok <- compile(ctx, branch),
+         :ok <- chain(ctx, main),
          :ok <- ash_sections(ctx),
          :ok <- static(ctx, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
@@ -219,6 +226,51 @@ defmodule Ops.Ship do
       status ->
         {:red,
          "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
+    end
+  end
+
+  # coding-loop/FR-10242
+  defp chain(ctx, main) do
+    {out, 0} = cmd(ctx.dir, ["diff", "--name-only", main, "HEAD"], ctx.env)
+
+    out
+    |> String.split("\n", trim: true)
+    |> Enum.filter(&(&1 =~ @migration))
+    |> Enum.map(&project/1)
+    |> Enum.uniq()
+    |> Enum.filter(&File.regular?(Path.join([ctx.dir, &1, "test/test_helper.exs"])))
+    |> Enum.reduce_while(:ok, fn project, :ok ->
+      case migrate(ctx, project) do
+        :ok -> {:cont, :ok}
+        red -> {:halt, red}
+      end
+    end)
+  end
+
+  defp project(path) do
+    case path |> String.split("priv/repo/") |> hd() |> String.trim_trailing("/") do
+      "" -> "."
+      dir -> dir
+    end
+  end
+
+  defp migrate(ctx, project) do
+    deps = if project == ".", do: [], else: [{"MIX_DEPS_PATH", Path.join(ctx.dir, "deps")}]
+    env = Land.child_env([{"MIX_ENV", "test"} | deps] ++ ctx.env)
+    args = ["test", "--exclude", "test"]
+    cwd = Path.join(ctx.dir, project)
+
+    case System.cmd(ctx.mix, args, cd: cwd, env: env, stderr_to_stdout: true) do
+      {_, 0} ->
+        :ok
+
+      {out, _} ->
+        IO.write(out)
+        at = with [file | _] <- Regex.run(@migration, out), do: " at " <> file
+
+        {:red,
+         "the migration chain of #{project} does not build on a scratch database#{at}:\n" <>
+           (out |> String.split("\n", trim: true) |> Enum.take(-20) |> Enum.join("\n"))}
     end
   end
 

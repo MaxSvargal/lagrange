@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1003, testing/FR-1307, testing/FR-1507
+  # protects: testing/FR-1003, testing/FR-1307, testing/FR-1507, testing/FR-9333
 
   @package Path.expand("..", __DIR__)
   @plugin Path.join(@package, "priv/claude_plugin")
@@ -275,6 +275,22 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     refute File.exists?(missing)
     assert File.read!(ctx.log) =~ "wt test compile\n"
     assert context(out) =~ "#{link} linked to #{missing}"
+  end
+
+  @tag scenario: "testing/FR-9333/S1"
+  test "testing/FR-9333/S1 a build root copied from _build/test gets its priv links back", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps/app/priv"))
+    File.write!(Path.join(ctx.worktree, "deps/app/priv/seed.csv"), "rows")
+    File.mkdir_p!(Path.join(ctx.worktree, "_build/test/lib/app"))
+    File.ln_s!("../../../../deps/app/priv", Path.join(ctx.worktree, "_build/test/lib/app/priv"))
+    root = Path.join(ctx.worktree, "_build/as-pool")
+    File.mkdir_p!(root)
+    {_, 0} = System.cmd("cp", ["-a", Path.join(ctx.worktree, "_build/test"), root])
+    refute File.exists?(Path.join(root, "test/lib/app/priv/seed.csv"))
+
+    assert {_out, 0} = session(ctx, ctx.worktree, [{"MIX_BUILD_ROOT", root}])
+
+    assert File.read!(Path.join(root, "test/lib/app/priv/seed.csv")) == "rows"
   end
 
   @tag scenario: "testing/FR-1507/S1"
