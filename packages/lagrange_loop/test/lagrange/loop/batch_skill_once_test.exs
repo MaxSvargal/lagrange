@@ -31,4 +31,29 @@ defmodule Lagrange.Loop.BatchSkillOnceTest do
     assert second.prompt =~ "\nTasks: 1.2\n"
     assert second.prompt =~ "Role: coder"
   end
+
+  test "a repair turn and the next task in the same session do not invoke the skill again", %{
+    dir: dir
+  } do
+    root =
+      repo!(dir, %{"chg" => %{tasks: tasks(["1.1 One", "1.2 Two"]), files: @skill}},
+        config: "[session_tokens: 220_000]"
+      )
+
+    {{:ok, :converged, _}, script} =
+      run_loop(root, ["chg"], [
+        %{write: %{"lib/a.ex" => "RED 1"}},
+        %{write: %{"lib/a.ex" => "a"}},
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
+
+    [first | later] = ScriptedAgent.requests(script)
+    assert first.prompt =~ "/openspec-apply-change chg 1.1"
+    assert length(later) == 2
+
+    for request <- later do
+      assert request.session == first.session
+      refute request.prompt =~ "/openspec-apply-change"
+    end
+  end
 end
