@@ -179,7 +179,16 @@ defmodule Lagrange.Loop.McpServerTest do
       server = connect!()
       assert loop!(["status"]) =~ "orchestrator: present (ann)"
 
-      result = call(server, "pause", ["--by", "orchestrator", "--reason", "staging is red"])
+      result =
+        call(server, "pause", [
+          "--by",
+          "orchestrator",
+          "--reason",
+          "staging is red",
+          "--lift",
+          "staging is green"
+        ])
+
       refute result["isError"]
       assert text(result) =~ "every start is held"
 

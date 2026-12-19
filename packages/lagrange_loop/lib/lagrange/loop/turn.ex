@@ -141,14 +141,30 @@ defmodule Lagrange.Loop.Turn do
   def coder_system(%{config: config}),
     do: Prompt.system(config[:coder_rules] || [], Config.scout(config) != nil)
 
-  @doc "The coder's settings layer."
+  @doc """
+  The coder's settings layer, with the product's own `.claude/settings.json`
+  of the seat's worktree for the keys a product may override
+  (`coding-loop/FR-1897`).
+  """
   @spec coder_settings(map()) :: String.t()
-  def coder_settings(%{config: config}) do
+  def coder_settings(%{config: config} = seat) do
     Prompt.coder_settings(
       config[:turn_waits],
       config[:bash_output_chars],
-      Config.scout(config) != nil
+      Config.scout(config) != nil,
+      product_settings(Map.get(seat, :worktree))
     )
+  end
+
+  defp product_settings(nil), do: %{}
+
+  defp product_settings(worktree) do
+    with {:ok, body} <- File.read(Path.join([worktree, ".claude", "settings.json"])),
+         {:ok, %{} = settings} <- JSON.decode(body) do
+      settings
+    else
+      _ -> %{}
+    end
   end
 
   @doc "The scout subagent of `coding-loop/FR-2160`, when the loop names one."

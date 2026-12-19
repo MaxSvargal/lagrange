@@ -29,7 +29,12 @@ defmodule Gatehouse.OpenSpec.ForwardReview do
         []
 
       since ->
-        covered = Enum.filter(tree.changes, &Citations.covered?(&1, since))
+        covered =
+          for change <- tree.changes,
+              Citations.covered?(change, since),
+              opts[:change] in [nil, change.id],
+              do: change
+
         schemas = covered |> Enum.map(&Metadata.text(&1.metadata, "schema")) |> Enum.uniq()
         required = Map.new(schemas, &{&1, required(root, &1)})
 

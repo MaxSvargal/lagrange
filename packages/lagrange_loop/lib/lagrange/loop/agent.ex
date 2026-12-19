@@ -75,5 +75,11 @@ defmodule Lagrange.Loop.Agent do
   """
   @callback usage(events :: [map()]) :: Lagrange.Loop.Agent.Kind.usage()
 
-  @optional_callbacks auth_status: 1, kind: 0, contract: 0, usage: 1
+  @doc """
+  The CLI versions the kind's recorded fixtures cover (`coding-loop/FR-184`);
+  a provider on another major and minor version is refused.
+  """
+  @callback versions() :: [String.t()]
+
+  @optional_callbacks auth_status: 1, kind: 0, contract: 0, usage: 1, versions: 0
 end

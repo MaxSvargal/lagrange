@@ -88,9 +88,9 @@ for a moved base, the paths an agent resolved and the merge commit.
 | `answer RUN TEXT` | an orchestrator item you can answer from the evidence (a park, a twice-rejected request, a plan finding, an overflow left open) |
 | `approve CHANGE...` | a person's draft that validates and needs no person; it runs `mix gatehouse.openspec.approve --commit` |
 | `priority CHANGE N` or `priority A=N B=M ...` (N as none clears it) | order of startable changes; several in one commit |
-| `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
+| `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys; your pause of a loop, a change or the unprioritized starts names its lift (`--lift TEXT`, `--lifts COND` or `--until-event EVENT`) or is refused (`coding-loop/FR-1896`) |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
-| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running. For a change a lane runs, take `claim --branch lane/X CHANGE`, not a free-text hold |
+| `pause --change CHANGE --lift TEXT [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running. For a change a lane runs, take `claim --branch lane/X CHANGE`, not a free-text hold |
 | `pause --change CHANGE --until-event EVENT` | hold until EVENT (`on-base:REF`, `archived:CHANGE`, ...); the watch lifts it when the event happens |
 | `claim --branch lane/X CHANGE...` / `release --branch lane/X CHANGE...` | keep the loop off a change a lane runs, from any checkout; a running loop starts no further task of it, and the claim prints the tasks the loop already runs or converged unlanded under "the loop runs these; do not do them" for the brief; the claim lapses when the lane stops; `release --holder lane/X` drops all of one lane's |
 | `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
