@@ -95,20 +95,19 @@ defmodule Lagrange.Loop.WarmSeedTest do
     assert {:ok, %{source: ^src}} = Warm.seed(warm, key)
   end
 
-  # A taker creates the lock file and writes its pid after: a second writer
-  # that reads it in between sees no pid, and must wait, not take it too.
+  # The kernel holds a key's lock for its taker: a lock file left by a dead
+  # holder, empty or naming its pid, is taken, and a second taker is busy.
   @tag scenario: "coding-loop/FR-446/S1"
-  test "a key's lock not yet holding its writer's pid is busy; a dead or abandoned one is taken",
-       %{dir: dir} do
+  test "a key's lock left by a dead holder is taken; a held one is busy", %{dir: dir} do
     lock = Path.join(dir, "key.lock")
 
     File.write!(lock, "")
-    assert Warm.take_lock(lock) == :busy
-    assert File.read!(lock) == ""
-
-    File.touch!(lock, System.os_time(:second) - 60)
     assert Warm.take_lock(lock) == :ok
     assert File.read!(lock) == System.pid()
+    assert Warm.take_lock(lock) == :busy
+    Warm.release_lock(lock)
+    assert Warm.take_lock(lock) == :ok
+    Warm.release_lock(lock)
 
     {dead, 0} = System.cmd("sh", ["-c", "echo $$"])
     File.write!(lock, dead)
@@ -116,6 +115,7 @@ defmodule Lagrange.Loop.WarmSeedTest do
     assert File.read!(lock) == System.pid()
 
     assert Warm.take_lock(lock) == :busy
+    Warm.release_lock(lock)
   end
 
   @tag scenario: "coding-loop/FR-446/S2"

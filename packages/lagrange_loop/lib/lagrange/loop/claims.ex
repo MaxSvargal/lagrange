@@ -280,7 +280,10 @@ defmodule Lagrange.Loop.Claims do
   Claims each of `changes` for `claimant` as `claim/4` does, in one call
   (`coding-loop/FR-2255`): every change is checked against one read of the
   live claims before any ref is pushed, and a change of the batch does not
-  conflict with another of it. `{:refused, [{change, refusal}]}` when one
+  conflict with another of it. The claims are read again after the push: a
+  change the claimant did not hold before whose locks overlap a claim taken
+  meanwhile is dropped and refused, so two claimants of overlapping locks
+  never both pass (`coding-loop/FR-10323`). `{:refused, [{change, refusal}]}` when one
   is held by another or conflicts, with no ref written; otherwise
   `{:ok, [{change, result}]}` in the order given. Options as `claim/4`.
   """
@@ -298,9 +301,12 @@ defmodule Lagrange.Loop.Claims do
 
         opts = Keyword.update(opts, :except, changes, &(&1 ++ changes))
 
-        case precheck(root, changes, claimant, locks, opts) do
+        live = if Keyword.get(opts, :check, true), do: live(root, opts), else: []
+
+        case precheck(live, changes, claimant, locks, opts) do
           [] ->
-            {:ok, for(c <- changes, do: {c, take(root, remote, c, claimant, locks[c], opts)})}
+            taken = for c <- changes, do: {c, take(root, remote, c, claimant, locks[c], opts)}
+            settle(root, taken, live, claimant, locks, opts)
 
           refusals ->
             {:refused, refusals}
@@ -311,16 +317,31 @@ defmodule Lagrange.Loop.Claims do
   # One read of the live claims checks every change. A change held by
   # another is refused here only in a batch: alone, its take answers the
   # same, under its own lapse.
-  defp precheck(root, changes, claimant, locks, opts) do
-    if Keyword.get(opts, :check, true) do
-      live = live(root, opts)
-      named? = opts[:named] == true
+  defp precheck(live, changes, claimant, locks, opts) do
+    named? = opts[:named] == true
 
-      for change <- changes,
-          refusal = refusal(live, change, locks[change], claimant, named?, changes, opts),
-          do: {change, refusal}
+    for change <- changes,
+        refusal = refusal(live, change, locks[change], claimant, named?, changes, opts),
+        do: {change, refusal}
+  end
+
+  defp settle(root, taken, before, claimant, locks, opts) do
+    named? = opts[:named] == true
+
+    new =
+      for {c, :ok} <- taken,
+          Keyword.get(opts, :check, true),
+          not Enum.any?(before, &(&1.change == c and owns?(&1.holder, claimant, named?))),
+          do: c
+
+    live = if new == [], do: [], else: live(root, opts)
+    conflicts = for c <- new, {:conflict, _} = r <- [check(live, {c, locks[c]}, opts)], do: {c, r}
+
+    if conflicts == [] do
+      {:ok, taken}
     else
-      []
+      release_all(root, new, claimant, false, opts)
+      {:refused, conflicts}
     end
   end
 
@@ -521,15 +542,7 @@ defmodule Lagrange.Loop.Claims do
     end
   end
 
-  defp fetched_main(root, remote) do
-    with {:ok, _} <-
-           Git.run(root, ["fetch", "-q", "--no-tags", remote, "refs/heads/main"], env: @no_prompt),
-         {:ok, sha} <- Git.run(root, ["rev-parse", "FETCH_HEAD"]) do
-      sha
-    else
-      _ -> nil
-    end
-  end
+  defp fetched_main(root, remote), do: IdClaims.fetched(root, remote, "refs/heads/main")
 
   defp remote_commit(root, remote, ref) do
     case Git.run(root, ["ls-remote", remote, ref], env: @no_prompt) do

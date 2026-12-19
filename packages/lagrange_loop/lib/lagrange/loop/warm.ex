@@ -12,8 +12,8 @@ defmodule Lagrange.Loop.Warm do
 
   The key hashes `mix.lock`, the Elixir version, the OTP release, `MIX_ENV`
   and each `config/*.exs` that configures a locked dependency. One writer
-  builds a key at a time, under the lock file `<warm>/<key>.lock` holding
-  its OS pid; a second writer waits for it, then finds `COMPLETE` and stops.
+  builds a key at a time, under a `flock(1)` of `<warm>/<key>.lock`; a
+  second writer waits for it, then finds `COMPLETE` and stops.
   `prune/3` keeps the 3 newest keys and drops a key unused for 7 days,
   never the key of a live slot.
   """
@@ -193,7 +193,7 @@ defmodule Lagrange.Loop.Warm do
         try do
           fun.()
         after
-          File.rm(lock)
+          release_lock(lock)
         end
 
       :busy ->
@@ -543,7 +543,7 @@ defmodule Lagrange.Loop.Warm do
     by_use = keys |> Enum.sort_by(&elem(&1, 1), :desc) |> Enum.map(&elem(&1, 0))
     newest = Enum.take(by_use, @keep)
     cutoff = DateTime.to_unix(now) - @unused_days * 86_400
-    droppable = fn key -> key not in live and not File.exists?(dir(warm, key) <> ".lock") end
+    droppable = fn key -> key not in live and not locked?(warm, key) end
 
     old =
       for {key, at} <- keys, key not in newest or at < cutoff, droppable.(key) do
@@ -630,12 +630,7 @@ defmodule Lagrange.Loop.Warm do
 
   @doc "Whether a live writer holds the seed of `key`."
   @spec locked?(Path.t(), String.t()) :: boolean()
-  def locked?(warm, key) do
-    case File.read(dir(warm, key) <> ".lock") do
-      {:ok, pid} -> alive?(pid)
-      {:error, _} -> false
-    end
-  end
+  def locked?(warm, key), do: held?(dir(warm, key) <> ".lock")
 
   # The seed's source: a scratch checkout of `commit` at a fixed path per
   # repository, one build at a time, prepared, each package's dependencies
@@ -807,46 +802,56 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  # A taker creates the lock file, then writes its pid: a lock read with no
-  # pid yet is held, unless it is older than this and so abandoned.
-  @unwritten_s 30
-
-  @doc false
+  @doc """
+  Takes the lock `path` for the calling process (`coding-loop/FR-10321`): a
+  `flock(1)` the kernel holds for a port this process owns, so it ends with
+  the process, however that ends, and with its OS process. `:busy` while
+  another holds it. The file names the holder's OS pid.
+  """
   @spec take_lock(Path.t()) :: :ok | :busy
-  def take_lock(path, retry? \\ true) do
-    case File.open(path, [:write, :exclusive]) do
-      {:ok, io} ->
-        IO.write(io, System.pid())
-        File.close(io)
+  def take_lock(path) do
+    port =
+      Port.open({:spawn_executable, flock()}, [
+        :binary,
+        :exit_status,
+        args: ["-n", "-E", "75", path, "sh", "-c", "echo held; read x"]
+      ])
+
+    receive do
+      {^port, {:data, "held" <> _}} ->
+        Process.put({__MODULE__, path}, port)
+        File.write(path, System.pid())
         :ok
 
-      {:error, :eexist} when retry? ->
-        with {:ok, pid} <- File.read(path),
-             false <- held?(path, pid),
-             :ok <- File.rename(path, "#{path}.stale-#{System.unique_integer([:positive])}") do
-          take_lock(path, false)
-        else
-          _ -> :busy
-        end
-
-      _ ->
+      {^port, {:exit_status, _}} ->
         :busy
     end
   end
 
-  defp held?(path, pid) do
-    if String.trim(pid) == "", do: not abandoned?(path), else: alive?(pid)
-  end
+  @doc "Releases the lock `path` the calling process took, once its holder exited."
+  @spec release_lock(Path.t()) :: :ok
+  def release_lock(path) do
+    with port when is_port(port) <- Process.delete({__MODULE__, path}) do
+      try do
+        Port.command(port, "\n")
+      rescue
+        ArgumentError -> :ok
+      end
 
-  defp abandoned?(path) do
-    case File.stat(path, time: :posix) do
-      {:ok, %File.Stat{mtime: at}} -> System.os_time(:second) - at > @unwritten_s
-      {:error, _} -> false
+      receive do
+        {^port, {:exit_status, _}} -> :ok
+      after
+        5_000 -> Port.close(port)
+      end
     end
+
+    :ok
   end
 
-  defp alive?(pid) do
-    pid = String.trim(pid)
-    pid =~ ~r/^\d+$/ and match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+  defp held?(path) do
+    File.exists?(path) and
+      match?({_, 75}, System.cmd(flock(), ["-n", "-E", "75", path, "true"]))
   end
+
+  defp flock, do: System.find_executable("flock") || "/usr/bin/flock"
 end

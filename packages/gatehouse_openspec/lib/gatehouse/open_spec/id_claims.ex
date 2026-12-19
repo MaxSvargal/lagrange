@@ -39,7 +39,13 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   @spec infos(Path.t(), String.t(), String.t()) :: {:ok, %{String.t() => map()}} | :error
   def infos(root, remote, prefix \\ @prefix) do
     with {:ok, refs} <- refs(root, remote, prefix) do
-      fetch = ["fetch", "-q", "--no-tags", remote | Enum.map(refs, &(prefix <> elem(&1, 0)))]
+      fetch = [
+        "fetch",
+        "-q",
+        "--no-tags",
+        "--no-write-fetch-head",
+        remote | Enum.map(refs, &(prefix <> elem(&1, 0)))
+      ]
 
       read =
         if refs == [] or match?({:ok, _}, git(root, fetch)),
@@ -103,12 +109,28 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   """
   @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
   def info(root, remote, id, prefix \\ @prefix) do
-    with {:ok, _} <- git(root, ["fetch", "-q", "--no-tags", remote, prefix <> id]),
-         {:ok, sha} <- git(root, ["rev-parse", "FETCH_HEAD"]) do
-      parse(root, sha)
-    else
-      _ -> nil
-    end
+    with sha when is_binary(sha) <- fetched(root, remote, prefix <> id), do: parse(root, sha)
+  end
+
+  @doc """
+  The object `ref` names on `remote`, fetched into `root` under a ref of
+  this call's own, removed after, never through `FETCH_HEAD`, which another
+  fetch in `root` may write in between (`coding-loop/FR-10323`); nil when
+  the remote does not answer.
+  """
+  @spec fetched(Path.t(), String.t(), String.t()) :: String.t() | nil
+  def fetched(root, remote, ref) do
+    own = "refs/gatehouse/fetched/#{System.pid()}-#{System.unique_integer([:positive])}"
+    fetch = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", remote, "+#{ref}:#{own}"]
+
+    sha =
+      with {:ok, _} <- git(root, fetch),
+           {:ok, sha} <- git(root, ["rev-parse", own]),
+           do: sha,
+           else: (_ -> nil)
+
+    git(root, ["update-ref", "-d", own])
+    sha
   end
 
   defp parse(root, sha) do

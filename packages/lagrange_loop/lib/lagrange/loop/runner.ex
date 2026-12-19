@@ -4051,7 +4051,7 @@ defmodule Lagrange.Loop.Runner do
       sha: sha,
       retries: 0,
       last: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked)),
-      scope: TaskGate.scope("lagrange-task-gate-#{st.run}-#{String.slice(sha, 0, 12)}")
+      scope: gate_scope(st, sha)
     }
 
     record(st, nil, task.change, "task_gate_started", %{"task" => task.id, "commit" => sha})
@@ -4204,9 +4204,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp gate_scope(st, sha) do
+    attempt = :rand.uniform(0xFFFFFF) |> Integer.to_string(36) |> String.downcase()
+    TaskGate.scope("lagrange-task-gate-#{st.run}-#{String.slice(sha, 0, 12)}-#{attempt}")
+  end
+
   defp rerun_gate(st, job) do
     if job.retries < 1 do
-      again = %{job | retries: job.retries + 1}
+      again = %{job | retries: job.retries + 1, scope: job.scope && gate_scope(st, job.sha)}
       opts = gate_opts(st, job.change, job.task)
       TaskGate.submit(again, fn -> snapshot_check(st, again, opts) end)
     else
