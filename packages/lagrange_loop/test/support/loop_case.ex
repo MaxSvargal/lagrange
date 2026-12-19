@@ -62,7 +62,19 @@ defmodule Lagrange.Loop.Case do
   defdelegate planned(meta \\ "status: approved\n", extra \\ %{}), to: Fixture
   defdelegate contract_of(resources, apps \\ []), to: Fixture
 
-  @doc "Runs the loop with the scripted coder `steps` and the scripted check; `{result, script}`."
+  # A gate of the base in its `loop-base-` worktree runs `base_check`, green unless the test gives one.
+  defp on_base(check, base_check) do
+    fn dir, gate, base, opts ->
+      if Path.basename(dir) =~ "loop-base-",
+        do: base_check.(dir, gate, base, opts),
+        else: check.(dir, gate, base, opts)
+    end
+  end
+
+  @doc """
+  Runs the loop with the scripted coder `steps` and the scripted check; `{result, script}`.
+  `base_check:` is the check of a base the runner grades, green by default.
+  """
   def run_loop(root, changes, steps, opts \\ []) do
     script = ScriptedAgent.start(steps)
     test = self()
@@ -92,6 +104,9 @@ defmodule Lagrange.Loop.Case do
         ] ++ review,
         opts
       )
+
+    {base_check, opts} = Keyword.pop(opts, :base_check, fn dir, _, _, _ -> check(dir) end)
+    opts = Keyword.update!(opts, :check, &on_base(&1, base_check))
 
     {Runner.run(root, changes, opts), script}
   end

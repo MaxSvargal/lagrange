@@ -179,12 +179,10 @@ defmodule Lagrange.Loop.PinBump do
     end
   end
 
-  # coding-loop/FR-10315: the upgrade builds the worktree in its own _build, never the watch's.
   defp upgrade(dir, tag),
     do:
-      System.cmd("mix", ["lagrange.upgrade", tag, "--json"],
+      Lagrange.Loop.SlotEnv.cmd("mix", ["lagrange.upgrade", tag, "--json"],
         cd: dir,
-        env: [{"MIX_BUILD_ROOT", nil}, {"MIX_BUILD_PATH", nil}],
         stderr_to_stdout: true
       )
 

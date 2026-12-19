@@ -112,14 +112,7 @@ defmodule Gatehouse.OpenSpec.ChangeClaim do
     end
   end
 
-  defp remote_main(root, remote) do
-    with {:ok, _} <- git(root, ["fetch", "-q", "--no-tags", remote, "refs/heads/main"]),
-         {:ok, sha} <- git(root, ["rev-parse", "FETCH_HEAD"]) do
-      sha
-    else
-      _ -> nil
-    end
-  end
+  defp remote_main(root, remote), do: IdClaims.fetched(root, remote, "refs/heads/main")
 
   defp approved?(path) do
     with {:ok, text} <- File.read(path),

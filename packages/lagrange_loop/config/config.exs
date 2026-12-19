@@ -11,14 +11,16 @@ if config_env() == :test do
         "#{System.get_env("LAGRANGE_TEST_DB_HOST") || System.get_env("LAGRANGE_DB_HOST", "localhost")}:" <>
         "#{System.get_env("LAGRANGE_TEST_DB_PORT") || System.get_env("LAGRANGE_DB_PORT", "5432")}/" <>
         "lagrange_loop_test#{System.get_env("MIX_TEST_PARTITION")}",
-    pool: Ecto.Adapters.SQL.Sandbox
+    pool: Ecto.Adapters.SQL.Sandbox,
+    ownership_timeout: 900_000
 
   config :lagrange_test_kit, LagrangeTestKit,
     repos: [Lagrange.Loop.Repo],
     migrations: [Path.expand("../priv/repo/migrations", __DIR__)],
     derived: false,
     reason: "the loop store is runner state its own tests prove; non-goal of testing/FR-1636",
-    sandbox: :manual
+    sandbox: :manual,
+    tiers: [:systemd]
 
   config :logger, level: :warning
 

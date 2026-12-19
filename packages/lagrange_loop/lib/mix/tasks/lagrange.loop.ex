@@ -1162,7 +1162,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
         decision = Watch.tick(root, tick_opts)
         Mix.shell().info(Watch.summary(decision, before))
         work = Watch.startable(decision)
-        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+
+        # A held tick or one with a raised step leaves the last stamp standing.
+        if decision.complete,
+          do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+
         Map.take(decision, [:waiting])
       else
         before

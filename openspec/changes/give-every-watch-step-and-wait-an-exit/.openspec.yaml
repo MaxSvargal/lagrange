@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
+origin: agent
+metric: watch_stalls_without_a_critical_item lower
