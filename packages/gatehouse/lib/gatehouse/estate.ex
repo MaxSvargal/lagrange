@@ -79,6 +79,22 @@ defmodule Gatehouse.Estate do
   defp home, do: Gatehouse.Config.env("HOME") || System.user_home!()
 
   @doc """
+  The person's standing grant for `root`'s repository, the estate's
+  `person_delegate: [to: :orchestrator, grant: N]` (`coding-loop/FR-10302`), or nil.
+  """
+  @spec person_grant(Path.t()) :: String.t() | nil
+  def person_grant(root) do
+    with {:ok, %{estate: estate, repo: repo}} when is_binary(repo) <- locate(root),
+         [_ | _] = keys <- get_in(estate.repos, [repo, :keys, :person_delegate]),
+         :orchestrator <- keys[:to],
+         grant when not is_nil(grant) <- keys[:grant] do
+      to_string(grant)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
   Finds the estate from `cwd`: the file `LAGRANGE_ESTATE` names, else the
   host copy, else the file the workstation pointer names, and the estate
   repository `cwd`'s checkout is, by a remote's URL, else by its directory's
