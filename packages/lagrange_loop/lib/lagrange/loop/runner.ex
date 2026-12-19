@@ -87,6 +87,7 @@ defmodule Lagrange.Loop.Runner do
     Tasks,
     Train,
     Turn,
+    Verdict,
     Weights,
     Worktree
   }
@@ -1156,7 +1157,7 @@ defmodule Lagrange.Loop.Runner do
     shape = shape(st, change)
 
     cond do
-      HarnessVerdict.harness?(check) ->
+      Verdict.harness?(check) ->
         {st, outcome} = requeue(st, change, check)
         {st, done ++ [{change, outcome}]}
 
@@ -1180,7 +1181,7 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-10177`: a harness verdict is healed and graded once more; one that
   # stays the harness's requeues the change with one `harness:` item, never a park.
   defp healed(st, change, check) do
-    if HarnessVerdict.harness?(check) do
+    if Verdict.harness?(check) do
       mended = heal(st)
       record(st, nil, change, "harness_heal", %{"log" => check[:log], "mended" => length(mended)})
       again = graded(st, st.worktree, change)
@@ -4051,6 +4052,7 @@ defmodule Lagrange.Loop.Runner do
 
   @gate_reds {__MODULE__, :gate_reds}
   @gate_seen {__MODULE__, :gate_seen}
+  @gate_gaming {__MODULE__, :gate_gaming}
 
   defp check_turn(st, run, task, a, turn, figures) do
     phase(st.loop, :gate)
@@ -4190,13 +4192,9 @@ defmodule Lagrange.Loop.Runner do
   # their change; nothing here waits for one that has not.
   defp gate_verdicts(st, run, task, a) do
     if async_gate?(st) do
-      gaming =
-        Enum.find_value(TaskGate.arrived(), fn item ->
-          case absorb(st, item) do
-            {:gaming, job} when job.change == task.change -> job
-            _ -> nil
-          end
-        end)
+      Enum.each(TaskGate.arrived(), &absorb(st, &1))
+      {gaming, held} = Map.pop(Process.get(@gate_gaming, %{}), task.change)
+      Process.put(@gate_gaming, held)
 
       if gaming,
         do: {:stop, gaming_refused(st, run, task, gaming)},
@@ -4248,7 +4246,8 @@ defmodule Lagrange.Loop.Runner do
 
   # Records one arrived item; a red's agent findings wait for the next turn
   # of its change, a person's open their items, a harness or environment end
-  # runs once more and is then dropped. `{:gaming, job}` names a gaming red.
+  # runs once more and is then dropped; a gaming red
+  # refuses the next turn of its own change.
   defp absorb(st, {:superseded, job}) do
     if job.run == st.loop.id do
       record(st, nil, job.change, "task_gate_superseded", %{
@@ -4283,7 +4282,8 @@ defmodule Lagrange.Loop.Runner do
         :ok
 
       check.gaming ->
-        {:gaming, job}
+        Process.put(@gate_gaming, Map.put_new(Process.get(@gate_gaming, %{}), job.change, job))
+        :ok
 
       Map.get(check, :environment) != nil or class == "harness" ->
         rerun_gate(st, job)
@@ -4372,6 +4372,7 @@ defmodule Lagrange.Loop.Runner do
     TaskGate.stop()
     Process.delete(@gate_reds)
     Process.delete(@gate_seen)
+    Process.delete(@gate_gaming)
   end
 
   # `coding-loop/FR-1601`: the gate of a turn that can close its task
@@ -6624,14 +6625,15 @@ defmodule Lagrange.Loop.Runner do
     log =
       if exit == 0,
         do: "",
-        else: GateClass.read(Map.get(check, :log)) <> "\n" <> (Map.get(check, :tail) || "")
+        else: Verdict.log(check)
 
     c =
-      GateClass.classify(%{
+      GateClass.of(%{
         exit: exit,
         passed: check.passed,
         environment: Map.get(check, :environment),
         failing: Map.get(check, :failing, []),
+        findings: Map.get(check, :findings, []),
         log: log
       })
 
