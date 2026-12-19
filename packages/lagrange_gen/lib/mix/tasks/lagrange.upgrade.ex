@@ -530,21 +530,26 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   # coding-loop/FR-10187: a precommit red only in files the run left as it found them is
-  # main's, so it neither fails the upgrade nor restores the old pin.
+  # main's, so it neither fails the upgrade nor restores the old pin; the rule is the
+  # landing's (`Gatehouse.Landing.refusing/2`, coding-loop/FR-10396).
   defp main_red(%{result: "failed"} = precommit) do
     {status, _} =
       System.cmd("git", ["status", "--porcelain", "--untracked-files=all"], cd: root())
 
     touched = for line <- String.split(status, "\n", trim: true), do: String.slice(line, 3..-1//1)
 
-    files =
+    found =
       with {:ok, text} <- File.read(at(".gatehouse/reds.jsonl")) do
-        for line <- String.split(text, "\n", trim: true), do: JSON.decode!(line)["file"]
+        for line <- String.split(text, "\n", trim: true), r = JSON.decode!(line) do
+          %{step: r["step"], file: r["file"], line: r["line"], message: r["failure"] || ""}
+        end
       end
 
-    if is_list(files) and files != [] and Enum.all?(files, &(is_binary(&1) and &1 not in touched)),
-      do: Map.merge(precommit, %{result: "red_main", files: Enum.uniq(files)}),
-      else: precommit
+    if is_list(found) and found != [] and
+         Gatehouse.Landing.refusing(found, touched: touched) == [],
+       do:
+         Map.merge(precommit, %{result: "red_main", files: Enum.uniq(Enum.map(found, & &1.file))}),
+       else: precommit
   end
 
   defp main_red(precommit), do: precommit
