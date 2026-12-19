@@ -18,6 +18,13 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   row counts its tasks without those deferred by `{later:}`, and gives
   their count apart (`verification/FR-9167`).
 
+  A dependency not met on a change the person holds as a scope deferral
+  (`hold_kind: scope`, or, with no `hold_kind:`, a `hold:` saying "deferred
+  to v", "not needed for release", "отложено владельцем" or "не нужно для
+  релиза") holds neither the dependent's state nor its wave: the row gives
+  it under `starts_without` with the hold, and only the dependent's tasks
+  that name it are held (`verification/FR-10634`).
+
   `planned?/3` and `maintenance?/3` say once, for every command that
   asks, whether a draft is planned and whether it is maintenance.
   """
@@ -73,7 +80,14 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       |> Gatehouse.OpenSpec.Tasks.parse()
       |> Enum.split_with(&Gatehouse.OpenSpec.Tasks.deferred?/1)
 
-    held = if unmet == [], do: %{}, else: DependencyMet.held(tree, change, unmet, settings)
+    without = graph.starts_without[change.id]
+
+    held =
+      Map.merge(
+        if(unmet == [], do: %{}, else: DependencyMet.held(tree, change, unmet, settings)),
+        naming(tasks, Map.keys(without)),
+        fn _task, deps, named -> Enum.uniq(deps ++ named) end
+      )
 
     %{
       id: change.id,
@@ -84,6 +98,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       open_dependencies: graph.open[change.id],
       unmet_dependencies: unmet,
       waiting_reasons: graph.reasons[change.id],
+      starts_without: without,
       held: held,
       free:
         for(t <- tasks, t.box == :open and is_binary(t.id), not is_map_key(held, t.id), do: t.id),
@@ -102,6 +117,30 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       maintenance: maintenance?(root, change, settings),
       proposal: Path.join(change.dir, "proposal.md")
     }
+  end
+
+  defp naming(_tasks, []), do: %{}
+
+  defp naming(tasks, deps) do
+    for task <- tasks,
+        task.box == :open and is_binary(task.id),
+        named = Enum.filter(deps, &names?(task.text, &1)),
+        named != [],
+        into: %{},
+        do: {task.id, named}
+  end
+
+  defp names?(text, id), do: Regex.match?(~r/(?<![\w\/-])#{Regex.escape(id)}(?![\w\/-])/, text)
+
+  @scope ~r/deferred to v|not needed for release|отложено владельцем|не нужно для релиза/iu
+
+  defp owner_deferral(meta) do
+    hold = Metadata.text(meta, "hold")
+    kind = Metadata.text(meta, "hold_kind")
+
+    if hold not in [nil, ""] and Metadata.text(meta, "hold_by") in [nil, "person"] and
+         (kind == "scope" or (kind in [nil, ""] and Regex.match?(@scope, hold))),
+       do: hold
   end
 
   defp priority(meta) do
@@ -129,15 +168,17 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   @doc """
   The dependency graph of `tree`: `open` maps each open change to the open
   changes it depends on, `unmet` to those of them not met
-  (`verification/FR-1293`), `reasons` to each unmet one's reason, and
-  `dangling` lists each `{change, dependency}` that names no open or
-  archived change. `opts`: `settings:`, `rule: :archived` to read every
-  open dependency as unmet, and `without:`, the `{change, dependency}`
-  edges to leave out.
+  (`verification/FR-1293`) but those the person defers by scope,
+  `starts_without` to those with their hold (`verification/FR-10634`),
+  `reasons` to each one's reason, and `dangling` lists each `{change,
+  dependency}` that names no open or archived change. `opts`: `settings:`,
+  `rule: :archived` to read every open dependency as unmet, a scope
+  deferral too, and `without:`, the `{change, dependency}` edges to leave out.
   """
   @spec graph(Tree.t(), [String.t()], keyword()) :: %{
           open: %{String.t() => [String.t()]},
           unmet: %{String.t() => [String.t()]},
+          starts_without: %{String.t() => %{String.t() => String.t()}},
           reasons: %{String.t() => %{String.t() => String.t()}},
           dangling: [{String.t(), String.t()}]
         }
@@ -167,6 +208,12 @@ defmodule Gatehouse.OpenSpec.Roadmap do
 
     deferred = for c <- tree.changes, until = deferred_until(c), into: %{}, do: {c.id, until}
 
+    owner =
+      if opts[:rule] == :archived,
+        do: %{},
+        else:
+          for(c <- tree.changes, hold = owner_deferral(c.metadata), into: %{}, do: {c.id, hold})
+
     reasons =
       Map.new(open, fn {id, deps} ->
         {id,
@@ -174,13 +221,24 @@ defmodule Gatehouse.OpenSpec.Roadmap do
            dep <- deps,
            {:unmet, why} <- [verdicts[{id, dep}]],
            into: %{},
-           do: {dep, if(until = deferred[dep], do: "is deferred until #{until}", else: why)}
+           do:
+             {dep,
+              cond do
+                hold = owner[dep] -> "is deferred by the owner, #{hold}"
+                until = deferred[dep] -> "is deferred until #{until}"
+                true -> why
+              end}
          )}
       end)
 
     %{
       open: open,
-      unmet: Map.new(open, fn {id, deps} -> {id, Enum.filter(deps, &reasons[id][&1])} end),
+      unmet:
+        Map.new(open, fn {id, deps} ->
+          {id, Enum.filter(deps, &(reasons[id][&1] && not is_map_key(owner, &1)))}
+        end),
+      starts_without:
+        Map.new(reasons, fn {id, deps} -> {id, Map.take(owner, Map.keys(deps))} end),
       reasons: reasons,
       dangling: for({id, dep, :dangling} <- resolved, do: {id, dep})
     }

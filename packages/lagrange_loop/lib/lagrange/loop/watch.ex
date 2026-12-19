@@ -51,6 +51,7 @@ defmodule Lagrange.Loop.Watch do
           planned: boolean(),
           plan_ready: boolean(),
           open: [String.t()],
+          starts_without: %{String.t() => String.t()},
           reasons: %{String.t() => String.t()},
           dangling: [String.t()],
           priority: integer() | nil,
@@ -259,6 +260,8 @@ defmodule Lagrange.Loop.Watch do
     step(root, "file_hold", fn ->
       :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     end)
+
+    step(root, "starts_without", fn -> Inbox.starts_without(root, rows) end)
 
     step(root, "settle_loops", fn -> LoopMove.settle(root) end)
     step(root, "give_back_ended", fn -> LoopMove.give_back_ended(root) end)
@@ -1702,6 +1705,7 @@ defmodule Lagrange.Loop.Watch do
         plan_ready: Metadata.text(change.metadata, "plan") == "ready",
         open: row.unmet_dependencies,
         free: row.free,
+        starts_without: row.starts_without,
         reasons: row.waiting_reasons || %{},
         dangling: Map.get(dangling, row.id, []),
         priority: priority(Metadata.text(change.metadata, "priority")),

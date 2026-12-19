@@ -101,9 +101,19 @@ plan: ready                # asks the loop to plan the draft again
 origin: agent              # set when an agent proposed the change
 hold: waiting for review   # keeps the loop off the change; a commit removing it lifts it
 hold_by: person            # person | orchestrator; absent counts as the person
+hold_kind: scope           # scope (deferred by scope) | any other word (a fault, a review)
 ```
 
-Beside these and `created`, `guards`, `skip_specs`, `version`, `goal`,
+A person's `hold:` of kind `scope` does not hold the changes that depend
+on it: they start, the watch keeps one inbox item per dependent ("starts
+without X: X deferred by the owner, HOLD"), and only a dependent's tasks
+that name X (`{after: X}`, `{needs: X}` or its id in the text) stay held.
+A hold with no `hold_kind:` is of kind `scope` when it says "deferred to
+v", "not needed for release", "отложено владельцем" or "не нужно для
+релиза"; every other hold, and every orchestrator hold, keeps holding
+(`verification/FR-10634`, `coding-loop/FR-10464`).
+
+Beside these and `created`, `deferred`, `guards`, `skip_specs`, `version`, `goal`,
 `metric` and `migration`, any top-level key is a check finding naming the nearest known key
 (`verification/FR-1271`); a product adds its own through `openspec:
 [metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
