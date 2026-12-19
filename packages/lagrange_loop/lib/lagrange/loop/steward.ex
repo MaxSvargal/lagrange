@@ -33,6 +33,9 @@ defmodule Lagrange.Loop.Steward do
   other: the policy's entries on it refill the seat in their order, an
   `answer` taking the ask the row names, and each act's rows name the seat,
   the cause and the slots.
+
+  Every act pass, held or not, keeps the repository's stall item
+  (`Lagrange.Loop.Steward.Stall`).
   """
   @moduledoc tier: :internal
 
@@ -50,7 +53,8 @@ defmodule Lagrange.Loop.Steward do
     Pause,
     Policy,
     Repository,
-    Shadow
+    Shadow,
+    Stall
   }
 
   @per_run 2
@@ -332,6 +336,7 @@ defmodule Lagrange.Loop.Steward do
   defp run_pass(opts) do
     ctx = context(opts)
     held = held(ctx)
+    if not ctx.shadow, do: stall(ctx)
 
     cond do
       # FR-497: a shadow names the hold and decides as if it were lifted.
@@ -339,6 +344,13 @@ defmodule Lagrange.Loop.Steward do
       held -> {opts[:carry], [{"paused", held}]}
       true -> decide(ctx, [])
     end
+  end
+
+  # A stall check that fails costs its item, never the pass.
+  defp stall(ctx) do
+    Stall.check(ctx.repo, Lagrange.Loop.Config.load(ctx.root), ctx.now)
+  rescue
+    e -> IO.puts(:stderr, "warning: the steward's stall check failed: #{Exception.message(e)}")
   end
 
   defp decide(ctx, first) do
