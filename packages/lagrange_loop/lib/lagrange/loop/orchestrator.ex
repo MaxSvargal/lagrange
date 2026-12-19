@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Decision, Git, Steer}
+  alias Lagrange.Loop.{Config, Decide, Decision, Git, Inbox, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
@@ -391,14 +391,21 @@ defmodule Lagrange.Loop.Orchestrator do
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
-  # `coding-loop/FR-2039`: the newest vitals entry not acted on, before every other part.
+  # The open stall items, then `coding-loop/FR-2039`'s newest vitals entry not
+  # acted on, before every other part.
   defp vitals(root) do
-    case Lagrange.Loop.Vitals.unacted(root) do
-      nil ->
+    stalls =
+      for i <- Inbox.items(root), String.starts_with?(i.key || "", "stall:"), do: i.reason
+
+    case {stalls, Lagrange.Loop.Vitals.unacted(root)} do
+      {[], nil} ->
         nil
 
-      entry ->
-        part("vitals", ["#{entry.key}: #{entry.text}"], nil, [
+      {stalls, nil} ->
+        part("vitals", stalls, nil)
+
+      {stalls, entry} ->
+        part("vitals", stalls ++ ["#{entry.key}: #{entry.text}"], nil, [
           "act on it, then: mix lagrange.loop vitals acted #{entry.key} --started LIST --drafted LIST"
         ])
     end
