@@ -58,3 +58,21 @@
   register: lagrange_git_identity
   changed_when: "'added' in lagrange_git_identity.stdout"
   when: not ansible_check_mode
+
+# A fetch or a commit never starts git's gc: each fetch adds a pack, and gc --auto walks every worktree in D state.
+# lagrange-git-maintain repacks on a timer instead.
+- name: Each loop account's git runs no auto gc or auto maintenance, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ item }}"
+      - sh
+      - -c
+      - >-
+        [ "$(git config --global --get gc.auto)" = 0 ] || { git config --global gc.auto 0 && echo changed; };
+        [ "$(git config --global --get maintenance.auto)" = false ] || { git config --global maintenance.auto false && echo changed; }
+  loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
+  register: lagrange_git_no_gc
+  changed_when: "'changed' in lagrange_git_no_gc.stdout"
+  when: not ansible_check_mode

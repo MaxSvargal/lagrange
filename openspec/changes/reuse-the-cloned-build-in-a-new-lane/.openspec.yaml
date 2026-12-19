@@ -1,6 +1,6 @@
 schema: lagrange-minimal
 created: 2026-12-14
-status: draft
+status: approved
 metric: lane_setup_hook_s lower
 level: process
 depends_on: []
