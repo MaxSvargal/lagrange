@@ -35,7 +35,11 @@ defmodule Lagrange.Loop.HarnessVerdictTest do
 
   defp heal do
     test = self()
-    fn wt, root -> send(test, {:healed, wt, root}) && [] end
+
+    fn wt, root ->
+      send(test, {:healed, wt, root})
+      []
+    end
   end
 
   defp open_items(root), do: Enum.filter(Inbox.items(root), &is_nil(&1.closed_at))

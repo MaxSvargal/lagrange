@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.HarnessVerdict do
   alias Lagrange.Loop.Store.{Event, Item}
 
   @requeued "finish_requeued"
-  @parked ~r/^the finish gate failed(?: after \d+ repair\(s\))?: (?:;|$)/
+  @parked "^the finish gate failed( after [0-9]+ repair\\(s\\))?: (;|$)"
 
   @doc "The event kind that requeues a loop's change."
   @spec requeued() :: String.t()
@@ -57,9 +57,11 @@ defmodule Lagrange.Loop.HarnessVerdict do
     items =
       Item
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(is_nil(closed_at) and like(key, "finish:%:finish_gate"))
+      |> Ash.Query.filter(
+        is_nil(closed_at) and like(key, "finish:%:finish_gate") and
+          fragment("? ~ ?", reason, ^@parked)
+      )
       |> Ash.read!()
-      |> Enum.filter(&(&1.reason =~ @parked))
 
     if items != [] do
       changes = Enum.map(items, & &1.change)
@@ -68,9 +70,9 @@ defmodule Lagrange.Loop.HarnessVerdict do
         Event
         |> Ash.Query.for_read(:in_repo, %{repo_root: root})
         |> Ash.Query.filter(kind == "finish_parked" and change in ^changes)
-        |> Ash.Query.sort(inserted_at: :desc)
+        |> Ash.Query.distinct([:change])
+        |> Ash.Query.distinct_sort(inserted_at: :desc)
         |> Ash.read!()
-        |> Enum.uniq_by(& &1.change)
 
       for %{loop_id: loop, change: change} <- loops, loop != nil do
         Ash.create!(
