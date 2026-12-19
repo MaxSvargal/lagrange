@@ -249,7 +249,7 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.PlanItems.tick(root, config, now: opts[:now], running: running)
 
     host = if opts[:start] == :unit, do: path(opts)
-    if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
+    if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &ServiceUnit.own/0))
     # After `orphans/3`, which reads the units it orphans.
     if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1, config))
@@ -3070,15 +3070,6 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # The cgroup of this process names the unit it runs in, under a systemd user manager.
-  defp own_unit do
-    with {:ok, text} <- File.read("/proc/self/cgroup"),
-         [_, unit] <- Regex.run(~r/\/([^\/\s]+)\.service\s*$/, text) do
-      unit
-    else
-      _ -> nil
-    end
-  end
-
   defp oom_killed(root, config, unit, key, loop) do
     seen =
       Event

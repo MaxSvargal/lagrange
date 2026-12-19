@@ -134,6 +134,14 @@ defmodule Lagrange.Loop.Store.Event do
       filter(expr(repo_root == ^arg(:repo_root)))
       prepare(build(sort: [seq: :asc]))
     end
+
+    read :last_of_kind do
+      description("The newest event of one kind in one repository (`coding-loop/FR-10318`).")
+      argument(:repo_root, :string, allow_nil?: false)
+      argument(:kind, :string, allow_nil?: false)
+      filter(expr(repo_root == ^arg(:repo_root) and kind == ^arg(:kind)))
+      prepare(build(sort: [inserted_at: :desc, seq: :desc], limit: 1))
+    end
   end
 
   attributes do

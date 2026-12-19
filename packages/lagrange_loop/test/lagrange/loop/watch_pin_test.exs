@@ -211,8 +211,9 @@ defmodule Lagrange.Loop.WatchPinTest do
   end
 
   @tag scenario: "coding-loop/FR-1940/S3"
-  test "the running pin is the one the first tick read", %{dir: dir} do
-    {seed, clone} = clone!(dir)
+  test "the running pin is the commit the code was compiled from", %{dir: dir} do
+    compiled = Lagrange.Loop.Build.commit()
+    {seed, clone} = clone!(dir, lock(compiled))
     tick(clone, deps_get: deps_get(:ok))
     refute_received {:deps_get, _}
     new = land!(seed, %{"mix.lock" => lock(@b)})
@@ -222,7 +223,7 @@ defmodule Lagrange.Loop.WatchPinTest do
 
     assert_received {:deps_get, ^new}
     assert [item] = pin_items(clone)
-    assert item.reason =~ @a
+    assert item.reason =~ compiled
     assert item.reason =~ @b
   end
 
