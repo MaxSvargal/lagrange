@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.LanePush do
       nil ->
         {:error,
          "no precommit verdict is recorded for HEAD's tree; nothing pushed\n" <>
-           "fix: run `mix precommit` on this commit, then run this again"}
+           "fix: run `mix precommit` on this commit, or a seat's precommit that records its verdict, then run this again"}
     end
   end
 

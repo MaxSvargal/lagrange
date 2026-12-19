@@ -14,6 +14,7 @@
 #   next host with no seat ends the run with that exit and one line naming the host (testing/FR-9162/S6). When no host takes
 #   it, every host is asked again, the first first, every LANE_RUN_POLL_S (30) seconds until the wait, --wait S (0 by
 #   default), ends; then this exits with the first host's code. The gate never runs on this host.
+#   A precommit a seat passed is recorded as the tree's precommit verdict, which `mix gatehouse.lane.push` reads.
 #   Settings: $LAGRANGE_LANE_RUN_CONF, default ~/.config/lagrange/lane-run.env, written by the role.
 set -uo pipefail
 
@@ -82,6 +83,15 @@ ask() {
   return "$(cat "$tmp/exit" 2> /dev/null || echo 1)"
 }
 
+# A precommit the seat passed is this tree's verdict, read by `mix gatehouse.lane.push` (`gatehouse/verdicts.jsonl`).
+record() {
+  [ "$gate" = precommit ] && [ "$1" -eq 0 ] || return 0
+  local file
+  file="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
+  mkdir -p "${file%/*}" && printf '{"tree":"%s","gate":"precommit","status":"ok","commit":"%s","failed":[],"source":"seat %s","at":"%s"}\n' \
+    "$tree" "$commit" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$file"
+}
+
 busy() { [ "$1" -eq 75 ] && printf 'every seat of %s on %s is busy' "$repo" "$2" || printf '%s does not answer' "$2"; }
 
 waited=0
@@ -91,7 +101,7 @@ while :; do
     h="${hosts[$i]}"
     if [ "$i" -eq 0 ]; then ask "$h"; else ask "$h" --fallback; fi
     code=$?
-    ! grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" || exit "$code"
+    grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" && { record "$code" "$h"; exit "$code"; }
     case "$code" in
       75 | 255) [ -n "$first" ] || first="$code" why="$(busy "$code" "$h")" ;;
       *)

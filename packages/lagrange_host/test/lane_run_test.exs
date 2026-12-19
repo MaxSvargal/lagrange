@@ -161,6 +161,21 @@ defmodule LagrangeHost.LaneRunTest do
     assert length(asks(log)) == 1
   end
 
+  test "a seat precommit that passes is the verdict lane.push reads", %{work: work} = ctx do
+    tree = git(work, ["rev-parse", "HEAD^{tree}"])
+
+    {_out, 1} = run(ctx, [1], ["precommit"])
+    assert Gatehouse.Verdicts.fetch(work, tree, "precommit") == nil
+
+    {_out, 0} = run(ctx, [0], ["test:packages/p/test/a_test.exs"])
+    assert Gatehouse.Verdicts.fetch(work, tree, "precommit") == nil
+
+    {_out, 0} = run(ctx, [0], ["precommit"])
+
+    assert %{"status" => "ok", "source" => "seat seat"} =
+             Gatehouse.Verdicts.fetch(work, tree, "precommit")
+  end
+
   @gate_arg "test:packages/p/test/a_test.exs"
 
   @tag scenario: "testing/FR-9162/S1"
