@@ -2,7 +2,8 @@
 # requeued with one harness item, never parked; coding-loop/FR-10178 the watch starts a requeued
 # change again after its backoff and requeues the finish parks of such verdicts;
 # coding-loop/FR-10179 a seed is the loop group's to write; a finish parked on a reviewer's
-# unknown is requeued once.
+# unknown is requeued once; coding-loop/FR-10308 a finish parked on a landing push refused for a
+# missing recorded pass is requeued once.
 defmodule Lagrange.Loop.HarnessVerdictTest do
   use Lagrange.Loop.Case, async: true
 
@@ -168,6 +169,67 @@ defmodule Lagrange.Loop.HarnessVerdictTest do
     HarnessVerdict.sweep(root)
     assert Enum.any?(open_items(root), &(&1.key == "finish:c:review:unknown"))
     assert [_] = events(loop, HarnessVerdict.requeued())
+  end
+
+  defp no_pass_park!(root, loop) do
+    reason =
+      "the landing failed: %{files: [], output: \"precommit has no recorded pass on 6d251ece; " <>
+        "run `mix precommit` on a clean tree at it\"}"
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        change: "c",
+        kind: "finish_parked",
+        data: %{"reason" => reason}
+      },
+      action: :record
+    )
+
+    Inbox.open(root, %{
+      kind: "question",
+      addressee: "person",
+      change: "c",
+      reason: reason,
+      key: "finish:c:land:5850e639"
+    })
+  end
+
+  @tag scenario: "coding-loop/FR-10308/S4"
+  test "a finish parked on a landing push refused for a missing pass is requeued once",
+       %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = parked_loop!(root)
+    no_pass_park!(root, loop)
+
+    assert tick(root).start == []
+    refute Enum.any?(open_items(root), &(&1.key == "finish:c:land:5850e639"))
+    assert [%{data: %{"landing" => "no_pass"}}] = events(loop, HarnessVerdict.requeued())
+    assert tick(root, now: DateTime.add(DateTime.utc_now(), 2, :hour)).start == [["c"]]
+
+    no_pass_park!(root, loop)
+    HarnessVerdict.sweep(root)
+    assert Enum.any?(open_items(root), &(&1.key == "finish:c:land:5850e639"))
+    assert [_] = events(loop, HarnessVerdict.requeued())
+  end
+
+  test "a finish parked on another landing failure stays parked", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = parked_loop!(root)
+
+    Inbox.open(root, %{
+      kind: "question",
+      addressee: "person",
+      change: "c",
+      reason: "the landing failed: %{files: [], output: \"! [rejected] main (fetch first)\"}",
+      key: "finish:c:land:5850e639"
+    })
+
+    HarnessVerdict.sweep(root)
+    assert Enum.any?(open_items(root), &(&1.key == "finish:c:land:5850e639"))
+    assert events(loop, HarnessVerdict.requeued()) == []
   end
 
   @tag scenario: "coding-loop/FR-10178/S2"
