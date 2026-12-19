@@ -29,10 +29,12 @@ defmodule Gatehouse.Tests.Settings do
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`).
 
-  `scenario_tags:` (`[:scenario]`) names the tags that carry a test's scenario ids
-  and `scenario_results:` (none) the JSON file `LagrangeTestKit.ScenarioReport`
-  merges each run's latest result per scenario into (`testing/FR-1536`); neither
-  changes a test's key.
+  `scenario_tags:` (`[:scenario]`) names the tags that carry a test's scenario ids,
+  the one vocabulary of the results and the archive check: unset, they are
+  `key_tags:` less `:subject`, and unset `key_tags:` are `:subject` and them.
+  `scenario_results:` (none) names the JSON file `LagrangeTestKit.ScenarioReport`
+  merges each run's latest result per scenario into (`testing/FR-1536`); it
+  changes no test's key.
 
   `partitions:` (`:auto`, or a positive integer; `1` runs unsplit) is how
   many partitions a full run (`mix gatehouse.lanes` with no arguments) splits
@@ -109,7 +111,7 @@ defmodule Gatehouse.Tests.Settings do
     suites: "test.ceiling",
     rule_tests: nil,
     tiers: "ops/tiers.exs",
-    key_tags: [:subject, :scenario],
+    key_tags: nil,
     flake: @flake,
     headroom: 2,
     targets: [],
@@ -122,7 +124,7 @@ defmodule Gatehouse.Tests.Settings do
     fixture_builders: [],
     retired_helpers: [],
     partitions: :auto,
-    scenario_tags: [:scenario],
+    scenario_tags: nil,
     scenario_results: nil,
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
@@ -169,7 +171,7 @@ defmodule Gatehouse.Tests.Settings do
       lanes: section[:lanes],
       parts: section[:parts],
       suites: section[:suites],
-      key_tags: section[:key_tags],
+      key_tags: key_tags(section),
       flake: Keyword.validate!(section[:flake], @flake),
       headroom: section[:headroom],
       targets: section[:targets],
@@ -180,7 +182,7 @@ defmodule Gatehouse.Tests.Settings do
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
       partitions: partitions!(section[:partitions]),
-      scenario_tags: section[:scenario_tags],
+      scenario_tags: section[:scenario_tags] || key_tags(section) -- [:subject],
       scenario_results: section[:scenario_results]
     }
   end
@@ -261,9 +263,16 @@ defmodule Gatehouse.Tests.Settings do
     :scenario_results
   ]
 
+  defp key_tags(section),
+    do: section[:key_tags] || [:subject | section[:scenario_tags] || [:scenario]]
+
   defp digest(given) do
     section =
-      given |> Keyword.drop(@unkeyed) |> Keyword.validate!(@keys) |> Keyword.drop(@unkeyed)
+      given
+      |> Keyword.drop(@unkeyed)
+      |> Keyword.validate!(@keys)
+      |> Keyword.drop(@unkeyed)
+      |> Keyword.put(:key_tags, key_tags(Keyword.validate!(given, @keys)))
 
     :sha256
     |> :crypto.hash(inspect(section, limit: :infinity, printable_limit: :infinity))

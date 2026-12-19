@@ -74,6 +74,32 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksDialectTest do
   end
 
   @tag scenario: "verification/FR-999/S3"
+  test "the scenario tags the results formatter reads key the archive check too", %{root: root} do
+    put(
+      root,
+      ".gatehouse.exs",
+      inspect(
+        extensions: [Gatehouse.OpenSpec],
+        openspec: [trees: ["."]],
+        tests: [scenario_tags: [:criterion]]
+      )
+    )
+
+    criterion_test(root)
+
+    assert unlinked(root) == []
+  end
+
+  @tag scenario: "verification/FR-999/S3"
+  test "key tags alone name the scenario tags the results formatter reads", %{root: root} do
+    settings = Gatehouse.Tests.Settings.build(root, key_tags: [:subject, :criterion])
+
+    assert settings.scenario_tags == [:criterion]
+    assert Gatehouse.Tests.Settings.build(root, []).key_tags == [:subject, :scenario]
+    assert Gatehouse.Tests.Settings.build(root, []).scenario_tags == [:scenario]
+  end
+
+  @tag scenario: "verification/FR-999/S3"
   test "without the setting a criterion tag keys nothing", %{root: root} do
     config(root, trees: ["."])
     criterion_test(root)
