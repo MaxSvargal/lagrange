@@ -300,7 +300,7 @@ defmodule Lagrange.Loop.Seat do
     |> Enum.flat_map(fn {change, reason} ->
       with "claim" <- cause(reason),
            [_, lock, by | rest] <-
-             Regex.run(~r/^waiting on (.+) held by (.+?)(?: for change (\S+))?$/, reason) do
+             Regex.run(~r/^waiting on (.+) held by (.+?)(?: for change (\S+))?(?:; .*)?$/, reason) do
         [{Enum.find(rest, by, &(&1 != "")), change, lock}]
       else
         _ -> []

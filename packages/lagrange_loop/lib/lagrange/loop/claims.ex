@@ -25,7 +25,12 @@ defmodule Lagrange.Loop.Claims do
 
   @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
 
-  @type conflict :: %{lock: Locks.lock(), holder: String.t(), change: String.t()}
+  @type conflict :: %{
+          lock: Locks.lock(),
+          holder: String.t(),
+          change: String.t(),
+          ends: DateTime.t() | nil
+        }
 
   @prefix "refs/claims/"
   @gone 3600
@@ -46,7 +51,8 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   The live claims of `root`'s remote with their holders and the locks they
   hold (`coding-loop/FR-402`), and the holder's `branch`, `host` and the
-  `time` of the last take or refresh (`coding-loop/FR-392`), by change;
+  `time` of the last take or refresh (`coding-loop/FR-392`), by change,
+  with `ends`, when the claim lapses unless refreshed;
   none when it does not answer. `:lapse_hours` as for `read/2`.
   """
   @spec live(Path.t(), keyword()) :: [
@@ -56,13 +62,15 @@ defmodule Lagrange.Loop.Claims do
             locks: [Locks.lock()],
             branch: String.t(),
             host: String.t(),
-            time: DateTime.t() | nil
+            time: DateTime.t() | nil,
+            ends: DateTime.t() | nil
           }
         ]
   def live(root, opts \\ []) do
     case infos(root) do
       {:ok, remote, infos} ->
         merged? = merged_test(root, remote, Map.values(infos))
+        lapse = (opts[:lapse_hours] || @idle_hours) * 3600
 
         for {change, info} <- Enum.sort(infos),
             is_nil(lapse(info, merged?, opts)),
@@ -72,7 +80,8 @@ defmodule Lagrange.Loop.Claims do
               locks: info[:locks] || [],
               branch: info.branch,
               host: info.host,
-              time: info[:time]
+              time: info[:time],
+              ends: info[:time] && DateTime.add(info.time, lapse)
             }
 
       :error ->
@@ -238,7 +247,7 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   Whether the claims of `live/1` let a lane start `change` with `locks`:
   `:ok`, or `{:conflict, conflict}` with the `lock`, its `holder`
-  (`claimant on host`) and the `change` it holds. A change does not
+  (`claimant on host`), the `change` it holds and when it `ends`. A change does not
   conflict with its own claim, nor with those of `:except`, the changes it
   starts with.
   """
@@ -249,8 +258,15 @@ defmodule Lagrange.Loop.Claims do
 
     case Locks.conflict(locks, held) do
       nil -> :ok
-      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change}}
+      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change, ends: c[:ends]}}
     end
+  end
+
+  @doc "The wait line of a change `check/3` refused for `conflict`, naming the holder's expected end."
+  @spec wait(conflict()) :: String.t()
+  def wait(%{lock: lock, holder: holder, change: change} = c) do
+    ends = if t = c[:ends], do: "; expected to end by #{Calendar.strftime(t, "%Y-%m-%d %H:%MZ")}"
+    "waiting on #{Locks.describe(lock)} held by #{holder} for change #{change}#{ends}"
   end
 
   @doc "The line a refused start prints for `conflict`."

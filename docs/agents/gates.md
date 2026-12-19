@@ -356,3 +356,10 @@ from them; `mix gates.check` fails on a step with no fix.
   `deps.unlock --check-unused`, `openspec.ash.sync --check`,
   `openspec.check`. Gate 10 compiles; gate 50 (`verify.change`) runs the
   scoped suites.
+- **Shared registry files take no path lock** (`loop: [shared_paths:]`,
+  globs): concurrent appends merge at the landing, and a real conflict
+  returns to the later run. A directory a change names claims only the
+  files its tasks name under it, when they name any. RESHER's list:
+  `["test/support/fixtures/registry.ex", "lib/resher_web/router.ex",
+  "lib/resher_web/navigation/areas/*.ex", "priv/gettext/**/*.po",
+  "priv/gettext/*.pot"]`.

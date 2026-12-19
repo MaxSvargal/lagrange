@@ -1878,7 +1878,7 @@ defmodule Lagrange.Loop.Watch do
         nil
 
       {:conflict, c} ->
-        "waiting on #{Locks.describe(c.lock)} held by #{c.holder} for change #{c.change}"
+        Claims.wait(c)
     end
   end
 
