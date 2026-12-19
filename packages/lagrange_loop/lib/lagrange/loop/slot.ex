@@ -193,7 +193,8 @@ defmodule Lagrange.Loop.Slot do
   defp started(pid) do
     with {_, ""} <- Integer.parse(pid),
          {out, 0} <-
-           System.cmd("ps", ["-o", "lstart=", "-p", pid],
+           Lagrange.Loop.Spawn.cmd("ps", ["-o", "lstart=", "-p", pid],
+             deadline: 10_000,
              env: [{"LC_ALL", "C"}, {"TZ", "UTC"}],
              stderr_to_stdout: true
            ),
@@ -328,9 +329,19 @@ defmodule Lagrange.Loop.Slot do
         :ok
 
       pids ->
-        System.cmd("kill", ["-s", "TERM" | pids], stderr_to_stdout: true)
+        Lagrange.Loop.Spawn.cmd("kill", ["-s", "TERM" | pids],
+          stderr_to_stdout: true,
+          deadline: 10_000
+        )
+
         left = await_gone(pids, @stop_grace_ms)
-        if left != [], do: System.cmd("kill", ["-s", "KILL" | left], stderr_to_stdout: true)
+
+        if left != [],
+          do:
+            Lagrange.Loop.Spawn.cmd("kill", ["-s", "KILL" | left],
+              stderr_to_stdout: true,
+              deadline: 10_000
+            )
 
         Logger.info(
           "slot #{path}: stopped #{length(pids)} process(es) a loop left in it, #{length(left)} by KILL"
@@ -463,9 +474,10 @@ defmodule Lagrange.Loop.Slot do
 
     with true <- File.dir?(build),
          {out, 0} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              "find",
              [".", "-path", "./as-*", "-prune", "-o", "-type", "f", "!", "-user", uid, "-print"],
+             deadline: 600_000,
              cd: build,
              stderr_to_stdout: true
            ) do
@@ -503,7 +515,7 @@ defmodule Lagrange.Loop.Slot do
   def own_deps(path, uid) do
     with true <- File.dir?(Path.join(path, "deps")),
          {out, _} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              "find",
              [
                "deps",
@@ -521,6 +533,7 @@ defmodule Lagrange.Loop.Slot do
                "+"
              ],
              cd: path,
+             deadline: 600_000,
              stderr_to_stdout: true
            ) do
       left = String.split(out, "\n", trim: true)
@@ -578,14 +591,18 @@ defmodule Lagrange.Loop.Slot do
   end
 
   defp find(path, uid, tail),
-    do: System.cmd("find", [path, "-user", uid, "!", "-type", "l" | tail], stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.Spawn.cmd("find", [path, "-user", uid, "!", "-type", "l" | tail],
+        stderr_to_stdout: true,
+        deadline: 300_000
+      )
 
   defp tree([".", env, "lib", app | _]), do: Path.join([env, "lib", app])
   defp tree([".", env, dir | _]), do: Path.join(env, dir)
   defp tree(_), do: nil
 
   defp uid do
-    {out, 0} = System.cmd("id", ["-u"])
+    {out, 0} = Lagrange.Loop.Spawn.cmd("id", ["-u"], deadline: 10_000)
     String.trim(out)
   end
 

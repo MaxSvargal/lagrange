@@ -1940,7 +1940,11 @@ defmodule Lagrange.Loop.Runner do
     if commands != [] and Enum.any?(st.loop.locks || [], &String.starts_with?(&1, "shape:")) do
       Enum.all?(commands, fn cmd ->
         {out, status} =
-          Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
+          Lagrange.Loop.Spawn.cmd("sh", ["-c", cmd],
+            cd: st.worktree,
+            stderr_to_stdout: true,
+            deadline: 3_600_000
+          )
 
         record(st, nil, change, "finish_shape", %{
           "command" => cmd,

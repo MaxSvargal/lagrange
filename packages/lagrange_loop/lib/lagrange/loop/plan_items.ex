@@ -390,7 +390,8 @@ defmodule Lagrange.Loop.PlanItems do
         :unset
 
       cmd ->
-        System.cmd(cmd, ["send", "critical", "plan:" <> item.id, reason(item)],
+        Lagrange.Loop.Spawn.cmd(cmd, ["send", "critical", "plan:" <> item.id, reason(item)],
+          deadline: 60_000,
           stderr_to_stdout: true
         )
 

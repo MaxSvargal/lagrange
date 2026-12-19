@@ -137,7 +137,7 @@ defmodule Lagrange.Loop.Runtime do
   end
 
   defp cmd(exe, args, opts) do
-    case System.cmd(exe, args, [stderr_to_stdout: true] ++ opts) do
+    case Lagrange.Loop.Spawn.cmd(exe, args, [stderr_to_stdout: true, deadline: 3_600_000] ++ opts) do
       {_, 0} ->
         :ok
 

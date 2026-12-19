@@ -20,7 +20,8 @@ defmodule Lagrange.Loop.TaskGate do
 
   @doc """
   Runs the guard steps in `dir` with `mix gatehouse.step NAME --format json`
-  under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`).
+  under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`),
+  and as `GATEHOUSE_ACTOR=agent`, so a guard blocks the agent work it judges (`coding-loop/FR-10390`).
   A step that blocks fails the check, and a blocked
   `readonly` or `test_integrity` marks it gaming. A step whose result cannot
   be read (a product without it, a crash) blocks nothing.
@@ -30,6 +31,7 @@ defmodule Lagrange.Loop.TaskGate do
     env =
       (opts[:env] || [])
       |> List.keystore("MIX_ENV", 0, {"MIX_ENV", "test"})
+      |> List.keystore("GATEHOUSE_ACTOR", 0, {"GATEHOUSE_ACTOR", "agent"})
 
     results = Enum.map(@guards, &{&1, step(dir, &1, env)})
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
@@ -47,7 +49,8 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp step(dir, name, env) do
     {out, _status} =
-      Lagrange.Loop.SlotEnv.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+      Lagrange.Loop.Spawn.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+        deadline: 3_600_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -148,7 +151,10 @@ defmodule Lagrange.Loop.TaskGate do
     case :persistent_term.get(key, nil) do
       nil ->
         {_, status} =
-          System.cmd(exe, ~w(--user --scope --quiet --collect --slice=#{@slice} true),
+          Lagrange.Loop.Spawn.cmd(
+            exe,
+            ~w(--user --scope --quiet --collect --slice=#{@slice} true),
+            deadline: 30_000,
             stderr_to_stdout: true
           )
 
@@ -273,7 +279,10 @@ defmodule Lagrange.Loop.TaskGate do
 
     with {exe, unit, _slice} <- job[:scope],
          ctl when is_binary(ctl) <- exe |> Path.dirname() |> Path.join("systemctl") do
-      System.cmd(ctl, ["--user", "stop", unit <> ".scope"], stderr_to_stdout: true)
+      Lagrange.Loop.Spawn.cmd(ctl, ["--user", "stop", unit <> ".scope"],
+        stderr_to_stdout: true,
+        deadline: 60_000
+      )
     end
 
     :ok

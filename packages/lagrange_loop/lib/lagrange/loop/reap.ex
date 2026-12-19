@@ -316,7 +316,10 @@ defmodule Lagrange.Loop.Reap do
   end
 
   defp started(pid) do
-    case System.cmd("ps", ["-o", "lstart=", "-p", pid], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("ps", ["-o", "lstart=", "-p", pid],
+           stderr_to_stdout: true,
+           deadline: 10_000
+         ) do
       {out, 0} -> String.trim(out)
       _ -> nil
     end

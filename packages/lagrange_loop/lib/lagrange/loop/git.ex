@@ -18,7 +18,11 @@ defmodule Lagrange.Loop.Git do
 
     git = Gatehouse.Config.override(:git) || Gatehouse.Executable.command("git")
 
-    case System.cmd(git, ["-C", dir | args], env: env, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(git, ["-C", dir | args],
+           env: env,
+           stderr_to_stdout: true,
+           deadline: 600_000
+         ) do
       {out, 0} -> {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
       {out, status} -> {:error, {status, out}}
     end

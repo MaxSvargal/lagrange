@@ -22,7 +22,11 @@ defmodule Lagrange.Loop.Finish do
   def commands(worktree, config, radius) do
     for cmd <- List.wrap((config[:finish] || [])[radius]),
         {out, status} =
-          Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true),
+          Lagrange.Loop.Spawn.cmd("sh", ["-c", cmd],
+            cd: worktree,
+            stderr_to_stdout: true,
+            deadline: 3_600_000
+          ),
         status != 0 do
       finding(
         "finish: [#{radius}:] `#{cmd}` exited #{status}: " <> String.slice(out, -2000, 2000)
@@ -144,7 +148,11 @@ defmodule Lagrange.Loop.Finish do
   end
 
   defp failed_step(worktree, cmd) do
-    case Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("sh", ["-c", cmd],
+           cd: worktree,
+           stderr_to_stdout: true,
+           deadline: 3_600_000
+         ) do
       {_, 0} ->
         nil
 
@@ -227,7 +235,11 @@ defmodule Lagrange.Loop.Finish do
   end
 
   defp failed_merged(worktree, cmd) do
-    case Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("sh", ["-c", cmd],
+           cd: worktree,
+           stderr_to_stdout: true,
+           deadline: 3_600_000
+         ) do
       {_, 0} ->
         nil
 

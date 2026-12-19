@@ -587,7 +587,8 @@ defmodule Lagrange.Loop.Gate do
     [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
 
     {out, status} =
-      Lagrange.Loop.SlotEnv.cmd(exe, head ++ [gate, "--seat", seat.name],
+      Lagrange.Loop.Spawn.cmd(exe, head ++ [gate, "--seat", seat.name],
+        deadline: 7_200_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -653,7 +654,12 @@ defmodule Lagrange.Loop.Gate do
       :ok ->
         [exe | head] = Keyword.get(opts, :deps_command, ["mix", "deps.compile"])
 
-        case Lagrange.Loop.SlotEnv.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd(exe, head,
+               cd: dir,
+               env: env,
+               stderr_to_stdout: true,
+               deadline: 7_200_000
+             ) do
           {_out, 0} -> :ok
           {out, _status} -> {:refused, out}
         end
@@ -720,13 +726,19 @@ defmodule Lagrange.Loop.Gate do
   end
 
   defp run([exe | args], dir, env, nil, _opts),
-    do: Lagrange.Loop.SlotEnv.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.Spawn.cmd(exe, args,
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true,
+        deadline: 7_200_000
+      )
 
   defp run(argv, dir, env, host, opts) do
     ssh = Keyword.get(opts, :ssh, "ssh")
     args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote(dir, env, argv)]
 
-    case System.cmd(ssh, args, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(ssh, args, stderr_to_stdout: true, deadline: 7_200_000) do
       {out, @ssh_failed} -> {:unreachable, out}
       result -> result
     end

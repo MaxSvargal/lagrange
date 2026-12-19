@@ -356,7 +356,10 @@ defmodule Lagrange.Loop.Rehearsal do
            Path.join([home || "~", ".local", "bin"])}
 
       path ->
-        case System.cmd(path, ["--version"], stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd(path, ["--version"],
+               stderr_to_stdout: true,
+               deadline: 10_000
+             ) do
           {out, 0} -> {:ok, out |> String.split() |> hd()}
           _ -> {:error, "the agent CLI #{path} gives no version"}
         end

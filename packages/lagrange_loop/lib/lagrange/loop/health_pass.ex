@@ -715,7 +715,7 @@ defmodule Lagrange.Loop.HealthPass do
   @doc "The free and total bytes of the file system of `path`, or `:error`."
   @spec df(Path.t()) :: {:ok, non_neg_integer(), non_neg_integer()} | :error
   def df(path) do
-    case System.cmd("df", ["-Pk", path], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("df", ["-Pk", path], stderr_to_stdout: true, deadline: 60_000) do
       {out, 0} ->
         with [_header, line | _] <- String.split(out, "\n", trim: true),
              [_fs, total, _used, free | _] <- String.split(line),

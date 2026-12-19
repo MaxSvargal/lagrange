@@ -189,7 +189,7 @@ defmodule Lagrange.Loop.Fleet do
   defp call(host, line) do
     args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=#{@ssh_s}", host["ssh"], line]
 
-    case System.cmd("ssh", args, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("ssh", args, stderr_to_stdout: true, deadline: 60_000) do
       {out, 0} -> {:ok, out}
       {out, status} -> {:error, "ssh exit #{status}: #{out |> String.split("\n") |> hd()}"}
     end

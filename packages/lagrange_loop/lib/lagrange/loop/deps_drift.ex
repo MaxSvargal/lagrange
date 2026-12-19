@@ -252,7 +252,8 @@ defmodule Lagrange.Loop.DepsDrift do
 
   defp shell(command, dir, log) do
     {_, status} =
-      Lagrange.Loop.SlotEnv.cmd("sh", ["-c", command],
+      Lagrange.Loop.Spawn.cmd("sh", ["-c", command],
+        deadline: 3_600_000,
         cd: dir,
         stderr_to_stdout: true,
         into: File.stream!(log, [:append]),
