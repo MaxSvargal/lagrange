@@ -7,11 +7,12 @@ defmodule Lagrange.Loop.Vitals do
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
   require Logger
 
   alias Gatehouse.HeavyRun.Seat
   alias Lagrange.Loop.{Inbox, Orchestrator}
-  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, Loop}
 
   @hand ["person", "orchestrator"]
   @recoveries [
@@ -220,6 +221,7 @@ defmodule Lagrange.Loop.Vitals do
     clock =
       if clock? do
         horizon(root, facts.now)
+        no_edit_alert(root, facts.now)
 
         figures =
           read.()
@@ -274,6 +276,64 @@ defmodule Lagrange.Loop.Vitals do
     else
       Inbox.close(root, "plan_horizon")
     end
+  end
+
+  @no_edit_window_s 2 * 3600
+  @no_edit_share 25
+
+  # `coding-loop/FR-10297`: an orchestrator item while more than a quarter of the
+  # coder turns of the last two hours made no edit.
+  defp no_edit_alert(root, now) do
+    %{"turns" => turns, "no_edit" => still} = no_edit(root, DateTime.add(now, -@no_edit_window_s))
+
+    if still * 100 > @no_edit_share * turns do
+      reason =
+        "#{still} of #{turns} coder turns of the last 2 h made no edit, over #{@no_edit_share}%: " <>
+          "read their stop notes and hold what they wait on (mix lagrange.loop metrics --no-edit)"
+
+      data = %{"turns" => turns, "no_edit" => still}
+
+      Inbox.open(root, %{
+        kind: "no_edit_turns",
+        addressee: "orchestrator",
+        key: "no_edit_turns",
+        reason: reason,
+        data: data
+      })
+
+      Inbox.revise(root, "no_edit_turns", reason, data)
+    else
+      Inbox.close(root, "no_edit_turns")
+    end
+  end
+
+  # The coder turns of `root` since `since`, and those that made no edit.
+  defp no_edit(root, since) do
+    turns =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        kind == "turn" and inserted_at >= ^since and
+          fragment("coalesce(?->>'role', '')", data) != "reviewer"
+      )
+
+    still = Ash.Query.filter(turns, fragment("?->>'edited'", data) == "false")
+    %{"turns" => Ash.count!(turns), "no_edit" => Ash.count!(still)}
+  end
+
+  @doc """
+  The `no_edit_turns` figure of each clock `vitals` entry of `root` since
+  `since`, oldest first, with its window (`coding-loop/FR-10297`).
+  """
+  @spec no_edit_hours(Path.t(), DateTime.t()) :: [map()]
+  def no_edit_hours(root, since) do
+    LedgerEntry
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "vitals" and inserted_at >= ^since and not like(key, "vitals:wait:%")
+    )
+    |> Ash.read!()
+    |> Enum.map(&Map.put(&1.data["no_edit_turns"] || %{}, "window", &1.data["window"]))
   end
 
   defp write(root, key, read, wait, facts) do
@@ -503,6 +563,7 @@ defmodule Lagrange.Loop.Vitals do
       "running" => facts.running,
       "free_lanes" => free_lanes,
       "repeats" => repeats(root, facts.now),
+      "no_edit_turns" => no_edit(root, DateTime.add(facts.now, -3600)),
       "runnable" =>
         Enum.take(Lagrange.Loop.Watch.startable(facts.decision)["changes"] || [], free_lanes)
     }

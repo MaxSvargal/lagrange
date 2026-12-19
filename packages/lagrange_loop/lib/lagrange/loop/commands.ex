@@ -64,6 +64,7 @@ defmodule Lagrange.Loop.Commands do
     actor: :string,
     default: :boolean,
     for: :string,
+    critical: :boolean,
     wait: :integer,
     client: :string,
     from_start: :boolean,
@@ -78,6 +79,7 @@ defmodule Lagrange.Loop.Commands do
     waste: :boolean,
     tokens: :boolean,
     gate_time: :boolean,
+    no_edit: :boolean,
     autonomy: :boolean,
     scan: :string,
     accounts: :string,
@@ -291,10 +293,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "inbox",
-      takes: [:for, :wait, :client, :from_start],
+      takes: [:for, :critical, :wait, :client, :from_start],
       usage: [
-        {"inbox [--for person|orchestrator] [--wait N [--client NAME] [--from-start]]",
-         "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
+        {"inbox [--for person|orchestrator] [--critical] [--wait N [--client NAME] [--from-start]]",
+         "what waits on a decision, and on whom; --critical keeps the flow-stopping items; --wait blocks until a new item opens for one addressee"}
       ]
     },
     %{
@@ -362,6 +364,7 @@ defmodule Lagrange.Loop.Commands do
         :waste,
         :tokens,
         :gate_time,
+        :no_edit,
         :autonomy,
         :scan,
         :accounts,
@@ -381,7 +384,9 @@ defmodule Lagrange.Loop.Commands do
         {"metrics --autonomy [--days N] [--json]",
          "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",
-         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
+         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"},
+        {"metrics --no-edit [--days N] [--json]",
+         "coder turns and those that made no edit per vitals hour"}
       ]
     },
     %{

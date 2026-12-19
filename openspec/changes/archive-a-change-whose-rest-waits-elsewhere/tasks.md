@@ -1,0 +1,21 @@
+## 1. The runner and status (`coding-loop/FR-10298`, `coding-loop/FR-10299`)
+
+- [ ] 1.1 `Lagrange.Loop.Followup.rest/2` and `write/5` move the held tasks of a change into `<change>-followup`; `Lagrange.Loop.Blocked.change_holds/2` names the runs held on a change; the runner's `finish/3` splits and archives in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`; scenarios `coding-loop/FR-10298/S1` and `coding-loop/FR-10298/S2` in `packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs`. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the `rest_elsewhere/4` clause of `finish/3` never taken
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs:70 (coding-loop/FR-10298/S1)
+  Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs` green.
+- [ ] 1.2 `Lagrange.Loop.Status.archive_ready_lines/1` and the `Archive-ready:` block of the report, one query for the last finish event of each change; scenario `coding-loop/FR-10299/S1`. {tokens: 15000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- a change whose rest waits elsewhere left out of the list
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs:117 (coding-loop/FR-10299/S1)
+  Verify: as 1.1.
+
+## 2. The readonly step and an archive commit (`verification/FR-9202`)
+
+- [ ] 2.1 `Gatehouse.OpenSpec.ArchiveMove.written/3` passes the paths only an archive commit changed when the archive replayed on its parent writes them; scenarios `verification/FR-9202/S1` and `verification/FR-9202/S2` in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_move_test.exs`. {tokens: 20000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_move.ex -- `committed/5` given no paths
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/archive_move_test.exs:157 (verification/FR-9202/S1)
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/archive_move_test.exs` green.
+
+## 3. Gates
+
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate archive-a-change-whose-rest-waits-elsewhere --strict`. Verify each exits 0. {tokens: 5000}

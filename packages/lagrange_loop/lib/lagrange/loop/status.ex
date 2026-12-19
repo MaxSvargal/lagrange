@@ -11,14 +11,15 @@ defmodule Lagrange.Loop.Status do
   follows, and the daily metrics its largest lag of loop code
   (`coding-loop/FR-967`). `health_metrics/3` is what `mix lagrange.loop metrics`
   prints (`coding-loop/FR-275`), after the lines of `chains/2`
-  (`coding-loop/FR-493`).
+  (`coding-loop/FR-493`). The archive-ready changes stand each with why it is
+  not archived yet (`coding-loop/FR-10299`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Chains, Roadmap}
-  alias Lagrange.Loop.{Config, HostProfile, Slot}
+  alias Lagrange.Loop.{Config, HostProfile, Runtime, Slot}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
@@ -48,12 +49,14 @@ defmodule Lagrange.Loop.Status do
         Lagrange.Loop.PoolFiles.lines(root) <>
         holds(root) <>
         held_runs(root) <>
+        archive_ready(root) <>
         backoff(root) <>
         handbacks(root) <>
         claims(root) <>
         in_progress(root) <>
         answers_waiting(root, profile) <>
         checkout_line(root) <>
+        platform_line(root) <>
         Lagrange.Loop.PinWatch.lines(root) <>
         approved(root) <> text
 
@@ -99,6 +102,18 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.Git.run(root, ["log", "--format=%ct" | args]) do
       {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&String.to_integer/1)
       {:error, _} -> []
+    end
+  end
+
+  # coding-loop/FR-10245: the commit the watch runs beside the pin.
+  defp platform_line(root),
+    do: Runtime.line(Runtime.last(root)) <> "\n\n"
+
+  defp platform(root) do
+    with %{} = last <- Runtime.last(root) do
+      last.data
+      |> Map.take(["running", "pinned"])
+      |> Map.put("since", DateTime.to_iso8601(last.inserted_at))
     end
   end
 
@@ -664,6 +679,62 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
+  defp archive_ready(root) do
+    case archive_ready_lines(root) do
+      [] -> ""
+      lines -> Enum.join(["Archive-ready:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  @finish_kinds ~w(finish_parked archive_refused land_red rest_refused archived harness_fault)
+
+  @doc """
+  One line per open change of `root` that is archive-ready, with why it is
+  not archived yet (`coding-loop/FR-10299`): every task ticked or deferred,
+  or every open task deferred or held on another change; the reason is the
+  change's last finish event, or that no finish has run.
+  """
+  @spec archive_ready_lines(Path.t()) :: [String.t()]
+  def archive_ready_lines(root) do
+    tree = Gatehouse.OpenSpec.Tree.load(root, Gatehouse.OpenSpec.settings(root))
+    holds = Lagrange.Loop.Blocked.held(root)
+
+    ready =
+      for change <- tree.changes,
+          tasks = Gatehouse.OpenSpec.Tasks.parse(change.tasks),
+          held = for({%{change: c, task: t}, _} <- holds, c == change.id, do: t),
+          Gatehouse.OpenSpec.DependencyMet.finished?(tasks) or
+            Lagrange.Loop.Followup.rest(tasks, held) != [],
+          do: change.id
+
+    last = last_finish(root, ready)
+    for id <- ready, do: "  #{id}: " <> why_unarchived(last[id])
+  end
+
+  defp last_finish(_root, []), do: %{}
+
+  defp last_finish(root, ids) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(change in ^ids and kind in ^@finish_kinds)
+    |> Ash.Query.distinct(:change)
+    |> Ash.Query.distinct_sort(inserted_at: :desc, seq: :desc)
+    |> Ash.read!()
+    |> Map.new(&{&1.change, &1})
+  end
+
+  defp why_unarchived(nil), do: "no finish has run; the next run of it archives it"
+  defp why_unarchived(%{kind: "archived", data: d}), do: "archived at #{d["commit"]}, not landed"
+  defp why_unarchived(%{kind: kind, data: d}), do: "#{kind}: " <> String.slice(detail(d), 0, 200)
+
+  defp detail(%{"reason" => r}) when is_binary(r), do: r
+  defp detail(%{"findings" => [f | _]}) when is_binary(f), do: f
+
+  defp detail(%{"tail" => t}) when is_binary(t),
+    do: t |> String.split("\n", trim: true) |> List.last("")
+
+  defp detail(_data), do: "see mix lagrange.loop log"
+
   # `coding-loop/FR-302`: the handed-back changes backing off, with their deadlines.
   defp backoff(root) do
     case Lagrange.Loop.Backoff.lines(Path.expand(root), DateTime.utc_now()) do
@@ -759,6 +830,7 @@ defmodule Lagrange.Loop.Status do
       "output" => output(root),
       "handbacks" => Lagrange.Loop.Handbacks.json(root),
       "pins" => Lagrange.Loop.PinWatch.json(root),
+      "platform" => platform(root),
       "claims" => claims_json(root)
     }
   end

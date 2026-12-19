@@ -132,6 +132,7 @@ defmodule Lagrange.Loop.Watch do
 
     with {:ok, base} <-
            Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),
+         :ok <- Lagrange.Loop.Runtime.tick(root, base, opts),
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
       times = [base: clock.() - from]
