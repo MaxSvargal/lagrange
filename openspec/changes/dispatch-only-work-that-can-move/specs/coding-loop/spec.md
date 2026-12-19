@@ -19,12 +19,12 @@ Before the turns of a loop, the runner SHALL read each picked task's last `held`
 A task that names scenario ids, each cited by a tracked `_test.exs` file of the checkout, and carries its record (`Fault-injection:` and `Caught-by:` lines, or `{no-behavior: R}`) SHALL run its `Verify:` commands as a `gate` task does (`coding-loop/FR-2158`) before any coder turn: green SHALL tick and commit the task with the commands' output in its closing note and no model turn; red SHALL start the coder turn with the failing command and its output. A task with an uncited scenario or no scenario SHALL run no command first.
 
 #### Scenario: a cited scenario whose check passes is ticked with no turn {#coding-loop/FR-10401/S1}
-- **GIVEN** task 1.1 naming `c/FR-1/S1` with its record and `Verify: mix test test/a_test.exs`, and `test/a_test.exs` citing `c/FR-1/S1`
+- **GIVEN** task 1.1 naming a fixture scenario id with its record and `Verify: mix test test/a_test.exs`, and `test/a_test.exs` citing that id
 - **WHEN** the loop runs and the command exits 0
 - **THEN** no agent request is sent, the branch ticks 1.1, and the closing note carries the command's output
 
 #### Scenario: an uncited scenario goes to the coder with no pre-run {#coding-loop/FR-10401/S2}
-- **GIVEN** the same task with no tracked test citing `c/FR-1/S1`
+- **GIVEN** the same task with no tracked test citing its scenario id
 - **WHEN** the loop runs
 - **THEN** no command runs before the coder's turn
 

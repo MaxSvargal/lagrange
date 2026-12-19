@@ -1,6 +1,6 @@
 ## Why
 
-Owner, 2026-12-19: "What else can we do to make our agents more efficient?" The audits of 2026-12-19 (`review-1219/agents-cost.md` F1 and F3, `review-1219/agents-quality.md` section 3) measured, over the 7 days to 2026-12-19:
+Owner, 2026-12-19: "What else can we do to make our agents more efficient?" The audits of 2026-12-19 (`/home/gate/manual/review-1219/agents-cost.md`, `/home/gate/manual/review-1219/agents-quality.md`; `## Evidence` below) measured (F1 and F3 of the first, section 3 of the second), over the 7 days to 2026-12-19:
 
 - 578 runner turns start "A person answered your ask"; 348 of them (60%) carry a canned answer: 171 "resume" with a base line, 33 "Resume now: the run ended", 80 "name the block in your closing note as `blocked` with kind ...", 64 "this is not a blocker: the runner's check judges the tree". The run idles a median 48 min (Lagrange) and 146 min (RESHER) before the answer.
 - 221 of 365 blocked closing notes (61%) are `waits_on_task` (125) or `waits_on_change` (96): the task was dispatched before its prerequisite was on the base.

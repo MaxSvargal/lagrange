@@ -2609,8 +2609,34 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-2158`: a `gate` task on `:runner` runs its commands with no model turn.
   defp gate_run?(st, task) do
-    Map.get(st, :mode) != :plan and is_nil(task[:repair]) and tier_of(st, task) == "gate" and
-      Config.tier(st.config, :gate, st.radius[task.change]) == :runner
+    Map.get(st, :mode) != :plan and is_nil(task[:repair]) and
+      ((tier_of(st, task) == "gate" and
+          Config.tier(st.config, :gate, st.radius[task.change]) == :runner) or met?(st, task))
+  end
+
+  # `coding-loop/FR-10401`: a task whose record is written and every scenario it
+  # names is cited by a tracked test runs its own check first; green ticks it.
+  defp met?(st, task) do
+    ids =
+      for [_, id] <- Regex.scan(~r/`([a-z0-9-]+\/FR-\d+\/S\d+)`/, task.text), uniq: true, do: id
+
+    ids != [] and
+      (Gatehouse.OpenSpec.Tier.no_behavior(task.text) != nil or
+         (task.text =~ "Fault-injection:" and task.text =~ "Caught-by:")) and
+      cited?(st.worktree, ids)
+  end
+
+  defp cited?(dir, ids) do
+    case Git.run(
+           dir,
+           ["grep", "-h", "-o", "-F" | Enum.flat_map(ids, &["-e", &1])] ++ ["--", "*_test.exs"]
+         ) do
+      {:ok, out} ->
+        MapSet.subset?(MapSet.new(ids), MapSet.new(String.split(out, "\n", trim: true)))
+
+      {:error, _} ->
+        false
+    end
   end
 
   defp gate_task(st, task, switched, given) do
