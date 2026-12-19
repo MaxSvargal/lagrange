@@ -1194,16 +1194,19 @@ defmodule Lagrange.Loop.Runner do
 
   defp requeue(st, change, check) do
     log = check[:log]
-    record(st, nil, change, HarnessVerdict.requeued(), %{"log" => log, "exit" => check[:exit]})
+    data = %{"log" => log, "exit" => check[:exit]}
+    record(st, nil, change, HarnessVerdict.requeued(), Map.merge(data, check[:data] || %{}))
+
+    said =
+      check[:said] ||
+        "the finish gate of #{change} failed outside the diff after a heal; log: #{log}"
 
     Inbox.alert(st.root, st.config, %{
       kind: "alert",
       addressee: "orchestrator",
       change: change,
       key: "harness:finish:#{change}",
-      reason:
-        "harness: the finish gate of #{change} failed outside the diff after a heal; " <>
-          "log: #{log}; the watch runs it again after its backoff",
+      reason: "harness: #{said}; the watch runs it again after its backoff",
       data: %{"log" => log}
     })
 
@@ -1667,7 +1670,7 @@ defmodule Lagrange.Loop.Runner do
 
           [] ->
             record(st, nil, change, "land_conflict", %{"files" => []})
-            park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
+            land_refused(st, change, detail, old)
 
           findings ->
             record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
@@ -1677,6 +1680,10 @@ defmodule Lagrange.Loop.Runner do
       {:error, :gate, findings} ->
         record(st, nil, change, "land_red", %{"findings" => Enum.map(findings, &Finish.place/1)})
         fix(st, change, :gate, findings, k, &land/3)
+
+      {:error, :harness, check} ->
+        said = "the landing gate of #{change} failed outside the diff; log: #{check[:log]}"
+        requeue(st, change, Map.put(check, :said, said))
 
       {:error, :checkout, detail} ->
         park(
@@ -1705,6 +1712,23 @@ defmodule Lagrange.Loop.Runner do
           "the merge's tree #{detail.merge} is not the graded tree #{detail.graded}; nothing was pushed",
           "tree:#{change}"
         )
+    end
+  end
+
+  # `coding-loop/FR-10308`: a push the trunk hook refused only for a missing recorded pass
+  # is the harness's, requeued; any other refusal parks.
+  @no_pass ~r/^.*has no recorded pass.*$/m
+
+  defp land_refused(st, change, detail, old) do
+    case is_map(detail) and Regex.run(@no_pass, detail[:output] || "") do
+      [line] ->
+        requeue(st, change, %{
+          said: "the landing push of #{change} was refused: #{String.trim(line)}",
+          data: %{"landing" => "no_pass"}
+        })
+
+      _ ->
+        park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
     end
   end
 
