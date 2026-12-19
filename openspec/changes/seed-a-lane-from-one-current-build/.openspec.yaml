@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-15
-status: draft
+status: approved
 metric: lane_setup_hook_s lower
 level: process
 depends_on: [reuse-the-cloned-build-in-a-new-lane]

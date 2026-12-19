@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-9176/S1
+    test: test/gatehouse/open_spec/lane_new_reuse_build_test.exs
+    app: gatehouse_openspec
