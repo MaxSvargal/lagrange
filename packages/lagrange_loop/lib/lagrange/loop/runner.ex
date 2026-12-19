@@ -67,6 +67,7 @@ defmodule Lagrange.Loop.Runner do
     PlanCheck,
     LaunchWindow,
     LimitHold,
+    MainRepair,
     MainStatic,
     PlanRun,
     Pin,
@@ -1447,7 +1448,7 @@ defmodule Lagrange.Loop.Runner do
         Enum.all?(tiers, &(&1 in ["gate", "mechanical"]))
 
   defp review(st, change, k) do
-    base = since(st, st.worktree)
+    base = review_base(st, change)
     library = Finish.library_files(st.worktree, base)
 
     ctx =
@@ -1524,7 +1525,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp checklist(st, change, %{verdict: verdict} = v) when verdict in [:pass, :block] do
-    subjects = DesignChecklist.subjects(st.worktree, change, since(st, st.worktree))
+    subjects = DesignChecklist.subjects(st.worktree, change, review_base(st, change))
 
     case DesignChecklist.findings(st.worktree, change, subjects, v[:checklist] || []) do
       [] -> v
@@ -3396,6 +3397,14 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
+
+  # `coding-loop/FR-10455`: a repair-main change is reviewed against the red main commit.
+  defp review_base(st, change) do
+    case MainRepair.red_base(st.worktree, change) do
+      nil -> since(st, st.worktree)
+      red -> Git.fork_point(st.worktree, red)
+    end
+  end
 
   # `coding-loop/FR-452`: formats what the turn changed before its gate;
   # whatever the formatter's exit, the gate runs and reports.
