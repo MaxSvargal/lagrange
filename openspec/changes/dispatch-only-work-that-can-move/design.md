@@ -2,6 +2,13 @@
 
 A coder turn costs a session whatever it finds. Three kinds of turn find nothing to do: a task whose prerequisite is still open (`waits_on_task`, `waits_on_change`), a task whose own check already passes, and a stop the runner answers with a canned line after a person round trip. The runner already holds a waiting run on its wait (`coding-loop/FR-779`, `coding-loop/FR-10234`), runs a `gate` task's commands with no turn (`coding-loop/FR-2158`) and classifies process asks in `Lagrange.Loop.Settle` (`coding-loop/FR-1927` to `coding-loop/FR-1932`). This change reuses each of them before a turn instead of after one.
 
+## Evidence
+
+- The figures of the proposal's Why come from `/home/gate/manual/review-1219/agents-cost.md` (F1, F3) and `/home/gate/manual/review-1219/agents-quality.md` (section 3), read from 1,726 agent sessions of 2026-12-12 to 2026-12-19; the loop store was not readable from the audit lane either.
+- `packages/lagrange_loop/lib/lagrange/loop/settle.ex:35`: the settle pass reads an ask only once it is 15 minutes old.
+- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:6177`: a stop with no `blocked` parks with the ask `blocked: task ID: REASON`, today's source of the canned answers.
+- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2630`: the no-turn run of a task's own commands, `gate` tier only before this change.
+
 ## Decisions
 
 - **D1. The wait is read from the store, not from prose.** The last `held` verdict of a task carries the hold the runner itself wrote from the stop note (`after:` or `change:`). Its lift test is `Blocked.lifted?/4`, the one the watch's lift pass uses, at the base and on the branch head, so a prerequisite committed on the loop's own branch does not hold the task.
