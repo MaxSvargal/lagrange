@@ -58,7 +58,9 @@ defmodule Lagrange.Loop.Preflight do
       for({_, {:error, reasons}} <- machine, do: reasons),
       carried(start),
       signed_out(start[:sign_ins] || []),
-      needs_cli(start, sign_in)
+      needs_cli(start, sign_in),
+      providers(start, opts),
+      placement(start)
     ])
   end
 
@@ -485,6 +487,38 @@ defmodule Lagrange.Loop.Preflight do
         do:
           "the environment holds #{name}, which forbidden_env #{inspect(pattern)} forbids in the coder's environment"
   end
+
+  # coding-loop/FR-184: with declared providers the loop checks each at
+  # configuration and starts while one serves; otherwise one reason per
+  # provider. `opts[:providers]` replaces the host checks for a test.
+  defp providers(%{profile: %{providers: [_ | _] = declared} = profile} = start, opts) do
+    declared
+    |> Lagrange.Loop.Providers.configure(
+      Keyword.merge(
+        [
+          tenant: Lagrange.Loop.Providers.tenant(profile),
+          settings: Path.join([start.root, ".claude", "settings.json"])
+        ],
+        Keyword.get(opts, :providers, [])
+      )
+    )
+    |> Lagrange.Loop.Providers.refusals()
+  end
+
+  defp providers(_start, _opts), do: []
+
+  # coding-loop/FR-188/S5: a placement naming a provider the profile does not
+  # declare, or a kind that is none, refuses the start naming it.
+  defp placement(%{config: config} = start) when is_list(config) do
+    names = for p <- Lagrange.Loop.Providers.all(start[:profile], config), do: p.name
+
+    for unknown <-
+          Lagrange.Loop.Pick.unknown(config[:placement], names, Lagrange.Loop.Providers.kinds()),
+        do:
+          "loop: [placement:] names `#{unknown}`, which the host profile declares as no provider or kind"
+  end
+
+  defp placement(_start), do: []
 
   defp matches?(name, pattern) do
     regex = "^" <> (pattern |> String.split("*") |> Enum.map_join(".*", &Regex.escape/1)) <> "$"

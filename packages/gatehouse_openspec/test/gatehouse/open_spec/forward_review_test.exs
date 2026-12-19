@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.ForwardReviewTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  alias Gatehouse.OpenSpec.ForwardReview
+  alias Gatehouse.OpenSpec.{Approve, ForwardReview}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -159,4 +159,40 @@ defmodule Gatehouse.OpenSpec.ForwardReviewTest do
     assert failed(root) |> Enum.count(&(&1 =~ "tasks-only")) == 3
     refute Enum.any?(failed(root), &(&1 =~ "own-schema"))
   end
+
+  @tag scenario: "verification/FR-1304/S1"
+  test "approve refuses a change whose design lacks the forward review", %{tmp_dir: root} do
+    config(root, [])
+
+    put(
+      root,
+      "openspec/changes/archive/2026-11-12-answer-forward-questions-before-approval/specs/v/spec.md",
+      "x"
+    )
+
+    for {id, files} <- [{"no-design", %{}}, {"with-design", %{"design.md" => design_body()}}] do
+      change(root, id, Map.merge(%{"tasks.md" => "- [ ] 1.1 x\n"}, files))
+
+      put(
+        root,
+        "openspec/changes/#{id}/.openspec.yaml",
+        "schema: lagrange\nstatus: draft\ncreated: 2026-11-20\nskip_specs: true\n"
+      )
+    end
+
+    git_init(root)
+    commit(root, "fixture")
+
+    assert {:ok, %{refused: refused, fixes: fixes}} =
+             Approve.approve(root, ["no-design", "with-design"], actor: :person, check: true)
+
+    assert [{"no-design", reason}] = refused
+    assert reason =~ "Forward review"
+    assert "approve.forward_review" in fixes
+  end
+
+  defp design_body,
+    do:
+      "## Forward review\n\n### Options\n\nTwo-way door: x\n\n" <>
+        "### Recursion and re-entry\n\nn/a: x\n\n### Security and tenancy\n\nn/a: x\n"
 end

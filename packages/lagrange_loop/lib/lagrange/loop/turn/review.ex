@@ -196,6 +196,9 @@ defmodule Lagrange.Loop.Turn.Review do
           limit_wait: ctx.config[:limit_wait],
           session_resumes: ctx.config[:session_resumes],
           kind: "reviewer",
+          placement: ctx.config[:placement],
+          reviewer_apart: ctx.config[:reviewer_apart],
+          coder: Map.get(ctx, :coder),
           launch: launch,
           notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
         )

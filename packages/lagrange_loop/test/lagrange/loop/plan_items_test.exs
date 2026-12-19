@@ -129,12 +129,82 @@ defmodule Lagrange.Loop.PlanItemsTest do
       "--due",
       "2020-01-01T00:00:00Z",
       "--bridge",
-      "rotate the key"
+      "rotate the key",
+      "--retired-by",
+      "alpha-change"
     ])
 
     assert loop!(root, ["plan", "list"]) =~ "overdue"
     loop!(root, ["plan", "done", "p1"])
     refute loop!(root, ["plan", "list"]) =~ "p1"
     assert loop!(root, ["plan", "list", "--all"]) =~ "p1"
+  end
+
+  # guards: coding-loop/FR-1898 a hand bridge names the change whose landing
+  # retires it, and `plan list` flags one that outlived that change.
+  @tag scenario: "coding-loop/FR-1898/S1"
+  test "a bridge with no retiring change is refused", %{dir: dir} do
+    root = fixture(dir)
+
+    error =
+      refused!(root, [
+        "plan",
+        "add",
+        "p1",
+        "--due",
+        "2030-01-01T00:00:00Z",
+        "--bridge",
+        "requeue by hand"
+      ])
+
+    assert error.message =~ "--retired-by"
+
+    missing =
+      refused!(root, [
+        "plan",
+        "add",
+        "p1",
+        "--due",
+        "2030-01-01T00:00:00Z",
+        "--bridge",
+        "requeue by hand",
+        "--retired-by",
+        "no-such-change"
+      ])
+
+    assert missing.message =~ "no-such-change"
+    assert Orchestrator.list(root, kind: "plan") == []
+  end
+
+  @tag scenario: "coding-loop/FR-1898/S2"
+  test "a bridge outliving its change is flagged", %{dir: dir} do
+    root = fixture(dir)
+
+    loop!(root, [
+      "plan",
+      "add",
+      "p1",
+      "--due",
+      "2030-01-01T00:00:00Z",
+      "--bridge",
+      "requeue by hand",
+      "--retired-by",
+      "alpha-change"
+    ])
+
+    quiet = loop!(root, ["plan", "list"])
+    assert quiet =~ "retired by alpha-change"
+    refute quiet =~ "warning:"
+
+    # The change is archived on the base only; the checkout still has it open.
+    git!(root, ["branch", "work"])
+    archive!(root, "alpha-change")
+    git!(root, ["checkout", "-q", "work"])
+    refute File.exists?(Path.join(root, "openspec/changes/archive/2026-01-01-alpha-change"))
+
+    out = loop!(root, ["plan", "list"])
+    assert [warning] = out |> String.split("\n") |> Enum.filter(&(&1 =~ "warning:"))
+    assert warning =~ "p1"
+    assert warning =~ "alpha-change"
   end
 end
