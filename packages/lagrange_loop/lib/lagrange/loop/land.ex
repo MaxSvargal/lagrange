@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.Land do
   @moduledoc """
   Lands a branch on the base one at a time (`coding-loop/FR-032`): rebase
-  on the base head OLD, commit its regenerated Ash sections
+  on the base head OLD, dropping each commit whose patch OLD already has
+  (`coding-loop/FR-10454`), commit its regenerated Ash sections
   (`gates/FR-2000`), grade the rebased head with the finish gate, make
   one `--no-ff` merge commit M naming the change, and move the base from
   OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
@@ -278,14 +279,13 @@ defmodule Lagrange.Loop.Land do
   defp publish(root, base, m, old, _), do: swap(root, base, m, old)
 
   defp rebase(worktree, old) do
-    case Git.run(worktree, ["merge-base", "--is-ancestor", old, "HEAD"]) do
-      {:ok, _} -> :ok
-      {:error, _} -> replay(worktree, old)
-    end
+    if Gatehouse.OpenSpec.Land.Steps.rebased?(worktree, old),
+      do: :ok,
+      else: replay(worktree, old)
   end
 
   defp replay(worktree, old) do
-    case Git.run(worktree, ["rebase", "-q", old], env: Git.runner_env()) do
+    case Git.run(worktree, ["rebase", "-q", "--force-rebase", old], env: Git.runner_env()) do
       {:ok, _} ->
         :ok
 

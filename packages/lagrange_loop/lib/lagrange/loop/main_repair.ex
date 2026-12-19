@@ -152,6 +152,21 @@ defmodule Lagrange.Loop.MainRepair do
     end
   end
 
+  @doc """
+  The red main commit a `repair-main-SHORT-N` change repairs, resolved in
+  `dir`: the base its review diffs against (`coding-loop/FR-10455`); `nil`
+  for another change or a sha `dir` does not hold.
+  """
+  @spec red_base(Path.t(), String.t()) :: String.t() | nil
+  def red_base(dir, change) do
+    with [_, short] <- Regex.run(~r/^repair-main-([0-9a-f]{7,40})-\d+$/, change),
+         {:ok, sha} <- Git.run(dir, ["rev-parse", "--verify", "-q", short <> "^{commit}"]) do
+      sha
+    else
+      _ -> nil
+    end
+  end
+
   @doc "The open repair items of `root`."
   @spec items(Path.t()) :: [struct()]
   def items(root), do: for(i <- Inbox.rows(root), i.kind == @kind, do: i)

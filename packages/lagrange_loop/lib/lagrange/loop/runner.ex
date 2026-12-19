@@ -67,6 +67,7 @@ defmodule Lagrange.Loop.Runner do
     PlanCheck,
     LaunchWindow,
     LimitHold,
+    MainRepair,
     MainStatic,
     PlanRun,
     Pin,
@@ -92,6 +93,7 @@ defmodule Lagrange.Loop.Runner do
     Worktree
   }
 
+  alias Gatehouse.OpenSpec.TaskLedger
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Agent.{Cli, Stream}
   alias Lagrange.Loop.Stand.Tuning
@@ -680,6 +682,7 @@ defmodule Lagrange.Loop.Runner do
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
       verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
+      focus: Keyword.get(opts, :focus, &Lagrange.Loop.FocusedTests.run/2),
       gate_command: Keyword.get(opts, :gate_command, &GateTask.here/2),
       fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
@@ -1090,6 +1093,7 @@ defmodule Lagrange.Loop.Runner do
           data = %{"task" => task.id, "merge" => m, "pushed" => pushed}
           record(st, nil, task.change, "task_landed", data)
           if base == "main", do: task_landed(st, task.change, m)
+          batch_review(st, task, m)
 
         {:error, kind, detail} ->
           record(st, nil, task.change, "task_land_failed", %{
@@ -1097,11 +1101,55 @@ defmodule Lagrange.Loop.Runner do
             "step" => Atom.to_string(kind),
             "detail" => inspect(detail, limit: 20)
           })
-      end
 
-      st
+          st
+      end
     else
       _not_landed_here -> st
+    end
+  end
+
+  # `coding-loop/FR-10456`: a landed batch of converged tasks gets one review over the batch's
+  # diff, the change's finish review being the last batch's; each blocking finding becomes a
+  # repair run of the change, landing with its next batch.
+  defp batch_review(st, task, m) do
+    base = Git.run!(st.worktree, ["rev-parse", m <> "^1"])
+    library = Finish.library_files(st.worktree, base)
+
+    v =
+      Reviewer.review(
+        st.worktree,
+        Finish.prompt(st.worktree, task.change, base),
+        review_ctx(st, task.change, library)
+      )
+
+    Enum.each(v.turns, &record(st, nil, task.change, "turn", &1))
+    blocking = Enum.filter(v.findings, & &1.blocking)
+
+    record(st, nil, task.change, "batch_reviewed", %{
+      "task" => task.id,
+      "merge" => m,
+      "verdict" => if(v[:empty], do: "empty", else: Atom.to_string(v.verdict)),
+      "findings" => Enum.map(v.findings, &Finish.place/1),
+      "blocking" => length(blocking),
+      "session" => v.session,
+      "model" => v.model,
+      "error" => v[:error]
+    })
+
+    if blocking == [] do
+      st
+    else
+      repair = Finish.repair_task(task.change, :review, blocking, "batch-" <> task.id)
+      {st, outcome} = run_task(%{st | session: nil}, repair)
+
+      record(st, nil, task.change, "batch_repair", %{
+        "task" => repair.id,
+        "text" => repair.text,
+        "outcome" => Atom.to_string(outcome)
+      })
+
+      st
     end
   end
 
@@ -1495,11 +1543,8 @@ defmodule Lagrange.Loop.Runner do
       radius != :critical and Config.model(config, :light_reviewer, radius) != nil and
         Enum.all?(tiers, &(&1 in ["gate", "mechanical"]))
 
-  defp review(st, change, k) do
-    base = since(st, st.worktree)
-    library = Finish.library_files(st.worktree, base)
-
-    ctx =
+  defp review_ctx(st, change, library),
+    do:
       Map.merge(
         %{
           config: st.config,
@@ -1516,11 +1561,15 @@ defmodule Lagrange.Loop.Runner do
         Map.new(st.review)
       )
 
+  defp review(st, change, k) do
+    base = review_base(st, change)
+    library = Finish.library_files(st.worktree, base)
+
     v =
       Reviewer.review(
         st.worktree,
         Finish.prompt(st.worktree, change, base),
-        ctx
+        review_ctx(st, change, library)
       )
 
     v = checklist(st, change, v)
@@ -1573,7 +1622,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp checklist(st, change, %{verdict: verdict} = v) when verdict in [:pass, :block] do
-    subjects = DesignChecklist.subjects(st.worktree, change, since(st, st.worktree))
+    subjects = DesignChecklist.subjects(st.worktree, change, review_base(st, change))
 
     case DesignChecklist.findings(st.worktree, change, subjects, v[:checklist] || []) do
       [] -> v
@@ -3472,6 +3521,14 @@ defmodule Lagrange.Loop.Runner do
 
   defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
 
+  # `coding-loop/FR-10455`: a repair-main change is reviewed against the red main commit.
+  defp review_base(st, change) do
+    case MainRepair.red_base(st.worktree, change) do
+      nil -> since(st, st.worktree)
+      red -> Git.fork_point(st.worktree, red)
+    end
+  end
+
   # `coding-loop/FR-452`: formats what the turn changed before its gate;
   # whatever the formatter's exit, the gate runs and reports.
   defp preformat(st, run, task) do
@@ -4176,12 +4233,43 @@ defmodule Lagrange.Loop.Runner do
     try do
       tree = Worktree.snapshot_tree(st.worktree)
 
-      st.guard.(st.worktree, gate_opts(st, task.change, task.id))
+      st.guard.(st.worktree, caught(st, task, ticked, gate_opts(st, task.change, task.id)))
       |> verified(st, task)
       |> Map.merge(%{tree: tree, environment: nil})
     after
       untick(ticked)
     end
+  end
+
+  # `verification/FR-10453`: the front check of a tick runs the task's `Caught-by:` files and
+  # names those that ran green to `task_ledger` in `GATEHOUSE_TASK_GATE`.
+  defp caught(_st, _task, nil, opts), do: opts
+
+  defp caught(st, task, _ticked, opts) do
+    paths =
+      for t <- TaskLedger.tasks(File.read!(Tasks.file(st.worktree, task.change))),
+          t.key == task.id,
+          path <- TaskLedger.caught_by(t),
+          do: path
+
+    passed = if paths != [] and st.focus.(st.worktree, paths) == 0, do: paths, else: []
+
+    {:ok, file} =
+      Git.run(st.worktree, [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "lagrange-task-gate.json"
+      ])
+
+    File.write!(file, JSON.encode!(%{"passed" => passed}))
+
+    Keyword.update(
+      opts,
+      :env,
+      [{"GATEHOUSE_TASK_GATE", file}],
+      &[{"GATEHOUSE_TASK_GATE", file} | &1]
+    )
   end
 
   defp verified(guards, st, task) do
@@ -6901,6 +6989,7 @@ defmodule Lagrange.Loop.Runner do
           opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile),
         guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
         verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
+        focus: Keyword.get(opts, :focus, &Lagrange.Loop.FocusedTests.run/2),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},
