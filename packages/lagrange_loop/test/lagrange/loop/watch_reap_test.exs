@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-381 the watch returns a task run left running with no process behind it to waiting with its ask, or to failed without one, and leaves a live answer alone
+# protects: coding-loop/FR-381 the watch returns a task run left running with no process behind it to waiting with its ask, or to failed without one, and leaves a live answer alone; coding-loop/FR-10329 an answer process counts as live only on its host and boot, or while its host holds a live key of the loop
 defmodule Lagrange.Loop.WatchReapTest do
   use Lagrange.Loop.Case, async: true
 
@@ -104,5 +104,27 @@ defmodule Lagrange.Loop.WatchReapTest do
     assert Ash.get!(TaskRun, run.id).state == :failed
     assert [%{task_run_id: id, data: %{"to" => "failed"}}] = events(loop, "reaped")
     assert id == run.id
+  end
+
+  @tag scenario: "coding-loop/FR-10329/S1"
+  test "a run answered on another host that holds no key of its loop is reaped", %{dir: dir} do
+    {root, loop, _script, parked} = ghost!(dir, Map.put(mark(System.pid()), "host", "gone-host"))
+
+    tick(root)
+
+    assert Ash.get!(TaskRun, parked.id).state == :waiting
+    assert [%{data: %{"reason" => reason}}] = events(loop, "reaped")
+    assert reason =~ "gone-host"
+  end
+
+  @tag scenario: "coding-loop/FR-10329/S2"
+  test "a run answered before this host restarted is reaped though its pid lives", %{dir: dir} do
+    {root, loop, _script, parked} = ghost!(dir, Map.put(mark(System.pid()), "boot", "old-boot"))
+
+    tick(root)
+
+    assert Ash.get!(TaskRun, parked.id).state == :waiting
+    assert [%{data: %{"reason" => reason}}] = events(loop, "reaped")
+    assert reason =~ "restarted"
   end
 end

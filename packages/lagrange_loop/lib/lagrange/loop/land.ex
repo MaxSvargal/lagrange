@@ -15,14 +15,15 @@ defmodule Lagrange.Loop.Land do
   machine (`coding-loop/FR-685`): an `origin` whose push URL is not a local
   path fails the landing at step `push` before any fetch. A conflict, a red
   gate, a refused push or a checkout whose uncommitted files block the
-  fast-forward leaves the base unchanged.
+  fast-forward leaves the base unchanged. M of the graded tree is recorded as a
+  `precommit` pass in the base checkout's ledger before the push (`coding-loop/FR-10308`).
   `queued/5` lands through the repository's one land queue
   (`coding-loop/FR-155`), taking its turn after the entries queued before it.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{Git, HarnessVerdict}
 
   @attempts 5
   @queue_poll_ms 1_000
@@ -40,7 +41,8 @@ defmodule Lagrange.Loop.Land do
   `:attempts`, `:push`, `:static` (default true: the static steps of
   `Gatehouse.StaticCheck` on the rebased head of a Mix project, `gates/FR-1992`).
   `{:ok, m}`, or
-  `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
+  `{:error, :conflict | :gate | :harness | :checkout | :push | :tree, detail}` (`:harness`
+  with the grade's check when `Lagrange.Loop.HarnessVerdict.harness?/1` holds) with the base
   unchanged and the worktree back on `branch`.
   """
   @spec land(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
@@ -157,7 +159,7 @@ defmodule Lagrange.Loop.Land do
          :ok <- static(worktree, Keyword.get(opts, :static, true)),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
-         :ok <- graded_tree(worktree, branch, m, opts[:push]) do
+         :ok <- graded_tree(root, worktree, branch, m, opts[:push]) do
       case publish(root, base, m, old, opts[:push]) do
         :ok ->
           Git.run!(worktree, ["switch", "-q", branch])
@@ -197,16 +199,25 @@ defmodule Lagrange.Loop.Land do
 
   def follow(_root, _base, _push), do: :ok
 
-  defp graded_tree(worktree, branch, m, push) when push in @pushing do
+  # `coding-loop/FR-10308`: M of the graded tree carries the grade's precommit pass in the
+  # ledger the trunk pre-push reads, before any push.
+  defp graded_tree(root, worktree, branch, m, push) do
     merged = Git.run!(worktree, ["rev-parse", m <> "^{tree}"])
     graded = Git.run!(worktree, ["rev-parse", branch <> "^{tree}"])
 
-    if merged == graded,
-      do: :ok,
-      else: {:error, :tree, %{merge: merged, graded: graded}}
+    cond do
+      merged == graded -> passed(root, m, merged)
+      push in @pushing -> {:error, :tree, %{merge: merged, graded: graded}}
+      true -> :ok
+    end
   end
 
-  defp graded_tree(_worktree, _branch, _m, _push), do: :ok
+  defp passed(root, m, tree) do
+    ledger = Gatehouse.Gates.ledger("precommit", root)
+    _ = File.mkdir_p(Path.dirname(ledger))
+    _ = File.write(ledger, "precommit\t#{m}\t#{tree}\n", [:append])
+    :ok
+  end
 
   defp publish(root, base, m, old, push) when push in @pushing do
     green? = push != :main
@@ -324,8 +335,13 @@ defmodule Lagrange.Loop.Land do
 
   defp graded(worktree, grade) do
     case grade.(worktree) do
-      %{passed: true} -> :ok
-      check -> {:error, :gate, check.findings}
+      %{passed: true} ->
+        :ok
+
+      check ->
+        if HarnessVerdict.harness?(check),
+          do: {:error, :harness, check},
+          else: {:error, :gate, check.findings}
     end
   end
 

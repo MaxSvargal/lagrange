@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Decision, Git, Steer}
+  alias Lagrange.Loop.{Config, Decide, Decision, Git, Inbox, Runtime, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
@@ -342,6 +342,7 @@ defmodule Lagrange.Loop.Orchestrator do
     settings = config[:orchestrator]
 
     sections = [
+      critical(root),
       vitals(root),
       part("loops", loops(root), "mix lagrange.loop status"),
       part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
@@ -391,14 +392,36 @@ defmodule Lagrange.Loop.Orchestrator do
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
-  # `coding-loop/FR-2039`: the newest vitals entry not acted on, before every other part.
-  defp vitals(root) do
-    case Lagrange.Loop.Vitals.unacted(root) do
-      nil ->
+  # The open critical items, kept whole before every other part.
+  defp critical(root) do
+    case for(
+           i <- Inbox.items(root),
+           i.severity == "critical",
+           do: "#{i.key}: #{i.reason}"
+         ) do
+      [] ->
         nil
 
-      entry ->
-        part("vitals", ["#{entry.key}: #{entry.text}"], nil, [
+      rows ->
+        part("critical", rows, nil, ["mix lagrange.loop inbox --for orchestrator --critical"])
+    end
+  end
+
+  # The open stall items, then `coding-loop/FR-2039`'s newest vitals entry not
+  # acted on, before every other part.
+  defp vitals(root) do
+    stalls =
+      for i <- Inbox.items(root), String.starts_with?(i.key || "", "stall:"), do: i.reason
+
+    case {stalls, Lagrange.Loop.Vitals.unacted(root)} do
+      {[], nil} ->
+        nil
+
+      {stalls, nil} ->
+        part("vitals", stalls, nil)
+
+      {stalls, entry} ->
+        part("vitals", stalls ++ ["#{entry.key}: #{entry.text}"], nil, [
           "act on it, then: mix lagrange.loop vitals acted #{entry.key} --started LIST --drafted LIST"
         ])
     end
@@ -503,6 +526,7 @@ defmodule Lagrange.Loop.Orchestrator do
     brief of #{Path.basename(root)} on #{base} #{String.slice(sha, 0, 12)}
     settings #{String.slice(hash(settings), 0, 12)}: #{settings}
     rev: #{rev}
+    #{Runtime.line(Runtime.last(root))}
     """
   end
 

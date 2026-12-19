@@ -6,8 +6,9 @@ defmodule Lagrange.Loop.PinBump do
   `stable-*` tag of the pin's URL descends from the locked commit, it runs
   `mix lagrange.upgrade TAG --json` on the branch `lagrange-pin/TAG` cut
   from the base head, commits the result with the task's message and lands
-  it through the land queue graded by `finish_gate`. A tag is tried once:
-  a red step leaves the pin and opens one `pin-bump:TAG` item.
+  it through the land queue graded by `finish_gate`. A red step leaves the
+  pin and opens one `pin-bump:TAG` item; the tag is tried again an hour
+  after its last failure, three times in all (`coding-loop/FR-10315`).
   """
   @moduledoc tier: :internal
 
@@ -19,6 +20,8 @@ defmodule Lagrange.Loop.PinBump do
   @prefix "stable-"
   @message "tmp/lagrange_upgrade_message.txt"
   @tail 20
+  @tries 3
+  @retry_s 3600
 
   @type result ::
           :off
@@ -33,14 +36,14 @@ defmodule Lagrange.Loop.PinBump do
   Options: `:upgrade` (`fn dir, tag -> {output, status} end`, default `mix
   lagrange.upgrade TAG --json`), `:grade` (`fn worktree -> Gate.check() end`,
   default the `finish_gate` of `config`), `:prepare` (the worktree's
-  preparation, default true) and `:worktrees`.
+  preparation, default true), `:worktrees` and `:now`.
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
   def tick(root, base, config, opts \\ []) do
     with {:ok, url, locked} <- pin(root, base),
          {:ok, tag, sha} <- newest(root, url),
          :ok <- newer(root, url, locked, tag, sha),
-         :ok <- untried(root, tag),
+         :ok <- untried(root, tag, opts[:now] || DateTime.utc_now()),
          :ok <- unpaused(root) do
       bump(root, base, tag, config, opts)
     end
@@ -104,14 +107,27 @@ defmodule Lagrange.Loop.PinBump do
     end
   end
 
-  defp untried(root, tag) do
-    tried =
+  # coding-loop/FR-10315: a failed tag is tried again an hour after its last try, three tries in all.
+  defp untried(root, tag, now) do
+    tries = fn read, args ->
       Event
-      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.for_read(read, Map.put(args, :repo_root, root))
       |> Ash.Query.filter(kind == "pin_bump" and data[:tag] == ^tag)
-      |> Ash.exists?()
+    end
 
-    if tried, do: :tried, else: :ok
+    case Ash.read_one!(tries.(:last_of_kind, %{kind: "pin_bump"})) do
+      nil ->
+        :ok
+
+      %{data: %{"outcome" => "failed"}} = last ->
+        if DateTime.diff(now, last.inserted_at) >= @retry_s and
+             Ash.count!(tries.(:in_repo, %{})) < @tries,
+           do: :ok,
+           else: :tried
+
+      _ ->
+        :tried
+    end
   end
 
   defp unpaused(root) do
@@ -135,6 +151,7 @@ defmodule Lagrange.Loop.PinBump do
       )
 
     _ = Git.run(root, ["worktree", "remove", "--force", dir])
+    _ = Git.run(root, ["branch", "-D", branch])
     head = Git.run!(root, ["rev-parse", base <> "^{commit}"])
 
     result =
@@ -163,7 +180,11 @@ defmodule Lagrange.Loop.PinBump do
   end
 
   defp upgrade(dir, tag),
-    do: System.cmd("mix", ["lagrange.upgrade", tag, "--json"], cd: dir, stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.SlotEnv.cmd("mix", ["lagrange.upgrade", tag, "--json"],
+        cd: dir,
+        stderr_to_stdout: true
+      )
 
   defp failed_step(out) do
     out

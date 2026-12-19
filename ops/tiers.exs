@@ -118,6 +118,21 @@ defmodule Ops.Tiers do
         end
       ],
       [
+        tag: :systemd,
+        needs: "a systemd user manager `systemctl --user` reaches, as on the loop host",
+        turned_on: "probed",
+        runs_in: "the loop package's suite on a host with a user manager",
+        probe: fn _env ->
+          exe = System.find_executable("systemctl")
+
+          exe != nil and
+            match?(
+              {_, 0},
+              System.cmd(exe, ["--user", "show-environment"], stderr_to_stdout: true)
+            )
+        end
+      ],
+      [
         tag: :ameriabank,
         needs: "AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env`",
         turned_on: "`mix test.live`",

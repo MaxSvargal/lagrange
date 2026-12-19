@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-966 a landing of loop code moves the loop's
-# checkout and units onto it between turns, and only then.
+# checkout and units onto it between turns, and only then; coding-loop/FR-10318
+# a failed restart stays named and is tried again at the next tick.
 defmodule Lagrange.Loop.CodeFollowTest do
   use Lagrange.Loop.Case, async: true
 
@@ -13,12 +14,15 @@ defmodule Lagrange.Loop.CodeFollowTest do
 
     def run(argv, _opts) do
       send(self(), {:systemd_run, argv})
-      {"", 0}
+
+      if Process.get(:code_follow_restart_fails),
+        do: {"Failed to connect to bus", 1},
+        else: {"", 0}
     end
   end
 
-  # A checkout detached at its fixture commit A, `main` and the followed
-  # `origin/green` at B, which touches `path`, and B in the land log.
+  # A checkout on `main` at its fixture commit A, the followed `origin/green`
+  # at B, which touches `path`, and B in the land log.
   defp landed!(dir, path) do
     root = repo!(dir, %{})
     a = commit(root, "HEAD")
@@ -26,14 +30,14 @@ defmodule Lagrange.Loop.CodeFollowTest do
     git!(root, ["add", "-A"])
     git!(root, ["commit", "-q", "-m", "land"])
     b = commit(root, "main")
-    git!(root, ["checkout", "-q", "--detach", a])
+    git!(root, ["reset", "-q", "--hard", a])
     git!(root, ["update-ref", "refs/remotes/origin/green", b])
     Store.log(Store.dir(root), %{"branch" => "loop/x", "outcome" => "landed", "merge" => b})
     {root, a, b}
   end
 
   defp follow_tick(root, compile),
-    do: tick(root, code_follow: [units: Units, compile: compile])
+    do: tick(root, code_follow: [units: Units, compile: compile, unit: "lagrange-loop-product"])
 
   defp compiles(log), do: ["sh", "-c", "echo compiled >> #{log}"]
 
@@ -143,6 +147,34 @@ defmodule Lagrange.Loop.CodeFollowTest do
 
     follow_tick(root, failing)
     assert compiled(log) == 1
+    refute_received {:systemd_run, _}
+  end
+
+  @tag scenario: "coding-loop/FR-10318/S1"
+  test "a failed restart stays named and is tried again at the next tick", %{dir: dir} do
+    {root, a, b} = landed!(dir, "packages/lagrange_loop/lib/x.ex")
+    log = Path.join(dir, "compile.log")
+
+    Process.put(:code_follow_restart_fails, true)
+    follow_tick(root, compiles(log))
+
+    assert commit(root, "HEAD") == b
+    assert_received {:systemd_run, _}
+    assert [item] = items(root)
+    assert item.reason =~ "Failed to connect to bus"
+
+    Process.delete(:code_follow_restart_fails)
+    follow_tick(root, compiles(log))
+
+    assert_received {:systemd_run, argv}
+    assert "lagrange-loop-product.service" in argv
+    assert compiled(log) == 1
+    assert items(root) == []
+
+    assert Enum.map(follows(root), &{&1.data["old"], &1.data["new"], &1.data["result"]}) ==
+             [{a, b, "restart_failed"}, {a, b, "restarted"}]
+
+    follow_tick(root, compiles(log))
     refute_received {:systemd_run, _}
   end
 end

@@ -126,7 +126,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   item once (`coding-loop/FR-206`): the first valid act wins, the same
   person's repeat reports `already applied`, and any other later act is
   refused with `already decided by NAME at TIME` and an `item_conflict` event.
-  `--by orchestrator` may not decide an item addressed to the person.
+  `--by orchestrator` may not decide an item addressed to the person unless
+  the estate's `person_delegate:` delegates it (`coding-loop/FR-10302`).
 
   `approve` on a detached `HEAD` puts its commit on `approve/<sha8>`, pushes
   that branch to the base's remote and checks out the earlier commit again
@@ -140,7 +141,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `systemd` user unit, or nothing for `none`, running `mix lagrange.loop
   watch` in this checkout. It prints the unit's path and the command that
   enables it, and never enables it. With no `loop: [prepare:]` it prints the
-  one the product's assets call for (`coding-loop/FR-654`).
+  one the product's assets call for (`coding-loop/FR-654`). `migrate` applies
+  the pending loop migrations of this code alone, as a runtime switch does
+  before it points the unit at new code (`coding-loop/FR-10319`).
 
   `mcp` serves every other command but `setup` as one MCP tool on standard
   input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`), recording its
@@ -252,6 +255,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["setup"] ->
         setup(profile)
 
+      ["migrate"] ->
+        :ok
+
       ["mcp"] ->
         with_repo(&mcp/0, :unchecked)
 
@@ -362,6 +368,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
             opts[:waste] -> waste_metrics(opts)
             opts[:tokens] -> token_metrics(opts)
             opts[:gate_time] -> gate_time_metrics(opts)
+            opts[:no_edit] -> no_edit_metrics(opts)
             opts[:autonomy] -> autonomy_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
             true -> metrics(opts)
@@ -970,6 +977,21 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  defp no_edit_metrics(opts) do
+    since = DateTime.add(DateTime.utc_now(), -(opts[:days] || 1) * 86_400)
+    rows = Lagrange.Loop.Vitals.no_edit_hours(cwd(), since)
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(rows))
+    else
+      for r <- rows,
+          do:
+            Mix.shell().info(
+              "#{r["window"]}  turns #{r["turns"] || "-"}  no edit #{r["no_edit"] || "-"}"
+            )
+    end
+  end
+
   defp metrics_days(opts) do
     rows =
       Status.metrics(cwd(), opts[:days] || 7, DateTime.utc_now(), policy: opts[:policy])
@@ -1140,7 +1162,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
         decision = Watch.tick(root, tick_opts)
         Mix.shell().info(Watch.summary(decision, before))
         work = Watch.startable(decision)
-        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+
+        # A held tick or one with a raised step leaves the last stamp standing.
+        if decision.complete,
+          do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+
         Map.take(decision, [:waiting])
       else
         before
@@ -1262,8 +1288,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp steer(opts), do: Keyword.take(opts, [:rev, :by]) ++ [surface: surface()]
 
-  # `--for` keeps one addressee's items; `--wait SECONDS` first blocks until
-  # a new item opens for it, keeping the wait marker (`coding-loop/FR-756`).
+  # `--for` keeps one addressee's items, and `--critical` the critical ones;
+  # `--wait SECONDS` first blocks until a new item opens for it, keeping the
+  # wait marker (`coding-loop/FR-756`).
   defp inbox(opts) do
     root = cwd()
     addressee = opts[:for]
@@ -1290,7 +1317,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       Mix.shell().info("none\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
     end
 
-    case Enum.filter(Lagrange.Loop.Inbox.entries(root, rows), &(addressee in [nil, &1.addressee])) do
+    addressees = Lagrange.Loop.Inbox.addressees(root, addressee)
+
+    case Enum.filter(
+           Lagrange.Loop.Inbox.entries(root, rows),
+           &((is_nil(addressee) or &1.addressee in addressees) and
+               (!opts[:critical] or &1.severity == "critical"))
+         ) do
       [] ->
         Mix.shell().info("nothing waits on a decision")
 
@@ -1330,7 +1363,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     items =
       Lagrange.Loop.Inbox.wait_from(cwd(), opts[:for] || "orchestrator", seconds,
         client: opts[:client] || Path.basename(System.user_home!()),
-        from_start: opts[:from_start] == true
+        from_start: opts[:from_start] == true,
+        critical: opts[:critical] == true
       )
 
     case items do
@@ -2716,6 +2750,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-2059`: a start applies the pending loop migrations the way setup does.
   defp started?(["run", _ | _], opts), do: !opts[:dry_run]
   defp started?(["watch"], _opts), do: true
+  defp started?(["migrate"], _opts), do: true
   defp started?(_rest, _opts), do: false
 
   defp migrate_pending! do

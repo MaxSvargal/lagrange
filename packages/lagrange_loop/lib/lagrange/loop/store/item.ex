@@ -7,9 +7,14 @@ defmodule Lagrange.Loop.Store.Item do
   the person, surface and session that gave it, and when. A run's ask and
   a draft's approval have no row of their own, so their decision is held
   by an item whose `target` names them, which no inbox listing shows.
+  Its `severity` is `critical` for a key of a class that stops the flow
+  (`coding-loop/FR-10301`).
   """
   @moduledoc tier: :internal
   use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
+
+  @critical "^(pin|land_ratio|stall|tick-step|hold-expired|" <>
+              "alert:(stuck|idle|delivery:lag|health-check)):"
 
   postgres do
     table("items")
@@ -64,6 +69,19 @@ defmodule Lagrange.Loop.Store.Item do
       change(set_attribute(:closed_at, &DateTime.utc_now/0))
     end
 
+    update :expire do
+      description("Closes an item past its retention as `expired`.")
+      change(set_attribute(:closed_at, &DateTime.utc_now/0))
+      change(set_attribute(:closed_as, "expired"))
+    end
+
+    update :seen do
+      description("Counts one more raise of an open item in `seen` and `last_seen_at`.")
+      accept([:reason])
+      change(atomic_update(:seen, expr(seen + 1)))
+      change(set_attribute(:last_seen_at, &DateTime.utc_now/0))
+    end
+
     update :revise do
       description("Rewrites the reason of an open item that still holds.")
       accept([:reason])
@@ -107,7 +125,7 @@ defmodule Lagrange.Loop.Store.Item do
 
       filter(expr(repo_root == ^arg(:repo_root) and is_nil(closed_at) and is_nil(target)))
 
-      prepare(build(sort: [inserted_at: :asc]))
+      prepare(build(sort: [inserted_at: :asc], load: [:severity]))
     end
 
     read :keyed do
@@ -136,6 +154,23 @@ defmodule Lagrange.Loop.Store.Item do
     attribute(:decided_session, :string, public?: true)
     attribute(:decided_at, :utc_datetime_usec, public?: true)
     attribute(:closed_at, :utc_datetime_usec, public?: true)
+    attribute(:closed_as, :string, public?: true)
+    attribute(:seen, :integer, allow_nil?: false, default: 1, public?: true)
+    attribute(:last_seen_at, :utc_datetime_usec, public?: true)
     create_timestamp(:inserted_at)
   end
+
+  calculations do
+    calculate(
+      :severity,
+      :string,
+      expr(if fragment("? ~ ?", key, ^@critical), do: "critical", else: "normal"),
+      public?: true,
+      description: "`critical` for a class that stops the flow, else `normal`."
+    )
+  end
+
+  @doc "The key pattern of the flow-stopping classes."
+  @spec critical() :: String.t()
+  def critical, do: @critical
 end

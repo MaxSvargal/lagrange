@@ -5,7 +5,9 @@ defmodule Lagrange.Loop.Reap do
   had, or to `failed` when it has no ask, with a `reaped` event. A
   `running` run is live while its loop has no outcome (the loop's owner
   runs it), or while the `answer` process its newest `answered` event
-  names by `mark/0` still runs; a process on another host counts as live.
+  names by `mark/0` still runs on this host and boot; a process on another
+  host counts as live only while that host holds a live key of the loop
+  (`coding-loop/FR-10329`).
   A run whose newest `delivery_started` of an open decision follows its last
   `answered` and `loop_ended` events is left to the delivery pass
   (`coding-loop/FR-736`).
@@ -26,17 +28,18 @@ defmodule Lagrange.Loop.Reap do
   require Ash.Query
 
   alias Lagrange.Loop.{Git, Inbox, Worktree}
-  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Lease, Loop, TaskRun}
 
   @rule "rule:orphaned"
   @limit 3
   @lead "the loop's process (owner "
 
-  @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
+  @doc "the fields that name this OS process in an `answered` event: its pid, start time, host and boot."
   @spec mark() :: %{String.t() => String.t() | nil}
   def mark do
     pid = System.pid()
-    %{"pid" => pid, "started" => started(pid), "host" => host()}
+    [host, boot | _] = String.split(Lease.holder(), "/")
+    %{"pid" => pid, "started" => started(pid), "host" => host, "boot" => boot}
   end
 
   @doc "Parks or fails each `running` task run of `root` that is not live; the runs it reaped."
@@ -57,7 +60,7 @@ defmodule Lagrange.Loop.Reap do
   defp dead(run) do
     case Ash.get(Loop, run.loop_id) do
       {:ok, %{outcome: nil}} -> nil
-      {:ok, loop} -> if delivering?(run), do: nil, else: gone(answered(run), loop.outcome)
+      {:ok, loop} -> if delivering?(run), do: nil, else: gone(answered(run), loop.outcome, run)
       {:error, _} -> "its loop is gone"
     end
   end
@@ -86,17 +89,43 @@ defmodule Lagrange.Loop.Reap do
     |> Ash.exists?()
   end
 
-  defp gone(nil, outcome), do: "its loop ended #{outcome} and no answer resumed it"
+  defp gone(nil, outcome, _run), do: "its loop ended #{outcome} and no answer resumed it"
 
-  defp gone(%{data: data}, outcome) do
+  # `coding-loop/FR-10329`: an answer process is live only on a host and boot that
+  # still run it; on another host only while it holds a live key of the loop.
+  defp gone(%{data: data}, outcome, run) do
     pid = data["pid"]
+    [host, boot | _] = String.split(Lease.holder(), "/")
 
     cond do
-      is_nil(pid) -> "its loop ended #{outcome} and its answer recorded no process"
-      data["host"] && data["host"] != host() -> nil
-      data["started"] && started(pid) == data["started"] -> nil
-      true -> "the answer process #{pid} is gone"
+      is_nil(pid) ->
+        "its loop ended #{outcome} and its answer recorded no process"
+
+      data["host"] not in [nil, host] ->
+        if keyed?(run.loop_id, data["host"]),
+          do: nil,
+          else: "the answer process #{pid} ran on #{data["host"]}, which holds no live key of it"
+
+      data["boot"] not in [nil, boot] ->
+        "the answer process #{pid} ran before #{host} restarted"
+
+      data["started"] && started(pid) == data["started"] ->
+        nil
+
+      true ->
+        "the answer process #{pid} is gone"
     end
+  end
+
+  defp keyed?(loop_id, host) do
+    now = DateTime.utc_now()
+
+    Lease
+    |> Ash.Query.filter(
+      loop_id == ^loop_id and expires_at > ^now and
+        fragment("split_part(?, '/', 1)", holder) == ^host
+    )
+    |> Ash.exists?()
   end
 
   defp answered(run) do
@@ -291,10 +320,5 @@ defmodule Lagrange.Loop.Reap do
       {out, 0} -> String.trim(out)
       _ -> nil
     end
-  end
-
-  defp host do
-    {:ok, name} = :inet.gethostname()
-    to_string(name)
   end
 end

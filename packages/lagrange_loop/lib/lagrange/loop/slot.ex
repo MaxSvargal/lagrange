@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Slot do
   a parked run's changes then stay under its kept ref, not in the slot
   (`coding-loop/FR-587`), and `<n>.hold` names the process that took it
   (`coding-loop/FR-836`). Takes and owner-checked returns are one at a
-  time under `<pool>/take.lock`, a file holding the taker's OS pid. The file
+  time under `<pool>/take.lock`, a `flock(1)` the taker holds. The file
   `<pool>/POOL` marks the directory as a pool, so `Gc` never removes a slot
   as a worktree.
   """
@@ -103,7 +103,7 @@ defmodule Lagrange.Loop.Slot do
         try do
           fun.()
         after
-          File.rm(lock)
+          Warm.release_lock(lock)
         end
 
       :busy when tries > 0 ->
@@ -145,7 +145,7 @@ defmodule Lagrange.Loop.Slot do
             end
           end)
         after
-          File.rm(lock)
+          Warm.release_lock(lock)
         end
 
       :busy ->
@@ -280,8 +280,11 @@ defmodule Lagrange.Loop.Slot do
 
   First every process whose working directory lies inside the slot, left
   by a loop that ended, is stopped: TERM, then KILL 2 s on
-  (`coding-loop/FR-2043`). A host without `/proc` skips the stop. A clean
-  that still fails stops them again and cleans once more.
+  (`coding-loop/FR-2043`), and every process of any account in the cgroup
+  of the run unit that switched the slot last, `<n>.cgroup`, is killed
+  (`coding-loop/FR-10322`). A host without `/proc` skips the stop. A clean
+  that still fails stops them again and cleans once more. A run unit
+  (`LAGRANGE_LOOP_RUN` set) that switched the slot records its own cgroup.
   """
   @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}
   def switch(repo, path, how, opts \\ []) do
@@ -297,6 +300,7 @@ defmodule Lagrange.Loop.Slot do
       uid = Keyword.get_lazy(opts, :uid, &uid/0)
       own_build(path, uid)
       own_deps(path, uid)
+      record_user(path)
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
@@ -317,6 +321,8 @@ defmodule Lagrange.Loop.Slot do
   @stop_poll_ms 100
 
   defp stop_inside(path) do
+    stop_user(path)
+
     case inside(Path.expand(path)) do
       [] ->
         :ok
@@ -360,6 +366,37 @@ defmodule Lagrange.Loop.Slot do
       Process.sleep(@stop_poll_ms)
       await_gone(alive, left_ms - @stop_poll_ms)
     end
+  end
+
+  @cgroups "/sys/fs/cgroup"
+
+  defp record_user(path) do
+    with run when is_binary(run) <- Lagrange.Env.get("LAGRANGE_LOOP_RUN"),
+         group when is_binary(group) <- own_cgroup(),
+         {:ok, %File.Stat{inode: inode}} <- File.stat(@cgroups <> group) do
+      File.write(path <> ".cgroup", "#{inode} #{group}")
+    else
+      _ -> File.rm(path <> ".cgroup")
+    end
+  end
+
+  defp stop_user(path) do
+    with {:ok, text} <- File.read(path <> ".cgroup"),
+         [inode, group] <- String.split(text),
+         {inode, ""} <- Integer.parse(inode),
+         own when is_binary(own) <- own_cgroup(),
+         false <- String.starts_with?(own <> "/", group <> "/"),
+         {:ok, %File.Stat{inode: ^inode}} <- File.stat(@cgroups <> group),
+         :ok <- File.write(Path.join([@cgroups, group, "cgroup.kill"]), "1") do
+      Logger.info("slot #{path}: killed the processes of #{group}, which switched it last")
+    end
+  end
+
+  defp own_cgroup do
+    with {:ok, text} <- File.read("/proc/self/cgroup"),
+         [_, group] <- Regex.run(~r/^0::(\S+)$/m, text),
+         do: group,
+         else: (_ -> nil)
   end
 
   @warm ["deps", "_build"]

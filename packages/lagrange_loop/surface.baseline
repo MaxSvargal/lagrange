@@ -31,7 +31,6 @@ test-only Lagrange.Loop.Priority.set/4
 test-only Lagrange.Loop.Prompt.findings_shown/0
 test-only Lagrange.Loop.Prompt.reviewer/6
 test-only Lagrange.Loop.Reviewer.tools/0
-test-only Lagrange.Loop.Seat.kind/0
 test-only Lagrange.Loop.Sessions.continue_prompt/0
 test-only Lagrange.Loop.Steer.order/2
 test-only Lagrange.Loop.Steward.ChainWaiter.feed/1

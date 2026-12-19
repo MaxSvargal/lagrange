@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The plugin marks a session an orchestrator client on its own machine when it loads the `lagrange-orchestrator` skill or starts as the plugin's agent (`coding-loop/FR-10305`), and after each compaction of such a session adds the re-orientation as context: reload the skill, run `brief --orchestrator` through the host's MCP or ssh first, start the inbox wait and read the memory index's hard rules (`coding-loop/FR-10306`). `mix gatehouse.openspec.skills --role operator` enables the plugin at local scope for Claude Code and writes the `lagrange-loop` entry as an ssh command when the estate names a loop host; `Gatehouse.OpenSpec.SkillsInstall.loop_host/1` (`coding-loop/FR-10307`).
 - `mix gatehouse.openspec.lane.new` and the plugin's `gate-worker.sh` and `session-start.sh` copy deps and `_build` with `-p`, keeping mtimes on every path, so a Linux lane does not recompile its dependencies (`coding-loop/FR-2026`).
 - The `task_ledger` step declares `load: :steady` (`testing/FR-1378`): a red ledger fails at once instead of waiting for a seat under its load ceiling.
 - The shipped `lagrange-orchestrator` skill runs `mix gatehouse.heavy room --running N` before each local spawn or local loop, spawns none while it exits 75, asks again when an agent hands back or after ten minutes, and never stops, pauses or renices a running agent for load (`coding-loop/FR-619`).

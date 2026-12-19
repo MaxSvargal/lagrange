@@ -336,7 +336,7 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp upgrade(dir, sha, env),
     do:
-      System.cmd("mix", ["lagrange.upgrade", sha, "--json"],
+      Lagrange.Loop.SlotEnv.cmd("mix", ["lagrange.upgrade", sha, "--json"],
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -360,7 +360,8 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp upgrade_step(%{"step" => step, "result" => result}), do: %{step: step, result: result}
 
-  defp mix(dir, args, env), do: System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
+  defp mix(dir, args, env),
+    do: Lagrange.Loop.SlotEnv.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
 
   defp failure(step, out), do: %{step: step, result: "failed", output: tail(out)}
 
