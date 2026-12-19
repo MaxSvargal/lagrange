@@ -238,4 +238,45 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     assert %{decision: "x", decided_by: "bo"} = Ash.get!(Item, item.id)
     assert {:ok, :already_applied} = Decide.decide(root, {:item, item.id}, "x", person: "bo")
   end
+
+  # guards: coding-loop/FR-1899 the brief marks a ledger writer silent for
+  # over a day as history, so a stale peer is not read as a live one.
+  defp written!(root, person, key, inserted, updated) do
+    Ash.Seed.seed!(LedgerEntry, %{
+      repo_root: root,
+      kind: "note",
+      key: key,
+      text: "t",
+      person: person,
+      surface: "cli",
+      inserted_at: inserted,
+      updated_at: updated
+    })
+  end
+
+  @tag scenario: "coding-loop/FR-1899/S1"
+  test "an old writer is labelled", %{dir: dir} do
+    root = fixture(dir)
+    now = DateTime.utc_now()
+    three_days = DateTime.add(now, -3, :day)
+    hour = DateTime.add(now, -1, :hour)
+
+    written!(root, "a", "k-a", three_days, three_days)
+    written!(root, "b", "k-b", hour, hour)
+    # An entry made 3 days ago and edited an hour ago is a live write.
+    written!(root, "c", "k-c", three_days, hour)
+
+    body = Orchestrator.brief(root, now: now).body
+    lines = String.split(body, "\n")
+
+    line = fn person ->
+      Enum.find(lines, &String.starts_with?(&1, "  #{person} (cli): last write"))
+    end
+
+    assert line.("a") =~ "3d ago"
+    assert line.("a") =~ "history, not a live peer"
+    assert line.("b") =~ "1h ago"
+    refute line.("b") =~ "history, not a live peer"
+    refute line.("c") =~ "history, not a live peer"
+  end
 end

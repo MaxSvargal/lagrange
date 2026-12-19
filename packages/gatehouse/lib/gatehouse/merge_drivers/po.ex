@@ -3,7 +3,9 @@ defmodule Gatehouse.MergeDrivers.Po do
   The `po` merge driver of a gettext catalog (`coding-loop/FR-2690`). Entries
   are keyed by `msgctxt` and `msgid`: an entry one side added, changed or
   removed takes that side, an entry both sides changed alike is kept once,
-  and an entry both sides changed differently stays marked. The output is
+  an entry whose sides differ in comments alone (a moved `#:` reference) or in the
+  header keeps ours, and an entry whose msgid or msgstr lines both sides changed
+  differently stays marked. The output is
   sorted by `msgid` as `mix gettext.extract --sort-by-msgid` writes it, the
   header first. A side that does not parse takes git's text merge.
   Uses Elixir's standard library alone, so `priv/po_merge.exs` loads it from
@@ -23,7 +25,7 @@ defmodule Gatehouse.MergeDrivers.Po do
 
       picked =
         for key <- Enum.sort_by(keys, fn {ctxt, id} -> {id, ctxt || ""} end),
-            do: pick(b[key], o[key], t[key], marker)
+            do: pick(key, b[key], o[key], t[key], marker)
 
       text = picked |> Enum.map(&elem(&1, 1)) |> Enum.reject(&is_nil/1) |> Enum.join("\n\n")
       status = if Enum.any?(picked, &match?({:conflict, _}, &1)), do: :conflict, else: :ok
@@ -42,11 +44,29 @@ defmodule Gatehouse.MergeDrivers.Po do
     if status == :ok, do: 0, else: 1
   end
 
-  defp pick(_base, same, same, _marker), do: {:ok, same}
-  defp pick(base, base, theirs, _marker), do: {:ok, theirs}
-  defp pick(base, ours, base, _marker), do: {:ok, ours}
+  defp pick(_key, _base, same, same, _marker), do: {:ok, same}
+  defp pick(_key, base, base, theirs, _marker), do: {:ok, theirs}
+  defp pick(_key, base, ours, base, _marker), do: {:ok, ours}
+  defp pick({nil, ""}, _base, ours, _theirs, _marker), do: {:ok, ours}
 
-  defp pick(_base, ours, theirs, marker) do
+  defp pick(_key, base, ours, theirs, marker) do
+    case {body(base), body(ours), body(theirs)} do
+      {_, same, same} -> {:ok, ours}
+      {base, base, _} -> {:ok, theirs}
+      {base, _, base} -> {:ok, ours}
+      _ -> conflict(ours, theirs, marker)
+    end
+  end
+
+  defp body(nil), do: nil
+
+  defp body(block),
+    do:
+      block
+      |> String.split("\n")
+      |> Enum.reject(&(String.starts_with?(&1, "#") and not String.starts_with?(&1, "#~")))
+
+  defp conflict(ours, theirs, marker) do
     marked =
       [String.duplicate("<", marker) <> " ours", ours, String.duplicate("=", marker), theirs] ++
         [String.duplicate(">", marker) <> " theirs"]

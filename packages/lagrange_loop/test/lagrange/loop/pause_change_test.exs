@@ -86,7 +86,17 @@ defmodule Lagrange.Loop.PauseChangeTest do
       tip = git!(f.root, ["rev-parse", c.branch])
       d_claim = Claims.read(f.root)["d"]
 
-      mix_loop(f, ["pause", "--change", "c", "--by", "orchestrator", "--reason", "worked locally"])
+      mix_loop(f, [
+        "pause",
+        "--change",
+        "c",
+        "--by",
+        "orchestrator",
+        "--reason",
+        "worked locally",
+        "--lift",
+        "the lane lands"
+      ])
 
       assert unit_state(f, c) == "inactive"
       assert Ash.get!(Loop, c.loop.id).outcome == :stopped
@@ -102,7 +112,7 @@ defmodule Lagrange.Loop.PauseChangeTest do
       assert hold.by == "orchestrator"
 
       assert Status.report(f.root) =~
-               "  change:c: set by orchestrator: paused: worked locally; lift with mix lagrange.loop resume --change c"
+               "  change:c: set by orchestrator: paused: worked locally; lifts when the lane lands"
     end
 
     @tag scenario: "coding-loop/FR-436/S2"

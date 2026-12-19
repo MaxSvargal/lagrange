@@ -33,7 +33,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @plugin "gatehouse-openspec@gatehouse"
     @marketplace %{"source" => %{"source" => "github", "repo" => "GravitinoUp/lagrange"}}
 
-    @po "priv/gettext/**/*.po merge=po"
+    @po ["*.po merge=po", "*.pot merge=po"]
     @gates [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
 
     @impl Igniter.Mix.Task
@@ -110,7 +110,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     defp attributes(igniter) do
-      lines = (igniter |> kinds() |> Attributes.lines()) ++ [@po]
+      lines = (igniter |> kinds() |> Attributes.lines()) ++ @po
 
       Igniter.create_or_update_file(
         igniter,

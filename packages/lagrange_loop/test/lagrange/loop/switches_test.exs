@@ -86,7 +86,15 @@ defmodule Lagrange.Loop.SwitchesTest do
     test "the orchestrator pauses and resumes", %{dir: dir} do
       root = repo!(dir, %{"c" => planned()})
 
-      mix_loop(root, ["pause", "--by", "orchestrator", "--reason", "deploy window"])
+      mix_loop(root, [
+        "pause",
+        "--by",
+        "orchestrator",
+        "--reason",
+        "deploy window",
+        "--lift",
+        "the deploy ends"
+      ])
 
       assert [hold] = holds(root)
       assert hold.target == "all"
