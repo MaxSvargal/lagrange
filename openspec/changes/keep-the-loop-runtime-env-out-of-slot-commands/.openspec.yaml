@@ -6,4 +6,5 @@ depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: loop
+metric: slot_commands_with_runtime_build_env lower
 origin: agent
