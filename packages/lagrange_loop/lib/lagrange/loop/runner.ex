@@ -3846,7 +3846,7 @@ defmodule Lagrange.Loop.Runner do
         })
 
         Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id}, action: :park)
-        {%{st | session: nil}, {:undelivered, text}}
+        {%{st | session: nil}, {:undelivered, limit_wait(reason) || text}}
 
       {{:ok, turn}, _} ->
         figures =
@@ -7215,6 +7215,22 @@ defmodule Lagrange.Loop.Runner do
        "still waits on its ask, the answer kept"}
   end
 
+  @limit_wait "limit refused:"
+
+  # `coding-loop/FR-10328`: a usage limit or egress refusal during a delivery is a wait.
+  defp limit_wait({kind, text}) when kind in [:limited, :no_egress], do: {:limit, text}
+  defp limit_wait(_reason), do: nil
+
+  @doc """
+  Whether the answer error `reason` is a wait that counts towards no try: no free slot
+  (`coding-loop/FR-587`) or a usage limit refusal (`coding-loop/FR-10328`).
+  """
+  @spec wait?(term()) :: boolean()
+  def wait?(reason),
+    do:
+      slot_wait?(reason) or
+        (is_binary(reason) and String.starts_with?(reason, "answer: #{@limit_wait}"))
+
   @doc "Whether the answer error `reason` is a wait for a free slot (`coding-loop/FR-587`)."
   @spec slot_wait?(term()) :: boolean()
   def slot_wait?(reason),
@@ -7290,6 +7306,11 @@ defmodule Lagrange.Loop.Runner do
       })
 
     case outcome do
+      {:undelivered, {:limit, text}} ->
+        {:error,
+         "answer: #{@limit_wait} #{text}; run #{String.slice(run.id, 0, 8)} still waits on its " <>
+           "ask, the answer kept for the next delivery"}
+
       {:undelivered, fault} ->
         {:error,
          "the answer was not delivered: #{fault}\nrun #{run.id} still waits on a person " <>
