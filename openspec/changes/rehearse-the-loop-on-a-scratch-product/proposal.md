@@ -1,6 +1,6 @@
 ## Why
 
-The systemic review of 2026-12-19 (`~/manual/review-1219/test-architecture.md`, section 6.3 and lane L5 of 6.8) designs a production rehearsal: a real copy of the loop runs a candidate commit on a generated scratch product with a scripted CLI coder that costs no model tokens, then asserts end invariants, among them that no turn's environment leaks the loop service's variables (incident class R1). Nothing generates such a product today, and the stand's coders are Elixir modules (`Lagrange.Loop.Stand.WorldCoder`) or a replay keyed by a global turn counter (`Lagrange.Loop.Stand.ReplayCli`), so parallel slots cannot share one, the real `Lagrange.Loop.Agent.Cli` is skipped, and no turn's environment is seen.
+The systemic review of 2026-12-19 (`~/manual/review-1219/test-architecture.md`, section 6.3 and lane L5 of 6.8) designs a production rehearsal: a real copy of the loop runs a candidate commit on a generated scratch product with a scripted CLI coder that costs no model tokens, then asserts end invariants, among them that no turn's environment leaks the loop service's variables (incident class R1). Nothing generates such a product today, and the stand's coders are Elixir modules (`Lagrange.Loop.Stand.WorldCoder`) or a replay keyed by a global turn counter (`Lagrange.Loop.Stand.ReplayCli`), so parallel slots cannot share one, the real `Lagrange.Loop.Agent.Cli` is skipped, and no turn's environment is seen. See design.md, Evidence.
 
 ## What Changes
 
