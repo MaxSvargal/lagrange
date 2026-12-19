@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.Health do
 
     if since && DateTime.diff(tick.now, since) >= minutes * 60 do
       at = since |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-      key = "stall:" <> at
+      key = "stall:idle"
       waits = Enum.map(tick.waiting, fn {change, reason} -> "#{change}: #{reason}" end)
 
       attrs = %{
@@ -97,10 +97,11 @@ defmodule Lagrange.Loop.Health do
               reasons(tick.waiting)
           )
 
-      Inbox.close(root, "stall:", [key])
+      Inbox.close(root, "stall:2")
       :stalled
     else
-      Inbox.close(root, "stall:")
+      Inbox.close(root, "stall:idle")
+      Inbox.close(root, "stall:2")
       :moving
     end
   end

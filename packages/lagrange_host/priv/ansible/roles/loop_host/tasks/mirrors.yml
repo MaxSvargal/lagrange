@@ -278,3 +278,26 @@
   loop: "{{ lagrange_loop_repos }}"
   loop_control:
     label: "{{ item.name }}"
+
+# The pre-receive hook loads a pushed `.gatehouse.exs` of main with the loop checkout's compiled code (deployment/FR-9355);
+# a mirror with no loop checkout holds no such file.
+- name: Each mirror with a loop checkout names the code its pre-receive hook checks a settings push with
+  ansible.builtin.copy:
+    content: |
+      lib={{ (item.path | default('~/loops/' ~ item.name)) | regex_replace('^~', '/home/' ~ lagrange_loop_owner.name) }}/_build/dev/lib
+      ref=refs/heads/main
+    dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/lagrange-settings-check"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0664"
+  loop: "{{ lagrange_loop_checkout_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: A mirror without a loop checkout holds no settings check file
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/lagrange-settings-check"
+    state: absent
+  loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_checkout_repos | map(attribute='name') | list) | list }}"
+  loop_control:
+    label: "{{ item.name }}"

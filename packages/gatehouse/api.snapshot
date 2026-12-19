@@ -65,6 +65,7 @@ fun Gatehouse.Clone.copy/3
 fun Gatehouse.Clone.full_copy/1
 fun Gatehouse.Clone.full_copy/2
 fun Gatehouse.Config.ash_domains/1
+fun Gatehouse.Config.check/1
 fun Gatehouse.Config.child_env/0
 fun Gatehouse.Config.env/1
 fun Gatehouse.Config.explain/1

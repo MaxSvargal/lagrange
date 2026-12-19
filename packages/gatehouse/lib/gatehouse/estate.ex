@@ -12,7 +12,7 @@ defmodule Gatehouse.Estate do
   @top ~w(version remotes hosts repos)a
   @remote_keys ~w(mirror public)a
   @host_keys ~w(address user loop_owner mirror_root loops prepush steward)a
-  @repo_keys ~w(role host branch public forward pins loop prepush checkout staging steward dir)a
+  @repo_keys ~w(role host branch public forward pins loop prepush checkout staging steward dir person_delegate)a
   @roles ~w(platform product library)a
   @raises ~w(manual after_green_main after_main)a
   @pointer_keys ~w(estate root dirs)a
@@ -408,6 +408,7 @@ defmodule Gatehouse.Estate do
          {:ok, forward} <- forward(keys[:forward], path ++ ["forward"], file, lines),
          {:ok, pins} <- pins(Keyword.get(keys, :pins, []), path ++ ["pins"], file, lines),
          :ok <- sub(keys, :staging, [serve: :string, deploy_on: :string], path, file, lines),
+         :ok <- sub(keys, :person_delegate, [to: :any, grant: :any], path, file, lines),
          :ok <- steward(keys[:steward], path ++ ["steward"], file, lines) do
       {:ok,
        %{
