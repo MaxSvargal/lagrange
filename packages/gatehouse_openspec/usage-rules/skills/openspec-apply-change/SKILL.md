@@ -97,12 +97,15 @@ Implement tasks from an OpenSpec change.
    - Mark task complete in the tasks file: `- [ ]` → `- [x]`
    - Continue to next task
 
-   **Pause if:**
-   - Task is unclear → ask for clarification
-   - Implementation reveals a design issue → suggest updating artifacts
-   - A task needs work beyond what the spec and tasks describe, or you are tempted to drop, narrow, defer, or accept exceptions to specified behavior to make it fit → surface the added scope and ask; do not absorb it silently
-   - Error or blocker encountered → report and wait for guidance
+   **An open choice: decide, record the choice in the closing note, go on.**
+   - Task is unclear → take the reading the spec and the code support best, name it and its source in the closing note
+   - Implementation reveals a design issue → finish the task as specified and name the artifact update in the closing note
+   - A task needs work beyond what the spec and tasks describe → do the specified work, never drop, narrow, defer or accept exceptions to it, and name the added scope in the closing note
+   - Error encountered → fix it; a check you cannot run here is the runner's
+   - Only a blocker of `lagrange-lane-protocol`'s escalation or wait kinds stops a task: change nothing and set `blocked` with its `kind`, `on` and `evidence`
    - User interrupts
+
+   Every turn ends with an edit or a `blocked` note with its `kind`; a turn that only reads and plans is a wasted turn.
 
    **Test rung.** Before writing the test of a task, pick the highest rung of
    the test ladder that fits (skill `lagrange-test-kit`, "The ladder"): derived
@@ -165,13 +168,13 @@ Implement tasks from an OpenSpec change.
      after `openspec archive`, run `mix gatehouse.openspec.lock --write` and
      commit the lock with the archive.
 
-7. **On completion or pause, show status**
+7. **On completion or a blocker, show status**
 
    Display:
    - Tasks completed this session
    - Overall progress: "N/M tasks complete"
    - If all done: suggest archive
-   - If paused: explain why and wait for guidance
+   - If blocked: the `blocked` note's `kind`, `on` and `evidence`
 
 **Output During Implementation**
 
@@ -204,35 +207,24 @@ Working on task 4/7: <task description>
 All tasks complete! You can archive this change with `/openspec-archive-change`.
 ```
 
-**Output On Pause (Issue Encountered)**
+**Output On a Blocker**
 
 ```
-## Implementation Paused
+## Implementation Blocked
 
 **Change:** <change-name>
-**Schema:** <schema-name>
 **Progress:** 4/7 tasks complete
-
-### Issue Encountered
-<description of the issue>
-
-**Options:**
-1. <option 1>
-2. <option 2>
-3. Other approach
-
-What would you like to do?
+**Blocked:** <kind> on <task or change> - <evidence>
 ```
 
 **Guardrails**
 - Keep going through tasks until done or blocked
 - Always read context files before starting (from the apply instructions output)
-- If task is ambiguous, pause and ask before implementing
-- If implementation reveals issues, pause and suggest artifact updates
+- If a task is ambiguous or reveals an issue, decide, record the choice in the closing note, go on
 - Keep code changes minimal and scoped to each task
 - Update task checkbox immediately after completing each task
-- Pause on errors, blockers, or unclear requirements - don't guess
-- When a task needs work beyond what the spec describes, surface the added scope and pause - never silently narrow, defer, or simplify away specified behavior
+- Fix errors; only an escalation or wait kind is a blocker
+- When a task needs work beyond what the spec describes, do it and name the added scope in the closing note - never silently narrow, defer, or simplify away specified behavior
 - Only mark a task `- [x]` when its specified behavior is fully implemented, not when it is partially done or deferred
 - Use contextFiles from CLI output, don't assume specific file names
 - Do not use context or operation guidance as proof that a task is complete
@@ -246,4 +238,4 @@ What would you like to do?
 This skill supports the "actions on a change" model:
 
 - **Can be invoked anytime**: Before all artifacts are done (if tasks exist), after partial implementation, interleaved with other actions
-- **Allows artifact updates**: If implementation reveals design issues, suggest updating artifacts - not phase-locked, work fluidly
+- **Allows artifact updates**: If implementation reveals design issues, name the artifact update in the closing note - not phase-locked, work fluidly
