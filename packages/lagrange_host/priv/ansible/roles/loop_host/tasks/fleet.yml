@@ -58,7 +58,7 @@
     marker: "# {mark} lagrange fleet"
     block: "{{ lagrange_fleet.known_hosts | join('\n') }}"
 
-- name: The fleet key for the peers' addresses
+- name: The fleet key for the peers' addresses, and one shared connection per account and peer
   ansible.builtin.copy:
     dest: "{{ lagrange_fleet_ssh_config }}"
     mode: "0644"
@@ -66,6 +66,12 @@
       Host {{ lagrange_fleet.peers | join(' ') }}
         IdentityFile {{ lagrange_fleet_key }}
         IdentitiesOnly yes
+      Match host {{ lagrange_fleet.peers | join(',') }} exec "test -w %d/.ssh"
+        ControlMaster auto
+        ControlPath %d/.ssh/lagrange-%C
+        ControlPersist {{ lagrange_fleet_ssh_persist }}
+        ServerAliveInterval 30
+        ServerAliveCountMax 3
   when: lagrange_fleet.peers | length > 0
 
 - name: The heavy-run seats this host routes to

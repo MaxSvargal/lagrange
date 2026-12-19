@@ -1,0 +1,9 @@
+# Written by the loop_host role; a hand edit is restored.
+[Unit]
+Description=Release the logind sessions left closing with no leader
+
+[Service]
+Type=oneshot
+ExecStart={{ lagrange_sessions }} --limit {{ lagrange_sessions_limit }}
+TimeoutStartSec=10min
+Nice=19

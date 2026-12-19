@@ -582,4 +582,16 @@ lagrange_fleet_key: /etc/lagrange/fleet.key
 lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"
 lagrange_fleet_known_hosts: /etc/ssh/ssh_known_hosts
 lagrange_fleet_ssh_config: /etc/ssh/ssh_config.d/lagrange-fleet.conf
+# The logind session sweep: as root, releases the sessions left closing with no leader, and
+# fails its unit, which the health pass reports, while more than lagrange_sessions_limit stay listed.
+lagrange_sessions_enabled: true
+lagrange_sessions_start: true
+lagrange_sessions: /usr/local/bin/lagrange-sessions
+lagrange_sessions_units: /etc/systemd/system
+lagrange_sessions_file_owner: root
+lagrange_sessions_schedule: "*:0/10"
+lagrange_sessions_limit: 1000
+lagrange_sessions_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '~\\1') | list }}"
+# How long an account's shared connection to a peer outlives its last ssh.
+lagrange_fleet_ssh_persist: 10m
 lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs

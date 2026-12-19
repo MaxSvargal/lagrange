@@ -14,16 +14,17 @@ defmodule LagrangeHost.LoopHostHealthTest do
   @role Path.join(LagrangeHost.package_roles(), "loop_host")
   @collector Path.join(@role, "files/lagrange-health-units")
 
-  # `systemctl` answers by its arguments: the system and dev1 each have one failed
-  # unit and one timer; dev2's user manager does not answer.
+  # `systemctl` answers by its arguments and the runtime dir `setpriv` gives it: the
+  # system and dev1 each have one failed unit and one timer; dev2's user manager
+  # does not answer.
   @systemctl ~S"""
   #!/bin/sh
   echo "$*" >> "$STUB_LOG"
-  case "$*" in
-    *dev2@*) echo "Failed to connect to bus: No medium found" >&2; exit 1 ;;
+  case "$XDG_RUNTIME_DIR" in
+    /run/user/1002) echo "Failed to connect to bus: No medium found" >&2; exit 1 ;;
   esac
   scope=system
-  case "$*" in *dev1@*) scope=dev1 ;; esac
+  case "$XDG_RUNTIME_DIR" in /run/user/1001) scope=dev1 ;; esac
   case "$*" in
     *list-units*) echo "lagrange-$scope-x.service loaded failed failed X of $scope" ;;
     *list-timers*) echo "Sat 2026-11-28 10:00:00 UTC 1min Sat 2026-11-28 09:58:00 UTC 1min ago lagrange-$scope.timer lagrange-$scope.service" ;;
@@ -31,7 +32,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
   esac
   """
 
-  # `journalctl` logs four restarts of each unit and one error line; `id` answers 1000;
+  # `journalctl` logs four restarts of each unit and one error line; `id` answers 1002 for dev2 and 1001 else;
   # `ssh` answers the lane gate's `load`; one `claude` runs in a loop unit.
   @stubs %{
     "journalctl" => ~S"""
@@ -41,7 +42,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
       *USER_UNIT=*) for i in 1 2 3 4; do echo "x: Scheduled restart job, restart counter is at $i."; done ;;
     esac
     """,
-    "id" => "#!/bin/sh\necho 1000\n",
+    "id" => "#!/bin/sh\ncase \"$*\" in *dev2) echo 1002 ;; *) echo 1001 ;; esac\n",
+    "setpriv" => "#!/bin/sh\necho \"setpriv $*\" >> \"$STUB_LOG\"\nshift 3\nexec \"$@\"\n",
     "ssh" => "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\necho \"3.5 64\"\n"
   }
 
@@ -79,6 +81,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
               {"LAGRANGE_SYSTEMCTL", stub},
               {"LAGRANGE_JOURNALCTL", Path.join(dir, "journalctl")},
               {"LAGRANGE_ID", Path.join(dir, "id")},
+              {"LAGRANGE_SETPRIV", Path.join(dir, "setpriv")},
               {"LAGRANGE_MIX_SSH", Path.join(dir, "ssh")},
               {"LAGRANGE_MIX_CONF", conf},
               {"LAGRANGE_PROC", proc},
@@ -161,7 +164,12 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "TZ=UTC"
 
     log = File.read!(Path.join(dir, "log"))
-    assert log =~ "--user -M dev1@ list-units --failed --plain --no-legend"
+
+    assert log =~
+             "setpriv --reuid=1001 --regid=1001 --init-groups env XDG_RUNTIME_DIR=/run/user/1001 "
+
+    assert log =~ ~r{^--user list-units --failed --plain --no-legend$}m
+    refute log =~ " -M "
   end
 
   @tag scenario: "deployment/FR-1686/S1"

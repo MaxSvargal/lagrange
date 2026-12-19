@@ -256,27 +256,29 @@ defmodule Lagrange.Loop.AgentShare do
     end
   end
 
-  # A user unit is read through its user's manager, which may refuse a reader
-  # that is not root or that user: then the workload names no unit.
+  # A user unit is read only by its own user, without `-M USER@`, which opens a
+  # logind session per call: another user's unit names none.
   defp working_directory(unit, uid) do
-    scope = if uid, do: ["--user", "-M", user(uid) <> "@"], else: []
-    args = scope ++ ["show", unit, "-p", "WorkingDirectory", "--value"]
+    with {:ok, scope} <- manager(uid) do
+      show(scope ++ ["show", unit, "-p", "WorkingDirectory", "--value"])
+    end
+  end
 
+  defp manager(nil), do: {:ok, []}
+
+  defp manager(uid) do
+    case File.stat("/proc/self") do
+      {:ok, %{uid: own}} -> if uid == Integer.to_string(own), do: {:ok, ["--user"]}, else: nil
+      _ -> nil
+    end
+  end
+
+  defp show(args) do
     with exe when is_binary(exe) <- System.find_executable("systemctl"),
          {out, 0} <- System.cmd(exe, args, stderr_to_stdout: true) do
       String.trim(out)
     else
       _ -> nil
-    end
-  end
-
-  defp user(uid) do
-    with {:ok, text} <- File.read("/etc/passwd"),
-         [name | _] <-
-           for(l <- String.split(text, "\n"), [n, _, ^uid | _] <- [String.split(l, ":")], do: n) do
-      name
-    else
-      _ -> uid
     end
   end
 end

@@ -188,6 +188,13 @@
       tags: [loop_host]
   when: lagrange_disk_keeper_enabled | bool
 
+- name: The logind session sweep of the loop host
+  ansible.builtin.include_tasks:
+    file: logind_sessions.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_sessions_enabled | bool
+
 - name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
   ansible.builtin.include_tasks:
     file: waste.yml
