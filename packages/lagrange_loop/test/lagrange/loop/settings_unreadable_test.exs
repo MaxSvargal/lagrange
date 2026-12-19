@@ -12,10 +12,15 @@ defmodule Lagrange.Loop.SettingsUnreadableTest do
   @refusal "[models: [reviewer:]] and [models: [coder:]] both run on opus"
 
   defp items(root),
-    do: root |> Inbox.items() |> Enum.filter(&String.starts_with?(&1.key || "", "settings-unreadable:"))
+    do:
+      root
+      |> Inbox.items()
+      |> Enum.filter(&String.starts_with?(&1.key || "", "settings-unreadable:"))
 
   @tag scenario: "coding-loop/FR-10243/S1"
-  test "unreadable settings open one item naming the commit until a readable tree lands", %{dir: dir} do
+  test "unreadable settings open one item naming the commit until a readable tree lands", %{
+    dir: dir
+  } do
     root = repo!(dir, %{"c" => planned()}, config: @same)
     commit = Git.commit(root, "HEAD")
 
@@ -38,7 +43,9 @@ defmodule Lagrange.Loop.SettingsUnreadableTest do
   end
 
   @tag scenario: "gates/FR-2001/S2"
-  test "the settings check refuses a reviewer on the coder's model with Config's message", %{dir: dir} do
+  test "the settings check refuses a reviewer on the coder's model with Config's message", %{
+    dir: dir
+  } do
     root = repo!(dir, %{}, config: @same)
 
     assert {:error, message} = Gatehouse.Config.check(root)

@@ -4,7 +4,10 @@ defmodule LagrangeHost.LoopHostSettingsHookTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @hook Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-msgcheck-pre-receive")
+  @hook Path.join(
+          LagrangeHost.priv(),
+          "ansible/roles/loop_host/files/lagrange-msgcheck-pre-receive"
+        )
 
   defp git(dir, args), do: System.cmd("git", args, cd: dir, stderr_to_stdout: true)
 
@@ -21,7 +24,11 @@ defmodule LagrangeHost.LoopHostSettingsHookTest do
   end
 
   defp check_file!(mirror, lib),
-    do: File.write!(Path.join(mirror, "lagrange-settings-check"), "lib=#{lib}\nref=refs/heads/main\n")
+    do:
+      File.write!(
+        Path.join(mirror, "lagrange-settings-check"),
+        "lib=#{lib}\nref=refs/heads/main\n"
+      )
 
   setup %{tmp_dir: dir} do
     mirror = Path.join(dir, "mirror.git")

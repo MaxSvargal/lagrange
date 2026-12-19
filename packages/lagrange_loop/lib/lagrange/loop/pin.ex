@@ -217,7 +217,8 @@ defmodule Lagrange.Loop.Pin do
     Inbox.close(root, unreadable_key(root))
   end
 
-  defp unreadable_key(root), do: "settings-unreadable:" <> Lagrange.Loop.Steward.Repository.name(root)
+  defp unreadable_key(root),
+    do: "settings-unreadable:" <> Lagrange.Loop.Steward.Repository.name(root)
 
   defp unreadable(root, base, reason) do
     commit = Git.commit(root, "refs/heads/" <> base)
