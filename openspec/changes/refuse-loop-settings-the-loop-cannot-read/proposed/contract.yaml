@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: gates/FR-2001/S1
+    test: test/gatehouse/settings_step_test.exs
+    app: gatehouse
+  - id: gates/FR-2001/S2
+    test: test/lagrange/loop/settings_unreadable_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-9355/S1
+    test: test/loop_host_settings_hook_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9355/S2
+    test: test/loop_host_settings_hook_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-10243/S1
+    test: test/lagrange/loop/settings_unreadable_test.exs
+    app: lagrange_loop

@@ -54,7 +54,9 @@ defmodule Lagrange.Loop.BlockedKindTest do
     assert {run.task, run.state, run.ask} == {"2.1", :waiting, nil}
     assert Inbox.entries(root, []) == []
     assert Inbox.items(root) == []
-    assert Status.report(root) =~ "c 2.1: after:1.1 (waits_on_task: git -C W log --oneline"
+
+    assert Status.report(root) =~
+             "task c#1.1 ticked on the base: 1 held (c 2.1; waits_on_task: git -C W log --oneline"
 
     assert [
              %{
@@ -111,7 +113,7 @@ defmodule Lagrange.Loop.BlockedKindTest do
 
     [run] = runs(loop)
     assert {run.state, run.ask} == {:waiting, nil}
-    assert Status.report(root) =~ "c 1.1: change:x"
+    assert Status.report(root) =~ "change x landed: 1 held (c 1.1;"
     assert Inbox.entries(root, []) == []
     assert Blocked.lift(root, "main") == []
 

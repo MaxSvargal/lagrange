@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.HarnessVerdict do
   warms a slot whose build links dangle; a finish gate that stays harness after it is
   requeued (`requeued/0`) with the watch's host backoff and one `harness:` item, and
   `sweep/1` requeues the changes a finish gate parked on such a verdict before this rule
-  (`coding-loop/FR-10178`).
+  (`coding-loop/FR-10178`), and once per change a finish parked on a reviewer's `unknown`.
   """
   @moduledoc tier: :internal
 
@@ -17,6 +17,7 @@ defmodule Lagrange.Loop.HarnessVerdict do
 
   @requeued "finish_requeued"
   @parked ~r/^the finish gate failed(?: after \d+ repair\(s\))?: (?:;|$)/
+  @review ":review:unknown"
 
   @doc "The event kind that requeues a loop's change."
   @spec requeued() :: String.t()
@@ -44,20 +45,26 @@ defmodule Lagrange.Loop.HarnessVerdict do
   end
 
   @doc """
-  Requeues each change a finish gate parked on a harness verdict: its question closes and
-  its loop is marked `requeued/0`, for the watch to start it again.
+  Requeues each change a finish gate parked on a harness verdict, and each change parked on
+  a reviewer's `unknown` not requeued so before: its question closes and its loop is marked
+  `requeued/0`, for the watch to start it again after its backoff.
   """
   @spec sweep(Path.t()) :: :ok
   def sweep(root) do
     items =
       Item
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(is_nil(closed_at) and like(key, "finish:%:finish_gate"))
+      |> Ash.Query.filter(
+        is_nil(closed_at) and
+          (like(key, "finish:%:finish_gate") or like(key, "finish:%" <> @review))
+      )
       |> Ash.read!()
-      |> Enum.filter(&(&1.reason =~ @parked))
+      |> Enum.filter(&(review?(&1) or &1.reason =~ @parked))
+      |> once(root)
 
     if items != [] do
       changes = Enum.map(items, & &1.change)
+      reviews = for i <- items, review?(i), into: MapSet.new(), do: i.change
 
       loops =
         Event
@@ -67,23 +74,45 @@ defmodule Lagrange.Loop.HarnessVerdict do
         |> Ash.read!()
         |> Enum.uniq_by(& &1.change)
 
-      for %{loop_id: loop, change: change} <- loops, loop != nil do
-        Ash.create!(
-          Event,
-          %{
-            loop_id: loop,
-            repo_root: root,
-            change: change,
-            kind: @requeued,
-            data: %{"swept" => true}
-          },
-          action: :record
-        )
-      end
+      rows = for %{loop_id: l, change: c} <- loops, l != nil, do: requeued(root, l, c, reviews)
+      Ash.bulk_create!(rows, Event, :record, return_errors?: true, stop_on_error?: true)
 
       Enum.each(items, &Inbox.close_item(&1, "requeued: a harness verdict"))
     end
 
     :ok
+  end
+
+  defp review?(item), do: String.ends_with?(item.key, @review)
+
+  defp requeued(root, loop, change, reviews) do
+    data = if change in reviews, do: %{"review" => "unknown"}, else: %{}
+
+    %{
+      loop_id: loop,
+      repo_root: root,
+      change: change,
+      kind: @requeued,
+      data: Map.put(data, "swept", true)
+    }
+  end
+
+  defp once(items, root) do
+    changes = for i <- items, review?(i), do: i.change
+
+    retried =
+      if changes == [],
+        do: MapSet.new(),
+        else:
+          Event
+          |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+          |> Ash.Query.filter(
+            kind == ^@requeued and change in ^changes and data[:review] == "unknown"
+          )
+          |> Ash.Query.select([:change])
+          |> Ash.read!()
+          |> MapSet.new(& &1.change)
+
+    Enum.reject(items, &(review?(&1) and &1.change in retried))
   end
 end
