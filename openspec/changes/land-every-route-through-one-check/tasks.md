@@ -1,6 +1,6 @@
 ## 1. One landing check and the base-red rule (`coding-loop/FR-10391`, `coding-loop/FR-10392`, `coding-loop/FR-10396`)
 
-- [ ] 1.1 Add `Gatehouse.Landing` (`findings/2`, `refusing/2`, `checks/2`), call it from `Lagrange.Loop.Land`, `Gatehouse.OpenSpec.Land.Steps.landing/2` (before the queue's finish gate) and `Gatehouse.HotfixLand`; the train pushes `main` only; `Gatehouse.Reds.record/2` writes a row per named file; `mix lagrange.upgrade`'s `main_red` uses `refusing/2`. {tokens: 40000} {tier: standard}
+- [ ] 1.1 In the `ops` app, scan the writers of main and green (`ops/test/landing_writers_test.exs`); add `Gatehouse.Landing` (`findings/2`, `refusing/2`, `checks/2`), call it from `Lagrange.Loop.Land`, `Gatehouse.OpenSpec.Land.Steps.landing/2` (before the queue's finish gate) and `Gatehouse.HotfixLand`; the train pushes `main` only; `Gatehouse.Reds.record/2` writes a row per named file; `mix lagrange.upgrade`'s `main_red` uses `refusing/2`. {tokens: 40000} {tier: standard}
   Verify: `lagrange-lane-run lagrange files:packages/gatehouse/test/gatehouse/landing_test.exs,packages/lagrange_loop/test/lagrange/loop/land_base_red_test.exs,packages/gatehouse_openspec/test/gatehouse/open_spec/land_route_test.exs,ops/test/landing_writers_test.exs --wait 1800` green.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/land.ex -- `static/3` back to `Gatehouse.StaticCheck.run/1` with a `file: nil` finding.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/land_base_red_test.exs -- `coding-loop/FR-10392/S1` and `S3`.
