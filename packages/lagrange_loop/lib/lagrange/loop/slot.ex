@@ -300,6 +300,7 @@ defmodule Lagrange.Loop.Slot do
       uid = Keyword.get_lazy(opts, :uid, &uid/0)
       own_build(path, uid)
       own_deps(path, uid)
+      link_skills(path)
       record_user(path)
       :ok
     else
@@ -531,6 +532,57 @@ defmodule Lagrange.Loop.Slot do
       left
     else
       _ -> []
+    end
+  end
+
+  @plugins [
+    "packages/gatehouse_openspec",
+    "deps/gatehouse_openspec",
+    "deps/lagrange/packages/gatehouse_openspec"
+  ]
+
+  @doc """
+  Links each skill of the platform's Claude plugin into the slot's
+  `.claude/skills/` where the slot has none of that name, so a coder run
+  with `--setting-sources project` invokes it by its bare name
+  (`coding-loop/FR-10459`), and lists each link in the repository's
+  `info/exclude`, so no commit takes it. The names linked.
+  """
+  @spec link_skills(Path.t()) :: [String.t()]
+  def link_skills(path) do
+    skills = Path.join(path, ".claude/skills")
+
+    linked =
+      for plugin <- Enum.take(Enum.filter(@plugins, &File.dir?(skill_root(path, &1))), 1),
+          dir <- Path.wildcard(Path.join(skill_root(path, plugin), "*")),
+          name = Path.basename(dir),
+          not match?({:ok, _}, File.lstat(Path.join(skills, name))),
+          :ok <- [File.mkdir_p(skills)],
+          :ok <- [File.ln_s(dir, Path.join(skills, name))],
+          do: name
+
+    exclude(path, Enum.map(linked, &"/.claude/skills/#{&1}"))
+    linked
+  end
+
+  defp skill_root(path, plugin), do: Path.join([path, plugin, "priv/claude_plugin/skills"])
+
+  defp exclude(_path, []), do: :ok
+
+  defp exclude(path, lines) do
+    with {:ok, common} <- common_dir(path) do
+      file = Path.join(common, "info/exclude")
+
+      text =
+        case File.read(file) do
+          {:ok, text} -> text
+          {:error, _} -> ""
+        end
+
+      new = lines -- String.split(text, "\n")
+      sep = if text == "" or String.ends_with?(text, "\n"), do: "", else: "\n"
+      File.mkdir_p(Path.dirname(file))
+      if new != [], do: File.write(file, [sep | Enum.map(new, &[&1, "\n"])], [:append])
     end
   end
 

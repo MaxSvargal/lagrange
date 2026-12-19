@@ -289,6 +289,28 @@ defmodule Lagrange.Loop.SlotTest do
     assert File.exists?(Path.join(slot, "deps/dep_a/lib/a.ex"))
   end
 
+  # 8 of 8 `Skill lagrange-lane-protocol` calls in Lagrange slots in the week
+  # to 2026-12-19 failed "Unknown skill": the slot had no .claude/skills.
+  # The fixture tracks its own `.claude/skills/lagrange-lane-protocol`.
+  @tag scenario: "coding-loop/FR-10459/S1"
+  test "a switched slot invokes the platform's skills by name and stays clean",
+       %{root: root, pool: pool, a: a} do
+    plugin = "packages/gatehouse_openspec/priv/claude_plugin/skills"
+    write!(root, plugin <> "/lagrange-reviewer/SKILL.md", "rules\n")
+    write!(root, plugin <> "/lagrange-lane-protocol/SKILL.md", "platform's\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "skills"])
+    slot = returned(root, pool, a)
+    own = Path.join(slot, ".claude/skills/lagrange-lane-protocol/SKILL.md")
+
+    for branch <- ["loop/c/2", "loop/c/3"] do
+      assert :ok = Slot.switch(root, slot, {:create, branch, "main"})
+      assert Lagrange.Loop.Skills.find(slot, "lagrange-reviewer") == {:ok, "lagrange-reviewer"}
+      assert File.read!(own) == "---\nname: lagrange-lane-protocol\n---\n"
+      assert git!(slot, ["status", "--porcelain"]) == ""
+    end
+  end
+
   @tag subject: "Lagrange.Loop.Slot.switch/3"
   test "an untracked source file the clean keeps still leaves the slot dirty",
        %{root: root, pool: pool, a: a} do
