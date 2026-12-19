@@ -71,6 +71,7 @@ repository's `ops/tiers.exs`.
 | `:topology_container` | a Docker daemon; the loop_host Molecule scenario with the loop's topology checks | `LAGRANGE_TOPOLOGY_CONTAINER=1` with `mix test.tiers` | the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:integration_vm` | a KVM check host over ssh, with qemu and cloud-image-utils, for fresh Ubuntu VMs | `LAGRANGE_CHECK_HOST=<user@host>` | `LAGRANGE_TEST_SILENCE_MS=3600000 mix test --only integration_vm` on request, a converge being silent for longer than the watchdog's default; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:integration_caddy` | a real Caddy admin socket | probed | a product's routing lane, where Caddy runs |
+| `:systemd` | a systemd user manager `systemctl --user` reaches, as on the loop host | probed | the loop package's suite on a host with a user manager |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
 | `:tochka` | Tochka Bank's public sandbox, reached over the network | `mix test.live` | `mix test.live` on request |
 | `:gateway_wire` | the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built | `LAGRANGE_GATEWAY_WIRE=1` | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |

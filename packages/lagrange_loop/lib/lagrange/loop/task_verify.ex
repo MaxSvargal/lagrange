@@ -48,7 +48,7 @@ defmodule Lagrange.Loop.TaskVerify do
   defp execute(command, dir, env) do
     task =
       Task.async(fn ->
-        System.cmd("sh", ["-c", command],
+        Lagrange.Loop.SlotEnv.cmd("sh", ["-c", command],
           cd: dir,
           env: [{"MIX_ENV", "test"} | env],
           stderr_to_stdout: true

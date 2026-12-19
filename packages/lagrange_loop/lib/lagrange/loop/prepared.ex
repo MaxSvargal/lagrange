@@ -63,7 +63,7 @@ defmodule Lagrange.Loop.Prepared do
 
     try do
       result =
-        System.cmd("sh", ["-c", script, file, exe | args],
+        Lagrange.Loop.SlotEnv.cmd("sh", ["-c", script, file, exe | args],
           cd: dir,
           env: env,
           stderr_to_stdout: true

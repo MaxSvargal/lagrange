@@ -75,7 +75,7 @@ defmodule Lagrange.Loop.Delivery do
 
     case call_answer(root, run, item, opts ++ rule ++ cause) do
       {:error, reason} = error ->
-        failed(root, {run, item}, reason, waits: Runner.slot_wait?(reason))
+        failed(root, {run, item}, reason, waits: Runner.wait?(reason))
         error
 
       result ->

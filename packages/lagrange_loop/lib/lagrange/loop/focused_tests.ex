@@ -184,7 +184,7 @@ defmodule Lagrange.Loop.FocusedTests do
   defp local(dir, groups) do
     Enum.reduce(groups, 0, fn {app, args, env}, status ->
       {_, code} =
-        System.cmd("mix", ["test" | args],
+        Lagrange.Loop.SlotEnv.cmd("mix", ["test" | args],
           cd: Path.join(dir, app),
           env: env,
           into: IO.stream(:stdio, :line),

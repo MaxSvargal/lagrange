@@ -14,6 +14,10 @@ defmodule Gatehouse.Worktrees.Add do
   @owned ["deps", "_build/dev", "_build/test"]
   @unset ["MIX_DEPS_PATH", "MIX_BUILD_PATH", "MIX_LOCKFILE", "MIX_BUILD_ROOT"]
 
+  @doc "The Mix variables a worktree must not inherit from its caller."
+  @spec unset() :: [String.t()]
+  def unset, do: @unset
+
   @doc "Adds or refreshes the worktree `path` on `branch` from the repository at `root`."
   @spec run(Path.t(), Path.t(), String.t(), (String.t() -> any())) :: :ok | {:error, String.t()}
   def run(root, path, branch, say \\ fn line -> Mix.shell().info(line) end) do

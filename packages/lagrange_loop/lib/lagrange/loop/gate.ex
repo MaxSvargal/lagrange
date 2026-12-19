@@ -112,7 +112,8 @@ defmodule Lagrange.Loop.Gate do
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
   slice (`deployment/FR-349`), out of the caller's own unit; `{systemd_run, unit,
-  slice}` runs it in `slice`. A local run of a
+  slice}` runs it in `slice`; either scope stops with the caller's own user
+  unit (`coding-loop/FR-10320`). A local run of a
   gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
   the build lock held runs on a private build (`coding-loop/FR-450`,
   `Lagrange.Loop.PrivateBuild`). A local run first checks the worktree is
@@ -586,7 +587,7 @@ defmodule Lagrange.Loop.Gate do
     [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
 
     {out, status} =
-      System.cmd(exe, head ++ [gate, "--seat", seat.name],
+      Lagrange.Loop.SlotEnv.cmd(exe, head ++ [gate, "--seat", seat.name],
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -652,7 +653,7 @@ defmodule Lagrange.Loop.Gate do
       :ok ->
         [exe | head] = Keyword.get(opts, :deps_command, ["mix", "deps.compile"])
 
-        case System.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
+        case Lagrange.Loop.SlotEnv.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
           {_out, 0} -> :ok
           {out, _status} -> {:refused, out}
         end
@@ -674,17 +675,38 @@ defmodule Lagrange.Loop.Gate do
     end)
   end
 
-  defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
+  @doc false
+  def scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run),
+    do: scoped(argv, nil, {systemd_run, unit, Lagrange.Loop.Limits.slice()})
+
+  def scoped(argv, nil, {systemd_run, unit, slice}) when is_binary(systemd_run) do
+    bind =
+      for owner <- List.wrap(own_unit()), p <- ~w(BindsTo After), do: "--property=#{p}=#{owner}"
+
     [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
-      ["--slice=" <> Lagrange.Loop.Limits.slice(), "--unit=" <> unit, "--" | argv]
+      bind ++ ["--slice=" <> slice, "--unit=" <> unit, "--" | argv]
   end
 
-  defp scoped(argv, nil, {systemd_run, unit, slice}) when is_binary(systemd_run) do
-    [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
-      ["--slice=" <> slice, "--unit=" <> unit, "--" | argv]
-  end
+  def scoped(argv, _host, _scope), do: argv
 
-  defp scoped(argv, _host, _scope), do: argv
+  @doc """
+  The unit of this process's own user manager it runs in, a `.service` or
+  `.scope`, read from `/proc/self/cgroup`; nil outside one.
+  """
+  @spec own_unit() :: String.t() | nil
+  def own_unit do
+    with {:ok, status} <- File.read("/proc/self/status"),
+         [_, uid] <- Regex.run(~r/^Uid:\s+(\d+)/m, status),
+         {:ok, cgroup} <- File.read("/proc/self/cgroup"),
+         [_, path] <- Regex.run(~r{/user@#{uid}\.service/(\S+)}, cgroup) do
+      path
+      |> String.split("/")
+      |> Enum.filter(&(&1 =~ ~r/\.(service|scope)$/ and &1 != "init.scope"))
+      |> List.last()
+    else
+      _ -> nil
+    end
+  end
 
   @doc "The remote shell line that runs `argv` in `dir` under `env`."
   @spec remote(Path.t(), [{String.t(), String.t() | nil}], [String.t()]) :: String.t()
@@ -698,7 +720,7 @@ defmodule Lagrange.Loop.Gate do
   end
 
   defp run([exe | args], dir, env, nil, _opts),
-    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+    do: Lagrange.Loop.SlotEnv.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
 
   defp run(argv, dir, env, host, opts) do
     ssh = Keyword.get(opts, :ssh, "ssh")

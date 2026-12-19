@@ -61,6 +61,7 @@ defmodule Lagrange.Loop.Runner do
     Health,
     HostProfile,
     Inbox,
+    InheritedRed,
     Pack,
     Land,
     PlanCheck,
@@ -1149,7 +1150,7 @@ defmodule Lagrange.Loop.Runner do
       else
         check = graded(st, st.worktree, change)
         record(st, nil, change, "finish_gate", check_data(check))
-        healed(st, change, check)
+        st |> healed(change, check) |> inherited(st, change)
       end
 
     shape = shape(st, change)
@@ -1194,16 +1195,19 @@ defmodule Lagrange.Loop.Runner do
 
   defp requeue(st, change, check) do
     log = check[:log]
-    record(st, nil, change, HarnessVerdict.requeued(), %{"log" => log, "exit" => check[:exit]})
+    data = %{"log" => log, "exit" => check[:exit]}
+    record(st, nil, change, HarnessVerdict.requeued(), Map.merge(data, check[:data] || %{}))
+
+    said =
+      check[:said] ||
+        "the finish gate of #{change} failed outside the diff after a heal; log: #{log}"
 
     Inbox.alert(st.root, st.config, %{
       kind: "alert",
       addressee: "orchestrator",
       change: change,
       key: "harness:finish:#{change}",
-      reason:
-        "harness: the finish gate of #{change} failed outside the diff after a heal; " <>
-          "log: #{log}; the watch runs it again after its backoff",
+      reason: "harness: #{said}; the watch runs it again after its backoff",
       data: %{"log" => log}
     })
 
@@ -1638,7 +1642,7 @@ defmodule Lagrange.Loop.Runner do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
 
-    grade = fn wt -> graded(st, wt, change) end
+    grade = fn wt -> st |> graded(wt, change) |> inherited(st, change) end
     mode = push_mode(st.config, base)
 
     case Land.queued(st.root, st.worktree, branch, base,
@@ -1667,7 +1671,7 @@ defmodule Lagrange.Loop.Runner do
 
           [] ->
             record(st, nil, change, "land_conflict", %{"files" => []})
-            park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
+            land_refused(st, change, detail, old)
 
           findings ->
             record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
@@ -1677,6 +1681,10 @@ defmodule Lagrange.Loop.Runner do
       {:error, :gate, findings} ->
         record(st, nil, change, "land_red", %{"findings" => Enum.map(findings, &Finish.place/1)})
         fix(st, change, :gate, findings, k, &land/3)
+
+      {:error, :harness, check} ->
+        said = "the landing gate of #{change} failed outside the diff; log: #{check[:log]}"
+        requeue(st, change, Map.put(check, :said, said))
 
       {:error, :checkout, detail} ->
         park(
@@ -1705,6 +1713,23 @@ defmodule Lagrange.Loop.Runner do
           "the merge's tree #{detail.merge} is not the graded tree #{detail.graded}; nothing was pushed",
           "tree:#{change}"
         )
+    end
+  end
+
+  # `coding-loop/FR-10308`: a push the trunk hook refused only for a missing recorded pass
+  # is the harness's, requeued; any other refusal parks.
+  @no_pass ~r/^.*has no recorded pass.*$/m
+
+  defp land_refused(st, change, detail, old) do
+    case is_map(detail) and Regex.run(@no_pass, detail[:output] || "") do
+      [line] ->
+        requeue(st, change, %{
+          said: "the landing push of #{change} was refused: #{String.trim(line)}",
+          data: %{"landing" => "no_pass"}
+        })
+
+      _ ->
+        park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
     end
   end
 
@@ -1761,13 +1786,70 @@ defmodule Lagrange.Loop.Runner do
     # coding-loop/FR-729: a finish gate a product sets to the full proof is routed.
     pin_forward(st, wt, change)
 
-    check =
-      gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"])
-
-    trace(st, change, nil, gate, check)
-    check = ran_out(check, st, change, gate)
+    check = finish_gated(st, wt, change)
+    %{data: data} = trace(st, change, nil, gate, check)
+    check = ran_out(Map.put(check, :tests, data["tests"] || []), st, change, gate)
     if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
     check
+  end
+
+  defp finish_gated(st, wt, change),
+    do:
+      gated(
+        st,
+        wt,
+        st.config[:finish_gate],
+        gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"]
+      )
+
+  # `coding-loop/FR-10312`: a red whose every failure the base has lands, with one
+  # `inherited_red` event and the base's red item kept open; any other red stays the change's.
+  defp inherited(%{passed: false} = check, st, change) do
+    mine = InheritedRed.failures(Map.get(check, :failing, []), Map.get(check, :tests, []))
+    base = Git.run!(st.root, ["rev-parse", st.base])
+
+    with nil <- Map.get(check, :environment),
+         [_ | _] <- mine,
+         [_ | _] = shared <- InheritedRed.shared(mine, base_failures(st, change, base)) do
+      record(st, nil, change, "inherited_red", %{"base" => base, "inherited_red" => shared})
+
+      Inbox.open(st.root, %{
+        kind: "red_base",
+        addressee: "orchestrator",
+        key: "red:" <> base,
+        reason: "the base is red at #{base}: #{Enum.join(shared, ", ")}; fix it forward",
+        evidence: "the inherited_red event of #{change}",
+        data: %{"sha" => base, "failures" => shared}
+      })
+
+      %{check | passed: true, failing: [], findings: []}
+    else
+      _ -> check
+    end
+  end
+
+  defp inherited(check, _st, _change), do: check
+
+  defp base_failures(st, change, base) do
+    tree = Git.run!(st.root, ["rev-parse", base <> "^{tree}"])
+
+    InheritedRed.recorded(st.root, tree, st.config[:finish_gate], change) ||
+      base_run(st, change, base, tree)
+  end
+
+  # A base with no recorded verdict is graded once in a throwaway worktree; its
+  # `gate_run` is the cache `InheritedRed.recorded/4` reads next.
+  defp base_run(st, change, base, tree) do
+    dir = Path.join(System.tmp_dir!(), "loop-base-#{System.unique_integer([:positive])}")
+    Git.run!(st.root, ["worktree", "add", "-q", "--detach", dir, base])
+
+    try do
+      check = Map.put(finish_gated(st, dir, change), :tree, tree)
+      %{data: d} = trace(st, change, "base", st.config[:finish_gate], check)
+      InheritedRed.failures(d["failing"] || [], d["tests"] || [])
+    after
+      _ = Git.run(st.root, ["worktree", "remove", "--force", dir])
+    end
   end
 
   defp archive_run(st, change, done) do
@@ -1915,7 +1997,8 @@ defmodule Lagrange.Loop.Runner do
 
     if commands != [] and Enum.any?(st.loop.locks || [], &String.starts_with?(&1, "shape:")) do
       Enum.all?(commands, fn cmd ->
-        {out, status} = System.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
+        {out, status} =
+          Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: st.worktree, stderr_to_stdout: true)
 
         record(st, nil, change, "finish_shape", %{
           "command" => cmd,
@@ -3821,7 +3904,7 @@ defmodule Lagrange.Loop.Runner do
         })
 
         Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id}, action: :park)
-        {%{st | session: nil}, {:undelivered, text}}
+        {%{st | session: nil}, {:undelivered, limit_wait(reason) || text}}
 
       {{:ok, turn}, _} ->
         figures =
@@ -4051,7 +4134,7 @@ defmodule Lagrange.Loop.Runner do
       sha: sha,
       retries: 0,
       last: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked)),
-      scope: TaskGate.scope("lagrange-task-gate-#{st.run}-#{String.slice(sha, 0, 12)}")
+      scope: gate_scope(st, sha)
     }
 
     record(st, nil, task.change, "task_gate_started", %{"task" => task.id, "commit" => sha})
@@ -4204,9 +4287,14 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp gate_scope(st, sha) do
+    attempt = :rand.uniform(0xFFFFFF) |> Integer.to_string(36) |> String.downcase()
+    TaskGate.scope("lagrange-task-gate-#{st.run}-#{String.slice(sha, 0, 12)}-#{attempt}")
+  end
+
   defp rerun_gate(st, job) do
     if job.retries < 1 do
-      again = %{job | retries: job.retries + 1}
+      again = %{job | retries: job.retries + 1, scope: job.scope && gate_scope(st, job.sha)}
       opts = gate_opts(st, job.change, job.task)
       TaskGate.submit(again, fn -> snapshot_check(st, again, opts) end)
     else
@@ -7190,6 +7278,22 @@ defmodule Lagrange.Loop.Runner do
        "still waits on its ask, the answer kept"}
   end
 
+  @limit_wait "limit refused:"
+
+  # `coding-loop/FR-10328`: a usage limit or egress refusal during a delivery is a wait.
+  defp limit_wait({kind, text}) when kind in [:limited, :no_egress], do: {:limit, text}
+  defp limit_wait(_reason), do: nil
+
+  @doc """
+  Whether the answer error `reason` is a wait that counts towards no try: no free slot
+  (`coding-loop/FR-587`) or a usage limit refusal (`coding-loop/FR-10328`).
+  """
+  @spec wait?(term()) :: boolean()
+  def wait?(reason),
+    do:
+      slot_wait?(reason) or
+        (is_binary(reason) and String.starts_with?(reason, "answer: #{@limit_wait}"))
+
   @doc "Whether the answer error `reason` is a wait for a free slot (`coding-loop/FR-587`)."
   @spec slot_wait?(term()) :: boolean()
   def slot_wait?(reason),
@@ -7265,6 +7369,11 @@ defmodule Lagrange.Loop.Runner do
       })
 
     case outcome do
+      {:undelivered, {:limit, text}} ->
+        {:error,
+         "answer: #{@limit_wait} #{text}; run #{String.slice(run.id, 0, 8)} still waits on its " <>
+           "ask, the answer kept for the next delivery"}
+
       {:undelivered, fault} ->
         {:error,
          "the answer was not delivered: #{fault}\nrun #{run.id} still waits on a person " <>

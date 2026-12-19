@@ -30,7 +30,6 @@ defmodule Lagrange.Loop.TaskGate do
     env =
       (opts[:env] || [])
       |> List.keystore("MIX_ENV", 0, {"MIX_ENV", "test"})
-      |> own_build()
 
     results = Enum.map(@guards, &{&1, step(dir, &1, env)})
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
@@ -46,16 +45,9 @@ defmodule Lagrange.Loop.TaskGate do
     }
   end
 
-  # The loop service may carry its own MIX_BUILD_ROOT (a runtime build); a guard
-  # inherits it unless the caller names one, so every slot would compile into
-  # that one shared build and evict the others. Unset, the slot uses its own _build.
-  defp own_build(env) do
-    if List.keymember?(env, "MIX_BUILD_ROOT", 0), do: env, else: env ++ [{"MIX_BUILD_ROOT", nil}]
-  end
-
   defp step(dir, name, env) do
     {out, _status} =
-      System.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+      Lagrange.Loop.SlotEnv.cmd("mix", ["gatehouse.step", name, "--format", "json"],
         cd: dir,
         env: env,
         stderr_to_stdout: true

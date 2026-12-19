@@ -155,7 +155,7 @@ defmodule Lagrange.Loop.PlanCheck do
         ]
 
       exe ->
-        case System.cmd(exe, ["validate", change, "--strict", "--no-interactive"],
+        case Lagrange.Loop.SlotEnv.cmd(exe, ["validate", change, "--strict", "--no-interactive"],
                cd: worktree,
                stderr_to_stdout: true
              ) do
