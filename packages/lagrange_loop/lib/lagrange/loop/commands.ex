@@ -9,6 +9,7 @@ defmodule Lagrange.Loop.Commands do
 
   @types [
     auto: :boolean,
+    provider: :string,
     force: :boolean,
     started: :string,
     drafted: :string,
@@ -422,6 +423,7 @@ defmodule Lagrange.Loop.Commands do
       name: "pause",
       takes: [
         :by,
+        :provider,
         :reason,
         :change,
         :lifts,
@@ -448,13 +450,16 @@ defmodule Lagrange.Loop.Commands do
         {"pause --unprioritized [--by orchestrator --lift TEXT] [--reason TEXT]",
          "holds the starts of changes with no priority"},
         {"pause --steward [--repo NAME] [--by orchestrator] [--reason TEXT]",
-         "the steward takes no action while held"}
+         "the steward takes no action while held"},
+        {"pause --provider NAME [--by person|orchestrator] [--reason TEXT]",
+         "no new turn starts on one provider; its running turns complete"}
       ]
     },
     %{
       name: "resume",
       takes: [
         :by,
+        :provider,
         :reason,
         :change,
         :staging,
@@ -472,6 +477,8 @@ defmodule Lagrange.Loop.Commands do
         {"resume --lane NAME|--entry BRANCH|--draft CHANGE [--by orchestrator]",
          "lifts the holds of that lane, queued entry or draft"},
         {"resume --staging [--repo NAME] [--by orchestrator]", "staging deploys only"},
+        {"resume --provider NAME [--by person|orchestrator]",
+         "lets turns start on the provider again"},
         {"resume --unprioritized [--by orchestrator]", "starts only changes with a priority"},
         {"resume --steward [--repo NAME] [--by orchestrator]",
          "the steward takes no action while held"},
@@ -526,7 +533,9 @@ defmodule Lagrange.Loop.Commands do
       takes: [:by, :turns, :rev],
       usage: [
         {"limits [--turns N|none [--rev R]] [--by orchestrator]",
-         "the most loops that run at once"}
+         "the most loops that run at once"},
+        {"limits PROVIDER N [--by person|orchestrator]",
+         "the turns at once on one provider, up to its lanes_max"}
       ]
     },
     %{

@@ -22,6 +22,7 @@ defmodule Lagrange.Loop.Accounts do
     HostProfile,
     LaunchWindow,
     Providers,
+    ProviderState,
     LimitHold,
     LoadAdmission,
     Sessions,
@@ -63,7 +64,14 @@ defmodule Lagrange.Loop.Accounts do
     for p <- Providers.serving(providers, tenant: Providers.tenant(profile)),
         p.kind == :claude_cli,
         [row] = rows([%{name: p.name, dir: p.config_dir, user: p.account}], root),
-        do: Map.merge(row, %{provider: p.name, kind: p.kind, lanes: p.lanes})
+        do:
+          Map.merge(row, %{
+            provider: p.name,
+            kind: p.kind,
+            # coding-loop/FR-186: `limits PROVIDER N` and `pause --provider`.
+            lanes: ProviderState.lanes(root, p),
+            paused: ProviderState.paused(root, p.name)
+          })
   end
 
   def pool(%HostProfile{root: root} = profile, config) do
@@ -553,6 +561,7 @@ defmodule Lagrange.Loop.Accounts do
             kind: a.kind,
             busy: TurnSlots.count(a.slots),
             lanes: a.lanes || 1,
+            paused: Map.get(a, :paused),
             share: shares[a.provider]
           }
 

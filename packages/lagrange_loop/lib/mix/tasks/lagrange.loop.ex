@@ -237,6 +237,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     wait = opts[:wait]
     change = opts[:change]
     held_target = held_target(opts)
+    provider = opts[:provider]
     holder = opts[:holder]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(cwd())
@@ -381,6 +382,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["deploy"] when staging ->
         with_repo(fn -> as_runner(fn -> deploy_staging(opts) end) end)
+
+      ["pause"] when provider != nil ->
+        provider_pause(opts, profile)
+
+      ["resume"] when provider != nil ->
+        provider_resume(opts, profile)
+
+      ["limits", name, n] ->
+        provider_limits(name, n, opts, profile)
 
       ["pause"] when steward ->
         with_repo(fn -> pause_steward(opts) end)
@@ -2561,6 +2571,41 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(report)),
       else: Mix.shell().info(String.trim_trailing(Lagrange.Loop.Checkin.format(report)))
+  end
+
+  # coding-loop/FR-186, FR-190: one provider's lanes and pause by hand.
+  defp provider_limits(name, n, opts, profile) do
+    p = declared_provider!(profile, name)
+    by = opts[:by] || "person"
+
+    case Integer.parse(n) do
+      {count, ""} ->
+        case Lagrange.Loop.ProviderState.set_lanes(profile.root, p, count, by) do
+          :ok -> Mix.shell().info("#{name}: #{count} lanes (set by #{by})")
+          {:error, reason} -> Mix.raise(reason)
+        end
+
+      _ ->
+        Mix.raise("limits #{name} takes a count of lanes, not #{inspect(n)}")
+    end
+  end
+
+  defp provider_pause(opts, profile) do
+    p = declared_provider!(profile, opts[:provider])
+    by = opts[:by] || "person"
+    Lagrange.Loop.ProviderState.pause(profile.root, p.name, by, opts[:reason])
+    Mix.shell().info("#{p.name}: paused by #{by}; its running turns complete")
+  end
+
+  defp provider_resume(opts, profile) do
+    p = declared_provider!(profile, opts[:provider])
+    Lagrange.Loop.ProviderState.resume(profile.root, p.name)
+    Mix.shell().info("#{p.name}: resumed")
+  end
+
+  defp declared_provider!(profile, name) do
+    Enum.find(profile.providers || [], &(&1.name == name)) ||
+      Mix.raise("no provider #{name} in the host profile")
   end
 
   defp limits(opts, profile) do
