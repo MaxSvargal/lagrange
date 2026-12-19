@@ -2,6 +2,10 @@
 
 See proposal.md, Why. `Gatehouse.Worktrees.Add` already holds the list of Mix variables a worktree must not inherit; the runner spawned its slot commands without applying it.
 
+## Evidence
+
+- MEASURED 2026-12-19 on 178 at `6851f398c3`: `packages/lagrange_loop/lib/lagrange/loop/task_gate.ex` ran `mix gatehouse.step readonly` in each slot with the unit's `MIX_BUILD_ROOT`; 33 min, 37 min CPU, load near 100 on 64 cores.
+
 ## Decisions
 
 - **D1. One wrapper over `System.cmd/3`.** `Lagrange.Loop.SlotEnv.cmd/3` adds the unset entries to the caller's `env`, skipping a variable the caller names, so a slot-own `MIX_DEPS_PATH` survives.
