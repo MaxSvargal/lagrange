@@ -45,6 +45,14 @@ defmodule Lagrange.Loop.Prompt do
   - `read_then_filter`: the condition in the Ash query, never an `Enum` filter over a read
   - `raw_ecto`: the Ash spelling, never `Repo` or `Ecto.Query`
 
+  Code economy, which the reviewer blocks:
+  - Query in the database: an Ash filter, aggregate or calculation, never a read then an `Enum` filter, count or sum
+  - No database call inside a loop or an `Enum` callback: load or preload once, write with a bulk action or an upsert
+  - Bound every read of a growing table with a key, a window or a limit; a full pass streams
+  - Aggregates, calculations and bulk actions over sums and loops in Elixir
+  - Reuse before writing: `mix lagrange.where` and a grep for the helper, DSL section or module first
+  - The least code that does the task: no option or layer it does not need, no dead code
+
   <use_parallel_tool_calls>
   When calls do not depend on each other, make them all in one message: each message re-reads the cached prefix, so one message with three calls costs one round trip and three messages cost three.
   Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/
