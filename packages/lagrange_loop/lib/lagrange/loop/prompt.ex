@@ -18,18 +18,11 @@ defmodule Lagrange.Loop.Prompt do
   fragile, and what comes next. When the task cannot be done in this checkout, change nothing \
   and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its \
   `evidence`: the command you ran and the line of its output, or the file and line you read. \
-  `kind` is a wait, `waits_on_task` (an earlier task of this change, named in `on`, is not \
-  on this branch) or `waits_on_change` (another change, named in `on`, has not landed), on \
+  `kind` is a wait, #{Lagrange.Loop.Blocked.listed(:wait)}, on \
   which the runner waits by itself, or an escalation, the only kinds that ask a person: \
-  `data_loss`, `money`, `security`, `tenant_isolation`, `irreversible`, `spec_contradiction` \
-  (approved specs contradict each other) or `product_question` (a choice a person using the \
-  product would notice). Any other kind is refused: decide with the best practice, record the \
+  #{Lagrange.Loop.Blocked.listed(:escalation)}. Any other kind is refused: decide with the best practice, record the \
   choice and its source in the closing note, and finish the task. These are \
-  never blockers: a gate queued behind another run or a busy seat (end the turn: the \
-  runner gates your task's commit after it), a dependency off its lock or a host this checkout \
-  cannot reach (an environment fault: the runner refetches, waits or resumes), a \
-  test result you have not seen (the runner's check is the proof), and an edit to a test file \
-  that this change's tasks or contract declare (`test_integrity` accepts it). An external service or \
+  never blockers: #{Lagrange.Loop.Blocked.listed(:never)}. An external service or \
   live source this checkout cannot reach is not a missing machine: build on fixtures made from its \
   published schemas or documents, mark the live part of the task `{later: live check SOURCE}` and \
   finish the rest. Before you end a task's turn, run `mix format` and \
