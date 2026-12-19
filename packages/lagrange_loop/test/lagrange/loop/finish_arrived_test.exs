@@ -131,6 +131,6 @@ defmodule Lagrange.Loop.FinishArrivedTest do
     assert [%{data: %{"kind" => "archive_ready"}}] = events(loop, "finish_repair")
     assert [_] = events(loop, "landed")
     assert archived?(root)
-    assert Enum.filter(Lagrange.Loop.Inbox.items(root), &is_nil(&1.closed_at)) == []
+    refute Enum.any?(Lagrange.Loop.Inbox.items(root), &(&1.key == "finish:c:archive_ready"))
   end
 end

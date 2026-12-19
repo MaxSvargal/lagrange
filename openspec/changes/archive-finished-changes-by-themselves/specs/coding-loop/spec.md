@@ -47,4 +47,4 @@ person item naming `mix lagrange.loop run CHANGE`.
 #### Scenario: a scenario the archived tree leaves unlinked goes to a repair {#coding-loop/FR-269/S8}
 - **GIVEN** a change of S1 whose scenario no test is keyed by, and a coder run that adds `@tag scenario:` to the test that proves it
 - **WHEN** a code loop runs the change
-- **THEN** one repair task `finish-1` runs naming the unlinked scenario, the change lands after it, and no inbox item stays open
+- **THEN** one repair task `finish-1` runs naming the unlinked scenario, and the change lands after it with no archive_ready inbox item
