@@ -49,7 +49,7 @@ defmodule Lagrange.Loop.Spawn do
   def env(env \\ [], inherit \\ []) do
     env =
       Enum.map(env, fn {k, v} -> {k, v || nil} end) ++
-        for(k <- inherit, v = System.get_env(k), do: {k, v})
+        for(k <- inherit, v = Lagrange.Env.get(k), do: {k, v})
 
     named = Enum.map(env, &elem(&1, 0))
 
@@ -129,7 +129,14 @@ defmodule Lagrange.Loop.Spawn do
   end
 
   defp find(exe) do
-    if Path.type(exe) == :absolute, do: exe, else: Gatehouse.Executable.find(exe)
+    path = Lagrange.Env.get("PATH", "")
+
+    cond do
+      Path.type(exe) == :absolute -> exe
+      path == System.get_env("PATH", "") -> Gatehouse.Executable.find(exe)
+      found = :os.find_executable(~c"#{exe}", ~c"#{path}") -> to_string(found)
+      true -> nil
+    end
   end
 
   defp seconds(ms) when is_integer(ms) and ms > 0,

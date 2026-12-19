@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.FocusedTestsTest do
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.FocusedTests
 
@@ -159,9 +160,7 @@ defmodule Lagrange.Loop.FocusedTestsTest do
     File.mkdir_p!(work)
     System.cmd("git", ["init", "-q", work])
     System.cmd("git", ["-C", work, "remote", "add", "origin", "/srv/git/lagrange.git"])
-    path = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> path)
-    on_exit(fn -> System.put_env("PATH", path) end)
+    with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", "")})
 
     out =
       capture_io(fn ->

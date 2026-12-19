@@ -1,8 +1,10 @@
 defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
   @moduledoc "Every commit guard of a task runs in the test build, whatever the runner's env (`testing/FR-9166`)."
   # protects: testing/FR-9166, coding-loop/FR-10026
-  # guards: a stand-in `mix` on PATH records the env each guard ran in; PATH is global, so not async.
-  use ExUnit.Case, async: false
+  # guards: a stand-in `mix` on a declared PATH records the env each guard ran in.
+  use ExUnit.Case, async: true
+
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.TaskGate
 
@@ -19,9 +21,7 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
     """)
 
     File.chmod!(mix, 0o755)
-    path = System.get_env("PATH")
-    System.put_env("PATH", dir <> ":" <> path)
-    on_exit(fn -> System.put_env("PATH", path) end)
+    with_env(%{"PATH" => dir <> ":" <> System.get_env("PATH", "")})
 
     assert %{passed: true, unread: []} = TaskGate.guards(dir, env: [{"MIX_ENV", "dev"}])
 
@@ -40,18 +40,11 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
     """)
 
     File.chmod!(mix, 0o755)
-    path = System.get_env("PATH")
-    root = System.get_env("MIX_BUILD_ROOT")
-    System.put_env("PATH", dir <> ":" <> path)
-    System.put_env("MIX_BUILD_ROOT", Path.join(dir, "shared-live"))
 
-    on_exit(fn ->
-      System.put_env("PATH", path)
-
-      if root,
-        do: System.put_env("MIX_BUILD_ROOT", root),
-        else: System.delete_env("MIX_BUILD_ROOT")
-    end)
+    with_env(%{
+      "PATH" => dir <> ":" <> System.get_env("PATH", ""),
+      "MIX_BUILD_ROOT" => Path.join(dir, "shared-live")
+    })
 
     assert %{passed: true} = TaskGate.guards(dir, env: [])
 
@@ -90,17 +83,7 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
     """)
 
     File.chmod!(Path.join(bin, "mix"), 0o755)
-    path = System.get_env("PATH")
-    actor = System.get_env("GATEHOUSE_ACTOR")
-    System.put_env(%{"PATH" => bin <> ":" <> path, "GATEHOUSE_ACTOR" => "runner"})
-
-    on_exit(fn ->
-      System.put_env("PATH", path)
-
-      if actor,
-        do: System.put_env("GATEHOUSE_ACTOR", actor),
-        else: System.delete_env("GATEHOUSE_ACTOR")
-    end)
+    with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", ""), "GATEHOUSE_ACTOR" => "runner"})
 
     assert %{passed: false, gaming: true, failing: ["readonly"]} = TaskGate.guards(repo, env: [])
   end

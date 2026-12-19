@@ -185,7 +185,7 @@ defmodule Lagrange.Loop.FocusedTests do
   # coding-loop/FR-10458: with no container engine here a test needing the
   # database cannot run; a host with `lagrange-lane-run` sends the files to a seat.
   defp local_or_seat(dir, groups, relative) do
-    with exe when is_binary(exe) <- System.find_executable("lagrange-lane-run"),
+    with exe when is_binary(exe) <- find("lagrange-lane-run"),
          false <- docker?() do
       args = [repo(dir), "files:" <> Enum.join(relative, ","), "--wait", "1800"]
       IO.puts("route: no docker here; " <> Enum.join(["lagrange-lane-run" | args], " "))
@@ -205,8 +205,18 @@ defmodule Lagrange.Loop.FocusedTests do
     end
   end
 
+  defp find(name) do
+    case :os.find_executable(
+           String.to_charlist(name),
+           String.to_charlist(Lagrange.Env.get("PATH", ""))
+         ) do
+      false -> nil
+      path -> to_string(path)
+    end
+  end
+
   defp docker? do
-    with exe when is_binary(exe) <- System.find_executable("docker"),
+    with exe when is_binary(exe) <- find("docker"),
          {_, 0} <-
            Lagrange.Loop.Spawn.cmd(exe, ["info"], stderr_to_stdout: true, deadline: 10_000) do
       true

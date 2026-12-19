@@ -115,6 +115,36 @@ defmodule Lagrange.Loop.RuntimeTest do
              Enum.sort(["product-aaaaaaaaaa", Path.basename(copy), Path.basename(build)])
   end
 
+  @tag scenario: "coding-loop/FR-10244/S1"
+  test "a build root outside the checkout gets dep links that resolve, seeded or kept", %{
+    dir: dir
+  } do
+    {url, _a, b} = lagrange(dir)
+    h = host(dir)
+    h = %{h | env: Map.delete(h.env, "MIX_BUILD_ROOT")}
+    lock(h.root, url, b)
+    File.mkdir_p!(Path.join(h.root, "deps/yamerl/include"))
+    File.write!(Path.join(h.root, "deps/yamerl/include/yamerl_constr.hrl"), "hrl")
+    File.mkdir_p!(Path.join(h.root, "_build/dev/lib/yamerl"))
+
+    File.ln_s!(
+      "../../../../deps/yamerl/include",
+      Path.join(h.root, "_build/dev/lib/yamerl/include")
+    )
+
+    assert :ok = Runtime.switch(h.root, [env: h.env] ++ toolchain(dir, "none"))
+
+    build = Path.join(h.share, "product-" <> String.slice(b, 0, 10) <> ".build")
+    include = Path.join(build, "dev/lib/yamerl/include")
+    assert File.read!(Path.join(include, "yamerl_constr.hrl")) == "hrl"
+
+    File.rm!(include)
+    File.ln_s!("../../../../../loops/product/deps/yamerl/include", include)
+
+    assert :ok = Runtime.switch(h.root, [env: h.env] ++ toolchain(dir, "none"))
+    assert File.read!(Path.join(include, "yamerl_constr.hrl")) == "hrl"
+  end
+
   @tag scenario: "coding-loop/FR-10244/S2"
   @tag scenario: "coding-loop/FR-10319/S2"
   test "a failed compile leaves the unit as it was", %{dir: dir} do

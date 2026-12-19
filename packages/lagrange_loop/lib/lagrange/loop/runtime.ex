@@ -90,7 +90,7 @@ defmodule Lagrange.Loop.Runtime do
          {:ok, mix} <- ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))),
          run_env = [{"LAGRANGE_PATH", copy}, {"MIX_BUILD_ROOT", build}],
          :ok <- cmd(mix, ["deps.get"], cd: root, env: run_env),
-         :ok <- intact(build),
+         :ok <- intact(build, env["MIX_DEPS_PATH"] || Path.join(root, "deps")),
          :ok <- cmd(mix, ["compile"], cd: root, env: run_env),
          :ok <- cmd(mix, ["lagrange.loop", "migrate"], cd: root, env: run_env) do
       pointed(root, env, run_env, opts)
@@ -139,13 +139,13 @@ defmodule Lagrange.Loop.Runtime do
          do: PrivateBuild.repoint(from, build)
   end
 
-  defp intact(build) do
-    case PrivateBuild.dangling(build) do
+  defp intact(build, deps) do
+    case PrivateBuild.relink(build, deps) do
       [] ->
         :ok
 
       links ->
-        {:error, "build root #{build} holds dangling priv links: " <> Enum.join(links, ", ")}
+        {:error, "build root #{build} holds dangling links: " <> Enum.join(links, ", ")}
     end
   end
 
