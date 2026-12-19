@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# SessionStart (relayed by session-start.sh) and PostToolUse: in a session that has run `mix lagrange.loop
-# brief --orchestrator` (its client file gatehouse/orchestrator-client-<id>
-# under the git common directory exists), raises a hand-off trigger as
-# additional context, once per trigger per session (coding-loop/FR-198):
+# SessionStart (relayed by session-start.sh) and PostToolUse. A session
+# that loads the lagrange-orchestrator skill (PostToolUse of the Skill
+# tool) or starts as the plugin's lagrange-orchestrator agent is
+# registered here as an orchestrator client (coding-loop/FR-10305): its client
+# file gatehouse/orchestrator-client-<id> under the git common directory,
+# the one `mix lagrange.loop brief --orchestrator` also writes. Each
+# compaction of a client adds the re-orientation as additional context
+# (coding-loop/FR-10306). It also raises a hand-off trigger, once per trigger
+# per session (coding-loop/FR-198):
 # the compaction trigger on a SessionStart of source `compact`, the context
 # trigger when the transcript's last assistant line reports at least
 # `context_tokens` of input, cache-read and cache-creation tokens, and the
@@ -10,7 +15,8 @@
 # grown by `window_tokens` since the size `window open` wrote to
 # orchestrator-client-<id>.window, or at a compaction. The
 # settings are the copy the brief exports beside the client files
-# (gatehouse/orchestrator-handoff.json), so no Elixir starts here. Any
+# (gatehouse/orchestrator-handoff.json), so no Elixir starts here; without
+# it every trigger is off. Any
 # other session, a missing file or an unreadable transcript is silent; the
 # hook never stops a tool call and always exits 0.
 set -u
@@ -28,10 +34,17 @@ case "$session" in "" | */* | .*) exit 0 ;; esac
 
 common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 client="$common/gatehouse/orchestrator-client-$session"
+
+case "$event:$(field tool_name):$(jq -r '.tool_input.skill // .agent_type // .agent // "" | tostring' <<<"$input" 2>/dev/null)" in
+PostToolUse:Skill:lagrange-orchestrator | PostToolUse:Skill:*:lagrange-orchestrator | SessionStart::*lagrange-orchestrator)
+  if [ ! -f "$client" ]; then
+    mkdir -p "${client%/*}" 2>/dev/null && date -u +%Y-%m-%dT%H:%M:%SZ >"$client" 2>/dev/null
+  fi
+  ;;
+esac
 [ -f "$client" ] || exit 0
 
 settings="$common/gatehouse/orchestrator-handoff.json"
-[ -f "$settings" ] || exit 0
 setting() { jq -r --arg k "$1" '.[$k] // "" | tostring' "$settings" 2>/dev/null || true; }
 
 # Once per trigger: a marker beside the client file.
@@ -62,6 +75,7 @@ texts=()
 case "$event" in
 SessionStart)
   [ "$(field source)" = compact ] || exit 0
+  texts+=("This orchestrator session was compacted, and the compaction cut the skill's text and its rules. Before anything else: 1. load the lagrange-orchestrator skill again with the Skill tool; 2. run mix lagrange.loop brief --orchestrator before any other loop call, through the loop host's MCP server (lagrange-loop) or over ssh where the loop runs on a host; 3. start the inbox wait, mix lagrange.loop inbox --for orchestrator --wait 600, in the background; 4. read the memory index (MEMORY.md) and follow its hard rules.")
   if [ "$(setting on_compaction)" = true ] && once compaction; then
     texts+=("This orchestrator session was compacted: run mix lagrange.loop brief --orchestrator before any other loop call, then mix lagrange.loop handoff --reason compaction --next \"<the next step>\", $resume")
   fi

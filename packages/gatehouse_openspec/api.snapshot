@@ -141,6 +141,7 @@ fun Gatehouse.OpenSpec.Sessions.ingest/1
 fun Gatehouse.OpenSpec.Sessions.ingest/2
 fun Gatehouse.OpenSpec.SkillsInstall.agents/0
 fun Gatehouse.OpenSpec.SkillsInstall.declared/1
+fun Gatehouse.OpenSpec.SkillsInstall.loop_host/1
 fun Gatehouse.OpenSpec.SkillsInstall.run/2
 fun Gatehouse.OpenSpec.SpecBytes.sizes/1
 fun Gatehouse.OpenSpec.SpecBytes.write/1

@@ -106,7 +106,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
     assert text =~ "mix lagrange.loop handoff --reason compaction"
     assert text =~ "mix lagrange.loop brief --orchestrator"
     assert {again, 0} = hook(input)
-    assert context(again) == nil
+    refute to_string(context(again)) =~ "handoff"
 
     # session-start.sh, the plugin's one SessionStart entry, relays it.
     File.rm!(Path.join(ctx.project, ".git/gatehouse/orchestrator-client-client.compaction"))
@@ -160,13 +160,15 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
     assert {"", 0} = hook(used(ctx, "client", transcript))
     assert {"", 0} = hook(used(ctx, "client", transcript))
 
-    assert {"", 0} =
+    assert {out, 0} =
              hook(%{
                hook_event_name: "SessionStart",
                source: "compact",
                session_id: "client",
                cwd: ctx.project
              })
+
+    refute to_string(context(out)) =~ "handoff"
   end
 
   @tag scenario: "coding-loop/FR-753/S3"
@@ -216,7 +218,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
     }
 
     assert context(elem(hook(compact), 0)) =~ "Window 3 ended with a compaction"
-    assert {"", 0} = hook(compact)
+    refute to_string(context(elem(hook(compact), 0))) =~ "Window 3"
   end
 
   @tag scenario: "coding-loop/FR-198/S7"
@@ -236,6 +238,101 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
     assert Enum.filter(lines, &String.contains?(&1, "LAGRANGE_SESSION_ID")) == [
              "export LAGRANGE_SESSION_ID=client"
            ]
+  end
+
+  describe "a client registered on its own side" do
+    setup ctx do
+      File.rm!(Path.join(ctx.project, ".git/gatehouse/orchestrator-handoff.json"))
+      :ok
+    end
+
+    defp client?(ctx, session),
+      do: File.exists?(Path.join(ctx.project, ".git/gatehouse/orchestrator-client-" <> session))
+
+    defp skill(ctx, session, name) do
+      %{
+        hook_event_name: "PostToolUse",
+        session_id: session,
+        cwd: ctx.project,
+        tool_name: "Skill",
+        tool_input: %{skill: name}
+      }
+    end
+
+    defp compacted(ctx, session),
+      do: %{
+        hook_event_name: "SessionStart",
+        source: "compact",
+        session_id: session,
+        cwd: ctx.project
+      }
+
+    @tag scenario: "coding-loop/FR-10305/S1"
+    test "loading the skill or starting as the agent registers the session", ctx do
+      assert {"", 0} = hook(skill(ctx, "plain", "lagrange-reviewer"))
+      assert {"", 0} = hook(used(ctx, "plain", nil))
+      refute client?(ctx, "plain")
+
+      assert {"", 0} = hook(skill(ctx, "loaded", "gatehouse-openspec:lagrange-orchestrator"))
+      assert {"", 0} = hook(skill(ctx, "bare", "lagrange-orchestrator"))
+
+      started = %{
+        hook_event_name: "SessionStart",
+        source: "startup",
+        session_id: "agent",
+        cwd: ctx.project,
+        agent_type: "gatehouse-openspec:lagrange-orchestrator"
+      }
+
+      assert {"", 0} = hook(started)
+
+      for session <- ~w(loaded bare agent) do
+        text =
+          File.read!(Path.join(ctx.project, ".git/gatehouse/orchestrator-client-" <> session))
+
+        assert {:ok, _, _} = DateTime.from_iso8601(String.trim(text))
+      end
+
+      # The Stop hook now holds the registered session to its inbox wait.
+      stop = Path.expand("../priv/claude_plugin/scripts/orchestrator-stop.sh", __DIR__)
+      input = JSON.encode!(%{hook_event_name: "Stop", session_id: "loaded", cwd: ctx.project})
+      assert {out, 0} = System.cmd("bash", ["-c", ~s(printf '%s' "$1" | "$0"), stop, input])
+      assert JSON.decode!(out)["decision"] == "block"
+    end
+
+    @tag scenario: "coding-loop/FR-10306/S1"
+    test "every compaction of a client re-orients it, with no setting", ctx do
+      assert {"", 0} = hook(skill(ctx, "loaded", "gatehouse-openspec:lagrange-orchestrator"))
+
+      for _ <- 1..2 do
+        assert {out, 0} = hook(compacted(ctx, "loaded"))
+        text = context(out)
+
+        for phrase <- [
+              "lagrange-orchestrator skill again with the Skill tool",
+              "brief --orchestrator before any other loop call",
+              "MCP server (lagrange-loop) or over ssh",
+              "inbox --for orchestrator --wait 600",
+              "MEMORY.md"
+            ],
+            do: assert(text =~ phrase, phrase)
+
+        refute text =~ "handoff"
+      end
+
+      assert {"", 0} = hook(compacted(ctx, "plain"))
+      assert {"", 0} = hook(%{compacted(ctx, "loaded") | source: "startup"})
+
+      # on_compaction keeps its hand-off on top.
+      File.write!(
+        Path.join(ctx.project, ".git/gatehouse/orchestrator-handoff.json"),
+        JSON.encode!(%{on_compaction: true})
+      )
+
+      text = context(elem(hook(compacted(ctx, "loaded")), 0))
+      assert text =~ "Skill tool"
+      assert text =~ "handoff --reason compaction"
+    end
   end
 
   describe "the skill" do

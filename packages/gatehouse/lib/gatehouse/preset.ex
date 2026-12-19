@@ -12,6 +12,7 @@ defmodule Gatehouse.Preset do
     :source_rules,
     :text,
     :readonly,
+    :settings,
     :registries,
     :test_integrity,
     :deprecations,

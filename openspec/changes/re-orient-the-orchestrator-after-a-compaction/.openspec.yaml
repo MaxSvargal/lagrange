@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+metric: orchestrator_turns_without_skill_after_compaction lower
+level: platform
+depends_on: []
+blast_radius: contained
+origin: agent

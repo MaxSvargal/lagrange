@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.HealthPass.GateEnv do
   @moduledoc """
   The repeat alert of the gates' environment classes (`testing/FR-1615`):
-  one finding `gate_env:CLASS:DAY` for each class the gates' stream
+  one finding `gate_env:CLASS` for each class the gates' stream
   recorded at least `gate_env_day` times in one UTC day, naming the rows.
   Only the day of `now` counts, so an alert resolves when its day ends.
   """
@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.HealthPass.GateEnv do
       end)
 
     %{
-      key: "gate_env:#{class}:#{day}",
+      key: "gate_env:#{class}",
       cause: "the gates reran #{length(rows)} units for #{class} on #{day}: #{named}",
       evidence: "#{path}, rows of class #{class} on #{day}",
       act: "find what on the gate host causes #{class} and remove it; the reruns only hide it"

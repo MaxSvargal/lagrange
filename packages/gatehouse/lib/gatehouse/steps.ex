@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:credo`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:settings`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
   `{name, check_module}` for a `Gatehouse.Check`,
   `{name, {:mix, [task | args]}, options}` for a product task, and an extension's own
   `Gatehouse.Step`. `Gatehouse.Preset` names the
@@ -397,6 +397,20 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "nothing under the path above: undo the change. An approved change's contract changes only by `mix gatehouse.openspec.approve CHANGE --commit`, which an agent runs only on the person's explicit word in the conversation; anything else, ask a person"}
+    }
+  end
+
+  def step(:settings) do
+    %Step{
+      name: "settings",
+      tier: :cheap,
+      checks:
+        "the `.gatehouse.exs` the diff changes loads with the running code and each extension's validation (`gates/FR-2001`)",
+      command: "Gatehouse.Config.check/1",
+      paths: [".gatehouse.exs"],
+      needs: [@compile_step],
+      run: fn _argv -> Gatehouse.Config.check(Gatehouse.Config.root()) end,
+      fix: {:edit, "the setting of .gatehouse.exs the message above refuses"}
     }
   end
 
