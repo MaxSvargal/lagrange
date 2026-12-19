@@ -53,6 +53,28 @@
 - D8: `mix host.converge --follow-main` is unchanged. It moves the pin, and
   the watch on the host switches at its next tick.
 
+- D9 (lgruntime-1219): the copy is a clone with `origin` and the refspec
+  `+refs/heads/*:refs/heads/*`, not a depth-1 fetch, so `mix
+  lagrange.upgrade` under it finds a later ref on a branch (D3 replaced).
+  Making `lagrange.upgrade` ignore `LAGRANGE_PATH` was rejected: a person
+  pointing it at their own tree relies on it.
+- D10: the running commit is `Lagrange.Loop.Build.commit/0`, the framework
+  checkout's `HEAD` at compile time, recompiled by `__mix_recompile__?/0`
+  when that `HEAD` moves. A lock without a git `lagrange` is in step.
+- D11: a first copy is made only for a unit converge or a person declared
+  with `60-<checkout>-runtime.conf` (D1 kept: no unit starts copying by
+  itself). Converge removes other `60-` files and names unknown ones in its
+  output rather than failing the converge (the user rule).
+- D12: the unit is `/proc/self/cgroup`'s, read by `ServiceUnit.own/0`,
+  which the watch's own kill already used.
+- D13: git calls are bounded with coreutils `timeout` (absent: unbounded,
+  as before), 120 s for network verbs and 600 s otherwise; a long local
+  `worktree add` stays inside the bound.
+- D14: a failed switch prunes the new copy too: the next tick fetches it
+  again, which keeps the share at two copies per checkout at most.
+- D15: the switch runs `mix lagrange.loop migrate` (new, the start's
+  `migrate_pending!` alone) with the new copy before the drop-in moves.
+
 ## Risks
 
 - Retention prunes a `runtime` event older than its window. The next tick

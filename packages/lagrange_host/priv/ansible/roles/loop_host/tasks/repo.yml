@@ -465,6 +465,38 @@
   register: lagrange_repo_unit_slice
   when: lagrange_repo_unit_file.stat.exists
 
+# coding-loop/FR-10317: the role owns the unit's drop-ins; a 60- file other than the watch's runtime one goes, another is named.
+- name: The loop unit keeps only its declared drop-ins
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        d="$1.d"
+        [ -d "$d" ] || exit 0
+        u=$(basename "$1" .service)
+        keep="60-${u#lagrange-loop-}-runtime.conf"
+        for f in "$d"/*; do
+          [ -e "$f" ] || continue
+          n=$(basename "$f")
+          case "$n" in
+            10-lagrange-oom.conf|10-loop-slice.conf|20-row-env.conf|30-real-mix.conf|"$keep") ;;
+            60-*) rm -rf "$f" && echo "removed $n" ;;
+            *) echo "unknown $n" ;;
+          esac
+        done
+      - sh
+      - "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_dropins
+  changed_when: "'removed ' in lagrange_repo_unit_dropins.stdout"
+
+- name: The unit's drop-ins the role does not declare are named
+  ansible.builtin.debug:
+    msg: >-
+      {{ lagrange_repo_unit }}.d holds drop-ins converge does not declare, which may override the unit's
+      environment: {{ lagrange_repo_unit_dropins.stdout_lines | select('match', '^unknown ') | map('regex_replace', '^unknown ', '') | join(', ') }}
+  when: lagrange_repo_unit_dropins.stdout_lines | select('match', '^unknown ') | list | length > 0
+
 - name: Whether the unit is enabled and active, read as the account
   ansible.builtin.command:
     argv:
@@ -540,7 +572,8 @@
       (lagrange_repo_moved is not skipped and lagrange_repo_moved.stdout | trim == 'moved') or
       (lagrange_repo_env_written is changed) or (lagrange_repo_env_read is changed) or
       (lagrange_repo_env_removed is changed) or (lagrange_repo_unit_dropin is changed) or
-      (lagrange_repo_unit_slice is changed) or (lagrange_repo_unit_oom is changed)
+      (lagrange_repo_unit_slice is changed) or (lagrange_repo_unit_oom is changed) or
+      (lagrange_repo_unit_dropins is changed)
 
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:
