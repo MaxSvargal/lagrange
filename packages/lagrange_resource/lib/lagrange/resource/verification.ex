@@ -50,7 +50,7 @@ defmodule Lagrange.Resource.Verification do
   defmodule Commutes do
     @moduledoc "Actions whose independent documents may run in any order."
     @moduledoc tier: :extension
-    defstruct [:actions, __spark_metadata__: nil]
+    defstruct [:actions, on: [], __spark_metadata__: nil]
 
     @type t :: %__MODULE__{}
   end
@@ -58,7 +58,7 @@ defmodule Lagrange.Resource.Verification do
   defmodule Conserves do
     @moduledoc "A sum over the tenant's rows the actions leave unchanged."
     @moduledoc tier: :extension
-    defstruct [:measure, :over, __spark_metadata__: nil]
+    defstruct [:measure, :over, on: [], __spark_metadata__: nil]
 
     @type t :: %__MODULE__{}
   end
@@ -190,11 +190,21 @@ defmodule Lagrange.Resource.Verification do
     args: [:actions],
     describe: """
     Independent documents of these actions, run in either order from one
-    state, leave the same state. The state is the rows of the domain's
-    tenant-scoped resources.
+    state, leave the same state. The state is the rows of the tenant-scoped
+    resources of the domain, of the resources its relationships reach and of
+    `on`.
     """,
     examples: ["commutes [:post, :void]"],
-    schema: [actions: [type: {:wrap_list, :atom}, required: true, doc: "The actions."]]
+    no_depend_modules: [:on],
+    schema: [
+      actions: [type: {:wrap_list, :atom}, required: true, doc: "The actions."],
+      on: [
+        type: {:wrap_list, :atom},
+        default: [],
+        doc:
+          "Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`)."
+      ]
+    ]
   }
 
   @conserves %Spark.Dsl.Entity{
@@ -203,13 +213,20 @@ defmodule Lagrange.Resource.Verification do
     args: [:measure],
     describe: "The sum of `measure` over the tenant's rows is unchanged by the actions `over`.",
     examples: ["conserves :quantity, over: [:transfer]"],
+    no_depend_modules: [:on],
     schema: [
       measure: [
         type: :atom,
         required: true,
         doc: "A numeric attribute, calculation or aggregate."
       ],
-      over: [type: {:wrap_list, :atom}, required: true, doc: "The actions that keep the sum."]
+      over: [type: {:wrap_list, :atom}, required: true, doc: "The actions that keep the sum."],
+      on: [
+        type: {:wrap_list, :atom},
+        default: [],
+        doc:
+          "Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`)."
+      ]
     ]
   }
 
