@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.HarnessVerdict do
   alias Lagrange.Loop.Store.{Event, Item}
 
   @requeued "finish_requeued"
-  @parked ~r/^the finish gate failed(?: after \d+ repair\(s\))?: (?:;|$)/
+  @parked "^the finish gate failed(?: after \\d+ repair\\(s\\))?: (?:;|$)"
   @review ":review:unknown"
   @no_pass "has no recorded pass"
 
@@ -58,11 +58,11 @@ defmodule Lagrange.Loop.HarnessVerdict do
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(
         is_nil(closed_at) and
-          (like(key, "finish:%:finish_gate") or like(key, "finish:%" <> @review) or
+          ((like(key, "finish:%:finish_gate") and fragment("? ~ ?", reason, ^@parked)) or
+             like(key, "finish:%" <> @review) or
              (like(key, "finish:%:land:%") and contains(reason, @no_pass)))
       )
       |> Ash.read!()
-      |> Enum.filter(&(mark(&1) != nil or &1.reason =~ @parked))
       |> once(root)
 
     if items != [] do

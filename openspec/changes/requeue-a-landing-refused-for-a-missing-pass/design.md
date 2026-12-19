@@ -31,3 +31,66 @@
   change is swept once, as the reviewer's `unknown` already is.
 - Gatehouse's verdict inputs are left as they are; a reader that recomputes the
   writer's digest is a wider change than this lane's.
+
+## Forward review
+
+### Related changes
+
+`requeue-a-gate-the-harness-failed` (`coding-loop/FR-10177`, FR-10178) owns
+the requeue, the `harness:` item and the sweep this change extends with one
+more refusal; `land-on-precommit-and-prove-main-after` owns the trunk
+pre-push that reads the pass.
+
+### Options
+
+Two-way door: a ledger row, one runner clause and one sweep clause, removed by
+a revert. Running a second precommit after the merge would repeat the land
+grade on the same tree; recomputing the writer's verdict inputs in the hook
+reaches into Gatehouse's verdict rules. A ledger row of the graded tree was
+taken.
+
+### Load and time budget
+
+No extra gate run: one appended line per landing. A requeued landing costs
+one land grade per backoff step (10, 20, 40, 60 min).
+
+### Complexity
+
+One function in `Lagrange.Loop.Land`, one clause and one function in the
+runner, one filter clause and one marker in `Lagrange.Loop.HarnessVerdict`.
+
+### Resource bounds
+
+The sweep reads open finish items only, with the reason test in the query;
+the ledger grows by one line per landing, as a person's `mix precommit` does.
+
+### Recursion and re-entry
+
+A requeued change lands like any other; a second refusal requeues again with a
+longer backoff, and the sweep's `landing: no_pass` marker keeps a park from
+being swept twice.
+
+### Failure and degraded mode
+
+A ledger write that fails is ignored: the push then meets the hook and its
+refusal requeues, so nothing is lost and nothing parks for it.
+
+### Security and tenancy
+
+The row is written only when M's tree is the tree the land grade passed; no
+tenant data is touched.
+
+### Public interface
+
+`Lagrange.Loop.Land.land/5` may return `{:error, :harness, check}`; the
+event `finish_requeued` may carry `landing: no_pass`.
+
+### Observability
+
+`land_conflict`, then `finish_requeued` with `landing: no_pass`, and one open
+orchestrator item keyed `harness:finish:CHANGE` naming the refusal line.
+
+### Second and third step
+
+Gatehouse could key a verdict's `inputs` on what the reading checkout can
+reproduce, so a seat's pass counts in the base checkout without a ledger row.
