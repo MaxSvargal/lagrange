@@ -69,6 +69,12 @@ defmodule LagrangeTestKit do
       example: "test/examples/committing_tenant_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Database, :tenant_table, 0},
+      practice: "owner-per-test",
+      replaces: [:sandbox],
+      example: "test/examples/tenant_table_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Config, :with_config, 2},
       practice: "explicit-collaborators",
       replaces: [:put_env],
