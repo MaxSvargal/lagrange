@@ -67,11 +67,8 @@ the operator's one window, a compaction included (`references/handoff.md`).
    before any deciding command or wait: the introduction for an operator
    `log --person NAME` shows no act of, else the returning shape with what
    waits on them in its first 5 lines; local only when no host answers; it
-   ends with what next (Add, Finish, Decide). The operator sees your reply
-   text, never your thinking or a tool's output: write it out in full as
-   reply text. It does not end the turn. (advisory: the opening message is reply text, no gate reads it)
-4. Read `references/lessons.md` and `references/registers.md` (the plan items, standing grants and holds), then decide every orchestrator item you can ("Decide or ask") and run
-   the cycle, in the same turn; its report comes after, never in place. (advisory: turn order of the orchestrator, no gate reads a turn)
+   ends with what next (Add, Finish, Decide). The operator sees your reply text, never your thinking or a tool's output: write it out in full as reply text. It does not end the turn. (advisory: the opening message is reply text, no gate reads it)
+4. Read `references/lessons.md` and `references/registers.md` (the plan items, standing grants and holds), then decide every orchestrator item you can ("Decide or ask") and run the cycle, in the same turn; its report comes after, never in place. (advisory: turn order of the orchestrator, no gate reads a turn)
 5. Every turn, this one too, ends with `handoff --check` ("The cycle", 6).
 
 **Placement.** Remote first: runs, `prepush`, full suites, release builds and staging deploys go to the loop host. Here: reads, reviews, drafts, short fixes, a person-gated script after a yes, and, after `claim CHANGE`, a lane the host has no room for or that needs the operator's checkout, logged as a `lane` ledger entry with its reason. One heavy gate here at most; with load above the core count, place on the host.
