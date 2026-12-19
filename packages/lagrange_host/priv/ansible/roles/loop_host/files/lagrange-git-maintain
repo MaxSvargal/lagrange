@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host).
+#
+# The scheduled repack that replaces git's auto gc on a loop host:
+#   lagrange-git-maintain
+#
+# Run hourly by lagrange-git-maintain.timer in lagrange-runs.slice. For each repository of the seat registry
+# (GIT_MAINTAIN_REPOS, one path per line) and each bare mirror under GIT_MAINTAIN_MIRRORS, one at a time, it runs
+# `git worktree prune` and `git maintenance run --task=loose-objects --task=incremental-repack --task=pack-refs`
+# under `ionice -c3 nice -n19`: no full gc, no reflog expire over worktrees. It does nothing while `full avg60` of the
+# IO pressure file is over GIT_MAINTAIN_IO_PRESSURE (20) or the 15-minute load is over half the cores, and between
+# repositories it checks again. LAGRANGE_GIT_MAINTAIN_PRESSURE, LAGRANGE_GIT_MAINTAIN_LOADAVG and
+# LAGRANGE_GIT_MAINTAIN_CORES name the readings used in place of /proc/pressure/io, /proc/loadavg and nproc.
+set -uo pipefail
+
+repos_file="${GIT_MAINTAIN_REPOS:-$HOME/.config/lagrange/seat-repos}"
+mirrors="${GIT_MAINTAIN_MIRRORS:-/srv/git}"
+io_bound="${GIT_MAINTAIN_IO_PRESSURE:-20}"
+
+say() { printf 'lagrange-git-maintain: %s\n' "$*"; }
+
+busy() {
+  local io load cores
+  io="$(awk '$1 == "full" { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { sub(/^avg60=/, "", $i); print $i } }' \
+    "${LAGRANGE_GIT_MAINTAIN_PRESSURE:-/proc/pressure/io}" 2>/dev/null)"
+  load="$(awk '{ print $3; exit }' "${LAGRANGE_GIT_MAINTAIN_LOADAVG:-/proc/loadavg}" 2>/dev/null)"
+  cores="${LAGRANGE_GIT_MAINTAIN_CORES:-$(nproc)}"
+  if [ -n "$io" ] && awk -v p="$io" -v b="$io_bound" 'BEGIN { exit !(p > b) }'; then
+    say "io pressure $io over the bound $io_bound (full avg60)"
+    return 0
+  fi
+  if [ -n "$load" ] && awk -v l="$load" -v c="$cores" 'BEGIN { exit !(l > c / 2) }'; then
+    say "load15 $load over half of $cores cores"
+    return 0
+  fi
+  return 1
+}
+
+repos() {
+  [ -r "$repos_file" ] && cat "$repos_file"
+  for m in "$mirrors"/*.git; do [ -d "$m" ] && printf '%s\n' "$m"; done
+}
+
+while IFS= read -r repo; do
+  [ -n "$repo" ] && [ -w "$repo" ] || continue
+  busy && { say "stopped before $repo"; exit 0; }
+  say "$repo"
+  ionice -c3 nice -n19 git -C "$repo" worktree prune
+  ionice -c3 nice -n19 git -C "$repo" maintenance run --task=loose-objects --task=incremental-repack --task=pack-refs
+done < <(repos)
