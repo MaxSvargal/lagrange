@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-198/S8
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-198/S10
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10305/S1
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10306/S1
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10307/S1
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10307/S2
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10307/S3
+    test: test/skills_install_test.exs
+    app: gatehouse_openspec

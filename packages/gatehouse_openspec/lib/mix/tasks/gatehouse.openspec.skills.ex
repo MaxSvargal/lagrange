@@ -8,7 +8,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
   `skills: [only: [...]]` of `.gatehouse.exs`, all when none are, recorded
   in `.gatehouse/skills.json`. `--role operator` installs the other skills
   and the `lagrange-loop` MCP entry as local-only files, recorded in
-  `.gatehouse/skills.local.json` and listed in `.git/info/exclude`. A
+  `.gatehouse/skills.local.json` and listed in `.git/info/exclude`; for
+  `claude` it also enables the gatehouse-openspec plugin in
+  `.claude/settings.local.json`, and where the estate names a loop host for
+  this repository the MCP entry is `ssh HOST 'cd ~/loops/NAME && mix
+  lagrange.loop mcp'`. A
   foreign, edited or tracked target is left and the run exits non-zero.
 
       mix gatehouse.openspec.skills --agents claude
@@ -52,7 +56,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
         declared: SkillsInstall.declared(Gatehouse.Config.root()),
         scope: scope,
         source: Path.join(:code.priv_dir(:gatehouse_openspec), "claude_plugin/skills"),
-        loop?: Mix.Task.get("lagrange.loop") != nil
+        loop?: Mix.Task.get("lagrange.loop") != nil,
+        host: SkillsInstall.loop_host(Gatehouse.Estate.locate(File.cwd!()))
       )
 
     print(mode, result)
