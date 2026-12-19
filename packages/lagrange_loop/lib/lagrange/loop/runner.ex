@@ -4669,7 +4669,8 @@ defmodule Lagrange.Loop.Runner do
         session_resumes: st.config[:session_resumes],
         root: st.root,
         notify: limit_notify(st, st.change),
-        models: entry_models(st.config)
+        models: entry_models(st.config),
+        placement: st.config[:placement]
       ] ++ st.waits
     )
   end

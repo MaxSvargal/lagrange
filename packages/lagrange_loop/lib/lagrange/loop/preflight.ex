@@ -59,7 +59,8 @@ defmodule Lagrange.Loop.Preflight do
       carried(start),
       signed_out(start[:sign_ins] || []),
       needs_cli(start, sign_in),
-      providers(start, opts)
+      providers(start, opts),
+      placement(start)
     ])
   end
 
@@ -505,6 +506,19 @@ defmodule Lagrange.Loop.Preflight do
   end
 
   defp providers(_start, _opts), do: []
+
+  # coding-loop/FR-188/S5: a placement naming a provider the profile does not
+  # declare, or a kind that is none, refuses the start naming it.
+  defp placement(%{config: config} = start) when is_list(config) do
+    names = for p <- Lagrange.Loop.Providers.all(start[:profile], config), do: p.name
+
+    for unknown <-
+          Lagrange.Loop.Pick.unknown(config[:placement], names, Lagrange.Loop.Providers.kinds()),
+        do:
+          "loop: [placement:] names `#{unknown}`, which the host profile declares as no provider or kind"
+  end
+
+  defp placement(_start), do: []
 
   defp matches?(name, pattern) do
     regex = "^" <> (pattern |> String.split("*") |> Enum.map_join(".*", &Regex.escape/1)) <> "$"

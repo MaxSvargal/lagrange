@@ -63,7 +63,7 @@ defmodule Lagrange.Loop.Accounts do
     for p <- Providers.serving(providers, tenant: Providers.tenant(profile)),
         p.kind == :claude_cli,
         [row] = rows([%{name: p.name, dir: p.config_dir, user: p.account}], root),
-        do: Map.merge(row, %{provider: p.name, lanes: p.lanes})
+        do: Map.merge(row, %{provider: p.name, kind: p.kind, lanes: p.lanes})
   end
 
   def pool(%HostProfile{root: root} = profile, config) do
@@ -468,7 +468,7 @@ defmodule Lagrange.Loop.Accounts do
   defp now(opts), do: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end).()
 
   defp slots(free, opts) do
-    case account_slot(free) do
+    case account_slot(free, opts) do
       nil ->
         nil
 
@@ -493,13 +493,13 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp account_slot([%{slots: nil} = account | _]), do: {account, []}
+  defp account_slot([%{slots: nil} = account | _], _opts), do: {account, []}
 
-  defp account_slot([%{slots: slots} | _] = free) do
+  defp account_slot([%{slots: slots} | _] = free, opts) do
     mutex = pick_lock(Path.join(Path.dirname(slots), ".pick"))
 
     try do
-      pick(free)
+      pick(free, opts)
     after
       File.rm(mutex)
     end
@@ -525,7 +525,62 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp pick(free) do
+  # coding-loop/FR-185, coding-loop/FR-188: rows of declared providers are
+  # tried in `Lagrange.Loop.Pick`'s order for the turn's role; `:batch` keeps a
+  # started batch on its provider, `:shares` gives each provider's week share.
+  # Accounts of no provider keep the least busy first.
+  defp pick(free, opts) do
+    if Enum.all?(free, &Map.has_key?(&1, :provider)),
+      do: pick_provider(free, opts),
+      else: pick_least_busy(free)
+  end
+
+  defp pick_provider(free, opts) do
+    shares = opts[:shares] || %{}
+
+    rows =
+      for a <- free,
+          do: %{
+            name: a.provider,
+            kind: a.kind,
+            busy: TurnSlots.count(a.slots),
+            lanes: a.lanes || 1,
+            share: shares[a.provider]
+          }
+
+    role = opts[:kind] |> to_string() |> role()
+
+    pick_opts =
+      [placement: opts[:placement], reviewer_apart: opts[:reviewer_apart] || false] ++
+        Keyword.take(opts, [:coder])
+
+    names =
+      case opts[:batch] do
+        nil ->
+          Lagrange.Loop.Pick.ranked(rows, role, pick_opts)
+
+        batch ->
+          case Lagrange.Loop.Pick.pick(rows, role, [batch: batch] ++ pick_opts) do
+            {:ok, name} -> [name]
+            {:wait, _} -> []
+          end
+      end
+
+    Enum.find_value(names, fn name ->
+      a = Enum.find(free, &(&1.provider == name))
+
+      case TurnSlots.take(a.slots, a.lanes) do
+        nil -> nil
+        slot -> {a, [slot]}
+      end
+    end)
+  end
+
+  defp role("reviewer"), do: :reviewer
+  defp role("planner"), do: :planner
+  defp role(_kind), do: :coder
+
+  defp pick_least_busy(free) do
     free
     |> Enum.map(&{&1, TurnSlots.count(&1.slots)})
     |> Enum.sort_by(&elem(&1, 1))
