@@ -1200,6 +1200,23 @@ defmodule Lagrange.Loop.Runner do
     {st, :waiting}
   end
 
+  defp requeue_review(st, change, v) do
+    record(st, nil, change, HarnessVerdict.requeued(), %{"review" => "empty", "model" => v.model})
+
+    Inbox.alert(st.root, st.config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: change,
+      key: "harness:review:#{change}",
+      reason:
+        "harness: the review turns of #{change} wrote nothing, on the reviewer's and the " <>
+          "fallback model; the watch runs the finish again after its backoff",
+      data: %{"model" => v.model}
+    })
+
+    {st, :waiting}
+  end
+
   # `coding-loop/FR-641`: agent-owned failing steps get a repair turn, up to
   # `repairs` per change; otherwise the run parks with an ask.
   defp finish_red(st, change, {check, shape}, {next, repairs}, empty \\ 0) do
@@ -1405,7 +1422,7 @@ defmodule Lagrange.Loop.Runner do
     blocking = Enum.filter(v.findings, & &1.blocking)
 
     record(st, nil, change, "reviewed", %{
-      "verdict" => Atom.to_string(v.verdict),
+      "verdict" => if(v[:empty], do: "empty", else: Atom.to_string(v.verdict)),
       "findings" => Enum.map(v.findings, &Finish.place/1),
       "blocking" => length(blocking),
       "checklist" => v[:checklist] || [],
@@ -1418,6 +1435,9 @@ defmodule Lagrange.Loop.Runner do
     cond do
       v.verdict == :pass ->
         archive(st, change, k)
+
+      v[:empty] ->
+        requeue_review(st, change, v)
 
       # coding-loop/FR-013: a refused review is no person's question; it ends
       # the run at once, its slot freed, and the change finishes on a later run.
