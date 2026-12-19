@@ -20,13 +20,20 @@ defmodule LagrangeHost.LaneRunTest do
   ]
 
   # The seat: records each ask and the bundle it got, then answers the next code of $STUB_CODES (the last one
-  # repeats). Any mix, elixir or erl started here is recorded.
+  # repeats). A --detach run answers with run 7; `attach 7` waits $STUB_ATTACH_S seconds, then ends with
+  # $STUB_ATTACH_CODE. Any mix, elixir or erl started here is recorded.
   @bins %{
     "ssh" => ~S"""
     #!/bin/bash
     while [ "${1#-}" != "$1" ]; do case "$1" in -i | -o) shift ;; esac; shift; done
     n=$(( $(wc -l < "$STUB_LOG.asks" 2>/dev/null || echo 0) + 1 ))
     echo "ask $n $*" >> "$STUB_LOG.asks"
+    args=" $* "
+    case "$args" in *" attach 7 "*)
+      read -r -t "${STUB_ATTACH_S:-0}" <> <(:)
+      echo "lane-gate: run 7 of p, gate G, tree T, exit ${STUB_ATTACH_CODE:-0}" >&2
+      exit "${STUB_ATTACH_CODE:-0}" ;;
+    esac
     cat > "$STUB_LOG.bundle"
     set -- $STUB_CODES
     code=${!#}
@@ -37,6 +44,7 @@ defmodule LagrangeHost.LaneRunTest do
       :2) echo "lagrange-lane-gate: usage: lagrange-lane-gate REPO GATE" >&2 ;;
       *) echo "lane-gate: seat 1 of p runs tree T" >&2 ;;
     esac
+    case "$code:$args" in 0:*" --detach "*) echo "lane-gate: run 7 of p detached" >&2 ;; esac
     exit "$code"
     """,
     "mix" => "#!/bin/sh\necho \"mix $*\" >> \"$STUB_LOG.local\"\nexit 0\n",
@@ -139,7 +147,14 @@ defmodule LagrangeHost.LaneRunTest do
     {_out, code} = run(ctx, [75, 75, 0], ["test:packages/p/test/a_test.exs", "--wait", "120"])
 
     assert code == 0
-    assert length(asks(log)) == 3
+
+    assert [
+             _,
+             _,
+             "ask 3 seat lagrange-lane-gate p test:packages/p/test/a_test.exs --detach",
+             "ask 4 seat lagrange-lane-gate p attach 7"
+           ] = asks(log)
+
     refute File.exists?(log <> ".local")
   end
 
@@ -176,6 +191,37 @@ defmodule LagrangeHost.LaneRunTest do
              Gatehouse.Verdicts.fetch(work, tree, "precommit")
   end
 
+  test "a run past its wait exits 75 and the same command waits on that run again",
+       %{log: log} = ctx do
+    lane_run = fn wait, attach_s ->
+      System.cmd("bash", [@script, "p", "precommit", "--wait", wait],
+        cd: ctx.work,
+        env: run_env(ctx, [0], "seat") ++ [{"STUB_ATTACH_S", attach_s}],
+        stderr_to_stdout: true
+      )
+    end
+
+    {out, 75} = lane_run.("1", "30")
+    assert out =~ "run 7 of p on seat is still running after 1 s; rerun the same command"
+
+    assert asks(log) == [
+             "ask 1 seat lagrange-lane-gate p precommit --detach",
+             "ask 2 seat lagrange-lane-gate p attach 7"
+           ]
+
+    {out, 0} = lane_run.("60", "0")
+    assert out =~ "exit 0"
+    assert Enum.drop(asks(log), 2) == ["ask 3 seat lagrange-lane-gate p attach 7"]
+
+    File.rm!(log <> ".asks")
+    {_out, 0} = lane_run.("60", "0")
+
+    assert asks(log) == [
+             "ask 1 seat lagrange-lane-gate p precommit --detach",
+             "ask 2 seat lagrange-lane-gate p attach 7"
+           ]
+  end
+
   @gate_arg "test:packages/p/test/a_test.exs"
 
   @tag scenario: "testing/FR-9162/S1"
@@ -209,9 +255,9 @@ defmodule LagrangeHost.LaneRunTest do
     assert hosts_asked(log) == ~w(seat other seat other)
 
     File.rm!(log <> ".asks")
-    {out, 0} = run(ctx, [255, 75, 0], [@gate_arg, "--wait", "1"], "seat other")
+    {out, 0} = run(ctx, [255, 75, 0], [@gate_arg, "--wait", "60"], "seat other")
     assert out =~ "seat does not answer; the run spills to other"
-    assert hosts_asked(log) == ~w(seat other seat)
+    assert hosts_asked(log) == ~w(seat other seat seat)
   end
 
   @tag scenario: "testing/FR-9162/S6"

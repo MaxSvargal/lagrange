@@ -15,6 +15,9 @@
 #   it, every host is asked again, the first first, every LANE_RUN_POLL_S (30) seconds until the wait, --wait S (0 by
 #   default), ends; then this exits with the first host's code. The gate never runs on this host.
 #   A precommit a seat passed is recorded as the tree's precommit verdict, which `mix gatehouse.lane.push` reads.
+#   With --wait S over 0 the whole call takes at most S seconds: the run goes with --detach (but a mix gate) and this
+#   attaches to it; a run still going at S exits 75 with "still running, rerun the same command", and the same command
+#   on the same tree attaches to that run again instead of sending a new one.
 #   Settings: $LAGRANGE_LANE_RUN_CONF, default ~/.config/lagrange/lane-run.env, written by the role.
 set -uo pipefail
 
@@ -94,13 +97,47 @@ record() {
 
 busy() { [ "$1" -eq 75 ] && printf 'every seat of %s on %s is busy' "$repo" "$2" || printf '%s does not answer' "$2"; }
 
+# With a wait, a run goes detached and is remembered by repo, gate and tree, so the same command attaches to it again.
+detach=()
+[ "$wait_s" -eq 0 ] || case "$gate" in mix:*) ;; *) detach=(--detach) ;; esac
+runs="$(git rev-parse --path-format=absolute --git-common-dir)/lagrange-lane-run"
+state="$runs/$(printf '%s %s %s' "$repo" "$gate" "$tree" | git hash-object --stdin)"
+
+# Attaches to run $2 on host $1 for what is left of the wait: exits as the run exits, or 75 while it still runs.
+attach() {
+  local left=$((wait_s - SECONDS)) code=124
+  if [ "$left" -gt 0 ]; then
+    timeout "$left" "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$1" lagrange-lane-gate "$repo" attach "$2" < /dev/null
+    code=$?
+  fi
+  case "$code" in
+    124 | 255)
+      say "run $2 of $repo on $1 is still running after $wait_s s; rerun the same command to wait on it again"
+      exit 75
+      ;;
+  esac
+  rm -f "$state"
+  record "$code" "$1"
+  exit "$code"
+}
+
+if [ "${#detach[@]}" -gt 0 ] && [ -r "$state" ] && read -r h id < "$state"; then
+  say "attaching to run $id of $repo on $h, sent before from this tree"
+  attach "$h" "$id"
+fi
+
 waited=0
 while :; do
   first="" why=""
   for i in "${!hosts[@]}"; do
     h="${hosts[$i]}"
-    if [ "$i" -eq 0 ]; then ask "$h"; else ask "$h" --fallback; fi
+    if [ "$i" -eq 0 ]; then ask "$h" "${detach[@]}"; else ask "$h" --fallback "${detach[@]}"; fi
     code=$?
+    id=$(awk -v r="$repo" '$1 == "lane-gate:" && $2 == "run" && $4 == "of" && $5 == r && ($6 == "detached" || $6 == "queued") { print $3; exit }' "$tmp/err")
+    if [ "$code" -eq 0 ] && [ -n "$id" ]; then
+      mkdir -p "$runs" && printf '%s %s\n' "$h" "$id" > "$state"
+      attach "$h" "$id"
+    fi
     grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" && { record "$code" "$h"; exit "$code"; }
     case "$code" in
       75 | 255) [ -n "$first" ] || first="$code" why="$(busy "$code" "$h")" ;;
