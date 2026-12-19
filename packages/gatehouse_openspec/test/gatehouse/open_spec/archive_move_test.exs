@@ -41,7 +41,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
   - **THEN** it ships
   """
 
-  defp repo!(root, readonly, files) do
+  defp repo!(root, readonly, files, added \\ %{}) do
     put(
       root,
       ".gatehouse.exs",
@@ -58,6 +58,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
     commit(root, "base")
     git(root, ~w(checkout -q -b work))
     put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [x] 1.1 Ship\n")
+    for {path, body} <- added, do: put(root, "openspec/changes/c/#{path}", body)
     commit(root, "tick")
     :ok = Archive.run(root, "c")
     [dir] = File.ls!(Path.join(root, "openspec/changes/archive")) -- [".keep", "INDEX.tsv"]
@@ -149,5 +150,49 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
     assert {:error, text} = readonly(root)
     assert text =~ "#{@spec_path}: modified"
     refute text =~ "contract"
+  end
+
+  @branch_test %{"contract/c_test.exs" => "defmodule CTest do\nend\n"}
+
+  @tag scenario: "verification/FR-9202/S1"
+  test "an archive commit of files the branch added passes", %{tmp_dir: root} do
+    repo!(
+      root,
+      @contract ++ ["openspec/specs/**"],
+      Map.put(@contract_files, "specs/orders/spec.md", @delta)
+      |> Map.delete("contract/c_test.exs"),
+      @branch_test
+    )
+
+    commit(root, "c: archive")
+
+    assert readonly(root) == :ok
+  end
+
+  @tag scenario: "verification/FR-9202/S2"
+  test "an edit in or after the archive commit still blocks", %{tmp_dir: root} do
+    files = Map.delete(@contract_files, "contract/c_test.exs")
+    dir = repo!(root, @contract, files, @branch_test)
+    edited = "defmodule CTest do\n  @moduletag :skip\nend\n"
+    put(root, "#{dir}/contract/c_test.exs", edited)
+    commit(root, "c: archive")
+
+    assert {:error, text} = readonly(root)
+    assert text =~ "#{dir}/contract/c_test.exs: added"
+
+    git(root, ~w(reset -q --hard HEAD~1))
+    dir = repo_archive!(root)
+    commit(root, "c: archive")
+    put(root, "#{dir}/contract/c_test.exs", edited)
+    commit(root, "edit after the archive")
+
+    assert {:error, text} = readonly(root)
+    assert text =~ "#{dir}/contract/c_test.exs: added"
+  end
+
+  defp repo_archive!(root) do
+    :ok = Archive.run(root, "c")
+    [dir] = File.ls!(Path.join(root, "openspec/changes/archive")) -- [".keep", "INDEX.tsv"]
+    "openspec/changes/archive/" <> dir
   end
 end
