@@ -1,7 +1,7 @@
 defmodule Gatehouse.Mutation.Report do
   @moduledoc """
   The mutation report (`verification/FR-027`): each module's outcome counts
-  and its score, caught over scored. Written only when asked; never a gate.
+  and its score, caught over scored. The optional evidence check has no score threshold.
   """
 
   @outcomes ~w(killed timeout survived uncovered invalid)a
@@ -22,7 +22,22 @@ defmodule Gatehouse.Mutation.Report do
 
   def write(path, root, mutants, opts) do
     File.mkdir_p!(Path.dirname(path))
-    File.write!(path, JSON.encode!(build(root, mutants, opts)))
+    report = build(root, mutants, opts)
+    File.write!(path, JSON.encode!(report))
+    if opts[:require_score], do: require_score!(path, report), else: :ok
+  end
+
+  @doc false
+  def require_score!(path, report) do
+    with {:ok, bytes} <- File.read(path),
+         {:ok, ^report} <- JSON.decode(bytes) do
+      unless Enum.any?(report["modules"], fn {_, row} -> is_number(row["score"]) end),
+        do: Mix.raise("mutation: nonempty plan has no score in #{path}")
+
+      :ok
+    else
+      _ -> Mix.raise("mutation: missing or inconsistent report at #{path}")
+    end
   end
 
   def build(root, mutants, opts) do

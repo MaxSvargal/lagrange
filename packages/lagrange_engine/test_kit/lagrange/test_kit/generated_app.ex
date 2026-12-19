@@ -585,7 +585,11 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
     def with_test_deps(dir) do
       mix_exs = Path.join(dir, "mix.exs")
       source = File.read!(mix_exs)
-      missing = Enum.reject(@test_deps, &(source =~ "{:#{&1},"))
+      # ⚠️ lagrange_resource built in test starts these, so the app locks them to load them.
+      runtime =
+        if source =~ "{:lagrange_resource,", do: ~w(ash_state_machine picosat_elixir), else: []
+
+      missing = Enum.reject(@test_deps ++ runtime, &(source =~ "{:#{&1},"))
 
       if missing != [] do
         umbrella = umbrella_lock()
@@ -731,7 +735,19 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Shares) do
       source = Path.join(Mix.Project.build_path(), "lib")
       File.mkdir_p!(target)
 
-      for name <- Enum.uniq(names ++ [:lagrange_app, :lagrange_gen, :lagrange_test_kit]),
+      for name <-
+            Enum.uniq(
+              names ++
+                [
+                  :lagrange_app,
+                  :lagrange_gen,
+                  :lagrange_resource,
+                  :lagrange_test_kit,
+                  :gatehouse,
+                  :gatehouse_seat,
+                  :lagrange_boundary
+                ]
+            ),
           name = to_string(name),
           from = Path.join(source, name),
           to = Path.join(target, name),

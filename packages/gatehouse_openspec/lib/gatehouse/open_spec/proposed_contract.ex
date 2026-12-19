@@ -184,6 +184,8 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
     unknown_apps ++ bad_tests
   end
 
+  defp own_test(test, nil, _trees), do: test
+
   defp own_test(test, app, trees) do
     Enum.find_value(trees, test, fn tree ->
       prefix = Path.join(tree, app) <> "/"

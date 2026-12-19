@@ -63,6 +63,7 @@ import { PNG } from "pngjs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { verdict } from "./canvas.mjs";
+import { decodeJpeg } from "./jpeg.mjs";
 import { HEIGHT, contextOptions, installClock, launch, pause, shootWidth, stopAutoplay } from "./shoot.mjs";
 import { alignedDiff, cropMismatch, masksOf, shotPair } from "./structure.mjs";
 
@@ -273,19 +274,6 @@ process.stdout.write(`compared ${Object.keys(results).length} blocked ${blocked.
 // each pair's pixelmatch share written under `motion.distances`.
 // Never a score: `Capture.Comparison.with_motion` turns it
 // into a cause.
-async function decodeJpeg(page, bytes) {
-  const decoded = await page.evaluate(async (base64) => {
-    const blob = await (await fetch(`data:image/jpeg;base64,${base64}`)).blob();
-    const bitmap = await createImageBitmap(blob);
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d");
-    context.drawImage(bitmap, 0, 0);
-    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-    return { width: bitmap.width, height: bitmap.height, data: Array.from(data) };
-  }, bytes.toString("base64"));
-  return { width: decoded.width, height: decoded.height, data: Uint8Array.from(decoded.data) };
-}
-
 async function compareFilm(browser, width) {
   const film = await readJson(join(workspace, "source", "film.json"));
   if (!film || !Array.isArray(film.offsets) || film.offsets.length === 0 || width === undefined) return;

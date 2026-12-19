@@ -28,6 +28,16 @@ defmodule Gatehouse.Mutation.ScopeTest do
     assert Enum.all?(mutants, &(&1.module == Demo.Limits and &1.function == {:label, 1}))
   end
 
+  test "an empty explicit scope never selects unrelated edits", %{root: root} do
+    Fixture.edit!(root, Fixture.limits_path(), "n > 100", "n > 99")
+    File.write!(Path.join(root, "empty.exs"), "# no clauses")
+    assert plan(root, []) != []
+    assert plan(root, module: Demo.Absent) == []
+    assert plan(root, function: "Demo.Limits.absent/1") == []
+    assert plan(root, file: "empty.exs") == []
+    assert plan(root, module: Demo.Absent, base: "HEAD") == plan(root, base: "HEAD")
+  end
+
   @tag subject: "verification/FR-021/a-named-function-module-or-file"
 
   test "a named function, module or file is mutated whatever the diff says", %{root: root} do
@@ -42,6 +52,51 @@ defmodule Gatehouse.Mutation.ScopeTest do
     by_file = plan(root, file: Fixture.limits_path())
     functions = by_file |> Enum.map(& &1.function) |> Enum.uniq() |> Enum.sort()
     assert functions == [{:adult?, 1}, {:countdown, 1}, {:label, 1}]
+  end
+
+  test "required evidence skips only an empty plan, even with a prior report", %{root: root} do
+    path = Path.join(root, "existing.json")
+    File.write!(path, "prior run")
+    Gatehouse.Mutation.CLI.main(["--require-score", "--base", "HEAD", "--report-to", path], root)
+    assert_received {:mix_shell, :info, ["skipped: nothing in scope"]}
+    assert File.read!(path) == "prior run"
+
+    assert_raise Mix.Error, ~r/dry-run/, fn ->
+      Gatehouse.Mutation.CLI.main(["--require-score", "--dry-run"], root)
+    end
+  end
+
+  test "a nonempty plan requires a current report with a score, including zero", %{root: root} do
+    path = Path.join(root, "score.json")
+
+    run = fn runner ->
+      Gatehouse.Mutation.run(root,
+        file: Fixture.limits_path(),
+        require_score: true,
+        report: path,
+        runner: runner
+      )
+    end
+
+    run.(fn plan, _, _ -> Enum.map(plan, &%{&1 | outcome: :survived}) end)
+    report = JSON.decode!(File.read!(path))
+    assert report["modules"]["Demo.Limits"]["score"] == 0.0
+
+    for outcome <- [:invalid, :not_run, :missing] do
+      assert_raise Mix.Error, ~r/no score/, fn ->
+        run.(fn plan, _, _ ->
+          if outcome == :missing, do: [], else: Enum.map(plan, &%{&1 | outcome: outcome})
+        end)
+      end
+    end
+
+    assert_raise Mix.Error, ~r/report/, fn ->
+      Gatehouse.Mutation.Report.require_score!(Path.join(root, "missing.json"), report)
+    end
+
+    assert_raise Mix.Error, ~r/report/, fn ->
+      Gatehouse.Mutation.Report.require_score!(path, report)
+    end
   end
 
   @tag subject: "verification/FR-021/a-tree-with-no-change-against"

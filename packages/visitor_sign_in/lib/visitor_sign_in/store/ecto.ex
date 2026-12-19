@@ -123,7 +123,7 @@ if Code.ensure_loaded?(Ecto) do
   end
 end
 
-if Code.ensure_loaded?(Ecto.Migration) do
+if Code.ensure_loaded?(Ecto.Migration.Runner) do
   defmodule VisitorSignIn.Store.Ecto.Migration do
     @moduledoc """
     The table of `VisitorSignIn.Store.Ecto` (`accounts/FR-098`); call

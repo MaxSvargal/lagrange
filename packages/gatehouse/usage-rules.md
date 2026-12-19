@@ -7,6 +7,16 @@
   the merge lines to `.gitattributes` and registers the merge driver. Run
   `mix precommit` before each commit. `mix gatehouse.merge_driver` registers
   the driver in another clone; `mix setup` runs it.
+- Before blocking a change, show a harmful defect the current checks miss.
+  Prefer prevention by construction or extend the existing owner's check.
+  Exercise a failing and a valid example. Scope the step to its inputs,
+  report the location and fix, and weigh delay and false alarms against
+  the harm. Keep subjective guidance advisory. Test shared logic here
+  and only the product-specific wiring in the product.
+- Use evidence in the unit a budget counts. A historical size is a
+  diagnostic reference. Blocking needs measured harm or a documented
+  capacity constraint. Revisit when the workload changes. SkillBudget
+  reports description words as advice and keeps router failures separate.
 - A check that only advises implements `blocking?/0` returning `false`: its
   findings print and the step passes.
 - `mix gatehouse.step NAME [--format json]` runs one step alone for another
@@ -142,6 +152,19 @@
 - A web product lists `Gatehouse.SourceRules.BespokeDate` to keep
   `Calendar.strftime(` out of its `*_web` apps' `lib/`
   (`source_rules: [bespoke_date: [sources:]]` overrides the globs).
+- An Ash product lists `Gatehouse.SourceRules.DbInLoop` to keep database
+  work in the database (`testing/FR-12194`). `db_in_loop` names an `Ash`
+  read or write, a `Repo` call, a call to a module of
+  `source_rules: [db_in_loop: [modules: [MyApp.Ledgers]]]` or a call to a
+  function of the same file that makes one, inside an `Enum.map`, `each`,
+  `reduce`, `flat_map`, `filter` (and kin) callback or a `for` body.
+  `filter_after_read` names an `Enum.filter`, `reject`, `find`, `sum`,
+  `reduce`, `count` (and kin) over a variable the same function bound from
+  such a call, by `=` or `<-`. A file a rule permits goes in its `seams:`
+  row with its reason; `db_in_loop: [baseline: "db_in_loop.tsv"]` counts the
+  hits that exist today as `<rule>\t<path>\t<count>` rows, so only new code
+  is refused: a file over its row, or with none, fails, and a row above its
+  count, or with no hit, asks to be lowered or dropped. A row only falls.
 - An Ash and Phoenix product lists `Gatehouse.SourceRules.UiReachability`
   with `source_rules: [ui_reachability: [routers: [MyAppWeb.Router]]]`:
   each action is called from a screen or listed, each LiveView route is
@@ -170,6 +193,10 @@
 - `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
   `usage_rules:` config and the `usage_rules` dependency. It runs
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
+- In a keyword `gates:` list, run an existing product Mix task directly, e.g.
+  `{:catalog, {:mix, ["catalog.check", "--strict"]}, needs: ["compile"], paths: ["priv/catalog/**", "lib/mix/tasks/catalog.check.ex"]}`.
+  Each string is one argument. Include all inputs before narrowing `paths:`.
+  Leave it unset for whole-tree checks. Run `mix gatehouse.step catalog` to isolate a failure.
 - `:sobelow` belongs in both gates: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
   dependencies or an umbrella app's. On a diff it scans only the changed
@@ -222,6 +249,19 @@
   renders it for a person, and `mix gatehouse.lane.note KIND TEXT [--lane
   PATH]` (`Gatehouse.LaneReport.note/3`, KIND one of
   `Gatehouse.LaneReport.kinds/0`) appends a note at once.
+- For independent work during a local precommit, run
+  `MIX_ENV=test mix gatehouse.quiet precommit --detach` once. Leave this
+  tree unchanged, or add `--snapshot` to work on other files here during
+  the check. Keep dependencies fixed. Run the printed wait command
+  with the same environment. A changed tree needs fresh proof.
+  Submission is pending. Only a matching green result counts. Exit 75
+  gives no proof. A running job keeps its id. Leave hook and loop gates
+  to their owners.
+- `machine slots: NAME waits` means the test child is queued across
+  runners (`testing/FR-9180`). Keep the job, inspect
+  `mix gatehouse.heavy status`, and continue independent work elsewhere
+  until the job finishes. A second run adds contention. Collect the
+  original exit status before claiming a pass.
 - With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
   [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
   above the cores, runs on the host's `lagrange-lane-gate` on its exact

@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
-  # protects: coding-loop/FR-1963, coding-loop/FR-1945 and coding-loop/FR-1946,
+  # protects: coding-loop/FR-1963, coding-loop/FR-1945, coding-loop/FR-1946 and coding-loop/FR-10234,
   # the watch ends a run unit its loop no longer needs, starts a change whose
   # newest loop ended with open tasks, and drops or retries asks no answer is
   # needed for.
@@ -10,6 +10,11 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
 
   @one %{
     "c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "2.1 Second"])}),
+    "d" => planned("status: approved\ndepends_on: [c]\n")
+  }
+
+  @single %{
+    "c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])}),
     "d" => planned("status: approved\ndepends_on: [c]\n")
   }
 
@@ -286,7 +291,7 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
 
     @tag scenario: "coding-loop/FR-2235/S1"
     test "a change whose run a blocked note holds names the hold, not an ask", %{dir: dir} do
-      root = repo!(dir, @one)
+      root = repo!(dir, @single)
       loop = loop!(root, :waiting)
       run = held!(root, loop, "change:x")
       move_main!(root)
@@ -298,6 +303,38 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       assert wait(decision, "c") == "its run #{short} holds on change:x, which lifts by itself"
       assert wait(decision, "d") =~ "c, whose run #{short} holds on change:x"
       refute wait(decision, "d") =~ "ask"
+    end
+  end
+
+  describe "a loop parked only on holds" do
+    @tag scenario: "coding-loop/FR-10234/S1"
+    test "frees its change, and the change's other task starts", %{dir: dir} do
+      root = repo!(dir, @one)
+      loop = loop!(root, :waiting)
+      run = held!(root, loop, "change:x")
+
+      assert tick(root).start == [["c"]]
+      assert_received {:started, "code", ["c"], _opts}
+      assert Ash.get!(Loop, loop.id).outcome == :converged
+      assert Ash.get!(TaskRun, run.id).state == :waiting
+    end
+
+    @tag scenario: "coding-loop/FR-10234/S2"
+    test "the change waits on the hold after the next loop, and starts once it lifts",
+         %{dir: dir} do
+      root = repo!(dir, @one)
+      run = held!(root, loop!(root, :waiting), "change:x")
+      assert %{start: [["c"]], loops: [next]} = tick(root)
+      LoopMove.finish(next, :converged)
+      move_main!(root)
+
+      decision = tick(root)
+      assert decision.start == []
+      assert wait(decision, "c") =~ "holds on change:x, which lifts by itself"
+
+      Inbox.withdraw_run(root, run, "the hold change:x lifted")
+      move_main!(root)
+      assert tick(root).start == [["c"]]
     end
   end
 

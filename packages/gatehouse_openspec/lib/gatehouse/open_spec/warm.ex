@@ -49,6 +49,45 @@ defmodule Gatehouse.OpenSpec.Warm do
         }
   end
 
+  @doc """
+  Points each link of `dir`'s build roots (`_build/ENV` and `_build/as-USER/ENV`) that
+  resolves to nothing and names a file under a `deps/` at that file under `dir`'s own
+  `deps/`, when it is there: the deps cache a run linked into may be gone
+  (`coding-loop/FR-10191`). The links it repointed.
+  """
+  @spec relink(Path.t()) :: [Path.t()]
+  def relink(dir) do
+    deps = Path.join(Path.expand(dir), "deps")
+
+    for lib <-
+          Path.wildcard(Path.join(dir, "_build/*/lib/*")) ++
+            Path.wildcard(Path.join(dir, "_build/as-*/*/lib/*")),
+        {:ok, names} <- [File.ls(lib)],
+        name <- names,
+        link = Path.join(lib, name),
+        {:ok, target} <- [:file.read_link(link)],
+        not File.exists?(link),
+        own = own_target(deps, link, to_string(target)),
+        own != nil and File.exists?(own),
+        tmp = link <> ".relink",
+        File.rm(tmp) in [:ok, {:error, :enoent}],
+        File.ln_s(own, tmp) == :ok,
+        File.rename(tmp, link) == :ok,
+        do: link
+  end
+
+  defp own_target(deps, link, target) do
+    parts = Path.split(Path.expand(target, Path.dirname(link)))
+
+    case parts |> Enum.reverse() |> Enum.find_index(&(&1 == "deps")) do
+      after_deps when is_integer(after_deps) and after_deps > 0 ->
+        Path.join([deps | Enum.take(parts, -after_deps)])
+
+      _ ->
+        nil
+    end
+  end
+
   # ⚠️ A path dependency's `priv/` that its package never made is Mix's own, no finding.
   defp into_deps?(link, target) do
     "deps" in Path.split(Path.expand(to_string(target), Path.dirname(link)))

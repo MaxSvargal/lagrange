@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.FocusedTestsTest do
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.FocusedTests
 
@@ -135,5 +136,46 @@ defmodule Lagrange.Loop.FocusedTestsTest do
 
     assert FocusedTests.gate(dir, [Path.join(dir, "test/a_test.exs:4")]) ==
              {:ok, ["test/a_test.exs:4"]}
+  end
+
+  # 171 of 1,349 focus calls in the week to 2026-12-19 failed on the database,
+  # 51 of them "the docker daemon is not responding".
+  @tag scenario: "coding-loop/FR-10458/S1"
+  test "with no docker here the local run goes to lagrange-lane-run and says so", %{
+    tmp_dir: dir
+  } do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    args = Path.join(dir, "args")
+
+    for {name, body} <- [
+          {"docker", "exit 1"},
+          {"lagrange-lane-run", ~s(echo "$PWD $*" > "#{args}"\necho "files: exit 3"\nexit 3)}
+        ] do
+      File.write!(Path.join(bin, name), "#!/bin/sh\n#{body}\n")
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    work = Path.join(dir, "lgx-1219")
+    File.mkdir_p!(work)
+    System.cmd("git", ["init", "-q", work])
+    System.cmd("git", ["-C", work, "remote", "add", "origin", "/srv/git/lagrange.git"])
+    with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", "")})
+
+    out =
+      capture_io(fn ->
+        send(
+          self(),
+          {:status, FocusedTests.run(work, @paths, choose: fn _, _ -> {:local, nil} end)}
+        )
+      end)
+
+    assert_received {:status, 3}
+
+    assert File.read!(args) ==
+             "#{work} lagrange files:packages/a/test/a_test.exs:3,test/b_test.exs --wait 1800\n"
+
+    assert out =~ "no docker here; lagrange-lane-run lagrange files:", out
+    assert out =~ "files: exit 3", out
   end
 end

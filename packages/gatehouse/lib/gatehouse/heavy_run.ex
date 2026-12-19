@@ -27,7 +27,6 @@ defmodule Gatehouse.HeavyRun do
   @slots_env "GATEHOUSE_MACHINE_SLOTS"
   @wait_env "GATEHOUSE_HEAVY_WAIT_MS"
   @seat_env "GATEHOUSE_MACHINE_SLOT"
-  @slot_retry_ms 200
   @retry_ms 1_000
   @note_every_ms 60_000
   # The seats `hold/3` holds in this process, newest first, for `away/2`.
@@ -323,7 +322,9 @@ defmodule Gatehouse.HeavyRun do
   @doc """
   Runs `fun` holding one of the machine's test lane slots, waiting while
   every one is held (`testing/FR-901`). The slots are the first
-  `machine_slots/0` loopback ports of a span after the heavy-run ports.
+  `machine_slots/0` loopback ports after the heavy-run ports. An unpinned
+  waiter may use recovered capacity within the span while keeping its
+  original lane plan (`testing/FR-9180`).
   Unless the count is pinned, a slot waits while free memory is under the
   reserve and another slot is held. `fun` gets the env its lane's
   process takes, which marks the seat: a lane run inside a lane, as a test
@@ -332,11 +333,14 @@ defmodule Gatehouse.HeavyRun do
   or its free memory, and the kernel frees a dead lane's seat.
   """
   @spec slot(String.t(), ([{String.t(), String.t()}] -> result)) :: result when result: term()
-  def slot(label, fun) do
+  def slot(label, fun), do: slot(label, fun, fn _ -> :ok end)
+
+  @doc false
+  def slot(label, fun, waiting, budget \\ []) do
     if seat = env(:machine_slot_env, @seat_env) do
       fun.([{@seat_env, seat}])
     else
-      {socket, port} = take_slot(slot_ports(), label, nil)
+      {socket, port} = acquire_slot(label, waiting, budget)
 
       try do
         fun.([{@seat_env, Integer.to_string(port)}])
@@ -440,12 +444,77 @@ defmodule Gatehouse.HeavyRun do
 
   defp gb(bytes), do: "#{Float.round(bytes / (1024 * 1024 * 1024), 1)} GB"
 
-  defp take_slot(ports, label, noted) do
-    case Enum.find_value(ports, &free_slot/1) do
+  defp acquire_slot(label, waiting, budget) do
+    ports = slot_ports()
+    opts = Keyword.merge(seat_opts(), budget)
+
+    case try_slot(ports, opts, nil) do
+      {:wait, why} ->
+        ticket = join(label, slot_scope() <> to_string(List.last(ports)), :light, opts)
+        started = System.monotonic_time(:millisecond)
+
+        try do
+          waiting.(true)
+
+          wait_note(
+            "machine slots: #{label} waits, #{why} (ports #{hd(ports)}..#{List.last(ports)})"
+          )
+
+          await_slot(ports, opts, ticket)
+        after
+          leave(ticket)
+          waiting.(false)
+        end
+        |> announce_slot(label, started, opts[:root])
+
+      taken ->
+        taken
+    end
+  end
+
+  defp announce_slot({_socket, port} = taken, label, started, root) do
+    ms = System.monotonic_time(:millisecond) - started
+    waited(root, label, ms, %{"on" => "machine_slot", "port" => port})
+    wait_note("machine slots: #{label} took #{port} after #{ms} ms")
+    taken
+  end
+
+  defp await_slot(ports, opts, ticket) do
+    Process.sleep(@retry_ms)
+
+    run =
+      case ticket do
+        {request, _} -> request.run
+        _ -> nil
+      end
+
+    case try_slot(ports, opts, run) do
+      {:wait, _} -> await_slot(ports, opts, ticket)
+      taken -> taken
+    end
+  end
+
+  defp slot_scope, do: "machine slots #{port() + 2}.."
+
+  # Reserve one compatible free port per earlier lane (testing/FR-9180).
+  defp try_slot(ports, opts, run) do
+    prefix = slot_scope()
+    size = byte_size(prefix)
+    ahead = Seat.waiters(opts) |> Enum.take_while(&(&1["run"] != run))
+
+    limits =
+      for %{"scope" => <<^prefix::binary-size(^size), last::binary>>} <- ahead,
+          {port, ""} <- [Integer.parse(last)],
+          do: port
+
+    eligible = Enum.reduce(limits, ports, &reserve_one/2)
+
+    case Enum.find_value(eligible, &free_slot/1) do
+      nil when limits != [] ->
+        {:wait, "earlier requests: #{length(limits)}"}
+
       nil ->
-        noted = slot_note(noted, :held, "all #{length(ports)} are held", label)
-        Process.sleep(@slot_retry_ms)
-        take_slot(ports, label, noted)
+        recovered_slot(ports, run, opts[:lane_cost]) || {:wait, "all #{length(ports)} are held"}
 
       {socket, port} = taken ->
         case short(ports, port) do
@@ -454,10 +523,30 @@ defmodule Gatehouse.HeavyRun do
 
           why ->
             :gen_tcp.close(socket)
-            noted = slot_note(noted, :memory, why, label)
-            Process.sleep(@slot_retry_ms)
-            take_slot(ports, label, noted)
+            {:wait, why}
         end
+    end
+  end
+
+  defp reserve_one(limit, ports) do
+    case Enum.drop_while(ports, &(not free?(&1))) do
+      [first | rest] when first <= limit -> rest
+      others -> others
+    end
+  end
+
+  defp recovered_slot(ports, run, measured) do
+    with true <- is_binary(run) and is_nil(pinned_slots()),
+         %{available: bytes} = inputs when is_integer(bytes) <- machine_inputs(),
+         {count, _} when count > length(ports) <- machine_cap(inputs),
+         true <- bytes - inputs.reserve >= length(ports) * inputs.cost + (measured || inputs.cost),
+         %{five: five, one: one} when is_number(five) and is_number(one) <-
+           Gatehouse.HeavyRun.Seat.loads(),
+         ceiling = Gatehouse.HeavyRun.Seat.ceiling(),
+         true <- max(five, one) < ceiling do
+      Enum.find_value((List.last(ports) + 1)..(hd(ports) + count - 1), &free_slot/1)
+    else
+      _ -> nil
     end
   end
 
@@ -468,15 +557,8 @@ defmodule Gatehouse.HeavyRun do
       if pinned_slots(), do: %{available: nil, reserve: 0}, else: machine_inputs()
 
     if is_integer(available) and available < reserve and
-         Enum.any?(ports, &(&1 != taken and not free?(&1))),
+         Enum.any?(hd(ports)..(hd(ports) + slot_span() - 1), &(&1 != taken and not free?(&1))),
        do: "free memory #{gb(available)} is under the #{gb(reserve)} reserve"
-  end
-
-  defp slot_note(reason, reason, _why, _label), do: reason
-
-  defp slot_note(_noted, reason, why, label) do
-    wait_note("machine slots: #{label} waits, #{why}")
-    reason
   end
 
   defp free_slot(port) do
@@ -535,11 +617,12 @@ defmodule Gatehouse.HeavyRun do
     leave(wait.ticket)
   end
 
-  defp join(label) do
-    opts = seat_opts()
-    request = Seat.request(label, :heavy, Keyword.put(opts, :label, label))
+  defp join(label), do: join(label, scope(), :heavy, seat_opts())
 
-    case Seat.Records.join(request, scope(), opts) do
+  defp join(label, scope, kind, opts) do
+    request = Seat.request(label, kind, Keyword.put(opts, :label, label))
+
+    case Seat.Records.join(request, scope, opts) do
       :ok ->
         {request, opts}
 

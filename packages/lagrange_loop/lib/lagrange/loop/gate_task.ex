@@ -90,7 +90,8 @@ defmodule Lagrange.Loop.GateTask do
         {"#{exe}: not found", 127}
 
       path ->
-        System.cmd(path, args,
+        Lagrange.Loop.Spawn.cmd(path, args,
+          deadline: 3_600_000,
           cd: dir,
           stderr_to_stdout: true,
           env: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", nil}]

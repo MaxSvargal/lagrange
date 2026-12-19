@@ -99,6 +99,10 @@ defmodule Lagrange.Loop.Locks do
   that append to it merge without a conflict (`coding-loop/FR-2050`). A
   glob claims its directory, and a path whose first segment is a part of
   the change's directory and no root entry claims the change's own file (`coding-loop/FR-10153`).
+  A directory the change also names files under claims only those files,
+  and a file matching a glob of `loop: [shared_paths:]` (a registry many
+  changes append to) gets no `path:` lock: the landing's merge joins
+  concurrent edits and returns a real conflict to the later run.
   """
   @spec claim(Path.t(), String.t()) :: [lock()]
   def claim(root, change), do: root |> claims([change]) |> Map.fetch!(change)
@@ -109,7 +113,7 @@ defmodule Lagrange.Loop.Locks do
     entries = ls(root)
     named = Map.new(changes, &{&1, named(root, &1, entries)})
     unioned = named |> Map.values() |> Enum.concat() |> Enum.uniq() |> then(&union(root, &1))
-    unioned = MapSet.new(unioned)
+    unioned = MapSet.new(unioned ++ shared(root))
     settings = Gatehouse.OpenSpec.settings(root)
 
     Map.new(named, fn {change, paths} ->
@@ -123,12 +127,21 @@ defmodule Lagrange.Loop.Locks do
   defp named(root, change, entries) do
     own = MapSet.union(@change_parts, ls(Path.join([root, "openspec", "changes", change])))
 
-    for task <- Lagrange.Loop.Tasks.open(root, change),
-        path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
-        resolved = resolve(path, change, entries, own),
-        resolved != "",
-        uniq: true,
-        do: resolved
+    paths =
+      for task <- Lagrange.Loop.Tasks.open(root, change),
+          path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
+          resolved = resolve(path, change, entries, own),
+          resolved != "",
+          uniq: true,
+          do: resolved
+
+    Enum.reject(paths, fn dir -> Enum.any?(paths, &prefix?(&1, dir)) end)
+  end
+
+  defp shared(root) do
+    for glob <- Lagrange.Loop.Config.load(root)[:shared_paths] || [],
+        path <- Path.wildcard(Path.join(root, glob)),
+        do: Path.relative_to(path, root)
   end
 
   # `coding-loop/FR-10153`: a glob locks the directory before its first

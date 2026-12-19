@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Progress, RolePrompt}
+  alias Lagrange.Loop.{CodeIndex, Config, Progress, RolePrompt}
 
   @system """
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
@@ -18,20 +18,13 @@ defmodule Lagrange.Loop.Prompt do
   fragile, and what comes next. When the task cannot be done in this checkout, change nothing \
   and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its \
   `evidence`: the command you ran and the line of its output, or the file and line you read. \
-  `kind` is a wait, `waits_on_task` (an earlier task of this change, named in `on`, is not \
-  on this branch) or `waits_on_change` (another change, named in `on`, has not landed), on \
+  `kind` is a wait, #{Lagrange.Loop.Blocked.listed(:wait)}, on \
   which the runner waits by itself, or an escalation, the only kinds that ask a person: \
-  `data_loss`, `money`, `security`, `tenant_isolation`, `irreversible`, `spec_contradiction` \
-  (approved specs contradict each other) or `product_question` (a choice a person using the \
-  product would notice). Any other kind is refused: decide with the best practice, record the \
+  #{Lagrange.Loop.Blocked.listed(:escalation)}. Any other kind is refused: decide with the best practice, record the \
   choice and its source in the closing note, and finish the task. These are \
-  never blockers: a gate queued behind another run or a busy seat (end the turn: the \
-  runner gates your task's commit after it), a dependency off its lock or a host this checkout \
-  cannot reach (an environment fault: the runner refetches, waits or resumes), a \
-  test result you have not seen (the runner's check is the proof), and an edit to a test file \
-  that this change's tasks or contract declare (`test_integrity` accepts it). An external service or \
+  never blockers: #{Lagrange.Loop.Blocked.listed(:never)}. An external service or \
   live source this checkout cannot reach is not a missing machine: build on fixtures made from its \
-  published schemas or documents, mark the live part of the task `{later: live check SOURCE}` and \
+  published schemas or documents, mark the live part of the task `{later: TARGET live check SOURCE}`, TARGET the open change or the doc it moves to, and \
   finish the rest. Before you end a task's turn, run `mix format` and \
   the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground and fix what fails: the runner's \
   check after the turn is the task's proof and runs the affected selection. The runner ticks your \
@@ -64,7 +57,7 @@ defmodule Lagrange.Loop.Prompt do
   </finish_the_turn>
   <long_jobs>
   Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. Find code with `mix lagrange.where QUERY` (a module, Module.function, file path or requirement id) before a grep: it prints the file and line, callers and covering tests in one bounded answer. Never wait on a gate in a turn: end it, and the runner gates your task's commit after it.
-  Use the quiet tools, which print only what you act on and end with one summary line: `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`; `mix gatehouse.quiet compile` and `mix gatehouse.quiet test FILE` for the errors, warnings and failing tests with their file and line; `mix gatehouse.quiet format` for the files format changed. When the harness moved a command to the background, run `mix gatehouse.quiet wait OUTPUT_FILE` once: it blocks until the job ends and prints its exit and last lines.
+  Run `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`.
   Good: Bash `mix lagrange.focus test/a_test.exs` with timeout 600000
   Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`, or a `cat` of its output file or the transcript again and again
   </long_jobs>
@@ -95,6 +88,11 @@ defmodule Lagrange.Loop.Prompt do
         "type" => "string",
         "description" =>
           "optional: a short English sentence naming what the task changed, the commit subject; without it the subject is the change and the task id"
+      },
+      "waits_on" => %{
+        "type" => "string",
+        "description" =>
+          "when you stop because a prerequisite is not on this branch: an earlier task of this change (`6.1`), a task of another change (`CHANGE#6.1`) or another change's name; make no edit and end the turn: the runner holds the run until it is on the base"
       }
     },
     "required" => ["done", "fragile", "next"]
@@ -161,9 +159,32 @@ defmodule Lagrange.Loop.Prompt do
   denies every agent type but `scout` (`coding-loop/FR-2160`).
   The `env` map also keeps what varies out of the cached prefix and caps a
   Bash output at `bash_output_chars` (`coding-loop/FR-2162`).
+  It sets the print-mode background wait ceiling to `0`, so a session is
+  not stopped while a command or sub-agent it backgrounded still runs,
+  unless `product`, the product's own settings, names the key
+  (`coding-loop/FR-1897`).
   """
-  @spec settings(:deny | :allow, pos_integer(), boolean()) :: String.t()
-  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false) do
+  @spec settings(:deny | :allow, pos_integer(), boolean(), map()) :: String.t()
+  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false, product \\ %{}),
+    do: JSON.encode!(layer(turn_waits, bash_output_chars, scout, product))
+
+  @runner_gates [
+    "mix openspec.check",
+    "mix gatehouse.openspec.ids",
+    "mix gatehouse.openspec.check",
+    "mix precommit",
+    "mix gatehouse.quiet"
+  ]
+
+  @doc "The coder's settings layer: `settings/4` and a `permissions.deny` of the gates the runner runs after the turn."
+  @spec coder_settings(:deny | :allow, pos_integer(), boolean(), map()) :: String.t()
+  def coder_settings(turn_waits, bash_output_chars, scout, product \\ %{}) do
+    layer(turn_waits, bash_output_chars, scout, product)
+    |> Map.put("permissions", %{"deny" => Enum.map(@runner_gates, &"Bash(#{&1}:*)")})
+    |> JSON.encode!()
+  end
+
+  defp layer(turn_waits, bash_output_chars, scout, product) do
     soft = %{
       "matcher" => "*",
       "hooks" => [
@@ -195,16 +216,27 @@ defmodule Lagrange.Loop.Prompt do
         true -> %{"PostToolUse" => [soft], "PreToolUse" => [waits]}
       end
 
-    JSON.encode!(%{
-      "env" => %{
-        "BASH_DEFAULT_TIMEOUT_MS" => "600000",
-        "BASH_MAX_TIMEOUT_MS" => "3600000",
-        "BASH_MAX_OUTPUT_LENGTH" => to_string(bash_output_chars),
-        "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
-        "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
-      },
+    %{
+      "env" =>
+        %{
+          "BASH_DEFAULT_TIMEOUT_MS" => "600000",
+          "BASH_MAX_TIMEOUT_MS" => "3600000",
+          "BASH_MAX_OUTPUT_LENGTH" => to_string(bash_output_chars),
+          "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
+          "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
+        }
+        |> Map.merge(background_ceiling(product)),
       "hooks" => hooks
-    })
+    }
+  end
+
+  @bg_ceiling "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"
+
+  defp background_ceiling(product) do
+    case get_in(product, ["env", @bg_ceiling]) do
+      nil -> %{@bg_ceiling => "0"}
+      value -> %{@bg_ceiling => to_string(value)}
+    end
   end
 
   @doc "The hook output that delivers the stable-point message, or `message`, to a running turn."
@@ -563,11 +595,12 @@ defmodule Lagrange.Loop.Prompt do
 
   defp passing(_ctx), do: ""
 
-  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests.
-  defp check(%{task: %{text: text}}) when is_binary(text) do
-    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests, else of
+  # the contract tests of the requirements it names.
+  defp check(ctx) do
+    case tests(ctx) do
       [] ->
-        ""
+        "Your check: the task and its contract name no test file; run `mix lagrange.where PATH` on a file you edit and `mix lagrange.focus` the covering test it prints."
 
       files ->
         files = Enum.join(files, " ")
@@ -575,11 +608,36 @@ defmodule Lagrange.Loop.Prompt do
     end
   end
 
-  defp check(_ctx), do: ""
+  defp tests(%{task: %{text: text}} = ctx) when is_binary(text) do
+    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+      [] -> contract_tests(ctx, text)
+      files -> files
+    end
+  end
+
+  defp tests(_ctx), do: []
+
+  defp contract_tests(%{fixed: %{worktree: wt}, task: %{change: change}}, text)
+       when is_binary(wt) do
+    dir = Path.join([wt, "openspec", "changes", change])
+
+    rows =
+      for name <- ["contract.yaml", "proposed/contract.yaml"],
+          {:ok, body} <- [File.read(Path.join(dir, name))],
+          row <- CodeIndex.contract_rows(body),
+          do: row
+
+    rows
+    |> Enum.filter(fn {id, _} -> String.contains?(text, String.replace(id, ~r{/S\d+$}, "")) end)
+    |> Enum.map(&elem(&1, 1))
+    |> Enum.uniq()
+  end
+
+  defp contract_tests(_ctx, _text), do: []
 
   defp rules(%{rules: [_ | _] = rules}),
     do:
-      "Gate rules that stopped coders in recent tasks; meet them before your turn ends:\n" <>
+      "Gate rules that stopped coders in recent tasks; meet them in your edit. The runner runs these gates after your turn, so never run #{Enum.map_join(@runner_gates, ", ", &"`#{&1}`")}:\n" <>
         bullets(rules)
 
   defp rules(_ctx), do: ""
@@ -601,12 +659,23 @@ defmodule Lagrange.Loop.Prompt do
   @findings_shown 20
   @finding_chars 300
 
+  defp select_findings(findings) do
+    unique = Enum.uniq(findings)
+
+    if length(unique) <= @findings_shown do
+      {unique, []}
+    else
+      causes = Enum.uniq_by(unique, &{&1[:step], &1[:rule], &1.message, &1[:fix]})
+      Enum.split(Enum.uniq(causes ++ unique), @findings_shown)
+    end
+  end
+
   @doc "How many findings a prompt lists (`coding-loop/FR-279`)."
   @spec findings_shown() :: pos_integer()
   def findings_shown, do: @findings_shown
 
   @doc """
-  A titled list of the first `findings_shown/0` findings, each cut to a
+  A titled list of up to `findings_shown/0` findings, distinct causes first when full, each cut to a
   line, then the count of the rest and the gate log that holds them; the
   empty string when there are none (`coding-loop/FR-279`).
   """
@@ -614,13 +683,15 @@ defmodule Lagrange.Loop.Prompt do
   def findings(_title, []), do: ""
 
   def findings(title, findings) do
-    {shown, rest} = Enum.split(findings, @findings_shown)
+    {shown, rest} = select_findings(findings)
 
     "#{title}:\n" <>
       Enum.map_join(shown, "\n", fn f ->
         place = Enum.join(Enum.reject([f.file, f.line], &is_nil/1), ":")
         fix = if f.fix, do: " (fix: #{f.fix})", else: ""
-        Progress.cut("- #{place} #{f.message}#{fix}", @finding_chars)
+        line = "- #{place} #{f.message}"
+        room = max(div(@finding_chars, 2), @finding_chars - String.length(fix))
+        Progress.cut(Progress.cut(line, room) <> fix, @finding_chars)
       end) <> "\n" <> rest(rest)
   end
 
@@ -633,7 +704,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @spec red_commit(String.t(), String.t(), [map()]) :: String.t()
   def red_commit(task, sha, findings) do
-    {shown, rest} = Enum.split(findings, @findings_shown)
+    {shown, rest} = select_findings(findings)
 
     "The gate on the commit of task #{task} (#{String.slice(sha, 0, 12)}) is red; fix these findings first:\n" <>
       Enum.map_join(shown, "\n", fn f ->

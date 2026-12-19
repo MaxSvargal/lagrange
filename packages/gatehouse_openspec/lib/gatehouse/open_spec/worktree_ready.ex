@@ -3,7 +3,8 @@ defmodule Gatehouse.OpenSpec.WorktreeReady do
   The lock and build part of a worktree's readiness (`coding-loop/FR-833`):
   the dependencies at `mix.lock` (`mix deps.loadpaths --no-compile`, which
   compiles nothing, fetched once with `mix deps.get` when they do not match)
-  and the build's links into `deps/` whole (`Gatehouse.OpenSpec.Warm`).
+  and the build's links into `deps/` whole (`Gatehouse.OpenSpec.Warm`), a dangling one
+  first pointed at the worktree's own `deps/` (`Warm.relink/1`).
   A gate run (`coding-loop/FR-691`), a new lane, the lander's merge and
   rebase and a loop worktree's placement (`coding-loop/FR-832`) share it.
   """
@@ -46,6 +47,8 @@ defmodule Gatehouse.OpenSpec.WorktreeReady do
   defp loadpaths(dir, run), do: run.(["mix", "deps.loadpaths", "--no-compile"], dir, @env)
 
   defp build(dir) do
+    Warm.relink(dir)
+
     case Warm.check(dir) do
       [] -> :ok
       findings -> {:refused, :not_ready, Enum.join(Warm.describe(findings), "\n")}

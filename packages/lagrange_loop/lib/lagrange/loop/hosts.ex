@@ -60,7 +60,12 @@ defmodule Lagrange.Loop.Hosts do
   """
   @spec check(Path.t(), String.t() | nil, keyword()) :: [host()]
   def check(root, name \\ nil, opts \\ []) do
-    cmd = Keyword.get(opts, :host_cmd, &System.cmd(&1, &2, stderr_to_stdout: true))
+    cmd =
+      Keyword.get(
+        opts,
+        :host_cmd,
+        &Lagrange.Loop.Spawn.cmd(&1, &2, stderr_to_stdout: true, deadline: 60_000)
+      )
 
     for host <- list(root, opts), name in [nil, host["name"]] do
       line = "cd #{shell(host["dir"])} && mix lagrange.loop hosts probe"
@@ -109,7 +114,8 @@ defmodule Lagrange.Loop.Hosts do
 
   defp version(cli) do
     with path when is_binary(path) <- System.find_executable(cli),
-         {out, 0} <- System.cmd(path, ["--version"], stderr_to_stdout: true) do
+         {out, 0} <-
+           Lagrange.Loop.Spawn.cmd(path, ["--version"], stderr_to_stdout: true, deadline: 10_000) do
       first(out)
     else
       _ -> nil

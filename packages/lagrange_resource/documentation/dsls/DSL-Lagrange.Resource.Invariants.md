@@ -115,7 +115,11 @@ idempotent :post
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`action`](#invariants-idempotent-action){: #invariants-idempotent-action .spark-required} | `atom` |  | The update action. |
+### Options
 
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`on`](#invariants-idempotent-on){: #invariants-idempotent-on } | `atom \| list(atom)` | `[]` | Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`). |
 
 
 
@@ -152,7 +156,8 @@ inverse :reverse, of: :post, measure: expr(balance)
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`of`](#invariants-inverse-of){: #invariants-inverse-of .spark-required} | `atom` |  | The action it undoes. |
-| [`measure`](#invariants-inverse-measure){: #invariants-inverse-measure .spark-required} | `any` |  | An Ash expression over the row. |
+| [`measure`](#invariants-inverse-measure){: #invariants-inverse-measure .spark-required} | `any` |  | An Ash expression over the row; the calculations and aggregates it names are loaded. |
+| [`on`](#invariants-inverse-on){: #invariants-inverse-on } | `atom \| list(atom)` | `[]` | Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`). |
 
 
 

@@ -83,13 +83,13 @@ defmodule Gatehouse.Mutation do
     root = Path.expand(root)
     opts = options(root, opts)
     runner = Keyword.get(opts, :runner, &Runner.run/3)
-    mutants = root |> planned(opts) |> runner.(root, opts)
+    plan = planned(root, opts)
+    required? = opts[:require_score] == true
+    mutants = if plan == [], do: [], else: runner.(plan, root, opts)
 
-    case Keyword.get(opts, :report) do
-      nil -> :ok
-      false -> :ok
-      true -> Report.write(Path.join(root, "_build/mutation/report.json"), root, mutants, opts)
-      path -> Report.write(Path.expand(path, root), root, mutants, opts)
+    if (required? and plan != []) or (not required? and opts[:report] not in [nil, false]) do
+      path = if is_binary(opts[:report]), do: opts[:report], else: "_build/mutation/report.json"
+      Report.write(Path.expand(path, root), root, mutants, opts)
     end
 
     mutants

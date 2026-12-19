@@ -20,13 +20,20 @@ defmodule Lagrange.Loop.TaskGate do
 
   @doc """
   Runs the guard steps in `dir` with `mix gatehouse.step NAME --format json`
-  under `opts[:env]`. A step that blocks fails the check, and a blocked
+  under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`),
+  and as `GATEHOUSE_ACTOR=agent`, so a guard blocks the agent work it judges (`coding-loop/FR-10390`).
+  A step that blocks fails the check, and a blocked
   `readonly` or `test_integrity` marks it gaming. A step whose result cannot
   be read (a product without it, a crash) blocks nothing.
   """
   @spec guards(Path.t(), keyword()) :: map()
   def guards(dir, opts) do
-    results = Enum.map(@guards, &{&1, step(dir, &1, opts[:env] || [])})
+    env =
+      (opts[:env] || [])
+      |> List.keystore("MIX_ENV", 0, {"MIX_ENV", "test"})
+      |> List.keystore("GATEHOUSE_ACTOR", 0, {"GATEHOUSE_ACTOR", "agent"})
+
+    results = Enum.map(@guards, &{&1, step(dir, &1, env)})
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
     failing = Enum.map(blocked, &elem(&1, 0))
 
@@ -42,7 +49,8 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp step(dir, name, env) do
     {out, _status} =
-      System.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+      Lagrange.Loop.Spawn.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+        deadline: 3_600_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -113,12 +121,7 @@ defmodule Lagrange.Loop.TaskGate do
     if File.dir?(from) do
       cp = :os.find_executable(~c"cp", String.to_charlist(Lagrange.Env.get("PATH", ""))) || ~c"cp"
 
-      Enum.find_value(
-        [["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]],
-        fn flags ->
-          match?({_, 0}, System.cmd(to_string(cp), flags ++ [from, to], stderr_to_stdout: true))
-        end
-      )
+      Gatehouse.Clone.copy(from, to, cp: to_string(cp))
     end
   end
 
@@ -148,7 +151,10 @@ defmodule Lagrange.Loop.TaskGate do
     case :persistent_term.get(key, nil) do
       nil ->
         {_, status} =
-          System.cmd(exe, ~w(--user --scope --quiet --collect --slice=#{@slice} true),
+          Lagrange.Loop.Spawn.cmd(
+            exe,
+            ~w(--user --scope --quiet --collect --slice=#{@slice} true),
+            deadline: 30_000,
             stderr_to_stdout: true
           )
 
@@ -166,8 +172,14 @@ defmodule Lagrange.Loop.TaskGate do
   """
   @spec submit(map(), (-> map())) :: :ok
   def submit(job, fun) do
-    send(worker(), {:job, job, fun})
-    Process.put(@pending, Map.put(pending(), job.id, job))
+    prior = Process.get(@worker)
+    pid = worker()
+
+    unless prior == pid and Map.has_key?(pending(), job.id) do
+      send(pid, {:job, job, fun})
+      Process.put(@pending, Map.put(pending(), job.id, job))
+    end
+
     :ok
   end
 
@@ -267,7 +279,10 @@ defmodule Lagrange.Loop.TaskGate do
 
     with {exe, unit, _slice} <- job[:scope],
          ctl when is_binary(ctl) <- exe |> Path.dirname() |> Path.join("systemctl") do
-      System.cmd(ctl, ["--user", "stop", unit <> ".scope"], stderr_to_stdout: true)
+      Lagrange.Loop.Spawn.cmd(ctl, ["--user", "stop", unit <> ".scope"],
+        stderr_to_stdout: true,
+        deadline: 60_000
+      )
     end
 
     :ok

@@ -42,6 +42,15 @@ defmodule Lagrange.Loop.Agent.Kind do
     if unmet == [], do: :ok, else: {:error, unmet}
   end
 
+  # The CLI versions the kind's recorded fixtures cover (`coding-loop/FR-184`):
+  # its `versions/0`, none when it declares none.
+  @doc false
+  @spec versions(module()) :: [String.t()]
+  def versions(agent) do
+    Code.ensure_loaded(agent)
+    if function_exported?(agent, :versions, 0), do: agent.versions(), else: []
+  end
+
   defp met?(:usage, value), do: value in [:per_model, :not_reported]
   defp met?(_item, value), do: is_binary(value) and value != ""
 

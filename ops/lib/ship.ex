@@ -6,7 +6,13 @@ defmodule Ops.Ship do
   before a landing. In a throwaway detached tree on the fetched
   `origin/main` it merges the branch, rewrites the generated files
   (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
-  and runs `mix compile`; a green head is pushed to `main` alone, leased on the main it
+  and runs `mix compile`; when the branch changes a project's migrations
+  (`priv/repo/*migrations/`), that project's test helper builds their
+  chain on a scratch database (`mix test --exclude test`, the test kit's
+  template build) and a red names the migration it broke at
+  (`coding-loop/FR-10242`); it commits the regenerated Ash sections
+  (`gates/FR-2000`), then the static steps (`gates/FR-1992`); a green
+  head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
   new main. A branch still conflicted after the drivers and the union of
@@ -21,15 +27,19 @@ defmodule Ops.Ship do
 
   alias Gatehouse.MergeDrivers
   alias Gatehouse.MergeDrivers.Append
-  alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.OpenSpec.{LaneNew, Tasks}
+  alias Gatehouse.StaticCheck
   alias Ops.Land
   alias Ops.Land.Queue
+
+  @migration ~r{[\w./-]*priv/repo/\w*migrations/\d+_\w+\.exs}
 
   @type report :: %{
           landed: [{String.t(), String.t()}],
           conflicted: [{String.t(), [String.t()]}],
           red: [{String.t(), String.t()}],
-          full: String.t() | nil
+          full: String.t() | nil,
+          doubled: [{String.t(), [String.t()]}]
         }
 
   @doc """
@@ -54,7 +64,7 @@ defmodule Ops.Ship do
 
     with :ok <- fetch(ctx),
          :ok <- known(root, branches) do
-      empty = %{landed: [], conflicted: [], red: [], full: nil}
+      empty = %{landed: [], conflicted: [], red: [], full: nil, doubled: []}
       report = Enum.reduce(branches, empty, &ship(ctx, &1, &2))
       remove(ctx)
       {:ok, %{report | full: full(ctx, report.landed)}}
@@ -89,7 +99,13 @@ defmodule Ops.Ship do
         id -> ["full suite queued as heavy run #{id}, not waited on; a red is fixed forward"]
       end
 
-    Enum.join(landed ++ red ++ conflicted ++ full, "\n")
+    doubled =
+      for {branch, tasks} <- report.doubled,
+          do:
+            "doubled: #{branch} also did #{Enum.join(tasks, ", ")}, which main landed first: " <>
+              "keep main's, drop the branch's copy"
+
+    Enum.join(landed ++ doubled ++ red ++ conflicted ++ full, "\n")
   end
 
   defp ship(ctx, branch, report, tries \\ 2) do
@@ -98,7 +114,12 @@ defmodule Ops.Ship do
         case push(ctx, head, main) do
           :ok ->
             landed(ctx, branch, head, main)
-            %{report | landed: report.landed ++ [{branch, head}]}
+            report = %{report | landed: report.landed ++ [{branch, head}]}
+
+            case doubled(ctx.root, main, branch) do
+              [] -> report
+              tasks -> %{report | doubled: report.doubled ++ [{branch, tasks}]}
+            end
 
           :moved when tries > 1 ->
             ship(ctx, branch, report, tries - 1)
@@ -134,7 +155,10 @@ defmodule Ops.Ship do
          :ok <- merge(ctx, branch),
          :ok <- regenerate(ctx, main),
          :ok <- deps(ctx, main),
-         :ok <- compile(ctx, branch) do
+         :ok <- compile(ctx, branch),
+         :ok <- chain(ctx, main),
+         :ok <- ash_sections(ctx),
+         :ok <- static(ctx, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
   end
@@ -190,6 +214,13 @@ defmodule Ops.Ship do
     end
   end
 
+  defp ash_sections(ctx) do
+    case MergeDrivers.ash_sections(ctx.dir, ctx.env) do
+      :ok -> :ok
+      {:error, message} -> {:red, message}
+    end
+  end
+
   defp deps(ctx, main) do
     case Land.deps(ctx.mix, ctx.dir, main, ctx.env) do
       :ok -> :ok
@@ -207,6 +238,65 @@ defmodule Ops.Ship do
       status ->
         {:red,
          "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
+    end
+  end
+
+  # coding-loop/FR-10242
+  defp chain(ctx, main) do
+    {out, 0} = cmd(ctx.dir, ["diff", "--name-only", main, "HEAD"], ctx.env)
+
+    out
+    |> String.split("\n", trim: true)
+    |> Enum.filter(&(&1 =~ @migration))
+    |> Enum.map(&project/1)
+    |> Enum.uniq()
+    |> Enum.filter(&File.regular?(Path.join([ctx.dir, &1, "test/test_helper.exs"])))
+    |> Enum.reduce_while(:ok, fn project, :ok ->
+      case migrate(ctx, project) do
+        :ok -> {:cont, :ok}
+        red -> {:halt, red}
+      end
+    end)
+  end
+
+  defp project(path) do
+    case path |> String.split("priv/repo/") |> hd() |> String.trim_trailing("/") do
+      "" -> "."
+      dir -> dir
+    end
+  end
+
+  defp migrate(ctx, project) do
+    deps = if project == ".", do: [], else: [{"MIX_DEPS_PATH", Path.join(ctx.dir, "deps")}]
+    env = Land.child_env([{"MIX_ENV", "test"} | deps] ++ ctx.env)
+    args = ["test", "--exclude", "test"]
+    cwd = Path.join(ctx.dir, project)
+
+    case System.cmd(ctx.mix, args, cd: cwd, env: env, stderr_to_stdout: true) do
+      {_, 0} ->
+        :ok
+
+      {out, _} ->
+        IO.write(out)
+        at = with [file | _] <- Regex.run(@migration, out), do: " at " <> file
+
+        {:red,
+         "the migration chain of #{project} does not build on a scratch database#{at}:\n" <>
+           (out |> String.split("\n", trim: true) |> Enum.take(-20) |> Enum.join("\n"))}
+    end
+  end
+
+  # gates/FR-1992
+  defp static(ctx, branch) do
+    with [] <- StaticCheck.unparsed(ctx.dir),
+         0 <- Land.run_mix(ctx.mix, ctx.dir, ["gatehouse.static"], ctx.env) do
+      :ok
+    else
+      [_ | _] = found ->
+        {:red, "#{branch} leaves files that do not parse:\n" <> StaticCheck.format(found)}
+
+      status ->
+        {:red, "`mix gatehouse.static` exited #{status} for #{branch}; its output is above"}
     end
   end
 
@@ -250,6 +340,36 @@ defmodule Ops.Ship do
          do: Mix.shell().error(message)
 
     Land.prune(ctx.root, [branch])
+  end
+
+  # `coding-loop/FR-241`: the tasks open at the fork that both `main` and `branch` tick.
+  defp doubled(root, main, branch) do
+    {fork, 0} = cmd(root, ["merge-base", main, branch], [])
+    fork = String.trim(fork)
+    both = MapSet.intersection(tasks_files(root, fork, main), tasks_files(root, fork, branch))
+
+    for path <- Enum.sort(both),
+        ticked = ticked(root, main, path),
+        %{id: id, box: box} when is_binary(id) <- Tasks.parse(show(root, fork, path)),
+        box != :ticked and id in ticked and id in ticked(root, branch, path),
+        do: "#{path |> Path.dirname() |> Path.basename()} #{id}"
+  end
+
+  defp tasks_files(root, from, to) do
+    {out, 0} =
+      cmd(root, ["diff", "--name-only", from, to, "--", "openspec/changes/*/tasks.md"], [])
+
+    out |> String.split("\n", trim: true) |> MapSet.new()
+  end
+
+  defp ticked(root, ref, path),
+    do: for(%{id: id, box: :ticked} <- Tasks.parse(show(root, ref, path)), do: id)
+
+  defp show(root, ref, path) do
+    case cmd(root, ["show", "#{ref}:#{path}"], []) do
+      {body, 0} -> body
+      _ -> nil
+    end
   end
 
   defp full(_ctx, []), do: nil

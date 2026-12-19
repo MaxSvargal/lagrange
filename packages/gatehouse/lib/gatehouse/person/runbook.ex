@@ -118,12 +118,20 @@ defmodule Gatehouse.Person.Runbook do
   """
   @spec run(Path.t(), (String.t() -> any()), keyword()) :: result() | {:error, String.t()}
   def run(path, report, opts \\ []) do
+    with {:ok, book} <- read(path),
+         do: run_book(book, path, report, Keyword.put_new(opts, :log, path <> ".log"))
+  end
+
+  @doc "Runs `book` as `run/3` runs a file, `name` in its summary and `:log` required."
+  @spec run_book(t(), String.t(), (String.t() -> any()), keyword()) ::
+          result() | {:error, String.t()}
+  def run_book(book, path, report, opts) do
     actor = Keyword.get_lazy(opts, :actor, &Actor.current/0)
 
-    with {:ok, book} <- read(path),
-         :ok <- directory(book.dir),
+    with :ok <- directory(book.dir),
          :ok <- permitted(book.steps, actor) do
-      log = Keyword.get(opts, :log, path <> ".log")
+      log = Keyword.fetch!(opts, :log)
+      File.mkdir_p!(Path.dirname(log))
       File.write!(log, "")
       total = length(book.steps)
 

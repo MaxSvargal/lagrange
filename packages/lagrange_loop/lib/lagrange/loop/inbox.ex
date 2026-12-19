@@ -21,7 +21,13 @@ defmodule Lagrange.Loop.Inbox do
 
   @fields ~w(kind addressee change task reason evidence key data)a
 
-  @doc "Opens an item unless one with the same `key` exists; the item."
+  @retained ~w(wait notice run_ended)
+  @retention_s 48 * 3600
+
+  @doc """
+  Opens an item unless one with the same `key` is open; a repeat counts on
+  the open one (`seen/2`). The item.
+  """
   @spec open(Path.t(), map()) :: struct()
   def open(root, attrs) do
     key = attrs[:key]
@@ -34,12 +40,55 @@ defmodule Lagrange.Loop.Inbox do
           |> Ash.Query.filter(is_nil(closed_at))
           |> Ash.read_first!()
 
-    existing ||
-      Ash.create!(
-        Item,
-        Map.merge(%{repo_root: root, data: %{}}, Map.take(attrs, @fields)),
-        action: :open
-      )
+    if existing,
+      do: seen(existing),
+      else:
+        Ash.create!(
+          Item,
+          Map.merge(%{repo_root: root, data: %{}}, Map.take(attrs, @fields)),
+          action: :open
+        )
+  end
+
+  @doc """
+  Counts one more raise of the open `item` in its `seen` and
+  `last_seen_at` (`coding-loop/FR-10300`), with `reason` when given; the item.
+  """
+  @spec seen(struct(), String.t() | nil) :: struct()
+  def seen(item, reason \\ nil),
+    do: Ash.update!(item, %{reason: reason || item.reason}, action: :seen)
+
+  @doc "Counts one more raise on each open item of `ids`, in one update."
+  @spec seen_all([String.t()]) :: :ok
+  def seen_all([]), do: :ok
+
+  def seen_all(ids) do
+    Item
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.bulk_update!(:seen, %{}, strategy: :atomic, return_errors?: true)
+
+    :ok
+  end
+
+  @doc """
+  Closes as `expired` (`closed_as`) every open `wait`, `notice` and `run_ended` item
+  opened before `now` less 48 hours, in one update; how many (`coding-loop/FR-10303`).
+  """
+  @spec expire(DateTime.t()) :: non_neg_integer()
+  def expire(now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -@retention_s)
+
+    query =
+      Ash.Query.filter(Item, kind in ^@retained and is_nil(closed_at) and inserted_at < ^since)
+
+    case Ash.count!(query) do
+      0 ->
+        0
+
+      n ->
+        Ash.bulk_update!(query, :expire, %{}, strategy: :atomic, return_errors?: true)
+        n
+    end
   end
 
   @doc """
@@ -49,10 +98,7 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec alert(Path.t(), keyword() | nil, map()) :: :new | :open
   def alert(root, config, attrs) do
-    before = items(root) |> Enum.any?(&(&1.key == attrs.key))
-    open(root, attrs)
-
-    if before do
+    if open(root, attrs).seen > 1 do
       :open
     else
       announce(root, config, attrs)
@@ -222,14 +268,15 @@ defmodule Lagrange.Loop.Inbox do
   the same client reads from where the last call stopped; a client with no
   cursor starts from the items open now, and `from_start: true` from none.
   A wait that times out returns `[]` and leaves the cursor. Reads every
-  `opts[:poll_ms]` (default 15000).
+  `opts[:poll_ms]` (default 15000). `critical: true` keeps the critical
+  items only; the orchestrator also reads the person's under a delegation.
   """
   @spec wait_from(Path.t(), String.t(), non_neg_integer(), keyword()) :: [struct()]
   def wait_from(root, addressee, seconds, opts \\ []) do
     client = opts[:client] || "default"
     poll = opts[:poll_ms] || 15_000
     until = System.monotonic_time(:millisecond) + seconds * 1000
-    mine = for i <- items(root), i.addressee == addressee, do: i
+    mine = mine(root, addressees(root, addressee), opts[:critical])
 
     seen =
       cond do
@@ -238,17 +285,38 @@ defmodule Lagrange.Loop.Inbox do
         true -> put_cursor(root, addressee, client, fingerprints(mine))
       end
 
-    waited_from(root, addressee, client, seen, until, poll)
+    waited_from(root, {addressee, opts[:critical]}, client, seen, until, poll)
   end
 
-  defp waited_from(root, addressee, client, seen, until, poll) do
-    open = for i <- items(root), i.addressee == addressee, do: i
+  @doc """
+  The addressees whose items `addressee` reads in `root`: the person's too
+  for the orchestrator while the person delegates to it (`coding-loop/FR-10302`).
+  """
+  @spec addressees(Path.t(), String.t() | nil) :: [String.t() | nil]
+  def addressees(root, "orchestrator"),
+    do:
+      if(Lagrange.Loop.Decide.delegation(root),
+        do: ["orchestrator", "person"],
+        else: ["orchestrator"]
+      )
+
+  def addressees(_root, addressee), do: [addressee]
+
+  defp mine(root, addressees, critical) do
+    for i <- items(root),
+        i.addressee in addressees,
+        !critical or i.severity == "critical",
+        do: i
+  end
+
+  defp waited_from(root, {addressee, critical}, client, seen, until, poll) do
+    open = mine(root, addressees(root, addressee), critical)
     new = Enum.reject(open, &(seen[&1.id] == fingerprint(&1)))
     left = until - System.monotonic_time(:millisecond)
 
     cond do
       new != [] ->
-        kept = Map.take(seen, Enum.map(open, & &1.id))
+        kept = if critical, do: seen, else: Map.take(seen, Enum.map(open, & &1.id))
         put_cursor(root, addressee, client, Map.merge(kept, fingerprints(new)))
         new
 
@@ -257,11 +325,13 @@ defmodule Lagrange.Loop.Inbox do
 
       true ->
         Process.sleep(min(poll, left))
-        waited_from(root, addressee, client, seen, until, poll)
+        waited_from(root, {addressee, critical}, client, seen, until, poll)
     end
   end
 
-  defp fingerprint(item), do: :erlang.phash2({item.reason, item.data, item.addressee})
+  defp fingerprint(item),
+    do: :erlang.phash2({item.reason, item.data, item.addressee})
+
   defp fingerprints(items), do: Map.new(items, &{&1.id, fingerprint(&1)})
 
   defp read_cursor(root, addressee, client) do
@@ -356,8 +426,38 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  Keeps one item per change of `rows`, the watch's rows, that starts without
+  a dependency the person deferred by scope, naming each with its hold,
+  through `sync/3` (`coding-loop/FR-10464`).
+  """
+  @spec starts_without(Path.t(), [map()]) :: :ok
+  def starts_without(root, rows) do
+    sync(
+      root,
+      "starts_without:",
+      for(
+        %{starts_without: deps} = row when deps != %{} <- rows,
+        do: %{
+          kind: "starts_without",
+          addressee: "orchestrator",
+          change: row.id,
+          reason:
+            Enum.map_join(deps, "; ", fn {dep, hold} ->
+              "starts without #{dep}: #{dep} deferred by the owner, #{hold}"
+            end),
+          key: "starts_without:" <> row.id
+        }
+      )
+    )
+
+    :ok
+  end
+
+  @doc """
   Every item that waits on a decision in `root`, oldest first, each a map
-  with `:addressee`, `:kind`, `:change`, `:task`, `:reason` and
+  with `:id` (the short id that acts on it: the run's for an ask, the item's
+  for an item, the change's for a draft; `coding-loop/FR-2063`),
+  `:addressee`, `:kind`, `:severity`, `:change`, `:task`, `:reason` and
   `:evidence`; `rows` are the base's changes as the watch reads them.
   """
   @spec entries(Path.t(), [map()]) :: [map()]
@@ -379,21 +479,27 @@ defmodule Lagrange.Loop.Inbox do
 
         reason = reason <> raised_note(folds[fold_key(run)])
 
+        run_short = String.slice(run.id, 0, 8)
+
         %{
+          id: run_short,
           addressee: Lagrange.Loop.Decide.addressee(root, run),
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
+          severity: "normal",
           change: run.change,
           task: run.task,
           reason: reason,
-          evidence: "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
+          evidence: "loop #{String.slice(run.loop_id, 0, 8)}; mix lagrange.loop log #{run_short}"
         }
       end
 
     drafts =
       for r <- rows, r.state == :awaiting_approval do
         %{
+          id: r.id,
           addressee: if(r.person == [], do: "orchestrator", else: "person"),
           kind: "approval",
+          severity: "normal",
           change: r.id,
           task: nil,
           reason:
@@ -410,8 +516,10 @@ defmodule Lagrange.Loop.Inbox do
     own =
       for item <- items, item.kind not in ["digest", "raised"] do
         %{
+          id: String.slice(item.id, 0, 8),
           addressee: item.addressee,
           kind: item.kind,
+          severity: item.severity,
           change: item.change,
           task: item.task,
           reason: item.reason,
@@ -558,7 +666,8 @@ defmodule Lagrange.Loop.Inbox do
   @doc """
   Withdraws each waiting run of `root` whose change has a newer code loop
   than the run's own, naming that loop (`coding-loop/FR-1946`); a loop
-  refused at start supersedes nothing. The withdrawn runs.
+  refused at start supersedes nothing, and a run held on a wait with no ask
+  lifts by itself instead (`coding-loop/FR-10234`). The withdrawn runs.
   """
   @spec withdraw_superseded(Path.t()) :: [struct()]
   def withdraw_superseded(root) do
@@ -578,6 +687,7 @@ defmodule Lagrange.Loop.Inbox do
       end)
 
     for run <- waiting(root),
+        is_binary(run.ask),
         match?(%{id: id} when id != run.loop_id, newest[run.change]),
         do:
           withdrawn(
@@ -844,7 +954,8 @@ defmodule Lagrange.Loop.Inbox do
         File.write!(file, JSON.encode!(input))
 
         result =
-          System.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
+          Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
+            deadline: 300_000,
             cd: root,
             env: [{"LOOP_ON_WAIT_INPUT", file}],
             stderr_to_stdout: true

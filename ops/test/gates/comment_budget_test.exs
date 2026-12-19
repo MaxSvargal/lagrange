@@ -42,6 +42,8 @@ defmodule Ops.Gates.CommentBudgetTest do
     put(dir, "packages/p/lib/w4.ex", module(comment(4, "⚠️ trap")))
     put(dir, "packages/p/lib/two.ex", module(comment(2, "⚠️ one") <> "\n  # ⚠️ two"))
 
+    assert Enum.all?(findings(dir), &(&1[:report] == true))
+
     assert Enum.sort(lines(dir)) ==
              Enum.sort([
                {"packages/p/lib/c13.ex", 2},
@@ -91,7 +93,7 @@ defmodule Ops.Gates.CommentBudgetTest do
     File.cd!(dir)
 
     try do
-      assert_raise Mix.Error, fn -> Mix.Tasks.Ops.CommentBudget.run(["packages/pkg"]) end
+      assert :ok = Mix.Tasks.Ops.CommentBudget.run(["packages/pkg"])
       assert_received {:mix_shell, :info, [a]}
       assert_received {:mix_shell, :info, [b]}
 

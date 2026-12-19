@@ -60,7 +60,12 @@ fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.list/2
 fun Gatehouse.ChangedFiles.root/0
 fun Gatehouse.Check.blocking?/1
+fun Gatehouse.Clone.copy/2
+fun Gatehouse.Clone.copy/3
+fun Gatehouse.Clone.full_copy/1
+fun Gatehouse.Clone.full_copy/2
 fun Gatehouse.Config.ash_domains/1
+fun Gatehouse.Config.check/1
 fun Gatehouse.Config.child_env/0
 fun Gatehouse.Config.env/1
 fun Gatehouse.Config.explain/1
@@ -218,6 +223,8 @@ fun Gatehouse.Lessons.row_line/1
 fun Gatehouse.Lessons.scrub/1
 fun Gatehouse.Lessons.scrub/2
 fun Gatehouse.Lessons.write/2
+fun Gatehouse.MergeDrivers.ash_sections/1
+fun Gatehouse.MergeDrivers.ash_sections/2
 fun Gatehouse.MergeDrivers.config/1
 fun Gatehouse.MergeDrivers.main/1
 fun Gatehouse.MergeDrivers.regenerate/2
@@ -228,6 +235,7 @@ fun Gatehouse.MergeDrivers.tasks/4
 fun Gatehouse.MessageCheck.format/1
 fun Gatehouse.MessageCheck.range/2
 fun Gatehouse.MessageCheck.text/1
+fun Gatehouse.MessageCheck.text/2
 fun Gatehouse.Planner.Diff.plan/3
 fun Gatehouse.Planner.captures/2
 fun Gatehouse.Planner.existing/2
@@ -319,6 +327,13 @@ fun Gatehouse.SourceRules.section/3
 fun Gatehouse.SourceRules.text/1
 fun Gatehouse.StaleDependents.mark/1
 fun Gatehouse.StaleDependents.mark_lib/2
+fun Gatehouse.StaticCheck.format/1
+fun Gatehouse.StaticCheck.parse!/0
+fun Gatehouse.StaticCheck.parse!/1
+fun Gatehouse.StaticCheck.run/1
+fun Gatehouse.StaticCheck.run/2
+fun Gatehouse.StaticCheck.steps/1
+fun Gatehouse.StaticCheck.unparsed/1
 fun Gatehouse.Step.load/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
@@ -536,6 +551,7 @@ module Gatehouse.Bookkeeping.CLI
 module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
+module Gatehouse.Clone
 module Gatehouse.Config
 module Gatehouse.DebtMarkers
 module Gatehouse.DebtMarkers.Annotation
@@ -587,6 +603,7 @@ module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.SourceRules.UiReachability
 module Gatehouse.StaleDependents
+module Gatehouse.StaticCheck
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected

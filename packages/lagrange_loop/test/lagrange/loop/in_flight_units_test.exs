@@ -8,54 +8,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
   @slice "lagrange-runs.slice"
   @run "ExecStart={ path=mix ; argv[]=mix lagrange.loop run ; }"
 
-  defp script!(bin, name, body) do
-    path = Path.join(bin, name)
-    File.write!(path, "#!/bin/sh\n" <> body)
-    File.chmod!(path, 0o755)
-  end
-
-  # A user manager that lists each file of `units/` as an active unit (twice when
-  # `twice/` holds its name) and shows its `Slice` and `ExecStart` from the file.
-  defp manager!(dir, units) do
-    bin = Path.join(dir, "bin")
-    File.mkdir_p!(Path.join(bin, "units"))
-    File.mkdir_p!(Path.join(bin, "twice"))
-
-    for {unit, slice, exec} <- units,
-        do: File.write!(Path.join([bin, "units", unit]), "Slice=#{slice}\n#{exec}\n")
-
-    script!(bin, "systemd-run", """
-    while [ "$1" != "--" ]; do
-      case "$1" in --unit) unit=$2; shift ;; --slice) slice=$2; shift ;; esac
-      shift
-    done
-    printf 'Slice=%s\\n#{@run}\\n' "$slice" > #{bin}/units/$unit.service
-    """)
-
-    script!(bin, "systemctl", """
-    case "$*" in
-      *Version*) echo 255 ;;
-      *MemoryMax*) echo infinity ;;
-      *list-units*)
-        for f in #{bin}/units/*; do
-          [ -f "$f" ] || continue
-          n=$(basename "$f")
-          echo "$n loaded active running unit"
-          if [ -f "#{bin}/twice/$n" ]; then echo "$n loaded active running unit"; fi
-        done ;;
-      *ExecStart*)
-        for u; do
-          f="#{bin}/units/$u"
-          case "$u" in *.service|*.scope) [ -f "$f" ] && { echo "Id=$u"; cat "$f"; echo; } ;; esac
-        done ;;
-      *ActiveState*)
-        for u; do :; done
-        if [ -f "#{bin}/units/$u.service" ]; then echo active; else echo inactive; fi ;;
-    esac
-    """)
-
-    bin
-  end
+  import Lagrange.Loop.UnitManager, only: [manager!: 2]
 
   defp loops(n), do: for(i <- 1..n, do: {"lagrange-loop-#{hex(i)}.service", @slice, @run})
 

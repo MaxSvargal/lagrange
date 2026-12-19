@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Decide do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Causes, Inbox, Orchestrator}
+  alias Lagrange.Loop.{Causes, Inbox, Orchestrator, Settle}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
@@ -61,6 +61,7 @@ defmodule Lagrange.Loop.Decide do
 
   def decide(root, {:cause, id}, answer, opts) do
     {names, opts} = Keyword.pop(opts, :names, [])
+    opts = delegated(root, opts)
 
     case Causes.members(root, id, names) do
       nil ->
@@ -82,6 +83,7 @@ defmodule Lagrange.Loop.Decide do
   def decide(root, target, answer, opts), do: held_decide(root, target, answer, opts)
 
   defp held_decide(root, target, answer, opts) do
+    opts = delegated(root, opts)
     by = Orchestrator.by(opts)
     act = Map.put(by, :decision, answer)
 
@@ -91,7 +93,7 @@ defmodule Lagrange.Loop.Decide do
         fn ->
           with {:ok, held} <- locked(root, target, opts),
                :ok <- valid(held, answer, opts),
-               do: settle(held, act)
+               do: settle(held, as_delegate(act, held.item, opts))
         end
       )
 
@@ -112,7 +114,8 @@ defmodule Lagrange.Loop.Decide do
 
   # One run of a cause: a refused one is read again, as it may have moved on.
   defp decide_member(root, run, {id, answer}, opts) do
-    if Keyword.get(opts, :by, :person) == :orchestrator and addressee(root, run) == "person" do
+    if Keyword.get(opts, :by, :person) == :orchestrator and is_nil(opts[:delegation]) and
+         addressee(root, run) == "person" do
       :person
     else
       case decide(root, {:run, run.id}, answer, opts) do
@@ -310,13 +313,38 @@ defmodule Lagrange.Loop.Decide do
 
   defp held(item, kind, run), do: %{item: item, kind: kind, run: run}
 
+  @doc """
+  The grant under which the person of `root` delegates their items to the
+  orchestrator, the estate's `person_delegate: [to: :orchestrator, grant: N]`
+  of `root`'s repository (`coding-loop/FR-10302`), or nil.
+  """
+  @spec delegation(Path.t()) :: String.t() | nil
+  def delegation(root), do: Gatehouse.Estate.person_grant(root)
+
+  defp delegated(root, opts) do
+    if Keyword.get(opts, :by) == :orchestrator,
+      do: Keyword.put_new_lazy(opts, :delegation, fn -> delegation(root) end),
+      else: opts
+  end
+
+  defp as_delegate(act, %{addressee: "person"}, opts) do
+    case opts[:delegation] do
+      nil -> act
+      grant -> %{act | person: "orchestrator (delegated, grant #{grant})"}
+    end
+  end
+
+  defp as_delegate(act, _item, _opts), do: act
+
   # An act that would not be allowed to decide the item: the orchestrator
-  # deciding the person's item (`coding-loop/FR-054`), an answer the item
+  # deciding the person's item (`coding-loop/FR-054`) but one whose run waits on
+  # the machine (`coding-loop/FR-10197`), an answer the item
   # does not offer, or an item already closed undecided. It writes nothing.
   defp valid(%{item: %{decision: d}}, _answer, _opts) when not is_nil(d), do: :ok
 
-  defp valid(%{item: item, kind: kind}, answer, opts) do
+  defp valid(%{item: item, kind: kind} = held, answer, opts) do
     options = options(item, kind)
+    machine? = Settle.machine_ask?(held.run && held.run.ask)
 
     cond do
       kind in @notices ->
@@ -325,7 +353,8 @@ defmodule Lagrange.Loop.Decide do
       item.closed_at != nil ->
         {:error, "item #{short(item.id)} is closed"}
 
-      Keyword.get(opts, :by, :person) == :orchestrator and item.addressee == "person" ->
+      Keyword.get(opts, :by, :person) == :orchestrator and item.addressee == "person" and
+        not machine? and is_nil(opts[:delegation]) ->
         {:error,
          "item #{short(item.id)} is addressed to the person, so the orchestrator may not decide it (escalation: #{item.reason})"}
 

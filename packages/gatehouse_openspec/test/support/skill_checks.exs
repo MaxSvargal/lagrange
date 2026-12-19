@@ -4,7 +4,8 @@ defmodule Gatehouse.OpenSpec.SkillChecks do
   `testing/FR-1566`): its `name` is its directory, its description holds each
   of `phrases:`, its SKILL.md runs under `max_lines:` (200) lines and holds
   each of `markers:`, none of its files holds Cyrillic, and each
-  `references/` file it names exists. With `sections:`, each heading is
+  `references/` file it names exists (in the skill named by a leading
+  "skill `other`, " when it has one). With `sections:`, each heading is
   present and its section names a `usage-rules` file; with `packages:` (a
   `packages/` directory), every module it names is defined in a package's
   `lib/` or `test_kit/`.
@@ -12,6 +13,12 @@ defmodule Gatehouse.OpenSpec.SkillChecks do
 
   @usage_rules ~r{usage-rules(?:\.md|/[\w-]+\.md)}
   @module ~r/\b(Lagrange\w*(?:\.[A-Z]\w*)+)/
+  # A `references/` file, owned by the skill itself unless a "skill `other`, `" prefix
+  # names the skill whose references it points into.
+  @reference ~r{(?:skill `([\w-]+)`,? `)?(references/[\w.-]+\.md)}
+
+  defp owner_dir("", skill), do: skill
+  defp owner_dir(owner, _skill), do: owner
 
   @doc "The failures of `skill` under `skills`, each one line naming the skill."
   def failures(skills, skill, opts \\ []) do
@@ -45,8 +52,8 @@ defmodule Gatehouse.OpenSpec.SkillChecks do
           do: "#{skill}: no marker `#{marker}`"
 
     references =
-      for [ref] <- Regex.scan(~r{references/[\w.-]+\.md}, text, capture: :first) |> Enum.uniq(),
-          not File.regular?(Path.join(dir, ref)),
+      for [_, owner, ref] <- Regex.scan(@reference, text) |> Enum.uniq(),
+          not File.regular?(Path.join([skills, owner_dir(owner, skill), ref])),
           do: "#{skill}: names #{ref}, which does not exist"
 
     name ++

@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10242/S1
+    test: ops/test/land_test.exs
+    app: ops
+  - id: testing/FR-9333/S1
+    test: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec

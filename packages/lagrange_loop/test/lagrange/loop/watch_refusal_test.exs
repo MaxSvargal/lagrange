@@ -195,4 +195,30 @@ defmodule Lagrange.Loop.WatchRefusalTest do
 
     assert closed
   end
+
+  @tag scenario: "coding-loop/FR-10246/S1"
+  test "changed settings end the backoff of an identical refusal", %{dir: dir} do
+    root = fixture(dir)
+    refuse_once(root)
+    t = refuse_once(root)
+
+    watch(root, DateTime.add(t, 60), fn -> @unknown end)
+    refute started?()
+
+    gatehouse = Path.join(root, ".gatehouse.exs")
+
+    File.write!(
+      gatehouse,
+      String.replace(
+        File.read!(gatehouse),
+        "plan_approval: :auto",
+        "plan_approval: :auto, session_tokens: 123_456"
+      )
+    )
+
+    git!(root, ["commit", "-q", "-am", "settings"])
+
+    watch(root, DateTime.add(t, 120), fn -> @unknown end)
+    assert started?()
+  end
 end

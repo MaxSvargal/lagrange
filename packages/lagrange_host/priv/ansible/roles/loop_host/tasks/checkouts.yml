@@ -113,6 +113,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the repack the accounts' timers run in place of git's auto gc
+  ansible.builtin.copy:
+    src: lagrange-git-maintain
+    dest: "{{ lagrange_loop_git_maintain }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: Beside it, the helper every fetch into a seat clone runs through, one at a time per clone (`deployment/FR-2301`)
   ansible.builtin.copy:
     src: lagrange-seat-fetch

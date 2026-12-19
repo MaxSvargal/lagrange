@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Slot do
   a parked run's changes then stay under its kept ref, not in the slot
   (`coding-loop/FR-587`), and `<n>.hold` names the process that took it
   (`coding-loop/FR-836`). Takes and owner-checked returns are one at a
-  time under `<pool>/take.lock`, a file holding the taker's OS pid. The file
+  time under `<pool>/take.lock`, a `flock(1)` the taker holds. The file
   `<pool>/POOL` marks the directory as a pool, so `Gc` never removes a slot
   as a worktree.
   """
@@ -103,7 +103,7 @@ defmodule Lagrange.Loop.Slot do
         try do
           fun.()
         after
-          File.rm(lock)
+          Warm.release_lock(lock)
         end
 
       :busy when tries > 0 ->
@@ -145,7 +145,7 @@ defmodule Lagrange.Loop.Slot do
             end
           end)
         after
-          File.rm(lock)
+          Warm.release_lock(lock)
         end
 
       :busy ->
@@ -193,7 +193,8 @@ defmodule Lagrange.Loop.Slot do
   defp started(pid) do
     with {_, ""} <- Integer.parse(pid),
          {out, 0} <-
-           System.cmd("ps", ["-o", "lstart=", "-p", pid],
+           Lagrange.Loop.Spawn.cmd("ps", ["-o", "lstart=", "-p", pid],
+             deadline: 10_000,
              env: [{"LC_ALL", "C"}, {"TZ", "UTC"}],
              stderr_to_stdout: true
            ),
@@ -273,14 +274,18 @@ defmodule Lagrange.Loop.Slot do
   with every untracked and ignored file removed but `deps/` and `_build/`,
   an untracked directory holding only those (a build of a path the branch
   does not track) removed too, and each build tree of `_build/` that holds a file another account owns
-  removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
+  removed too (`own_build/2`), and each file of `deps/` another account owns
+  replaced by this account's copy (`own_deps/2`): `:ok`, or `{:error, {:dirty, status}}` when
   `git status` is not clean. Option `:uid` is the account the trees must be
   owned by (this process's).
 
   First every process whose working directory lies inside the slot, left
   by a loop that ended, is stopped: TERM, then KILL 2 s on
-  (`coding-loop/FR-2043`). A host without `/proc` skips the stop. A clean
-  that still fails stops them again and cleans once more.
+  (`coding-loop/FR-2043`), and every process of any account in the cgroup
+  of the run unit that switched the slot last, `<n>.cgroup`, is killed
+  (`coding-loop/FR-10322`). A host without `/proc` skips the stop. A clean
+  that still fails stops them again and cleans once more. A run unit
+  (`LAGRANGE_LOOP_RUN` set) that switched the slot records its own cgroup.
   """
   @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}
   def switch(repo, path, how, opts \\ []) do
@@ -293,7 +298,11 @@ defmodule Lagrange.Loop.Slot do
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- clean(path),
          {:ok, ""} <- status(path) do
-      own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
+      uid = Keyword.get_lazy(opts, :uid, &uid/0)
+      own_build(path, uid)
+      own_deps(path, uid)
+      link_skills(path)
+      record_user(path)
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
@@ -314,14 +323,26 @@ defmodule Lagrange.Loop.Slot do
   @stop_poll_ms 100
 
   defp stop_inside(path) do
+    stop_user(path)
+
     case inside(Path.expand(path)) do
       [] ->
         :ok
 
       pids ->
-        System.cmd("kill", ["-s", "TERM" | pids], stderr_to_stdout: true)
+        Lagrange.Loop.Spawn.cmd("kill", ["-s", "TERM" | pids],
+          stderr_to_stdout: true,
+          deadline: 10_000
+        )
+
         left = await_gone(pids, @stop_grace_ms)
-        if left != [], do: System.cmd("kill", ["-s", "KILL" | left], stderr_to_stdout: true)
+
+        if left != [],
+          do:
+            Lagrange.Loop.Spawn.cmd("kill", ["-s", "KILL" | left],
+              stderr_to_stdout: true,
+              deadline: 10_000
+            )
 
         Logger.info(
           "slot #{path}: stopped #{length(pids)} process(es) a loop left in it, #{length(left)} by KILL"
@@ -357,6 +378,37 @@ defmodule Lagrange.Loop.Slot do
       Process.sleep(@stop_poll_ms)
       await_gone(alive, left_ms - @stop_poll_ms)
     end
+  end
+
+  @cgroups "/sys/fs/cgroup"
+
+  defp record_user(path) do
+    with run when is_binary(run) <- Lagrange.Env.get("LAGRANGE_LOOP_RUN"),
+         group when is_binary(group) <- own_cgroup(),
+         {:ok, %File.Stat{inode: inode}} <- File.stat(@cgroups <> group) do
+      File.write(path <> ".cgroup", "#{inode} #{group}")
+    else
+      _ -> File.rm(path <> ".cgroup")
+    end
+  end
+
+  defp stop_user(path) do
+    with {:ok, text} <- File.read(path <> ".cgroup"),
+         [inode, group] <- String.split(text),
+         {inode, ""} <- Integer.parse(inode),
+         own when is_binary(own) <- own_cgroup(),
+         false <- String.starts_with?(own <> "/", group <> "/"),
+         {:ok, %File.Stat{inode: ^inode}} <- File.stat(@cgroups <> group),
+         :ok <- File.write(Path.join([@cgroups, group, "cgroup.kill"]), "1") do
+      Logger.info("slot #{path}: killed the processes of #{group}, which switched it last")
+    end
+  end
+
+  defp own_cgroup do
+    with {:ok, text} <- File.read("/proc/self/cgroup"),
+         [_, group] <- Regex.run(~r/^0::(\S+)$/m, text),
+         do: group,
+         else: (_ -> nil)
   end
 
   @warm ["deps", "_build"]
@@ -423,9 +475,10 @@ defmodule Lagrange.Loop.Slot do
 
     with true <- File.dir?(build),
          {out, 0} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              "find",
              [".", "-path", "./as-*", "-prune", "-o", "-type", "f", "!", "-user", uid, "-print"],
+             deadline: 600_000,
              cd: build,
              stderr_to_stdout: true
            ) do
@@ -441,6 +494,108 @@ defmodule Lagrange.Loop.Slot do
       end
     else
       _ -> []
+    end
+  end
+
+  @own_copy ~S"""
+  for f; do
+    cp -p "$f" "$f.own-$$" 2>/dev/null && mv -f "$f.own-$$" "$f" 2>/dev/null ||
+      { rm -f "$f.own-$$"; printf '%s\n' "$f"; }
+  done
+  """
+
+  @doc """
+  Replaces each file under `path`'s `deps/` that account `uid` does not own
+  with its own copy, contents, mode and times kept, through the group-writable
+  directory: Mix copies a dependency's files with their mode, which only the
+  owner may set, so a file another pool account wrote fails the compile with
+  "not owner" (`coding-loop/FR-10190`). The files it could not replace,
+  relative to `path`, each logged.
+  """
+  @spec own_deps(Path.t(), String.t()) :: [String.t()]
+  def own_deps(path, uid) do
+    with true <- File.dir?(Path.join(path, "deps")),
+         {out, _} <-
+           Lagrange.Loop.Spawn.cmd(
+             "find",
+             [
+               "deps",
+               "-type",
+               "f",
+               "!",
+               "-user",
+               uid,
+               "-exec",
+               "sh",
+               "-c",
+               @own_copy,
+               "sh",
+               "{}",
+               "+"
+             ],
+             cd: path,
+             deadline: 600_000,
+             stderr_to_stdout: true
+           ) do
+      left = String.split(out, "\n", trim: true)
+
+      if left != [],
+        do: Logger.warning("slot #{path}: another account's files kept: #{Enum.join(left, ", ")}")
+
+      left
+    else
+      _ -> []
+    end
+  end
+
+  @plugins [
+    "packages/gatehouse_openspec",
+    "deps/gatehouse_openspec",
+    "deps/lagrange/packages/gatehouse_openspec"
+  ]
+
+  @doc """
+  Links each skill of the platform's Claude plugin into the slot's
+  `.claude/skills/` where the slot has none of that name, so a coder run
+  with `--setting-sources project` invokes it by its bare name
+  (`coding-loop/FR-10459`), and lists each link in the repository's
+  `info/exclude`, so no commit takes it. The names linked.
+  """
+  @spec link_skills(Path.t()) :: [String.t()]
+  def link_skills(path) do
+    skills = Path.join(path, ".claude/skills")
+
+    linked =
+      for plugin <- Enum.take(Enum.filter(@plugins, &File.dir?(skill_root(path, &1))), 1),
+          dir <- Path.wildcard(Path.join(skill_root(path, plugin), "*")),
+          name = Path.basename(dir),
+          not match?({:ok, _}, File.lstat(Path.join(skills, name))),
+          :ok <- [File.mkdir_p(skills)],
+          :ok <- [File.ln_s(dir, Path.join(skills, name))],
+          do: name
+
+    exclude(path, Enum.map(linked, &"/.claude/skills/#{&1}"))
+    linked
+  end
+
+  defp skill_root(path, plugin), do: Path.join([path, plugin, "priv/claude_plugin/skills"])
+
+  defp exclude(_path, []), do: :ok
+
+  defp exclude(path, lines) do
+    with {:ok, common} <- common_dir(path) do
+      file = Path.join(common, "info/exclude")
+
+      text =
+        case File.read(file) do
+          {:ok, text} -> text
+          {:error, _} -> ""
+        end
+
+      new = lines -- String.split(text, "\n")
+      sep = if text == "" or String.ends_with?(text, "\n"), do: "", else: "\n"
+      File.mkdir_p(Path.dirname(file))
+      if new != [], do: File.write(file, [sep | Enum.map(new, &[&1, "\n"])], [:append])
     end
   end
 
@@ -488,14 +643,18 @@ defmodule Lagrange.Loop.Slot do
   end
 
   defp find(path, uid, tail),
-    do: System.cmd("find", [path, "-user", uid, "!", "-type", "l" | tail], stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.Spawn.cmd("find", [path, "-user", uid, "!", "-type", "l" | tail],
+        stderr_to_stdout: true,
+        deadline: 300_000
+      )
 
   defp tree([".", env, "lib", app | _]), do: Path.join([env, "lib", app])
   defp tree([".", env, dir | _]), do: Path.join(env, dir)
   defp tree(_), do: nil
 
   defp uid do
-    {out, 0} = System.cmd("id", ["-u"])
+    {out, 0} = Lagrange.Loop.Spawn.cmd("id", ["-u"], deadline: 10_000)
     String.trim(out)
   end
 

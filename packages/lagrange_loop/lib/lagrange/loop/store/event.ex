@@ -6,6 +6,18 @@ defmodule Lagrange.Loop.Store.Event do
   postgres do
     table("events")
     repo(Lagrange.Loop.Repo)
+
+    custom_indexes do
+      index([:repo_root, :change, :task, :seq], name: "events_repo_root_change_task_seq_index")
+      index([:repo_root, :kind, :inserted_at], name: "events_repo_root_kind_inserted_at_index")
+      index([:inserted_at], name: "events_inserted_at_index")
+      index([:loop_id, :seq], name: "events_loop_id_seq_index")
+
+      index([:task_run_id, :seq],
+        name: "events_task_run_id_seq_index",
+        where: "task_run_id IS NOT NULL"
+      )
+    end
   end
 
   changes do
@@ -121,6 +133,14 @@ defmodule Lagrange.Loop.Store.Event do
       argument(:repo_root, :string, allow_nil?: false)
       filter(expr(repo_root == ^arg(:repo_root)))
       prepare(build(sort: [seq: :asc]))
+    end
+
+    read :last_of_kind do
+      description("The newest event of one kind in one repository (`coding-loop/FR-10318`).")
+      argument(:repo_root, :string, allow_nil?: false)
+      argument(:kind, :string, allow_nil?: false)
+      filter(expr(repo_root == ^arg(:repo_root) and kind == ^arg(:kind)))
+      prepare(build(sort: [inserted_at: :desc, seq: :desc], limit: 1))
     end
   end
 

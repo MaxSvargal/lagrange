@@ -9,7 +9,10 @@ defmodule Mix.Tasks.Openspec.Check do
   content key holds a pass, and records its key when it passes
   (`testing/FR-1290`, `testing/FR-1186`).
 
-      mix openspec.check [--all]
+      mix openspec.check [--all] [--root DIR]
+
+  `--root DIR` checks the checkout at DIR with this build, as the pre-push
+  hook does on a worktree of the remote's main.
   """
 
   use Mix.Task
@@ -23,8 +26,13 @@ defmodule Mix.Tasks.Openspec.Check do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _args} = OptionParser.parse!(argv, strict: [all: :boolean])
-    check(Ops.Gates.steps(:openspec_check), Gatehouse.Config.root(), opts)
+    {opts, _args} = OptionParser.parse!(argv, strict: [all: :boolean, root: :string])
+    run = fn -> check(Ops.Gates.steps(:openspec_check), Gatehouse.Config.root(), opts) end
+
+    case opts[:root] do
+      nil -> run.()
+      dir -> File.cd!(dir, run)
+    end
   end
 
   @doc false

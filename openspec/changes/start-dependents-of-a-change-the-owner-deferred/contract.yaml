@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-10634/S1
+    test: test/gatehouse/open_spec/owner_deferral_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-10634/S2
+    test: test/gatehouse/open_spec/owner_deferral_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10464/S1
+    test: test/lagrange/loop/starts_without_test.exs
+    app: lagrange_loop

@@ -619,13 +619,20 @@ defmodule Lagrange.Loop.Gc do
       systemctl ->
         match?(
           {"active\n", 0},
-          System.cmd(systemctl, ["--user", "is-active", unit], stderr_to_stdout: true)
+          Lagrange.Loop.Spawn.cmd(systemctl, ["--user", "is-active", unit],
+            stderr_to_stdout: true,
+            deadline: 60_000
+          )
         )
     end
   end
 
   defp alive?(pid),
-    do: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+    do:
+      match?(
+        {_, 0},
+        Lagrange.Loop.Spawn.cmd("kill", ["-0", pid], stderr_to_stdout: true, deadline: 10_000)
+      )
 
   defp own_branches(l) do
     run = String.slice(l.id, 0, 8)

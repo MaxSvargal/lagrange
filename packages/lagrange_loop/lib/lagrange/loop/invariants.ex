@@ -147,7 +147,8 @@ defmodule Lagrange.Loop.Invariants do
     file = Path.join(System.tmp_dir!(), "loop-person-#{System.unique_integer([:positive])}.txt")
     File.write!(file, message <> "\n")
 
-    System.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_PERSON_INPUT\""],
+    Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_PERSON_INPUT\""],
+      deadline: 300_000,
       env: [{"LOOP_PERSON_INPUT", file}],
       stderr_to_stdout: true
     )
@@ -322,7 +323,10 @@ defmodule Lagrange.Loop.Invariants do
 
   defp sweep(_path),
     do:
-      System.cmd("systemctl", ["start", "--no-block", "lagrange-worktree-sweep.service"],
+      Lagrange.Loop.Spawn.cmd(
+        "systemctl",
+        ["start", "--no-block", "lagrange-worktree-sweep.service"],
+        deadline: 60_000,
         stderr_to_stdout: true
       )
 
@@ -436,17 +440,19 @@ defmodule Lagrange.Loop.Invariants do
   end
 
   @doc """
-  `coding-loop/FR-1960` I6: one alert per build or test that `builds`
+  `coding-loop/FR-1960` I6: one alert for the builds and tests that `builds`
   (`fn -> [command line]`) finds on the agents host.
   """
   @spec agents_host((-> [String.t()]) | nil) :: [finding()]
   def agents_host(nil), do: []
 
   def agents_host(builds) do
-    for line <- builds.() do
+    for [_ | _] = lines <- [builds.()] do
       %{
-        key: "agents-host:build:#{:erlang.phash2(line)}",
-        cause: "a build or test runs on the agents host: #{String.slice(line, 0, 160)}",
+        key: "agents-host:build",
+        cause:
+          "#{length(lines)} builds or tests run on the agents host: " <>
+            Enum.map_join(Enum.take(lines, 3), "; ", &String.slice(&1, 0, 160)),
         evidence: "ps -eo args on the agents host",
         act: "route it to the check host 178 and stop it here"
       }
@@ -923,9 +929,10 @@ defmodule Lagrange.Loop.Invariants do
   defp git_children(scope, unit) do
     with systemctl when is_binary(systemctl) <- System.find_executable("systemctl"),
          {group, 0} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              systemctl,
-             ["--user", "-M", scope <> "@", "show", "-p", "ControlGroup", "--value", unit],
+             manager(scope) ++ ["show", "-p", "ControlGroup", "--value", unit],
+             deadline: 60_000,
              stderr_to_stdout: true
            ),
          "/" <> _ = group <- String.trim(group),
@@ -993,26 +1000,29 @@ defmodule Lagrange.Loop.Invariants do
   defp run_unit?(unit), do: unit =~ ~r/^lagrange-(loop-(run-)?[0-9a-f]{8}\.service$|answer-|run-)/
 
   defp systemctl(verb, scope, unit) do
-    System.cmd("systemctl", ["--user", "-M", scope <> "@", verb, unit], stderr_to_stdout: true)
+    Lagrange.Loop.Spawn.cmd("systemctl", manager(scope) ++ [verb, unit],
+      stderr_to_stdout: true,
+      deadline: 60_000
+    )
   end
+
+  # The own manager without `-M`, which opens a logind session per call.
+  defp manager(scope),
+    do: if(scope == System.get_env("USER"), do: ["--user"], else: ["--user", "-M", scope <> "@"])
 
   # The unit's working directory is the app's checkout; its build is fetched and compiled again.
   defp build(scope, unit) do
     with {dir, 0} <-
-           System.cmd("systemctl", [
-             "--user",
-             "-M",
-             scope <> "@",
-             "show",
-             "-p",
-             "WorkingDirectory",
-             "--value",
-             unit
-           ]),
+           Lagrange.Loop.Spawn.cmd(
+             "systemctl",
+             manager(scope) ++ ~w(show -p WorkingDirectory --value) ++ [unit],
+             deadline: 60_000
+           ),
          dir = String.trim(dir),
          true <- File.exists?(Path.join(dir, "mix.exs")),
          {_, 0} <-
-           System.cmd("sh", ["-c", "mix deps.get && mix compile"],
+           Lagrange.Loop.Spawn.cmd("sh", ["-c", "mix deps.get && mix compile"],
+             deadline: 3_600_000,
              cd: dir,
              stderr_to_stdout: true
            ) do

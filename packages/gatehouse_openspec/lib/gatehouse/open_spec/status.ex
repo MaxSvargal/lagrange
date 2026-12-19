@@ -18,7 +18,8 @@ defmodule Gatehouse.OpenSpec.Status do
   A top-level `.openspec.yaml` key outside `metadata_keys/1`, a bad `hold:` or
   `hold_by:`, and a `{hold:}` or `{skip:}` marker with no reason are findings
   (`verification/FR-1271`), as is a `{later:}` marker with no reason
-  (`verification/FR-9167`). Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff
+  (`verification/FR-9167`) or, on an open task, one whose first word names no
+  open change and no file (`verification/FR-10632`). Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff
   that places or lifts a hold is a finding (`hold_findings/3`, `verification/FR-1272`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
@@ -31,7 +32,7 @@ defmodule Gatehouse.OpenSpec.Status do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.{ArchiveIndex, Chains, DependencyMet, Metadata, Roadmap, Tree}
+  alias Gatehouse.OpenSpec.{ArchiveIndex, Chains, DependencyMet, Later, Metadata, Roadmap, Tree}
 
   @operator ~r/\s*\{operator:(?<what>[^}]*)\}/
 
@@ -260,7 +261,7 @@ defmodule Gatehouse.OpenSpec.Status do
   end
 
   @metadata_keys ~w(schema id status created priority capabilities depends_on blast_radius
-                    autonomy level stream exclusive milestone plan origin hold hold_by guards
+                    autonomy level stream exclusive milestone plan origin hold hold_by hold_kind guards
                     skip_specs version goal metric migration deferred)
 
   @doc """
@@ -458,11 +459,20 @@ defmodule Gatehouse.OpenSpec.Status do
 
     later =
       for change <- tree.changes,
-          %{text: text, later: ""} <- tasks(change.tasks) do
+          %{text: text, later: "" <> later, ticked?: false} <- tasks(change.tasks),
+          Later.target(later, tree.root, Tree.changes_dir(tree.dir)) in [
+            nil,
+            {:change, change.id}
+          ] do
         %Finding{
           rule: "change metadata",
           file: change.tasks_path,
-          message: "`#{text}` carries `{later: }` with no reason"
+          message:
+            if(later == "",
+              do: "`#{text}` carries `{later: }` with no reason",
+              else:
+                "`#{text}` carries `{later: #{later}}`, whose first word names no open change and no file of the repository"
+            )
         }
       end
 

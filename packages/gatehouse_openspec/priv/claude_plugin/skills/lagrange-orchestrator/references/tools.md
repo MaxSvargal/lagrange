@@ -8,9 +8,14 @@ loop's machine:
 claude mcp add lagrange-loop -- ssh HOST 'cd /srv/PRODUCT && mix lagrange.loop mcp'
 ```
 
-Outside the plugin, `mix gatehouse.openspec.skills --role operator
---agents claude,codex` installs this skill and each host's MCP entry,
-git-ignored, in this checkout only.
+In a product's checkout, `mix gatehouse.openspec.skills --role operator
+--agents claude,codex` installs this skill and the `lagrange-loop` MCP
+entry, git-ignored, in this checkout only. For Claude Code it also enables
+the gatehouse-openspec plugin at local scope (`.claude/settings.local.json`),
+so its hooks run in the product's sessions. When the estate names a loop
+host for the product, the entry is `ssh LOOP_OWNER@ADDRESS 'cd
+~/loops/PRODUCT && mix lagrange.loop mcp'`, never the local store; on the
+loop host itself it stays `mix lagrange.loop mcp`.
 
 Start a session as the orchestrator: in Claude Code, `claude --agent
 gatehouse-openspec:lagrange-orchestrator`, the plugin's agent, which only
@@ -18,6 +23,13 @@ loads this skill; in Codex or Cursor, which run no plugin agent, set
 `LAGRANGE_ROLE=orchestrator` and ask for this skill by name in the first
 message. Where the plugin's SessionStart hook runs, it then prepares the
 opening block.
+
+Loading this skill or starting as the plugin's agent marks the session an
+orchestrator on the machine where the chat runs, wherever `brief` runs.
+After each compaction the plugin then tells the session to load this skill
+again, run `brief --orchestrator` through the host's MCP server or ssh
+before any other loop call, start the inbox wait, and read the memory
+index's hard rules. Do that first.
 
 Each tool is one `mix lagrange.loop` command, named `mcp__lagrange-loop__<command>`,
 taking the command line's arguments. Below, calls are written in command
@@ -76,11 +88,11 @@ for a moved base, the paths an agent resolved and the merge commit.
 | `answer RUN TEXT` | an orchestrator item you can answer from the evidence (a park, a twice-rejected request, a plan finding, an overflow left open) |
 | `approve CHANGE...` | a person's draft that validates and needs no person; it runs `mix gatehouse.openspec.approve --commit` |
 | `priority CHANGE N` or `priority A=N B=M ...` (N as none clears it) | order of startable changes; several in one commit |
-| `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
+| `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys; your pause of a loop, a change or the unprioritized starts names its lift (`--lift TEXT`, `--lifts COND` or `--until-event EVENT`) or is refused (`coding-loop/FR-1896`) |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
-| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running. For a change a lane runs, take `claim --branch lane/X CHANGE`, not a free-text hold |
+| `pause --change CHANGE --lift TEXT [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running. For a change a lane runs, take `claim --branch lane/X CHANGE`, not a free-text hold |
 | `pause --change CHANGE --until-event EVENT` | hold until EVENT (`on-base:REF`, `archived:CHANGE`, ...); the watch lifts it when the event happens |
-| `claim --branch lane/X CHANGE...` / `release --branch lane/X CHANGE...` | keep the loop off a change a lane runs, from any checkout; the claim lapses when the lane stops; `release --holder lane/X` drops all of one lane's |
+| `claim --branch lane/X CHANGE...` / `release --branch lane/X CHANGE...` | keep the loop off a change a lane runs, from any checkout; a running loop starts no further task of it, and the claim prints the tasks the loop already runs or converged unlanded under "the loop runs these; do not do them" for the brief; the claim lapses when the lane stops; `release --holder lane/X` drops all of one lane's |
 | `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
 | `hold CHANGE... --reason TEXT --by orchestrator` | hold changes in git (`hold:` in each `.openspec.yaml`, one commit for all; one unknown change refuses all): every host that reads the base keeps off it, and a loop running it stops before its next turn; use `pause --change` when it must stop on this machine now; never for a change a lane runs (take `claim --branch lane/X CHANGE`) |
 | `unhold CHANGE... --by orchestrator` | lift the `hold:` you set, one commit for all; one whose hold_by field is person or absent is the person's to lift, and `resume --change` never lifts a file hold |
@@ -118,6 +130,7 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
 | `mix gatehouse.handback` | trial merge of one lane with the base and whole-tree checks, when it lands alone |
 | `mix lagrange.ship BRANCH...` | land each finished lane that merges and compiles at once; queue the prepush after, never wait on it |
+| `mix gatehouse.hotfix.land [--dry-run] [--run-tests]` | land the checked-out fix on `main` in minutes, the default route of SKILL.md "Hotfixes"; never a plain `git push` |
 | `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
 | `mix gatehouse.openspec.task_commit CHANGE --ticked` | a lane's one commit at its end, of every task the staged `tasks.md` ticks (`CHANGE TASK`: one task, the runner's shape and a lane's checkpoint) |
 | `mix precommit` | the one gate of a lane, run once on the head when its tasks are committed; a lane task commit runs only the guards, and an orchestrator commit runs it in the `pre-commit` hook on the staged tree, reusing step passes by key |

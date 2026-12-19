@@ -18,7 +18,7 @@ and by hand, for four reasons:
   copies of other accounts (650 to 730 MB each), which `git worktree
   remove` cannot delete. `/` stood at 84% used (713G of 886G), 73G of it
   under `~/loops/_loop/worktrees`.
-- A task marked `{нет поведения: ...}` was refused by the task commit,
+- The task commit refused a task with the Russian no-behavior marker,
   though Cyrillic is accepted in tasks.
 
 ## What Changes
@@ -27,7 +27,7 @@ and by hand, for four reasons:
 - **`landing/FR-005`: `mix lagrange.ship` and the hotfix route take the union of a conflict that only appends on both sides; anything else refuses naming the files.**
 - **`landing/FR-006`: the same for `.po` and `.pot` catalogs, by entry.**
 - **`landing/FR-007`: removing a landed lane's worktree first removes the `_build/as-USER` copies as their accounts.**
-- **`spec-process/FR-006`: every reader of the no-behavior marker accepts `{no behavior: ...}` and `{нет поведения: ...}`.**
+- **`spec-process/FR-006`: every reader of the no-behavior marker accepts `{no behavior: ...}` and its Russian equivalent.**
 
 ## Capabilities
 

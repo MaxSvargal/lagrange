@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Decision, Git, Steer}
+  alias Lagrange.Loop.{Config, Decide, Decision, Git, Inbox, Runtime, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
@@ -342,6 +342,7 @@ defmodule Lagrange.Loop.Orchestrator do
     settings = config[:orchestrator]
 
     sections = [
+      critical(root),
       vitals(root),
       part("loops", loops(root), "mix lagrange.loop status"),
       part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
@@ -363,7 +364,8 @@ defmodule Lagrange.Loop.Orchestrator do
         nil,
         Lagrange.Loop.Window.brief_lines(opts[:person] || person())
       ),
-      decisions(root)
+      decisions(root),
+      part("writers", writers(root, opts[:now] || DateTime.utc_now()), nil)
     ]
 
     sections = Enum.reject(sections, &is_nil/1)
@@ -385,20 +387,67 @@ defmodule Lagrange.Loop.Orchestrator do
     }
   end
 
+  # `coding-loop/FR-1899`: each person and surface that wrote the ledger, with
+  # the age of its last write (its newest `updated_at`, so an old entry edited
+  # an hour ago counts as an hour-old write); past 24 hours it is history, not
+  # a peer that is still writing. Oldest last write first.
+  @live_writer_seconds 24 * 60 * 60
+  defp writers(root, now) do
+    LedgerEntry
+    |> Ash.Query.filter(repo_root == ^root)
+    |> Ash.Query.distinct([:person, :surface])
+    |> Ash.Query.sort(person: :asc, surface: :asc, updated_at: :desc)
+    |> Ash.read!()
+    |> Enum.map(&{&1.updated_at, &1.person, &1.surface})
+    |> Enum.sort_by(fn {last, person, surface} ->
+      {DateTime.to_unix(last, :microsecond), person, surface}
+    end)
+    |> Enum.map(fn {last, person, surface} ->
+      label =
+        if DateTime.diff(now, last) > @live_writer_seconds,
+          do: " - history, not a live peer",
+          else: ""
+
+      "#{person} (#{surface}): last write #{Lagrange.Loop.HoldLift.age(last, now)} ago#{label}"
+    end)
+  end
+
   # A section: its title, its rows oldest first, the command that lists
   # them all (`nil`: its rows are never dropped), how many rows are left
   # out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
-  # `coding-loop/FR-2039`: the newest vitals entry not acted on, before every other part.
-  defp vitals(root) do
-    case Lagrange.Loop.Vitals.unacted(root) do
-      nil ->
+  # The open critical items, kept whole before every other part.
+  defp critical(root) do
+    case for(
+           i <- Inbox.items(root),
+           i.severity == "critical",
+           do: "#{i.key}: #{i.reason}"
+         ) do
+      [] ->
         nil
 
-      entry ->
-        part("vitals", ["#{entry.key}: #{entry.text}"], nil, [
+      rows ->
+        part("critical", rows, nil, ["mix lagrange.loop inbox --for orchestrator --critical"])
+    end
+  end
+
+  # The open stall items, then `coding-loop/FR-2039`'s newest vitals entry not
+  # acted on, before every other part.
+  defp vitals(root) do
+    stalls =
+      for i <- Inbox.items(root), String.starts_with?(i.key || "", "stall:"), do: i.reason
+
+    case {stalls, Lagrange.Loop.Vitals.unacted(root)} do
+      {[], nil} ->
+        nil
+
+      {stalls, nil} ->
+        part("vitals", stalls, nil)
+
+      {stalls, entry} ->
+        part("vitals", stalls ++ ["#{entry.key}: #{entry.text}"], nil, [
           "act on it, then: mix lagrange.loop vitals acted #{entry.key} --started LIST --drafted LIST"
         ])
     end
@@ -503,6 +552,7 @@ defmodule Lagrange.Loop.Orchestrator do
     brief of #{Path.basename(root)} on #{base} #{String.slice(sha, 0, 12)}
     settings #{String.slice(hash(settings), 0, 12)}: #{settings}
     rev: #{rev}
+    #{Runtime.line(Runtime.last(root))}
     """
   end
 

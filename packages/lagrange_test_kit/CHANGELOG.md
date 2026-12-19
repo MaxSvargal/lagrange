@@ -2,12 +2,15 @@
 
 ## Unreleased
 
+- `tenant_table:` of `config :lagrange_test_kit, LagrangeTestKit.Database` names the table of a product's tenant rows (default `"tenants"`); `Database.delete_tenant!/2` and the world sweep use it (`testing/FR-2190`).
+
 - `use LagrangeTestKit.Laws` defines, for each resource no kit's law covers, one test skipped with a reason naming the resource and the extensions no kit lists, and one failing test instead when no resource of the domains has a law; `LagrangeTestKit.Kit.uncovered/2` is the set the kits check and the skip reason share (`testing/FR-1641`).
 - `LagrangeTestKit.start/1` gives the run an `XDG_CONFIG_HOME` of its own, so no host profile, seats or hosts file of the machine under `~/.config` reaches a test.
 - `mix lagrange_test_kit.inventory` lists each declaration fact the kits can hold with its checker, requirement and mutant, its `custom` reason, or no checker, and counts facts, covered and `custom` per resource; it fails on an uncovered fact only under `config :lagrange_test_kit, inventory: :gate` (`testing/FR-1268`).
 - `LagrangeTestKit.Kit` is the behaviour of a DSL package's verification kit, found among loaded modules; `use LagrangeTestKit.Laws, domains: [...]` runs every covering kit's laws per resource under their subject keys, and `LagrangeTestKit.Kit.findings/2` names an extension no kit covers and a kit or law missing a part (`testing/FR-1267`).
 - `LagrangeTestKit.objects_env/1` gives a suite that starts ExUnit itself the kit's object store as `LAGRANGE_OBJECTS_*` variables, with a bucket of the run's own removed after the suite (`testing/FR-1581`).
 - The `use LagrangeTestKit.DataCase` surface row replaces the `sandbox` and `sync_no_reason` hygiene rules (`testing/FR-055`).
+- `LagrangeTestKit.TenantIsolation.assert_isolated/2` takes `inputs:`, `{resource, action}` to the fields its generated input fixes, so a seed's deadline and a read's cutoff can be paired (`testing/FR-296/S6`).
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` fails on a read that does not return its own tenant's row run for that tenant, naming `scope:` and `skip:` as the remedies; such a read was printed as skipped (`testing/FR-296/S6`).
 - `assert_isolated/2` runs a read with each argument named after an attribute set to the seeded row's value, prints a read forbidden to the run's actor as skipped, and prints a read whose input is invalid as skipped with the error (`testing/FR-296`).
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` proves a resource that declares Ash multitenancy as well as one that declares `isolated?(true)`, takes `resources:`, and fails when it checked no action (`testing/FR-296`). A product names its own policy, setting and owner role once under `config :lagrange_test_kit, LagrangeTestKit.TenantIsolation`; a role that owns no tenant table proves them under forced row-level security without altering them (`testing/FR-304`).

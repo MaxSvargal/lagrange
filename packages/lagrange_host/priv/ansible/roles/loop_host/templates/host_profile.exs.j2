@@ -1,5 +1,8 @@
 # Written by the loop_host role from lagrange_loop_owner and
 # lagrange_loop_claude_accounts (deployment/FR-250, deployment/FR-264), load_per_core a positive number (coding-loop/FR-523). Change the row and converge; a hand edit is restored.
+{% if lagrange_acct.slots is defined %}
+# inventory slots: {{ lagrange_acct.slots }}
+{% endif %}
 [
   database: "ecto://{{ lagrange_acct.name }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_acct.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}",
   service: :systemd,

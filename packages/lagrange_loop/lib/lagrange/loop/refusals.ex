@@ -9,13 +9,17 @@ defmodule Lagrange.Loop.Refusals do
   change tree at the commit it reads differs. From the second identical
   refusal one inbox item tells the orchestrator. A refused loop with no
   `refused_start` event is not keyed and holds its change only while the
-  watch reads the commit it started from (`coding-loop/FR-015`).
+  watch reads the commit it started from (`coding-loop/FR-015`). A change
+  gone from both the refused commit and the commit the watch reads is held
+  with no retry until it is back (`coding-loop/FR-10176`). Refusals before
+  the newest `runtime` event, a move of the running code, the pin or the
+  settings (`Lagrange.Loop.Runtime`), hold nothing (`coding-loop/FR-10246`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Inbox, Spend}
+  alias Lagrange.Loop.{Git, Inbox, Runtime, Spend}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @first 15 * 60
@@ -40,14 +44,21 @@ defmodule Lagrange.Loop.Refusals do
   """
   @spec held(Path.t(), String.t(), DateTime.t()) :: %{{String.t(), String.t()} => map()}
   def held(root, commit, now) do
+    since = with %{inserted_at: at} <- Runtime.last(root), do: at
+
     reasons =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(kind == "refused_start" and not is_nil(loop_id))
+      |> after_runtime(since)
       |> Ash.read!()
       |> Map.new(&{&1.loop_id, {List.wrap(&1.data["reasons"]), &1.inserted_at}})
 
-    loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+    loops =
+      Loop
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> after_runtime(since)
+      |> Ash.read!()
 
     for l <- loops, c <- l.changes, reduce: %{} do
       acc -> Map.update(acc, {c, l.kind || "code"}, [l], &[l | &1])
@@ -62,6 +73,10 @@ defmodule Lagrange.Loop.Refusals do
     end)
     |> Map.new()
   end
+
+  # coding-loop/FR-10246: a refusal before the running code or the settings last changed holds nothing.
+  defp after_runtime(query, nil), do: query
+  defp after_runtime(query, since), do: Ash.Query.filter(query, inserted_at > ^since)
 
   defp head(_root, _change, [%{outcome: :refused} = newest | _], reasons)
        when not is_map_key(reasons, newest.id),
@@ -93,6 +108,14 @@ defmodule Lagrange.Loop.Refusals do
         "the commit the watch reads; it starts again once the base moves"
 
     Map.merge(h, %{until: nil, held: h.loop.commit == commit, reason: reason})
+  end
+
+  defp entry(root, change, commit, _now, %{key: {_, kind, nil, _}} = h) do
+    reason =
+      "its #{kind} start #{String.slice(h.loop.id, 0, 8)} was refused: its change no longer " <>
+        "exists; the watch does not start it again"
+
+    Map.merge(h, %{until: nil, held: Git.tree(root, commit, change) == nil, reason: reason})
   end
 
   defp entry(root, change, commit, now, h) do

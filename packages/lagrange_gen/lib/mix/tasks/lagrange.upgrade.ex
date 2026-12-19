@@ -515,7 +515,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
     prebuilt = prebuilt(quiet?)
     mise = mise_toml(new)
-    precommit = step("precommit", ["precommit"], quiet?)
+    precommit = main_red(step("precommit", ["precommit"], quiet?))
     message = message(from, new)
     File.mkdir_p!(Path.dirname(at(@message)))
     File.write!(at(@message), message)
@@ -528,6 +528,32 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       mise ++
       [precommit, %{step: "message", path: @message, result: "ok", message: message}]
   end
+
+  # coding-loop/FR-10187: a precommit red only in files the run left as it found them is
+  # main's, so it neither fails the upgrade nor restores the old pin; the rule is the
+  # landing's (`Gatehouse.Landing.refusing/2`, coding-loop/FR-10396).
+  defp main_red(%{result: "failed"} = precommit) do
+    {status, _} =
+      System.cmd("git", ["status", "--porcelain", "--untracked-files=all"], cd: root())
+
+    touched = for line <- String.split(status, "\n", trim: true), do: String.slice(line, 3..-1//1)
+
+    found =
+      with {:ok, text} <- File.read(at(".gatehouse/reds.jsonl")) do
+        for line <- String.split(text, "\n", trim: true), r = JSON.decode!(line) do
+          %{step: r["step"], file: r["file"], line: r["line"], message: r["failure"] || ""}
+        end
+      end
+
+    # Gatehouse is an optional dependency of this package (platform/FR-067).
+    if is_list(found) and found != [] and Code.ensure_loaded?(Gatehouse.Landing) and
+         Gatehouse.Landing.refusing(found, touched: touched) == [],
+       do:
+         Map.merge(precommit, %{result: "red_main", files: Enum.uniq(Enum.map(found, & &1.file))}),
+       else: precommit
+  end
+
+  defp main_red(precommit), do: precommit
 
   defp plan(old, from, new) do
     links(false) ++

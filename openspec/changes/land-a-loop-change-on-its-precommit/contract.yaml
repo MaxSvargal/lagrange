@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-10172/S1
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-020/S3
+    test: test/lagrange/loop/finish_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10173/S1
+    test: test/lagrange/loop/watch_row_env_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10174/S1
+    test: test/lagrange/loop/watch_orphan_resume_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10175/S1
+    test: test/lagrange/loop/task_land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10240/S1
+    test: test/gatehouse/open_spec/land_finding_classes_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10240/S2
+    test: test/gatehouse/open_spec/land_finding_classes_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10240/S3
+    test: test/gatehouse/open_spec/land_finding_classes_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10240/S4
+    test: test/gatehouse/open_spec/land_finding_classes_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10241/S1
+    test: test/lagrange/loop/land_ratio_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10241/S2
+    test: test/lagrange/loop/land_ratio_test.exs
+    app: lagrange_loop

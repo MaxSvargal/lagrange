@@ -51,11 +51,15 @@ defmodule Lagrange.Loop.Config do
     `handoff: [on_compaction:, context_tokens:, landings:]` (`coding-loop/FR-198`),
     `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
+  - `shared_paths:`, globs of the registry files many changes append to (a
+    fixtures registry, the router, navigation areas, gettext catalogs), which
+    take no path lock (`Lagrange.Loop.Locks.claims/2`); `[]` by default.
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
     `refill_after:` and `alert_after:`, the minutes a seat runs below its target
     before the steward may refill it and before its item opens
-    (`coding-loop/FR-563`, `FR-564`),
+    (`coding-loop/FR-563`, `FR-564`), `output_floor:`, the task commits an
+    hour under which the steward's stall item opens (`Lagrange.Loop.Steward.Stall`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
     `land: [auto:]` (`coding-loop/FR-598`), `land: [handoff:]`, true to queue a finished
@@ -66,6 +70,10 @@ defmodule Lagrange.Loop.Config do
     `refused_commit_rule:`, `false` to park every refused commit of a run whose
     base moved instead of merging the base and committing once more
     (`coding-loop/FR-1627`);
+    `placement:`, per role the kinds or providers it may run on, in order, and
+    `reviewer_apart:`, `false`, `:provider` or `:kind` (`coding-loop/FR-188`);
+    `switch_after:`, the seconds of a `:quota` reset within which a batch waits on
+    its provider rather than moving (`coding-loop/FR-185`);
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
     `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`);
     `delivery_begin_minutes:` and `delivery_wall_minutes:`, the minutes from a delivery unit's start
@@ -134,6 +142,7 @@ defmodule Lagrange.Loop.Config do
     forbidden_env: [],
     tools: [],
     lanes: nil,
+    gate_waits: nil,
     load_per_core: 2.0,
     plan: nil,
     budget: [],
@@ -177,12 +186,14 @@ defmodule Lagrange.Loop.Config do
     scr_daily: 3,
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
+    shared_paths: [],
     slot_wait_minutes: 30,
     delivery_begin_minutes: 15,
     delivery_wall_minutes: 180,
     silent_stop_after: nil,
     refill_after: 10,
     alert_after: 30,
+    output_floor: 3,
     silent_minutes: 30,
     cost_window: 10,
     stale_after: 300,
@@ -213,6 +224,9 @@ defmodule Lagrange.Loop.Config do
     agent_share: [],
     base_changed_answer: true,
     refused_commit_rule: true,
+    placement: nil,
+    reviewer_apart: false,
+    switch_after: 900,
     public: nil
   ]
 
@@ -297,6 +311,9 @@ defmodule Lagrange.Loop.Config do
   end
 
   @impl true
+  def loop_tasks(root, change), do: Lagrange.Loop.Claims.loop_tasks(root, change)
+
+  @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
     {section, scout} = scout_model!(section)
@@ -313,6 +330,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:tiers, tiers)
     |> Keyword.put(:ladder, Lagrange.Loop.Turn.Ladder.check!(section[:ladder], tiers))
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
+    |> Keyword.put(:gate_waits, gate_waits!(section[:gate_waits]))
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
@@ -327,7 +345,8 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
-    |> Keyword.update!(:code_paths, &code_paths!/1)
+    |> Keyword.update!(:code_paths, &globs!(&1, :code_paths))
+    |> Keyword.update!(:shared_paths, &globs!(&1, :shared_paths))
     |> Keyword.update!(:public, &public!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
@@ -335,6 +354,9 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:agent_share, &agent_share!/1)
     |> Keyword.update!(:task_gate, &task_gate!/1)
     |> Keyword.update!(:coder_rules, &coder_rules!/1)
+    |> Keyword.update!(:placement, &placement!/1)
+    |> Keyword.update!(:reviewer_apart, &reviewer_apart!/1)
+    |> Keyword.update!(:switch_after, &switch_after!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -593,13 +615,13 @@ defmodule Lagrange.Loop.Config do
     end
   end
 
-  defp code_paths!(paths) do
+  defp globs!(paths, key) do
     if is_list(paths) and Enum.all?(paths, &is_binary/1),
       do: paths,
       else:
         raise(
           ArgumentError,
-          "loop: [code_paths: #{inspect(paths)}] is not a list of path globs"
+          "loop: [#{key}: #{inspect(paths)}] is not a list of path globs"
         )
   end
 
@@ -821,6 +843,46 @@ defmodule Lagrange.Loop.Config do
       do: gates,
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
+
+  # coding-loop/FR-188: `placement:` names per role (planner, coder, reviewer)
+  # either `kinds:` or `providers:`, in order.
+  defp placement!(nil), do: nil
+
+  defp placement!(placement) do
+    valid =
+      Keyword.keyword?(placement) and
+        Enum.all?(placement, fn {role, entry} ->
+          role in [:planner, :coder, :reviewer] and Keyword.keyword?(entry) and
+            match?([_], Keyword.keys(entry)) and
+            Enum.all?(entry, fn
+              {:kinds, [_ | _] = kinds} -> Enum.all?(kinds, &is_atom/1)
+              {:providers, [_ | _] = names} -> Enum.all?(names, &(is_binary(&1) and &1 != ""))
+              _ -> false
+            end)
+        end)
+
+    if valid,
+      do: placement,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [placement:] names per role (planner, coder, reviewer) one of kinds: [...] or providers: [...]: #{inspect(placement)}"
+        )
+  end
+
+  defp reviewer_apart!(v) when v in [false, :provider, :kind], do: v
+
+  defp reviewer_apart!(v),
+    do: raise(ArgumentError, "loop: [reviewer_apart: #{inspect(v)}] is false, :provider or :kind")
+
+  defp switch_after!(v) when is_integer(v) and v >= 0, do: v
+
+  defp switch_after!(v),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [switch_after: #{inspect(v)}] is seconds, a non-negative integer"
+      )
 
   defp task_gate!(mode) when mode in [:sync, :async, :end], do: mode
 
@@ -1162,6 +1224,16 @@ defmodule Lagrange.Loop.Config do
               "the #{role} must run on another model than the role it checks"
     end
   end
+
+  defp gate_waits!(nil), do: nil
+  defp gate_waits!(n) when is_integer(n) and n > 0, do: n
+
+  defp gate_waits!(value),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [gate_waits:] must be a positive integer, got #{inspect(value)}"
+      )
 
   defp lanes!(nil), do: nil
   defp lanes!(n) when is_integer(n) and n > 0, do: n

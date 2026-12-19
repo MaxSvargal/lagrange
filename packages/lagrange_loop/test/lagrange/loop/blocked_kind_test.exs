@@ -2,6 +2,7 @@ defmodule Lagrange.Loop.BlockedKindTest do
   # protects: the closing note's `blocked` is an object with a kind (coding-loop/FR-778),
   # and the runner holds a wait on a task or a change with no ask while it asks only
   # for a person or a machine, counting every blocked note by kind (coding-loop/FR-779).
+  # protects: coding-loop/FR-10182 an escalation naming a harness cause holds, never asks the person.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Blocked, Inbox, Prompt, Repo, Status}
@@ -53,7 +54,9 @@ defmodule Lagrange.Loop.BlockedKindTest do
     assert {run.task, run.state, run.ask} == {"2.1", :waiting, nil}
     assert Inbox.entries(root, []) == []
     assert Inbox.items(root) == []
-    assert Status.report(root) =~ "c 2.1: after:1.1 (waits_on_task: git -C W log --oneline"
+
+    assert Status.report(root) =~
+             "task c#1.1 ticked on the base: 1 held (c 2.1; waits_on_task: git -C W log --oneline"
 
     assert [
              %{
@@ -110,7 +113,7 @@ defmodule Lagrange.Loop.BlockedKindTest do
 
     [run] = runs(loop)
     assert {run.state, run.ask} == {:waiting, nil}
-    assert Status.report(root) =~ "c 1.1: change:x"
+    assert Status.report(root) =~ "change x landed: 1 held (c 1.1;"
     assert Inbox.entries(root, []) == []
     assert Blocked.lift(root, "main") == []
 
@@ -227,6 +230,44 @@ defmodule Lagrange.Loop.BlockedKindTest do
 
     assert Blocked.hold(b) == nil
     assert Blocked.ask("2.1", b) =~ "security: waits on task 1.1"
+  end
+
+  @harness_asks [
+    {"product_question", "seat test template not building", "env:seat"},
+    {"spec_contradiction", "slot prepare must fetch lagrange 3bd1bf08 into slot deps",
+     "env:slot"},
+    {"product_question", "compile flags a missed alias", "env:compile"},
+    {"security", "the deps hold a leaked key", nil},
+    {"product_question", "which currency does the invoice show", nil}
+  ]
+
+  @tag scenario: "coding-loop/FR-10182/S1"
+  test "an escalation naming a slot, seat, deps, template or compile cause holds as harness" do
+    for {kind, text, hold} <- @harness_asks do
+      b = Blocked.read(note(%{"kind" => kind, "text" => text, "evidence" => "exit 1"}))
+      assert {text, Blocked.hold(b)} == {text, hold}
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-10182/S1"
+  test "a harness ask holds the run with no ask to the person", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: after_one(["2.1 Second"])}})
+
+    harness = %{
+      "kind" => "product_question",
+      "text" => "seat test template not building",
+      "evidence" => "mix test: template missing"
+    }
+
+    {{:ok, :waiting, loop}, _} = run_loop(root, ["c"], [%{note: note(harness)}])
+
+    [run] = runs(loop)
+    assert run.ask == nil
+
+    assert [%{data: %{"hold" => "env:seat", "blocked_kind" => "environment"}}] =
+             Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "held"))
+
+    assert Enum.filter(Inbox.items(root), &(&1.addressee == "person")) == []
   end
 
   @tag scenario: "coding-loop/FR-779/S4"

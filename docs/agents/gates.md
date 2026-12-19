@@ -2,6 +2,51 @@
 
 The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 
+## Optional built-in steps
+
+| Step | With `Gatehouse.Planner.Diff` | Whole run |
+| --- | --- | --- |
+| `:credo` | After compile, lint existing changed .ex and .exs files outside deps and _build. Skip an empty set. | Run `mix credo --strict` on a config, baseline or lock change, a read error or a whole plan. |
+
+Choose the step explicitly in the consumer. Keep a whole check before shipping
+to catch interactions between files.
+
+## Adding a gate
+
+Use the [Gatehouse usage rules](../../packages/gatehouse/usage-rules.md)
+when deciding whether a check should block. Put the evidence in the
+existing design or review. No extra form or gate is required.
+
+First try a type, a database constraint or a declaration that prevents
+the defect. If a check already catches it, point to that check. Keep an
+independent oracle when the declaration itself can be wrong, for example
+an incorrect permission or rounding rule. A word in a prompt tells us
+nothing about the resulting behaviour. Review prose and sample outcomes
+instead of matching phrasing.
+
+Prefer a scoped step with a reproducible counterexample, a valid neighbour
+and a concrete fix. Fall back to broader coverage when inputs are unknown.
+Report independent causes together. For uncertain rules start with advice
+and inspect real false positives, developer wait and repair turns before
+making them mandatory. Retire a duplicate only after the retained check
+catches the same fault.
+
+### Evidence for a budget
+
+State what is counted and where it is loaded. Link the measurement,
+workload and version in the existing design. Compare accepted output,
+false refusals, missed defects, wait and total cost including repairs.
+Try values on both sides of the boundary. A size snapshot warrants a
+warning. A new blocking limit needs measured harm or a documented
+capacity limit. Revisit when the model, workload or delivery changes.
+
+The workspace reports document sizes as advice. A product can still
+mark a document as hot. Its overrun fails only the diff that touches it.
+Skill description size and comment length give advice. An unreachable
+skill, a malformed setting or an invalid router still requires a fix.
+The context pack cuts optional text to fit its byte allowance.
+(check: packages/gatehouse/test/gatehouse/skill_budget_test.exs)
+
 ## Tiers
 
 | Tier | Runs | What |
@@ -216,6 +261,7 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
 - **Land with `mix lagrange.land BRANCH... --batch NAME --push`** (`coding-loop/FR-357` to `FR-359`; `--plan` forecasts only, no `--batch` keeps the `land/NAME` path of `coding-loop/FR-249`). (check: ops/test/land_batch_test.exs)
+- **Land a host-proven train with `mix lagrange.land --prepush SHORT --push`** (or `--train BRANCH`; `coding-loop/FR-649`): it waits on the loop host's run, refuses a red run or a `main` that moved past it, imports the pass in a throwaway worktree into this checkout's ledger, and pushes one leased atomic push per remote of `land: [publish:]`; a rerun pushes only the refs that lag and else prints `already landed`. Without `--push` it prints the pushes. (check: ops/test/land_host_test.exs)
 - **A train takes at most `land: [max_lanes:]` queued lanes and splits when red** (`coding-loop/FR-849`, `FR-850`; SCR-001 and SCR-002 of `keep-one-train-in-flight`, proposed): `Gatehouse.OpenSpec.Land.Train` forms it once the newest entry settled `settle_s` or the oldest waited `max_wait_s`, approvals first, merged in queue order. A tree red splits in halves, proved smallest first before any queued lane; a culprit red alone is held with its log, a head red alone twice joins no train, and a host or base red reruns once. The flight record, the express train and the `status` lines are not built yet. (check: packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_split_test.exs)
 - **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when
   main moved meanwhile, it rebases, the `pre-push` hook gates the rebased
@@ -310,3 +356,10 @@ from them; `mix gates.check` fails on a step with no fix.
   `deps.unlock --check-unused`, `openspec.ash.sync --check`,
   `openspec.check`. Gate 10 compiles; gate 50 (`verify.change`) runs the
   scoped suites.
+- **Shared registry files take no path lock** (`loop: [shared_paths:]`,
+  globs): concurrent appends merge at the landing, and a real conflict
+  returns to the later run. A directory a change names claims only the
+  files its tasks name under it, when they name any. RESHER's list:
+  `["test/support/fixtures/registry.ex", "lib/resher_web/router.ex",
+  "lib/resher_web/navigation/areas/*.ex", "priv/gettext/**/*.po",
+  "priv/gettext/*.pot"]`.

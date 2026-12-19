@@ -106,7 +106,7 @@ defmodule Gatehouse.BudgetTest do
     [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(Gatehouse.Ports.free_block(slots + 2))},
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
-      {"XDG_STATE_HOME", dir},
+      {"XDG_STATE_HOME", Path.join(dir, "tmp")},
       {"GATEHOUSE_HEAVY_RUN", nil},
       {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_MACHINE_SLOT", nil},

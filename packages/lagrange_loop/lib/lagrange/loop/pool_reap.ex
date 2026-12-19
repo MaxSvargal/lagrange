@@ -48,7 +48,7 @@ defmodule Lagrange.Loop.PoolReap do
     for user <- users(profile) do
       args = ["-n", helper, user, "sh", "-c", @scan, "sh", run, to_string(grace)]
 
-      case System.cmd(sudo, args, stderr_to_stdout: true) do
+      case Lagrange.Loop.Spawn.cmd(sudo, args, stderr_to_stdout: true, deadline: 300_000) do
         {_, 0} -> {user, :ok}
         {out, status} -> {user, {:error, {status, String.trim(out)}}}
       end

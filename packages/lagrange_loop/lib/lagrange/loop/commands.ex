@@ -9,6 +9,7 @@ defmodule Lagrange.Loop.Commands do
 
   @types [
     auto: :boolean,
+    provider: :string,
     force: :boolean,
     started: :string,
     drafted: :string,
@@ -64,6 +65,7 @@ defmodule Lagrange.Loop.Commands do
     actor: :string,
     default: :boolean,
     for: :string,
+    critical: :boolean,
     wait: :integer,
     client: :string,
     from_start: :boolean,
@@ -78,6 +80,7 @@ defmodule Lagrange.Loop.Commands do
     waste: :boolean,
     tokens: :boolean,
     gate_time: :boolean,
+    no_edit: :boolean,
     autonomy: :boolean,
     scan: :string,
     accounts: :string,
@@ -109,6 +112,8 @@ defmodule Lagrange.Loop.Commands do
     entry: :string,
     draft: :string,
     bridge: :string,
+    lift: :string,
+    retired_by: :string,
     all: :boolean,
     owner: :string,
     done: :string,
@@ -138,6 +143,12 @@ defmodule Lagrange.Loop.Commands do
       takes: [],
       mcp: false,
       usage: [{"setup", "the loop's database and the profile's OS service unit"}]
+    },
+    %{
+      name: "migrate",
+      takes: [],
+      mcp: false,
+      usage: [{"migrate", "the pending loop migrations of this code"}]
     },
     %{
       name: "mcp",
@@ -185,7 +196,7 @@ defmodule Lagrange.Loop.Commands do
       name: "log",
       takes: [:staging, :person, :repo],
       usage: [
-        {"log [LOOP]", "a loop's runs, steps and verdicts"},
+        {"log [LOOP | RUN]", "a loop's runs, steps and verdicts"},
         {"log --person NAME", "what NAME did, with its surface and session"},
         {"log --staging [--repo NAME]", "staging deploys, failures and holds"}
       ]
@@ -243,11 +254,24 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "plan",
-      takes: [:base, :model, :agent_cli, :note, :due, :starts, :lane, :bridge, :all, :rev, :by],
+      takes: [
+        :base,
+        :model,
+        :agent_cli,
+        :note,
+        :due,
+        :starts,
+        :lane,
+        :bridge,
+        :retired_by,
+        :all,
+        :rev,
+        :by
+      ],
       usage: [
         {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
          "runs a plan run of CHANGE now"},
-        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT) [--rev R] [--by orchestrator]",
+        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT --retired-by CHANGE) [--rev R] [--by orchestrator]",
          "a plan item: what must start by when; the watch raises it when missed"},
         {"plan done ID", "closes a plan item"},
         {"plan list [--all]", "the open plan items with their state"}
@@ -291,10 +315,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "inbox",
-      takes: [:for, :wait, :client, :from_start],
+      takes: [:for, :critical, :wait, :client, :from_start],
       usage: [
-        {"inbox [--for person|orchestrator] [--wait N [--client NAME] [--from-start]]",
-         "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
+        {"inbox [--for person|orchestrator] [--critical] [--wait N [--client NAME] [--from-start]]",
+         "what waits on a decision, and on whom; --critical keeps the flow-stopping items; --wait blocks until a new item opens for one addressee"}
       ]
     },
     %{
@@ -362,6 +386,7 @@ defmodule Lagrange.Loop.Commands do
         :waste,
         :tokens,
         :gate_time,
+        :no_edit,
         :autonomy,
         :scan,
         :accounts,
@@ -381,7 +406,9 @@ defmodule Lagrange.Loop.Commands do
         {"metrics --autonomy [--days N] [--json]",
          "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",
-         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
+         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"},
+        {"metrics --no-edit [--days N] [--json]",
+         "coder turns and those that made no edit per vitals hour"}
       ]
     },
     %{
@@ -396,9 +423,11 @@ defmodule Lagrange.Loop.Commands do
       name: "pause",
       takes: [
         :by,
+        :provider,
         :reason,
         :change,
         :lifts,
+        :lift,
         :staging,
         :unprioritized,
         :steward,
@@ -410,23 +439,28 @@ defmodule Lagrange.Loop.Commands do
         :draft
       ],
       usage: [
-        {"pause [--by orchestrator] [--reason TEXT]", "holds every start"},
-        {"pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]",
+        {"pause [--by person|orchestrator --lift TEXT] [--reason TEXT]",
+         "holds every start; an orchestrator's hold names its lift condition in words (or takes --until-event)"},
+        {"pause --change NAME [--lifts COND] [--by orchestrator --lift TEXT] [--reason TEXT]",
          "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it; for a change a lane runs, take claim --branch lane/X CHANGE instead"},
         {"pause --change NAME|--lane NAME|--entry BRANCH|--draft CHANGE|--unprioritized --until-event EVENT [--then ACT] [--by orchestrator] [--reason TEXT]",
          "holds until EVENT (on-base:REF, verdict:REF:green|red, lane:NAME:done|failed, archived:CHANGE, item:KEY:closed), then ACT (requeue BRANCH, resume TARGET, lane_start PLAN)"},
         {"pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]",
          "holds staging deploys only; NAME: the steward's checkout of it"},
-        {"pause --unprioritized [--by orchestrator] [--reason TEXT]",
+        {"pause --unprioritized [--by orchestrator --lift TEXT] [--reason TEXT]",
          "holds the starts of changes with no priority"},
         {"pause --steward [--repo NAME] [--by orchestrator] [--reason TEXT]",
-         "the steward takes no action while held"}
+         "the steward takes no action while held"},
+        {"pause --provider NAME [--by person|orchestrator] [--reason TEXT]",
+         "no new turn starts on one provider; its running turns complete"}
       ]
     },
     %{
       name: "resume",
       takes: [
         :by,
+        :provider,
+        :reason,
         :change,
         :staging,
         :unprioritized,
@@ -438,10 +472,13 @@ defmodule Lagrange.Loop.Commands do
         :draft
       ],
       usage: [
-        {"resume [--by orchestrator]", "lifts the hold"},
+        {"resume [--by orchestrator] [--reason TEXT]",
+         "lifts the hold; every resume form takes --reason, kept on the lift"},
         {"resume --lane NAME|--entry BRANCH|--draft CHANGE [--by orchestrator]",
          "lifts the holds of that lane, queued entry or draft"},
         {"resume --staging [--repo NAME] [--by orchestrator]", "staging deploys only"},
+        {"resume --provider NAME [--by person|orchestrator]",
+         "lets turns start on the provider again"},
         {"resume --unprioritized [--by orchestrator]", "starts only changes with a priority"},
         {"resume --steward [--repo NAME] [--by orchestrator]",
          "the steward takes no action while held"},
@@ -496,7 +533,9 @@ defmodule Lagrange.Loop.Commands do
       takes: [:by, :turns, :rev],
       usage: [
         {"limits [--turns N|none [--rev R]] [--by orchestrator]",
-         "the most loops that run at once"}
+         "the most loops that run at once"},
+        {"limits PROVIDER N [--by person|orchestrator]",
+         "the turns at once on one provider, up to its lanes_max"}
       ]
     },
     %{

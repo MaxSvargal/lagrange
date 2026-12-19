@@ -129,6 +129,7 @@ defmodule Gatehouse.Gates do
       fast_red: Keyword.get(opts, :fast_red),
       overload: Keyword.get(opts, :overload, fn _result -> false end),
       max_parallel: Keyword.get(opts, :max_parallel),
+      priorities: Keyword.get(opts, :priorities, %{}),
       warns: Keyword.get(opts, :warns),
       steps: steps,
       ready_at: %{},
@@ -259,7 +260,7 @@ defmodule Gatehouse.Gates do
         land(plan_step(step, ctx), pending -- ready, running, done, ctx)
 
       ready != [] and slots(ready, running, ctx) > 0 ->
-        now = Enum.take(ready, slots(ready, running, ctx))
+        now = ready |> prioritize(ctx) |> Enum.take(slots(ready, running, ctx))
         running = Map.merge(running, Map.new(now, &start(&1, ctx)))
         schedule(pending -- now, running, done, ctx)
 
@@ -377,6 +378,20 @@ defmodule Gatehouse.Gates do
          }}
       end
     end)
+  end
+
+  defp prioritize(ready, %{priorities: scores}) when map_size(scores) == 0, do: ready
+
+  defp prioritize(ready, ctx) do
+    score = fn step -> ctx.priorities[Gatehouse.Events.key(step.name)] end
+    ranked = Enum.filter(ready, score) |> Enum.sort_by(score, :desc)
+
+    {steps, []} =
+      Enum.map_reduce(ready, ranked, fn step, remaining ->
+        if score.(step), do: {hd(remaining), tl(remaining)}, else: {step, remaining}
+      end)
+
+    steps
   end
 
   defp ready_at(ctx, ready) do
@@ -1224,7 +1239,8 @@ defmodule Gatehouse.Gates do
     if Cheap.stops?(opts) and Gatehouse.HeavyRun.waits?() do
       root = Config.root()
       steps = steps(:prepush, config)
-      stage = Cheap.stage(:prepush, root, steps)
+      {stage, priorities} = Cheap.plan(:prepush, root, steps)
+      opts = Keyword.put(opts, :priorities, priorities)
 
       case Cheap.early(stage, waits(steps)) do
         [] -> :ok
@@ -1261,6 +1277,7 @@ defmodule Gatehouse.Gates do
             &1,
             [gate: :prepush, root: root] ++ Keyword.take(opts, [:free])
           ),
+        priorities: opts[:priorities],
         cheap: early
       )
 
@@ -1299,7 +1316,10 @@ defmodule Gatehouse.Gates do
     tree = if !opts[:all] and !opts[:base], do: tree_hash(Config.root())
 
     case tree && Gatehouse.Verdicts.fetch(Config.root(), tree, "precommit") do
-      %{"status" => "ok"} ->
+      %{"status" => "ok"} = verdict ->
+        if Config.env("GATEHOUSE_PRECOMMIT_JOB"),
+          do: record_pass(Config.root(), tree, verdict["selected"])
+
         Mix.shell().info(
           "precommit: passed on tree #{String.slice(tree, 0, 12)}, nothing to rerun"
         )
@@ -1348,7 +1368,12 @@ defmodule Gatehouse.Gates do
     )
 
     say_base(root)
-    stage = Keyword.get_lazy(opts, :stage, fn -> Cheap.stage(gate, root, steps) end)
+
+    {stage, priorities} =
+      if opts[:stage],
+        do: {opts[:stage], opts[:priorities] || %{}},
+        else: Cheap.plan(gate, root, steps)
+
     cheap = Cheap.stop(stage, opts)
     fast_red = Cheap.fast_red(gate, opts)
     Gatehouse.Budget.export_child_env()
@@ -1361,6 +1386,7 @@ defmodule Gatehouse.Gates do
 
     step_opts =
       [
+        priorities: priorities,
         tree: tree,
         changed: since(gate, root, opts[:since]),
         planner: Gatehouse.Planner.function(config),
@@ -1482,6 +1508,19 @@ defmodule Gatehouse.Gates do
   defp publish_verdict(_remote, _root, _results, nil), do: :ok
 
   defp publish_verdict(remote, root, results, tree) do
+    if graded?(results), do: publish_graded(remote, root, results, tree)
+  end
+
+  @doc false
+  def graded?([]), do: false
+
+  def graded?(results) do
+    Enum.all?(results, &(green_result?(&1) and &1.status != :skipped)) or
+      (Enum.any?(results, &(&1.status == :failed and is_binary(&1.message) and &1.message != "")) and
+         not Enum.any?(results, &(&1.status == :environment and not green_result?(&1))))
+  end
+
+  defp publish_graded(remote, root, results, tree) do
     passed? = &(green_result?(&1) and &1.status != :skipped)
     verdict = Gatehouse.Verdict.build(results, tree, passed?: passed?, commit: clean_head(root))
 
@@ -1558,9 +1597,10 @@ defmodule Gatehouse.Gates do
 
   defp gate_run(:precommit, _config, steps, root, step_opts, opts) do
     fn ->
-      case scope(:precommit, opts) do
-        nil -> run(steps, [changed: nil] ++ step_opts)
-        changed -> run(steps, [changed: changed] ++ precommit_keys(steps, root, step_opts))
+      case {step_opts[:changed], scope(:precommit, opts)} do
+        {since, _scope} when is_list(since) -> run(steps, step_opts)
+        {nil, nil} -> run(steps, [changed: nil] ++ step_opts)
+        {nil, changed} -> run(steps, [changed: changed] ++ precommit_keys(steps, root, step_opts))
       end
     end
   end
@@ -1608,6 +1648,8 @@ defmodule Gatehouse.Gates do
       base_source: Gatehouse.Base.source_label(source)
     }
 
+    record = Gatehouse.Quiet.Precommit.tag(root, record)
+
     Gatehouse.Verdicts.record(
       root,
       if(selected, do: Map.put(record, :selected, selected), else: record)
@@ -1640,7 +1682,6 @@ defmodule Gatehouse.Gates do
     Mix.shell().info("#{gate}: passed since #{opts[:since]}; no pass recorded")
   end
 
-  defp since(:precommit, _root, _ref), do: nil
   defp since(_gate, _root, nil), do: nil
 
   defp since(_gate, root, ref) do
@@ -1681,11 +1722,26 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec record_commit(atom() | String.t(), String.t() | nil, Path.t()) ::
           :recorded | {:dirty, String.t() | nil}
-  def record_commit(gate, start, root \\ Config.root()) do
+  def record_commit(gate, start, root \\ Config.root()),
+    do: record_commit(gate, start, root, :local)
+
+  @doc false
+  def record_commit(gate, start, root, source) when source in [:local, :remote] do
     if start != nil and clean_head(root) == start do
       {tree, 0} = System.cmd("git", ["rev-parse", start <> "^{tree}"], cd: root)
       File.mkdir_p!(Path.dirname(ledger(gate, root)))
-      File.write!(ledger(gate, root), "#{gate}\t#{start}\t#{String.trim(tree)}\n", [:append])
+      tree = String.trim(tree)
+      File.write!(ledger(gate, root), "#{gate}\t#{start}\t#{tree}\n", [:append])
+
+      if source == :local and to_string(gate) == "prepush" do
+        Gatehouse.Verdicts.record(root, %{
+          gate: "prepush",
+          tree: tree,
+          commit: start,
+          status: "ok"
+        })
+      end
+
       :recorded
     else
       {:dirty, start}
@@ -1709,12 +1765,34 @@ defmodule Gatehouse.Gates do
   @spec passed?(atom() | String.t(), String.t(), Path.t()) :: boolean()
   def passed?(gate, commit, root \\ Config.root()) do
     with {sha, 0} <-
-           System.cmd("git", ["rev-parse", "--verify", "-q", commit <> "^{commit}"], cd: root),
-         {:ok, text} <- File.read(ledger(gate, root)) do
-      row = "#{gate}\t#{String.trim(sha)}\t"
-      text |> String.split("\n") |> Enum.any?(&String.starts_with?(&1, row))
+           git(root, ["rev-parse", "--verify", "--end-of-options", commit <> "^{commit}"]),
+         sha = String.trim(sha),
+         {out, 0} <- git(root, ["rev-parse", "--verify", sha <> "^{tree}"]) do
+      tree = String.trim(out)
+      name = to_string(gate)
+
+      match?(%{"status" => "ok"}, Gatehouse.Verdicts.fetch(root, tree, name)) or
+        ledger_pass?(ledger(gate, root), name, sha, tree)
     else
       _ -> false
+    end
+  end
+
+  defp ledger_pass?(path, gate, commit, tree) do
+    case File.read(path) do
+      {:ok, text} ->
+        text
+        |> String.split("\n", trim: true)
+        |> Enum.any?(fn row ->
+          case String.split(row, "\t", parts: 4) do
+            [^gate, ^commit] -> true
+            [^gate, _, ^tree | _] -> true
+            _ -> false
+          end
+        end)
+
+      _ ->
+        false
     end
   end
 
@@ -1758,6 +1836,7 @@ defmodule Gatehouse.Gates do
 
     steps
     |> run(
+      priorities: opts[:priorities] || %{},
       changed: Keyword.get(opts, :changed),
       planner: planner,
       passed: passed,

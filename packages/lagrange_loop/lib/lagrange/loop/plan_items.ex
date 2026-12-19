@@ -20,20 +20,100 @@ defmodule Lagrange.Loop.PlanItems do
   @doc """
   Writes the plan item `id`. Options: `:due` (ISO 8601), exactly one of
   `:starts`, `:lane` and `:bridge`, `:base`, and the `:rev`, `:by` and
-  `:surface` `Lagrange.Loop.Orchestrator.put/5` takes.
+  `:surface` `Lagrange.Loop.Orchestrator.put/5` takes. A bridge names the
+  change that retires it in `:retired_by`, a change of the base not archived,
+  and `require_retired_by: true` (the command's) refuses a bridge without
+  one (`coding-loop/FR-1898`).
   """
   @spec add(Path.t(), String.t(), keyword()) :: {:ok, struct()} | {:error, String.t()}
   def add(root, id, opts) do
     with {:ok, due} <- due(opts[:due]),
-         {:ok, target, text} <- target(root, opts) do
+         {:ok, target, text} <- target(root, opts),
+         {:ok, retiring} <- retired_by(root, target, opts) do
       Orchestrator.put(
         root,
         "plan",
         id,
         text,
-        [data: %{"due" => DateTime.to_iso8601(due), "target" => target}] ++
+        [data: Map.merge(%{"due" => DateTime.to_iso8601(due), "target" => target}, retiring)] ++
           Keyword.take(opts, [:rev, :by, :surface])
       )
+    end
+  end
+
+  # `coding-loop/FR-1898`: a bridge names the change whose landing retires
+  # its hand step, a change directory of the base that is not archived.
+  defp retired_by(root, "bridge", opts) do
+    case opts[:retired_by] do
+      nil ->
+        if opts[:require_retired_by],
+          do:
+            {:error,
+             "plan add: --bridge takes --retired-by CHANGE, the change whose landing retires the hand step"},
+          else: {:ok, %{}}
+
+      change ->
+        ref = base_ref(root, opts[:base])
+
+        cond do
+          archived?(root, ref, change) ->
+            {:error,
+             "plan add: --retired-by #{change} is archived on the base; a bridge needs a change still to land"}
+
+          not change_dir?(root, ref, change) ->
+            {:error,
+             "plan add: --retired-by #{change} names no change directory under openspec/changes/ of the base"}
+
+          true ->
+            {:ok, %{"retired_by" => change}}
+        end
+    end
+  end
+
+  defp retired_by(_root, _target, opts) do
+    if opts[:retired_by],
+      do: {:error, "plan add: --retired-by CHANGE takes --bridge TEXT"},
+      else: {:ok, %{}}
+  end
+
+  defp base_ref(root, base), do: Git.commit(root, base || Gatehouse.Base.ref(root)) || "HEAD"
+
+  defp change_dir?(root, ref, change) do
+    change != "archive" and change =~ @lane and
+      match?(
+        {:ok, "tree" <> _},
+        Git.run(root, ["cat-file", "-t", "#{ref}:openspec/changes/#{change}"])
+      )
+  end
+
+  @doc "Whether `change` is archived under `openspec/changes/archive` of `ref`."
+  @spec archived?(Path.t(), String.t(), String.t()) :: boolean()
+  def archived?(root, ref, change) do
+    case Git.run(root, ["ls-tree", "--name-only", "#{ref}:openspec/changes/archive"]) do
+      {:ok, out} ->
+        out
+        |> String.split("\n", trim: true)
+        |> Enum.any?(&(&1 == change or String.ends_with?(&1, "-" <> change)))
+
+      _ ->
+        false
+    end
+  end
+
+  @doc """
+  The `warning:` lines of `plan list` (`coding-loop/FR-1898`): one for each
+  open bridge whose retiring change is archived on the base of `root`.
+  """
+  @spec bridge_warnings(Path.t(), [map()], String.t() | nil) :: [String.t()]
+  def bridge_warnings(root, items, base \\ nil) do
+    ref = base_ref(root, base)
+
+    for %{state: state, retired_by: change, id: id} <- items,
+        state != "done",
+        change != nil,
+        archived?(root, ref, change) do
+      "warning: bridge #{id} outlived its change: #{change} is archived on the base; " <>
+        "close it with plan done #{id} or move its step into the loop"
     end
   end
 
@@ -137,6 +217,7 @@ defmodule Lagrange.Loop.PlanItems do
         id: entry.key,
         due: due,
         target: target,
+        retired_by: data["retired_by"],
         text: entry.text,
         state: state(entry, due, target, now, ctx),
         late: late(due, now)
@@ -261,7 +342,9 @@ defmodule Lagrange.Loop.PlanItems do
   @spec line(map()) :: String.t()
   def line(item) do
     due = if item.due, do: DateTime.to_iso8601(item.due), else: "no due time"
-    "#{item.id}\t#{item.state}\tdue #{due}\t#{item.target || "no target"}\t#{item.text}"
+    retiring = if r = item[:retired_by], do: "\tretired by #{r}", else: ""
+
+    "#{item.id}\t#{item.state}\tdue #{due}\t#{item.target || "no target"}\t#{item.text}#{retiring}"
   end
 
   @doc """
@@ -390,7 +473,8 @@ defmodule Lagrange.Loop.PlanItems do
         :unset
 
       cmd ->
-        System.cmd(cmd, ["send", "critical", "plan:" <> item.id, reason(item)],
+        Lagrange.Loop.Spawn.cmd(cmd, ["send", "critical", "plan:" <> item.id, reason(item)],
+          deadline: 60_000,
           stderr_to_stdout: true
         )
 

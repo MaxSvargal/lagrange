@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10320/S1
+    test: packages/lagrange_loop/test/lagrange/loop/unit_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10320/S2
+    test: packages/lagrange_loop/test/lagrange/loop/unit_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10321/S1
+    test: packages/lagrange_loop/test/lagrange/loop/warm_lock_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10321/S2
+    test: packages/lagrange_loop/test/lagrange/loop/warm_lock_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10322/S1
+    test: packages/lagrange_loop/test/lagrange/loop/unit_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10323/S1
+    test: packages/lagrange_loop/test/lagrange/loop/claims_race_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10323/S2
+    test: packages/lagrange_loop/test/lagrange/loop/claims_race_test.exs
+    app: lagrange_loop

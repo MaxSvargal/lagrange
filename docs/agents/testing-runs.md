@@ -16,7 +16,7 @@ cheap gates on the staged tree. [`mix check`](gates.md#push) runs the full suite
 --full`, `mix check`, a Molecule scenario and an image-building test hold a
 seat, a loopback port from 47047 down in steps of two; one beyond the count
 waits and prints who holds the first. A light run, `mix test`, `mix
-precommit` or the commit's own gate, takes no seat and waits on no seat. A
+precommit` or the commit's own gate, takes no whole-run seat. A
 light run stays light on another seat: a precommit step's overload rerun goes
 to a check host as `precommit-step:NAME`, which `lagrange-lane-gate` runs
 outside its heavy queue (`testing/FR-1476`). A dead holder frees its seat, so
@@ -33,6 +33,42 @@ Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
 one when neither is set (`testing/FR-1094`). Container tests stay out of a
 plain `mix test` and `mix test.affected` (`testing/FR-936`).
 (check: ops/test/tier_lanes_test.exs)
+
+**A local agent with independent work can detach precommit** (`testing/FR-9181`).
+For a build that records a Gatehouse verdict, run
+`MIX_ENV=test mix gatehouse.quiet precommit --detach` once. Keep this
+worktree unchanged, work on another tree or review independent inputs,
+then run the printed wait command with the same environment. For example,
+`MIX_ENV=test mix do deps.loadpaths --no-deps-check + gatehouse.quiet wait precommit ID --timeout 0`
+checks once without compiling. To keep coding here, add `--snapshot`
+when submitting. The worker checks the submitted files in a disposable
+checkout. Linked worktrees with identical inputs can share it. Keep
+dependencies fixed and recheck after edits before claiming a pass.
+A lane that waited adds `on=machine_slot`, `ms` and `port` to a wait event. The dependency flag applies to reading
+status only. The worker runs the original `mix precommit` alias.
+
+A repeat on the same tree joins the job. Submission is pending. On exit
+75, a running job can be collected again, a lost or stale one needs fresh
+proof. A failed job returns its exit and the tail of its log. Only a
+green result for that id, tree and current inputs counts. Commit hooks
+and loop-owned gates retain their existing protocol.
+(check: packages/gatehouse/test/mix/tasks/gatehouse_quiet_test.exs)
+
+**An affected-test lane still needs a machine slot** (`testing/FR-9180`).
+The local pool reserves CPU and database capacity first. The machine
+then shares test ports across runners. The plan sizes its pool once.
+A queued lane gets first choice of one free port in its range. The
+unpinned head may use recovered capacity if both load averages are
+below the ceiling and a fresh memory reading supports that port.
+
+For example, `running: none; waiting: focus; machine slots: focus`
+means the child has yet to start. `mix gatehouse.heavy status` lists
+the request under seat waiters. For the default first port,
+`lsof -nP -iTCP:47049 -sTCP:LISTEN` identifies its holder on macOS.
+Keep the original job, do independent work on another tree, then collect
+its exit status. An interrupted job proves nothing. Pinning
+`GATEHOUSE_MACHINE_SLOTS` disables the memory check.
+(check: packages/gatehouse/test/gatehouse/machine_slots_memory_test.exs)
 
 **A lane-gate seat runs on its share of the loop cluster's connections**
 (`deployment/FR-581`). The `loop_host` role writes `GATEHOUSE_DB_CONNECTIONS`

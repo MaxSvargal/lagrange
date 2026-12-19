@@ -146,6 +146,49 @@ defmodule Lagrange.Loop.HoldLift do
     end
   end
 
+  @doc """
+  Records the reason a `resume` gave for lifting `count` holds of `target`
+  in `root` (`coding-loop/FR-2065`): one `hold_lifted` event whose payload
+  carries the target, who lifted and the reason. A resume with no reason
+  records nothing.
+  """
+  @spec record(Path.t(), String.t(), String.t(), String.t() | nil, non_neg_integer()) :: :ok
+  def record(_root, _target, _by, nil, _count), do: :ok
+
+  def record(root, target, by, reason, count) do
+    Ash.create!(
+      Lagrange.Loop.Store.Event,
+      %{
+        repo_root: root,
+        change: change_of(target),
+        kind: "hold_lifted",
+        data: %{"target" => target, "by" => by, "reason" => reason, "count" => count}
+      },
+      action: :record
+    )
+
+    :ok
+  end
+
+  defp change_of("change:" <> change), do: change
+  defp change_of(_target), do: nil
+
+  @doc """
+  The last `limit` lifts `record/5` kept in `root`, newest first, each
+  `  TARGET: lifted by BY AGE ago: REASON` (`coding-loop/FR-2065`).
+  """
+  @spec lines(Path.t(), pos_integer()) :: [String.t()]
+  def lines(root, limit \\ 5) do
+    Lagrange.Loop.Store.Event
+    |> Ash.Query.filter(repo_root == ^root and kind == "hold_lifted")
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(limit)
+    |> Ash.read!()
+    |> Enum.map(fn %{data: d, inserted_at: at} ->
+      "  #{d["target"]}: lifted by #{d["by"]} #{age(at)} ago: #{d["reason"]}"
+    end)
+  end
+
   @doc "The age of `at` by `now`, in minutes, hours or days."
   @spec age(DateTime.t(), DateTime.t()) :: String.t()
   def age(at, now \\ DateTime.utc_now()) do

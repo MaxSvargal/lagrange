@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.CodeFollow do
   old and new head, the seconds and the result. A dirty or diverged
   checkout, a failed compile or a failed restart opens one item
   `code-follow:PATH`; a failed compile moves the checkout back and is not
-  tried again at the same followed head.
+  tried again at the same followed head. A failed restart keeps its item and
+  is tried again at each tick until one succeeds (`coding-loop/FR-10318`); the
+  restarted unit is the one the watch runs in.
   """
   @moduledoc tier: :internal
 
@@ -37,7 +39,9 @@ defmodule Lagrange.Loop.CodeFollow do
   `turns(root, opts)`, the live turns of the loop's units, and
   `run(argv, opts)`, `systemd-run` with `argv`; default the user manager),
   `:compile` (the compile argv, default `mix compile` with the watch's mix,
-  `ServiceUnit.mix/1` of `:elixir_lib`, `coding-loop/FR-2358`) and `:path`. Returns `:idle`, `:waiting`, `:held`, `:failed` or `:restarted`.
+  `ServiceUnit.mix/1` of `:elixir_lib`, `coding-loop/FR-2358`), `:unit` (the
+  unit restarted, default the one this process runs in, else the checkout's)
+  and `:path`. Returns `:idle`, `:waiting`, `:held`, `:failed` or `:restarted`.
   """
   @spec tick(Path.t(), keyword(), String.t(), keyword()) ::
           :idle | :waiting | :held | :failed | :restarted
@@ -48,9 +52,21 @@ defmodule Lagrange.Loop.CodeFollow do
     target = Git.commit(root, branch)
 
     cond do
-      paths == [] or head == nil or target == nil or head == target -> :idle
+      paths == [] or head == nil or target == nil -> :idle
+      head == target -> unrestarted(root, config, {branch, head}, opts)
       not landed?(root, head, target, paths) -> :idle
       true -> follow(root, config, {branch, head, target}, opts)
+    end
+  end
+
+  # coding-loop/FR-10318: a checkout moved to its head whose restart failed restarts at the next tick.
+  defp unrestarted(root, config, {branch, head}, opts) do
+    case last(root) do
+      %{data: %{"new" => ^head, "old" => old, "result" => "restart_failed"}} ->
+        restart(root, config, {branch, old, head}, System.monotonic_time(:millisecond), opts)
+
+      _ ->
+        :idle
     end
   end
 
@@ -118,7 +134,10 @@ defmodule Lagrange.Loop.CodeFollow do
   end
 
   defp restart(root, config, {branch, head, target}, started, opts) do
-    unit = ServiceUnit.name(%HostProfile{checkout: root}) <> ".service"
+    unit =
+      (opts[:unit] || ServiceUnit.own() || ServiceUnit.name(%HostProfile{checkout: root})) <>
+        ".service"
+
     key = :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
 
     argv =
@@ -185,16 +204,13 @@ defmodule Lagrange.Loop.CodeFollow do
     end
   end
 
-  defp failed_at?(root, target) do
+  defp failed_at?(root, target),
+    do: match?(%{data: %{"new" => ^target, "result" => "compile_failed"}}, last(root))
+
+  defp last(root) do
     Event
-    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-    |> Ash.Query.filter(kind == "code_follow")
-    |> Ash.read!()
-    |> List.last()
-    |> case do
-      %{data: %{"new" => ^target, "result" => "compile_failed"}} -> true
-      _ -> false
-    end
+    |> Ash.Query.for_read(:last_of_kind, %{repo_root: root, kind: "code_follow"})
+    |> Ash.read_one!()
   end
 
   defp turns(root, opts) do
@@ -220,8 +236,14 @@ defmodule Lagrange.Loop.CodeFollow do
     case opts[:units] do
       nil ->
         case :os.find_executable(~c"systemd-run", String.to_charlist(path(opts))) do
-          false -> {"no systemd-run on PATH", 127}
-          exe -> System.cmd(List.to_string(exe), argv, stderr_to_stdout: true)
+          false ->
+            {"no systemd-run on PATH", 127}
+
+          exe ->
+            Lagrange.Loop.Spawn.cmd(List.to_string(exe), argv,
+              stderr_to_stdout: true,
+              deadline: 60_000
+            )
         end
 
       units ->
@@ -231,9 +253,24 @@ defmodule Lagrange.Loop.CodeFollow do
 
   defp compile(root, opts) do
     case opts[:compile] || ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))) do
-      {:ok, mix} -> System.cmd(mix, ["compile"], cd: root, stderr_to_stdout: true)
-      {:error, reason} -> {reason, 127}
-      [exe | args] -> System.cmd(exe, args, cd: root, stderr_to_stdout: true)
+      {:ok, mix} ->
+        Lagrange.Loop.Spawn.cmd(mix, ["compile"],
+          cd: root,
+          inherit: Lagrange.Loop.Spawn.scrubbed(),
+          stderr_to_stdout: true,
+          deadline: 3_600_000
+        )
+
+      {:error, reason} ->
+        {reason, 127}
+
+      [exe | args] ->
+        Lagrange.Loop.Spawn.cmd(exe, args,
+          cd: root,
+          inherit: Lagrange.Loop.Spawn.scrubbed(),
+          stderr_to_stdout: true,
+          deadline: 3_600_000
+        )
     end
   rescue
     error -> {Exception.message(error), 127}

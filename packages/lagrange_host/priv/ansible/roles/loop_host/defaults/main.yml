@@ -64,7 +64,8 @@ lagrange_loop_mirror_root: /srv/git
 lagrange_loop_canary_products: null
 # The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
 lagrange_loop_gate_clients: []
-# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
+# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`, and `fallback: true` on a host
+# taken only when no other has room, its run refused there over its CPU ceiling (testing/FR-9184). The converge makes one client key,
 # forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
 lagrange_loop_check_hosts: []
 # The check hosts the mix and the canary use: the hand rows, else a fleet host's derived check rows, each with its `key`
@@ -333,6 +334,10 @@ lagrange_loop_filler_memory_max: "30%"
 lagrange_loop_filler_calm_s: 300
 lagrange_loop_filler_repeat: 5
 lagrange_loop_filler: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-filler"
+lagrange_loop_git_maintain: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-git-maintain"
+# When each account's lagrange-git-maintain.timer repacks the repositories of its seat registry and the mirrors,
+# in place of git's auto gc, which every loop account has off.
+lagrange_loop_git_maintain_schedule: hourly
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 
@@ -482,10 +487,11 @@ lagrange_health_disk_floor: 20
 # (`coding-loop/FR-2242`).
 lagrange_health_seat_max_gb: 20
 lagrange_health_seat_garbage_mb: 1024
-# On, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img, for a host
-# whose root filesystem clones without reflink (ext4); its size in G, empty for 60% of the free space at creation,
-# at most 500. Each directory of _loop and of _loop/slots moves in on its own while no process uses it.
-lagrange_loop_volume: false
+# true, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img; auto, only
+# where a `cp --reflink=always` probe at the loop root fails (ext4, deployment/FR-9354); false, never. Its size in G,
+# empty for 60% of the free space at creation, at most 500. Each directory of _loop and of _loop/slots moves in on
+# its own while no process uses it.
+lagrange_loop_volume: auto
 lagrange_loop_volume_gb: ""
 # The hourly disk keeper (deployment/FR-1682): as root, the apt cache, the container build caches and dangling
 # images of every engine, core dumps older than the core days and *.log files older than the log days in these dirs.
@@ -580,4 +586,35 @@ lagrange_fleet_key: /etc/lagrange/fleet.key
 lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"
 lagrange_fleet_known_hosts: /etc/ssh/ssh_known_hosts
 lagrange_fleet_ssh_config: /etc/ssh/ssh_config.d/lagrange-fleet.conf
+# The logind session sweep: as root, releases the sessions left closing with no leader, and
+# fails its unit, which the health pass reports, while more than lagrange_sessions_limit stay listed.
+lagrange_sessions_enabled: true
+lagrange_sessions_start: true
+lagrange_sessions: /usr/local/bin/lagrange-sessions
+lagrange_sessions_units: /etc/systemd/system
+lagrange_sessions_file_owner: root
+lagrange_sessions_schedule: "*:0/10"
+lagrange_sessions_limit: 1000
+lagrange_sessions_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '~\\1') | list }}"
+# How long an account's shared connection to a peer outlives its last ssh.
+lagrange_fleet_ssh_persist: 10m
 lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs
+# The rehearsal seat (deployment/FR-9356 to FR-9359): "present" makes the account lagrange_loop_rehearsal_user with
+# its home on its own XFS image (project quota) mounted at lagrange_loop_rehearsal_mount, lingering, its system slice
+# capped below lagrange-runs.slice, a Postgres role with a connection limit owning lagrange_loop_rehearsal_database, and
+# bare mirrors under lagrange_loop_rehearsal_mirrors_dir; "absent" removes all of it; empty leaves the host as it is.
+lagrange_loop_rehearsal: ""
+lagrange_loop_rehearsal_user: looprh
+lagrange_loop_rehearsal_mount: /srv/looprh
+lagrange_loop_rehearsal_image: /var/lib/lagrange/looprh.img
+lagrange_loop_rehearsal_size_gb: 60
+lagrange_loop_rehearsal_quota_gb: "{{ (lagrange_loop_rehearsal_size_gb | int) - 2 }}"
+lagrange_loop_rehearsal_project_id: 4219
+lagrange_loop_rehearsal_cpu_quota: "1600%"
+lagrange_loop_rehearsal_memory_max: "15%"
+lagrange_loop_rehearsal_database: lagrange_loop_rh
+lagrange_loop_rehearsal_connection_limit: 40
+lagrange_loop_rehearsal_mirrors_dir: /srv/git/rh
+lagrange_loop_rehearsal_mirrors: [lagrange, rhprod]
+lagrange_loop_rehearsal_fstab: /etc/fstab
+lagrange_loop_rehearsal_linger_dir: /var/lib/systemd/linger

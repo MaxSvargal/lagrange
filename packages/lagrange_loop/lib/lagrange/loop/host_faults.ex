@@ -209,9 +209,10 @@ defmodule Lagrange.Loop.HostFaults do
 
     task =
       Task.async(fn ->
-        System.cmd(
+        Lagrange.Loop.Spawn.cmd(
           "ssh",
           ["-o", "BatchMode=yes", "-o", "ConnectTimeout=#{@ssh_s}", host.ssh, command],
+          deadline: 60_000,
           stderr_to_stdout: true
         )
       end)
@@ -243,7 +244,10 @@ defmodule Lagrange.Loop.HostFaults do
   @doc "The state of check-host run `run` of `repo` as `lagrange-lane-gate REPO status RUN` reports it."
   @spec gate_status(String.t(), String.t()) :: :running | {:ended, integer(), String.t()} | :error
   def gate_status(repo, run) do
-    case System.cmd("lagrange-lane-gate", [repo, "status", run], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("lagrange-lane-gate", [repo, "status", run],
+           stderr_to_stdout: true,
+           deadline: 60_000
+         ) do
       {out, _} ->
         case Regex.run(~r/exit (\d+)/, out) do
           [_, code] -> {:ended, String.to_integer(code), seat(out)}

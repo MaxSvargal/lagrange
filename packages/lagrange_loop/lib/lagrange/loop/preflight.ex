@@ -7,9 +7,8 @@ defmodule Lagrange.Loop.Preflight do
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides
-  `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
-  has a `finish: [critical:]` command running `mix gatehouse.mutate`, and no
-  hand-back branch that can land carries a change (`coding-loop/FR-10011`,
+  `lagrange-lane-protocol` (`coding-loop/FR-144`), and no hand-back branch that
+  can land carries a change (`coding-loop/FR-10011`,
   `coding-loop/FR-10159`; `start.carry` is `Gatehouse.OpenSpec.Carried.loop_start/2`
   when the runner read it already). It
   runs no finish gate and refuses nothing over the state of the base
@@ -57,10 +56,11 @@ defmodule Lagrange.Loop.Preflight do
         else: []
       ),
       for({_, {:error, reasons}} <- machine, do: reasons),
-      mutants(start),
       carried(start),
       signed_out(start[:sign_ins] || []),
-      needs_cli(start, sign_in)
+      needs_cli(start, sign_in),
+      providers(start, opts),
+      placement(start)
     ])
   end
 
@@ -95,7 +95,20 @@ defmodule Lagrange.Loop.Preflight do
       {name, reasons} -> {name, {:error, reasons}}
     end)
     |> Kernel.++([{"sign-in", sign_in_state(start[:sign_ins] || [])}])
+    |> Kernel.++(copies(start))
   end
+
+  # coding-loop/FR-10238: a full copy under the loop root warns and refuses nothing.
+  defp copies(%{copy_root: root, env: env}) do
+    cp = :os.find_executable(~c"cp", String.to_charlist(env["PATH"] || ""))
+
+    case Gatehouse.Clone.full_copy(root, cp: cp && to_string(cp)) do
+      nil -> [{"copies", :ok}]
+      finding -> [{"copies", {:warning, [finding]}}]
+    end
+  end
+
+  defp copies(_start), do: []
 
   defp sign_in_state(sign_ins) do
     cond do
@@ -210,7 +223,12 @@ defmodule Lagrange.Loop.Preflight do
         "the agent CLI is not signed in for #{dir} (#{status}); sign in as the loop's user with `#{login}`"
   end
 
-  defp mutants(start) do
+  @doc """
+  The start's warnings, which refuse nothing (`coding-loop/FR-10183`): a critical
+  change whose `finish: [critical:]` names no `mix gatehouse.mutate`.
+  """
+  @spec warnings(map()) :: [{String.t(), String.t()}]
+  def warnings(start) do
     mutate? =
       Enum.any?(List.wrap((start.config[:finish] || [])[:critical]), &(&1 =~ "gatehouse.mutate"))
 
@@ -218,7 +236,8 @@ defmodule Lagrange.Loop.Preflight do
         !mutate?,
         Tasks.radius(start.root, change) == :critical,
         do:
-          "#{change} is critical and finish: [critical:] names no mix gatehouse.mutate command, so its tests are never checked against mutants"
+          {change,
+           "#{change} is critical and finish: [critical:] names no mix gatehouse.mutate command, so its tests are never checked against mutants"}
   end
 
   defp error(:ok), do: []
@@ -350,7 +369,11 @@ defmodule Lagrange.Loop.Preflight do
         {:error, "openspec is not on PATH, so #{change} cannot be validated"}
 
       exe ->
-        case System.cmd(exe, ["validate", change, "--strict"], cd: root, stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd(exe, ["validate", change, "--strict"],
+               deadline: 300_000,
+               cd: root,
+               stderr_to_stdout: true
+             ) do
           {_, 0} -> :ok
           {out, _} -> {:error, refusal(change, out)}
         end
@@ -464,6 +487,38 @@ defmodule Lagrange.Loop.Preflight do
         do:
           "the environment holds #{name}, which forbidden_env #{inspect(pattern)} forbids in the coder's environment"
   end
+
+  # coding-loop/FR-184: with declared providers the loop checks each at
+  # configuration and starts while one serves; otherwise one reason per
+  # provider. `opts[:providers]` replaces the host checks for a test.
+  defp providers(%{profile: %{providers: [_ | _] = declared} = profile} = start, opts) do
+    declared
+    |> Lagrange.Loop.Providers.configure(
+      Keyword.merge(
+        [
+          tenant: Lagrange.Loop.Providers.tenant(profile),
+          settings: Path.join([start.root, ".claude", "settings.json"])
+        ],
+        Keyword.get(opts, :providers, [])
+      )
+    )
+    |> Lagrange.Loop.Providers.refusals()
+  end
+
+  defp providers(_start, _opts), do: []
+
+  # coding-loop/FR-188/S5: a placement naming a provider the profile does not
+  # declare, or a kind that is none, refuses the start naming it.
+  defp placement(%{config: config} = start) when is_list(config) do
+    names = for p <- Lagrange.Loop.Providers.all(start[:profile], config), do: p.name
+
+    for unknown <-
+          Lagrange.Loop.Pick.unknown(config[:placement], names, Lagrange.Loop.Providers.kinds()),
+        do:
+          "loop: [placement:] names `#{unknown}`, which the host profile declares as no provider or kind"
+  end
+
+  defp placement(_start), do: []
 
   defp matches?(name, pattern) do
     regex = "^" <> (pattern |> String.split("*") |> Enum.map_join(".*", &Regex.escape/1)) <> "$"

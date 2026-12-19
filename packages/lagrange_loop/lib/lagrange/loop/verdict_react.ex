@@ -255,7 +255,7 @@ defmodule Lagrange.Loop.VerdictReact do
         {:error, "#{missing}: #{var} is unset"}
 
       cmd ->
-        case System.cmd(cmd, args, stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd(cmd, args, stderr_to_stdout: true, deadline: 300_000) do
           {_, 0} -> :ok
           {out, status} -> {:error, "#{cmd} exited #{status}: #{String.slice(out, -500, 500)}"}
         end

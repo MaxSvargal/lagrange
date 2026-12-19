@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-10457/S1
+    test: test/lagrange/loop/build_per_account_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10458/S1
+    test: test/lagrange/loop/focused_tests_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10459/S1
+    test: test/lagrange/loop/slot_test.exs
+    app: lagrange_loop
+  - id: testing/FR-12193/S1
+    test: test/gatehouse/openspec_task_alias_build_test.exs
+    app: gatehouse
+  - id: accounts/FR-103/S1
+    test: test/visitor_sign_in/store_ecto_guard_test.exs
+    app: visitor_sign_in

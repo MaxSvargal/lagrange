@@ -12,7 +12,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   a descendant sha on its branch (`deployment/FR-386`); `routed` while another
   seat runs it for this queue (`testing/FR-1347`), `claimed` while another
   seat runs it for this one under a lease (`testing/FR-1350`). A run is
-  admitted only under the seat's load ceiling (`testing/FR-1348`), and each
+  admitted only under the seat's load ceiling (`testing/FR-1348`) and while
+  `Gatehouse.HeavyRun.Room` has room for it (`testing/FR-9330`), and each
   run that ends leaves a row in the seat's duration history
   (`Gatehouse.HeavyRun.Seat`). A head the ceiling keeps back with a seat
   free is aged after `heavy: [starve_after_s:]`, published as `aged.json`
@@ -26,7 +27,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{DockerDisk, RawIO, Records, Remote, Route, Seat}
+  alias Gatehouse.HeavyRun.{DockerDisk, RawIO, Records, Remote, Room, Route, Seat}
   alias Gatehouse.HeavyRun.Seat.Sampler
   alias Gatehouse.HeavyRun.Queue.{Runner, Tickets}
 
@@ -806,7 +807,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp admit_local(queue, tickets, mine) do
     ceiling = Process.get(:heavy_ceiling) || Seat.ceiling()
     loads = Seat.loads()
-    over = Seat.over(loads, ceiling)
+    over = Seat.over(loads, ceiling) || Room.held(room_kind(mine))
 
     cond do
       next(tickets)["id"] != mine["id"] ->
@@ -841,6 +842,8 @@ defmodule Gatehouse.HeavyRun.Queue do
         take(queue, mine, nil)
     end
   end
+
+  defp room_kind(ticket), do: if(Seat.ticket_kind(ticket) == "prepush", do: "heavy", else: "gate")
 
   # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`) and how many
   # seats are held (`testing/FR-1526`),

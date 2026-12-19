@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-9180/S1
+    test: test/gatehouse/machine_slots_memory_test.exs
+    app: gatehouse
+  - id: testing/FR-9180/S2
+    test: test/gatehouse/machine_slots_memory_test.exs
+    app: gatehouse
+  - id: testing/FR-9180/S3
+    test: test/gatehouse/machine_slots_memory_test.exs
+    app: gatehouse
+  - id: testing/FR-9180/S4
+    test: test/gatehouse/machine_slots_memory_test.exs
+    app: gatehouse
+  - id: testing/FR-9180/S5
+    test: test/gatehouse/machine_slots_memory_test.exs
+    app: gatehouse
+  - id: testing/FR-9181/S1
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: testing/FR-9181/S2
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: testing/FR-9181/S4
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: testing/FR-9181/S5
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse
+  - id: testing/FR-9181/S6
+    test: test/lagrange/loop/task_gate_snapshot_test.exs
+    app: lagrange_loop
+  - id: testing/FR-9181/S3
+    test: test/mix/tasks/gatehouse_quiet_test.exs
+    app: gatehouse

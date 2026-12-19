@@ -470,7 +470,10 @@ defmodule Lagrange.Loop.Worktree do
 
     match?(
       {_, 0},
-      System.cmd(git, ["--git-dir=" <> Path.join(dir, ".git"), "rev-parse", "--git-dir"],
+      Lagrange.Loop.Spawn.cmd(
+        git,
+        ["--git-dir=" <> Path.join(dir, ".git"), "rev-parse", "--git-dir"],
+        deadline: 60_000,
         stderr_to_stdout: true
       )
     )

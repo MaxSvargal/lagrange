@@ -7,6 +7,7 @@ if Mix.env() == :test do
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.Info
+    alias Lagrange.Examples.Lint
     alias Lagrange.Resource.Verification
 
     @doc "The subject keys of `resources`' declared outcomes no companion in `companions` covers."
@@ -66,6 +67,41 @@ if Mix.env() == :test do
     @spec companions() :: [module()]
     def companions do
       for {module, _} <- :code.all_loaded(), Info.companion?(module), do: module
+    end
+
+    @doc """
+    Loads missing companions for the synchronous outcome check, after ExUnit
+    has loaded the run's own files. These modules provide metadata only.
+    """
+    @spec require_companions([{String.t(), term()}], [Path.t()]) :: [Path.t()]
+    def require_companions(missing, paths \\ test_paths()) do
+      keys = MapSet.new(missing, &elem(&1, 0))
+
+      for path <- paths,
+          file <- Path.wildcard(Path.join(path, "**/*_examples_test.exs")),
+          subjects = Lint.companion_subjects([{file, File.read!(file)}]),
+          Enum.any?(subjects, &MapSet.member?(keys, Info.key(&1))),
+          require_metadata(file),
+          do: file
+    end
+
+    defp test_paths, do: (Mix.Project.get() && Mix.Project.config()[:test_paths]) || ["test"]
+
+    defp require_metadata(file) do
+      Process.put({__MODULE__, :metadata_only}, true)
+
+      try do
+        Code.require_file(file)
+      after
+        Process.delete({__MODULE__, :metadata_only})
+      end
+    end
+
+    @doc false
+    def case_options(opts) do
+      if Process.get({__MODULE__, :metadata_only}),
+        do: Keyword.put(opts, :register, false),
+        else: opts
     end
   end
 end

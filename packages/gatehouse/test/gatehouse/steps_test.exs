@@ -1,7 +1,32 @@
+defmodule Mix.Tasks.Credo do
+  @moduledoc false
+  use Mix.Task
+  @impl true
+  def run(argv) do
+    if "lib/bad.ex" in argv, do: Mix.raise(Enum.join(argv, " "))
+    argv
+  end
+end
+
 defmodule Gatehouse.StepsTest do
   use ExUnit.Case, async: true
 
   alias Gatehouse.{Finding, Gates, Steps, Table}
+
+  @tag scenario: "testing/FR-1539/S4"
+  test "credo receives strict plus the planned paths and fails on a finding" do
+    step = Steps.step(:credo)
+    assert step.scope == "credo"
+    assert step.run.(["lib/a.ex"]) == ["--strict", "lib/a.ex"]
+    assert_raise Mix.Error, "--strict lib/bad.ex", fn -> step.run.(["lib/bad.ex"]) end
+    assert Gatehouse.Gates.fix_text(step.fix) =~ "mix credo --strict"
+  end
+
+  @tag scenario: "testing/FR-1539/S5"
+  test "credo is opt in" do
+    for gate <- [:precommit, :prepush],
+        do: refute(:credo in Gatehouse.Preset.steps(:product, gate))
+  end
 
   defmodule Found do
     @moduledoc "Every file holds a sleep."
@@ -63,6 +88,54 @@ defmodule Gatehouse.StepsTest do
     assert Enum.at(steps, 3).checks =~ "Advice"
   end
 
+  test "a product Mix step keeps task arguments and paths, reruns and reports a failure" do
+    entry =
+      {:catalog, {:mix, ["gatehouse.steps_test.catalog", "--label", "two words"]},
+       paths: ["catalog/**"], needs: ["compile"], fix: {:edit, "the catalog"}}
+
+    [step] = Gates.steps(:checks, gates: [checks: [entry]])
+    assert step.name == "catalog"
+    assert step.needs == ["compile"]
+    assert step.paths == ["catalog/**"]
+    assert step.fix == {:edit, "the catalog"}
+    assert step.run.(["item"]) == ["--label", "two words", "item"]
+    assert step.run.([]) == ["--label", "two words"]
+
+    assert [%{status: :failed, message: message}] =
+             Gates.run([%{step | needs: [], paths: nil, args: ["--fail"]}])
+
+    assert message =~ "invalid catalog"
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a single step reads its fixed arguments from the project file", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, ".gatehouse.exs"), """
+    [gates: [precommit: [{:catalog, {:mix, ["gatehouse.steps_test.catalog", "--fail"]}, []}]]]
+    """)
+
+    output =
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert Gatehouse.StepRun.main(["catalog", "--format", "json"], dir) == 1
+      end)
+
+    assert %{"step" => "catalog", "findings" => [%{"blocks" => true, "message" => message}]} =
+             JSON.decode!(output)
+
+    assert message =~ "invalid catalog"
+  end
+
+  test "a malformed Mix command is refused when the gate is built" do
+    assert_raise ArgumentError, ~r/catalog/, fn ->
+      Steps.step({:catalog, {:mix, ["catalog.check"]}, check: Clean})
+    end
+
+    for cmd <- [[], [""], ["catalog", 42]] do
+      assert_raise ArgumentError, ~r/catalog/, fn ->
+        Steps.step({:catalog, {:mix, cmd}, []})
+      end
+    end
+  end
+
   test "with no gates configured, prepush adds the affected tests to precommit's defaults" do
     names = fn gate -> Enum.map(Gates.steps(gate, []), & &1.name) end
     assert names.(:precommit) == ["compile", "deps.unlock", "format", "quarantine", "dead_paths"]
@@ -107,5 +180,16 @@ defmodule Gatehouse.StepsTest do
     for name <- [:deps_own, :readonly, :alias_check, :shebang_mode, :"deps.unlock"] do
       assert Gatehouse.Step.load(Steps.step(name)) == :steady, "#{name}"
     end
+  end
+end
+
+defmodule Mix.Tasks.Gatehouse.StepsTest.Catalog do
+  @moduledoc false
+  use Mix.Task
+
+  @impl true
+  def run(args) do
+    if "--fail" in args, do: Mix.raise("invalid catalog")
+    args
   end
 end

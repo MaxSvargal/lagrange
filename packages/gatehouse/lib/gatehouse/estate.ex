@@ -12,7 +12,7 @@ defmodule Gatehouse.Estate do
   @top ~w(version remotes hosts repos)a
   @remote_keys ~w(mirror public)a
   @host_keys ~w(address user loop_owner mirror_root loops prepush steward)a
-  @repo_keys ~w(role host branch public forward pins loop prepush checkout staging steward dir)a
+  @repo_keys ~w(role host branch public forward pins loop prepush checkout staging steward dir person_delegate)a
   @roles ~w(platform product library)a
   @raises ~w(manual after_green_main after_main)a
   @pointer_keys ~w(estate root dirs)a
@@ -77,6 +77,22 @@ defmodule Gatehouse.Estate do
   end
 
   defp home, do: Gatehouse.Config.env("HOME") || System.user_home!()
+
+  @doc """
+  The person's standing grant for `root`'s repository, the estate's
+  `person_delegate: [to: :orchestrator, grant: N]` (`coding-loop/FR-10302`), or nil.
+  """
+  @spec person_grant(Path.t()) :: String.t() | nil
+  def person_grant(root) do
+    with {:ok, %{estate: estate, repo: repo}} when is_binary(repo) <- locate(root),
+         [_ | _] = keys <- get_in(estate.repos, [repo, :keys, :person_delegate]),
+         :orchestrator <- keys[:to],
+         grant when not is_nil(grant) <- keys[:grant] do
+      to_string(grant)
+    else
+      _ -> nil
+    end
+  end
 
   @doc """
   Finds the estate from `cwd`: the file `LAGRANGE_ESTATE` names, else the
@@ -408,6 +424,7 @@ defmodule Gatehouse.Estate do
          {:ok, forward} <- forward(keys[:forward], path ++ ["forward"], file, lines),
          {:ok, pins} <- pins(Keyword.get(keys, :pins, []), path ++ ["pins"], file, lines),
          :ok <- sub(keys, :staging, [serve: :string, deploy_on: :string], path, file, lines),
+         :ok <- sub(keys, :person_delegate, [to: :any, grant: :any], path, file, lines),
          :ok <- steward(keys[:steward], path ++ ["steward"], file, lines) do
       {:ok,
        %{

@@ -12,8 +12,8 @@ defmodule Mix.Tasks.Gatehouse.Run do
       mix gatehouse.run precommit --tree SHA   # the staged tree SHA, as the pre-commit hook judges it
 
   `--base REF` is the ref the diff checks compare against, over `base:` in `.gatehouse.exs`
-  (`verification/FR-1005`); `--since REF` scopes a gate but `precommit` by the paths changed since
-  REF (`verification/FR-1180`). Each `--json` line holds the step's `name`, its `status`, its
+  (`verification/FR-1005`); `--since REF` scopes a gate by the paths changed since REF
+  (`verification/FR-1180`, `testing/FR-9182`). Each `--json` line holds the step's `name`, its `status`, its
   `findings` (`file`, `line`, `message`, read from the step's message), the step's `fix` and its
   `owner`, `agent` or `person`, who clears its red (`gates/FR-035`); a step the memory hold turns
   red prints a second line. A step that ended `environment` adds its `kind` (`disk`, `read-only`, `docker`, `deps` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).

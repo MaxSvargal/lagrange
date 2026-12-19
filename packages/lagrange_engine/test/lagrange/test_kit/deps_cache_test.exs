@@ -2,6 +2,7 @@ defmodule Lagrange.TestKit.GeneratedApp.DepsCacheTest do
   @moduledoc "`testing/FR-042/S2`: a changed lockfile builds its own dependency cache."
   use ExUnit.Case, async: true
 
+  alias Lagrange.TestKit.GeneratedApp
   alias Lagrange.TestKit.GeneratedApp.DepsCache
 
   defp tmp!(tmp_dir, name) do
@@ -61,5 +62,39 @@ defmodule Lagrange.TestKit.GeneratedApp.DepsCacheTest do
     env = DepsCache.clone_into!(new_dir, app)
     assert {"HEX_OFFLINE", "1"} in env
     assert File.read!(Path.join([app, "deps", "jason", "VERSION"])) == "1.4.5"
+  end
+
+  @tag scenario: "testing/FR-042/S2"
+  @tag subject: "Lagrange.TestKit.GeneratedApp.clone_dependencies/1/path-resource-runtime"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a cached build includes the resource runtime supplied by path outside mix.lock",
+       %{tmp_dir: dir} do
+    mix = Path.join(dir, "mix.exs")
+    lock = Path.join(dir, "mix.lock")
+
+    File.write!(
+      mix,
+      ~s|[{:jason, "~> 1.4"}, {:lagrange_resource, path: "vendor/lagrange_resource"}]|
+    )
+
+    File.write!(lock, "%{}\n")
+    assert :ok = GeneratedApp.with_test_deps(dir)
+    pinned = File.read!(mix)
+    assert :ok = GeneratedApp.with_test_deps(dir)
+    assert File.read!(mix) == pinned
+    assert :ok = GeneratedApp.clone_dependencies(dir)
+
+    for name <- ~w(ash_state_machine picosat_elixir) do
+      assert pinned =~ "{:#{name},"
+      assert Map.has_key?(Mix.Dep.Lock.read(lock), String.to_existing_atom(name))
+    end
+
+    for app <- [:lagrange_resource, :gatehouse, :gatehouse_seat] do
+      name = Atom.to_string(app)
+      ebin = Path.join([dir, "_build", "test", "lib", name, "ebin"])
+      assert {:ok, [{:application, ^app, spec}]} = :file.consult(Path.join(ebin, "#{name}.app"))
+      assert [module | _] = Keyword.fetch!(spec, :modules)
+      assert File.regular?(Path.join(ebin, "#{module}.beam"))
+    end
   end
 end

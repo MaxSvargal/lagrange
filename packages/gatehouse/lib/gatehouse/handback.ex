@@ -337,9 +337,15 @@ defmodule Gatehouse.Handback do
   defp command(nil), do: ["mix", "gatehouse.run", "prepush", "--json"]
   defp command(host), do: host.fast
 
-  # The loop host `handback:` in `.gatehouse.exs` names, by `host:` or by the
-  # seat `seat:` names in the seats the heavy router reads (`gates/FR-068`), or nil.
-  defp loop_host(root) do
+  @doc """
+  The loop host `handback:` in `.gatehouse.exs` names, by `host:` or by the
+  seat `seat:` names in the seats the heavy router reads (`gates/FR-068`):
+  `{:ok, %{host:, path:, remote:, fast:}}`, `{:ok, nil}` when none is named,
+  or `{:error, reason}`. `mix lagrange.land --prepush` lands from it
+  (`coding-loop/FR-649`).
+  """
+  @spec loop_host(Path.t()) :: {:ok, map() | nil} | {:error, String.t()}
+  def loop_host(root) do
     section = Config.section(:handback, root)
 
     case {section[:host] || seat_host(section[:seat], root), section[:path]} do
@@ -425,17 +431,7 @@ defmodule Gatehouse.Handback do
         do: clone(Path.join(from, entry), Path.join(to, entry))
   end
 
-  defp clone(from, to) do
-    flags =
-      if match?({:unix, :darwin}, :os.type()),
-        do: ["-c", "-p", "-R"],
-        else: ["--reflink=auto", "-p", "-R"]
-
-    case System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      _ -> System.cmd("cp", ["-p", "-R", from, to], stderr_to_stdout: true)
-    end
-  end
+  defp clone(from, to), do: Gatehouse.Clone.copy(from, to)
 
   # Mix links a dependency's `priv/`, `include/` or `src/` from
   # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each

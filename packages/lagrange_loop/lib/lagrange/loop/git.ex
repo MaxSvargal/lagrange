@@ -8,8 +8,13 @@ defmodule Lagrange.Loop.Git do
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
   @run_key {__MODULE__, :run}
+  @network ~w(fetch ls-remote push pull clone)
 
-  @doc "Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or `{:error, {status, output}}`."
+  @doc """
+  Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or
+  `{:error, {status, output}}`. A call over `:timeout` seconds (default 120 for
+  a network verb, else 600) is killed and exits 124.
+  """
   @spec run(Path.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, {integer(), String.t()}}
   def run(dir, args, opts \\ []) do
@@ -17,12 +22,26 @@ defmodule Lagrange.Loop.Git do
     args = run_trailer(args, env)
 
     git = Gatehouse.Config.override(:git) || Gatehouse.Executable.command("git")
+    seconds = Keyword.get_lazy(opts, :timeout, fn -> timeout(args) end)
 
-    case System.cmd(git, ["-C", dir | args], env: env, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
-      {out, status} -> {:error, {status, out}}
+    case Lagrange.Loop.Spawn.cmd(git, ["-C", dir | args],
+           env: env,
+           stderr_to_stdout: true,
+           deadline: seconds * 1000
+         ) do
+      {out, 0} ->
+        {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
+
+      {out, 124} ->
+        {:error, {124, "git #{Enum.join(args, " ")} timed out after #{seconds} s\n" <> out}}
+
+      {out, status} ->
+        {:error, {status, out}}
     end
   end
+
+  # coding-loop/FR-10319: no git call holds a watch tick past its bound.
+  defp timeout(args), do: if(Enum.any?(args, &(&1 in @network)), do: 120, else: 600)
 
   @doc "As `run/3`, raising on a failure."
   @spec run!(Path.t(), [String.t()], keyword()) :: String.t()
@@ -423,6 +442,18 @@ defmodule Lagrange.Loop.Git do
   end
 
   defp say(line), do: IO.puts(:stderr, "loop: " <> line)
+
+  @doc "The paths the working tree of `dir` changes against `since`, untracked ones included."
+  @spec touched(Path.t(), String.t()) :: [String.t()]
+  def touched(dir, since) do
+    committed =
+      case run(dir, ["diff", "--name-only", since]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    Enum.uniq(committed ++ changed(dir))
+  end
 
   @doc "The paths the working tree of `dir` changes against HEAD, untracked ones included."
   @spec changed(Path.t()) :: [String.t()]

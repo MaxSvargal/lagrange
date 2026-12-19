@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: weeks_a_dependent_waits_on_an_unarchived_change lower

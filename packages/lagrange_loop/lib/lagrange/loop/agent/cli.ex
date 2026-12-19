@@ -29,13 +29,16 @@ defmodule Lagrange.Loop.Agent.Cli do
   an earlier copy did not finish, so no build of another lock stays, and when
   it holds a path another account owns, as a root cloned from another
   worktree does; a path the copy cannot replace is named on stderr
-  (`deployment/FR-9345`). Each
-  relative link of the copy is pointed at what the worktree's own link names,
-  so a `priv` link still resolves one directory deeper, and the turn gets the
+  (`deployment/FR-9345`). Before each turn every link of the root that
+  resolves to nothing is pointed at what the worktree's own link names, a
+  root kept from an earlier turn or made by another tool included
+  (`coding-loop/FR-10191`), so a `priv` link still resolves one directory deeper, and the turn gets the
   loop's `LAGRANGE_LOOP_HOST` (option `:loop_host`), which sudo drops
   (`coding-loop/FR-10151`).
   `deps/` is the pool's one tree, read and written in place through the
-  worktree's group: the turn copies none of it (`coding-loop/FR-1979`).
+  worktree's group: the turn copies none of it (`coding-loop/FR-1979`) but
+  the file Phoenix's compile copies over with its mode, which it makes its
+  own (`coding-loop/FR-10457`).
   """
   @moduledoc tier: :internal
 
@@ -54,25 +57,28 @@ defmodule Lagrange.Loop.Agent.Cli do
     seed="$MIX_BUILD_ROOT/.seeded-$e"
     [ -d "_build/$e" ] || continue
     [ -d "$MIX_BUILD_ROOT/$e" ] && { [ ! -f mix.lock ] || cmp -s mix.lock "$seed"; } &&
-      [ -z "$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)" ] &&
-      continue
-    {
+      [ -z "$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)" ] || {
       rm -rf "$MIX_BUILD_ROOT/$e" "$seed" "$MIX_BUILD_ROOT/.copy-$e" &&
         mkdir -p "$MIX_BUILD_ROOT/.copy-$e" &&
         cp -Rp "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
         mv "$MIX_BUILD_ROOT/.copy-$e/$e" "$MIX_BUILD_ROOT/$e" &&
         rmdir "$MIX_BUILD_ROOT/.copy-$e" &&
-        find "$MIX_BUILD_ROOT/$e" -type l | while read -r l; do
-          o="_build/${l#"$MIX_BUILD_ROOT/"}"
-          t=$(readlink "$o") || continue
-          case $t in /*) ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" ;; esac
-        done &&
         cp mix.lock "$seed"
     } 2>/dev/null
+    find "$MIX_BUILD_ROOT/$e" -type l 2>/dev/null | while read -r l; do
+      [ -e "$l" ] && continue
+      o="_build/${l#"$MIX_BUILD_ROOT/"}"
+      t=$(readlink "$o") || continue
+      case $t in /*) [ ! -e "$t" ] || ln -sfn "$t" "$l" 2>/dev/null ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" 2>/dev/null ;; esac
+    done
     f=$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)
     [ -z "$f" ] ||
       echo "build root: $f is another account's and could not be replaced; Mix fails on it with \"not owner\"" >&2
   done
+  t=deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex
+  [ ! -f "$t" ] || [ -n "$(find "$t" -user "$(id -u)" 2>/dev/null)" ] ||
+    { cp -p "$t" "$t.own-$$" && mv -f "$t.own-$$" "$t"; } 2>/dev/null ||
+    { rm -f "$t.own-$$"; echo "deps: $t is another account's and could not be replaced; Phoenix's compile fails on it with \"not owner\"" >&2; }
   exec 3<&0
   "$@" <&3 3<&- &
   c=$!
@@ -87,6 +93,13 @@ defmodule Lagrange.Loop.Agent.Cli do
   find . -user "$me" ! -type l -exec chgrp "$g" {} + -exec chmod g+rwX {} + 2>/dev/null
   find . -user "$me" ! -type l \( ! -group "$g" -o ! -perm -g=rw \) -print 2>/dev/null |
     sed "s|^|pool files: kept its mode: |" >&2
+  exit $s
+  """
+  @turn_wrapper ~S"""
+  "$0" "$@" < "$LAGRANGE_LOOP_PROMPT"
+  s=$?
+  trap '' TERM
+  kill -TERM 0 2>/dev/null
   exit $s
   """
   @egress_probe ~S"""
@@ -135,6 +148,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   ]
 
   @silent_ms 30 * 60_000
+  @turn_ms 6 * 60 * 60_000
 
   @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
 
@@ -172,6 +186,10 @@ defmodule Lagrange.Loop.Agent.Cli do
 
   @impl true
   def contract, do: @contract
+
+  @doc "The CLI versions of the recorded fixtures under `test/fixtures/loop/kinds/claude_cli`."
+  @impl true
+  def versions, do: ["2.1.280"]
 
   @doc """
   The turn's usage per model (`model-access/FR-076`): the result's
@@ -237,7 +255,10 @@ defmodule Lagrange.Loop.Agent.Cli do
       end
 
     env = [{"HOME", home(opts)} | Enum.map(request.env, fn {k, v} -> {k, v || nil} end)]
-    {out, _} = System.cmd("sh", argv, env: env, stderr_to_stdout: true)
+
+    {out, _} =
+      Lagrange.Loop.Spawn.cmd("sh", argv, env: env, stderr_to_stdout: true, deadline: 60_000)
+
     for "left: " <> _ = line <- String.split(out, "\n"), do: Logger.warning(line)
     :ok
   end
@@ -288,19 +309,16 @@ defmodule Lagrange.Loop.Agent.Cli do
 
     try do
       port =
-        Port.open({:spawn_executable, System.find_executable("sh")}, [
-          :binary,
-          :exit_status,
-          {:line, 4_194_304},
-          {:cd, request.cwd},
-          {:env, env(request, prompt_file, opts)},
-          {:args,
-           [
-             "-c",
-             ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT")
-             | command
-           ]}
-        ])
+        Lagrange.Loop.Spawn.open(
+          "sh",
+          # coding-loop/FR-185/S6 (design D6): no harness process outlives its
+          # turn; what the CLI left running in the turn's group is stopped.
+          ["-c", @turn_wrapper | command],
+          deadline: @turn_ms,
+          cd: request.cwd,
+          env: env(request, prompt_file, opts),
+          port: [:binary, :exit_status, {:line, 4_194_304}]
+        )
 
       {events, status, halted} =
         collect(
@@ -372,7 +390,10 @@ defmodule Lagrange.Loop.Agent.Cli do
       [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh", egress_url(opts)] ++
         ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
 
-    {out, status} = System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null) | argv])
+    {out, status} =
+      Lagrange.Loop.Spawn.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null) | argv],
+        deadline: 60_000
+      )
 
     case status do
       0 -> :ok
@@ -385,7 +406,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp egress(opts) do
     env = Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
 
-    case System.cmd("sh", ["-c", @own_probe, "sh", egress_url(opts)], env: env) do
+    case Lagrange.Loop.Spawn.cmd("sh", ["-c", @own_probe, "sh", egress_url(opts)],
+           env: env,
+           deadline: 60_000
+         ) do
       {_out, 0} -> :ok
       {out, _status} -> {:error, no_egress(out)}
     end
@@ -402,7 +426,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp own_auth_status(executable, opts) do
     with path when is_binary(path) <- locate(executable, home(opts)),
          {out, _status} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              "sh",
              [
                "-c",
@@ -412,7 +436,8 @@ defmodule Lagrange.Loop.Agent.Cli do
                "status",
                "--json"
              ],
-             env: Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
+             env: Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end),
+             deadline: 60_000
            ),
          {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
       if logged_in == true, do: egress(opts), else: {:error, @not_signed_in}
@@ -521,15 +546,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp optional(flag, value), do: [flag, to_string(value)]
 
   defp env(request, prompt_file, opts) do
-    for({k, v} <- Lagrange.Env.child(), do: {k, v || false})
-    |> Enum.concat([{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env()])
+    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env()]
     |> Enum.concat(vm_env(opts) ++ turn_env(request))
     |> Map.new()
-    |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
+    |> Enum.to_list()
   end
-
-  defp value(false), do: false
-  defp value(v), do: String.to_charlist(v)
 
   defp silent_minutes(opts), do: Keyword.get(opts, :silent_ms, @silent_ms) / 60_000
 
@@ -565,16 +586,7 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
-  defp stop(port) do
-    case Port.info(port, :os_pid) do
-      {:os_pid, pid} -> System.cmd("kill", ["-TERM", to_string(pid)], stderr_to_stdout: true)
-      nil -> :ok
-    end
-
-    Port.close(port)
-  catch
-    :error, _ -> :ok
-  end
+  defp stop(port), do: Lagrange.Loop.Spawn.stop(port, 0)
 
   # coding-loop/FR-013: a CLI that refuses a session before its first turn may
   # print its usage limit line as plain text; it reads as the refused result.

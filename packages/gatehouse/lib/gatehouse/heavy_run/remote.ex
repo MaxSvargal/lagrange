@@ -29,9 +29,17 @@ defmodule Gatehouse.HeavyRun.Remote do
   @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10) ++
          ~w(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
+  @verbs ~w(attach status cancel heavy seats killed seat-health admission stats load)
+
   @exec_ssh ~S(f="$1"; shift; exec ssh "$@" < "$f")
 
-  @type seat :: %{name: String.t(), host: String.t(), repo: String.t(), remote: String.t()}
+  @type seat :: %{
+          required(:name) => String.t(),
+          required(:host) => String.t(),
+          required(:repo) => String.t(),
+          required(:remote) => String.t(),
+          optional(:fallback) => true
+        }
 
   @doc """
   The remote seats `root`'s `.gatehouse.exs` names, then the host file's.
@@ -375,8 +383,13 @@ defmodule Gatehouse.HeavyRun.Remote do
     host = opts[:host] || name
     repo = opts[:repo] || handback[:repo] || basename(handback[:path])
 
-    if is_binary(repo) and repo != "",
-      do: %{name: name, host: host, repo: repo, remote: opts[:remote] || "server"}
+    seat = %{name: name, host: host, repo: repo, remote: opts[:remote] || "server"}
+
+    cond do
+      not is_binary(repo) or repo == "" -> nil
+      opts[:fallback] == true -> Map.put(seat, :fallback, true)
+      true -> seat
+    end
   end
 
   defp seat(_name, _opts, _handback), do: nil
@@ -744,7 +757,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           ~S(f="$1"; shift; exec ssh "$@" < "$f"),
           "sh",
           stdin || "/dev/null"
-          | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | granted(args)]
+          | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | claimed(seat, args)]
         ]
       ])
 
@@ -788,6 +801,9 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
+  defp settle(_seat, _root, _run, _gate, _tree, status)
+       when status in [75, 124] or status >= 128, do: :ok
+
   defp settle(seat, root, run, gate, tree, status) do
     unless (Gatehouse.Verdicts.fetch(root, tree, gate) || %{})["run"] == run do
       Gatehouse.Verdicts.record(root, %{
@@ -802,7 +818,7 @@ defmodule Gatehouse.HeavyRun.Remote do
     head = Gatehouse.Gates.clean_head(root)
 
     if status == 0 and gate == "prepush" and head != nil and tree_of(root, head) == tree,
-      do: Gatehouse.Gates.record_commit("prepush", head, root)
+      do: Gatehouse.Gates.record_commit("prepush", head, root, :remote)
 
     if status == 0 and gate == "prepush", do: keep_test_passes(root, tree)
     :ok
@@ -846,7 +862,10 @@ defmodule Gatehouse.HeavyRun.Remote do
        when host_tree == tree and gate in ["precommit", "prepush"] do
     verdict = %{tree: tree, gate: gate, status: "ok", seat: seat.name}
     Gatehouse.Verdicts.record(root, if(run, do: Map.put(verdict, :run, run), else: verdict))
-    if gate == "prepush" and head != nil, do: Gatehouse.Gates.record_commit("prepush", head, root)
+
+    if gate == "prepush" and head != nil,
+      do: Gatehouse.Gates.record_commit("prepush", head, root, :remote)
+
     if gate == "prepush", do: keep_test_passes(root, tree)
     :ok
   end
@@ -899,6 +918,12 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   defp granted(args), do: args
 
+  # A run on a fallback seat claims with --fallback, refused there over its CPU ceiling (coding-loop/FR-1919).
+  defp claimed(%{fallback: true}, [gate | _] = args) when gate not in @verbs,
+    do: granted(args) ++ ["--fallback"]
+
+  defp claimed(_seat, args), do: granted(args)
+
   defp stream(seat, gate_args, bundle, started) do
     gate = hd(gate_args)
 
@@ -909,7 +934,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           "-c",
           @exec_ssh,
           "sh",
-          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | granted(gate_args)]
+          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | claimed(seat, gate_args)]
         ],
         os_env: port_env(),
         label: "ssh #{seat.name} lagrange-lane-gate #{gate}"

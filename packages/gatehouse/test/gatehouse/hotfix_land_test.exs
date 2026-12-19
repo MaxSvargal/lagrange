@@ -5,11 +5,17 @@ defmodule Gatehouse.HotfixLandTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @defaults %{remote: nil, tests: [], skip_tests: false, dry_run: false}
+  @defaults %{remote: nil, tests: [], skip_tests: true, dry_run: false}
 
   describe "parse/1" do
-    test "no flags lands with the default remote and the selected tests" do
+    @tag scenario: "landing/FR-008/S2"
+    test "no flags lands with the default remote and runs no test" do
       assert HotfixLand.parse([]) == {:ok, @defaults}
+    end
+
+    @tag scenario: "landing/FR-008/S2"
+    test "--run-tests runs the tests the diff reaches" do
+      assert HotfixLand.parse(~w(--run-tests)) == {:ok, %{@defaults | skip_tests: false}}
     end
 
     test "flags name the remote, the added tests and the dry run" do
@@ -21,26 +27,33 @@ defmodule Gatehouse.HotfixLandTest do
                   @defaults
                   | remote: "server",
                     tests: ["test/a_test.exs", "test/b_test.exs"],
+                    skip_tests: false,
                     dry_run: true
                 }}
     end
 
     test "--skip-tests with --tests, an unknown flag or an argument is a usage error" do
-      for argv <- [~w(--skip-tests --tests test/a_test.exs), ~w(--force), ~w(main)] do
+      for argv <- [
+            ~w(--skip-tests --tests test/a_test.exs),
+            ~w(--skip-tests --run-tests),
+            ~w(--force),
+            ~w(main)
+          ] do
         assert {:error, "usage: " <> _} = usage(HotfixLand.parse(argv)), inspect(argv)
       end
     end
   end
 
   describe "plan/1" do
-    test "a landing runs every step in order" do
-      assert HotfixLand.plan(@defaults) ==
-               ~w(clean fetch merge compile tests rehearse refetch push)a
+    @tag scenario: "landing/FR-008/S2"
+    test "a landing that runs tests runs every step in order, the tree check before the push" do
+      assert HotfixLand.plan(%{@defaults | skip_tests: false}) ==
+               ~w(clean fetch merge compile ash_sections static tests rehearse refetch tree_check push)a
     end
 
-    test "--skip-tests drops the tests and --dry-run the push" do
-      assert HotfixLand.plan(%{@defaults | skip_tests: true, dry_run: true}) ==
-               ~w(clean fetch merge compile rehearse refetch)a
+    test "skipped tests drop the tests step and --dry-run the push" do
+      assert HotfixLand.plan(%{@defaults | dry_run: true}) ==
+               ~w(clean fetch merge compile ash_sections static rehearse refetch tree_check)a
     end
   end
 
@@ -132,6 +145,18 @@ defmodule Gatehouse.HotfixLandTest do
 
       assert Enum.any?(lines, &(&1 =~ "fast-forward: HEAD holds origin/main"))
       assert List.last(lines) =~ "would land on origin/main; nothing pushed"
+      assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
+    end
+
+    @tag scenario: "gates/FR-1992/S1"
+    test "a merged tree that does not parse lands nothing, --skip-tests too", ctx do
+      fix!(ctx.work, "test/fixture.exs", "for x <- [1], do: %{}, x\n)\n")
+      before = GitFixture.git!(ctx.remote, ["rev-parse", "main"])
+
+      assert {{:error, 16}, lines} = land(ctx.work)
+
+      assert "static: red on the merged tree" in lines
+      assert Enum.any?(lines, &(&1 =~ "test/fixture.exs: line "))
       assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
     end
 

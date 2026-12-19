@@ -1,12 +1,8 @@
 # The loop root's _loop on a sparse XFS image with reflink, so the build clones the loop makes are
-# copy-on-write on a host whose root filesystem has none. The image is mounted beside the other
+# copy-on-write on a host whose root filesystem has none; with lagrange_loop_volume auto, only where a
+# reflink probe at the loop root fails (deployment/FR-9354). The image is mounted beside the other
 # images; each directory of _loop and of _loop/slots moves onto it on its own while nothing uses it
 # and is bind-mounted back, and once all have moved the image's root is bind-mounted at _loop.
-- name: The tools that make, grow and fill the loop volume
-  ansible.builtin.apt:
-    name: [xfsprogs, rsync]
-    state: present
-
 - name: The loop owner's passwd entry, for the loop root
   ansible.builtin.getent:
     database: passwd
@@ -21,6 +17,24 @@
          | dirname | regex_replace('^~', ansible_facts.getent_passwd[lagrange_loop_owner.name][4]) }}/_loop
     lagrange_loop_volume_image: "{{ lagrange_storage_dir }}/loop.img"
     lagrange_loop_volume_dir: "{{ lagrange_storage_dir }}/loop-volume"
+
+- name: Whether a copy under the loop root clones as it stands
+  ansible.builtin.script:
+    cmd: lagrange-loop-volume probe {{ lagrange_loop_volume_root }} {{ lagrange_loop_volume_dir }}
+  register: lagrange_loop_volume_probe
+  changed_when: false
+  check_mode: false
+
+- name: The volume is on when set so, or when the probe found full copies
+  ansible.builtin.set_fact:
+    lagrange_loop_volume_on: >-
+      {{ lagrange_loop_volume | string | lower == 'true' or lagrange_loop_volume_probe.stdout is match('full') }}
+
+- name: The tools that make, grow and fill the loop volume
+  ansible.builtin.apt:
+    name: [xfsprogs, rsync]
+    state: present
+  when: lagrange_loop_volume_on | bool
 
 - name: The loop root as it stands, and the image
   ansible.builtin.stat:
@@ -90,6 +104,7 @@
       owner: "{{ lagrange_loop_owner.name }}"
       group: "{{ lagrange_loop_volume_passwd[2] }}"
       loss: the loop's slots, worktrees and gates fill the root filesystem and clone without reflink
+  when: lagrange_loop_volume_on | bool
 
 - name: Each piece of the loop root nothing uses moved onto the volume and mounted back
   ansible.builtin.script:
@@ -100,14 +115,16 @@
   changed_when: "'changed: ' in lagrange_loop_volume_move.stdout"
   failed_when: false
   check_mode: false
+  when: lagrange_loop_volume_on | bool
 
 - name: Read-back, the pieces moved or were left for a later converge
   ansible.builtin.assert:
     that: lagrange_loop_volume_move.rc == 0
     fail_msg: "{{ lagrange_loop_volume_move.stderr | default('') | trim }}"
     quiet: true
+  when: lagrange_loop_volume_on | bool
 
 - name: The pieces left for a later converge, and why
   ansible.builtin.debug:
     msg: "{{ lagrange_loop_volume_move.stdout_lines | select('match', 'left: ') | list }}"
-  when: "lagrange_loop_volume_move.stdout_lines | select('match', 'left: ') | list | length > 0"
+  when: "lagrange_loop_volume_on | bool and lagrange_loop_volume_move.stdout_lines | select('match', 'left: ') | list | length > 0"

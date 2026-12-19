@@ -76,6 +76,7 @@ defmodule Lagrange.Loop.Stand.World do
         ),
       stall_ticks: opts[:stall_ticks],
       live: opts[:live],
+      cli: opts[:cli],
       activity: %{},
       began: DateTime.utc_now(),
       bounds: %{
@@ -493,12 +494,12 @@ defmodule Lagrange.Loop.Stand.World do
     reviewer =
       w.review || ScriptedAgent.start(Enum.map(loop.changes, fn _ -> verdict("pass") end))
 
-    {agent, agent_opts} = coder(w.live, script: ScriptedAgent.start(steps), log: log)
+    {agent, agent_opts} = coder(w, script: ScriptedAgent.start(steps), log: log)
 
     [
       agent: agent,
       agent_opts: agent_opts,
-      review: [agent_opts: [script: reviewer, log: log]],
+      review: if(w.cli, do: [], else: [agent_opts: [script: reviewer, log: log]]),
       check: gate(test, run, w.gate),
       prepare: false,
       preflight: [validate: fn _root, _change -> :ok end],
@@ -509,12 +510,16 @@ defmodule Lagrange.Loop.Stand.World do
     ]
   end
 
-  # The scripted coder, or, for a live run (`coding-loop/FR-2190`), its
-  # `adapter:` (the scripted coder when it names none) behind the priced
-  # `Lagrange.Loop.Stand.Live`.
-  defp coder(nil, scripted), do: {WorldCoder, scripted}
+  # The scripted coder; the real `Lagrange.Loop.Agent.Cli` running the `cli:`
+  # executable for coder and reviewer (`testing/FR-12192`); or, for a live run
+  # (`coding-loop/FR-2190`), its `adapter:` (the scripted coder when it names
+  # none) behind the priced `Lagrange.Loop.Stand.Live`.
+  defp coder(%{cli: cli}, _scripted) when is_binary(cli),
+    do: {Lagrange.Loop.Agent.Cli, [executable: cli]}
 
-  defp coder(live, scripted) do
+  defp coder(%{live: nil}, scripted), do: {WorldCoder, scripted}
+
+  defp coder(%{live: live}, scripted) do
     {adapter, opts} = if a = live[:adapter], do: {a, []}, else: {WorldCoder, scripted}
 
     {Lagrange.Loop.Stand.Live,

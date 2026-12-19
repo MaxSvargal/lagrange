@@ -230,7 +230,10 @@ defmodule Lagrange.Loop.Silences do
         {:error, "unavailable: #{name} is not on the path"}
 
       found ->
-        case System.cmd(List.to_string(found), args, stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd(List.to_string(found), args,
+               stderr_to_stdout: true,
+               deadline: 60_000
+             ) do
           {out, 0} -> {:ok, out}
           {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
         end

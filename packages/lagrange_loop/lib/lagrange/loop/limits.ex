@@ -131,7 +131,10 @@ defmodule Lagrange.Loop.Limits do
 
     with true <- is_list(exe),
          {out, 0} <-
-           System.cmd(List.to_string(exe), ["-n", "vm.loadavg"], stderr_to_stdout: true),
+           Lagrange.Loop.Spawn.cmd(List.to_string(exe), ["-n", "vm.loadavg"],
+             stderr_to_stdout: true,
+             deadline: 10_000
+           ),
          [_, five | _] <- out |> String.replace(["{", "}"], "") |> String.split(),
          {load, ""} <- Float.parse(five) do
       load
@@ -140,14 +143,65 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
-  defp slice_memory(nil), do: nil
+  @doc "The wait bound defaults to the resolved turn limit (coding-loop/FR-724)."
+  def gate_waits({config, turns}), do: config[:gate_waits] || turns
 
-  defp slice_memory(path) do
+  @doc false
+  def waiting_units([]), do: 0
+
+  def waiting_units(owners) do
+    Loop
+    |> Ash.Query.filter(owner in ^owners and is_nil(outcome) and phase in [:gate, :wait])
+    |> Ash.Query.select([:owner])
+    |> Ash.read!()
+    |> MapSet.new(& &1.owner)
+    |> MapSet.size()
+  end
+
+  @doc "The live loops among `owners` whose gate runs on a remote seat (coding-loop/FR-10185)."
+  @spec remote_units([String.t()]) :: non_neg_integer()
+  def remote_units([]), do: 0
+
+  def remote_units(owners) do
+    Loop
+    |> Ash.Query.filter(owner in ^owners and is_nil(outcome) and phase == :remote)
+    |> Ash.count!()
+  end
+
+  @doc false
+  def memory_slots(path, cost) do
+    if bytes = slice_memory(path) || total_memory() do
+      max(div(bytes, cost || @run_memory), 1)
+    end
+  end
+
+  @doc """
+  The slots the run slice's measured memory leaves (`coding-loop/FR-10184`): the
+  `flight` running plus the slice's headroom, `MemoryMax` less `MemoryCurrent`,
+  over the larger of a running unit's mean use and `cost`; nil when nothing runs or
+  the user manager on `path` gives no bound in bytes.
+  """
+  @spec slice_slots(String.t() | nil, non_neg_integer(), pos_integer() | nil) ::
+          non_neg_integer() | nil
+  def slice_slots(path, flight, cost) when flight > 0 do
+    with bound when is_integer(bound) <- slice_memory(path),
+         used when is_integer(used) <- slice_memory(path, "MemoryCurrent") do
+      flight + div(max(bound - used, 0), max(div(used, flight), cost || @run_memory))
+    end
+  end
+
+  def slice_slots(_path, _flight, _cost), do: nil
+
+  defp slice_memory(path, property \\ "MemoryMax")
+  defp slice_memory(nil, _property), do: nil
+
+  defp slice_memory(path, property) do
     with exe when is_list(exe) <- :os.find_executable(~c"systemctl", String.to_charlist(path)),
          {out, 0} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              List.to_string(exe),
-             ["--user", "show", @slice, "-p", "MemoryMax", "--value"],
+             ["--user", "show", @slice, "-p", property, "--value"],
+             deadline: 10_000,
              stderr_to_stdout: true
            ),
          bytes when is_integer(bytes) <- bytes(out) do
@@ -163,7 +217,10 @@ defmodule Lagrange.Loop.Limits do
       String.to_integer(kb) * 1024
     else
       _ ->
-        case System.cmd("sysctl", ["-n", "hw.memsize"], stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd("sysctl", ["-n", "hw.memsize"],
+               stderr_to_stdout: true,
+               deadline: 10_000
+             ) do
           {out, 0} -> bytes(out)
           _ -> nil
         end
@@ -399,7 +456,11 @@ defmodule Lagrange.Loop.Limits do
   end
 
   defp alive?(pid) when is_binary(pid),
-    do: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+    do:
+      match?(
+        {_, 0},
+        Lagrange.Loop.Spawn.cmd("kill", ["-0", pid], stderr_to_stdout: true, deadline: 10_000)
+      )
 
   defp alive?(_pid), do: false
 
@@ -431,7 +492,11 @@ defmodule Lagrange.Loop.Limits do
 
   defp systemctl(path, args) do
     with exe when is_list(exe) <- :os.find_executable(~c"systemctl", String.to_charlist(path)),
-         {out, 0} <- System.cmd(List.to_string(exe), args, stderr_to_stdout: true) do
+         {out, 0} <-
+           Lagrange.Loop.Spawn.cmd(List.to_string(exe), args,
+             stderr_to_stdout: true,
+             deadline: 60_000
+           ) do
       {:ok, out}
     else
       _ -> {:error, :unavailable}

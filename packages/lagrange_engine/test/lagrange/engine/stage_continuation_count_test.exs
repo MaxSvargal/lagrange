@@ -19,7 +19,7 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
   import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Engine
-  alias Lagrange.Engine.{Pipeline, StageExecution}
+  alias Lagrange.Engine.{Pipeline, RunWorkspace, StageExecution, Workspace}
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Test.Generators
 
@@ -127,6 +127,61 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
 
       assert StageExecution.held_while_down(context(ctx), :continue) == :continue
       assert Pipeline.continuation_delay_ms(1) == 0
+    end
+  end
+
+  describe "only a writing role continues on workspace changes (agents/FR-1951)" do
+    @describetag requirement: "agents/FR-1951"
+
+    defmodule WriterPipeline do
+      use Lagrange.Engine.Flow
+
+      roles do
+        role(:say,
+          module: Lagrange.Engine.Test.EchoRoles.Say,
+          label: "Writing",
+          description: "Writes the workspace.",
+          workspace: :writes
+        )
+      end
+
+      pipeline do
+        stage(:say, next: :complete)
+      end
+
+      routes do
+        route(:write, start: :say)
+      end
+    end
+
+    setup %{run: run} do
+      environment_id = RunWorkspace.environment_id(run)
+      assert is_binary(environment_id)
+      {:ok, root} = Workspace.ensure_workspace_for(run.tenant_id, environment_id)
+      File.write!(Path.join(root, "existing.txt"), "the person's work")
+      {:ok, root: root}
+    end
+
+    defp verdict(ctx, run, subtype) do
+      context = %Context{run: run, stage: ctx.stage, scope: ctx.scope, role_module: nil}
+      StageExecution.continuation_verdict(context, %{status: :error}, %{"subtype" => subtype})
+    end
+
+    @tag scenario: "agents/FR-1951/S1"
+    test "agents/FR-1951/S1 a read-only role sees pre-existing changes", ctx do
+      assert verdict(ctx, ctx.run, "success") == :settle
+      assert File.read!(Path.join(ctx.root, "existing.txt")) == "the person's work"
+      assert Engine.get_stage!(ctx.stage.id, scope: ctx.scope).continuations == 0
+    end
+
+    @tag scenario: "agents/FR-1951/S2"
+    test "agents/FR-1951/S2 a writer may continue its work", ctx do
+      assert verdict(ctx, %{ctx.run | pipeline: WriterPipeline}, "success") == :continue
+    end
+
+    @tag scenario: "agents/FR-1951/S3"
+    test "agents/FR-1951/S3 the harness explicitly reports a turn limit", ctx do
+      assert verdict(ctx, ctx.run, "error_max_turns") == :continue
     end
   end
 end

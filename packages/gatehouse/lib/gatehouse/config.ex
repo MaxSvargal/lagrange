@@ -152,16 +152,20 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_PERSON_TASK", :flag, nil,
      "1 marks a person task's own commit, whose Approved-By trailer commit-msg keeps."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_PRECOMMIT_JOB", :text, nil,
+     "The submitting worktree, tree and job id for a detached local precommit."},
     {"GATEHOUSE_PRECOMMIT_FIRST_RED", :flag, nil,
      "1 makes a precommit's first red start no further step under GATEHOUSE_KEEP_GOING=0."},
     {"GATEHOUSE_PREPUSH_BY", :text, nil,
      "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
+    {"GATEHOUSE_PROC", :path, nil, "A directory read in place of /proc by the host's admission."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
     {"GATEHOUSE_PUSH_DRAFT", :text, nil,
      "The draft heads a push carries, for the approved-edit check."},
     {"GATEHOUSE_PUSH_REMOTE", :text, nil,
      "The remote a push goes to, for the approved-edit check."},
     {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},
+    {"GATEHOUSE_ROOM", :path, nil, "The host's waiting room of starts."},
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEAT", :text, nil, "The seat name a published prepush verdict carries."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
@@ -469,6 +473,19 @@ defmodule Gatehouse.Config do
   end
 
   @doc """
+  `:ok` when `read/1` loads the file under `root` with the running code and
+  every extension's validation, else `{:error, message}` naming the file and
+  the refusal (`gates/FR-2001`).
+  """
+  @spec check(Path.t()) :: :ok | {:error, String.t()}
+  def check(root) do
+    _ = read(root)
+    :ok
+  rescue
+    e -> {:error, "#{path(root)}: " <> Exception.message(e)}
+  end
+
+  @doc """
   The value at the key path `path` under `root` and its source: `"file"`,
   `{:extension, module}` for a value an extension's `defaults/0` supplies,
   or `:error` when neither holds it.
@@ -601,7 +618,8 @@ defmodule Gatehouse.Config do
            contributors: [:product],
            merge: :append,
            tier: :public,
-           contract_test: LagrangeTestKit.ExtensionPointCase,
+           # An atom, not an alias: the test kit depends on Gatehouse.
+           contract_test: :"Elixir.LagrangeTestKit.ExtensionPointCase",
            since: "1.0"
          ]
        ]

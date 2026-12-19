@@ -3,7 +3,8 @@ defmodule Mix.Tasks.Lagrange.Ship do
   @moduledoc """
   Ships BRANCH... through `Ops.Ship` (`coding-loop/FR-256`): each branch,
   in order, merged alone onto the current `origin/main` with the merge
-  drivers, its generated files rewritten and compiled, is pushed to `main`
+  drivers, its generated files rewritten and compiled, the migration chain it changes
+  built on a scratch database (`coding-loop/FR-10242`), is pushed to `main`
   at once; no heavy check runs before a landing. A branch still conflicted
   is listed for one agent and one that does not compile is named; the
   others go on. The whole prepush of the

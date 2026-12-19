@@ -38,18 +38,28 @@ export MIX_ENV=test
 status=0
 nice -n 19 mix deps.get > /dev/null || { say "mix deps.get failed at ${sha:0:8}"; exit 1; }
 
-declare -A by_dir=()
+# Indexed arrays also work on Bash 3. Keep each path as a separate argument.
+dirs=()
 for f in ${files[@]+"${files[@]}"}; do
   case "$f" in
-    */test/*) d="${f%%/test/*}" rel="test/${f#*/test/}" ;;
-    *) d=. rel="$f" ;;
+    */test/*) d="${f%%/test/*}" ;;
+    *) d=. ;;
   esac
-  by_dir[$d]="${by_dir[$d]:-} $rel"
+  for seen in ${dirs[@]+"${dirs[@]}"}; do
+    [ "$seen" != "$d" ] || continue 2
+  done
+  dirs+=("$d")
 done
-for d in "${!by_dir[@]}"; do
-  # shellcheck disable=SC2086 # one word per test file
-  (cd "$d" && { [ -d deps ] || [ ! -d "$wt/deps" ] || export MIX_DEPS_PATH="$wt/deps"; } && nice -n 19 mix test ${by_dir[$d]}) ||
-    { say "mix test${by_dir[$d]} in $d failed at ${sha:0:8}"; status=1; }
+for d in ${dirs[@]+"${dirs[@]}"}; do
+  args=()
+  for f in "${files[@]}"; do
+    case "$f" in
+      */test/*) [ "${f%%/test/*}" != "$d" ] || args+=("test/${f#*/test/}") ;;
+      *) [ "$d" != . ] || args+=("$f") ;;
+    esac
+  done
+  (cd "$d" && { [ -d deps ] || [ ! -d "$wt/deps" ] || export MIX_DEPS_PATH="$wt/deps"; } && nice -n 19 mix test "${args[@]}") ||
+    { say "mix test ${args[*]} in $d failed at ${sha:0:8}"; status=1; }
 done
 
 for s in ${steps[@]+"${steps[@]}"}; do

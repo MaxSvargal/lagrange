@@ -80,7 +80,7 @@ defmodule Lagrange.Loop.Settle do
           is_binary(run.ask),
           old?(run, now),
           not String.starts_with?(run.ask, "withdrawn:"),
-          Decide.addressee(root, run) == "orchestrator",
+          machine_ask?(run.ask) or Decide.addressee(root, run) == "orchestrator",
           {class, action} = classify(root, at, run, run_ctx),
           action != nil,
           decision = act(root, run, class, action),
@@ -137,12 +137,29 @@ defmodule Lagrange.Loop.Settle do
     end
   end
 
+  @doc """
+  The class and the line this pass would answer the ask `text` of `run`
+  with, at the base `commit`, for the runner to give in the run's session before any item
+  opens (`coding-loop/FR-10402`); nil when the pass would hold, escalate or
+  leave it.
+  """
+  @spec in_session(Path.t(), String.t(), struct(), String.t()) :: {String.t(), String.t()} | nil
+  def in_session(root, commit, run, text) do
+    case classify(root, commit, %{run | ask: text}, %{names: names(root, commit), standing: []}) do
+      {class, {:answer, line}} -> {class, line}
+      _ -> nil
+    end
+  end
+
   defp ask(root, run, ctx) do
     text = run.ask
 
     cond do
       match = Regex.run(@base_ask, text) ->
         base_moved(root, run, match, ctx)
+
+      cause = Blocked.env_fault(text) ->
+        environment(root, run, cause, text)
 
       String.starts_with?(text, "the repository's hook refused") ->
         refused(root, run, text, ctx)
@@ -234,6 +251,30 @@ defmodule Lagrange.Loop.Settle do
           "retry: #{line}"}}
     end
   end
+
+  # `coding-loop/FR-10195`: a machine fault is run again on a fresh slot up to
+  # `Blocked.env_limit/0` times, then alerted to the orchestrator; never the person's.
+  defp environment(root, run, cause, text) do
+    if tries(root, run, "environment") < Blocked.env_limit() do
+      {"environment",
+       {:retry, "a machine fault (#{cause}); the runner starts the task again on a fresh slot"}}
+    else
+      {"environment",
+       {:alert,
+        "run #{short(run)} of #{run.change} #{run.task} met the machine fault #{cause} " <>
+          "#{Blocked.env_limit()} times; heal it on the host: " <>
+          (text |> String.split("\n") |> hd() |> String.slice(0, 240))}}
+    end
+  end
+
+  @doc """
+  Whether `ask` waits on the machine, not on a decision: a usage limit
+  refusal or a machine fault (`Blocked.env_fault/1`). The runner settles it,
+  and the orchestrator may answer it, whoever it was escalated to
+  (`coding-loop/FR-10195`, `coding-loop/FR-10197`).
+  """
+  @spec machine_ask?(String.t() | nil) :: boolean()
+  def machine_ask?(ask), do: is_binary(ask) and (limited?(ask) or Blocked.env_fault(ask) != nil)
 
   @doc "The ask of a run a usage limit refusal parked (`coding-loop/FR-013`)."
   @spec limit_ask(String.t()) :: String.t()

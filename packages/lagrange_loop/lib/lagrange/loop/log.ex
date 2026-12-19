@@ -7,13 +7,22 @@ defmodule Lagrange.Loop.Log do
 
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
-  @doc "The log of the loop of `root` whose id starts with `prefix`, or the newest one."
+  @doc """
+  The log of the loop of `root` whose id starts with `prefix`, else of the
+  loop of the one run whose id starts with it (the id an inbox line leads
+  with, `coding-loop/FR-2063`), or the newest loop.
+  """
   @spec text(Path.t(), String.t() | nil) :: {:ok, String.t()} | {:error, String.t()}
   def text(root, prefix \\ nil) do
     root = Path.expand(root)
 
     loops =
-      Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix}) |> Ash.read!()
+      case Loop
+           |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix})
+           |> Ash.read!() do
+        [] when is_binary(prefix) -> of_run(root, prefix)
+        loops -> loops
+      end
 
     case List.first(loops) do
       nil ->
@@ -32,6 +41,19 @@ defmodule Lagrange.Loop.Log do
              Enum.map(events, &line/1),
            "\n"
          ) <> "\n"}
+    end
+  end
+
+  defp of_run(root, prefix) do
+    with true <- prefix =~ ~r/^[0-9a-f-]+$/,
+         [run] <-
+           TaskRun
+           |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix})
+           |> Ash.read!(),
+         {:ok, loop} <- Ash.get(Loop, run.loop_id) do
+      [loop]
+    else
+      _ -> []
     end
   end
 

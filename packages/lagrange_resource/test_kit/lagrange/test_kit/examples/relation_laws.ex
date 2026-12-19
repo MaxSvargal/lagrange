@@ -2,14 +2,17 @@ if Mix.env() == :test do
   defmodule Lagrange.Examples.RelationLaws do
     @moduledoc """
     The property each declared relation of a `verification` section derives
-    (`verification/FR-1244`), as the product's member of a fresh tenant.
+    (`verification/FR-1244`), as the product's member of a fresh tenant, over
+    documents drawn with their lines (`verification/FR-10454`).
     `commutes [:a, :b]`: two drawn documents, each with one of the actions,
-    run in both orders from one state, leave the same rows of the domain's
-    tenant-scoped resources. `conserves :m, over: [:a]`: the sum of `m` over
-    the tenant's rows is the same before and after a drawn sequence of the
-    actions; a uuid argument is given the id of another drawn row. An
-    action that refuses in both orders, or in a sequence, proves nothing;
-    draws of which none ran fail. A failing draw prints the shrunk
+    run in both orders from one state, leave the same rows of the
+    tenant-scoped resources of the domain, of the resources its
+    relationships reach and of `on:`. `conserves :m, over: [:a]`: the
+    sum of `m` over the tenant's rows is the same before and after a drawn
+    sequence of the actions; a uuid argument is given the id of another
+    drawn row. An action that refuses in both orders, or in a sequence,
+    proves nothing; draws of which none ran fail, and with `on:`, draws
+    of which none moved a row of it. A failing draw prints the shrunk
     documents or sequence.
     """
     @moduledoc tier: :internal
@@ -26,7 +29,18 @@ if Mix.env() == :test do
       built = Given.base(:member, opts[:product])
       pinned = Given.references(resource, built.tenant)
       ran = :counters.new(1, [])
-      setting = %{resource: resource, built: built, pinned: pinned, ran: ran}
+      compared = TenantRows.compared(resource, law.on)
+      moved = :counters.new(1, [])
+
+      setting = %{
+        resource: resource,
+        built: built,
+        pinned: pinned,
+        ran: ran,
+        compared: compared,
+        moves: law.on,
+        moved: moved
+      }
 
       Properties.check(
         subject(resource, law),
@@ -43,7 +57,7 @@ if Mix.env() == :test do
               "every one was refused"
       end
 
-      :ok
+      TenantRows.moved!(subject(resource, law), law.on, moved)
     end
 
     @doc "The subject key of `law`."
@@ -59,7 +73,7 @@ if Mix.env() == :test do
         StreamData.bind(StreamData.member_of(actions), fn action ->
           StreamData.fixed_map(%{
             action: StreamData.constant(action),
-            row: Generator.row(setting.resource, setting.pinned),
+            row: Generator.document(setting.resource, setting.pinned),
             input: Generator.input(setting.resource, action, setting.pinned)
           })
         end)
@@ -78,7 +92,7 @@ if Mix.env() == :test do
         end)
 
       StreamData.fixed_map(%{
-        rows: StreamData.list_of(Generator.row(setting.resource, setting.pinned), length: 2),
+        rows: StreamData.list_of(Generator.document(setting.resource, setting.pinned), length: 2),
         commands: StreamData.list_of(command, min_length: 1, max_length: 4)
       })
     end
@@ -88,9 +102,10 @@ if Mix.env() == :test do
         for {document, at} <- Enum.with_index(documents, 1),
             do: document |> Map.put(:at, at) |> Map.put(:seeded, seed(document.row, setting))
 
-      resources = TenantRows.resources([setting.resource, Info.domain(setting.resource)])
+      before = TenantRows.records(setting.compared, setting.built)
       post = fn order -> Enum.map(order, &post(&1, setting)) end
-      [{first, left}, {second, right}] = trials(resources, setting, documents, post)
+      [{first, left}, {second, right}] = trials(setting.compared, setting, documents, post)
+      moved(setting, left, before)
 
       cond do
         Enum.all?(first ++ second, &(&1 != :ok)) -> :ok
@@ -99,11 +114,28 @@ if Mix.env() == :test do
       end
     end
 
-    defp run(%Conserves{measure: measure}, draw, setting) do
+    # Each draw runs from one state: its rows are undone, so the tenant does not grow.
+    defp run(%Conserves{} = law, draw, setting) do
+      case TenantRows.trial(setting.compared, setting.built, fn ->
+             conserve(law, draw, setting)
+           end) do
+        {{:error, _why} = failed, _rows} -> failed
+        _kept -> :ok
+      end
+    end
+
+    defp conserve(%Conserves{measure: measure}, draw, setting) do
       rows = Enum.map(draw.rows, &seed(&1, setting))
       before = sum(measure, setting)
+      held = TenantRows.records(setting.compared, setting.built)
       results = Enum.map(draw.commands, &command(&1, rows, setting))
       now = sum(measure, setting)
+
+      moved(
+        setting,
+        TenantRows.rows(TenantRows.records(setting.compared, setting.built), held),
+        held
+      )
 
       cond do
         not Decimal.equal?(before, now) ->
@@ -124,6 +156,10 @@ if Mix.env() == :test do
           do: TenantRows.trial(resources, setting.built, fn -> post.(order) end)
     end
 
+    defp moved(setting, rows, before) do
+      if TenantRows.moved?(rows, before, setting.moves), do: :counters.add(setting.moved, 1, 1)
+    end
+
     defp ran(setting) do
       :counters.add(setting.ran, 1, 1)
       :ok
@@ -137,13 +173,7 @@ if Mix.env() == :test do
         "#{inspect(second)} and left #{TenantRows.show(TenantRows.missing(right, left))}"
     end
 
-    defp seed(row, setting),
-      do:
-        Given.seed(
-          setting.resource,
-          Generator.unique(row, setting.resource),
-          setting.built.tenant
-        )
+    defp seed(row, setting), do: Given.document(setting.resource, row, setting.built.tenant)
 
     defp post(document, setting),
       do: call(document.action, document.seeded, document.input, setting)

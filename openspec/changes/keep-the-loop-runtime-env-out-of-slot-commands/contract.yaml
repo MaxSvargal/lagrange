@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10330/S1
+    test: test/lagrange/loop/slot_env_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10330/S2
+    test: test/lagrange/loop/slot_env_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10390/S1
+    test: test/lagrange/loop/spawn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10390/S2
+    test: test/lagrange/loop/spawn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10390/S3
+    test: test/lagrange/loop/spawn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10390/S4
+    test: test/lagrange/loop/spawn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10390/S5
+    test: test/lagrange/loop/spawn_sentinel_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10390/S6
+    test: test/lagrange/loop/task_gate_guards_env_test.exs
+    app: lagrange_loop

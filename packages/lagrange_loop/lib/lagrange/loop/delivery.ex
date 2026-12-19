@@ -5,8 +5,9 @@ defmodule Lagrange.Loop.Delivery do
   through `Lagrange.Loop.Runner.answer/4` with the recorded text, and the
   item closes once the run left its ask. A delivery that ends with the run
   still waiting records `delivery_failed`, keeps the decision for the
-  watch to try again, and after the third failure of one decision clears
-  it and names the fault on the item, so the ask waits for a new answer.
+  watch to try again with a backoff (`due?/3`), and after the third failure
+  of one decision clears it, names the fault on the item and raises one
+  `harness:delivery:` item for the orchestrator (`coding-loop/FR-10180`).
   The delivery's command records `delivery_began` once Mix has started it,
   before the run's turn, so the watch tells a delivery that never began
   from one that runs (`coding-loop/FR-1976`).
@@ -74,7 +75,7 @@ defmodule Lagrange.Loop.Delivery do
 
     case call_answer(root, run, item, opts ++ rule ++ cause) do
       {:error, reason} = error ->
-        failed(root, {run, item}, reason, waits: Runner.slot_wait?(reason))
+        failed(root, {run, item}, reason, waits: Runner.wait?(reason))
         error
 
       result ->
@@ -135,11 +136,7 @@ defmodule Lagrange.Loop.Delivery do
     waits = opts[:waits] == true
     record(root, {run, item}, "delivery_failed", %{"reason" => reason, "waits" => waits})
 
-    tries =
-      for e <- events(root, {run, item}),
-          e.kind == "delivery_failed",
-          e.data["waits"] != true,
-          do: e
+    tries = tries(root, {run, item})
 
     if waits or length(tries) < @tries do
       mark(item, "queued")
@@ -157,7 +154,35 @@ defmodule Lagrange.Loop.Delivery do
         action: :revise
       )
 
+      Inbox.alert(root, nil, %{
+        kind: "alert",
+        addressee: "orchestrator",
+        change: run.change,
+        task: run.task,
+        key: "harness:delivery:" <> String.slice(run.id, 0, 8),
+        reason:
+          "run #{String.slice(run.id, 0, 8)}: the answer #{inspect(item.decision)} by " <>
+            "#{item.decided_by} was not delivered after #{@tries} tries: #{reason}",
+        data: %{"cause" => "delivery"}
+      })
+
       :reopened
+    end
+  end
+
+  @doc """
+  Whether the decision `item` holds on `run` is due again at `now`
+  (`coding-loop/FR-10180`): the first retry at once, then n counted
+  failures wait 60 s * 2^(n-2) after the newest.
+  """
+  @spec due?(Path.t(), {struct(), struct()}, DateTime.t()) :: boolean()
+  def due?(root, {run, item}, now) do
+    case tries(root, {run, item}) do
+      tries when length(tries) < 2 ->
+        true
+
+      tries ->
+        DateTime.diff(now, List.last(tries).inserted_at) >= 60 * Integer.pow(2, length(tries) - 2)
     end
   end
 
@@ -252,6 +277,9 @@ defmodule Lagrange.Loop.Delivery do
     |> Enum.map(& &1.data["owner"])
     |> Enum.uniq()
   end
+
+  defp tries(root, rec),
+    do: for(e <- events(root, rec), e.kind == "delivery_failed", e.data["waits"] != true, do: e)
 
   defp events(root, {run, item}) do
     at = DateTime.to_iso8601(item.decided_at)

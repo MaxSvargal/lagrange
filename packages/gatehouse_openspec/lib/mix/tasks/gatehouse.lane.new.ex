@@ -9,13 +9,17 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   checkout's `deps/` and `_build/` into it, runs the session hook's
   once-per-lock preparation and installs the githooks, then prints the path
   (`testing/FR-1109`). It refuses an existing branch or directory. With
-  `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`).
+  `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`) and
+  prints the tasks of CHANGE the loop runs or converged unlanded, which the
+  lane does not do.
   `--branch` names the branch in place of `lane/NAME`. `--kit PATH` writes the
   kit checkout's absolute path to `lagrange-path` in the worktree's git
   directory, the `LAGRANGE_PATH` of the lane's hooks; one that is not a
   directory creates nothing (`verification/FR-1300`). After the preparation
   the lane's dependencies are checked against its `mix.lock` and fetched once
   when they do not match; `--no-ready` skips that (`coding-loop/FR-832`).
+  It first waits its turn in the host's waiting room (`testing/FR-9332`), ranked by
+  the change's value, until the host has room for a lane; a deferred change takes no place.
 
       mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]
   """
@@ -46,9 +50,36 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
         _ -> Mix.raise(@usage)
       end
 
-    case Gatehouse.OpenSpec.LaneNew.create(Gatehouse.Config.root(), name, opts) do
+    root = Gatehouse.Config.root()
+
+    with {:error, reason} <- Gatehouse.HeavyRun.Room.wait("lane", rank(root, opts[:change])),
+         do: Mix.raise("gatehouse.lane.new: " <> reason)
+
+    case Gatehouse.OpenSpec.LaneNew.create(root, name, opts) do
       {:ok, path} -> Mix.shell().info(path)
       {:error, message} -> Mix.raise("gatehouse.lane.new: " <> message)
+    end
+  end
+
+  defp rank(_root, nil), do: {3, 0}
+
+  defp rank(root, change) do
+    roadmap = Gatehouse.OpenSpec.Roadmap.build(root)
+
+    case Enum.find(roadmap.changes, &(&1.id == change)) do
+      %{state: :deferred} ->
+        nil
+
+      %{priority: 0} ->
+        {0, 0}
+
+      row when row != nil ->
+        if Enum.any?(roadmap.changes, &(change in &1.unmet_dependencies)),
+          do: {1, row.priority || 0},
+          else: if(row.priority, do: {2, row.priority}, else: {3, 0})
+
+      nil ->
+        {3, 0}
     end
   end
 end

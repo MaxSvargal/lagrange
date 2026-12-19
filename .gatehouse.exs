@@ -25,9 +25,6 @@
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     bytes: "docs/agents/bytes.ceiling",
-    # Loaded by every session: over its row fails the diff that touched it
-    # (verification/FR-1094, owner decisions 2 and 3).
-    hot: ["CLAUDE.md", "AGENTS.md"],
     unenforced: "docs/agents/unenforced-rules.ceiling",
     links: [
       "CLAUDE.md",
@@ -264,7 +261,8 @@
   # The lander proves a queued lane on this host (coding-loop/FR-682).
   land: [proof: :local, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
   text: [
-    cyrillic: :forbid,
+    # Owner 2026-12-18: Cyrillic is not blocked anywhere; in code it warns (verification/FR-9189).
+    cyrillic: [code: :warn],
     allow: [
       {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
        "Russian translations; move out by ship-russian-translations-as-a-locale-package"},

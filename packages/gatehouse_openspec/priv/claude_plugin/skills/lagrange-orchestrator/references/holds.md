@@ -29,6 +29,13 @@ for, so check for it yourself.
 3. **A landing includes its archive.** When a change's last task closes,
    archive it in the same landing. A landed, unarchived change blocks
    every change that depends on it, and nothing reports that.
+   A task that only waits (a measurement, a check, a reconciliation, a
+   live source, another draft, a scope cut) is not a reason to keep a
+   change open: tag it `{later: TARGET REASON}`, TARGET the open change or
+   the doc it moves to (`verification/FR-10632`). A dependency whose open
+   tasks are all later tasks counts as done, so its dependents start, and
+   its archive moves each later task to its target, ticked and naming it
+   (`verification/FR-10633`). Never park or hold a change for such a task. (advisory: the status check refuses a later tag with no target; what to defer is the orchestrator's call)
 4. **A park is not a failure.** Before you count a park against a change
    or a stream, ask what blocks it: a dependency, a person, an external
    resource, or the change itself. Only the last is a failure. A breaker

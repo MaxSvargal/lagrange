@@ -57,6 +57,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   alias Gatehouse.OpenSpec.{
     Approve.Plan,
     DependencyMet,
+    ForwardReview,
     DeriveContract,
     Escalation,
     Guards,
@@ -96,7 +97,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     with :ok <- narrow_actor(narrow?, by, if(check?, do: :person, else: actor), names),
          :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
          {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])),
-         :ok <- commit_text(opts, person) do
+         :ok <- commit_text(opts, person, root) do
       settings = Gatehouse.OpenSpec.settings(root)
       tree = Tree.load(root, settings)
       changes = Map.new(tree.changes, &{&1.id, &1})
@@ -224,13 +225,13 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   # `verification/FR-1426`: the person and each extra trailer go into the commit message, so
   # Cyrillic in them is refused before a file is written.
-  defp commit_text(opts, person) do
+  defp commit_text(opts, person, root) do
     rows = [{"Person", person} | Keyword.get(opts, :trailers, [])]
 
     bad =
       for {key, value} <- rows,
           is_binary(value),
-          match?({:error, _}, Gatehouse.MessageCheck.text("#{key}: #{value}")),
+          match?({:error, _}, Gatehouse.MessageCheck.text("#{key}: #{value}", root)),
           do: key
 
     cond do
@@ -276,6 +277,7 @@ defmodule Gatehouse.OpenSpec.Approve do
             with nil <- metric_refusal(settings, change),
                  nil <- contract_refusal(root, settings, change, check?),
                  nil <- proposed_refusal(root, settings, change),
+                 nil <- forward_refusal(root, change),
                  {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
                  nil <- escalation(root, settings, by, change) do
               plan
@@ -284,6 +286,13 @@ defmodule Gatehouse.OpenSpec.Approve do
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
         end
+    end
+  end
+
+  defp forward_refusal(root, change) do
+    case ForwardReview.findings(root, change: change.id) do
+      [] -> nil
+      [finding | _] -> {"approve.forward_review", finding.message}
     end
   end
 

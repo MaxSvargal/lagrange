@@ -18,11 +18,58 @@ defmodule Lagrange.Loop.SettingsLayerTest do
              "BASH_MAX_TIMEOUT_MS" => "3600000",
              "BASH_MAX_OUTPUT_LENGTH" => "15000",
              "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
+             "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS" => "0",
              "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
            }
 
     assert [%{"hooks" => [%{"command" => command}]}] = settings["hooks"]["PostToolUse"]
     assert command =~ "LAGRANGE_LOOP_SOFT"
+  end
+
+  @runner_gates [
+    "Bash(mix openspec.check:*)",
+    "Bash(mix gatehouse.openspec.ids:*)",
+    "Bash(mix gatehouse.openspec.check:*)",
+    "Bash(mix precommit:*)",
+    "Bash(mix gatehouse.quiet:*)"
+  ]
+
+  test "the coder's layer denies the gates the runner runs after the turn, and the brief says so",
+       %{dir: dir} do
+    for request <- [
+          first_request(dir, nil),
+          first_request(Path.join(dir, "allow"), "[turn_waits: :allow]")
+        ] do
+      assert JSON.decode!(request.settings)["permissions"]["deny"] == @runner_gates
+      refute request.system =~ "gatehouse.quiet"
+    end
+  end
+
+  # guards: coding-loop/FR-1897 a print-mode session is not stopped while
+  # its background work runs; a product's own value wins.
+  @tag scenario: "coding-loop/FR-1897/S1"
+  test "the layer carries the background wait ceiling" do
+    env = JSON.decode!(Prompt.settings())["env"]
+
+    assert env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] == "0"
+    assert env["BASH_DEFAULT_TIMEOUT_MS"] == "600000"
+    assert env["BASH_MAX_TIMEOUT_MS"] == "3600000"
+  end
+
+  @tag scenario: "coding-loop/FR-1897/S2"
+  test "a product override of the ceiling wins", %{dir: dir} do
+    product = %{"env" => %{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS" => "600000"}}
+    env = JSON.decode!(Prompt.settings(:deny, 15_000, false, product))["env"]
+    assert env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] == "600000"
+    assert env["BASH_DEFAULT_TIMEOUT_MS"] == "600000"
+
+    File.mkdir_p!(Path.join(dir, ".claude"))
+    File.write!(Path.join(dir, ".claude/settings.json"), JSON.encode!(product))
+    seat = %{config: [], worktree: dir}
+
+    assert JSON.decode!(Lagrange.Loop.Turn.coder_settings(seat))["env"][
+             "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"
+           ] == "600000"
   end
 
   defp first_request(dir, config) do

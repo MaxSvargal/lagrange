@@ -134,10 +134,14 @@ defmodule Gatehouse.Catches do
   """
   @spec cheap(Path.t(), String.t() | atom(), number()) :: MapSet.t(String.t())
   def cheap(root, gate, threshold) do
+    cheap_from(Events.read(root, kind: "gate_step"), gate, threshold)
+  end
+
+  @doc false
+  def cheap_from(events, gate, threshold) do
     gate = Events.key(to_string(gate))
 
-    for %{"data" => %{"gate" => ^gate, "step" => step} = data} <-
-          Events.read(root, kind: "gate_step"),
+    for %{"kind" => "gate_step", "data" => %{"gate" => ^gate, "step" => step} = data} <- events,
         data["status"] not in ["cached", "earlier"],
         reduce: %{} do
       acc -> Map.update(acc, step, [data], &[data | &1])
@@ -152,6 +156,56 @@ defmodule Gatehouse.Catches do
       if length(passes) >= @cheap_passes and median(passes) < threshold, do: [step], else: []
     end)
     |> MapSet.new()
+  end
+
+  @doc false
+  def priorities(events, gate) do
+    key = Events.key(to_string(gate))
+
+    events
+    |> Enum.filter(&(&1["data"]["gate"] == key and &1["kind"] in ["gate_run", "gate_step"]))
+    |> Enum.chunk_by(&{&1["at"], &1["sha"], &1["lane"]})
+    |> Enum.flat_map(&graded_steps/1)
+    |> Enum.take(-@cheap_window)
+    |> List.flatten()
+    |> Enum.group_by(& &1["step"])
+    |> Enum.flat_map(fn {step, rows} ->
+      counted = Enum.filter(rows, &(&1["status"] in ["ok", "warned", "failed"]))
+
+      times =
+        for row <- counted,
+            row["status"] != "failed",
+            is_number(row["seconds"]),
+            do: row["seconds"]
+
+      failures = Enum.count(counted, &(&1["status"] == "failed"))
+
+      if length(counted) >= 20 and times != [] do
+        [{step, failures / max(median(times), 0.1)}]
+      else
+        []
+      end
+    end)
+    |> Map.new()
+  end
+
+  defp graded_steps(events) do
+    case Enum.reverse(events) do
+      [%{"kind" => "gate_run", "data" => %{"status" => status, "steps" => n}} | steps]
+      when status in ["passed", "failed"] and length(steps) == n ->
+        rows = Enum.map(steps, & &1["data"])
+
+        complete =
+          Enum.all?(steps, &(&1["kind"] == "gate_step")) and
+            not Enum.any?(rows, &(&1["status"] == "environment"))
+
+        if complete and (status == "passed" or Enum.any?(rows, &(&1["status"] == "failed"))),
+          do: [rows],
+          else: []
+
+      _ ->
+        []
+    end
   end
 
   defp median(values) do

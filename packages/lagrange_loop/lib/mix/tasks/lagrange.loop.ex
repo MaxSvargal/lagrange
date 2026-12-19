@@ -126,19 +126,24 @@ defmodule Mix.Tasks.Lagrange.Loop do
   item once (`coding-loop/FR-206`): the first valid act wins, the same
   person's repeat reports `already applied`, and any other later act is
   refused with `already decided by NAME at TIME` and an `item_conflict` event.
-  `--by orchestrator` may not decide an item addressed to the person.
+  `--by orchestrator` may not decide an item addressed to the person unless
+  the estate's `person_delegate:` delegates it (`coding-loop/FR-10302`).
 
   `approve` on a detached `HEAD` puts its commit on `approve/<sha8>`, pushes
   that branch to the base's remote and checks out the earlier commit again
   (`coding-loop/FR-730`); with no such remote it refuses before deciding
-  anything (`coding-loop/FR-732`).
+  anything (`coding-loop/FR-732`). In a watch's repository root it makes that
+  commit in a detached checkout of the remote's fetched base, removed afterwards
+  (`coding-loop/FR-10193`).
 
   `setup` creates and migrates the database and writes the OS service unit of
   the profile's `service` (`coding-loop/FR-141`): a `launchd` user agent, a
   `systemd` user unit, or nothing for `none`, running `mix lagrange.loop
   watch` in this checkout. It prints the unit's path and the command that
   enables it, and never enables it. With no `loop: [prepare:]` it prints the
-  one the product's assets call for (`coding-loop/FR-654`).
+  one the product's assets call for (`coding-loop/FR-654`). `migrate` applies
+  the pending loop migrations of this code alone, as a runtime switch does
+  before it points the unit at new code (`coding-loop/FR-10319`).
 
   `mcp` serves every other command but `setup` as one MCP tool on standard
   input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`), recording its
@@ -215,6 +220,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     switches!(List.first(rest), opts, invalid)
     lifts!(opts)
     event!(opts)
+    orchestrator_lift!(rest, opts)
 
     if context[:read_only],
       do: runtime_config(),
@@ -231,6 +237,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     wait = opts[:wait]
     change = opts[:change]
     held_target = held_target(opts)
+    provider = opts[:provider]
     holder = opts[:holder]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(cwd())
@@ -249,6 +256,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case rest do
       ["setup"] ->
         setup(profile)
+
+      ["migrate"] ->
+        :ok
 
       ["mcp"] ->
         with_repo(&mcp/0, :unchecked)
@@ -360,6 +370,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
             opts[:waste] -> waste_metrics(opts)
             opts[:tokens] -> token_metrics(opts)
             opts[:gate_time] -> gate_time_metrics(opts)
+            opts[:no_edit] -> no_edit_metrics(opts)
             opts[:autonomy] -> autonomy_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
             true -> metrics(opts)
@@ -371,6 +382,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["deploy"] when staging ->
         with_repo(fn -> as_runner(fn -> deploy_staging(opts) end) end)
+
+      ["pause"] when provider != nil ->
+        provider_pause(opts, profile)
+
+      ["resume"] when provider != nil ->
+        provider_resume(opts, profile)
+
+      ["limits", name, n] ->
+        provider_limits(name, n, opts, profile)
 
       ["pause"] when steward ->
         with_repo(fn -> pause_steward(opts) end)
@@ -802,6 +822,38 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # `coding-loop/FR-1896`: an orchestrator's hold on a loop, a change, a
+  # stream or the unprioritized starts names what lifts it: words in
+  # `--lift`, a condition in `--lifts` or an event in `--until-event`.
+  # Staging and steward pauses keep their own resume.
+  defp orchestrator_lift!(["pause" | _], opts) do
+    blank? = fn value -> is_nil(value) or String.trim(value) == "" end
+
+    if opts[:by] == "orchestrator" and not (opts[:staging] == true or opts[:steward] == true) and
+         blank?.(opts[:lift]) and is_nil(opts[:lifts]) and is_nil(opts[:until_event]) do
+      Mix.raise(
+        "pause --by orchestrator: name what lifts the hold with --lift TEXT " <>
+          "(a condition in words) or --until-event EVENT; no hold placed",
+        exit_status: 2
+      )
+    end
+
+    if opts[:lift] && blank?.(opts[:lift]) do
+      Mix.raise("pause: --lift TEXT takes a non-blank condition; no hold placed", exit_status: 2)
+    end
+
+    :ok
+  end
+
+  defp orchestrator_lift!(_rest, _opts), do: :ok
+
+  # The options of a change hold: its reason and its lift, a parsed
+  # `--lifts` condition first, else the words of `--lift`.
+  defp change_lifts(opts) do
+    lifts = opts[:lifts] || (opts[:lift] && String.trim(opts[:lift]))
+    Keyword.take(opts, [:reason]) ++ if(lifts, do: [lifts: lifts], else: [])
+  end
+
   # `coding-loop/FR-906`: an event or act that does not parse places no hold.
   defp event!(opts) do
     event = opts[:until_event]
@@ -968,6 +1020,21 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  defp no_edit_metrics(opts) do
+    since = DateTime.add(DateTime.utc_now(), -(opts[:days] || 1) * 86_400)
+    rows = Lagrange.Loop.Vitals.no_edit_hours(cwd(), since)
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(rows))
+    else
+      for r <- rows,
+          do:
+            Mix.shell().info(
+              "#{r["window"]}  turns #{r["turns"] || "-"}  no edit #{r["no_edit"] || "-"}"
+            )
+    end
+  end
+
   defp metrics_days(opts) do
     rows =
       Status.metrics(cwd(), opts[:days] || 7, DateTime.utc_now(), policy: opts[:policy])
@@ -987,11 +1054,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
           "#{r["day"]}  idle #{r["idle_hours"]}h  idle parked #{r["idle_parked_minutes"]}m  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}  failed transient #{r["failed_transient"]} merits #{r["failed_merits"]}  retries converged #{r["retries_converged"]}  untriaged #{r["untriaged"]}" <>
             "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
             "checkout lag #{r["checkout_lag_commits"]} commits #{r["checkout_lag_hours"]}h  " <>
-            adherence_line(r) <> seat_line(r) <> if(r["unattended"], do: "  unattended", else: "")
+            adherence_line(r) <>
+            seat_line(r) <>
+            turn_share_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
       end
     end
   end
+
+  defp turn_share_line(%{"turn_share" => nil}), do: "  turn share n/a (target >= 80 %)"
+
+  defp turn_share_line(%{"turn_share" => percent}),
+    do: "  turn share #{percent} % (target >= 80 %)"
 
   # `coding-loop/FR-562`: the seat's coding share and idle minutes by cause.
   defp seat_line(%{"coding_share" => share} = r) when is_integer(share) do
@@ -1127,11 +1201,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp watch_ticks(root, tick_opts, wait, before) do
     before =
-      if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
+      if Lagrange.Loop.ProductBuild.ensure(root, Keyword.take(tick_opts, [:base])) == :ok do
         decision = Watch.tick(root, tick_opts)
         Mix.shell().info(Watch.summary(decision, before))
         work = Watch.startable(decision)
-        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+
+        # A held tick or one with a raised step leaves the last stamp standing.
+        if decision.complete,
+          do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+
         Map.take(decision, [:waiting])
       else
         before
@@ -1253,8 +1331,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp steer(opts), do: Keyword.take(opts, [:rev, :by]) ++ [surface: surface()]
 
-  # `--for` keeps one addressee's items; `--wait SECONDS` first blocks until
-  # a new item opens for it, keeping the wait marker (`coding-loop/FR-756`).
+  # `--for` keeps one addressee's items, and `--critical` the critical ones;
+  # `--wait SECONDS` first blocks until a new item opens for it, keeping the
+  # wait marker (`coding-loop/FR-756`). Each line leads with the id that acts
+  # on it (`coding-loop/FR-2063`).
   defp inbox(opts) do
     root = cwd()
     addressee = opts[:for]
@@ -1277,18 +1357,28 @@ defmodule Mix.Tasks.Lagrange.Loop do
         Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
 
     for run <- withdrawn do
-      log = "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
-      Mix.shell().info("none\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
+      short = String.slice(run.id, 0, 8)
+      log = "loop #{String.slice(run.loop_id, 0, 8)}; mix lagrange.loop log #{short}"
+      Mix.shell().info("#{short}\tnone\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
     end
 
-    case Enum.filter(Lagrange.Loop.Inbox.entries(root, rows), &(addressee in [nil, &1.addressee])) do
+    addressees = Lagrange.Loop.Inbox.addressees(root, addressee)
+
+    case Enum.filter(
+           Lagrange.Loop.Inbox.entries(root, rows),
+           &((is_nil(addressee) or &1.addressee in addressees) and
+               (!opts[:critical] or &1.severity == "critical"))
+         ) do
       [] ->
         Mix.shell().info("nothing waits on a decision")
 
       entries ->
         for e <- entries do
           at = Enum.join(Enum.reject([e.change, e.task], &is_nil/1), " ")
-          Mix.shell().info("#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}")
+
+          Mix.shell().info(
+            "#{e.id}\t#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}"
+          )
         end
     end
 
@@ -1304,7 +1394,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       age = if c.time, do: Lagrange.Loop.HoldLift.age(c.time), else: "?"
 
       Mix.shell().info(
-        "none\tclaim\t#{c.change}\tclaimed by #{c.branch} on #{c.host} for #{age}\t" <>
+        "#{c.branch}\tnone\tclaim\t#{c.change}\tclaimed by #{c.branch} on #{c.host} for #{age}\t" <>
           "mix lagrange.loop release --branch #{c.branch} #{c.change}"
       )
     end
@@ -1321,7 +1411,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     items =
       Lagrange.Loop.Inbox.wait_from(cwd(), opts[:for] || "orchestrator", seconds,
         client: opts[:client] || Path.basename(System.user_home!()),
-        from_start: opts[:from_start] == true
+        from_start: opts[:from_start] == true,
+        critical: opts[:critical] == true
       )
 
     case items do
@@ -1486,20 +1577,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
       |> Ash.read!()
 
     Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
+    lifted(target, length(holds), opts)
     Mix.shell().info("lifted #{length(holds)} hold(s) of #{target}")
   end
 
+  # `coding-loop/FR-2065`: a resume's `--reason` is kept on the lift.
+  defp lifted(target, n, opts),
+    do: Lagrange.Loop.HoldLift.record(cwd(), target, by(opts), opts[:reason], n)
+
   defp event_hold(opts) do
-    case opts[:until_event] do
-      nil -> %{}
-      event -> Map.new([lifts: event] ++ event_attrs(opts))
+    case {opts[:until_event], opts[:lift]} do
+      {nil, lift} when is_binary(lift) -> %{lifts: String.trim(lift)}
+      {nil, _} -> %{}
+      {event, _} -> Map.new([lifts: event] ++ event_attrs(opts))
     end
   end
 
   defp until(opts, resume) do
-    case opts[:until_event] do
-      nil -> resume
-      event -> event <> if(act = opts[:then], do: ", then #{act}", else: "")
+    case {opts[:until_event], opts[:lift]} do
+      {nil, lift} when is_binary(lift) -> String.trim(lift)
+      {nil, _} -> resume
+      {event, _} -> event <> if(act = opts[:then], do: ", then #{act}", else: "")
     end
   end
 
@@ -1511,6 +1609,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       |> Ash.read!()
 
     Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
+    lifted("all", length(holds), opts)
     Mix.shell().info("lifted #{length(holds)} hold(s)")
   end
 
@@ -1546,6 +1645,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_staging(root, opts) do
     {:ok, n} = Lagrange.Loop.Staging.resume(root, by(opts))
+    lifted("staging", n, opts)
     Mix.shell().info("lifted #{n} staging hold(s)#{of(opts)}")
   end
 
@@ -1560,6 +1660,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_steward(opts) do
     {:ok, n} = Lagrange.Loop.Steward.Pause.resume(steward_of(opts), by(opts))
+    lifted("steward", n, opts)
     Mix.shell().info("lifted #{n} steward hold(s)#{of(opts)}")
   end
 
@@ -1709,11 +1810,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_stream(opts) do
     {:ok, n} = Lagrange.Loop.StreamCost.resume(cwd(), opts[:stream], by(opts))
+    lifted("stream:#{opts[:stream]}", n, opts)
     Mix.shell().info("lifted #{n} hold(s) of stream #{opts[:stream]}")
   end
 
   defp resume_change(opts) do
     {:ok, n} = Lagrange.Loop.Spend.resume(cwd(), opts[:change], by(opts))
+    lifted("change:#{opts[:change]}", n, opts)
     Mix.shell().info("lifted #{n} hold(s) of change #{opts[:change]}")
 
     if stays = Lagrange.Loop.FileHold.stays(cwd(), opts[:change]),
@@ -1725,6 +1828,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_unprioritized(opts) do
     {:ok, n} = Lagrange.Loop.PriorityHold.resume(cwd(), by(opts))
+    lifted("unprioritized", n, opts)
     Mix.shell().info("lifted #{n} unprioritized hold(s)")
   end
 
@@ -1736,7 +1840,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Stop.pause_change(
            cwd(),
            change,
-           [by: by(opts)] ++ Keyword.take(opts, [:reason, :lifts]) ++ event_attrs(opts)
+           [by: by(opts)] ++ change_lifts(opts) ++ event_attrs(opts)
          ) do
       {:ok, stopped} ->
         loops =
@@ -1746,7 +1850,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
               "stopped loop(s) #{Enum.join(stopped, ", ")}, their work kept and claims released"
 
         until =
-          if l = opts[:lifts],
+          if l = opts[:lifts] || (opts[:lift] && String.trim(opts[:lift])),
             do: l,
             else: until(opts, "mix lagrange.loop resume --change #{change}")
 
@@ -1815,7 +1919,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp plan_add(id, opts) do
-    given = Keyword.take(opts, [:due, :starts, :lane, :bridge, :base]) ++ steer(opts)
+    given =
+      Keyword.take(opts, [:due, :starts, :lane, :bridge, :retired_by, :base]) ++
+        [require_retired_by: true] ++ steer(opts)
 
     case Lagrange.Loop.PlanItems.add(cwd(), id, given) do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
@@ -1837,6 +1943,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if items == [],
       do: Mix.shell().info("no open plan item"),
       else: Enum.each(items, &Mix.shell().info(Lagrange.Loop.PlanItems.line(&1)))
+
+    # `coding-loop/FR-1898`: a bridge that outlived its retiring change.
+    for line <- Lagrange.Loop.PlanItems.bridge_warnings(cwd(), items, opts[:base]),
+        do: Mix.shell().info(line)
   end
 
   defp strategy_set(opts) do
@@ -2322,14 +2432,29 @@ defmodule Mix.Tasks.Lagrange.Loop do
     lines =
       for {change, result} <- results do
         case result do
-          :ok -> {:ok, "#{change} is claimed by #{branch}"}
-          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}"}
-          {:conflict, c} -> {:error, "#{change} is not claimed: " <> Claims.refusal(c)}
-          :error -> {:error, "no claim taken: remote did not answer"}
+          :ok ->
+            {:ok, Enum.join(["#{change} is claimed by #{branch}" | held(root, change)], "\n")}
+
+          {:taken, holder} ->
+            {:error, "#{change} is claimed by #{holder}"}
+
+          {:conflict, c} ->
+            {:error, "#{change} is not claimed: " <> Claims.refusal(c)}
+
+          :error ->
+            {:error, "no claim taken: remote did not answer"}
         end
       end
 
     settle!(status, changes, lines, "nothing claimed")
+  end
+
+  # `coding-loop/FR-241`: the tasks the loop already runs, for the lane's brief.
+  defp held(root, change) do
+    case Claims.loop_tasks(root, change) do
+      [] -> []
+      lines -> ["  the loop runs these; do not do them:" | Enum.map(lines, &("    " <> &1))]
+    end
   end
 
   # A forced release drops whoever holds the claim, so it names no claimant
@@ -2461,6 +2586,41 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(report)),
       else: Mix.shell().info(String.trim_trailing(Lagrange.Loop.Checkin.format(report)))
+  end
+
+  # coding-loop/FR-186, FR-190: one provider's lanes and pause by hand.
+  defp provider_limits(name, n, opts, profile) do
+    p = declared_provider!(profile, name)
+    by = opts[:by] || "person"
+
+    case Integer.parse(n) do
+      {count, ""} ->
+        case Lagrange.Loop.ProviderState.set_lanes(profile.root, p, count, by) do
+          :ok -> Mix.shell().info("#{name}: #{count} lanes (set by #{by})")
+          {:error, reason} -> Mix.raise(reason)
+        end
+
+      _ ->
+        Mix.raise("limits #{name} takes a count of lanes, not #{inspect(n)}")
+    end
+  end
+
+  defp provider_pause(opts, profile) do
+    p = declared_provider!(profile, opts[:provider])
+    by = opts[:by] || "person"
+    Lagrange.Loop.ProviderState.pause(profile.root, p.name, by, opts[:reason])
+    Mix.shell().info("#{p.name}: paused by #{by}; its running turns complete")
+  end
+
+  defp provider_resume(opts, profile) do
+    p = declared_provider!(profile, opts[:provider])
+    Lagrange.Loop.ProviderState.resume(profile.root, p.name)
+    Mix.shell().info("#{p.name}: resumed")
+  end
+
+  defp declared_provider!(profile, name) do
+    Enum.find(profile.providers || [], &(&1.name == name)) ||
+      Mix.raise("no provider #{name} in the host profile")
   end
 
   defp limits(opts, profile) do
@@ -2707,6 +2867,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-2059`: a start applies the pending loop migrations the way setup does.
   defp started?(["run", _ | _], opts), do: !opts[:dry_run]
   defp started?(["watch"], _opts), do: true
+  defp started?(["migrate"], _opts), do: true
   defp started?(_rest, _opts), do: false
 
   defp migrate_pending! do
@@ -2830,6 +2991,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       else:
         Mix.shell().info(
           Lagrange.Loop.HealthPass.alerts(root) <>
+            (HostProfile.slots_drift(profile) || "") <>
             revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
         )
   end
@@ -2859,6 +3021,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         root: root,
         base: opts[:base] || Gatehouse.Base.ref(root),
         config: config,
+        copy_root: profile.root,
         env: runner[:env] || System.get_env(),
         sign_ins: sign_ins
       })
@@ -2871,6 +3034,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp checked(_name, :unknown), do: "unknown"
   defp checked("sign-in", {:error, reasons}), do: "signed out: " <> Enum.join(reasons, "; ")
   defp checked(_name, {:error, reasons}), do: Enum.join(reasons, "; ")
+  defp checked(_name, {:warning, reasons}), do: "warning: " <> Enum.join(reasons, "; ")
 
   defp loop(changes, opts, profile) do
     Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())
@@ -2919,8 +3083,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-1504`: the run again, in a new BEAM on the dependencies `deps.get` fetched.
   defp restart(changes, opts) do
     {_, code} =
-      System.cmd("mix", run_argv(changes, opts),
+      Lagrange.Loop.Spawn.cmd("mix", run_argv(changes, opts),
         cd: cwd(),
+        deadline: 86_400_000,
+        inherit: Lagrange.Loop.Spawn.scrubbed(),
+        max_output: :infinity,
         into: IO.stream(),
         stderr_to_stdout: true
       )
@@ -2950,8 +3117,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
           ["--unit", unit, "--", find(path, "mix") || "mix" | run_argv(changes, opts)]
 
       {_, code} =
-        System.cmd(find(path, "systemd-run"), argv,
+        Lagrange.Loop.Spawn.cmd(find(path, "systemd-run"), argv,
           cd: cwd(),
+          deadline: 86_400_000,
+          inherit: Lagrange.Loop.Spawn.scrubbed(),
+          max_output: :infinity,
           env: [{@scoped, "1"}],
           into: IO.stream(),
           stderr_to_stdout: true
@@ -3228,12 +3398,53 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp approve(names, opts) do
     root = cwd()
 
-    with {:error, reason} <- Watch.commit_refusal(root, "the approval commit"),
-         do: Mix.raise(reason)
+    case Watch.commit_refusal(root, "the approval commit") do
+      :ok ->
+        approve(root, root, names, opts)
 
-    head = Git.run!(root, ["rev-parse", "HEAD"])
-    remote = if detached?(root), do: push_remote!(root, head, names)
-    view = Watch.view(root, head, [])
+      {:error, reason} ->
+        if Git.run(root, ["config", "--type=bool", "--get", "lagrange.watchRoot"]) !=
+             {:ok, "true"},
+           do: Mix.raise(reason)
+
+        work_checkout(root, names, reason, &approve(root, &1, names, opts))
+    end
+  end
+
+  # `coding-loop/FR-10193`: in a watch's root the approval is made in a
+  # detached checkout of the base's fetched tip, pushed as `coding-loop/FR-730`
+  # pushes, and the checkout is removed; a base with no remote keeps the refusal.
+  defp work_checkout(root, names, refusal, fun) do
+    remote =
+      try do
+        push_remote!(root, Git.run!(root, ["rev-parse", "HEAD"]), names)
+      rescue
+        Mix.Error -> Mix.raise(refusal)
+      end
+
+    Git.run!(root, ["fetch", "-q", remote])
+
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "lagrange-approve-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
+    base = Gatehouse.Base.ref(root)
+    tip = if String.starts_with?(base, remote <> "/"), do: base, else: "#{remote}/#{base}"
+    Git.run!(root, ["worktree", "add", "-q", "--detach", work, tip])
+
+    try do
+      File.cd!(work, fn -> fun.(work) end)
+    after
+      Git.run(root, ["worktree", "remove", "--force", work])
+    end
+  end
+
+  defp approve(root, work, names, opts) do
+    head = Git.run!(work, ["rev-parse", "HEAD"])
+    remote = if detached?(work), do: push_remote!(work, head, names)
+    view = Watch.view(work, head, [])
 
     drafts =
       for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)),
@@ -3244,7 +3455,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     targets =
       for name <- names, r = drafts[name] do
         version =
-          case Git.run(root, ["rev-parse", "HEAD:openspec/changes/#{name}/proposal.md"]) do
+          case Git.run(work, ["rev-parse", "HEAD:openspec/changes/#{name}/proposal.md"]) do
             {:ok, blob} -> String.trim(blob)
             _ -> head
           end
@@ -3281,8 +3492,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         reraise error, __STACKTRACE__
     end
 
-    commit = Git.run!(root, ["rev-parse", "HEAD"])
-    if remote && commit != head, do: publish(root, head, commit, remote, names)
+    commit = Git.run!(work, ["rev-parse", "HEAD"])
+    if remote && commit != head, do: publish(work, head, commit, remote, names)
   end
 
   defp detached?(root), do: match?({:error, _}, Git.run(root, ["symbolic-ref", "-q", "HEAD"]))

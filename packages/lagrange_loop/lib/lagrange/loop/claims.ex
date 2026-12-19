@@ -19,13 +19,18 @@ defmodule Lagrange.Loop.Claims do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{Carried, IdClaims}
+  alias Gatehouse.OpenSpec.{Carried, IdClaims, Tasks}
   alias Lagrange.Loop.Git
   alias Lagrange.Loop.Locks
 
   @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
 
-  @type conflict :: %{lock: Locks.lock(), holder: String.t(), change: String.t()}
+  @type conflict :: %{
+          lock: Locks.lock(),
+          holder: String.t(),
+          change: String.t(),
+          ends: DateTime.t() | nil
+        }
 
   @prefix "refs/claims/"
   @gone 3600
@@ -46,7 +51,8 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   The live claims of `root`'s remote with their holders and the locks they
   hold (`coding-loop/FR-402`), and the holder's `branch`, `host` and the
-  `time` of the last take or refresh (`coding-loop/FR-392`), by change;
+  `time` of the last take or refresh (`coding-loop/FR-392`), by change,
+  with `ends`, when the claim lapses unless refreshed;
   none when it does not answer. `:lapse_hours` as for `read/2`.
   """
   @spec live(Path.t(), keyword()) :: [
@@ -56,13 +62,15 @@ defmodule Lagrange.Loop.Claims do
             locks: [Locks.lock()],
             branch: String.t(),
             host: String.t(),
-            time: DateTime.t() | nil
+            time: DateTime.t() | nil,
+            ends: DateTime.t() | nil
           }
         ]
   def live(root, opts \\ []) do
     case infos(root) do
       {:ok, remote, infos} ->
         merged? = merged_test(root, remote, Map.values(infos))
+        lapse = (opts[:lapse_hours] || @idle_hours) * 3600
 
         for {change, info} <- Enum.sort(infos),
             is_nil(lapse(info, merged?, opts)),
@@ -72,7 +80,8 @@ defmodule Lagrange.Loop.Claims do
               locks: info[:locks] || [],
               branch: info.branch,
               host: info.host,
-              time: info[:time]
+              time: info[:time],
+              ends: info[:time] && DateTime.add(info.time, lapse)
             }
 
       :error ->
@@ -238,7 +247,7 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   Whether the claims of `live/1` let a lane start `change` with `locks`:
   `:ok`, or `{:conflict, conflict}` with the `lock`, its `holder`
-  (`claimant on host`) and the `change` it holds. A change does not
+  (`claimant on host`), the `change` it holds and when it `ends`. A change does not
   conflict with its own claim, nor with those of `:except`, the changes it
   starts with.
   """
@@ -249,8 +258,15 @@ defmodule Lagrange.Loop.Claims do
 
     case Locks.conflict(locks, held) do
       nil -> :ok
-      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change}}
+      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change, ends: c[:ends]}}
     end
+  end
+
+  @doc "The wait line of a change `check/3` refused for `conflict`, naming the holder's expected end."
+  @spec wait(conflict()) :: String.t()
+  def wait(%{lock: lock, holder: holder, change: change} = c) do
+    ends = if t = c[:ends], do: "; expected to end by #{Calendar.strftime(t, "%Y-%m-%d %H:%MZ")}"
+    "waiting on #{Locks.describe(lock)} held by #{holder} for change #{change}#{ends}"
   end
 
   @doc "The line a refused start prints for `conflict`."
@@ -280,7 +296,10 @@ defmodule Lagrange.Loop.Claims do
   Claims each of `changes` for `claimant` as `claim/4` does, in one call
   (`coding-loop/FR-2255`): every change is checked against one read of the
   live claims before any ref is pushed, and a change of the batch does not
-  conflict with another of it. `{:refused, [{change, refusal}]}` when one
+  conflict with another of it. The claims are read again after the push: a
+  change the claimant did not hold before whose locks overlap a claim taken
+  meanwhile is dropped and refused, so two claimants of overlapping locks
+  never both pass (`coding-loop/FR-10323`). `{:refused, [{change, refusal}]}` when one
   is held by another or conflicts, with no ref written; otherwise
   `{:ok, [{change, result}]}` in the order given. Options as `claim/4`.
   """
@@ -298,9 +317,12 @@ defmodule Lagrange.Loop.Claims do
 
         opts = Keyword.update(opts, :except, changes, &(&1 ++ changes))
 
-        case precheck(root, changes, claimant, locks, opts) do
+        live = if Keyword.get(opts, :check, true), do: live(root, opts), else: []
+
+        case precheck(live, changes, claimant, locks, opts) do
           [] ->
-            {:ok, for(c <- changes, do: {c, take(root, remote, c, claimant, locks[c], opts)})}
+            taken = for c <- changes, do: {c, take(root, remote, c, claimant, locks[c], opts)}
+            settle(root, taken, live, claimant, locks, opts)
 
           refusals ->
             {:refused, refusals}
@@ -311,16 +333,31 @@ defmodule Lagrange.Loop.Claims do
   # One read of the live claims checks every change. A change held by
   # another is refused here only in a batch: alone, its take answers the
   # same, under its own lapse.
-  defp precheck(root, changes, claimant, locks, opts) do
-    if Keyword.get(opts, :check, true) do
-      live = live(root, opts)
-      named? = opts[:named] == true
+  defp precheck(live, changes, claimant, locks, opts) do
+    named? = opts[:named] == true
 
-      for change <- changes,
-          refusal = refusal(live, change, locks[change], claimant, named?, changes, opts),
-          do: {change, refusal}
+    for change <- changes,
+        refusal = refusal(live, change, locks[change], claimant, named?, changes, opts),
+        do: {change, refusal}
+  end
+
+  defp settle(root, taken, before, claimant, locks, opts) do
+    named? = opts[:named] == true
+
+    new =
+      for {c, :ok} <- taken,
+          Keyword.get(opts, :check, true),
+          not Enum.any?(before, &(&1.change == c and owns?(&1.holder, claimant, named?))),
+          do: c
+
+    live = if new == [], do: [], else: live(root, opts)
+    conflicts = for c <- new, {:conflict, _} = r <- [check(live, {c, locks[c]}, opts)], do: {c, r}
+
+    if conflicts == [] do
+      {:ok, taken}
     else
-      []
+      release_all(root, new, claimant, false, opts)
+      {:refused, conflicts}
     end
   end
 
@@ -473,6 +510,49 @@ defmodule Lagrange.Loop.Claims do
     end
   end
 
+  @doc """
+  The tasks of `change` the loop runs, waits on or converged that `root`'s
+  `tasks.md` leaves open (`coding-loop/FR-241`), one `CHANGE ID STATE`
+  line each, for a lane's brief; one line saying so when the loop's store
+  does not answer.
+  """
+  @spec loop_tasks(Path.t(), String.t()) :: [String.t()]
+  def loop_tasks(root, change) do
+    ticked =
+      for %{box: :ticked, id: id} when is_binary(id) <-
+            Tasks.parse(read_tasks(root, change)),
+          do: id
+
+    with :ok <- store() do
+      Lagrange.Loop.Store.TaskRun
+      |> Ash.Query.for_read(:loop_held, %{change: change, ticked: ticked})
+      |> Ash.read!()
+      |> Enum.map(&"#{change} #{&1.task} #{&1.state}")
+    end
+  rescue
+    error -> ["#{change}: the loop's tasks were not read: " <> Exception.message(error)]
+  end
+
+  defp read_tasks(root, change) do
+    case File.read(Path.join([root, "openspec/changes", change, "tasks.md"])) do
+      {:ok, body} -> body
+      _ -> nil
+    end
+  end
+
+  defp store do
+    repo = Lagrange.Loop.Repo
+
+    if Process.whereis(repo) do
+      :ok
+    else
+      {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
+      {:ok, :connected} = Lagrange.Loop.DbWait.connect(repo.config())
+      {:ok, _} = Supervisor.start_link([{repo, pool_size: 1}], strategy: :one_for_one)
+      :ok
+    end
+  end
+
   @doc "Whether `holder` (`claimant on host`, as `read/1` gives it) is `claimant` on this host."
   @spec mine?(String.t(), String.t()) :: boolean()
   def mine?(holder, claimant), do: holder == "#{claimant} on #{host()}"
@@ -521,15 +601,7 @@ defmodule Lagrange.Loop.Claims do
     end
   end
 
-  defp fetched_main(root, remote) do
-    with {:ok, _} <-
-           Git.run(root, ["fetch", "-q", "--no-tags", remote, "refs/heads/main"], env: @no_prompt),
-         {:ok, sha} <- Git.run(root, ["rev-parse", "FETCH_HEAD"]) do
-      sha
-    else
-      _ -> nil
-    end
-  end
+  defp fetched_main(root, remote), do: IdClaims.fetched(root, remote, "refs/heads/main")
 
   defp remote_commit(root, remote, ref) do
     case Git.run(root, ["ls-remote", remote, ref], env: @no_prompt) do
@@ -555,10 +627,14 @@ defmodule Lagrange.Loop.Claims do
 
   defp running?(pid) when is_binary(pid) do
     not String.match?(pid, ~r/\A\d+\z/) or
-      match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
+      match?(
+        {_, 0},
+        Lagrange.Loop.Spawn.cmd("ps", ["-p", pid], stderr_to_stdout: true, deadline: 10_000)
+      )
   end
 
   defp running?(nil), do: true
 
-  defp host, do: System.cmd("hostname", []) |> elem(0) |> String.trim()
+  defp host,
+    do: Lagrange.Loop.Spawn.cmd("hostname", [], deadline: 10_000) |> elem(0) |> String.trim()
 end

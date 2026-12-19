@@ -29,6 +29,12 @@ while IFS=$'\t' read -r name regex instead; do
   case "$name" in '' | '#'*) continue ;; esac
   if [ "$name" = background ]; then subject=$background; else subject=$plain; fi
   if printf '%s\n' "$subject" | grep -Eq -- "$regex"; then
+    # A `{never:NAME}` in a reason is that row's gloss in blocked-kinds.tsv, the table the coder prompt names.
+    while [[ $instead =~ \{never:([a-z_]+)\} ]]; do
+      row=${BASH_REMATCH[1]}
+      gloss=$(awk -F'\t' -v n="$row" '$1 == "never" && $2 == n { print $3; exit }' "$here/blocked-kinds.tsv")
+      instead=${instead//"{never:$row}"/"$gloss"}
+    done
     printf 'turn-waits: %s refused. Instead: %s\n' "$name" "$instead" >&2
     exit 2
   fi

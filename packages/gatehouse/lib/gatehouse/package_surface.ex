@@ -78,14 +78,22 @@ defmodule Gatehouse.PackageSurface do
 
   @doc "The consumer roots of `package`: the `consumers:` directories under `repo_root` other than `package`."
   def consumer_roots(package, repo_root \\ File.cwd!()) do
-    roots =
-      for glob <- settings(repo_root)[:consumers],
-          dir <- Path.wildcard(Path.join(repo_root, glob <> "/{lib,test_kit,test,dev}")),
-          Path.expand(Path.dirname(dir)) != Path.expand(package),
+    consumer_dirs(repo_root, settings(repo_root)) |> other_dirs(package)
+  end
+
+  defp consumer_dirs(root, settings) do
+    dirs =
+      for glob <- settings[:consumers],
+          dir <- Path.wildcard(Path.join(root, glob <> "/{lib,test_kit,test,dev}")),
           uniq: true,
           do: dir
 
-    Enum.sort(roots)
+    Enum.sort(dirs)
+  end
+
+  defp other_dirs(dirs, package) do
+    own = Path.expand(package)
+    Enum.reject(dirs, &(Path.expand(Path.dirname(&1)) == own))
   end
 
   # -- exports ---------------------------------------------------------------
@@ -513,13 +521,7 @@ defmodule Gatehouse.PackageSurface do
   end
 
   defp globbed(consumer_roots) do
-    SourceCache.memoized(fn memo ->
-      consumer_roots
-      |> Task.async_stream(&SourceCache.memoized(memo, fn -> {&1, walk(&1)} end),
-        timeout: :infinity
-      )
-      |> Map.new(fn {:ok, pair} -> pair end)
-    end)
+    SourceCache.memoized(fn _memo -> Map.new(consumer_roots, &{&1, walk(&1)}) end)
   end
 
   defp walk(root),
@@ -1168,7 +1170,8 @@ defmodule Gatehouse.PackageSurface do
   def contexts(root, opts \\ []) do
     settings = settings(root)
     packages = packages(root)
-    roots = Map.new(packages, &{&1, consumer_roots(&1, root)})
+    dirs = consumer_dirs(root, settings)
+    roots = Map.new(packages, &{&1, other_dirs(dirs, &1)})
 
     own =
       Map.new(
@@ -1193,12 +1196,7 @@ defmodule Gatehouse.PackageSurface do
 
     parsed = globbed |> Map.values() |> List.flatten() |> Enum.uniq() |> by_file()
 
-    by_root =
-      globbed
-      |> Task.async_stream(fn {dir, files} -> {dir, merge_uses(files, parsed)} end,
-        timeout: :infinity
-      )
-      |> Map.new(fn {:ok, pair} -> pair end)
+    by_root = Map.new(globbed, fn {dir, files} -> {dir, merge_uses(files, parsed)} end)
 
     projects =
       for glob <- settings[:consumers],
@@ -1451,7 +1449,7 @@ defmodule Gatehouse.PackageSurface do
     do: package_root |> Path.join(dir <> "/**/*.ex") |> Path.wildcard() |> Enum.sort()
 
   # One parse and one walk per file content (`testing/FR-1052`).
-  defp facts(path), do: SourceCache.fetch(__MODULE__, :facts, path, &scan/1)
+  defp facts(path), do: SourceCache.fetch(__MODULE__, :facts, path, &scan/1, portable: true)
 
   defp lib(package_root) do
     SourceCache.once({__MODULE__, :lib, package_root}, fn _ ->

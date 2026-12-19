@@ -1,7 +1,9 @@
 defmodule Lagrange.Loop.Land do
   @moduledoc """
   Lands a branch on the base one at a time (`coding-loop/FR-032`): rebase
-  on the base head OLD, grade the rebased head with the finish gate, make
+  on the base head OLD, dropping each commit whose patch OLD already has
+  (`coding-loop/FR-10454`), commit its regenerated Ash sections
+  (`gates/FR-2000`), grade the rebased head with the finish gate, make
   one `--no-ff` merge commit M naming the change, and move the base from
   OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
   or `git merge --ff-only M` in a checkout that has the base. A lost swap
@@ -14,14 +16,15 @@ defmodule Lagrange.Loop.Land do
   machine (`coding-loop/FR-685`): an `origin` whose push URL is not a local
   path fails the landing at step `push` before any fetch. A conflict, a red
   gate, a refused push or a checkout whose uncommitted files block the
-  fast-forward leaves the base unchanged.
+  fast-forward leaves the base unchanged. M of the graded tree is recorded as a
+  `precommit` pass in the base checkout's ledger before the push (`coding-loop/FR-10308`).
   `queued/5` lands through the repository's one land queue
   (`coding-loop/FR-155`), taking its turn after the entries queued before it.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{Git, Verdict}
 
   @attempts 5
   @queue_poll_ms 1_000
@@ -36,8 +39,11 @@ defmodule Lagrange.Loop.Land do
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
   `:findings`; default passes), `:merged` (`fn worktree -> :ok | {:error, :gate,
   findings} end`, run on the rebased head before the grade, `coding-loop/FR-1543`),
-  `:attempts`, `:push`. `{:ok, m}`, or
-  `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
+  `:attempts`, `:push`, `:static` (default true: `Gatehouse.Landing.checks/2` on
+  the rebased head against the base, `gates/FR-1992`, `coding-loop/FR-10391`).
+  `{:ok, m}`, or
+  `{:error, :conflict | :gate | :harness | :checkout | :push | :tree, detail}` (`:harness`
+  with the grade's check when `Lagrange.Loop.Verdict.harness?/1` holds) with the base
   unchanged and the worktree back on `branch`.
   """
   @spec land(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
@@ -46,7 +52,7 @@ defmodule Lagrange.Loop.Land do
     grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
 
     with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok),
-         :ok <- merge_message(opts) do
+         :ok <- merge_message(worktree, opts) do
       attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
     end
   end
@@ -150,9 +156,11 @@ defmodule Lagrange.Loop.Land do
          :ok <- rebase(worktree, old),
          :ok <- messages(worktree, old),
          :ok <- merged(worktree, opts[:merged]),
+         :ok <- ash_sections(worktree),
+         :ok <- static(worktree, old, Keyword.get(opts, :static, true)),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
-         :ok <- graded_tree(worktree, branch, m, opts[:push]) do
+         :ok <- graded_tree(root, worktree, branch, m, opts[:push]) do
       case publish(root, base, m, old, opts[:push]) do
         :ok ->
           Git.run!(worktree, ["switch", "-q", branch])
@@ -175,8 +183,11 @@ defmodule Lagrange.Loop.Land do
 
   @doc """
   With a pushing `push` (`true`, `:main` or `:main_and_green`), fetches
-  `origin` and moves the local `base` onto `origin`'s when it differs;
-  `:ok`, or the error of a checkout that blocks the move.
+  `origin` and moves the local `base` forward onto `origin`'s; a local
+  `base` ahead of it stays, its merges going with the next push, and one
+  whose merges `origin` lacks while `origin` moved on stays too, named by an
+  `unpushed` item (`coding-loop/FR-10393`). `:ok`, or the error of a
+  checkout that blocks the move or of the diverged base.
   """
   @spec follow(Path.t(), String.t(), push()) :: :ok | {:error, atom(), term()}
   def follow(root, base, push) when push in @pushing do
@@ -184,30 +195,68 @@ defmodule Lagrange.Loop.Land do
     old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
 
     case Git.commit(root, "refs/remotes/origin/" <> base) do
-      nil -> :ok
-      ^old -> :ok
-      fetched -> with :moved <- swap(root, base, fetched, old), do: :ok
+      nil ->
+        :ok
+
+      ^old ->
+        :ok
+
+      fetched ->
+        cond do
+          ancestor?(root, old, fetched) -> with :moved <- swap(root, base, fetched, old), do: :ok
+          ancestor?(root, fetched, old) -> :ok
+          true -> diverged(root, base, old, fetched)
+        end
     end
   end
 
   def follow(_root, _base, _push), do: :ok
 
-  defp graded_tree(worktree, branch, m, push) when push in @pushing do
+  defp ancestor?(root, a, b),
+    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", a, b]))
+
+  defp diverged(root, base, old, fetched) do
+    reason =
+      "the local #{base} at #{old} holds merges origin's #{base} at #{fetched} lacks, " <>
+        "and origin moved on: merge origin's #{base} into it and push"
+
+    Lagrange.Loop.Inbox.open(root, %{
+      kind: "unpushed",
+      addressee: "orchestrator",
+      key: "unpushed:" <> old,
+      reason: reason,
+      data: %{"local" => old, "origin" => fetched}
+    })
+
+    {:error, :push, reason}
+  end
+
+  # `coding-loop/FR-10308`: M of the graded tree carries the grade's precommit pass in the
+  # ledger the trunk pre-push reads, before any push.
+  defp graded_tree(root, worktree, branch, m, push) do
     merged = Git.run!(worktree, ["rev-parse", m <> "^{tree}"])
     graded = Git.run!(worktree, ["rev-parse", branch <> "^{tree}"])
 
-    if merged == graded,
-      do: :ok,
-      else: {:error, :tree, %{merge: merged, graded: graded}}
+    cond do
+      merged == graded -> passed(root, m, merged)
+      push in @pushing -> {:error, :tree, %{merge: merged, graded: graded}}
+      true -> :ok
+    end
   end
 
-  defp graded_tree(_worktree, _branch, _m, _push), do: :ok
+  defp passed(root, m, tree) do
+    ledger = Gatehouse.Gates.ledger("precommit", root)
+    _ = File.mkdir_p(Path.dirname(ledger))
+    _ = File.write(ledger, "precommit\t#{m}\t#{tree}\n", [:append])
+    :ok
+  end
 
   defp publish(root, base, m, old, push) when push in @pushing do
     green? = push != :main
+    lease = Git.commit(root, "refs/remotes/origin/" <> base) || old
 
     leases =
-      ["--force-with-lease=refs/heads/#{base}:#{old}"] ++
+      ["--force-with-lease=refs/heads/#{base}:#{lease}"] ++
         for green <- [Git.commit(root, "refs/remotes/origin/green")],
             green? and green != nil,
             do: "--force-with-lease=refs/heads/green:#{green}"
@@ -221,7 +270,7 @@ defmodule Lagrange.Loop.Land do
       {:error, {_, out}} ->
         _ = Git.run(root, ["fetch", "-q", "origin"])
 
-        if Git.commit(root, "refs/remotes/origin/" <> base) == old,
+        if Git.commit(root, "refs/remotes/origin/" <> base) == lease,
           do: {:error, :conflict, %{files: [], output: out}},
           else: :moved
     end
@@ -230,24 +279,25 @@ defmodule Lagrange.Loop.Land do
   defp publish(root, base, m, old, _), do: swap(root, base, m, old)
 
   defp rebase(worktree, old) do
-    case Git.run(worktree, ["merge-base", "--is-ancestor", old, "HEAD"]) do
-      {:ok, _} -> :ok
-      {:error, _} -> replay(worktree, old)
-    end
+    if Gatehouse.OpenSpec.Land.Steps.rebased?(worktree, old),
+      do: :ok,
+      else: replay(worktree, old)
   end
 
   defp replay(worktree, old) do
-    case Git.run(worktree, ["rebase", "-q", old], env: Git.runner_env()) do
+    case Git.run(worktree, ["rebase", "-q", "--force-rebase", old], env: Git.runner_env()) do
       {:ok, _} ->
         :ok
 
       {:error, {_, out}} ->
-        files =
-          Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"])
-          |> String.split("\n", trim: true)
+        case Gatehouse.OpenSpec.Land.Steps.resolve_archived(worktree) do
+          :ok ->
+            :ok
 
-        _ = Git.run(worktree, ["rebase", "--abort"])
-        {:error, :conflict, %{files: files, output: out}}
+          {:conflict, files} ->
+            _ = Git.run(worktree, ["rebase", "--abort"])
+            {:error, :conflict, %{files: files, output: out}}
+        end
     end
   end
 
@@ -262,10 +312,10 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  defp merge_message(opts) do
+  defp merge_message(worktree, opts) do
     text = Enum.join(Enum.reject([opts[:subject], opts[:body]], &is_nil/1), "\n\n")
 
-    case Gatehouse.MessageCheck.text(text) do
+    case Gatehouse.MessageCheck.text(text, worktree) do
       :ok ->
         :ok
 
@@ -292,10 +342,38 @@ defmodule Lagrange.Loop.Land do
   defp merged(_worktree, nil), do: :ok
   defp merged(worktree, merged), do: merged.(worktree)
 
+  defp ash_sections(worktree) do
+    case Gatehouse.MergeDrivers.ash_sections(worktree, Git.runner_env()) do
+      :ok ->
+        :ok
+
+      {:error, out} ->
+        {:error, :gate,
+         [%{step: "ash_sections", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
+    end
+  end
+
+  defp static(worktree, old, true) do
+    case Gatehouse.Landing.checks(worktree, old) do
+      {:ok, _inherited} ->
+        :ok
+
+      {:error, found} ->
+        {:error, :gate, Enum.map(found, &Map.merge(&1, %{fix: nil, blocking: true}))}
+    end
+  end
+
+  defp static(_worktree, _old, false), do: :ok
+
   defp graded(worktree, grade) do
     case grade.(worktree) do
-      %{passed: true} -> :ok
-      check -> {:error, :gate, check.findings}
+      %{passed: true} ->
+        :ok
+
+      check ->
+        if Verdict.harness?(check),
+          do: {:error, :harness, check},
+          else: {:error, :gate, check.findings}
     end
   end
 

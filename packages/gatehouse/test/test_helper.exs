@@ -40,6 +40,14 @@ Gatehouse.Tests.Recorder.attach()
 System.put_env("GATEHOUSE_HEAVY_SEATS", "/dev/null")
 
 # `:benchmark` asserts a wall-clock bound; `mix test.live` runs it with `--only benchmark`.
+# A test reads the host readings and the waiting room it sets, never the machine's (`testing/FR-9330`).
+System.put_env("GATEHOUSE_PROC", Path.join(System.tmp_dir!(), "gatehouse-test-no-proc"))
+
+System.put_env(
+  "GATEHOUSE_ROOM",
+  Path.join(System.tmp_dir!(), "gatehouse-test-room-#{System.pid()}")
+)
+
 ExUnit.start(
   exclude:
     [:benchmark] ++

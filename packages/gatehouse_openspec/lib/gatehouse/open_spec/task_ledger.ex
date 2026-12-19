@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A finding is a task the base holds and the working tree lost, a task
   whose line changed, or a task the diff ticks without a note starting
   with each line `openspec: [tick_requires: [...]]` names. Notes may grow
-  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`),
+  freely. A tick is also a finding while its task holds a `{later:}` or
+  waits note, and, in the runner's task gate (`GATEHOUSE_TASK_GATE`), while
+  a `Caught-by:` file it cites did not run green there
+  (`verification/FR-10453`). An accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`),
   as may the last commit on that `tasks.md` when it carries the full person
   trailer set and `Change:` naming the change and holds the text as it is
   (`verification/FR-1423`).
@@ -28,6 +31,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
   @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
+  @deferral ~r/\{(?:later|waits?)\s*:|^waits?(?:_on_task|_on_change)?\b/im
 
   @doc "The `task_ledger` gate step over the project root."
   @spec step() :: Gatehouse.Step.t()
@@ -64,7 +68,13 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       sanctioned = Scr.sanctioned(root, base, Path.join(prefix), actor)
 
       {findings, accepted} =
-        findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
+        findings(
+          root,
+          base,
+          changes,
+          prefix,
+          {setting.(:tick_requires), sanctioned, gate_result(opts)}
+        )
 
       "task_ledger" |> Actor.outcome(findings, actor) |> accepted(accepted)
     else
@@ -111,7 +121,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     end
   end
 
-  defp judge(root, base, {kind, path, name}, archived, {requires, sanctioned}) do
+  defp judge(root, base, {kind, path, name}, archived, rules) do
     held =
       case Base.show(root, base, path) do
         {:ok, text} -> parse(text)
@@ -122,10 +132,10 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
     if merged_as_is?(root, base, kind, path, text),
       do: {[], []},
-      else: judged(root, base, {path, name}, held, parse(text), {requires, sanctioned})
+      else: judged(root, base, {path, name}, held, parse(text), rules)
   end
 
-  defp judged(root, base, {path, name}, held, now, {requires, sanctioned}) do
+  defp judged(root, base, {path, name}, held, now, {requires, sanctioned, passed}) do
     found = Map.new(now, &{&1.key, &1})
     ticked = MapSet.new(for task <- held, task.ticked?, do: task.key)
 
@@ -151,7 +161,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       for task <- now,
           task.ticked?,
           not MapSet.member?(ticked, task.key),
-          message <- missing(task, requires, root),
+          message <- missing(task, requires, root) ++ deferred(task) ++ unproven(task, passed),
           do: "#{path}: #{message}"
 
     accepted = if by_person == [], do: [], else: [{elem(person, 0), name}]
@@ -210,6 +220,59 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         message <- missing(task, requires, root),
         do: message
       )
+
+  @doc """
+  The test files the runner's task gate ran green, from the JSON file
+  `opts[:gate_result]` or `GATEHOUSE_TASK_GATE` names (`{"passed": [PATH]}`,
+  `verification/FR-10453`); `nil` outside a task gate, `[]` for a file that
+  cannot be read.
+  """
+  @spec gate_result(keyword()) :: [String.t()] | nil
+  def gate_result(opts \\ []) do
+    with path when is_binary(path) and path != "" <-
+           Keyword.get_lazy(opts, :gate_result, fn -> System.get_env("GATEHOUSE_TASK_GATE") end) do
+      with {:ok, body} <- File.read(path),
+           {:ok, %{"passed" => passed}} when is_list(passed) <- JSON.decode(body) do
+        passed
+      else
+        _ -> []
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The `Caught-by:` paths of a parsed task's notes."
+  @spec caught_by(map()) :: [String.t()]
+  def caught_by(task) do
+    for "Caught-by:" <> rest <- task.notes,
+        %{"path" => path} <- [Regex.named_captures(@note, String.trim(rest))],
+        uniq: true,
+        do: path
+  end
+
+  # verification/FR-10453: a tick holding a deferral or a wait is a tick with a known gap.
+  defp deferred(task) do
+    if Regex.match?(@deferral, Enum.join([task.text | task.notes], "\n")),
+      do: [
+        "task #{label(task)} is ticked while it holds a `{later:}` or waits note; finish what it defers, or leave it open"
+      ],
+      else: []
+  end
+
+  defp unproven(_task, nil), do: []
+
+  defp unproven(task, passed) do
+    if Tier.no_behavior(task.text) not in [nil, ""],
+      do: [],
+      else:
+        for(
+          path <- caught_by(task),
+          path not in passed,
+          do:
+            "task #{label(task)} cites `Caught-by: #{path}`, which the task gate did not run green"
+        )
+  end
 
   defp missing(_task, [], _root), do: []
 

@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-469 under a standing setting the loop splits an overflow by a planner turn the plan check accepts
+# protects: coding-loop/FR-469 under a standing setting the loop splits an overflow by a planner turn the plan check accepts, and a kept diff whose tasks.md conflicts with the split commit goes on with the split's tasks.md
 defmodule Lagrange.Loop.StandingSplitTest do
   use Lagrange.Loop.Case, async: true
 
@@ -136,6 +136,43 @@ defmodule Lagrange.Loop.StandingSplitTest do
     at = Enum.find_index(lines, &(&1 =~ "1.1 Build the lot"))
     assert Enum.at(lines, at + 1) =~ "1.1.1"
     assert Enum.at(lines, at + 2) =~ "1.1.2"
+  end
+
+  # 178 on 2026-12-19: ten `crashed` events, a MatchError on the kept diff's cherry-pick
+  # conflicting in tasks.md with the split commit.
+  @tag scenario: "coding-loop/FR-469/S1"
+  test "a kept diff whose tasks.md conflicts with the split goes on with the split's tasks.md",
+       %{dir: dir} do
+    test = self()
+    root = root!(dir)
+
+    edit_tasks = fn request ->
+      path = Path.join(request.cwd, @progress)
+      File.write!(path, String.replace(File.read!(path), "1.2 Then", "1.2 Then, once 1.1 is in"))
+    end
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [
+        Map.put(overflow("1.1"), :run, edit_tasks),
+        planner("1.1", [sub("1.1.1", 30_000), sub("1.1.2", 25_000)]),
+        %{
+          run: fn request ->
+            send(test, {:first_tree, File.read(Path.join(request.cwd, "lib/a.ex"))})
+          end,
+          write: %{"lib/b.ex" => "b"}
+        },
+        %{write: %{"lib/c.ex" => "c"}},
+        %{write: %{"lib/d.ex" => "d"}}
+      ])
+
+    assert_received {:first_tree, {:ok, "wip 1.1"}}
+    assert [%{data: conflict}] = events(loop, "split_kept_conflict")
+    assert conflict["paths"] == [@progress]
+    assert conflict["task"] == "1.1"
+    refute Enum.any?(events(loop, "crashed"))
+
+    started = Enum.map(events(loop, "task_started"), & &1.data["task"])
+    assert started == ["1.1", "1.1.1", "1.1.2", "1.2"]
   end
 
   @tag scenario: "coding-loop/FR-469/S3"

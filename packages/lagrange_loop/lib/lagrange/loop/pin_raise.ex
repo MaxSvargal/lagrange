@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.PinRaise do
 
   @tail 20
   @message "tmp/lagrange_upgrade_message.txt"
-  @mix_env ~w(MIX_ENV MIX_EXS MIX_LOCKFILE MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT)
+  @mix_env ~w(MIX_ENV MIX_EXS)
 
   @type step :: %{step: String.t(), result: String.t()}
   @type result ::
@@ -244,7 +244,7 @@ defmodule Lagrange.Loop.PinRaise do
 
   # coding-loop/FR-10014: compile is the only gate, on the pin, not a LAGRANGE_PATH checkout.
   defp compiled(dir, dep, pin, target, opts) do
-    env = [{"LAGRANGE_PATH", nil} | env(opts)]
+    env = env(opts)
 
     run_steps([
       {"raise", fn -> raise_pin(dir, dep, pin, target, env) end},
@@ -267,9 +267,21 @@ defmodule Lagrange.Loop.PinRaise do
         steps ++ [failure("lagrange.upgrade", out)]
 
       true ->
-        steps
+        Enum.map(steps, &attributed(&1, dir))
     end
   end
+
+  defp attributed(%{step: "precommit", result: "failed", output: out} = step, dir) do
+    case Lagrange.Loop.MainStatic.outside(
+           Lagrange.Loop.Gate.parse(out, 1).findings,
+           Git.changed(dir)
+         ) do
+      nil -> step
+      files -> %{step: "precommit", result: "red_main", files: files}
+    end
+  end
+
+  defp attributed(step, _dir), do: step
 
   defp generic(dir, dep, pin, target, opts) do
     env = env(opts)
@@ -277,7 +289,7 @@ defmodule Lagrange.Loop.PinRaise do
     run_steps([
       {"raise", fn -> raise_pin(dir, dep, pin, target, env) end},
       {"deps.get", fn -> mix(dir, ["deps.get"], env) end},
-      {"precommit", fn -> mix(dir, ["precommit"], env) end}
+      {"precommit", fn -> precommit(dir, env) end}
     ])
   end
 
@@ -285,9 +297,24 @@ defmodule Lagrange.Loop.PinRaise do
     Enum.reduce_while(steps, [], fn {name, fun}, done ->
       case fun.() do
         {_out, 0} -> {:cont, done ++ [%{step: name, result: "ok"}]}
+        {:red_main, files} -> {:cont, done ++ [%{step: name, result: "red_main", files: files}]}
         {out, _status} -> {:halt, done ++ [failure(name, out)]}
       end
     end)
+  end
+
+  # coding-loop/FR-10187: a precommit red only on files the raise did not touch is main's.
+  defp precommit(dir, env) do
+    case mix(dir, ["precommit"], env) do
+      {out, status} when status != 0 ->
+        case attributed(%{step: "precommit", result: "failed", output: out}, dir) do
+          %{result: "red_main", files: files} -> {:red_main, files}
+          _red -> {out, status}
+        end
+
+      green ->
+        green
+    end
   end
 
   defp env(opts), do: Enum.map(@mix_env, &{&1, nil}) ++ Keyword.get(opts, :env, [])
@@ -309,7 +336,8 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp upgrade(dir, sha, env),
     do:
-      System.cmd("mix", ["lagrange.upgrade", sha, "--json"],
+      Lagrange.Loop.Spawn.cmd("mix", ["lagrange.upgrade", sha, "--json"],
+        deadline: 3_600_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -333,7 +361,14 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp upgrade_step(%{"step" => step, "result" => result}), do: %{step: step, result: result}
 
-  defp mix(dir, args, env), do: System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
+  defp mix(dir, args, env),
+    do:
+      Lagrange.Loop.Spawn.cmd("mix", args,
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true,
+        deadline: 3_600_000
+      )
 
   defp failure(step, out), do: %{step: step, result: "failed", output: tail(out)}
 

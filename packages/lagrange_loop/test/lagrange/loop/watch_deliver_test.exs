@@ -73,8 +73,8 @@ defmodule Lagrange.Loop.WatchDeliverTest do
     )
   end
 
-  defp unit_tick(root, bin),
-    do: tick(root, start: :unit, path: bin <> ":" <> System.get_env("PATH", ""))
+  defp unit_tick(root, bin, opts \\ []),
+    do: tick(root, [start: :unit, path: bin <> ":" <> System.get_env("PATH", "")] ++ opts)
 
   defp short(run), do: String.slice(run.id, 0, 8)
 
@@ -187,8 +187,9 @@ defmodule Lagrange.Loop.WatchDeliverTest do
       check: fn d, _, _, _ -> check(d) end
     ]
 
+    # `coding-loop/FR-10180`: the try after a second failure waits 60 s.
     for n <- 1..3 do
-      unit_tick(root, bin)
+      unit_tick(root, bin, now: DateTime.add(DateTime.utc_now(), 61 * n))
       assert length(calls(bin)) == n
       assert %{decision: "go on", decided_by: "ann"} = item(run)
       out = loop!(root, command(List.last(calls(bin))), missing)

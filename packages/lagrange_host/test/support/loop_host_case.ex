@@ -69,7 +69,10 @@ defmodule LagrangeHost.LoopHostCase do
   `vars` name a place.
   """
   def play(dir, vars, files, env, args \\ []) do
-    vars = Map.put_new(vars, "lagrange_loop_watch_units", Path.join(dir, "systemd"))
+    vars =
+      vars
+      |> Map.put_new("lagrange_loop_watch_units", Path.join(dir, "systemd"))
+      |> Map.put_new("lagrange_loop_slice_units", Path.join(dir, "systemd"))
 
     names =
       Enum.map(files, fn

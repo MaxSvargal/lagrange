@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-12-18
+status: approved
+level: process
+depends_on: []
+blast_radius: coupled
+origin: orchestrator
+metric: running_loops_on_the_seat higher

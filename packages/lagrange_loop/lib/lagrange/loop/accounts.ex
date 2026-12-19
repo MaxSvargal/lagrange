@@ -21,6 +21,8 @@ defmodule Lagrange.Loop.Accounts do
     AgentSeat,
     HostProfile,
     LaunchWindow,
+    Providers,
+    ProviderState,
     LimitHold,
     LoadAdmission,
     Sessions,
@@ -55,6 +57,22 @@ defmodule Lagrange.Loop.Accounts do
   """
   @spec pool(HostProfile.t() | nil, keyword()) :: [account()]
   def pool(profile, config \\ [])
+
+  def pool(%HostProfile{root: root, providers: [_ | _] = providers} = profile, _config) do
+    # coding-loop/FR-184: the providers granted to the loop's tenant whose kind
+    # serves through this pool (`claude_cli`), each one row run as its account.
+    for p <- Providers.serving(providers, tenant: Providers.tenant(profile)),
+        p.kind == :claude_cli,
+        [row] = rows([%{name: p.name, dir: p.config_dir, user: p.account}], root),
+        do:
+          Map.merge(row, %{
+            provider: p.name,
+            kind: p.kind,
+            # coding-loop/FR-186: `limits PROVIDER N` and `pause --provider`.
+            lanes: ProviderState.lanes(root, p),
+            paused: ProviderState.paused(root, p.name)
+          })
+  end
 
   def pool(%HostProfile{root: root} = profile, config) do
     case HostProfile.current_accounts(profile) do
@@ -158,8 +176,16 @@ defmodule Lagrange.Loop.Accounts do
     model = turn_model(Map.get(request, :model))
     opts = Keyword.put(opts, :turn_model, model)
 
+    call =
+      if provider_pool?(opts[:pool]),
+        do: fn
+          nil -> attempt(request, run, opts)
+          refused -> provider_retry(request, run, opts, refused)
+        end,
+        else: fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end
+
     LimitHold.guard(
-      fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
+      call,
       opts[:limit_wait],
       opts[:notify],
       [model | Keyword.get(opts, :models, [])]
@@ -310,7 +336,12 @@ defmodule Lagrange.Loop.Accounts do
   # The turn carries the account that ran it and the launch record, for the
   # runner's `turn` record (the account's window reads them back).
   defp tell({:ok, %{} = turn}, account, launch),
-    do: {:ok, turn |> Map.put(:account, account.dir) |> Map.put(:launch, launch)}
+    do:
+      {:ok,
+       turn
+       |> Map.put(:account, account.dir)
+       |> Map.put(:provider, Map.get(account, :provider, "default"))
+       |> Map.put(:launch, launch)}
 
   defp tell(result, _account, _launch), do: result
 
@@ -453,7 +484,7 @@ defmodule Lagrange.Loop.Accounts do
   defp now(opts), do: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end).()
 
   defp slots(free, opts) do
-    case account_slot(free) do
+    case account_slot(free, opts) do
       nil ->
         nil
 
@@ -478,13 +509,13 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp account_slot([%{slots: nil} = account | _]), do: {account, []}
+  defp account_slot([%{slots: nil} = account | _], _opts), do: {account, []}
 
-  defp account_slot([%{slots: slots} | _] = free) do
+  defp account_slot([%{slots: slots} | _] = free, opts) do
     mutex = pick_lock(Path.join(Path.dirname(slots), ".pick"))
 
     try do
-      pick(free)
+      pick(free, opts)
     after
       File.rm(mutex)
     end
@@ -510,12 +541,119 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp pick(free) do
+  # coding-loop/FR-185, coding-loop/FR-188: rows of declared providers are
+  # tried in `Lagrange.Loop.Pick`'s order for the turn's role; `:batch` keeps a
+  # started batch on its provider, `:shares` gives each provider's week share.
+  # Accounts of no provider keep the least busy first.
+  defp pick(free, opts) do
+    if Enum.all?(free, &Map.has_key?(&1, :provider)),
+      do: pick_provider(free, opts),
+      else: pick_least_busy(free)
+  end
+
+  defp pick_provider(free, opts) do
+    shares = opts[:shares] || %{}
+
+    rows =
+      for a <- free,
+          do: %{
+            name: a.provider,
+            kind: a.kind,
+            busy: TurnSlots.count(a.slots),
+            lanes: a.lanes || 1,
+            paused: Map.get(a, :paused),
+            share: shares[a.provider]
+          }
+
+    role = opts[:kind] |> to_string() |> role()
+
+    pick_opts =
+      [placement: opts[:placement], reviewer_apart: opts[:reviewer_apart] || false] ++
+        Keyword.take(opts, [:coder])
+
+    pick_opts = if opts[:batch], do: [batch: opts[:batch]] ++ pick_opts, else: pick_opts
+
+    names =
+      case opts[:batch] do
+        nil ->
+          Lagrange.Loop.Pick.ranked(rows, role, pick_opts)
+
+        _batch ->
+          case Lagrange.Loop.Pick.pick(rows, role, pick_opts) do
+            {:ok, name} -> [name]
+            {:wait, _} -> []
+          end
+      end
+
+    taken =
+      Enum.find_value(names, fn name ->
+        a = Enum.find(free, &(&1.provider == name))
+
+        case TurnSlots.take(a.slots, a.lanes) do
+          nil -> nil
+          slot -> {a, [slot]}
+        end
+      end)
+
+    # Design D4: the pick's inputs and choice go to a run event, for replay.
+    if taken && opts[:notify] do
+      {a, _} = taken
+
+      opts[:notify].(
+        {:picked, Lagrange.Loop.Pick.event(rows, role, pick_opts, {:ok, a.provider})}
+      )
+    end
+
+    taken
+  end
+
+  # coding-loop/FR-185/S4, S5: on a provider pool a refused session never moves
+  # to another provider. A `:quota` reset within `switch_after` seconds (or a
+  # `:rate_limit`) keeps the batch on its provider, which waits for the reset;
+  # a later or unnamed `:quota` reset ends the batch with `{:switch, provider,
+  # reset}`, so its runner starts the remaining tasks fresh on the next pick.
+  defp provider_retry(request, run, opts, {dir, {:ok, %{events: events}}} = refused) do
+    pool = opts[:pool]
+    account = Enum.find(pool, &(&1.dir == dir))
+    refusal = Stream.limit(events)
+
+    reset =
+      refusal && refusal.resets_at && DateTime.from_unix!(refusal.resets_at)
+
+    decision =
+      if refusal && refusal.kind == :quota,
+        do: Lagrange.Loop.Pick.on_quota(reset, DateTime.utc_now(), opts[:switch_after] || 900),
+        else: :wait
+
+    case {account, decision} do
+      {nil, _} ->
+        attempt(request, run, Keyword.put(opts, :refused, refused))
+
+      {account, :switch} ->
+        {dir, {:error, {:switch, account.provider, reset}}}
+
+      {account, :wait} ->
+        opts = opts |> Keyword.put(:refused, refused) |> Keyword.put(:pool, [account])
+        attempt(request, run, Keyword.put(opts, :batch, account.provider))
+    end
+  end
+
+  defp provider_retry(request, run, opts, refused),
+    do: attempt(request, run, Keyword.put(opts, :refused, refused))
+
+  defp provider_pool?(pool),
+    do: is_list(pool) and pool != [] and Enum.all?(pool, &Map.has_key?(&1, :provider))
+
+  defp role("reviewer"), do: :reviewer
+  defp role("planner"), do: :planner
+  defp role(_kind), do: :coder
+
+  defp pick_least_busy(free) do
     free
     |> Enum.map(&{&1, TurnSlots.count(&1.slots)})
     |> Enum.sort_by(&elem(&1, 1))
     |> Enum.find_value(fn {a, _} ->
-      case TurnSlots.take(a.slots, nil) do
+      case TurnSlots.take(a.slots, Map.get(a, :lanes)) do
         nil -> nil
         slot -> {a, [slot]}
       end

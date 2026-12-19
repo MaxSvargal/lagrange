@@ -40,7 +40,7 @@ command rejects.
    once.
 3. **Verdict record.** A tree with a green recorded verdict is not
    checked again; a red one is refused. Never land a tree whose verdict
-   is red or missing.
+   is red or missing. (advisory: the verdict record is read by the landing, not by a gate step)
 4. **Protected paths.** The diff against the base edits none of:
    approved specs (the living specs tree), an approved change's
    `contract.yaml`, the
@@ -57,7 +57,7 @@ command rejects.
    proposal's Impact), not an escalation.
 7. **Ids.** `mix gatehouse.openspec.ids` reports no collision on the
    trial merge. A draft's colliding id is renumbered by the lane; an
-   approved id is never renumbered.
+   approved id is never renumbered. (check: openspec.ids.check)
 
 Commands, flags and the fallbacks: `references/checks.md`.
 
@@ -182,7 +182,7 @@ over a red or missing verdict.
 - Edit the lane's work, an approved spec, a contract or the principles.
 - Decide an escalation item, or accept or reject a landed change.
 - Push, or deploy to production.
-- Write Cyrillic or other non-English text into the repository.
+- Write Cyrillic or other non-English text into code (a warning, never a refusal; specs, docs and messages are not judged). (check: text)
 - Append to a store by hand: a lesson goes through
   `mix lagrange.lessons add`, and `mix gatehouse.stores` names every
   store's writer.

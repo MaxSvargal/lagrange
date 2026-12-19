@@ -101,9 +101,19 @@ plan: ready                # asks the loop to plan the draft again
 origin: agent              # set when an agent proposed the change
 hold: waiting for review   # keeps the loop off the change; a commit removing it lifts it
 hold_by: person            # person | orchestrator; absent counts as the person
+hold_kind: scope           # scope (deferred by scope) | any other word (a fault, a review)
 ```
 
-Beside these and `created`, `guards`, `skip_specs`, `version`, `goal`,
+A person's `hold:` of kind `scope` does not hold the changes that depend
+on it: they start, the watch keeps one inbox item per dependent ("starts
+without X: X deferred by the owner, HOLD"), and only a dependent's tasks
+that name X (`{after: X}`, `{needs: X}` or its id in the text) stay held.
+A hold with no `hold_kind:` is of kind `scope` when it says "deferred to
+v", "not needed for release", "отложено владельцем" or "не нужно для
+релиза"; every other hold, and every orchestrator hold, keeps holding
+(`verification/FR-10634`, `coding-loop/FR-10464`).
+
+Beside these and `created`, `deferred`, `guards`, `skip_specs`, `version`, `goal`,
 `metric` and `migration`, any top-level key is a check finding naming the nearest known key
 (`verification/FR-1271`); a product adds its own through `openspec:
 [metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
@@ -233,8 +243,10 @@ A product's web app is no shared home: web code two apps share goes to a package
   There is no `preview`, `storage` or `adapters` capability.
 - Requirement and scenario IDs are namespaced and **permanent**, in two
   namespaces (`NNN-FR-xxx`, `<capability>/FR-xxx`): [`domain.md`](domain.md).
-- Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
-  `@tag criterion: "..."` so coverage is computable.
+- Scenario ids are addressable: `{#capability/requirement/S2}`, and a test
+  that proves one carries `@tag scenario: "capability/FR-NNN/S2"`, the one key
+  the archive check and `LagrangeTestKit.ScenarioReport` read. A product that
+  names it otherwise sets `tests: [scenario_tags: [:its_tag]]`, which keys both.
 - Migrations: `mix ash.codegen <snake_case_name>`.
 - A platform migration never removes what the serving release reads
   (`deployment/FR-072`): the old release serves on the new schema. A column's removal takes two
@@ -308,10 +320,10 @@ A product's web app is no shared home: web code two apps share goes to a package
 - Comments: the moduledoc states the job, the contract and the requirement
   id; history is in git. No restating the code, the spec or tasks.md, no
   decision records, no narration; a comment earns its place only for a
-  present trap the code cannot show. Budget: a moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
+  present trap the code cannot show. Advisory sizes are 40 lines for a
+  moduledoc in `lib`, 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
-  only. A block that must stay long (a state table) carries
-  `lint.comments:long`. (check: source_rules)
+  only. A state table can keep its length. Mark it `lint.comments:long` to suppress the advice. (check: source_rules)
 
 ## Web layer
 

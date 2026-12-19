@@ -36,11 +36,14 @@ defmodule Gatehouse.Ceiling do
     :ok
   end
 
-  @doc "The ceiling in bytes: `GATEHOUSE_VM_CEILING` (MB), else `default/1` of this machine's RAM."
-  def ceiling do
+  @doc """
+  The ceiling in bytes: `GATEHOUSE_VM_CEILING` (MB), else `default/1` of the seat's share,
+  `Gatehouse.Budget.share/1` read under `root`.
+  """
+  def ceiling(root \\ "/") do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_VM_CEILING") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
-      _ -> default(Budget.total())
+      _ -> default(Budget.share(root))
     end
   end
 

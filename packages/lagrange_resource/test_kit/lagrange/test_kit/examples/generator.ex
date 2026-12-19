@@ -98,12 +98,53 @@ if Mix.env() == :test do
     `pinned` ones as given. `unique/2` makes it seedable beside earlier draws.
     """
     @spec row(module(), map()) :: StreamData.t(map())
-    def row(resource, pinned \\ %{}) do
+    def row(resource, pinned \\ %{}), do: resource |> fields(pinned, []) |> StreamData.fixed_map()
+
+    @doc """
+    A row of `resource` with its lines (`verification/FR-10454`): one to
+    three rows of each of its `lines/1`, without the keys `Given.document/3`
+    fills.
+    """
+    @spec document(module(), map()) :: StreamData.t(map())
+    def document(resource, pinned \\ %{}) do
+      resource
+      |> lines()
+      |> Map.new(fn line ->
+        filled = [line.destination_attribute | filled(line.destination)]
+        rows = line.destination |> fields(%{}, filled) |> StreamData.fixed_map()
+        {line.name, StreamData.list_of(rows, min_length: 1, max_length: 3)}
+      end)
+      |> Map.merge(fields(resource, pinned, []))
+      |> StreamData.fixed_map()
+    end
+
+    @doc "The `has_many` relationships of `resource` whose rows cannot exist without it."
+    @spec lines(module()) :: [Ash.Resource.Relationships.HasMany.t()]
+    def lines(resource) do
+      for %{type: :has_many, destination: destination} = line <-
+            Ash.Resource.Info.relationships(resource),
+          destination != resource and is_nil(line.manual) and not line.no_attributes?,
+          %{allow_nil?: false} <-
+            [Ash.Resource.Info.attribute(destination, line.destination_attribute)],
+          do: line
+    end
+
+    defp fields(resource, pinned, skipped) do
       resource
       |> Ash.Resource.Info.attributes()
-      |> Enum.filter(&(&1.public? and &1.writable? and not &1.primary_key?))
+      |> Enum.filter(
+        &(&1.public? and &1.writable? and not &1.primary_key? and &1.name not in skipped)
+      )
       |> Map.new(&{&1.name, pinned_or(&1, pinned, [])})
-      |> StreamData.fixed_map()
+    end
+
+    defp filled(resource) do
+      parents =
+        for %{type: :belongs_to, allow_nil?: false, source_attribute: name} <-
+              Ash.Resource.Info.relationships(resource),
+            do: name
+
+      Lagrange.Examples.Given.tenant_keys(resource) ++ parents
     end
 
     @doc false

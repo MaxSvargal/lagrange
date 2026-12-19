@@ -1,8 +1,9 @@
 defmodule Lagrange.Loop.Room do
   @moduledoc """
   Whether this machine has room for a new turn (`coding-loop/FR-1922`): no
-  page swapped out over one second. Neither the load, which the checks make,
-  nor the check seats ever hold a turn.
+  page swapped out over one second, and the host's one admission decision
+  (`Gatehouse.HeavyRun.Room`, `testing/FR-9330`) lets a turn in, product work
+  behind better-ranked waiters. The check seats never hold a turn.
   """
   @moduledoc tier: :internal
 
@@ -11,8 +12,8 @@ defmodule Lagrange.Loop.Room do
   @swap_gap 1_000
 
   @doc """
-  `:ok`, or `{:wait, reason}` naming the swap growth. `:load_reader` replaces
-  this machine's reading.
+  `:ok`, or `{:wait, reason}` naming the swap growth or the host's reason.
+  `:load_reader` replaces this machine's reading, `:reading` the host's.
   """
   @spec check(keyword()) :: :ok | {:wait, String.t()}
   def check(opts \\ []) do
@@ -21,7 +22,16 @@ defmodule Lagrange.Loop.Room do
 
     case Map.get(read.(), :swapped, 0) do
       swapped when swapped > 0 -> {:wait, "waiting: #{swapped} pages swapped out in 1 s"}
-      _ -> :ok
+      _ -> host(off and not Keyword.has_key?(opts, :reading), opts)
+    end
+  end
+
+  defp host(true, _opts), do: :ok
+
+  defp host(false, opts) do
+    case Gatehouse.HeavyRun.Room.check("turn", {2, 0}, Keyword.take(opts, [:reading])) do
+      nil -> :ok
+      reason -> {:wait, "waiting: " <> reason}
     end
   end
 

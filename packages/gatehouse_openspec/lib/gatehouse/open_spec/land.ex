@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.Land do
   out by the steps of `Gatehouse.OpenSpec.Land.Steps` until the queue is
   empty, then releases the lock. A landed entry leaves the queue with its
   merge sha in the land log. An entry whose step fails is logged with the
-  step and its finding, and the lander stops there, the entry still queued.
+  step and its finding and stays queued, skipped by every lander until its
+  head changes, and the lander goes on with the entries behind it
+  (`coding-loop/FR-10394`). Before the finish gate an entry passes
+  `Gatehouse.Landing.checks/2` against the base (`coding-loop/FR-10391`).
   The loop runner queues its branch as the entry's owner and lands it itself
   when its turn comes, under the same lock (`run/2`'s `:own`).
   A branch the lander itself landed has its finished worktree pruned
@@ -240,9 +243,14 @@ defmodule Gatehouse.OpenSpec.Land do
     end)
   end
 
+  # `coding-loop/FR-10395`: the branch's own ref, rebased in its lane, counts too, so an
+  # entry swapped onto the base before a crash kept its outcome is not landed twice.
   defp drop_merged(ctx) do
+    ref = "refs/heads/" <> ctx.base
+
     for entry <- Store.entries(ctx.dir),
-        ancestor?(ctx.root, entry["head"], "refs/heads/" <> ctx.base) do
+        ancestor?(ctx.root, entry["head"], ref) or
+          ancestor?(ctx.root, tip(ctx.root, entry["branch"]), ref) do
       supersede(ctx.dir, entry, "merged", %{"by" => ctx.base})
     end
 
@@ -261,6 +269,13 @@ defmodule Gatehouse.OpenSpec.Land do
     case Regex.run(~r/^status:\s*(\S+)/m, yaml, capture: :all_but_first) do
       [status] -> status
       nil -> nil
+    end
+  end
+
+  defp tip(root, branch) do
+    case Steps.git(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> branch]) do
+      {:ok, sha} -> sha
+      {:error, _} -> nil
     end
   end
 
@@ -456,9 +471,16 @@ defmodule Gatehouse.OpenSpec.Land do
     drop_merged(ctx)
     lift_holds(ctx, landed(done))
 
-    case Enum.reject(Store.entries(ctx.dir), & &1["held"]) do
+    failed = failed(ctx.dir)
+
+    case Enum.reject(
+           Store.entries(ctx.dir),
+           &(&1["held"] || {&1["branch"], &1["head"]} in failed)
+         ) do
       [] ->
-        {:ok, Enum.reverse(done)}
+        if Enum.any?(done, &(&1["outcome"] == "failed" and not Map.has_key?(&1, :result))),
+          do: {:error, Enum.reverse(done)},
+          else: {:ok, Enum.reverse(done)}
 
       [entry | _] ->
         me = Lock.heartbeat(ctx.dir, me, %{"branch" => entry["branch"], "step" => "start"})
@@ -491,10 +513,22 @@ defmodule Gatehouse.OpenSpec.Land do
                 {:waiting, Enum.reverse([outcome | done])}
 
               _failed ->
-                {:error, Enum.reverse([outcome | done])}
+                drain(ctx, me, [outcome | done])
             end
         end
     end
+  end
+
+  # `coding-loop/FR-10394`: an entry whose head failed stays queued for its owner or the
+  # train to settle, and no lander lands it again or stops behind it.
+  defp failed(dir) do
+    dir
+    |> Store.outcomes(@log_window)
+    |> Enum.group_by(&{&1["branch"], &1["head"]})
+    |> Enum.flat_map(fn {key, rows} ->
+      if List.last(rows)["outcome"] == "failed", do: [key], else: []
+    end)
+    |> MapSet.new()
   end
 
   # ⚠️ An owned entry leaves the queue whatever its outcome: its owner holds the result and
@@ -545,6 +579,9 @@ defmodule Gatehouse.OpenSpec.Land do
          _ = beat.(:rebase),
          :ok <- Steps.rebase(lane, old),
          :ok <- Steps.messages(lane, old),
+         :ok <- Steps.format(lane),
+         _ = beat.(:static),
+         :ok <- Steps.landing(lane, old),
          :ok <- Steps.gate(entry, lane, ctx.runner, beat),
          _ = beat.(:merge),
          {:ok, merge} <- Steps.merge(lane, branch, old, subject),
@@ -623,6 +660,46 @@ defmodule Gatehouse.OpenSpec.Land do
       outcomes: Store.outcomes(dir, @last),
       lead: lead(dir)
     }
+  end
+
+  @doc """
+  `coding-loop/FR-650`: the queue of the repository holding `root` is
+  overdue when its oldest entry has waited `hours` or more at `now`. Returns
+  that entry, its whole hours of wait and what holds the queue (`{:lander,
+  pid}`, `{:owner, pid}` for the entry's live owner, or `:nothing`), or nil
+  when it is not overdue or `hours` is nil (no `land: [cadence_hours:]`).
+  """
+  @spec overdue(Path.t(), pos_integer() | nil, DateTime.t()) ::
+          %{entry: map(), wait_h: non_neg_integer(), holder: {atom(), String.t()} | :nothing}
+          | nil
+  def overdue(_root, nil, _now), do: nil
+
+  def overdue(root, hours, now) do
+    dir = Store.dir(root)
+
+    dated =
+      for entry <- Store.entries(dir),
+          {:ok, at, _} <- [DateTime.from_iso8601(entry["queued"] || "")],
+          do: {entry, at}
+
+    with [_ | _] <- dated,
+         {entry, at} = Enum.min_by(dated, fn {_e, at} -> at end, DateTime),
+         wait = DateTime.diff(now, at),
+         true <- wait >= hours * 3600 do
+      %{entry: entry, wait_h: div(wait, 3600), holder: holder(dir, entry)}
+    else
+      _ -> nil
+    end
+  end
+
+  defp holder(dir, entry) do
+    lock = Lock.read(dir)
+
+    cond do
+      Lock.live?(lock) -> {:lander, lock["pid"]}
+      Lock.live?(entry["owner"]) -> {:owner, entry["owner"]["pid"]}
+      true -> :nothing
+    end
   end
 
   defp lead(dir) do
@@ -715,7 +792,8 @@ defmodule Gatehouse.OpenSpec.Land do
         end
 
       ["status"] ->
-        {0, render(status(root))}
+        hours = Keyword.get(Gatehouse.Config.section(:land, root), :cadence_hours)
+        {0, render(status(root), overdue(root, hours, clock()))}
 
       _ ->
         {2,
@@ -757,7 +835,7 @@ defmodule Gatehouse.OpenSpec.Land do
   defp urgent_note(%{"priority" => "urgent", "grant" => grant}), do: " urgent by grant #{grant}"
   defp urgent_note(_entry), do: ""
 
-  defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}) do
+  defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}, overdue) do
     lander_line =
       case lander do
         nil ->
@@ -775,11 +853,22 @@ defmodule Gatehouse.OpenSpec.Land do
       end)
 
     Enum.join(
-      [lander_line, lead_line(lead), "queue (#{length(queue)}):" | queue_lines] ++
+      [lander_line, lead_line(lead)] ++
+        overdue_line(overdue) ++
+        ["queue (#{length(queue)}):" | queue_lines] ++
         ["last outcomes:" | Enum.map(outcomes, &("  " <> describe(&1)))],
       "\n"
     )
   end
+
+  defp overdue_line(nil), do: []
+
+  defp overdue_line(%{entry: entry, wait_h: hours, holder: holder}),
+    do: ["overdue: #{entry["branch"]} waited #{hours}h, #{holder_text(holder)}"]
+
+  defp holder_text(:nothing), do: "nothing holds it"
+  defp holder_text({:lander, pid}), do: "held by the lander pid #{pid}"
+  defp holder_text({:owner, pid}), do: "held by its owner pid #{pid}"
 
   defp held_note(%{"held" => cause}), do: " HELD by " <> (cause |> Map.drop(["sha"]) |> inspect())
   defp held_note(_entry), do: ""
@@ -822,8 +911,10 @@ defmodule Gatehouse.OpenSpec.Land do
   defp short(nil), do: "-"
   defp short(sha), do: String.slice(sha, 0, 9)
 
-  defp now do
+  defp now, do: clock() |> DateTime.to_iso8601()
+
+  defp clock do
     clock = Gatehouse.Config.override(:land_now) || (&DateTime.utc_now/0)
-    clock.() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    DateTime.truncate(clock.(), :second)
   end
 end

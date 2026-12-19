@@ -13,10 +13,12 @@ defmodule Lagrange.Loop.Pin do
   checkout off its local base branch is first checked out on it when clean,
   else the tick holds with the item; a restart onto the same two pins as the
   last one holds with the item instead of exiting (`coding-loop/FR-2258`).
+  A watch on a runtime copy (`Lagrange.Loop.Runtime.copy/2`) switches it
+  (`Lagrange.Loop.Runtime.switch/2`) where another runs `mix deps.get`.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Inbox, ServiceUnit}
+  alias Lagrange.Loop.{Config, Git, Inbox, Runtime, ServiceUnit}
 
   @doc "The git ref of `dep` the `mix.lock` text `lock` pins; `nil` when it pins none."
   @spec of(String.t() | nil, String.t()) :: String.t() | nil
@@ -38,21 +40,17 @@ defmodule Lagrange.Loop.Pin do
     end
   end
 
-  @doc "The pin of the code this BEAM runs: the `:pin` option, or `root`'s `mix.lock` read once."
+  @doc """
+  The Lagrange commit this BEAM runs: the `:pin` option, else the commit its
+  code was compiled from (`Lagrange.Loop.Build.commit/0`, `coding-loop/FR-10316`),
+  else, for code compiled outside git, `root`'s `mix.lock`.
+  """
   @spec running(Path.t(), keyword()) :: String.t() | nil
   def running(root, opts) do
     Keyword.get_lazy(opts, :pin, fn ->
-      key = {__MODULE__, root}
-
-      case :persistent_term.get(key, :unread) do
-        :unread ->
-          pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
-          :persistent_term.put(key, pin)
-          pin
-
-        pin ->
-          pin
-      end
+      Lagrange.Loop.Build.commit(fn ->
+        root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
+      end)
     end)
   end
 
@@ -64,7 +62,8 @@ defmodule Lagrange.Loop.Pin do
   result}` with `Git.advance/3`'s result when the commit it moves to has
   the base's `mix.lock`. A commit with another pin keeps the item; it, or
   one with another `mix.lock`, moves the checkout, runs `:deps_get` (`fn
-  root -> :ok | {:error, output} end`, default `mix deps.get`) and exits
+  root -> :ok | {:error, output} end`, default `mix deps.get`, or
+  `Runtime.switch/2` on a runtime copy) and exits
   `{:shutdown, 75}`; a failed one moves the checkout back, keeps the item
   and returns `{:held, {"mix.lock", reason}}`. A checkout left at another
   pin than the running one does the same without the move and the rewind.
@@ -117,7 +116,7 @@ defmodule Lagrange.Loop.Pin do
     pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
     running = running(root, opts)
 
-    if pin == running do
+    if pin in [nil, running] do
       {:ok, result}
     else
       reason =
@@ -126,7 +125,7 @@ defmodule Lagrange.Loop.Pin do
 
       item(root, base, reason, config(root))
 
-      case Keyword.get(opts, :deps_get, &deps_get/1).(root) do
+      case Keyword.get(opts, :deps_get, &prepare/1).(root) do
         :ok ->
           restart(root, base, reason, opts)
 
@@ -143,7 +142,7 @@ defmodule Lagrange.Loop.Pin do
     at = "#{String.slice(up, 0, 12)} on #{base}"
 
     cond do
-      new != running ->
+      new not in [nil, running] ->
         {:pin,
          "#{at} pins Lagrange #{new || "none"} and the watch runs #{running || "none"}: it " <>
            "moves the checkout, runs mix deps.get and restarts on the new pin"}
@@ -165,7 +164,7 @@ defmodule Lagrange.Loop.Pin do
 
     result =
       if Git.commit(root, "HEAD") == up,
-        do: Keyword.get(opts, :deps_get, &deps_get/1).(root),
+        do: Keyword.get(opts, :deps_get, &prepare/1).(root),
         else: {:error, "the checkout did not move to #{String.slice(up, 0, 12)}"}
 
     case result do
@@ -190,26 +189,51 @@ defmodule Lagrange.Loop.Pin do
 
   @doc """
   Runs `fun`, a read of the product's settings: `{:ok, value}`, or, when
-  the running code rejects them with an `ArgumentError`, the
-  `pin:<base>` item and `{:held, {".gatehouse.exs", reason}}`.
+  the running code rejects them with any exception, the
+  `pin:<base>` item, the `settings-unreadable:<repo>` alert naming the
+  base's commit (`coding-loop/FR-10243`) and
+  `{:held, {".gatehouse.exs", reason}}`.
   """
   @spec settings(Path.t(), String.t(), (-> value)) :: {:ok, value} | {:held, tuple()}
         when value: term()
   def settings(root, base, fun) do
     {:ok, fun.()}
   rescue
-    e in ArgumentError ->
+    e ->
       reason =
         "the loop settings on #{base} are not readable by the running code: " <>
           Exception.message(e)
 
       item(root, base, reason, [])
+      unreadable(root, base, reason)
       {:held, {".gatehouse.exs", reason}}
   end
 
-  @doc "Closes the `pin:` items of `root`: the watch reads its settings with its own code."
+  @doc "Closes the `pin:` and `settings-unreadable:` items of `root`: the watch reads its settings with its own code."
   @spec settled(Path.t()) :: :ok
-  def settled(root), do: Inbox.close(root, "pin:")
+  def settled(root) do
+    Inbox.close(root, "pin:")
+    Inbox.close(root, unreadable_key(root))
+  end
+
+  defp unreadable_key(root),
+    do: "settings-unreadable:" <> Lagrange.Loop.Steward.Repository.name(root)
+
+  defp unreadable(root, base, reason) do
+    commit = Git.commit(root, "refs/heads/" <> base)
+    text = "commit #{commit} on #{base}: " <> reason
+
+    Inbox.alert(root, [], %{
+      kind: "settings",
+      addressee: "orchestrator",
+      reason: text,
+      evidence: ".gatehouse.exs at #{commit}",
+      key: unreadable_key(root),
+      data: %{"commit" => commit}
+    })
+
+    Inbox.revise(root, unreadable_key(root), text, %{"commit" => commit})
+  end
 
   @doc "The decision of a tick `settings/3` or `advance/4` held: nothing starts, one reason waits."
   @spec held(Path.t(), {String.t(), String.t()}) :: map()
@@ -273,13 +297,22 @@ defmodule Lagrange.Loop.Pin do
   @spec deps_get(Path.t(), Path.t()) :: :ok | {:error, String.t()}
   def deps_get(root, elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
     with {:ok, mix} <- ServiceUnit.mix(elixir_lib) do
-      case System.cmd(mix, ["deps.get"], cd: root, stderr_to_stdout: true) do
+      case Lagrange.Loop.Spawn.cmd(mix, ["deps.get"],
+             cd: root,
+             stderr_to_stdout: true,
+             deadline: 3_600_000
+           ) do
         {_, 0} -> :ok
         {out, _} -> {:error, out}
       end
     end
   rescue
     e in ErlangError -> {:error, Exception.message(e)}
+  end
+
+  # coding-loop/FR-10244: a watch on a runtime copy moves to a copy of the new pin.
+  defp prepare(root) do
+    if Runtime.runs_copy?(root), do: Runtime.switch(root), else: deps_get(root)
   end
 
   @doc "The last ten lines of a command's output."

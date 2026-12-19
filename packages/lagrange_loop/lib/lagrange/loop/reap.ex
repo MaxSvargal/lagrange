@@ -5,7 +5,9 @@ defmodule Lagrange.Loop.Reap do
   had, or to `failed` when it has no ask, with a `reaped` event. A
   `running` run is live while its loop has no outcome (the loop's owner
   runs it), or while the `answer` process its newest `answered` event
-  names by `mark/0` still runs; a process on another host counts as live.
+  names by `mark/0` still runs on this host and boot; a process on another
+  host counts as live only while that host holds a live key of the loop
+  (`coding-loop/FR-10329`).
   A run whose newest `delivery_started` of an open decision follows its last
   `answered` and `loop_ended` events is left to the delivery pass
   (`coding-loop/FR-736`).
@@ -16,25 +18,28 @@ defmodule Lagrange.Loop.Reap do
   reap kept is used as it is), and it is parked on an ask naming the owner
   that ended, with `orphaned: true` in the `reaped` event. The watch answers
   that ask as `rule:orphaned` (`Lagrange.Loop.Watch`) in the tick that reaps
-  it, while it answered fewer than `limit/0` times; past that it alerts the
-  orchestrator and asks no person (`coding-loop/FR-10018`).
+  it, while it answered fewer than `limit/0` times, not counting an answer to
+  a stop the watch made itself (`harness` in the `orphaned` event,
+  `coding-loop/FR-10174`); past that it alerts the orchestrator and asks no
+  person (`coding-loop/FR-10018`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Worktree}
-  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+  alias Lagrange.Loop.{Git, Inbox, Worktree}
+  alias Lagrange.Loop.Store.{Event, Item, Lease, Loop, TaskRun}
 
   @rule "rule:orphaned"
   @limit 3
   @lead "the loop's process (owner "
 
-  @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
+  @doc "the fields that name this OS process in an `answered` event: its pid, start time, host and boot."
   @spec mark() :: %{String.t() => String.t() | nil}
   def mark do
     pid = System.pid()
-    %{"pid" => pid, "started" => started(pid), "host" => host()}
+    [host, boot | _] = String.split(Lease.holder(), "/")
+    %{"pid" => pid, "started" => started(pid), "host" => host, "boot" => boot}
   end
 
   @doc "Parks or fails each `running` task run of `root` that is not live; the runs it reaped."
@@ -55,7 +60,7 @@ defmodule Lagrange.Loop.Reap do
   defp dead(run) do
     case Ash.get(Loop, run.loop_id) do
       {:ok, %{outcome: nil}} -> nil
-      {:ok, loop} -> if delivering?(run), do: nil, else: gone(answered(run), loop.outcome)
+      {:ok, loop} -> if delivering?(run), do: nil, else: gone(answered(run), loop.outcome, run)
       {:error, _} -> "its loop is gone"
     end
   end
@@ -84,17 +89,43 @@ defmodule Lagrange.Loop.Reap do
     |> Ash.exists?()
   end
 
-  defp gone(nil, outcome), do: "its loop ended #{outcome} and no answer resumed it"
+  defp gone(nil, outcome, _run), do: "its loop ended #{outcome} and no answer resumed it"
 
-  defp gone(%{data: data}, outcome) do
+  # `coding-loop/FR-10329`: an answer process is live only on a host and boot that
+  # still run it; on another host only while it holds a live key of the loop.
+  defp gone(%{data: data}, outcome, run) do
     pid = data["pid"]
+    [host, boot | _] = String.split(Lease.holder(), "/")
 
     cond do
-      is_nil(pid) -> "its loop ended #{outcome} and its answer recorded no process"
-      data["host"] && data["host"] != host() -> nil
-      data["started"] && started(pid) == data["started"] -> nil
-      true -> "the answer process #{pid} is gone"
+      is_nil(pid) ->
+        "its loop ended #{outcome} and its answer recorded no process"
+
+      data["host"] not in [nil, host] ->
+        if keyed?(run.loop_id, data["host"]),
+          do: nil,
+          else: "the answer process #{pid} ran on #{data["host"]}, which holds no live key of it"
+
+      data["boot"] not in [nil, boot] ->
+        "the answer process #{pid} ran before #{host} restarted"
+
+      data["started"] && started(pid) == data["started"] ->
+        nil
+
+      true ->
+        "the answer process #{pid} is gone"
     end
+  end
+
+  defp keyed?(loop_id, host) do
+    now = DateTime.utc_now()
+
+    Lease
+    |> Ash.Query.filter(
+      loop_id == ^loop_id and expires_at > ^now and
+        fragment("split_part(?, '/', 1)", holder) == ^host
+    )
+    |> Ash.exists?()
   end
 
   defp answered(run) do
@@ -173,6 +204,11 @@ defmodule Lagrange.Loop.Reap do
         for e <- events, e.kind == "answered", e.data["answered_by"] == @rule, do: e.task_run_id
       )
 
+    stops =
+      Enum.frequencies(
+        for e <- events, e.kind == "reaped", e.data["harness"] == true, do: e.task_run_id
+      )
+
     case Enum.uniq(parked) do
       [] ->
         []
@@ -191,9 +227,34 @@ defmodule Lagrange.Loop.Reap do
           id in ^(ids -- decided) and state == :waiting and like(ask, ^(@lead <> "%"))
         )
         |> Ash.read!()
-        |> Enum.map(&{&1, if(Map.get(answers, &1.id, 0) < @limit, do: :resume, else: :alert)})
+        |> Enum.map(&{&1, if(counted(answers, stops, &1.id) < @limit, do: :resume, else: :alert)})
     end
   end
+
+  # `coding-loop/FR-10174`: an answer to a stop the watch made spends no resume.
+  defp counted(answers, stops, id), do: Map.get(answers, id, 0) - Map.get(stops, id, 0)
+
+  @doc """
+  Closes each open orphan alert of `root` that `asks`, the result of
+  `orphan_asks/1`, no longer alerts: its run was withdrawn, answered or
+  ended, or its task ticked (`coding-loop/FR-10198`). The closed items.
+  """
+  @spec close_alerts(Path.t(), [{struct(), :resume | :alert}]) :: [struct()]
+  def close_alerts(root, asks) do
+    keep = for {run, :alert} <- asks, do: alert_key(run)
+
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and is_nil(closed_at) and like(key, "harness:%:orphaned") and
+        key not in ^keep
+    )
+    |> Ash.read!()
+    |> Enum.map(&Inbox.close_item(&1, "its run no longer waits on its orphan ask"))
+  end
+
+  @doc "The key of the orchestrator alert on `run`'s orphan ask past `limit/0`."
+  @spec alert_key(struct()) :: String.t()
+  def alert_key(run), do: "harness:#{run.change}:#{run.task}:orphaned"
 
   @doc "Who answers an orphan ask: `rule:orphaned`."
   @spec rule() :: String.t()
@@ -204,12 +265,12 @@ defmodule Lagrange.Loop.Reap do
   def limit, do: @limit
 
   # `coding-loop/FR-381`: a run with no ask whose loop was orphaned and whose
-  # worktree still exists; `{worktree, owner}` or `nil`.
+  # worktree still exists; `{worktree, owner, harness}` or `nil`.
   defp orphan(run) do
     with {:ok, loop} <- Ash.get(Loop, run.loop_id),
          true <- is_binary(loop.worktree) and File.dir?(loop.worktree),
          %{data: data} <- orphaned_event(loop) do
-      {loop.worktree, data["owner"] || loop.owner}
+      {loop.worktree, data["owner"] || loop.owner, data["harness"] == true}
     else
       _ -> nil
     end
@@ -219,6 +280,7 @@ defmodule Lagrange.Loop.Reap do
     Event
     |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
     |> Ash.Query.filter(kind == "orphaned")
+    |> Ash.Query.sort(seq: :desc)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
   end
@@ -226,7 +288,7 @@ defmodule Lagrange.Loop.Reap do
   # Keeps the worktree under the run's ref and parks on the orphan ask; a
   # clean worktree whose ref exists was kept by an earlier reap and parks on
   # that ref as it is. A keep that fails ends the run `failed` with why.
-  defp orphaned(run, {worktree, owner}) do
+  defp orphaned(run, {worktree, owner, harness}) do
     ref = "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
 
     kept =
@@ -246,7 +308,7 @@ defmodule Lagrange.Loop.Reap do
             "and the watch resumes it, up to #{@limit} times, then alerts the orchestrator"
 
         {"waiting", Ash.update!(run, %{ask: ask, ref: ref}, action: :park),
-         %{"orphaned" => true, "owner" => owner}}
+         %{"orphaned" => true, "owner" => owner, "harness" => harness}}
 
       {:error, why} ->
         {"failed", Ash.update!(run, %{}, action: :fault), %{"orphaned" => true, "keep" => why}}
@@ -254,14 +316,12 @@ defmodule Lagrange.Loop.Reap do
   end
 
   defp started(pid) do
-    case System.cmd("ps", ["-o", "lstart=", "-p", pid], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("ps", ["-o", "lstart=", "-p", pid],
+           stderr_to_stdout: true,
+           deadline: 10_000
+         ) do
       {out, 0} -> String.trim(out)
       _ -> nil
     end
-  end
-
-  defp host do
-    {:ok, name} = :inet.gethostname()
-    to_string(name)
   end
 end

@@ -138,7 +138,7 @@ defmodule Lagrange.Loop.FileHold do
         fn text ->
           text
           |> String.split("\n")
-          |> Enum.reject(&String.match?(&1, ~r/^hold(_by)?:/))
+          |> Enum.reject(&String.match?(&1, ~r/^hold(_by|_kind)?:/))
           |> Enum.join("\n")
         end
       )

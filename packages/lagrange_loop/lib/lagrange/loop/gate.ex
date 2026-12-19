@@ -19,7 +19,17 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{HostProfile, LoadAdmission, PrivateBuild, Ready, VmSchedulers, Worktree}
+  alias Lagrange.Loop.{
+    GateClass,
+    HostProfile,
+    LoadAdmission,
+    PrivateBuild,
+    Ready,
+    Verdict,
+    VmSchedulers,
+    Worktree
+  }
+
   alias Lagrange.Loop.Gate.{Bundle, Route}
 
   @blocking ~w(failed blocked)
@@ -28,7 +38,7 @@ defmodule Lagrange.Loop.Gate do
   @ansi ~r/\e\[[0-9;]*m/
   @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
   @skipped ~r/^\s+([\w.-]+)\s+(?:skipped, |not run: )/m
-  @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
+  @compile_failed ~r/== Compilation error|\(CompileError\)/
   @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
   @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
   @red_line ~r/^lane-gate: red step (.+?): (.*)$/
@@ -112,7 +122,8 @@ defmodule Lagrange.Loop.Gate do
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
   slice (`deployment/FR-349`), out of the caller's own unit; `{systemd_run, unit,
-  slice}` runs it in `slice`. A local run of a
+  slice}` runs it in `slice`; either scope stops with the caller's own user
+  unit (`coding-loop/FR-10320`). A local run of a
   gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
   the build lock held runs on a private build (`coding-loop/FR-450`,
   `Lagrange.Loop.PrivateBuild`). A local run first checks the worktree is
@@ -390,13 +401,18 @@ defmodule Lagrange.Loop.Gate do
         {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
 
       {{:remote, seat}, line} ->
-        {line, send} =
+        sender =
           if over,
-            do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
-            else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
+            do: fn seat -> fn -> bundled(seat, dir, gate) end end,
+            else: fn seat -> fn -> on_seat(seat, dir, gate, env, opts) end end
 
+        line = if over, do: line <> "; " <> compile_line(seat, over), else: line
+        send = sender.(seat)
+        placed(opts, :remote)
         {sent, waited} = waited(again_if_lost(send.(), send), seat, dir, send, opts)
-        line = Enum.join([line | waited], "\n")
+        {seat, sent, spilled} = spill(sent, seat, dir, sender)
+        if not match?({:ran, _, _, _}, sent), do: placed(opts, :gate)
+        line = Enum.join([line | waited ++ spilled], "\n")
 
         case sent do
           {:ran, out, status, host_tree} ->
@@ -441,6 +457,26 @@ defmodule Lagrange.Loop.Gate do
              Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
         end
     end
+  end
+
+  # testing/FR-9184: a seat's refusal sends the run to a fallback seat once before it stays here.
+  defp spill({:refused, _said, _reason} = sent, seat, dir, sender) do
+    case Route.fallback(dir, seat) do
+      nil ->
+        {seat, sent, []}
+
+      other ->
+        {other, sender.(other).(),
+         ["route: #{seat.name} refused; the run spills to #{other.name}"]}
+    end
+  end
+
+  defp spill(sent, seat, _dir, _sender), do: {seat, sent, []}
+
+  # coding-loop/FR-10185: where the gate runs now, `:remote` or `:gate`, for the turn limit.
+  defp placed(opts, place) do
+    if placed = opts[:placed], do: placed.(place)
+    :ok
   end
 
   # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
@@ -561,7 +597,8 @@ defmodule Lagrange.Loop.Gate do
     [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
 
     {out, status} =
-      System.cmd(exe, head ++ [gate, "--seat", seat.name],
+      Lagrange.Loop.Spawn.cmd(exe, head ++ [gate, "--seat", seat.name],
+        deadline: 7_200_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -627,7 +664,12 @@ defmodule Lagrange.Loop.Gate do
       :ok ->
         [exe | head] = Keyword.get(opts, :deps_command, ["mix", "deps.compile"])
 
-        case System.cmd(exe, head, cd: dir, env: env, stderr_to_stdout: true) do
+        case Lagrange.Loop.Spawn.cmd(exe, head,
+               cd: dir,
+               env: env,
+               stderr_to_stdout: true,
+               deadline: 7_200_000
+             ) do
           {_out, 0} -> :ok
           {out, _status} -> {:refused, out}
         end
@@ -649,17 +691,38 @@ defmodule Lagrange.Loop.Gate do
     end)
   end
 
-  defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
+  @doc false
+  def scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run),
+    do: scoped(argv, nil, {systemd_run, unit, Lagrange.Loop.Limits.slice()})
+
+  def scoped(argv, nil, {systemd_run, unit, slice}) when is_binary(systemd_run) do
+    bind =
+      for owner <- List.wrap(own_unit()), p <- ~w(BindsTo After), do: "--property=#{p}=#{owner}"
+
     [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
-      ["--slice=" <> Lagrange.Loop.Limits.slice(), "--unit=" <> unit, "--" | argv]
+      bind ++ ["--slice=" <> slice, "--unit=" <> unit, "--" | argv]
   end
 
-  defp scoped(argv, nil, {systemd_run, unit, slice}) when is_binary(systemd_run) do
-    [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
-      ["--slice=" <> slice, "--unit=" <> unit, "--" | argv]
-  end
+  def scoped(argv, _host, _scope), do: argv
 
-  defp scoped(argv, _host, _scope), do: argv
+  @doc """
+  The unit of this process's own user manager it runs in, a `.service` or
+  `.scope`, read from `/proc/self/cgroup`; nil outside one.
+  """
+  @spec own_unit() :: String.t() | nil
+  def own_unit do
+    with {:ok, status} <- File.read("/proc/self/status"),
+         [_, uid] <- Regex.run(~r/^Uid:\s+(\d+)/m, status),
+         {:ok, cgroup} <- File.read("/proc/self/cgroup"),
+         [_, path] <- Regex.run(~r{/user@#{uid}\.service/(\S+)}, cgroup) do
+      path
+      |> String.split("/")
+      |> Enum.filter(&(&1 =~ ~r/\.(service|scope)$/ and &1 != "init.scope"))
+      |> List.last()
+    else
+      _ -> nil
+    end
+  end
 
   @doc "The remote shell line that runs `argv` in `dir` under `env`."
   @spec remote(Path.t(), [{String.t(), String.t() | nil}], [String.t()]) :: String.t()
@@ -673,13 +736,19 @@ defmodule Lagrange.Loop.Gate do
   end
 
   defp run([exe | args], dir, env, nil, _opts),
-    do: System.cmd(exe, args, cd: dir, env: env, stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.Spawn.cmd(exe, args,
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true,
+        deadline: 7_200_000
+      )
 
   defp run(argv, dir, env, host, opts) do
     ssh = Keyword.get(opts, :ssh, "ssh")
     args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote(dir, env, argv)]
 
-    case System.cmd(ssh, args, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(ssh, args, stderr_to_stdout: true, deadline: 7_200_000) do
       {out, @ssh_failed} -> {:unreachable, out}
       result -> result
     end
@@ -819,9 +888,12 @@ defmodule Lagrange.Loop.Gate do
       end
 
     {findings, environment} =
-      if findings == [] and status != 0 and environment == nil,
-        do: unnamed(out),
-        else: {findings, environment}
+      cond do
+        status == 0 or environment != nil -> {findings, environment}
+        harness = machine(out, status) -> {[], harness}
+        findings == [] -> unnamed(out)
+        true -> {findings, environment}
+      end
 
     names = findings |> Enum.map(& &1.step) |> Enum.uniq()
 
@@ -865,10 +937,17 @@ defmodule Lagrange.Loop.Gate do
   # `coding-loop/FR-1672`: the step a log shows red when no step line or
   # summary names it: the lane gate's red line, a gatehouse `red:` line, a
   # refusal before the first step, a failed test lane, or the rows above a
-  # product step's `violations: N`.
+  # product step's `violations: N`, or failed ExUnit tests (`coding-loop/FR-10398`).
   defp red_step(lines) do
     Enum.find_value(
-      [&lane_gate_red/1, &gatehouse_red/1, &refused_red/1, &lanes_red/1, &violations_red/1],
+      [
+        &lane_gate_red/1,
+        &gatehouse_red/1,
+        &refused_red/1,
+        &lanes_red/1,
+        &violations_red/1,
+        &tests_red/1
+      ],
       & &1.(lines)
     )
   end
@@ -905,6 +984,11 @@ defmodule Lagrange.Loop.Gate do
         first = lines |> Enum.drop_while(&(not Regex.match?(~r/^\s+1\) /, &1))) |> Enum.take(3)
         %{step: "tests: " <> Enum.join(lanes, ", "), message: lines_text(first, lanes)}
     end
+  end
+
+  defp tests_red(lines) do
+    text = Enum.join(lines, "\n")
+    if GateClass.tests(text) != [], do: %{step: "tests", message: tail(text)}
   end
 
   defp lines_text([], lanes), do: Enum.join(lanes, ", ") <> " failed"
@@ -963,6 +1047,16 @@ defmodule Lagrange.Loop.Gate do
     steps |> Enum.uniq_by(& &1["name"]) |> Enum.map(&last[&1["name"]])
   end
 
+  # `coding-loop/FR-10398`: the reds `Lagrange.Loop.Verdict` gives the machine end
+  # `environment`, whatever step lines or summary the dying run printed.
+  defp machine(out, status) do
+    case Verdict.classify(%{exit: status, log: out}) do
+      {:harness, "oom-137"} -> :harness
+      {:harness, "cold-build"} -> :slot
+      _ -> nil
+    end
+  end
+
   defp unnamed(out) do
     lines = out |> String.replace(@ansi, "") |> String.split("\n")
 
@@ -972,8 +1066,8 @@ defmodule Lagrange.Loop.Gate do
 
       nil ->
         cond do
-          Regex.match?(@compile_failed, out) -> {[agent_finding("compile", tail(out))], nil}
           Regex.match?(@no_deps, out) -> {[], :slot}
+          Regex.match?(@compile_failed, out) -> {[agent_finding("compile", tail(out))], nil}
           Enum.any?(lines, &Regex.match?(@seat_start, &1)) -> {[], :seat_output}
           red = red_step(lines) -> {[agent_finding(red.step, red.message)], nil}
           true -> {[], :harness}

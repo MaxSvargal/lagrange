@@ -45,7 +45,9 @@ defmodule Lagrange.Loop.SwitchesTest do
 
       inbox = refused(root, ["inbox", "--json"])
       assert inbox.message =~ "--json"
-      assert inbox.message =~ "inbox takes --for TEXT, --wait N"
+
+      assert inbox.message =~
+               "inbox takes --for TEXT, --critical, --wait N, --client TEXT, --from-start"
 
       react = refused(root, ["react", "--json"])
       assert react.message =~ "react takes no switch"
@@ -86,7 +88,15 @@ defmodule Lagrange.Loop.SwitchesTest do
     test "the orchestrator pauses and resumes", %{dir: dir} do
       root = repo!(dir, %{"c" => planned()})
 
-      mix_loop(root, ["pause", "--by", "orchestrator", "--reason", "deploy window"])
+      mix_loop(root, [
+        "pause",
+        "--by",
+        "orchestrator",
+        "--reason",
+        "deploy window",
+        "--lift",
+        "the deploy ends"
+      ])
 
       assert [hold] = holds(root)
       assert hold.target == "all"

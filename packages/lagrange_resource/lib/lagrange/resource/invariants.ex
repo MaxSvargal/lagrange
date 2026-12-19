@@ -79,7 +79,16 @@ defmodule Lagrange.Resource.Invariants do
     auto_set_fields: [kind: :idempotent],
     describe: "Running the action twice on a row leaves the row running it once leaves.",
     examples: ["idempotent :post"],
-    schema: [action: [type: :atom, required: true, doc: "The update action."]]
+    no_depend_modules: [:on],
+    schema: [
+      action: [type: :atom, required: true, doc: "The update action."],
+      on: [
+        type: {:wrap_list, :atom},
+        default: [],
+        doc:
+          "Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`)."
+      ]
+    ]
   }
 
   @inverse %Spark.Dsl.Entity{
@@ -87,12 +96,24 @@ defmodule Lagrange.Resource.Invariants do
     target: Lagrange.Resource.Invariants.Law,
     args: [:action],
     auto_set_fields: [kind: :inverse],
+    no_depend_modules: [:on],
     describe: "Running `of` and then this action returns `measure` to its value before `of`.",
     examples: ["inverse :reverse, of: :post, measure: expr(balance)"],
     schema: [
       action: [type: :atom, required: true, doc: "The action that undoes `of`."],
       of: [type: :atom, required: true, doc: "The action it undoes."],
-      measure: [type: :any, required: true, doc: "An Ash expression over the row."]
+      measure: [
+        type: :any,
+        required: true,
+        doc:
+          "An Ash expression over the row; the calculations and aggregates it names are loaded."
+      ],
+      on: [
+        type: {:wrap_list, :atom},
+        default: [],
+        doc:
+          "Domains or resources whose rows the action writes: the law compares them and fails when no draw moved one (`verification/FR-10454`)."
+      ]
     ]
   }
 

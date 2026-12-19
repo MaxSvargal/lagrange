@@ -107,6 +107,19 @@ defmodule Lagrange.Loop.TurnWaitsHookTest do
     end
   end
 
+  test "a refusal names what is never a blocker in the words of the blocked-kinds table", %{
+    tmp_dir: dir
+  } do
+    table = File.read!(Path.join(Path.dirname(@hook), "blocked-kinds.tsv"))
+    [environment] = for "never\tenvironment\t" <> gloss <- String.split(table, "\n"), do: gloss
+
+    for {command, rule} <- [{"mix deps.get", "deps-get"}, {"ssh gate@host ls", "ssh"}] do
+      line = refused!(dir, command, rule)
+      assert line =~ environment <> " is never a blocker", line
+      refute line =~ "{never:", line
+    end
+  end
+
   @tag scenario: "coding-loop/FR-2066/S2"
   test "no wait rule names a way to wait on a gate" do
     rules = File.read!(Path.join(Path.dirname(@hook), "turn-waits.rules"))

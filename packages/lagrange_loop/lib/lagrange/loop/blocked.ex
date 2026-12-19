@@ -9,7 +9,10 @@ defmodule Lagrange.Loop.Blocked do
   (`coding-loop/FR-2636`), and the holds it places lifted when what they
   wait on reaches the base. An environment fault holds its run on `env:CAUSE`,
   which lifts on the next pass, and alerts the orchestrator at `env_limit/0`
-  holds of one task (`coding-loop/FR-10018`).
+  holds of one task (`coding-loop/FR-10018`). A note's `waits_on` is a wait
+  (`coding-loop/FR-10294`), a repeated stop with no edit holds on the base
+  content (`coding-loop/FR-10295`), and `status` counts the holds per
+  prerequisite (`coding-loop/FR-10296`).
   """
   @moduledoc tier: :internal
 
@@ -18,8 +21,30 @@ defmodule Lagrange.Loop.Blocked do
   alias Lagrange.Loop.{Git, Inbox, Tasks}
   alias Lagrange.Loop.Store.Event
 
-  @waits ~w(waits_on_task waits_on_change)
-  @escalations ~w(data_loss money security tenant_isolation irreversible spec_contradiction product_question)
+  @table_file Path.expand("../../../priv/hooks/blocked-kinds.tsv", __DIR__)
+  @external_resource @table_file
+  @table for line <- String.split(File.read!(@table_file), "\n"),
+             line != "",
+             not String.starts_with?(line, "#"),
+             [class, name | gloss] = String.split(line, "\t"),
+             do: {class, name, Enum.join(gloss)}
+  @waits for {"wait", name, _} <- @table, do: name
+  @escalations for {"escalation", name, _} <- @table, do: name
+  @harms ~w(data_loss money security tenant_isolation irreversible)
+  @harness [
+    {"slot", ~r/\bslots?\b/i},
+    {"seat", ~r/\bseats?\b/i},
+    {"deps", ~r/\bdeps\b/i},
+    {"template", ~r/\btemplates?\b/i},
+    {"compile", ~r/\bcompil/i}
+  ]
+  @faults [
+    {"permission", ~r/\bEPERM\b|\beacces\b|not owner|operation not permitted|permission denied/i},
+    {"disk", ~r/\bENOSPC\b|no space left/i},
+    {"tool",
+     ~r/command not found|executable (file )?not found|not installed on|is not installed/i},
+    {"template", ~r/\bseat template\b|\btemplate\b[^.\n]{0,40}\bfail/i}
+  ]
   @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
   @task_id ~r/\d+(?:\.\d+)+/
@@ -29,7 +54,7 @@ defmodule Lagrange.Loop.Blocked do
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
   @decide "decide with the best practice and record it: KIND is not on the escalation list (#{Enum.join(@escalations, ", ")}); take the choice the specs, the design or best practice give, write it with its source in the closing note, finish the task and end the turn; the runner gates the tree"
   @no_contract "this change has no contract and no resources; there is nothing to approve"
-  @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: live check HOST}` and end the turn"
+  @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: TARGET live check HOST}`, TARGET the open change or the doc it moves to, and end the turn"
   @network ~r/curl: \((?:5|6|7|28|35|52|56|60)\)|could not resolve host|name or service not known|temporary failure in name resolution|nxdomain|connection (?:refused|reset|timed out)|operation timed out|network is unreachable|no route to host|ssl_connect|ssl_error|tls handshake|handshake failure|econnrefused|econnreset|etimedout/i
   @host ~r/(?<![\w.@-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![\w-])/i
   @ipv4 ~r/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/
@@ -47,20 +72,64 @@ defmodule Lagrange.Loop.Blocked do
   @spec kinds() :: [String.t()]
   def kinds, do: @waits ++ @escalations
 
+  @doc false
+  @spec table() :: [{String.t(), String.t(), String.t()}]
+  def table, do: @table
+
+  @doc """
+  The kinds of `class` (`:wait` or `:escalation`) as the coder prompt names
+  them, or with `:never` what is never a blocker, from `priv/hooks/blocked-kinds.tsv`.
+  """
+  @spec listed(:wait | :escalation | :never) :: String.t()
+  def listed(:never) do
+    [last | rest] = Enum.reverse(for {"never", _, gloss} <- @table, do: gloss)
+    Enum.join(Enum.reverse(rest), ", ") <> ", and " <> last
+  end
+
+  def listed(class) do
+    class = to_string(class)
+
+    [last | rest] =
+      Enum.reverse(
+        for {^class, name, gloss} <- @table,
+            do: "`#{name}`" <> if(gloss == "", do: "", else: " (#{gloss})")
+      )
+
+    Enum.join(Enum.reverse(rest), ", ") <> " or " <> last
+  end
+
   @doc """
   The note's `blocked` as `%{kind, on, evidence, text}`, or nil when it sets
   none. A string, from a session started before the object, is kind
-  `unclassified` with that text.
+  `unclassified` with that text. A note with no `blocked` that names its
+  unready prerequisite in `waits_on` reads as that wait
+  (`coding-loop/FR-10294`): a task id or `CHANGE#ID` as `waits_on_task`,
+  anything else as `waits_on_change`.
   """
   @spec read(map() | nil) :: t() | nil
-  def read(%{"blocked" => text}) when is_binary(text) do
+  def read(note), do: blocked(note) || waits_on(note)
+
+  defp waits_on(%{"waits_on" => on} = note) when is_binary(on) do
+    case String.trim(on) do
+      "" ->
+        nil
+
+      on ->
+        kind = if on =~ ~r/(^|#)\d+(\.\d+)+$/, do: "waits_on_task", else: "waits_on_change"
+        %{kind: kind, on: on, evidence: "waits_on: " <> on, text: field(note["not_done"])}
+    end
+  end
+
+  defp waits_on(_note), do: nil
+
+  defp blocked(%{"blocked" => text}) when is_binary(text) do
     case String.trim(text) do
       "" -> nil
       text -> %{kind: "unclassified", on: nil, evidence: nil, text: text}
     end
   end
 
-  def read(%{"blocked" => %{} = b}) do
+  defp blocked(%{"blocked" => %{} = b}) do
     kind = if is_binary(b["kind"]) and b["kind"] != "", do: b["kind"], else: "unclassified"
 
     read = %{
@@ -73,7 +142,7 @@ defmodule Lagrange.Loop.Blocked do
     if kind == "unclassified" and is_nil(read.text), do: nil, else: read
   end
 
-  def read(_note), do: nil
+  defp blocked(_note), do: nil
 
   defp field(v) when is_binary(v) do
     case String.trim(v) do
@@ -87,7 +156,9 @@ defmodule Lagrange.Loop.Blocked do
   @doc """
   The hold a wait places, or nil when the note asks: `after:TASK`, or
   `after:CHANGE TASK` when the wait names another change's task, and
-  `change:NAME`, each read out of the coder's free text.
+  `change:NAME`, each read out of the coder's free text; `env:CAUSE` for an
+  escalation `harness_cause/1` names; a `no_edit` stop's `base:` hold as it
+  stands.
   """
   @spec hold(t()) :: String.t() | nil
   def hold(%{kind: "waits_on_task", on: on}) when is_binary(on) do
@@ -100,12 +171,40 @@ defmodule Lagrange.Loop.Blocked do
   def hold(%{kind: "waits_on_change", on: on}) when is_binary(on),
     do: "change:" <> change_wait(on)
 
-  def hold(_b), do: nil
+  def hold(%{kind: "no_edit", on: "base:" <> _ = on}), do: on
+
+  def hold(b), do: if(cause = harness_cause(b), do: "env:" <> cause)
+
+  @doc """
+  The harness cause an escalation names that is no harm to a person
+  (`coding-loop/FR-10182`): `slot`, `seat`, `deps`, `template` or `compile`
+  in its text, `on` or evidence, else nil. The run holds on `env:CAUSE`, which
+  the next pass retries, and never asks the person.
+  """
+  @spec harness_cause(t()) :: String.t() | nil
+  def harness_cause(%{kind: kind}) when kind in @waits or kind in @harms, do: nil
+
+  def harness_cause(b) do
+    text = [b.text, b.on, b.evidence] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+    env_fault(text) || Enum.find_value(@harness, fn {cause, re} -> if text =~ re, do: cause end)
+  end
+
+  @doc """
+  The machine fault `text` names (`coding-loop/FR-10195`): `permission`
+  (EPERM, "not owner"), `disk` (ENOSPC), `tool` (a missing command) or
+  `template` (a seat template failure), else nil.
+  """
+  @spec env_fault(String.t() | nil) :: String.t() | nil
+  def env_fault(text) when is_binary(text),
+    do: Enum.find_value(@faults, fn {cause, re} -> if text =~ re, do: cause end)
+
+  def env_fault(_text), do: nil
 
   defp task_wait(on) do
-    case Regex.scan(@task_id, on) do
-      [] -> {nil, on}
-      ids -> {List.first(Regex.run(@change_id, on) || []), ids |> List.last() |> hd()}
+    case {Regex.run(~r/^([\w.-]+)#(\d+(?:\.\d+)+)$/, on), Regex.scan(@task_id, on)} do
+      {[_, change, id], _} -> {change, id}
+      {nil, []} -> {nil, on}
+      {nil, ids} -> {List.first(Regex.run(@change_id, on) || []), ids |> List.last() |> hd()}
     end
   end
 
@@ -293,7 +392,51 @@ defmodule Lagrange.Loop.Blocked do
 
   def lifted?(_root, _commit, _change, "env:" <> _cause), do: true
 
+  def lifted?(root, commit, _change, "base:" <> held) do
+    [digest | paths] = String.split(held, " ", trim: true)
+    content(root, commit, paths) not in [digest, nil]
+  end
+
   def lifted?(_root, _commit, _change, _target), do: false
+
+  @doc """
+  The hold of a run whose turn stopped with no edit on the base content of
+  its last such stop (`coding-loop/FR-10295`): `base:DIGEST PATH...`, DIGEST
+  the content of `paths` at `ref` of `dir`, or of its whole tree when the
+  task names no path. Nil when git cannot read it.
+  """
+  @spec base_hold(Path.t(), String.t(), [String.t()]) :: String.t() | nil
+  def base_hold(dir, ref, paths) do
+    if digest = content(dir, ref, paths), do: Enum.join(["base:" <> digest | paths], " ")
+  end
+
+  defp content(dir, ref, []), do: digest(Git.run(dir, ["rev-parse", ref <> "^{tree}"]))
+  defp content(dir, ref, paths), do: digest(Git.run(dir, ["ls-tree", "-r", ref, "--" | paths]))
+
+  defp digest({:ok, out}),
+    do: :crypto.hash(:sha256, out) |> Base.encode16(case: :lower) |> binary_part(0, 12)
+
+  defp digest(_failed), do: nil
+
+  @doc """
+  Whether the last `stopped` event of task `id` of `change` in `root` made
+  no edit on the base content `hold` (`coding-loop/FR-10295`).
+  """
+  @spec repeat?(Path.t(), String.t(), String.t(), String.t() | nil) :: boolean()
+  def repeat?(_root, _change, _id, nil), do: false
+
+  def repeat?(root, change, id, hold) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "stopped" and change == ^change and task == ^id)
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> case do
+      %{data: %{"edited" => false, "base_hold" => ^hold}} -> true
+      _ -> false
+    end
+  end
 
   @doc "How many environment holds of one task alert the orchestrator (`coding-loop/FR-10018`)."
   @spec env_limit() :: pos_integer()
@@ -337,6 +480,44 @@ defmodule Lagrange.Loop.Blocked do
   defp all_ticked?(text),
     do: text |> Gatehouse.OpenSpec.Tasks.parse() |> Gatehouse.OpenSpec.DependencyMet.finished?()
 
+  @doc """
+  The waits of `tasks` still unmet (`coding-loop/FR-10400`): `{change, id}` to
+  the `after:` or `change:` hold of the task's last `held` verdict in `root`,
+  met neither at `base` nor on the `HEAD` of `dir`.
+  """
+  @spec unmet(Path.t(), Path.t(), String.t(), [map()]) :: %{
+          {String.t(), String.t()} => String.t()
+        }
+  def unmet(_root, _dir, _base, []), do: %{}
+
+  def unmet(root, dir, base, tasks) do
+    changes = tasks |> Enum.map(& &1.change) |> Enum.uniq()
+    ids = tasks |> Enum.map(& &1.id) |> Enum.uniq()
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      change in ^changes and task in ^ids and kind == "verdict" and
+        fragment("?->>'verdict'", data) == "held"
+    )
+    |> Ash.Query.distinct([:change, :task])
+    |> Ash.Query.distinct_sort(inserted_at: :desc, seq: :desc)
+    |> Ash.read!()
+    |> Enum.flat_map(fn %{change: change, task: id, data: data} ->
+      hold = data["hold"]
+
+      if waits?(hold) and not lifted?(dir, base, change, hold) and
+           not lifted?(dir, "HEAD", change, hold),
+         do: [{{change, id}, hold}],
+         else: []
+    end)
+    |> Map.new()
+  end
+
+  defp waits?("after:" <> _), do: true
+  defp waits?("change:" <> _), do: true
+  defp waits?(_hold), do: false
+
   @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."
   @spec held(Path.t()) :: [{struct(), map()}]
   def held(root) do
@@ -360,6 +541,14 @@ defmodule Lagrange.Loop.Blocked do
     end
   end
 
+  @doc "The held runs of `change` in `root` whose hold is another change, by task id: `{holder, run}`."
+  @spec change_holds(Path.t(), String.t()) :: %{String.t() => {String.t(), struct()}}
+  def change_holds(root, change) do
+    for {%{change: ^change} = run, %{"hold" => "change:" <> on}} <- held(root),
+        into: %{},
+        do: {run.task, {change_wait(on), run}}
+  end
+
   @doc """
   Ends each held run of `root` whose hold lifts at `commit`, so its change
   starts again with no answer. The lifted runs.
@@ -371,13 +560,39 @@ defmodule Lagrange.Loop.Blocked do
         do: Inbox.withdraw_run(root, run, "the hold #{hold} lifted")
   end
 
-  @doc "One line per held run of `root`, for `status`."
+  @doc """
+  One line per prerequisite the held runs of `root` wait on, with their
+  count, for `status` (`coding-loop/FR-10296`).
+  """
   @spec lines(Path.t()) :: [String.t()]
   def lines(root) do
-    for {run, data} <- held(root) do
-      "  #{run.change} #{run.task}: #{data["hold"]} (#{data["blocked_kind"]}: #{data["evidence"]}); lifts itself"
+    root
+    |> held()
+    |> Enum.group_by(fn {run, data} -> prerequisite(run.change, data["hold"]) end)
+    |> Enum.sort()
+    |> Enum.map(fn {on, [{_, data} | _] = held} ->
+      runs = Enum.map_join(held, ", ", fn {run, _} -> "#{run.change} #{run.task}" end)
+
+      "  #{on}: #{length(held)} held (#{runs}; #{data["blocked_kind"]}: #{data["evidence"]}); " <>
+        "lifts itself"
+    end)
+  end
+
+  defp prerequisite(change, "after:" <> on) do
+    {named, id} = task_wait(on)
+    "task #{named || change}##{id} ticked on the base"
+  end
+
+  defp prerequisite(_change, "change:" <> on), do: "change #{change_wait(on)} landed"
+
+  defp prerequisite(_change, "base:" <> held) do
+    case String.split(held, " ", trim: true) do
+      [_digest] -> "the base moves"
+      [_digest | paths] -> "the base changes #{Enum.join(paths, ", ")}"
     end
   end
+
+  defp prerequisite(_change, hold), do: hold
 
   @doc """
   Per date of `dates`, then for all of them, the `blocked` figure: the count

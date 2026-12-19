@@ -269,17 +269,19 @@ defmodule Gatehouse.PassImport do
   end
 
   defp check_row(text, gate, sha, tree, remote) do
-    rows =
+    entries =
       for line <- String.split(text, "\n", trim: true),
-          [^gate, ^sha | rest] <- [String.split(line, "\t")],
-          do: List.first(rest)
+          [^gate, commit, recorded | _] <- [String.split(line, "\t", parts: 4)],
+          do: {commit, recorded}
+
+    rows = for {^sha, recorded} <- entries, do: recorded
 
     cond do
+      Enum.any?(entries, fn {_, recorded} -> recorded == tree end) ->
+        :ok
+
       rows == [] ->
         {:error, "#{remote.target} records no #{gate} pass for #{sha}"}
-
-      tree in rows ->
-        :ok
 
       true ->
         {:error,

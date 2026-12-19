@@ -117,40 +117,16 @@ defmodule Lagrange.Loop.Preformat do
         "no mix"
 
       mix ->
-        env =
-          for {key, value} <- Keyword.get(opts, :env, []),
-              do: {String.to_charlist(key), if(value, do: String.to_charlist(value), else: false)}
-
-        port =
-          Port.open({:spawn_executable, mix}, [
-            :binary,
-            :exit_status,
-            :stderr_to_stdout,
-            args: ["format" | files],
-            cd: dir,
-            env: env
-          ])
-
-        await(
-          port,
-          System.monotonic_time(:millisecond) + Keyword.get(opts, :timeout_ms, @timeout_ms)
-        )
-    end
-  end
-
-  defp await(port, deadline) do
-    left = max(deadline - System.monotonic_time(:millisecond), 0)
-
-    receive do
-      {^port, {:data, _output}} -> await(port, deadline)
-      {^port, {:exit_status, status}} -> status
-    after
-      left ->
-        with {:os_pid, pid} <- Port.info(port, :os_pid),
-             do: System.cmd("kill", ["-KILL", Integer.to_string(pid)], stderr_to_stdout: true)
-
-        Port.close(port)
-        "timeout"
+        case Lagrange.Loop.Spawn.cmd(mix, ["format" | files],
+               cd: dir,
+               env: Keyword.get(opts, :env, []),
+               stderr_to_stdout: true,
+               deadline: Keyword.get(opts, :timeout_ms, @timeout_ms),
+               max_output: 0
+             ) do
+          {_, 124} -> "timeout"
+          {_, status} -> status
+        end
     end
   end
 end

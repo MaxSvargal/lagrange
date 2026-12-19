@@ -12,6 +12,12 @@ defmodule Lagrange.Loop.Store.TaskRun do
   postgres do
     table("task_runs")
     repo(Lagrange.Loop.Repo)
+
+    custom_indexes do
+      index([:repo_root, :state], name: "task_runs_repo_root_state_index")
+      index([:loop_id, :inserted_at], name: "task_runs_loop_id_inserted_at_index")
+      index([:change, :state], name: "task_runs_change_state_index")
+    end
   end
 
   state_machine do
@@ -66,6 +72,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
 
       accept([:ref, :session_id])
       change(transition_state(:waiting))
+      change(set_attribute(:ask, nil))
       require_atomic?(false)
     end
 
@@ -139,6 +146,31 @@ defmodule Lagrange.Loop.Store.TaskRun do
       prepare(build(sort: [inserted_at: :asc]))
     end
 
+    read :loop_held do
+      description(
+        "The newest running, waiting or converged run of each task of one change not in `ticked` (`coding-loop/FR-241`)."
+      )
+
+      argument(:change, :string, allow_nil?: false)
+      argument(:ticked, {:array, :string}, default: [])
+
+      filter(
+        expr(
+          change == ^arg(:change) and state in [:running, :waiting, :converged] and
+            task not in ^arg(:ticked)
+        )
+      )
+
+      prepare(
+        build(
+          distinct: [:task],
+          distinct_sort: [task: :asc, inserted_at: :desc],
+          sort: [task: :asc],
+          limit: 200
+        )
+      )
+    end
+
     read :of_loop do
       description("The task runs of one loop, oldest first.")
       argument(:loop_id, :uuid, allow_nil?: false)
@@ -167,8 +199,10 @@ defmodule Lagrange.Loop.Store.TaskRun do
     attribute(:kind, :string,
       public?: true,
       description:
-        "The park's kind (`coding-loop/FR-792`): harness, base_moved, stale_approval, wall_time (`coding-loop/FR-803`), heavy_run (`coding-loop/FR-1511`) or agent.",
-      constraints: [match: ~r/^(harness|base_moved|stale_approval|wall_time|heavy_run|agent)$/]
+        "The park's kind (`coding-loop/FR-792`): harness, base_moved, stale_approval, wall_time (`coding-loop/FR-803`), heavy_run (`coding-loop/FR-1511`), red_main (`coding-loop/FR-10187`) or agent.",
+      constraints: [
+        match: ~r/^(harness|base_moved|stale_approval|wall_time|heavy_run|red_main|agent)$/
+      ]
     )
 
     attribute(:ref, :string, public?: true)

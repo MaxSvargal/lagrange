@@ -15,10 +15,7 @@ defmodule Gatehouse.Gates.Cheap do
   @doc "The names of `steps` in the cheap stage of `gate`: a prepush's measured cheap steps, said in one line, every step of a precommit under `GATEHOUSE_PRECOMMIT_FIRST_RED=1`, else none."
   @spec stage(atom(), Path.t(), [Step.t()]) :: [String.t()]
   def stage(:prepush, root, steps) do
-    measured = Catches.cheap(root, :prepush, threshold())
-    names = for %Step{name: name} <- steps, MapSet.member?(measured, Events.key(name)), do: name
-    Mix.shell().info("cheap stage: " <> if(names == [], do: "none", else: Enum.join(names, ", ")))
-    names
+    names(steps, Catches.cheap(root, :prepush, threshold()))
   end
 
   def stage(:precommit, _root, steps) do
@@ -28,6 +25,21 @@ defmodule Gatehouse.Gates.Cheap do
   end
 
   def stage(_gate, _root, _steps), do: []
+
+  @doc false
+  def plan(:prepush, root, steps) do
+    events = Events.read(root)
+    measured = Catches.cheap_from(events, :prepush, threshold())
+    {names(steps, measured), Catches.priorities(events, :prepush)}
+  end
+
+  def plan(gate, root, steps), do: {stage(gate, root, steps), %{}}
+
+  defp names(steps, measured) do
+    names = for %Step{name: name} <- steps, MapSet.member?(measured, Events.key(name)), do: name
+    Mix.shell().info("cheap stage: " <> if(names == [], do: "none", else: Enum.join(names, ", ")))
+    names
+  end
 
   @doc """
   The stage whose first red stops the run (`testing/FR-1308`): none unless

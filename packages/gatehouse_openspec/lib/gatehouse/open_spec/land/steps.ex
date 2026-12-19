@@ -23,6 +23,8 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}]
   @tail_lines 20
+  @progress ~r/^(Compiling \d+ files? \(|Compiling .+\(it's taking more than \d+s\)$|Generated \S+ app$|==> \S+$)/
+  @missing_helper ~r{(/usr/local/bin/[\w.-]+|lagrange-[\w-]+)(?:: line \d+)?: (?:No such file or directory|not found|command not found)}
 
   @doc "The finish gate's steps, in order."
   @spec gate_steps() :: [atom()]
@@ -117,12 +119,49 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
 
     case System.cmd("mix", args, cd: lane, env: env, stderr_to_stdout: true) do
       {_, 0} -> :ok
-      {out, _} -> {:error, tail(out)}
+      {out, _} -> failure(out)
     end
   end
 
-  defp tail(out) do
-    out |> String.split("\n", trim: true) |> Enum.take(-@tail_lines) |> Enum.join("\n")
+  @doc """
+  What a failed step's output `out` says (`coding-loop/FR-10240`): a missing
+  host helper is `{:wait, finding}`, an environment fault the host's converge
+  heals; otherwise `{:error, finding}`, its `gatehouse: red` verdict lines
+  when it has any, else its last lines, progress lines never.
+  """
+  @spec failure(String.t()) :: {:error, String.t()} | {:wait, String.t()}
+  def failure(out) do
+    lines = out |> String.split("\n", trim: true) |> Enum.reject(&Regex.match?(@progress, &1))
+
+    case {Regex.run(@missing_helper, out), Enum.filter(lines, &(&1 =~ ~r/^gatehouse: red /))} do
+      {[_, helper | _], _} ->
+        {:wait,
+         "environment: the host helper #{helper} is missing; mix host.converge installs it"}
+
+      {nil, reds} ->
+        {:error, Enum.join(Enum.take(if(reds == [], do: lines, else: reds), -@tail_lines), "\n")}
+    end
+  end
+
+  @doc """
+  Runs `mix format` in `lane` and commits what it changed, so a format red
+  never returns a branch (`coding-loop/FR-10240`).
+  """
+  @spec format(Path.t()) ::
+          :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
+  def format(lane) do
+    with true <- File.exists?(Path.join(lane, "mix.exs")),
+         :ok <- mix(lane, ["format"]),
+         {:ok, changed} when changed != "" <-
+           git(lane, ["status", "--porcelain", "--untracked-files=no"]),
+         {:ok, _} <-
+           git(lane, ["commit", "-q", "-a", "-m", "Format the landing"], env: @runner_env) do
+      :ok
+    else
+      {:error, out} -> {:error, "format", out}
+      {:wait, finding} -> {:wait, "format", finding}
+      _formatted -> :ok
+    end
   end
 
   @doc "Checks that `lane` is a clean worktree on `branch`."
@@ -144,7 +183,46 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   end
 
   @doc """
-  Rebases `lane` on commit `old` unless it already descends from it; a
+  Whether `lane`'s HEAD descends from commit `old` and holds no commit of its
+  own whose patch id `old` already has since the branch's first own commit
+  (`coding-loop/FR-10454`).
+  """
+  @spec rebased?(Path.t(), String.t()) :: boolean()
+  def rebased?(lane, old) do
+    with {:ok, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]),
+         {:ok, own} <- git(lane, ["rev-list", "--no-merges", "--reverse", old <> "..HEAD"]) do
+      case String.split(own, "\n", trim: true) do
+        [] ->
+          true
+
+        [first | _] ->
+          MapSet.disjoint?(
+            patch_ids(lane, old <> "..HEAD"),
+            patch_ids(lane, first <> "^.." <> old)
+          )
+      end
+    else
+      {:error, _} -> false
+    end
+  end
+
+  defp patch_ids(lane, range) do
+    {out, _} =
+      System.cmd(
+        "sh",
+        ["-c", ~s(git log -p --no-merges "$1" | git patch-id --stable), "sh", range],
+        cd: lane,
+        stderr_to_stdout: false
+      )
+
+    for line <- String.split(out, "\n", trim: true),
+        into: MapSet.new(),
+        do: hd(String.split(line))
+  end
+
+  @doc """
+  Rebases `lane` on commit `old` unless `rebased?/2` holds; the rebase drops
+  each commit whose patch `old` already has. A
   rebase that changed `mix.lock` checks the lane's dependencies
   (`coding-loop/FR-832`), `{:wait, "rebase", finding}` when a fetch does
   not mend them.
@@ -152,28 +230,72 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @spec rebase(Path.t(), String.t()) ::
           :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def rebase(lane, old) do
-    with {:error, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]) do
+    if rebased?(lane, old) do
+      :ok
+    else
       {:ok, before} = git(lane, ["rev-parse", "HEAD"])
 
-      case git(lane, ["rebase", "-q", old], env: @runner_env) do
-        {:ok, _} ->
-          ready(lane, before, "HEAD", "rebase")
+      with {:error, out} <-
+             git(lane, ["rebase", "-q", "--force-rebase", old], env: @runner_env),
+           {:conflict, files} <- resolve_archived(lane) do
+        _ = git(lane, ["rebase", "--abort"])
 
-        {:error, out} ->
-          {:ok, files} = git(lane, ["diff", "--name-only", "--diff-filter=U"])
-          _ = git(lane, ["rebase", "--abort"])
+        named =
+          if files == [],
+            do: out,
+            else: "conflicting files: " <> Enum.join(files, ", ")
 
-          named =
-            if files == "",
-              do: out,
-              else: "conflicting files: " <> String.replace(files, "\n", ", ")
-
-          {:error, "rebase", named}
+        {:error, "rebase", named}
+      else
+        _rebased -> ready(lane, before, "HEAD", "rebase")
       end
-    else
-      {:ok, _} -> :ok
     end
   end
+
+  @doc """
+  Goes on with the stopped rebase in `dir` while every conflicting file is an
+  archived change's `tasks.md`, taking the base's side of each
+  (`coding-loop/FR-10240`): `:ok` once the rebase ends, else `{:conflict,
+  files}` with the rebase still stopped.
+  """
+  @spec resolve_archived(Path.t()) :: :ok | {:conflict, [String.t()]}
+  def resolve_archived(dir) do
+    {:ok, out} = git(dir, ["diff", "--name-only", "--diff-filter=U"])
+    files = String.split(out, "\n", trim: true)
+
+    cond do
+      not rebasing?(dir) ->
+        :ok
+
+      files != [] and Enum.all?(files, &archived_tasks?/1) ->
+        {:ok, _} = git(dir, ["checkout", "--ours", "--" | files])
+        {:ok, _} = git(dir, ["add", "--" | files])
+
+        case git(dir, ["rebase", "--continue"], env: [{"GIT_EDITOR", "true"} | @runner_env]) do
+          {:ok, _} -> resolve_archived(dir)
+          {:error, _} -> if rebasing?(dir), do: {:conflict, unmerged(dir)}, else: :ok
+        end
+
+      true ->
+        {:conflict, files}
+    end
+  end
+
+  defp unmerged(dir) do
+    {:ok, out} = git(dir, ["diff", "--name-only", "--diff-filter=U"])
+    String.split(out, "\n", trim: true)
+  end
+
+  defp rebasing?(dir) do
+    Enum.any?(["rebase-merge", "rebase-apply"], fn name ->
+      {:ok, path} = git(dir, ["rev-parse", "--git-path", name])
+      File.dir?(Path.expand(path, dir))
+    end)
+  end
+
+  defp archived_tasks?(file),
+    do:
+      String.starts_with?(file, "openspec/changes/archive/") and Path.basename(file) == "tasks.md"
 
   @doc """
   Judges the messages of the commits `old..HEAD` of `lane` (`verification/FR-1426`):
@@ -185,6 +307,18 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     case Gatehouse.MessageCheck.range(lane, old <> "..HEAD") do
       :ok -> :ok
       {:error, found} -> {:error, "messages", Gatehouse.MessageCheck.format(found)}
+    end
+  end
+
+  @doc """
+  `Gatehouse.Landing.checks/2` on `lane` against `old` (`coding-loop/FR-10391`):
+  `{:error, "static", finding}` holds each finding the base does not have.
+  """
+  @spec landing(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  def landing(lane, old) do
+    case Gatehouse.Landing.checks(lane, old) do
+      {:ok, _inherited} -> :ok
+      {:error, found} -> {:error, "static", Enum.map_join(found, "\n", & &1.message)}
     end
   end
 

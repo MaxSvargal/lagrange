@@ -1,4 +1,6 @@
 # protects: gates/FR-066 - a non-trunk push checks each pushed tree once and retries a bare failure once.
+# protects: gates/FR-066 - a finding the remote's main also has is a base note; only the others refuse the push.
+# protects: testing/FR-9183 a push to a GitHub remote runs no check.
 defmodule Gatehouse.GithooksPrePushTreeTest do
   use ExUnit.Case, async: true
 
@@ -23,10 +25,14 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
   # A `mix` that records each call in `calls`, answers `gatehouse.passed`
   # with this build's task over a check whose build is `build-1`, and
   # answers `openspec.check` with the next of `checks`, `{exit, output}`.
-  defp hook(%{root: root, repo: repo, head: head}, checks) do
+  defp hook(
+         %{root: root, repo: repo, head: head},
+         checks,
+         {url, ref} \\ {"url", "refs/heads/lane"}
+       ) do
     bin = Path.join(root, "bin")
     calls = Path.join(root, "calls")
-    File.rm(calls)
+    File.write!(calls, "")
     File.rm(Path.join(root, "runs"))
     check = Path.join(root, "check.exs")
 
@@ -64,10 +70,10 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
 
     File.chmod!(Path.join(bin, "mix"), 0o755)
     stdin = Path.join(root, "stdin")
-    File.write!(stdin, "refs/heads/lane #{head} refs/heads/lane #{@zero}\n")
+    File.write!(stdin, "#{ref} #{head} #{ref} #{@zero}\n")
 
     {out, status} =
-      System.cmd("sh", ["-c", "sh #{@hook} origin url < #{stdin}"],
+      System.cmd("sh", ["-c", "sh #{@hook} origin #{url} < #{stdin}"],
         cd: repo,
         env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"MIX_ENV", nil}],
         stderr_to_stdout: true
@@ -144,5 +150,55 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     assert out =~ "openspec/specs/x.md: names no requirement"
     refute out =~ "retrying once"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
+  end
+
+  # The remote's main is the lane's parent commit.
+  defp remote_main!(%{root: root, repo: repo}) do
+    remote = Path.join(root, "remote.git")
+    git!(root, ["init", "-q", "--bare", remote])
+    git!(repo, ["remote", "add", "origin", remote])
+    git!(repo, ["push", "-q", "--no-verify", "origin", "HEAD~1:refs/heads/main"])
+    repo |> git!(["rev-parse", "HEAD~1"]) |> String.trim()
+  end
+
+  test "a finding the main of the remote also has is a base note, not a red", ctx do
+    main = remote_main!(ctx)
+
+    lane =
+      "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n\nopenspec.check:\n  1s\n"
+
+    base =
+      "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n\nopenspec.check:\n  9s\n"
+
+    assert {0, out, calls} = hook(ctx, [{1, lane}, {1, base}])
+
+    assert out =~ "also on origin's main #{String.slice(main, 0, 12)}: base notes, not reds"
+    assert ["gatehouse.passed" <> _, "openspec.check", "openspec.check --root " <> dir] = calls
+    refute File.exists?(dir)
+    refute ctx.repo |> git!(["worktree", "list"]) |> String.contains?(dir)
+  end
+
+  test "a finding main does not have still fails the push, named alone", ctx do
+    remote_main!(ctx)
+    old = "  openspec/specs/x.md: names no requirement\n"
+    new = "  openspec/specs/y.md: names no requirement\n"
+    lane = "\nspec_refs failed:\n" <> old <> new
+    base = "\nspec_refs failed:\n" <> old
+
+    assert {1, out, _calls} = hook(ctx, [{1, lane}, {1, base}])
+
+    assert out =~
+             "pre-push: 1 finding is not on origin's main:\nspec_refs failed: " <>
+               String.trim(new)
+  end
+
+  @tag scenario: "testing/FR-9183/S1"
+  test "a push of main to a GitHub remote runs no check", ctx do
+    push = {"git@github.com:org/repo.git", "refs/heads/main"}
+    assert {0, out, []} = hook(ctx, [{1, ""}], push)
+    assert out =~ "is a GitHub remote; no check runs"
+
+    assert {_, _, ["gatehouse.passed precommit " <> _ | _]} =
+             hook(ctx, [{1, ""}], {"/srv/git/repo.git", "refs/heads/main"})
   end
 end

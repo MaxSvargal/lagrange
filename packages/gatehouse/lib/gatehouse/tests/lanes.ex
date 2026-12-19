@@ -597,9 +597,11 @@ defmodule Gatehouse.Tests.Lanes do
     case pool_status(slots) do
       %{held: held, idle: idle} = status ->
         {running, waiting} = Enum.split_with(pending, fn {_name, pid} -> pid in held end)
+        blocked = Enum.filter(waiting, fn {_name, pid} -> pid in status.machine_wait end)
+        detail = if blocked == [], do: "", else: "; machine slots: #{names(blocked)}"
 
         "  [#{elapsed}s] running: #{names(running)}; waiting: #{names(waiting)}" <>
-          idle_text(status[:reading] || idle) <> wait_text(status[:wait])
+          detail <> idle_text(status[:reading] || idle) <> wait_text(status[:wait])
 
       _none ->
         "  [#{elapsed}s] still running: #{names(pending)}"
@@ -787,27 +789,34 @@ defmodule Gatehouse.Tests.Lanes do
 
               # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
               {began, {status, peak, watched}} =
-                Gatehouse.HeavyRun.slot("lane #{name}", fn seat ->
-                  {System.monotonic_time(:millisecond),
-                   Watch.cmd(
-                     ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
-                     [
-                       cd: Path.expand(app_dir, root),
-                       env:
-                         [
-                           {"TMPDIR", tmp <> "/"},
-                           {"GATEHOUSE_LANE_RUN", "#{name}-#{System.unique_integer([:positive])}"}
-                           | seat ++ FailFast.lane_env(env)
-                         ] ++
-                           ports(table, env),
-                       cpu: peaks,
-                       leftovers: &send(peaks, {:leftovers, name, &1}),
-                       usage: {slots, self()},
-                       hwm: &record_peak(Store.default(root), app_dir, &1)
-                     ],
-                     rss_cap
-                   )}
-                end)
+                Gatehouse.HeavyRun.slot(
+                  "lane #{name}",
+                  fn seat ->
+                    {System.monotonic_time(:millisecond),
+                     Watch.cmd(
+                       ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), log | command],
+                       [
+                         cd: Path.expand(app_dir, root),
+                         env:
+                           [
+                             {"TMPDIR", tmp <> "/"},
+                             {"GATEHOUSE_LANE_RUN",
+                              "#{name}-#{System.unique_integer([:positive])}"}
+                             | seat ++ FailFast.lane_env(env)
+                           ] ++
+                             ports(table, env),
+                         cpu: peaks,
+                         leftovers: &send(peaks, {:leftovers, name, &1}),
+                         usage: {slots, self()},
+                         hwm: &record_peak(Store.default(root), app_dir, &1)
+                       ],
+                       rss_cap
+                     )}
+                  end,
+                  &send(slots, {:machine_wait, self(), &1}),
+                  root: root,
+                  lane_cost: lane_cost
+                )
 
               # testing/FR-1380: an item its tag filter left with no test passes with none.
               status = status |> OnlyTags.status(lane_args, log) |> cancelled(name, log)
@@ -2281,6 +2290,7 @@ defmodule Gatehouse.Tests.Lanes do
       settle: Keyword.get(opts, :settle, 30_000),
       recheck: Keyword.get(opts, :recheck, 2_000),
       held: %{},
+      machine_wait: MapSet.new(),
       waiting: [],
       globals: MapSet.new(),
       recent: [],
@@ -2365,6 +2375,11 @@ defmodule Gatehouse.Tests.Lanes do
     Map.update!(state, :waiting, &Enum.reject(&1, fn item -> item.lane == lane end))
   end
 
+  defp handle(state, {:machine_wait, lane, waiting}) do
+    change = if waiting, do: &MapSet.put/2, else: &MapSet.delete/2
+    %{state | machine_wait: change.(state.machine_wait, lane)}
+  end
+
   defp handle(state, {:status, from, ref}) do
     send(from, {ref, status(state)})
     state
@@ -2446,6 +2461,7 @@ defmodule Gatehouse.Tests.Lanes do
     do: %{
       state
       | held: Map.delete(state.held, lane),
+        machine_wait: MapSet.delete(state.machine_wait, lane),
         used: Map.delete(state.used, lane),
         globals: MapSet.delete(state.globals, lane),
         recent: Enum.reject(state.recent, &(elem(&1, 2) == lane))
@@ -2453,7 +2469,8 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp status(state) do
     %{
-      held: Map.keys(state.held),
+      held: Map.keys(state.held) -- MapSet.to_list(state.machine_wait),
+      machine_wait: state.machine_wait,
       waiting: Enum.map(state.waiting, & &1.lane),
       idle: idle_cores(state),
       settling: settling(state),

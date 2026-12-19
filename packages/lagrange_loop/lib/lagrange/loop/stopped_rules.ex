@@ -1,15 +1,19 @@
 defmodule Lagrange.Loop.StoppedRules do
   @moduledoc """
   The gate rules whose red stopped a coder in the product's last closed
-  tasks, each with its one-line fix, for the coder brief (`coding-loop/FR-1983`).
+  tasks, each quoting its latest finding with its whole fix, for the coder
+  brief (`coding-loop/FR-1983`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
+  alias Lagrange.Loop.Progress
   alias Lagrange.Loop.Store.Event
 
-  @doc "Up to `max` lines `STEP: FIX` from the red task gates of the last `tasks` tasks of `root`."
+  @quote_chars 300
+
+  @doc "Up to `max` entries `STEP: FILE:LINE MESSAGE` and `fix: FIX` from the red task gates of the last `tasks` tasks of `root`."
   @spec recent(Path.t(), pos_integer(), pos_integer()) :: [String.t()]
   def recent(root, tasks \\ 20, max \\ 8) do
     reds =
@@ -27,20 +31,33 @@ defmodule Lagrange.Loop.StoppedRules do
     reds
     |> Enum.filter(&({&1.change, &1.data["task"]} in last))
     |> Enum.flat_map(&(&1.data["findings"] || []))
-    |> Enum.map(&line/1)
-    |> Enum.reject(&is_nil/1)
-    |> Enum.frequencies()
-    |> Enum.sort_by(fn {line, n} -> {-n, line} end)
+    |> Enum.flat_map(&rule/1)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.sort_by(fn {rule, found} -> {-length(found), rule} end)
     |> Enum.take(max)
-    |> Enum.map(&elem(&1, 0))
+    |> Enum.map(fn {{step, fix}, [latest | _]} -> line(step, fix, latest) end)
   end
 
-  defp line(%{"owner" => owner}) when owner in ["person", :person], do: nil
+  defp rule(%{"owner" => owner}) when owner in ["person", :person], do: []
 
-  defp line(%{"step" => step} = f) when is_binary(step) do
-    fix = f["fix"] || f["message"]
-    if is_binary(fix), do: "#{step}: #{fix |> String.split("\n") |> hd() |> String.slice(0, 160)}"
+  defp rule(%{"step" => step} = f) when is_binary(step) do
+    case f["fix"] || f["message"] do
+      fix when is_binary(fix) -> [{{step, first_line(fix)}, f}]
+      _ -> []
+    end
   end
 
-  defp line(_finding), do: nil
+  defp rule(_finding), do: []
+
+  defp line(step, fix, finding) do
+    place = Enum.join(Enum.reject([finding["file"], finding["line"]], &is_nil/1), ":")
+    quote = String.trim("#{place} #{first_line(finding["message"])}")
+
+    if quote in ["", fix],
+      do: "#{step}: #{fix}",
+      else: "#{step}: #{Progress.cut(quote, @quote_chars)}\n  fix: #{fix}"
+  end
+
+  defp first_line(text) when is_binary(text), do: text |> String.split("\n") |> hd()
+  defp first_line(_text), do: ""
 end

@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.ReadyTest do
-  # protects: a change's open tasks are read against a tree before any turn, and approval reports what that finds (verification/FR-1178); coding-loop/FR-833 one readiness check serves a gate run, a lane, a train and the command line
+  # protects: a change's open tasks are read against a tree before any turn, and approval reports what that finds (verification/FR-1178); coding-loop/FR-833 one readiness check serves a gate run, a lane, a train and the command line; coding-loop/FR-10191 a build link into a gone deps cache is repointed before the gate
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
@@ -232,6 +232,19 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
 
       assert error.message =~ "x"
       assert error.message =~ "mix gatehouse.worktree.warm"
+    end
+
+    # RESHER slots on 178 on 2026-12-19: every gate exited 75 on links into a deps cache that was gone.
+    @tag scenario: "coding-loop/FR-10191/S1"
+    test "a build link into a gone deps cache reaches the worktree's own deps/ and is not refused",
+         %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "deps/x/priv"))
+      File.mkdir_p!(Path.join(dir, "_build/test/lib/x"))
+      link = Path.join(dir, "_build/test/lib/x/priv")
+      File.ln_s!(Path.join(dir, "cache/deps-gone/deps/x/priv"), link)
+
+      assert :ok = Gatehouse.OpenSpec.WorktreeReady.check(dir, cmd: fn _, _, _ -> {"", 0} end)
+      assert File.read_link!(link) == Path.join(dir, "deps/x/priv")
     end
 
     @tag scenario: "coding-loop/FR-833/S3"

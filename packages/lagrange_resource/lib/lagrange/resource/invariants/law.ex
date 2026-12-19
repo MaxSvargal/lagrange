@@ -7,13 +7,22 @@ defmodule Lagrange.Resource.Invariants.Law do
   """
   @moduledoc tier: :public
 
-  defstruct [:kind, :action, :of, :measure, __identifier__: nil, __spark_metadata__: nil]
+  defstruct [
+    :kind,
+    :action,
+    :of,
+    :measure,
+    on: [],
+    __identifier__: nil,
+    __spark_metadata__: nil
+  ]
 
   @type t :: %__MODULE__{
           kind: :idempotent | :inverse,
           action: atom(),
           of: atom() | nil,
-          measure: term()
+          measure: term(),
+          on: [module()]
         }
 
   @doc "The subject key: `<Resource>.<action>/idempotent` or `<Resource>.<undo>/inverse`."
