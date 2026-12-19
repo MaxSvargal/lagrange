@@ -8,8 +8,13 @@ defmodule Lagrange.Loop.Git do
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
   @run_key {__MODULE__, :run}
+  @network ~w(fetch ls-remote push pull clone)
 
-  @doc "Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or `{:error, {status, output}}`."
+  @doc """
+  Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or
+  `{:error, {status, output}}`. A call over `:timeout` seconds (default 120 for
+  a network verb, else 600) is killed and exits 124.
+  """
   @spec run(Path.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, {integer(), String.t()}}
   def run(dir, args, opts \\ []) do
@@ -17,10 +22,28 @@ defmodule Lagrange.Loop.Git do
     args = run_trailer(args, env)
 
     git = Gatehouse.Config.override(:git) || Gatehouse.Executable.command("git")
+    seconds = Keyword.get_lazy(opts, :timeout, fn -> timeout(args) end)
+    {exe, argv} = bounded(git, ["-C", dir | args], seconds)
 
-    case System.cmd(git, ["-C", dir | args], env: env, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
-      {out, status} -> {:error, {status, out}}
+    case System.cmd(exe, argv, env: env, stderr_to_stdout: true) do
+      {out, 0} ->
+        {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
+
+      {out, 124} when exe != git ->
+        {:error, {124, "git #{Enum.join(args, " ")} timed out after #{seconds} s\n" <> out}}
+
+      {out, status} ->
+        {:error, {status, out}}
+    end
+  end
+
+  # coding-loop/FR-10319: no git call holds a watch tick past its bound.
+  defp timeout(args), do: if(Enum.any?(args, &(&1 in @network)), do: 120, else: 600)
+
+  defp bounded(git, argv, seconds) do
+    case Gatehouse.Executable.find("timeout") do
+      nil -> {git, argv}
+      timeout -> {timeout, ["--kill-after=10", Integer.to_string(seconds), git | argv]}
     end
   end
 

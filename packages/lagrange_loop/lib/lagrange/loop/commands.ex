@@ -142,6 +142,12 @@ defmodule Lagrange.Loop.Commands do
       usage: [{"setup", "the loop's database and the profile's OS service unit"}]
     },
     %{
+      name: "migrate",
+      takes: [],
+      mcp: false,
+      usage: [{"migrate", "the pending loop migrations of this code"}]
+    },
+    %{
       name: "mcp",
       takes: [],
       mcp: false,
