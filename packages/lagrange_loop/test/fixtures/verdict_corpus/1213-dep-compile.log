@@ -1,0 +1,40 @@
+Compiling lib/lagrange/engine/flow/runner/compensation.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/flow/left_work.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/flow/asks.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/atlas.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/roles/context.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/roles/base.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/reuse.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/retry.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/restore.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/prompt/preview.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/profiles/registry.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/profiles/loader.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/port/run_view.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/port/event_view.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/run_event/changes/flow_words.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/run/effects/record_terminal_wall.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/run/effects/record_rerun.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/roles/prompt_sections.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/roles/model.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/flow/runner.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/teardown.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/successor.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/size.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/run_workspace.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/run_event/validations/run_is_live.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/run_archive.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/continuation.ex (it's taking more than 10s)
+Compiling lib/lagrange/engine/engine.ex (it's taking more than 10s)
+
+== Compilation error in file lib/lagrange/tracing/sampler.ex ==
+** (UndefinedFunctionError) function :otel_tracestate.new/0 is undefined (module :otel_tracestate is not available)
+    (opentelemetry_api 1.5.1) :otel_tracestate.new()
+    (stdlib 8.1.1) erl_eval.erl:1044: :erl_eval.do_apply/7
+    (stdlib 8.1.1) erl_eval.erl:1664: :erl_eval.expr_list/7
+    (stdlib 8.1.1) erl_eval.erl:1660: :erl_eval.expr_list/5
+    (stdlib 8.1.1) erl_eval.erl:451: :erl_eval.expr/6
+    (stdlib 8.1.1) erl_eval.erl:441: :erl_eval.expr/6
+    (stdlib 8.1.1) erl_eval.erl:442: :erl_eval.expr/6
+    (elixir 1.20.4) lib/record/extractor.ex:118: Record.Extractor.eval_record/2
+could not compile dependency :lagrange_engine, "mix compile" failed. Errors may have been logged above. You can recompile this dependency with "mix deps.compile lagrange_engine --force", update it with "mix deps.update lagrange_engine" or clean it with "mix deps.clean lagrange_engine"

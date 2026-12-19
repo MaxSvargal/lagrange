@@ -32,7 +32,7 @@ defmodule Lagrange.Loop.HarnessClassTest do
 
   @tag scenario: "coding-loop/FR-1590/S1"
   test "thrash timeouts over many shards are harness, rerun once and not searched" do
-    assert {"harness", evidence} = HarnessClass.classify(thrash(), readings(48))
+    assert {"harness", evidence} = HarnessClass.evidence(thrash(), readings(48))
     assert evidence =~ "56 failures over 19 files in 8 shards"
     assert evidence =~ "48%"
     assert {:rerun, _} = HarnessClass.judge(thrash(), readings(48))
@@ -41,13 +41,13 @@ defmodule Lagrange.Loop.HarnessClassTest do
   @tag scenario: "coding-loop/FR-1590/S1"
   test "the pressure bound is the harness_pressure setting, 30 when unset" do
     assert Config.validate([])[:health][:harness_pressure] == 30
-    assert {"real", _} = HarnessClass.classify(thrash(), readings(48), harness_pressure: 50)
-    assert {"harness", _} = HarnessClass.classify(thrash(), readings(30))
+    assert {"real", _} = HarnessClass.evidence(thrash(), readings(48), harness_pressure: 50)
+    assert {"harness", _} = HarnessClass.evidence(thrash(), readings(30))
   end
 
   @tag scenario: "coding-loop/FR-1590/S2"
   test "the same failures on a calm seat stay real, a 90% reading 45 minutes earlier aside" do
-    assert {"real", evidence} = HarnessClass.classify(thrash(), readings(2))
+    assert {"real", evidence} = HarnessClass.evidence(thrash(), readings(2))
     assert evidence =~ "calm"
     assert {:search, _} = HarnessClass.judge(thrash(), readings(2))
   end
@@ -64,7 +64,7 @@ defmodule Lagrange.Loop.HarnessClassTest do
 
     run = %{run | "failures" => run["failures"] ++ [assertion]}
 
-    assert {"real", evidence} = HarnessClass.classify(run, readings(48))
+    assert {"real", evidence} = HarnessClass.evidence(run, readings(48))
     assert evidence =~ "test/other_test.exs"
     assert {:search, _} = HarnessClass.judge(run, readings(48))
   end
@@ -72,11 +72,11 @@ defmodule Lagrange.Loop.HarnessClassTest do
   @tag scenario: "coding-loop/FR-1590/S3"
   test "timeouts in too few shards or files stay real" do
     run = %{thrash() | "failures" => Enum.filter(thrash()["failures"], &(&1["shard"] <= 2))}
-    assert {"real", _} = HarnessClass.classify(run, readings(48))
+    assert {"real", _} = HarnessClass.evidence(run, readings(48))
   end
 
-  @tag scenario: "coding-loop/FR-1590/S4"
-  test "a ceiling halt is never harness" do
+  @tag scenario: "coding-loop/FR-10398/S4"
+  test "a ceiling halt at the seat's share is harness, rerun once" do
     run = %{
       thrash()
       | "exit" => 137,
@@ -84,9 +84,9 @@ defmodule Lagrange.Loop.HarnessClassTest do
           "gatehouse: this VM holds 9000 MB, over its ceiling of 8192 MB (GATEHOUSE_VM_CEILING)"
     }
 
-    assert {"real", evidence} = HarnessClass.classify(run, readings(48))
+    assert {"harness", evidence} = HarnessClass.evidence(run, readings(48))
     assert evidence =~ "VM-ceiling"
-    assert {:search, _} = HarnessClass.judge(run, readings(48))
+    assert {:rerun, _} = HarnessClass.judge(run, readings(48))
   end
 
   @tag scenario: "coding-loop/FR-1590/S5"

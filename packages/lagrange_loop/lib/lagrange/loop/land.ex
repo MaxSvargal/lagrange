@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.Land do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.{Git, HarnessVerdict}
+  alias Lagrange.Loop.{Git, Verdict}
 
   @attempts 5
   @queue_poll_ms 1_000
@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.Land do
   `Gatehouse.StaticCheck` on the rebased head of a Mix project, `gates/FR-1992`).
   `{:ok, m}`, or
   `{:error, :conflict | :gate | :harness | :checkout | :push | :tree, detail}` (`:harness`
-  with the grade's check when `Lagrange.Loop.HarnessVerdict.harness?/1` holds) with the base
+  with the grade's check when `Lagrange.Loop.Verdict.harness?/1` holds) with the base
   unchanged and the worktree back on `branch`.
   """
   @spec land(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
@@ -339,7 +339,7 @@ defmodule Lagrange.Loop.Land do
         :ok
 
       check ->
-        if HarnessVerdict.harness?(check),
+        if Verdict.harness?(check),
           do: {:error, :harness, check},
           else: {:error, :gate, check.findings}
     end
