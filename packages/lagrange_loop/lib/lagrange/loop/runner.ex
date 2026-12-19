@@ -92,6 +92,7 @@ defmodule Lagrange.Loop.Runner do
     Worktree
   }
 
+  alias Gatehouse.OpenSpec.TaskLedger
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Agent.{Cli, Stream}
   alias Lagrange.Loop.Stand.Tuning
@@ -680,6 +681,7 @@ defmodule Lagrange.Loop.Runner do
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
       verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
+      focus: Keyword.get(opts, :focus, &Lagrange.Loop.FocusedTests.run/2),
       gate_command: Keyword.get(opts, :gate_command, &GateTask.here/2),
       fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
@@ -4155,12 +4157,43 @@ defmodule Lagrange.Loop.Runner do
     try do
       tree = Worktree.snapshot_tree(st.worktree)
 
-      st.guard.(st.worktree, gate_opts(st, task.change, task.id))
+      st.guard.(st.worktree, caught(st, task, ticked, gate_opts(st, task.change, task.id)))
       |> verified(st, task)
       |> Map.merge(%{tree: tree, environment: nil})
     after
       untick(ticked)
     end
+  end
+
+  # `verification/FR-10453`: the front check of a tick runs the task's `Caught-by:` files and
+  # names those that ran green to `task_ledger` in `GATEHOUSE_TASK_GATE`.
+  defp caught(_st, _task, nil, opts), do: opts
+
+  defp caught(st, task, _ticked, opts) do
+    paths =
+      for t <- TaskLedger.tasks(File.read!(Tasks.file(st.worktree, task.change))),
+          t.key == task.id,
+          path <- TaskLedger.caught_by(t),
+          do: path
+
+    passed = if paths != [] and st.focus.(st.worktree, paths) == 0, do: paths, else: []
+
+    {:ok, file} =
+      Git.run(st.worktree, [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "lagrange-task-gate.json"
+      ])
+
+    File.write!(file, JSON.encode!(%{"passed" => passed}))
+
+    Keyword.update(
+      opts,
+      :env,
+      [{"GATEHOUSE_TASK_GATE", file}],
+      &[{"GATEHOUSE_TASK_GATE", file} | &1]
+    )
   end
 
   defp verified(guards, st, task) do
@@ -6836,6 +6869,7 @@ defmodule Lagrange.Loop.Runner do
           opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile),
         guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
         verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
+        focus: Keyword.get(opts, :focus, &Lagrange.Loop.FocusedTests.run/2),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},
