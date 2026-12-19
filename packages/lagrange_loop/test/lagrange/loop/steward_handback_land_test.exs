@@ -1,0 +1,142 @@
+defmodule Lagrange.Loop.StewardHandbackLandTest do
+  # protects: the steward ships a lane its report marks done, relaunches it once with a merge
+  # pass on a conflict, and hands a second conflict or a red to the orchestrator
+  # guards: Lagrange.Loop.Steward.HandbackLand
+  use ExUnit.Case, async: true
+
+  alias Lagrange.Loop.Steward.HandbackLand
+
+  @moduletag :tmp_dir
+
+  @git_env [
+    {"GIT_CONFIG_GLOBAL", "/dev/null"},
+    {"GIT_CONFIG_SYSTEM", "/dev/null"},
+    {"GIT_AUTHOR_NAME", "t"},
+    {"GIT_AUTHOR_EMAIL", "t@t"},
+    {"GIT_COMMITTER_NAME", "t"},
+    {"GIT_COMMITTER_EMAIL", "t@t"}
+  ]
+
+  defp git(args, cd) do
+    {out, 0} = System.cmd("git", args, cd: cd, stderr_to_stdout: true, env: @git_env)
+    String.trim(out)
+  end
+
+  setup %{tmp_dir: dir} do
+    origin = Path.join(dir, "origin.git")
+    root = Path.join(dir, "repo")
+    reports = Path.join(dir, "lanes")
+    File.mkdir_p!(reports)
+    git(~w(init -q --bare --initial-branch=main #{origin}), dir)
+    git(~w(init -q --initial-branch=main #{root}), dir)
+    git(["remote", "add", "origin", origin], root)
+    File.write!(Path.join(root, "a.txt"), "a\n")
+    git(~w(add a.txt), root)
+    git(~w(commit -q -m base), root)
+    git(~w(push -q origin main), root)
+    git(~w(checkout -q -b lane/one), root)
+    File.write!(Path.join(root, "one.txt"), "one\n")
+    git(~w(add one.txt), root)
+    git(~w(commit -q -m one), root)
+    git(~w(push -q origin lane/one), root)
+    git(~w(checkout -q main), root)
+    %{root: root, reports: reports, tip: git(~w(rev-parse lane/one), root)}
+  end
+
+  defp report(ctx, name, lines),
+    do: File.write!(Path.join(ctx.reports, name <> ".report"), Enum.join(lines, "\n") <> "\n")
+
+  defp last(ctx, name),
+    do:
+      ctx.reports
+      |> Path.join(name <> ".report")
+      |> File.read!()
+      |> String.split("\n", trim: true)
+      |> List.last()
+
+  defp opts(ship, launch \\ fn _, _, _ -> :ok end) do
+    me = self()
+
+    [
+      ship: fn _root, branch ->
+        send(me, {:ship, branch})
+        ship.()
+      end,
+      launch: fn root, dir, name ->
+        send(me, {:launch, name})
+        launch.(root, dir, name)
+      end,
+      alert: fn attrs -> send(me, {:alert, attrs}) end
+    ]
+  end
+
+  test "a done lane is shipped once and its report says it landed", ctx do
+    report(ctx, "one", ["work", "one-DONE #{ctx.tip}"])
+    opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)
+
+    assert [{"one", "one-LANDED abc123"}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+    assert_received {:ship, "lane/one"}
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    refute_received {:ship, _}
+  end
+
+  test "a report that is not done, or names no lane of origin, is left alone", ctx do
+    report(ctx, "one", ["one-FAILED gate red"])
+    report(ctx, "two", ["two-DONE #{ctx.tip}"])
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> flunk("shipped") end)) == []
+  end
+
+  test "a lane main already holds is marked landed without a ship", ctx do
+    git(~w(merge -q --ff-only lane/one), ctx.root)
+    git(~w(push -q origin main), ctx.root)
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+
+    assert [{"one", "one-LANDED " <> _}] =
+             HandbackLand.check(ctx.root, ctx.reports, opts(fn -> flunk("shipped") end))
+  end
+
+  test "a conflict relaunches the lane once with a merge pass, the second goes to the orchestrator",
+       ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    File.write!(Path.join(ctx.reports, "one.task"), "Task.\n")
+    out = "conflicted, for one agent: merge origin/main ...\n  lane/one: one.txt, a.txt\n"
+    opts = opts(fn -> {out, 1} end)
+
+    assert [{"one", "one-RELAUNCHED pass 2"}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+    assert_received {:launch, "one"}
+    task = File.read!(Path.join(ctx.reports, "one.task"))
+    assert task =~ "## Pass 2: merge origin/main, resolve, push"
+    assert task =~ "one.txt, a.txt"
+
+    File.write!(Path.join(ctx.reports, "one.report"), "one-DONE #{ctx.tip}\n", [:append])
+
+    assert [{"one", "one-LAND-REFUSED " <> why}] =
+             HandbackLand.check(ctx.root, ctx.reports, opts)
+
+    assert why =~ "again after pass 2"
+    refute_received {:launch, _}
+    assert_received {:alert, %{key: "lane_land:one", addressee: "orchestrator"}}
+  end
+
+  test "a red ship or a failed relaunch opens one orchestrator item", ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    red = opts(fn -> {"red: lane/one\n  compile failed\n", 1} end)
+
+    assert [{"one", "one-LAND-REFUSED " <> _}] = HandbackLand.check(ctx.root, ctx.reports, red)
+    assert_received {:alert, %{key: "lane_land:one"}}
+
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+
+    failed =
+      opts(fn -> {"conflicted, for one agent\n  lane/one: a.txt\n", 1} end, fn _, _, _ ->
+        {:error, "one.launch names no launch"}
+      end)
+
+    assert [{"one", "one-LAND-REFUSED " <> why}] =
+             HandbackLand.check(ctx.root, ctx.reports, failed)
+
+    assert why =~ "one.launch names no launch"
+    assert last(ctx, "one") =~ "one-LAND-REFUSED"
+  end
+end
