@@ -5904,20 +5904,36 @@ defmodule Lagrange.Loop.Runner do
     end)
   end
 
+  # `coding-loop/FR-10295`: a stop with no edit on the base content of the task's
+  # last stop with no edit holds until the base changes in the files it names.
   defp stopped(st, run, task, figures, note, soft) do
     {:ok, ref} = keep(st, run, task)
+
+    base =
+      if !figures.edited,
+        do: Blocked.base_hold(st.worktree, base_ref(st), Map.get(task, :paths, []))
+
+    again = Blocked.repeat?(st.root, task.change, task.id, base)
 
     record(st, run, task.change, "stopped", %{
       "task" => task.id,
       "peak" => figures.peak,
       "soft" => soft,
       "ref" => ref,
-      "note" => note
+      "note" => note,
+      "edited" => figures.edited,
+      "base_hold" => base
     })
 
+    reason = Enum.find_value(["not_done", "next"], fn key -> first_line(note[key]) end)
+
     case Blocked.read(note) do
+      nil when again ->
+        evidence = "two stops with no edit on the base content #{base}"
+        b = %{kind: "no_edit", on: base, evidence: evidence, text: reason}
+        blocked_park(%{st | last_note: note}, run, task, b, ref)
+
       nil ->
-        reason = Enum.find_value(["not_done", "next"], fn key -> first_line(note[key]) end)
         park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
 
       b ->
@@ -5944,7 +5960,13 @@ defmodule Lagrange.Loop.Runner do
         )
 
         Ash.update!(run, %{ref: ref, session_id: st.session.id}, action: :hold)
-        on = if b.kind == "waits_on_task", do: b.on, else: :change
+
+        on =
+          case b.kind do
+            "waits_on_task" -> b.on
+            "no_edit" -> task.id
+            _ -> :change
+          end
 
         waits =
           Map.update(
