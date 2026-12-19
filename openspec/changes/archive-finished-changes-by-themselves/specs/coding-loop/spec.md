@@ -39,6 +39,11 @@ person item naming `mix lagrange.loop run CHANGE`.
 - **WHEN** the start rule decides at a new base commit
 - **THEN** the change starts; at a base commit where a code loop of it already started, or while a person item names it, it waits with the reason
 
+#### Scenario: a finished critical change waits on a person {#coding-loop/FR-269/S5}
+- **GIVEN** an approved `critical` change with every task ticked
+- **WHEN** the watch ticks
+- **THEN** the change does not start and an open person item names it and `mix lagrange.loop run`
+
 #### Scenario: a scenario the archived tree leaves unlinked goes to a repair {#coding-loop/FR-269/S8}
 - **GIVEN** a change of S1 whose scenario no test is keyed by, and a coder run that adds `@tag scenario:` to the test that proves it
 - **WHEN** a code loop runs the change

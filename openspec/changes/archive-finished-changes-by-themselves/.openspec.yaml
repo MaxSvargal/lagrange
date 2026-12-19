@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: gates
 origin: agent
+metric: finished_changes_left_unarchived lower

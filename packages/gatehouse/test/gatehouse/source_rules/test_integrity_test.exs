@@ -320,8 +320,8 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
     @tag scenario: "verification/FR-1002/S11"
     test "adding scenario and subject tags with no lib file passes", %{tmp_dir: dir} do
       keyed(dir, [
-        "  @tag scenario: \"shop/FR-001/S1\"\n",
-        "  @tag subject: [\"shop/FR-001/S2\", \"Shop.total/1\"]\n"
+        "  @tag scenario: \"verification/FR-1002/S11\"\n",
+        "  @tag subject: [\"verification/FR-1002/S12\", \"Shop.total/1\"]\n"
       ])
 
       assert TestIntegrity.run(dir, actor: :agent) == :ok
@@ -331,14 +331,14 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
     test "a tag the project's scenario_tags name passes as a key", %{tmp_dir: dir} do
       put!(dir, ".gatehouse.exs", inspect(tests: [scenario_tags: [:criterion]]))
       commit!(dir, "criterion keys")
-      keyed(dir, ["  @moduletag criterion: \"shop/FR-001/S1\"\n"])
+      keyed(dir, ["  @moduletag criterion: \"verification/FR-1002/S11\"\n"])
 
       assert TestIntegrity.run(dir, actor: :agent) == :ok
     end
 
     @tag scenario: "verification/FR-1002/S12"
     test "an added skip tag still blocks", %{tmp_dir: dir} do
-      keyed(dir, ["  @tag scenario: \"shop/FR-001/S1\"\n", "  @tag :skip\n"])
+      keyed(dir, ["  @tag scenario: \"verification/FR-1002/S11\"\n", "  @tag :skip\n"])
 
       assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
 
@@ -361,7 +361,7 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
         @tests
         |> String.replace(
           "  test \"totals\" do\n",
-          "  @tag scenario: \"shop/FR-001/S1\"\n  test \"totals\" do\n"
+          "  @tag scenario: \"verification/FR-1002/S11\"\n  test \"totals\" do\n"
         )
         |> String.replace("== 3", "== 3.0")
       )

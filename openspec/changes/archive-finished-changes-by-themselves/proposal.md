@@ -2,9 +2,11 @@
 
 Owner 2026-12-19: finished changes do not archive. In a product, changes
 with every task ticked stayed unarchived for days and their dependents never
-started (lane report `rsarch-1219`). Three causes:
+started (lane report `/home/gate/manual/lanes-1218/rsarch-1219.report`:
+43, 40 and 18 unlinked scenarios on three finished changes). Three causes:
 
-- `Gatehouse.OpenSpec.ScenarioLinks` keys a test by `tests: [key_tags:]`
+- `Gatehouse.OpenSpec.ScenarioLinks`
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_links.ex`) keys a test by `tests: [key_tags:]`
   (`subject`, `scenario`), while `docs/agents/conventions.md` told products
   to key scenarios by `@tag criterion:`. The results formatter
   (`LagrangeTestKit.ScenarioReport`) reads a second setting,
