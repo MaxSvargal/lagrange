@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate read-a-products-own-person-task-markers --strict`. Verify each exits 0. {after: 1.2} {no-behavior: gate runs; no logic} {tokens: 8000}
+- [x] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate read-a-products-own-person-task-markers --strict`. Verify each exits 0. {after: 1.2} {no-behavior: gate runs; no logic} {tokens: 8000}

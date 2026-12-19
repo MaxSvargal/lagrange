@@ -22,7 +22,7 @@
 
 ## 5. Measure
 
-- [ ] 5.1 {no-behavior: measurement} After 4.1 reaches dev1, count over one week the prepush logs that end with the `testing/FR-1234` refusal while their base merges cleanly, and the refreshed runs and their waits. Oracle: 0 such refusals. Write the counts with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+- [x] 5.1 {no-behavior: measurement} After 4.1 reaches dev1, count over one week the prepush logs that end with the `testing/FR-1234` refusal while their base merges cleanly, and the refreshed runs and their waits. Oracle: 0 such refusals. Write the counts with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
 
 ## 6. Gates
 
