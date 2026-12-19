@@ -136,6 +136,91 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     assert events(loop, "task_gate_started") == []
   end
 
+  defp verdicts(n),
+    do:
+      Enum.count(Process.info(self(), :messages) |> elem(1), &match?({:task_gate, _, _}, &1)) >= n
+
+  defp await_verdicts(n, tries \\ 500) do
+    cond do
+      verdicts(n) -> true
+      tries == 0 -> flunk("#{n} task gate verdicts did not reach the runner")
+      true -> Process.sleep(10) && await_verdicts(n, tries - 1)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-10397/S1"
+  test "every verdict of one batch is absorbed, the red after a gaming item too", %{dir: dir} do
+    root = root!(dir, ["1.1 One", "1.2 Two", "1.3 Three", "1.4 Four"])
+    test = self()
+
+    release = fn _request ->
+      receive do
+        {:hold, pid} -> send(pid, :go)
+      after
+        5000 -> flunk("the gate of task 1.1 never started")
+      end
+
+      await_verdicts(2)
+    end
+
+    {{:ok, :refused, loop}, _} =
+      run_loop(
+        root,
+        ["c"],
+        [
+          %{write: %{"lib/a.ex" => "a"}},
+          %{write: %{"lib/b.ex" => "b"}},
+          %{write: %{"lib/c.ex" => "c"}, run: release},
+          %{write: %{"lib/d.ex" => "d"}}
+        ],
+        guard: guard(test),
+        check:
+          gate(test, fn dir ->
+            check = check(dir)
+            has? = &File.exists?(Path.join(dir, &1))
+
+            cond do
+              has?.("lib/c.ex") ->
+                Process.sleep(:infinity)
+
+              has?.("lib/b.ex") ->
+                finding = %{
+                  step: "credo",
+                  file: "lib/b.ex",
+                  line: 1,
+                  message: "late red",
+                  fix: nil
+                }
+
+                %{check | passed: false, failing: ["credo"], findings: [finding]}
+
+              true ->
+                send(test, {:hold, self()})
+                receive do: (:go -> :ok)
+
+                finding = %{
+                  step: "test_integrity",
+                  file: "lib/a.ex",
+                  line: 1,
+                  message: "gamed",
+                  fix: nil
+                }
+
+                %{
+                  check
+                  | passed: false,
+                    gaming: true,
+                    failing: ["test_integrity"],
+                    findings: [finding]
+                }
+            end
+          end)
+      )
+
+    assert Enum.sort(Enum.map(events(loop, "task_verdict"), & &1.data["task"])) == ["1.1", "1.2"]
+    assert [%{data: %{"reason" => "gaming", "task" => "1.4"}}] = events(loop, "verdict")
+  end
+
   @tag scenario: "coding-loop/FR-10025/S2"
   test "a turn that edited nothing is never refused for gaming", %{dir: dir} do
     root = root!(dir, ["1.1 One"])

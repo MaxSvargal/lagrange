@@ -48,22 +48,23 @@ defmodule Gatehouse.Reds do
     :ok
   end
 
-  @doc "Says the failed `result` on stderr and appends its row to `root`'s record."
+  @doc """
+  Says the failed `result` on stderr and appends its rows to `root`'s record:
+  the failed test's file and line, else one row per file the output names
+  (`Gatehouse.Landing.findings/2`, `coding-loop/FR-10396`).
+  """
   @spec record(Path.t(), Result.t()) :: :ok
   def record(root, %Result{step: step, message: message}) do
-    {file, line} = located(message)
     failure = first_line(message)
     Mix.shell().error("gatehouse: red #{step.name}: #{failure}")
+    at = DateTime.to_iso8601(DateTime.utc_now())
 
-    row = %{
-      step: step.name,
-      file: file,
-      line: line,
-      failure: failure,
-      at: DateTime.to_iso8601(DateTime.utc_now())
-    }
+    rows =
+      for {file, line} <- located(step.name, message) do
+        [JSON.encode!(%{step: step.name, file: file, line: line, failure: failure, at: at}), "\n"]
+      end
 
-    File.write(path(root), [JSON.encode!(row), "\n"], [:append])
+    File.write(path(root), rows, [:append])
     :ok
   end
 
@@ -78,10 +79,10 @@ defmodule Gatehouse.Reds do
     |> Enum.find("failed", &(&1 != ""))
   end
 
-  defp located(message) do
+  defp located(step, message) do
     case Regex.run(~r{(\S+_test\.exs):(\d+)}, plain(message)) do
-      [_, file, line] -> {file, String.to_integer(line)}
-      nil -> {nil, nil}
+      [_, file, line] -> [{file, String.to_integer(line)}]
+      nil -> step |> Gatehouse.Landing.findings(plain(message)) |> Enum.map(&{&1.file, &1.line})
     end
   end
 end
