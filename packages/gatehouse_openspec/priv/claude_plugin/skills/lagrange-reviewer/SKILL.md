@@ -57,7 +57,7 @@ command rejects.
    proposal's Impact), not an escalation.
 7. **Ids.** `mix gatehouse.openspec.ids` reports no collision on the
    trial merge. A draft's colliding id is renumbered by the lane; an
-   approved id is never renumbered. (check: ids)
+   approved id is never renumbered. (check: openspec.ids.check)
 
 Commands, flags and the fallbacks: `references/checks.md`.
 
