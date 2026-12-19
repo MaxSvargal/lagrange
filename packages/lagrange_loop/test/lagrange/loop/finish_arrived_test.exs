@@ -26,7 +26,7 @@ defmodule Lagrange.Loop.FinishArrivedTest do
   end
   """
 
-  defp fixture(dir, files \\ %{}) do
+  defp fixture(dir, files \\ %{}, test \\ @keyed) do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
 
     change =
@@ -34,7 +34,7 @@ defmodule Lagrange.Loop.FinishArrivedTest do
 
     repo!(dir, %{"c" => change},
       config: "[models: [coder: \"opus\", fallback: \"sonnet\"]]",
-      files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => @keyed}
+      files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => test}
     )
   end
 
@@ -115,5 +115,22 @@ defmodule Lagrange.Loop.FinishArrivedTest do
     assert [_] = events(loop, "landed")
     refute git!(root, ["rev-parse", "main"]) == head
     assert archived?(root)
+  end
+
+  @tag scenario: "coding-loop/FR-269/S8"
+  test "coding-loop/FR-269/S8 a scenario the archived tree leaves unlinked goes to a repair, then lands",
+       %{dir: dir} do
+    root = fixture(dir, %{}, String.replace(@keyed, "  @tag scenario: \"#{@req}/S1\"\n", ""))
+
+    {{:ok, :converged, loop}, script} =
+      run_loop(root, ["c"], [%{write: %{"test/c_test.exs" => @keyed}}], review: [verdict("pass")])
+
+    assert [repair] = ScriptedAgent.requests(script)
+    assert repair.prompt =~ "Tasks: finish-1"
+    assert repair.prompt =~ "#{@req}/S1 has no test keyed by it"
+    assert [%{data: %{"kind" => "archive_ready"}}] = events(loop, "finish_repair")
+    assert [_] = events(loop, "landed")
+    assert archived?(root)
+    assert Enum.filter(Lagrange.Loop.Inbox.items(root), &is_nil(&1.closed_at)) == []
   end
 end
