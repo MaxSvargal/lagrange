@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Progress, RolePrompt}
+  alias Lagrange.Loop.{CodeIndex, Config, Progress, RolePrompt}
 
   @system """
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.Prompt do
   </finish_the_turn>
   <long_jobs>
   Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. Find code with `mix lagrange.where QUERY` (a module, Module.function, file path or requirement id) before a grep: it prints the file and line, callers and covering tests in one bounded answer. Never wait on a gate in a turn: end it, and the runner gates your task's commit after it.
-  Use the quiet tools, which print only what you act on and end with one summary line: `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`; `mix gatehouse.quiet compile` and `mix gatehouse.quiet test FILE` for the errors, warnings and failing tests with their file and line; `mix gatehouse.quiet format` for the files format changed. When the harness moved a command to the background, run `mix gatehouse.quiet wait OUTPUT_FILE` once: it blocks until the job ends and prints its exit and last lines.
+  Run `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`.
   Good: Bash `mix lagrange.focus test/a_test.exs` with timeout 600000
   Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`, or a `cat` of its output file or the transcript again and again
   </long_jobs>
@@ -161,7 +161,26 @@ defmodule Lagrange.Loop.Prompt do
   Bash output at `bash_output_chars` (`coding-loop/FR-2162`).
   """
   @spec settings(:deny | :allow, pos_integer(), boolean()) :: String.t()
-  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false) do
+  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false),
+    do: JSON.encode!(layer(turn_waits, bash_output_chars, scout))
+
+  @runner_gates [
+    "mix openspec.check",
+    "mix gatehouse.openspec.ids",
+    "mix gatehouse.openspec.check",
+    "mix precommit",
+    "mix gatehouse.quiet"
+  ]
+
+  @doc "The coder's settings layer: `settings/3` and a `permissions.deny` of the gates the runner runs after the turn."
+  @spec coder_settings(:deny | :allow, pos_integer(), boolean()) :: String.t()
+  def coder_settings(turn_waits, bash_output_chars, scout) do
+    layer(turn_waits, bash_output_chars, scout)
+    |> Map.put("permissions", %{"deny" => Enum.map(@runner_gates, &"Bash(#{&1}:*)")})
+    |> JSON.encode!()
+  end
+
+  defp layer(turn_waits, bash_output_chars, scout) do
     soft = %{
       "matcher" => "*",
       "hooks" => [
@@ -193,7 +212,7 @@ defmodule Lagrange.Loop.Prompt do
         true -> %{"PostToolUse" => [soft], "PreToolUse" => [waits]}
       end
 
-    JSON.encode!(%{
+    %{
       "env" => %{
         "BASH_DEFAULT_TIMEOUT_MS" => "600000",
         "BASH_MAX_TIMEOUT_MS" => "3600000",
@@ -202,7 +221,7 @@ defmodule Lagrange.Loop.Prompt do
         "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
       },
       "hooks" => hooks
-    })
+    }
   end
 
   @doc "The hook output that delivers the stable-point message, or `message`, to a running turn."
@@ -561,11 +580,12 @@ defmodule Lagrange.Loop.Prompt do
 
   defp passing(_ctx), do: ""
 
-  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests.
-  defp check(%{task: %{text: text}}) when is_binary(text) do
-    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+  # `coding-loop/FR-1982`: the coder's check is the focused run of the task's tests, else of
+  # the contract tests of the requirements it names.
+  defp check(ctx) do
+    case tests(ctx) do
       [] ->
-        ""
+        "Your check: the task and its contract name no test file; run `mix lagrange.where PATH` on a file you edit and `mix lagrange.focus` the covering test it prints."
 
       files ->
         files = Enum.join(files, " ")
@@ -573,11 +593,36 @@ defmodule Lagrange.Loop.Prompt do
     end
   end
 
-  defp check(_ctx), do: ""
+  defp tests(%{task: %{text: text}} = ctx) when is_binary(text) do
+    case Regex.scan(~r{[\w./-]+_test\.exs}, text) |> List.flatten() |> Enum.uniq() do
+      [] -> contract_tests(ctx, text)
+      files -> files
+    end
+  end
+
+  defp tests(_ctx), do: []
+
+  defp contract_tests(%{fixed: %{worktree: wt}, task: %{change: change}}, text)
+       when is_binary(wt) do
+    dir = Path.join([wt, "openspec", "changes", change])
+
+    rows =
+      for name <- ["contract.yaml", "proposed/contract.yaml"],
+          {:ok, body} <- [File.read(Path.join(dir, name))],
+          row <- CodeIndex.contract_rows(body),
+          do: row
+
+    rows
+    |> Enum.filter(fn {id, _} -> String.contains?(text, String.replace(id, ~r{/S\d+$}, "")) end)
+    |> Enum.map(&elem(&1, 1))
+    |> Enum.uniq()
+  end
+
+  defp contract_tests(_ctx, _text), do: []
 
   defp rules(%{rules: [_ | _] = rules}),
     do:
-      "Gate rules that stopped coders in recent tasks; meet them before your turn ends:\n" <>
+      "Gate rules that stopped coders in recent tasks; meet them in your edit. The runner runs these gates after your turn, so never run #{Enum.map_join(@runner_gates, ", ", &"`#{&1}`")}:\n" <>
         bullets(rules)
 
   defp rules(_ctx), do: ""

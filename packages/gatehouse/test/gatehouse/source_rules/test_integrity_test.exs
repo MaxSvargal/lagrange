@@ -301,4 +301,77 @@ defmodule Gatehouse.SourceRules.TestIntegrityTest do
       assert text =~ "#{@test_file}: 1 assertion lines removed and 0 added"
     end
   end
+
+  describe "a commit that only keys existing tests" do
+    defp keyed(dir, lines) do
+      put!(
+        dir,
+        @test_file,
+        String.replace(
+          @tests,
+          "  test \"totals\" do\n",
+          Enum.join(lines) <> "  test \"totals\" do\n"
+        )
+      )
+
+      commit!(dir, "key the tests")
+    end
+
+    @tag scenario: "verification/FR-1002/S11"
+    test "adding scenario and subject tags with no lib file passes", %{tmp_dir: dir} do
+      keyed(dir, [
+        "  @tag scenario: \"verification/FR-1002/S11\"\n",
+        "  @tag subject: [\"verification/FR-1002/S12\", \"Shop.total/1\"]\n"
+      ])
+
+      assert TestIntegrity.run(dir, actor: :agent) == :ok
+    end
+
+    @tag scenario: "verification/FR-1002/S11"
+    test "a tag the project's scenario_tags name passes as a key", %{tmp_dir: dir} do
+      put!(dir, ".gatehouse.exs", inspect(tests: [scenario_tags: [:criterion]]))
+      commit!(dir, "criterion keys")
+      keyed(dir, ["  @moduletag criterion: \"verification/FR-1002/S11\"\n"])
+
+      assert TestIntegrity.run(dir, actor: :agent) == :ok
+    end
+
+    @tag scenario: "verification/FR-1002/S12"
+    test "an added skip tag still blocks", %{tmp_dir: dir} do
+      keyed(dir, ["  @tag scenario: \"verification/FR-1002/S11\"\n", "  @tag :skip\n"])
+
+      assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+
+      assert text =~
+               "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
+    end
+
+    @tag scenario: "verification/FR-1002/S12"
+    test "an added tag that is no key still blocks", %{tmp_dir: dir} do
+      keyed(dir, ["  @describetag timeout: 1\n"])
+
+      assert {:error, _text} = TestIntegrity.run(dir, actor: :agent)
+    end
+
+    @tag scenario: "verification/FR-1002/S12"
+    test "a key tag beside a changed test line still blocks", %{tmp_dir: dir} do
+      put!(
+        dir,
+        @test_file,
+        @tests
+        |> String.replace(
+          "  test \"totals\" do\n",
+          "  @tag scenario: \"verification/FR-1002/S11\"\n  test \"totals\" do\n"
+        )
+        |> String.replace("== 3", "== 3.0")
+      )
+
+      commit!(dir, "key and change")
+
+      assert {:error, text} = TestIntegrity.run(dir, actor: :agent)
+
+      assert text =~
+               "#{@test_file}: an existing test changed while no file under lib/ or priv/ did"
+    end
+  end
 end

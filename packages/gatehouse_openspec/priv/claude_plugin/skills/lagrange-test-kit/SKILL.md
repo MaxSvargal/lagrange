@@ -172,6 +172,9 @@ Rules: `lagrange_test_kit` `usage-rules.md` (hand lines),
 
 - One file: `mix test path/to/suite_test.exs`; one key: `mix test` with
   `--only subject:<key>`.
+- A test that proves a spec scenario carries `@tag scenario: "<cap>/FR-NNN/Sn"`:
+  the archive check and `LagrangeTestKit.ScenarioReport` read that one key.
+  A product with another tag name sets `tests: [scenario_tags: [:its_tag]]`.
 - `LAGRANGE_GATE=precommit` runs only the resources a diff touches and
   one real matrix call per action and decision; `prepush` runs every cell.
 - `touched:` on a suite names the resources or paths to run under

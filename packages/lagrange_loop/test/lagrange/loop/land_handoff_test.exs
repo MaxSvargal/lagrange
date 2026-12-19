@@ -189,6 +189,33 @@ defmodule Lagrange.Loop.LandHandoffTest do
 
       assert :ok = Train.handed_off(root, push: false)
       assert Queue.queue(root) == []
+      assert_returned(root, queued)
+    end
+
+    @tag scenario: "coding-loop/FR-10394/S2"
+    test "a failed entry no hand-off names leaves the queue with its outcome and an item, its dirty lane kept",
+         %{dir: dir} do
+      root = fixture(dir)
+      {loop, queued} = handed!(root)
+      File.write!(Path.join(queued["lane"], "lib/c1.ex"), "uncommitted\n")
+      lander!(root)
+      assert [_stuck] = Queue.queue(root)
+      queued_event!(root, loop, "loop/c/newer", queued["head"])
+
+      assert :ok = Train.handed_off(root, push: false)
+      assert Queue.queue(root) == []
+      item = assert_returned(root, queued)
+      assert item.reason =~ "uncommitted"
+      assert File.read!(Path.join(queued["lane"], "lib/c1.ex")) == "uncommitted\n"
+    end
+
+    defp assert_returned(root, %{"branch" => branch, "head" => head}) do
+      assert %{"outcome" => "superseded", "reason" => "returned"} =
+               root |> Queue.status() |> Map.fetch!(:outcomes) |> List.last()
+
+      key = "train:#{branch}:#{head}"
+      assert item = Enum.find(Lagrange.Loop.Inbox.items(root), &(&1.key == key))
+      item
     end
 
     test "starts a returned change again at once, from its branch", %{dir: dir} do

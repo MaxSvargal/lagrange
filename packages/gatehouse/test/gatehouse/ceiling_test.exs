@@ -83,6 +83,26 @@ defmodule Gatehouse.CeilingTest do
     assert out =~ "vm alive"
   end
 
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag scenario: "verification/FR-1179/S6"
+  test "without GATEHOUSE_VM_CEILING the ceiling is a quarter of the seat's share, not of the host's RAM",
+       %{tmp_dir: root} do
+    group = "/user.slice/lagrange-runs.slice/lagrange-lane-gate-lagrange-6.scope"
+
+    for {rel, body} <- [
+          {"proc/self/cgroup", "0::#{group}\n"},
+          {"proc/meminfo", "MemTotal: #{div(64 * @gb, 1024)} kB\n"},
+          {"sys/fs/cgroup/user.slice/lagrange-runs.slice/memory.max", "#{8 * @gb}\n"},
+          {"sys/fs/cgroup#{group}/memory.max", "max\n"}
+        ] do
+      File.mkdir_p!(Path.dirname(Path.join(root, rel)))
+      File.write!(Path.join(root, rel), body)
+    end
+
+    assert Gatehouse.Budget.share(root) == 8 * @gb
+    assert Ceiling.ceiling(root) == 2 * @gb
+  end
+
   @tag scenario: "verification/FR-1179/S4"
   test "GATEHOUSE_VM_CEILING sets the ceiling in MB, else the smaller of 8 GB and a quarter of RAM" do
     assert Ceiling.default(36 * @gb) == 8 * @gb

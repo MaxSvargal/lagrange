@@ -10,7 +10,8 @@ defmodule Gatehouse.Verdicts do
   finding; an `openspec.check` row adds `base`, the fork commit it read
   the diff from, `actor` and `source`, the check build
   (`testing/FR-1172`); a `precommit` row adds `base`, the ref it compared
-  against, `base_source`, where that ref came from (`testing/FR-1215`), and
+  against, `base_source`, where that ref came from (`testing/FR-1215`), `fork`, the
+  `Gatehouse.Base.inputs/1` it judged and a reader's must match (`coding-loop/FR-10399`), and
   `selected`, the test files it selected over all of them, `N/M`
   (`testing/FR-1594`).
   The last row of a tree and gate is its verdict,
@@ -54,6 +55,12 @@ defmodule Gatehouse.Verdicts do
       |> Map.new(fn {key, value} -> {to_string(key), value} end)
       |> Map.put_new("failed", [])
       |> then(&Map.put_new_lazy(&1, "inputs", fn -> inputs(root, &1["tree"]) end))
+      |> then(
+        &if(&1["gate"] == "precommit",
+          do: Map.put_new_lazy(&1, "fork", fn -> fork(root) end),
+          else: &1
+        )
+      )
       |> Map.put("at", DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601())
 
     with path when is_binary(path) <- path(root) || {:error, :not_git},
@@ -92,7 +99,14 @@ defmodule Gatehouse.Verdicts do
       %{"inputs" => inputs} = row -> if inputs == inputs(root, tree), do: row
       row -> row
     end
+    |> case do
+      %{"gate" => "precommit", "fork" => fork} = row -> if fork == fork(root), do: row
+      row -> row
+    end
   end
+
+  # A precommit judges the diff from the base's fork: its verdict holds for that fork only.
+  defp fork(root), do: Gatehouse.Base.inputs(root)
 
   @doc """
   The digest of what outside `tree` decides its verdict at `root`
