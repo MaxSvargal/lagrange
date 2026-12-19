@@ -64,6 +64,10 @@ defmodule Lagrange.Loop.CoderBriefChecksTest do
     prompt = brief(root)
 
     assert prompt =~ "Gate rules that stopped coders"
+
+    assert prompt =~
+             "The runner runs these gates after your turn, so never run `mix openspec.check`"
+
     assert prompt =~ "sync_reason: give each `# Sync:` comment its reason"
   end
 end
