@@ -191,7 +191,9 @@ defmodule Lagrange.Loop.Pin do
   @doc """
   Runs `fun`, a read of the product's settings: `{:ok, value}`, or, when
   the running code rejects them with an `ArgumentError`, the
-  `pin:<base>` item and `{:held, {".gatehouse.exs", reason}}`.
+  `pin:<base>` item, the `settings-unreadable:<repo>` alert naming the
+  base's commit (`coding-loop/FR-10243`) and
+  `{:held, {".gatehouse.exs", reason}}`.
   """
   @spec settings(Path.t(), String.t(), (-> value)) :: {:ok, value} | {:held, tuple()}
         when value: term()
@@ -204,12 +206,35 @@ defmodule Lagrange.Loop.Pin do
           Exception.message(e)
 
       item(root, base, reason, [])
+      unreadable(root, base, reason)
       {:held, {".gatehouse.exs", reason}}
   end
 
-  @doc "Closes the `pin:` items of `root`: the watch reads its settings with its own code."
+  @doc "Closes the `pin:` and `settings-unreadable:` items of `root`: the watch reads its settings with its own code."
   @spec settled(Path.t()) :: :ok
-  def settled(root), do: Inbox.close(root, "pin:")
+  def settled(root) do
+    Inbox.close(root, "pin:")
+    Inbox.close(root, unreadable_key(root))
+  end
+
+  defp unreadable_key(root),
+    do: "settings-unreadable:" <> Lagrange.Loop.Steward.Repository.name(root)
+
+  defp unreadable(root, base, reason) do
+    commit = Git.commit(root, "refs/heads/" <> base)
+    text = "commit #{commit} on #{base}: " <> reason
+
+    Inbox.alert(root, [], %{
+      kind: "settings",
+      addressee: "orchestrator",
+      reason: text,
+      evidence: ".gatehouse.exs at #{commit}",
+      key: unreadable_key(root),
+      data: %{"commit" => commit}
+    })
+
+    Inbox.revise(root, unreadable_key(root), text, %{"commit" => commit})
+  end
 
   @doc "The decision of a tick `settings/3` or `advance/4` held: nothing starts, one reason waits."
   @spec held(Path.t(), {String.t(), String.t()}) :: map()
