@@ -1,7 +1,8 @@
 # protects: coding-loop/FR-10177 a harness verdict at the finish gate is healed and retried, then
 # requeued with one harness item, never parked; coding-loop/FR-10178 the watch starts a requeued
 # change again after its backoff and requeues the finish parks of such verdicts;
-# coding-loop/FR-10179 a seed is the loop group's to write.
+# coding-loop/FR-10179 a seed is the loop group's to write; a finish parked on a reviewer's
+# unknown is requeued once.
 defmodule Lagrange.Loop.HarnessVerdictTest do
   use Lagrange.Loop.Case, async: true
 
@@ -126,6 +127,47 @@ defmodule Lagrange.Loop.HarnessVerdictTest do
 
     later = DateTime.add(DateTime.utc_now(), 2, :hour)
     assert tick(root, now: later).start == [["c"]]
+  end
+
+  defp review_park!(root, loop) do
+    reason = "the reviewer answered unknown twice, in two sessions"
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        change: "c",
+        kind: "finish_parked",
+        data: %{"reason" => reason}
+      },
+      action: :record
+    )
+
+    Inbox.open(root, %{
+      kind: "question",
+      addressee: "person",
+      change: "c",
+      reason: reason,
+      key: "finish:c:review:unknown"
+    })
+  end
+
+  test "a finish parked on a reviewer's unknown is requeued once and starts after its backoff",
+       %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = parked_loop!(root)
+    review_park!(root, loop)
+
+    assert tick(root).start == []
+    refute Enum.any?(open_items(root), &(&1.key == "finish:c:review:unknown"))
+    assert [%{data: %{"review" => "unknown"}}] = events(loop, HarnessVerdict.requeued())
+    assert tick(root, now: DateTime.add(DateTime.utc_now(), 2, :hour)).start == [["c"]]
+
+    review_park!(root, loop)
+    HarnessVerdict.sweep(root)
+    assert Enum.any?(open_items(root), &(&1.key == "finish:c:review:unknown"))
+    assert [_] = events(loop, HarnessVerdict.requeued())
   end
 
   @tag scenario: "coding-loop/FR-10178/S2"
