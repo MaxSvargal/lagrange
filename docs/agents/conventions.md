@@ -233,8 +233,10 @@ A product's web app is no shared home: web code two apps share goes to a package
   There is no `preview`, `storage` or `adapters` capability.
 - Requirement and scenario IDs are namespaced and **permanent**, in two
   namespaces (`NNN-FR-xxx`, `<capability>/FR-xxx`): [`domain.md`](domain.md).
-- Scenario ids are addressable: `{#capability/requirement/S2}`, and tests tag
-  `@tag criterion: "..."` so coverage is computable.
+- Scenario ids are addressable: `{#capability/requirement/S2}`, and a test
+  that proves one carries `@tag scenario: "capability/FR-NNN/S2"`, the one key
+  the archive check and `LagrangeTestKit.ScenarioReport` read. A product that
+  names it otherwise sets `tests: [scenario_tags: [:its_tag]]`, which keys both.
 - Migrations: `mix ash.codegen <snake_case_name>`.
 - A platform migration never removes what the serving release reads
   (`deployment/FR-072`): the old release serves on the new schema. A column's removal takes two

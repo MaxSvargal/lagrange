@@ -38,8 +38,8 @@ defmodule Lagrange.Loop.Land do
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
   `:findings`; default passes), `:merged` (`fn worktree -> :ok | {:error, :gate,
   findings} end`, run on the rebased head before the grade, `coding-loop/FR-1543`),
-  `:attempts`, `:push`, `:static` (default true: the static steps of
-  `Gatehouse.StaticCheck` on the rebased head of a Mix project, `gates/FR-1992`).
+  `:attempts`, `:push`, `:static` (default true: `Gatehouse.Landing.checks/2` on
+  the rebased head against the base, `gates/FR-1992`, `coding-loop/FR-10391`).
   `{:ok, m}`, or
   `{:error, :conflict | :gate | :harness | :checkout | :push | :tree, detail}` (`:harness`
   with the grade's check when `Lagrange.Loop.HarnessVerdict.harness?/1` holds) with the base
@@ -156,7 +156,7 @@ defmodule Lagrange.Loop.Land do
          :ok <- messages(worktree, old),
          :ok <- merged(worktree, opts[:merged]),
          :ok <- ash_sections(worktree),
-         :ok <- static(worktree, Keyword.get(opts, :static, true)),
+         :ok <- static(worktree, old, Keyword.get(opts, :static, true)),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
          :ok <- graded_tree(root, worktree, branch, m, opts[:push]) do
@@ -182,8 +182,11 @@ defmodule Lagrange.Loop.Land do
 
   @doc """
   With a pushing `push` (`true`, `:main` or `:main_and_green`), fetches
-  `origin` and moves the local `base` onto `origin`'s when it differs;
-  `:ok`, or the error of a checkout that blocks the move.
+  `origin` and moves the local `base` forward onto `origin`'s; a local
+  `base` ahead of it stays, its merges going with the next push, and one
+  whose merges `origin` lacks while `origin` moved on stays too, named by an
+  `unpushed` item (`coding-loop/FR-10393`). `:ok`, or the error of a
+  checkout that blocks the move or of the diverged base.
   """
   @spec follow(Path.t(), String.t(), push()) :: :ok | {:error, atom(), term()}
   def follow(root, base, push) when push in @pushing do
@@ -191,13 +194,41 @@ defmodule Lagrange.Loop.Land do
     old = Git.run!(root, ["rev-parse", "refs/heads/" <> base])
 
     case Git.commit(root, "refs/remotes/origin/" <> base) do
-      nil -> :ok
-      ^old -> :ok
-      fetched -> with :moved <- swap(root, base, fetched, old), do: :ok
+      nil ->
+        :ok
+
+      ^old ->
+        :ok
+
+      fetched ->
+        cond do
+          ancestor?(root, old, fetched) -> with :moved <- swap(root, base, fetched, old), do: :ok
+          ancestor?(root, fetched, old) -> :ok
+          true -> diverged(root, base, old, fetched)
+        end
     end
   end
 
   def follow(_root, _base, _push), do: :ok
+
+  defp ancestor?(root, a, b),
+    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", a, b]))
+
+  defp diverged(root, base, old, fetched) do
+    reason =
+      "the local #{base} at #{old} holds merges origin's #{base} at #{fetched} lacks, " <>
+        "and origin moved on: merge origin's #{base} into it and push"
+
+    Lagrange.Loop.Inbox.open(root, %{
+      kind: "unpushed",
+      addressee: "orchestrator",
+      key: "unpushed:" <> old,
+      reason: reason,
+      data: %{"local" => old, "origin" => fetched}
+    })
+
+    {:error, :push, reason}
+  end
 
   # `coding-loop/FR-10308`: M of the graded tree carries the grade's precommit pass in the
   # ledger the trunk pre-push reads, before any push.
@@ -221,9 +252,10 @@ defmodule Lagrange.Loop.Land do
 
   defp publish(root, base, m, old, push) when push in @pushing do
     green? = push != :main
+    lease = Git.commit(root, "refs/remotes/origin/" <> base) || old
 
     leases =
-      ["--force-with-lease=refs/heads/#{base}:#{old}"] ++
+      ["--force-with-lease=refs/heads/#{base}:#{lease}"] ++
         for green <- [Git.commit(root, "refs/remotes/origin/green")],
             green? and green != nil,
             do: "--force-with-lease=refs/heads/green:#{green}"
@@ -237,7 +269,7 @@ defmodule Lagrange.Loop.Land do
       {:error, {_, out}} ->
         _ = Git.run(root, ["fetch", "-q", "origin"])
 
-        if Git.commit(root, "refs/remotes/origin/" <> base) == old,
+        if Git.commit(root, "refs/remotes/origin/" <> base) == lease,
           do: {:error, :conflict, %{files: [], output: out}},
           else: :moved
     end
@@ -321,17 +353,17 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  defp static(worktree, true) do
-    with true <- File.exists?(Path.join(worktree, "mix.exs")),
-         {:error, out} <- Gatehouse.StaticCheck.run(worktree) do
-      {:error, :gate,
-       [%{step: "static", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
-    else
-      _green_or_no_project -> :ok
+  defp static(worktree, old, true) do
+    case Gatehouse.Landing.checks(worktree, old) do
+      {:ok, _inherited} ->
+        :ok
+
+      {:error, found} ->
+        {:error, :gate, Enum.map(found, &Map.merge(&1, %{fix: nil, blocking: true}))}
     end
   end
 
-  defp static(_worktree, false), do: :ok
+  defp static(_worktree, _old, false), do: :ok
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

@@ -1383,28 +1383,46 @@ defmodule Lagrange.Loop.Runner do
   defp arrived(st, change, done) do
     case switch(st, change) do
       {%{} = st, _} ->
-        case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
-          [] ->
-            if base_pass?(st),
-              do: archive_run(st, change, done),
-              else: finish_change(st, change, done, &archive/3)
-
-          reasons ->
-            {st, outcome} =
-              park(
-                st,
-                change,
-                "every task is ticked, but the change cannot be archived: " <>
-                  Enum.join(reasons, "; "),
-                "archive_ready"
-              )
-
-            {st, done ++ [{change, outcome}]}
-        end
+        {st, outcome} = archivable(st, change, %{repairs: 0, rounds: 0})
+        if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
 
       {:error, reason} ->
         record(st, nil, change, "harness_fault", %{"reason" => reason})
         {st, done ++ [{change, :waiting}]}
+    end
+  end
+
+  # `coding-loop/FR-269`: a scenario or obligation the archived tree would miss is the
+  # agent's to repair; any other reason parks the change with it.
+  defp archivable(st, change, k) do
+    case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
+      [] ->
+        run =
+          if base_pass?(st),
+            do: archive_run(st, change, []),
+            else: finish_change(st, change, [], &archive/3)
+
+        case run do
+          {st, []} -> {st, :converged}
+          {st, [{_, outcome} | _]} -> {st, outcome}
+        end
+
+      reasons ->
+        if st.mode == :code and Enum.all?(reasons, &String.starts_with?(&1, "after archive: ")) do
+          findings =
+            for r <- reasons,
+                do: %{step: "archive_ready", file: nil, line: nil, message: r, fix: nil}
+
+          fix(st, change, :archive_ready, findings, k, &archivable/3)
+        else
+          park(
+            st,
+            change,
+            "every task is ticked, but the change cannot be archived: " <>
+              Enum.join(reasons, "; "),
+            "archive_ready"
+          )
+        end
     end
   end
 
