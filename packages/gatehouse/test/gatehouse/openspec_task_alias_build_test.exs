@@ -47,7 +47,13 @@ defmodule Gatehouse.OpenspecTaskAliasBuildTest do
     end
     """)
 
-    {_, 0} = System.cmd("mix", ["deps.get"], cd: dir, env: @env, stderr_to_stdout: true)
+    {_, 0} =
+      System.cmd("mix", ["deps.get"],
+        cd: dir,
+        env: Gatehouse.Tests.ChildEnv.env(@env),
+        stderr_to_stdout: true
+      )
+
     {_, 0} = System.cmd("git", ["init", "-q", dir], stderr_to_stdout: true)
     {_, _, 0} = task(dir)
     %{dir: dir}

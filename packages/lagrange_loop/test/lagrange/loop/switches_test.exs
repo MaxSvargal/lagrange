@@ -45,7 +45,9 @@ defmodule Lagrange.Loop.SwitchesTest do
 
       inbox = refused(root, ["inbox", "--json"])
       assert inbox.message =~ "--json"
-      assert inbox.message =~ "inbox takes --for TEXT, --wait N"
+
+      assert inbox.message =~
+               "inbox takes --for TEXT, --critical, --wait N, --client TEXT, --from-start"
 
       react = refused(root, ["react", "--json"])
       assert react.message =~ "react takes no switch"

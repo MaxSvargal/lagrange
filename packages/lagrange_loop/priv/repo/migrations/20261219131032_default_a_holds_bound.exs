@@ -7,6 +7,12 @@ defmodule Lagrange.Loop.Repo.Migrations.DefaultAHoldsBound do
 
   use Ecto.Migration
 
+  # Widens nothing a serving release reads: it only gives the column a default,
+  # which the check cannot tell from a narrowing `modify`. Marked rather than
+  # refused.
+  Module.register_attribute(__MODULE__, :contraction, persist: true)
+  @contraction true
+
   def up do
     alter table(:holds) do
       modify(:until, :utc_datetime_usec, default: fragment("now() + interval '7 days'"))

@@ -96,7 +96,8 @@
     "packages/lagrange_test_kit/test/lagrange_test_kit/watchdog_test.exs",
     "packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs",
     "packages/lagrange_web_kit/test/lagrange_web_kit/build_path_test.exs",
-    "packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_sources_test.exs"
+    "packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_sources_test.exs",
+    "packages/visitor_sign_in/test/visitor_sign_in/store_ecto_guard_test.exs"
   ],
   "async_commit" => %{
     "packages/lagrange_kernel/test/promoted/run_the_serial_tests_async/committing_tenant_test.exs" =>
@@ -173,6 +174,10 @@
     "packages/lagrange_loop/lib/lagrange/loop/watch.ex" =>
       "`watching?/1` reads `pg_stat_activity` for the watch's `application_name` " <>
         "(`coding-loop/FR-461`); PostgreSQL owns that view and no Ash resource does",
+    "packages/lagrange_loop/lib/lagrange/loop/drill.ex" =>
+      "asks the drill repo `select current_database()` to prove it answers on the " <>
+        "copy's database before any fault is injected; PostgreSQL owns that function " <>
+        "and no Ash resource does",
     "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.trace.ex" =>
       "a diagnostic that starts the repo alone, so no worker claims the parked " <>
         "run it prints; it reads `engine_runs` and `oban_jobs` rows as stored",

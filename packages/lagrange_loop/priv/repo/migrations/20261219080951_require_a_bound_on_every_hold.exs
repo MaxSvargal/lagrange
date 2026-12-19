@@ -7,6 +7,13 @@ defmodule Lagrange.Loop.Repo.Migrations.RequireABoundOnEveryHold do
 
   use Ecto.Migration
 
+  # The backfill is a data update the migration check cannot read, and the
+  # column goes NOT NULL after it has filled every row; the next migration gives
+  # the column a default so an older release that omits it still inserts. Marked
+  # rather than refused (same reason as 20261116130341).
+  Module.register_attribute(__MODULE__, :contraction, persist: true)
+  @contraction true
+
   def up do
     execute("""
     UPDATE holds SET until = CASE

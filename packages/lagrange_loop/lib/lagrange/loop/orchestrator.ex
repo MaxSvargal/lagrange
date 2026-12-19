@@ -395,9 +395,10 @@ defmodule Lagrange.Loop.Orchestrator do
   defp writers(root, now) do
     LedgerEntry
     |> Ash.Query.filter(repo_root == ^root)
+    |> Ash.Query.distinct([:person, :surface])
+    |> Ash.Query.sort(person: :asc, surface: :asc, updated_at: :desc)
     |> Ash.read!()
-    |> Enum.group_by(&{&1.person, &1.surface}, & &1.updated_at)
-    |> Enum.map(fn {{person, surface}, times} -> {Enum.max(times, DateTime), person, surface} end)
+    |> Enum.map(&{&1.updated_at, &1.person, &1.surface})
     |> Enum.sort_by(fn {last, person, surface} ->
       {DateTime.to_unix(last, :microsecond), person, surface}
     end)

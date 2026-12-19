@@ -45,7 +45,13 @@ defmodule Gatehouse.StepRunGuardBuildTest do
     end
     """)
 
-    {_output, 0} = System.cmd("mix", ["deps.get"], cd: dir, env: @env, stderr_to_stdout: true)
+    {_output, 0} =
+      System.cmd("mix", ["deps.get"],
+        cd: dir,
+        env: Gatehouse.Tests.ChildEnv.env(@env),
+        stderr_to_stdout: true
+      )
+
     git(dir, ["init", "-q", "-b", "main"])
     git(dir, ["add", "-A"])
     git(dir, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"])

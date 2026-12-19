@@ -1,8 +1,10 @@
 defmodule Lagrange.Loop.SpawnSentinelTest do
   @moduledoc "No runtime or git variable of the loop's own process reaches a child it starts (`coding-loop/FR-10390`)."
   # protects: coding-loop/FR-10390
-  # guards: the real entry points with no :cmd stub, real child processes, a real git repo; a `mix`, `git` and agent CLI first on PATH dump the env each child saw. PATH and the poisoned env are global, so not async.
-  use ExUnit.Case, async: false
+  # guards: the real entry points with no :cmd stub, real child processes, a real git repo; a `mix`, `git` and agent CLI first on PATH dump the env each child saw.
+  use ExUnit.Case, async: true
+
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.{Gate, MainStatic, TaskGate, Worktree}
   alias Lagrange.Loop.Agent.Cli
@@ -66,15 +68,8 @@ defmodule Lagrange.Loop.SpawnSentinelTest do
     {bin, dumps, label}
   end
 
-  defp poison!(bin) do
-    keys = ["PATH" | Map.keys(@poison)]
-    before = Map.new(keys, &{&1, System.get_env(&1)})
-    System.put_env(Map.put(@poison, "PATH", bin <> ":" <> System.get_env("PATH")))
-
-    on_exit(fn ->
-      for {k, v} <- before, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
-    end)
-  end
+  defp poison!(bin),
+    do: with_env(Map.put(@poison, "PATH", bin <> ":" <> Lagrange.Env.get("PATH", "")))
 
   defp seen(dumps) do
     for file <- File.ls!(dumps), into: %{} do

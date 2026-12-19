@@ -143,7 +143,11 @@ defmodule Gatehouse.OpenSpec.LandRouteTest do
     results =
       1..12
       |> Task.async_stream(
-        fn _ -> System.cmd("elixir", ["-pa", ebin, "-e", script, dir, to_string(at)]) end,
+        fn _ ->
+          System.cmd("elixir", ["-pa", ebin, "-e", script, dir, to_string(at)],
+            env: Gatehouse.Tests.ChildEnv.env()
+          )
+        end,
         max_concurrency: 12,
         timeout: 60_000
       )
