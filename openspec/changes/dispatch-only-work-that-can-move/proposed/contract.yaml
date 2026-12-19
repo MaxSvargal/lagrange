@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10400/S1
+    test: packages/lagrange_loop/test/lagrange/loop/wait_before_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10400/S2
+    test: packages/lagrange_loop/test/lagrange/loop/wait_before_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10401/S1
+    test: packages/lagrange_loop/test/lagrange/loop/met_on_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10401/S2
+    test: packages/lagrange_loop/test/lagrange/loop/met_on_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10402/S1
+    test: packages/lagrange_loop/test/lagrange/loop/settle_in_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10402/S2
+    test: packages/lagrange_loop/test/lagrange/loop/settle_in_session_test.exs
+    app: lagrange_loop

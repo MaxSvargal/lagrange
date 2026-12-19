@@ -742,6 +742,7 @@ defmodule Lagrange.Loop.Runner do
 
     {st, done} = skip(st, skipped)
     {st, tasks, done} = hold_parked(st, tasks, done)
+    {st, tasks, done} = hold_waits(st, tasks, done, opts[:start_at] || base)
     {st, done} = hold_out(st, out, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
@@ -888,6 +889,35 @@ defmodule Lagrange.Loop.Runner do
     tasks = Enum.reject(tasks, &(&1.change in held or {&1.change, &1.id} in skip))
 
     {%{st | held: Enum.into(held, st.held)}, tasks, Enum.map(held, &{&1, :waiting}) ++ done}
+  end
+
+  # `coding-loop/FR-10400`: a task whose last closing note waited on a task or a
+  # change still unmet at `base` gets no turn; later tasks wait as on a held run.
+  defp hold_waits(st, tasks, done, base) do
+    unmet = Blocked.unmet(st.root, st.worktree, base, tasks)
+    {held, tasks} = Enum.split_with(tasks, &Map.has_key?(unmet, {&1.change, &1.id}))
+
+    {st, skipped} =
+      skip(
+        st,
+        for(
+          t <- held,
+          do: {t, "waits on #{unmet[{t.change, t.id}]}, unmet at #{base}, as its last stop named"}
+        )
+      )
+
+    waits =
+      Enum.reduce(held, Map.get(st, :wait_holds, %{}), fn t, acc ->
+        on =
+          case unmet[{t.change, t.id}] do
+            "after:" <> on -> on |> String.split(" ") |> List.last()
+            _change -> :change
+          end
+
+        Map.update(acc, t.change, [{t.id, on}], &[{t.id, on} | &1])
+      end)
+
+    {Map.put(st, :wait_holds, waits), tasks, skipped ++ done}
   end
 
   # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left
@@ -2598,8 +2628,34 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-2158`: a `gate` task on `:runner` runs its commands with no model turn.
   defp gate_run?(st, task) do
-    Map.get(st, :mode) != :plan and is_nil(task[:repair]) and tier_of(st, task) == "gate" and
-      Config.tier(st.config, :gate, st.radius[task.change]) == :runner
+    Map.get(st, :mode) != :plan and is_nil(task[:repair]) and
+      ((tier_of(st, task) == "gate" and
+          Config.tier(st.config, :gate, st.radius[task.change]) == :runner) or met?(st, task))
+  end
+
+  # `coding-loop/FR-10401`: a task whose record is written and every scenario it
+  # names is cited by a tracked test runs its own check first; green ticks it.
+  defp met?(st, task) do
+    ids =
+      for [_, id] <- Regex.scan(~r/`([a-z0-9-]+\/FR-\d+\/S\d+)`/, task.text), uniq: true, do: id
+
+    ids != [] and
+      (Gatehouse.OpenSpec.Tier.no_behavior(task.text) != nil or
+         (task.text =~ "Fault-injection:" and task.text =~ "Caught-by:")) and
+      cited?(st.worktree, ids)
+  end
+
+  defp cited?(dir, ids) do
+    case Git.run(
+           dir,
+           ["grep", "-h", "-o", "-F" | Enum.flat_map(ids, &["-e", &1])] ++ ["--", "*_test.exs"]
+         ) do
+      {:ok, out} ->
+        MapSet.subset?(MapSet.new(ids), MapSet.new(String.split(out, "\n", trim: true)))
+
+      {:error, _} ->
+        false
+    end
   end
 
   defp gate_task(st, task, switched, given) do
@@ -4799,6 +4855,9 @@ defmodule Lagrange.Loop.Runner do
           elem(rule, 1)
         )
 
+      line = overflow == nil and note != nil and settled_line(st, run, task, note, a) ->
+        settled_resume(st, run, task, a, {figures, note, soft}, line)
+
       overflow == nil and note != nil and (partial?(note) or Blocked.read(note) != nil) ->
         stopped(st, run, task, figures, note, soft)
 
@@ -6230,6 +6289,47 @@ defmodule Lagrange.Loop.Runner do
     prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: line})
     a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
     attempt(st, run, task, Map.put(a, :decided, true))
+  end
+
+  # `coding-loop/FR-10402`: a stop that names no block gets the settle pass's answer
+  # in its session, once, before any ask opens.
+  defp settled_line(st, run, task, note, a) do
+    with true <- partial?(note) and Blocked.read(note) == nil and !a[:settled],
+         base when is_binary(base) <- Git.commit(st.worktree, base_ref(st)) do
+      reason = Enum.find_value(["not_done", "next"], fn key -> first_line(note[key]) end)
+      Settle.in_session(st.root, base, run, "blocked: task #{task.id}: #{reason}")
+    else
+      _ -> nil
+    end
+  end
+
+  defp settled_resume(st, run, task, a, {figures, note, soft}, {class, line}) do
+    base =
+      if !figures.edited,
+        do: Blocked.base_hold(st.worktree, base_ref(st), Map.get(task, :paths, []))
+
+    record(st, run, task.change, "stopped", %{
+      "task" => task.id,
+      "peak" => figures.peak,
+      "soft" => soft,
+      "note" => note,
+      "edited" => figures.edited,
+      "base_hold" => base
+    })
+
+    record(st, run, task.change, "settled", %{
+      "task" => task.id,
+      "run" => run.id,
+      "class" => class,
+      "action" => "answer",
+      "reason" => line,
+      "in_session" => true
+    })
+
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+    prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: line})
+    a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
+    attempt(st, run, task, Map.put(a, :settled, true))
   end
 
   # `coding-loop/FR-780`: a blocked note that is not one goes back to its session
