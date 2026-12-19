@@ -116,6 +116,33 @@ defmodule Lagrange.Loop.PrivateBuildTest do
     assert File.read!(Path.join(deeper, "lib/dep_a/priv/data.txt")) == "data"
   end
 
+  test "a build root seeded at another depth has its dep links repointed, and a dangling one relinked to deps",
+       %{dir: dir} do
+    root = Path.join(dir, "_build")
+    write!(dir, "deps/yamerl/include/yamerl_constr.hrl", "-record(r, {}).")
+    write!(dir, "_build/dev/lib/yamerl/ebin/yamerl.app", "{application, yamerl, []}.")
+    File.ln_s!("../../../../deps/yamerl/include", Path.join(root, "dev/lib/yamerl/include"))
+    seeded = Path.join(dir, "share/lagrange/product-0123456789.build")
+    File.mkdir_p!(Path.dirname(seeded))
+    {_, 0} = System.cmd("cp", ["-a", root, seeded])
+    include = Path.join(seeded, "dev/lib/yamerl/include")
+
+    assert PrivateBuild.dangling(seeded) == [include, Path.join(seeded, "test/lib/dep_a/priv")]
+
+    assert :ok = PrivateBuild.repoint(root, seeded)
+    assert PrivateBuild.dangling(seeded) == []
+    assert File.read!(Path.join(include, "yamerl_constr.hrl")) == "-record(r, {})."
+
+    File.rm!(include)
+    File.ln_s!("../../../../../loops/product/deps/yamerl/include", include)
+    File.ln_s!("../../../../gone/priv", Path.join(seeded, "dev/lib/yamerl/priv"))
+
+    assert PrivateBuild.relink(seeded, Path.join(dir, "deps")) ==
+             [Path.join(seeded, "dev/lib/yamerl/priv")]
+
+    assert File.read!(Path.join(include, "yamerl_constr.hrl")) == "-record(r, {})."
+  end
+
   test "read_only defaults to none and refuses what is not a list of gate names" do
     assert Lagrange.Loop.Config.validate([])[:read_only] == []
 

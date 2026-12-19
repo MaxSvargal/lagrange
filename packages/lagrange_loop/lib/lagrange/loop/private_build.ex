@@ -61,13 +61,14 @@ defmodule Lagrange.Loop.PrivateBuild do
   end
 
   @doc """
-  Repoints each relative link under `lib/<app>/` of `copy`, a copy of
-  `build`, to the absolute target it had at `build`, so a copy at another
-  depth holds no dangling `priv` link.
+  Repoints each relative link under `lib/<app>/` (a build path) or
+  `<env>/lib/<app>/` (a build root) of `copy`, a copy of `build`, to the
+  absolute target it had at `build`, so a copy at another depth holds no
+  dangling `priv`, `include` or `src` link.
   """
   @spec repoint(Path.t(), Path.t()) :: :ok
   def repoint(build, copy) do
-    for link <- Path.wildcard(Path.join(copy, "lib/*/*")),
+    for link <- links(copy),
         {:ok, target} <- [:file.read_link(link)],
         target = to_string(target),
         Path.type(target) == :relative do
@@ -79,12 +80,27 @@ defmodule Lagrange.Loop.PrivateBuild do
     :ok
   end
 
-  @doc "The links under `build`'s `lib/<app>/` whose target does not exist."
+  @doc "The links under `build`'s `lib/<app>/` or `<env>/lib/<app>/` whose target does not exist."
   @spec dangling(Path.t()) :: [Path.t()]
   def dangling(build) do
-    for link <- Path.wildcard(Path.join(build, "lib/*/*")),
+    for link <- links(build),
         match?({:ok, %{type: :symlink}}, File.lstat(link)),
         not File.exists?(link),
         do: link
   end
+
+  @doc """
+  Points each dangling link `<app>/<name>` of `build` at `deps/<app>/<name>`
+  where that exists; the links still dangling.
+  """
+  @spec relink(Path.t(), Path.t()) :: [Path.t()]
+  def relink(build, deps) do
+    for link <- dangling(build),
+        target = Path.join([deps, Path.basename(Path.dirname(link)), Path.basename(link)]),
+        not (File.exists?(target) and File.rm(link) == :ok and File.ln_s(target, link) == :ok),
+        do: link
+  end
+
+  defp links(build),
+    do: Enum.flat_map(["lib/*/*", "*/lib/*/*"], &Path.wildcard(Path.join(build, &1)))
 end

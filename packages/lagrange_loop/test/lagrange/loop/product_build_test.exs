@@ -65,6 +65,103 @@ defmodule Lagrange.Loop.ProductBuildTest do
     refute_received {:built, _, _}
   end
 
+  # Answers each build with the next of `results`, the last one for good.
+  defp sequence(results) do
+    test = self()
+    {:ok, agent} = Agent.start_link(fn -> results end)
+
+    fn args, dir ->
+      send(test, {:built, args, dir})
+      Agent.get_and_update(agent, fn [r | rest] -> {r, if(rest == [], do: [r], else: rest)} end)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S2"
+  test "a tick held on a tree its base has moved past moves the checkout and builds again",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    remote = Path.join(dir, "remote.git")
+    git!(dir, ["init", "-q", "--bare", "-b", "main", remote])
+    git!(root, ["remote", "add", "origin", remote])
+    git!(root, ["push", "-q", "-u", "origin", "main"])
+    git!(dir, ["clone", "-q", remote, "other"])
+    other = Path.join(dir, "other")
+    write!(other, "lib/a.ex", "fixed")
+    git!(other, ["add", "-A"])
+
+    git!(other, [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.com",
+      "commit",
+      "-q",
+      "-m",
+      "fix"
+    ])
+
+    git!(other, ["push", "-q", "origin", "main"])
+    out = "== Compilation error in file lib/a.ex ==\n** (CompileError) lib/a.ex:1\n"
+    cmd = sequence([{out, 1}, {"", 0}])
+
+    ExUnit.CaptureIO.capture_io(:stderr, fn ->
+      assert ProductBuild.ensure(root, cmd: cmd, base: "main") == :held
+    end)
+
+    assert ProductBuild.ensure(root, cmd: cmd, base: "main") == :ok
+    assert File.read!(Path.join(root, "lib/a.ex")) == "fixed"
+    assert_received {:built, _, _}
+    assert_received {:built, _, _}
+  end
+
+  @dep "** (File.Error) could not read file \"deps/yamerl/include/yamerl_constr.hrl\": no such file or directory\ncould not compile dependency :yaml_elixir, \"mix compile\" failed\n"
+
+  defp dangling!(dir, links) do
+    build = Path.join(dir, "share/product.build")
+
+    for {app, name, target} <- links do
+      File.mkdir_p!(Path.join(build, "dev/lib/#{app}"))
+      File.ln_s!(target, Path.join(build, "dev/lib/#{app}/#{name}"))
+    end
+
+    build
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S3"
+  test "a dependency error beside dangling build links relinks them and builds once more",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    write!(root, "deps/yamerl/include/yamerl_constr.hrl", "hrl")
+    build = dangling!(dir, [{"yamerl", "include", "../../../../../loops/x/deps/yamerl/include"}])
+    cmd = sequence([{@dep, 1}, {"", 0}])
+
+    assert ProductBuild.ensure(root, cmd: cmd, env: %{"MIX_BUILD_ROOT" => build}) == :ok
+    assert File.read!(Path.join(build, "dev/lib/yamerl/include/yamerl_constr.hrl")) == "hrl"
+    assert_received {:built, _, _}
+    assert_received {:built, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S3"
+  test "a dangling build link with nothing to point at is named with its dep in the alert",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    build = dangling!(dir, [{"purl", "priv", "../../../../../loops/x/deps/purl/priv"}])
+    link = Path.join(build, "dev/lib/purl/priv")
+
+    ExUnit.CaptureIO.capture_io(:stderr, fn ->
+      assert ProductBuild.ensure(root,
+               cmd: counting({@dep, 1}),
+               env: %{"MIX_BUILD_ROOT" => build}
+             ) ==
+               :held
+    end)
+
+    assert_received {:built, _, _}
+    refute_received {:built, _, _}
+    assert [item] = for(i <- Inbox.items(root), i.kind == "build", do: i)
+    assert item.reason =~ "dangling links in the build root: purl #{link}"
+  end
+
   @wall "lane-gate: seat 2 of resher ran over its wall time of 3600 s; stopped"
 
   @unfinished [

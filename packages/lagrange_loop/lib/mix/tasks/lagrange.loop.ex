@@ -1158,7 +1158,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp watch_ticks(root, tick_opts, wait, before) do
     before =
-      if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
+      if Lagrange.Loop.ProductBuild.ensure(root, Keyword.take(tick_opts, [:base])) == :ok do
         decision = Watch.tick(root, tick_opts)
         Mix.shell().info(Watch.summary(decision, before))
         work = Watch.startable(decision)
