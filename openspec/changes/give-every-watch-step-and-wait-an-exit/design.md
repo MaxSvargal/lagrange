@@ -47,3 +47,78 @@ D1-D4, D8, D12, tests T1-T3, fixes F1, F3, F5) and `landing.md` D5.
   leaves the tick incomplete; the same for each health check.
 - T3 `hold_lifters_scan_test.exs`: every `Ash.create!(Hold, ..., action:
   :place)` in `lib/` passes `until` or a `lifts` form a lifter reads.
+
+## Forward review
+
+### Related changes
+
+`alert-an-undelivered-answer-and-a-slow-watch-tick` and
+`lift-holds-and-restart-failed-loops-on-their-own` (approved) lift holds and
+alert deliveries on their own conditions; this change adds the bound every
+hold and step lacked and changes neither's rule.
+
+### Options
+
+Two-way door: per-instance rescues at the review's file:line sites (rejected: the next
+step or hold shape reopens the class); a required `wait_until` on every run
+park (deferred: a wider store change, review F2).
+
+### Load and time budget
+
+A tick adds one bulk update and one read of the active holds of one
+repository; a step adds a process dictionary write. The health pass adds
+nothing but the rescue frame per check.
+
+### Complexity
+
+One step wrapper, one check wrapper, one change module, one watch step, one
+migration, one wait clause and one reap clause.
+
+### Resource bounds
+
+The expiry read is bounded to the active holds of one repository past their
+until, served by the open-hold index; one item per expired hold and per
+failed step, kept single by its key.
+
+### Recursion and re-entry
+
+None: a step's item is opened once by key; the next complete tick syncs the
+`tick-step:` items.
+
+### Failure and degraded mode
+
+A raising step gives its fallback and the tick goes on; a raise while the
+item is written is logged and the tick goes on; a `{:shutdown, _}` exit
+still restarts the watch.
+
+### Security and tenancy
+
+No new input: holds, items and runs are the loop store's, keyed by
+repository.
+
+### Public interface
+
+`Lagrange.Loop.HoldExpiry.tick/2`, `Lagrange.Loop.Store.Hold.Bound`,
+`Lagrange.Loop.Runner.wait?/1`, the tick decision's `steps`, `failed` and
+`complete`, the item prefixes `tick-step:`, `hold-expired:` and
+`alert:health-check:`.
+
+### Observability
+
+One critical item per failed step, failed check and expired person hold;
+the watch log line `watch tick step NAME raised`; the liveness row stops
+moving while a tick is incomplete, which the external `ticks` check reports.
+
+### Second and third step
+
+Deadlines on every run wait (`wait_until`, review F2) and a keeper that
+renews only on runner progress (F4).
+
+### Grounding
+
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex` (`ticked/3`),
+`packages/lagrange_loop/lib/lagrange/loop/health_pass.ex` (`findings/1`),
+`packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex` (`place/4`,
+`latest/1`), `packages/lagrange_loop/lib/lagrange/loop/reap.ex` (`gone/2`),
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex` (`coder_turn/4`),
+`packages/lagrange_loop/lib/lagrange/loop/delivery.ex` (`answer/3`).

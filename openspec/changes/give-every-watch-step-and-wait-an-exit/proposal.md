@@ -5,20 +5,25 @@ D12, and the landing report's D5) found that the watch tick, the health
 pass and several waits have no exit:
 
 - The tick runs about sixty steps with no rescue
-  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex`, `ticked/3`). One
+  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:194`, `ticked/3`), and
+  `Train.intake` matches only two outcomes
+  (`packages/lagrange_loop/lib/lagrange/loop/train.ex:40`). One
   raising step, such as `Train.intake`'s `CaseClauseError` on an outcome
   other than landed or failed, kills every later step and crash-loops the
   watch, and the liveness row is stamped for held ticks too.
 - `HealthPass.findings/1` concatenates about thirty checks; one raise kills
   the pass, including the `ticks` check that is the only detector of a dead
-  tick.
+  tick (`packages/lagrange_loop/lib/lagrange/loop/health_pass.ex:238`).
 - `Hold.until` is optional and nothing reads it generically. A limit hold
   keeps its reset only in the `lifts` text and is lifted only when its
   account is tried; `LimitHold.latest/1` raises `MatchError` on any other
-  `lifts`.
+  `lifts` (`packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex:31`).
 - A limit refusal while an answer is delivered counts as a failed try; at
-  the third, within about three minutes, the recorded decision is cleared.
-- `Reap.gone/2` treats every run answered on another host as live forever.
+  the third, within about three minutes, the recorded decision is cleared
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3762`,
+  `packages/lagrange_loop/lib/lagrange/loop/delivery.ex:79`).
+- `Reap.gone/2` treats every run answered on another host as live forever
+  (`packages/lagrange_loop/lib/lagrange/loop/reap.ex:96`).
 
 ## What Changes
 
