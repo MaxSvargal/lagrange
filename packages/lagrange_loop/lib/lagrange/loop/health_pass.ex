@@ -121,7 +121,13 @@ defmodule Lagrange.Loop.HealthPass do
           opts |> Keyword.put_new(:checks, checks(opts)) |> Keyword.merge(probes(root, opts))
         )
 
-    open = for i <- Inbox.rows(repo), i.kind == "alert", into: %{}, do: {i.key, i}
+    open =
+      for i <- Inbox.rows(repo),
+          i.kind == "alert",
+          String.starts_with?(i.key || "", @prefix),
+          into: %{},
+          do: {i.key, i}
+
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
     Enum.each(opened, &notify(root, config, &1, findings))
     new = Enum.filter(findings, &((@prefix <> &1.key) in opened))

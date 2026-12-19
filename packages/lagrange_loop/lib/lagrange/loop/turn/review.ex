@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.Turn.Review do
   session on the `reviewer:` model of the change's radius, read-only tools, a
   prompt from the change and its diff, and a JSON verdict `pass`, `block` or
   `unknown` with findings. An `unknown` is asked once more in a new session;
-  a second one stays `unknown`. A turn runs through `Lagrange.Loop.Turn.run/4`
+  a second one stays `unknown`. The prompt goes to a model whose window holds it.
+  A turn that writes nothing is the harness's: asked again on the `fallback:`
+  model, never counted as an `unknown`, and returned `empty`. A turn runs through `Lagrange.Loop.Turn.run/4`
   under the walls every kind keeps, takes the machine's turn slot and returns
   its figures as `:turns`; a turn that fails is not asked again
   (`coding-loop/FR-284`).
@@ -13,10 +15,11 @@ defmodule Lagrange.Loop.Turn.Review do
 
   use Lagrange.Loop.Turn
 
-  alias Lagrange.Loop.{Accounts, Agent, Prompt, RolePrompt, Turn}
+  alias Lagrange.Loop.{Accounts, Agent, Config, Prompt, RolePrompt, Turn}
   alias Lagrange.Loop.Agent.Stream
 
   @tools RolePrompt.tools(:reviewer)
+  @empty_output 20
 
   @system """
   You are the reviewer of an unattended coding loop. You read; you never edit, run or commit. \
@@ -102,7 +105,27 @@ defmodule Lagrange.Loop.Turn.Review do
   turn's `turn` event.
   """
   @spec review(Path.t(), String.t(), map()) :: map()
-  def review(worktree, prompt, ctx), do: ask(worktree, prompt, ctx, 2, [])
+  def review(worktree, prompt, ctx),
+    do: ask(worktree, prompt, Map.put(ctx, :role, fitting(prompt, ctx)), 2, [])
+
+  @doc """
+  The role whose model's window, less its output reserve, holds `prompt` at four bytes a
+  token: the context's own, else the configured reviewer or fallback with the widest window.
+  """
+  @spec fitting(String.t(), map()) :: atom()
+  def fitting(prompt, ctx) do
+    role = Map.get(ctx, :role) || :reviewer
+    room = &room(ctx, &1)
+
+    if room.(role) >= div(byte_size(prompt), 4),
+      do: role,
+      else: Enum.max_by([role, :reviewer, :fallback], room)
+  end
+
+  defp room(ctx, role) do
+    entry = Config.model(ctx.config, role, ctx.radius)
+    entry[:window] - entry[:max_output]
+  end
 
   defp ask(worktree, prompt, ctx, left, turns) do
     seat = seat(worktree, ctx)
@@ -113,36 +136,43 @@ defmodule Lagrange.Loop.Turn.Review do
     {verdict, turns} =
       case result do
         {:ok, turn} ->
+          f = figures(turn, entry, budget, ctx.config)
+
           v =
             turn.note
             |> verdict(turn.session_id, entry[:model])
             |> Map.put(:denials, denials(turn.events))
             |> read_floor(turn.events, Map.get(ctx, :library_files, 0))
+            |> empty(turn.note, f)
 
-          {v, turns ++ [figures(turn, entry, budget, ctx.config)]}
+          {v, turns ++ [f]}
 
         {:error, reason} ->
-          text =
-            case reason do
-              {:limited, held} -> Lagrange.Loop.Settle.limit_ask(held)
-              text when is_binary(text) -> text
-              other -> inspect(other, limit: 5)
-            end
-
-          error = %{
-            verdict: :unknown,
-            findings: [],
-            session: nil,
-            model: entry[:model],
-            error: text
-          }
-
-          {error, turns}
+          {failed(reason, entry[:model]), turns}
       end
 
-    if verdict.verdict == :unknown and left > 1 and not Map.has_key?(verdict, :error),
-      do: ask(worktree, prompt, ctx, left - 1, turns),
-      else: Map.put(verdict, :turns, turns)
+    cond do
+      verdict[:empty] == true and ctx.role != :fallback ->
+        ask(worktree, prompt, %{ctx | role: :fallback}, left, turns)
+
+      verdict.verdict == :unknown and left > 1 and not Map.has_key?(verdict, :error) and
+          not Map.has_key?(verdict, :empty) ->
+        ask(worktree, prompt, ctx, left - 1, turns)
+
+      true ->
+        Map.put(verdict, :turns, turns)
+    end
+  end
+
+  defp failed(reason, model) do
+    text =
+      case reason do
+        {:limited, held} -> Lagrange.Loop.Settle.limit_ask(held)
+        text when is_binary(text) -> text
+        other -> inspect(other, limit: 5)
+      end
+
+    %{verdict: :unknown, findings: [], session: nil, model: model, error: text}
   end
 
   defp seat(worktree, ctx) do
@@ -248,6 +278,13 @@ defmodule Lagrange.Loop.Turn.Review do
   end
 
   defp read_floor(v, _events, _files), do: v
+
+  defp empty(v, note, figures) do
+    if figures["output"] < @empty_output and figures["tool_calls"] == 0 and
+         not (is_map(note) and Map.has_key?(note, "verdict")),
+       do: Map.put(v, :empty, true),
+       else: v
+  end
 
   defp denials(events) do
     for %{"type" => "result"} = e <- events, d <- e["permission_denials"] || [] do
