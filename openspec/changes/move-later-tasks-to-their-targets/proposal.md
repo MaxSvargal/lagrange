@@ -1,6 +1,6 @@
 ## Why
 
-The owner, 2026-12-19: do not wait for checks; move such tasks out and archive. A change whose remaining open tasks only wait (on a measurement, a check, a reconciliation, a live source, another draft or an owner scope cut) stays unarchived and holds its dependents for days: in a product, `{later: ...}` tasks held its changes 17, 18, 19 and 20, the roots of more than 40 changes. `{later: REASON}` (`verification/FR-9167`) already lets such a change count as finished for its dependents, but the archived change keeps the task with its box open, so the work has no owner after the archive, and nothing says where it goes.
+The owner, 2026-12-19: do not wait for checks; move such tasks out and archive. A change whose remaining open tasks only wait (on a measurement, a check, a reconciliation, a live source, another draft or an owner scope cut) stays unarchived and holds its dependents for days: in a product, `{later: ...}` tasks held its changes 17, 18, 19 and 20, the roots of more than 40 changes. `{later: REASON}` (`verification/FR-9167`) already lets such a change count as finished for its dependents, but the archived change keeps the task with its box open (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:160`), so the work has no owner after the archive, and nothing says where it goes.
 
 ## Evidence
 
