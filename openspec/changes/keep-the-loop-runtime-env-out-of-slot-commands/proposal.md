@@ -1,6 +1,6 @@
 ## Why
 
-A loop service's unit may set `MIX_BUILD_ROOT` (the RESHER runtime build); every command the runner spawned in a slot inherited it, so all slots compiled into one shared build and evicted each other (MEASURED 2026-12-19 on 178: one `mix gatehouse.step readonly` took 33 min and 37 min CPU, load near 100 on 64 cores). Hotfix `c0faa90e6a` fixed `Lagrange.Loop.TaskGate.guards/2` only; the focused tests, landing compile, finish gate, pin raise and deliver steps still inherit `MIX_BUILD_ROOT`, `MIX_BUILD_PATH`, `MIX_DEPS_PATH`, `MIX_LOCKFILE` and `LAGRANGE_PATH`.
+A loop service's unit may set `MIX_BUILD_ROOT` (the RESHER runtime build); every command the runner spawned in a slot inherited it, so all slots compiled into one shared build and evicted each other (MEASURED 2026-12-19 on 178: one `mix gatehouse.step readonly` took 33 min and 37 min CPU, load near 100 on 64 cores). Hotfix `c0faa90e6a` fixed `Lagrange.Loop.TaskGate.guards/2` only (`packages/lagrange_loop/lib/lagrange/loop/task_gate.ex`, see `## Evidence`); the focused tests, landing compile, finish gate, pin raise and deliver steps still inherit `MIX_BUILD_ROOT`, `MIX_BUILD_PATH`, `MIX_DEPS_PATH`, `MIX_LOCKFILE` and `LAGRANGE_PATH`.
 
 ## Evidence
 
