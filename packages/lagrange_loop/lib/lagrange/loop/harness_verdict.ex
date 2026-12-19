@@ -72,12 +72,14 @@ defmodule Lagrange.Loop.HarnessVerdict do
       loops =
         Event
         |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-        |> Ash.Query.filter(kind == "finish_parked" and change in ^changes)
-        |> Ash.Query.sort(inserted_at: :desc)
+        |> Ash.Query.filter(
+          kind == "finish_parked" and change in ^changes and not is_nil(loop_id)
+        )
+        |> Ash.Query.distinct(:change)
+        |> Ash.Query.distinct_sort(inserted_at: :desc)
         |> Ash.read!()
-        |> Enum.uniq_by(& &1.change)
 
-      rows = for %{loop_id: l, change: c} <- loops, l != nil, do: requeued(root, l, c, marks)
+      rows = for %{loop_id: l, change: c} <- loops, do: requeued(root, l, c, marks)
       Ash.bulk_create!(rows, Event, :record, return_errors?: true, stop_on_error?: true)
 
       Enum.each(items, &Inbox.close_item(&1, "requeued: a harness verdict"))
