@@ -1,7 +1,8 @@
 # protects: coding-loop/FR-10177 a harness verdict at the finish gate is healed and retried, then
 # requeued with one harness item, never parked; coding-loop/FR-10178 the watch starts a requeued
 # change again after its backoff and requeues the finish parks of such verdicts;
-# coding-loop/FR-10179 a seed is the loop group's to write.
+# coding-loop/FR-10179 a seed is the loop group's to write; coding-loop/FR-10191 the heal repoints a
+# build link into a gone deps cache first.
 defmodule Lagrange.Loop.HarnessVerdictTest do
   use Lagrange.Loop.Case, async: true
 
@@ -77,6 +78,20 @@ defmodule Lagrange.Loop.HarnessVerdictTest do
     refute HarnessVerdict.harness?(%{passed: false, failing: ["lint"], findings: [%{}]})
     refute HarnessVerdict.harness?(%{passed: false, environment: :wall_time, findings: []})
     refute HarnessVerdict.harness?(%{passed: true, failing: [], findings: []})
+  end
+
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "the heal points a link into a gone deps cache at the slot's deps/ before any warm", %{
+    dir: dir
+  } do
+    wt = Path.join(dir, "slot")
+    File.mkdir_p!(Path.join(wt, "deps/dep/include"))
+    link = Path.join(wt, "_build/test/lib/dep/include")
+    File.mkdir_p!(Path.dirname(link))
+    File.ln_s!(Path.join(dir, "cache/deps-gone/deps/dep/include"), link)
+
+    assert HarnessVerdict.heal(wt, Path.join(dir, "no-root")) == []
+    assert File.read_link!(link) == Path.join(wt, "deps/dep/include")
   end
 
   defp parked_loop!(root) do

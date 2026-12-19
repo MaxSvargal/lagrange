@@ -182,6 +182,25 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       assert turn(dir, work) == root
       assert File.read!(Path.join(link, "seed.csv")) == "rows"
     end
+
+    # RESHER slots on 178 on 2026-12-19: links into a `lagrange-mix` deps cache that was gone.
+    test "a kept root's absolute link into a gone cache follows the worktree's repointed link",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      own = Path.join(work, "deps/app/priv")
+      put(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      put(Path.join(own, "seed.csv"), "rows")
+      put(Path.join(work, "_build/test/lib/app/ebin/app.app"))
+      File.ln_s!(own, Path.join(work, "_build/test/lib/app/priv"))
+
+      root = turn(dir, work)
+      link = Path.join(root, "test/lib/app/priv")
+      File.rm!(link)
+      File.ln_s!(Path.join(dir, "cache/deps-gone/deps/app/priv"), link)
+
+      assert turn(dir, work) == root
+      assert File.read!(Path.join(link, "seed.csv")) == "rows"
+    end
   end
 
   describe "coding-loop/FR-10151/S2" do
