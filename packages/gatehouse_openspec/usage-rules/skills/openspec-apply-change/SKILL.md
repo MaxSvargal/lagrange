@@ -100,7 +100,7 @@ Implement tasks from an OpenSpec change.
    **An open choice: decide, record the choice in the closing note, go on.**
    - Task is unclear → take the reading the spec and the code support best, name it and its source in the closing note
    - Implementation reveals a design issue → finish the task as specified and name the artifact update in the closing note
-   - A task needs work beyond what the spec and tasks describe → do the specified work, never drop, narrow, defer or accept exceptions to it, and name the added scope in the closing note
+   - A task needs work beyond what the spec and tasks describe → do the specified work, never drop, narrow, defer or accept exceptions to it, and name the added scope in the closing note (advisory: how a closing note reads is a judgement the reviewer makes)
    - Error encountered → fix it; a check you cannot run here is the runner's
    - Only a blocker of `lagrange-lane-protocol`'s escalation or wait kinds stops a task: change nothing and set `blocked` with its `kind`, `on` and `evidence`
    - User interrupts
@@ -219,12 +219,12 @@ All tasks complete! You can archive this change with `/openspec-archive-change`.
 
 **Guardrails**
 - Keep going through tasks until done or blocked
-- Always read context files before starting (from the apply instructions output)
+- Always read context files before starting (from the apply instructions output) (advisory: how a closing note reads is a judgement the reviewer makes)
 - If a task is ambiguous or reveals an issue, decide, record the choice in the closing note, go on
 - Keep code changes minimal and scoped to each task
 - Update task checkbox immediately after completing each task
 - Fix errors; only an escalation or wait kind is a blocker
-- When a task needs work beyond what the spec describes, do it and name the added scope in the closing note - never silently narrow, defer, or simplify away specified behavior
+- When a task needs work beyond what the spec describes, do it and name the added scope in the closing note - never silently narrow, defer, or simplify away specified behavior (advisory: how a closing note reads is a judgement the reviewer makes)
 - Only mark a task `- [x]` when its specified behavior is fully implemented, not when it is partially done or deferred
 - Use contextFiles from CLI output, don't assume specific file names
 - Do not use context or operation guidance as proof that a task is complete
