@@ -1,0 +1,44 @@
+# The scheduled repack that replaces git's auto gc: a user timer of the account runs
+# `lagrange-git-maintain` over the seat registry and the mirrors.
+- name: The user unit directories
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
+
+- name: The repack's timer and service
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-git-maintain.timer, lagrange-git-maintain.service]
+  register: lagrange_acct_maintain_units
+
+- name: The timer is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-git-maintain.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-git-maintain.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+    follow: false
+  register: lagrange_acct_maintain_wants
+
+- name: The user manager reads the units and runs the timer
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-git-maintain.timer
+  when: lagrange_acct_maintain_units is changed or lagrange_acct_maintain_wants is changed
+  changed_when: true

@@ -54,7 +54,7 @@ defmodule Lagrange.Loop.HealthPass.SeatDisk do
       evidence: "#{file}; du -sxh #{path}; git -C #{path} count-objects -vH",
       act:
         "run `mix gatehouse.seat.prune` as the seat's account, which removes aborted-fetch files older " <>
-          "than 6 h and runs git gc --auto; if it is still over, see what fills it with du"
+          "than 6 h; the hourly lagrange-git-maintain pass repacks it; if it is still over, see what fills it with du"
     }
   end
 end
