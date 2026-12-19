@@ -599,3 +599,22 @@ lagrange_sessions_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace
 # How long an account's shared connection to a peer outlives its last ssh.
 lagrange_fleet_ssh_persist: 10m
 lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs
+# The rehearsal seat (deployment/FR-9356 to FR-9359): "present" makes the account lagrange_loop_rehearsal_user with
+# its home on its own XFS image (project quota) mounted at lagrange_loop_rehearsal_mount, lingering, its system slice
+# capped below lagrange-runs.slice, a Postgres role with a connection limit owning lagrange_loop_rehearsal_database, and
+# bare mirrors under lagrange_loop_rehearsal_mirrors_dir; "absent" removes all of it; empty leaves the host as it is.
+lagrange_loop_rehearsal: ""
+lagrange_loop_rehearsal_user: looprh
+lagrange_loop_rehearsal_mount: /srv/looprh
+lagrange_loop_rehearsal_image: /var/lib/lagrange/looprh.img
+lagrange_loop_rehearsal_size_gb: 60
+lagrange_loop_rehearsal_quota_gb: "{{ (lagrange_loop_rehearsal_size_gb | int) - 2 }}"
+lagrange_loop_rehearsal_project_id: 4219
+lagrange_loop_rehearsal_cpu_quota: "1600%"
+lagrange_loop_rehearsal_memory_max: "15%"
+lagrange_loop_rehearsal_database: lagrange_loop_rh
+lagrange_loop_rehearsal_connection_limit: 40
+lagrange_loop_rehearsal_mirrors_dir: /srv/git/rh
+lagrange_loop_rehearsal_mirrors: [lagrange, rhprod]
+lagrange_loop_rehearsal_fstab: /etc/fstab
+lagrange_loop_rehearsal_linger_dir: /var/lib/systemd/linger

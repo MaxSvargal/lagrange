@@ -1,0 +1,50 @@
+# The rehearsal seat, made or removed by lagrange-rehearsal-seat (deployment/FR-9356 to FR-9359).
+- name: The rehearsal seat's memory cap stays below lagrange-runs.slice's (deployment/FR-9357)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_rehearsal in ['present', 'absent']
+      - lagrange_loop_rehearsal_memory_max is match('^[0-9]+%$')
+      - lagrange_loop_runs_memory_max is not match('^[0-9]+%$') or lagrange_loop_rehearsal_memory_max[:-1] | int < lagrange_loop_runs_memory_max[:-1] | int
+    fail_msg: >-
+      lagrange_loop_rehearsal is "present" or "absent", and lagrange_loop_rehearsal_memory_max
+      ({{ lagrange_loop_rehearsal_memory_max }}) is a share of memory below lagrange_loop_runs_memory_max
+      ({{ lagrange_loop_runs_memory_max }}), so a rehearsal never starves the live loops
+    quiet: true
+
+- name: The tools that make the rehearsal seat's filesystem and quota
+  ansible.builtin.apt:
+    name: [xfsprogs]
+    state: present
+  when: lagrange_loop_rehearsal == 'present'
+  tags: [packages]
+
+- name: The rehearsal seat, made or removed where the host differs
+  ansible.builtin.script:
+    cmd: lagrange-rehearsal-seat {{ lagrange_loop_rehearsal }}
+  environment:
+    LAGRANGE_RH_USER: "{{ lagrange_loop_rehearsal_user }}"
+    LAGRANGE_RH_IMAGE: "{{ lagrange_loop_rehearsal_image }}"
+    LAGRANGE_RH_MOUNT: "{{ lagrange_loop_rehearsal_mount }}"
+    LAGRANGE_RH_SIZE_GB: "{{ lagrange_loop_rehearsal_size_gb }}"
+    LAGRANGE_RH_QUOTA_GB: "{{ lagrange_loop_rehearsal_quota_gb }}"
+    LAGRANGE_RH_PROJECT_ID: "{{ lagrange_loop_rehearsal_project_id }}"
+    LAGRANGE_RH_DATABASE: "{{ lagrange_loop_rehearsal_database }}"
+    LAGRANGE_RH_CONNECTION_LIMIT: "{{ lagrange_loop_rehearsal_connection_limit }}"
+    LAGRANGE_RH_MIRRORS_DIR: "{{ lagrange_loop_rehearsal_mirrors_dir }}"
+    LAGRANGE_RH_MIRRORS: "{{ lagrange_loop_rehearsal_mirrors | join(' ') }}"
+    LAGRANGE_RH_SLICE_DIR: "{{ lagrange_loop_slice_units }}"
+    LAGRANGE_RH_CPU_QUOTA: "{{ lagrange_loop_rehearsal_cpu_quota }}"
+    LAGRANGE_RH_MEMORY_MAX: "{{ lagrange_loop_rehearsal_memory_max }}"
+    LAGRANGE_RH_FSTAB: "{{ lagrange_loop_rehearsal_fstab }}"
+    LAGRANGE_RH_LINGER_DIR: "{{ lagrange_loop_rehearsal_linger_dir }}"
+    LAGRANGE_RH_PG_HOST: "{{ lagrange_db_socket }}"
+    LAGRANGE_RH_PG_PORT: "{{ lagrange_loop_db_port | default(5432) }}"
+    LAGRANGE_RH_DRY: "{{ '1' if ansible_check_mode else '0' }}"
+  register: lagrange_loop_rehearsal_run
+  changed_when: "lagrange_loop_rehearsal_run.stdout is search('^changed: ', multiline=True)"
+  check_mode: false
+
+- name: What the rehearsal seat changed
+  ansible.builtin.debug:
+    msg: "{{ lagrange_loop_rehearsal_run.stdout_lines | select('match', '^changed: ') | list }}"
+  when: lagrange_loop_rehearsal_run is changed

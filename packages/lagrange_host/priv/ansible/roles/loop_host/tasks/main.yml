@@ -109,6 +109,14 @@
   when: lagrange_loop_volume | string | lower != 'false' and lagrange_loop_checkout_repos | length > 0
   tags: [loop_volume]
 
+- name: The rehearsal seat, made or removed (deployment/FR-9356 to FR-9359)
+  ansible.builtin.include_tasks:
+    file: rehearsal_seat.yml
+    apply:
+      tags: [loop_host, rehearsal_seat]
+  when: lagrange_loop_rehearsal | length > 0
+  tags: [rehearsal_seat]
+
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
