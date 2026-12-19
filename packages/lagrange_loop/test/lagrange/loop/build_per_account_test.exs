@@ -235,6 +235,28 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
     end
   end
 
+  describe "coding-loop/FR-10457/S1" do
+    @describetag scenario: "coding-loop/FR-10457/S1"
+
+    # 305 loop sessions in the week to 2026-12-19: Phoenix's compile alias
+    # `File.cp!`s its core_components template into deps/phoenix/priv and
+    # failed "not owner" on the copy another account made.
+    test "a turn makes Phoenix's template target its own, contents kept", %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      target = Path.join(work, "deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex")
+      put(target, "template")
+      inode = File.stat!(target).inode
+
+      turn(dir, work)
+      assert File.stat!(target).inode == inode
+
+      turn(dir, work, foreign: true)
+      refute File.stat!(target).inode == inode
+      assert File.read!(target) == "template"
+      assert File.ls!(Path.dirname(target)) == ["core_components.ex.eex"]
+    end
+  end
+
   describe "deployment/FR-494/S2" do
     @describetag scenario: "deployment/FR-494/S2"
 
