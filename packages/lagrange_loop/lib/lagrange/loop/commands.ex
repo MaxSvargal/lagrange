@@ -78,6 +78,7 @@ defmodule Lagrange.Loop.Commands do
     waste: :boolean,
     tokens: :boolean,
     gate_time: :boolean,
+    no_edit: :boolean,
     autonomy: :boolean,
     scan: :string,
     accounts: :string,
@@ -362,6 +363,7 @@ defmodule Lagrange.Loop.Commands do
         :waste,
         :tokens,
         :gate_time,
+        :no_edit,
         :autonomy,
         :scan,
         :accounts,
@@ -381,7 +383,9 @@ defmodule Lagrange.Loop.Commands do
         {"metrics --autonomy [--days N] [--json]",
          "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",
-         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
+         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"},
+        {"metrics --no-edit [--days N] [--json]",
+         "coder turns and those that made no edit per vitals hour"}
       ]
     },
     %{
