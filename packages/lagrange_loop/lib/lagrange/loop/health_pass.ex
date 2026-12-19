@@ -129,6 +129,7 @@ defmodule Lagrange.Loop.HealthPass do
           do: {i.key, i}
 
     opened = for f <- findings, key = @prefix <> f.key, kept(repo, open, key, f), do: key
+    Inbox.seen_all(for f <- findings, item = open[@prefix <> f.key], do: item.id)
     Enum.each(opened, &notify(root, config, &1, findings))
     new = Enum.filter(findings, &((@prefix <> &1.key) in opened))
     channel = opts[:channel] || Invariants.channel(opts[:units])
@@ -137,6 +138,7 @@ defmodule Lagrange.Loop.HealthPass do
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
+    Inbox.expire(opts[:now] || DateTime.utc_now())
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
   end
 
@@ -156,24 +158,29 @@ defmodule Lagrange.Loop.HealthPass do
     end
   end
 
-  # Revises the open item of `key`, or opens it: true when it is new.
+  # Revises the open item of `key` when its reason differs, or opens it: true when it is new.
   defp kept(repo, open, key, f) do
     reason = reason(f)
 
-    if Map.has_key?(open, key) do
-      Inbox.revise(repo, key, reason)
-      false
-    else
-      Inbox.open(repo, %{
-        kind: "alert",
-        addressee: "orchestrator",
-        reason: reason,
-        evidence: f.evidence,
-        key: key,
-        data: %{"key" => f.key, "act" => f.act}
-      })
+    case open[key] do
+      %{reason: ^reason} ->
+        false
 
-      true
+      %{} = item ->
+        Ash.update!(item, %{reason: reason}, action: :revise)
+        false
+
+      nil ->
+        Inbox.open(repo, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          reason: reason,
+          evidence: f.evidence,
+          key: key,
+          data: %{"key" => f.key, "act" => f.act}
+        })
+
+        true
     end
   end
 

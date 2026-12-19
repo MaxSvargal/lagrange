@@ -126,7 +126,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   item once (`coding-loop/FR-206`): the first valid act wins, the same
   person's repeat reports `already applied`, and any other later act is
   refused with `already decided by NAME at TIME` and an `item_conflict` event.
-  `--by orchestrator` may not decide an item addressed to the person.
+  `--by orchestrator` may not decide an item addressed to the person unless
+  the estate's `person_delegate:` delegates it (`coding-loop/FR-10302`).
 
   `approve` on a detached `HEAD` puts its commit on `approve/<sha8>`, pushes
   that branch to the base's remote and checks out the earlier commit again
@@ -1278,8 +1279,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp steer(opts), do: Keyword.take(opts, [:rev, :by]) ++ [surface: surface()]
 
-  # `--for` keeps one addressee's items; `--wait SECONDS` first blocks until
-  # a new item opens for it, keeping the wait marker (`coding-loop/FR-756`).
+  # `--for` keeps one addressee's items, and `--critical` the critical ones;
+  # `--wait SECONDS` first blocks until a new item opens for it, keeping the
+  # wait marker (`coding-loop/FR-756`).
   defp inbox(opts) do
     root = cwd()
     addressee = opts[:for]
@@ -1306,7 +1308,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       Mix.shell().info("none\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
     end
 
-    case Enum.filter(Lagrange.Loop.Inbox.entries(root, rows), &(addressee in [nil, &1.addressee])) do
+    addressees = Lagrange.Loop.Inbox.addressees(root, addressee)
+
+    case Enum.filter(
+           Lagrange.Loop.Inbox.entries(root, rows),
+           &((is_nil(addressee) or &1.addressee in addressees) and
+               (!opts[:critical] or &1.severity == "critical"))
+         ) do
       [] ->
         Mix.shell().info("nothing waits on a decision")
 
@@ -1346,7 +1354,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     items =
       Lagrange.Loop.Inbox.wait_from(cwd(), opts[:for] || "orchestrator", seconds,
         client: opts[:client] || Path.basename(System.user_home!()),
-        from_start: opts[:from_start] == true
+        from_start: opts[:from_start] == true,
+        critical: opts[:critical] == true
       )
 
     case items do
