@@ -10,7 +10,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   line removed from one test file that another test file of the diff adds
   unchanged, whitespace aside, is moved: it counts on neither side, and an
   existing test file whose only removed assertion lines are moved, and that
-  moves one, is no rewrite. A test whose header moves to another file takes
+  moves one, is no rewrite. An existing test file whose diff only adds lines keying a
+  test by a `tests: [key_tags:]` or `scenario_tags:` tag, with a string or a
+  list of strings, is no rewrite either. A test whose header moves to another file takes
   its assertions with it, and a deleted test file whose scenario keys another
   test file holds is no weakening (`verification/FR-1427`). An agent's finding blocks; anyone else's is
   reported (`Gatehouse.Actor`).
@@ -111,12 +113,13 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
       {lines, moved} = moves(lines)
       {lines, moved} = moves_by_test(lines, moved, facts)
       {dropped, kept_notes} = held_elsewhere(root, changes, facts, config)
+      keys = keys(root)
 
       found =
         for origin <- origins,
             origin = %{origin | tests: Enum.reject(origin.tests, &(elem(&1, 1) in dropped))},
             finding <-
-              weakened(origin, lines) ++ rewritten(origin, lines, moved, code(config)),
+              weakened(origin, lines) ++ rewritten(origin, lines, moved, code(config), keys),
             do: finding
 
       notes = for(%{note: note} <- origins, note != [], do: note) ++ kept_notes
@@ -320,13 +323,20 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         }
   end
 
-  defp rewritten(%{tests: tests, implementation?: implementation?}, lines, moved, code) do
+  defp rewritten(
+         %{tests: tests, implementation?: implementation?} = origin,
+         lines,
+         moved,
+         code,
+         keys
+       ) do
     if implementation? do
       []
     else
       for {kind, path} <- tests,
           kind in [:modified, :deleted],
           not moved?(path, lines, moved),
+          not (kind == :modified and keyed_only?(origin.diff, path, keys)),
           do: %{
             file: path,
             line: nil,
@@ -339,6 +349,36 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp moved?(path, lines, moved),
     do: MapSet.member?(moved, path) and elem(Map.get(lines, path, {[], []}), 0) == []
+
+  defp keys(root) do
+    settings = Gatehouse.Tests.Settings.get(root)
+    Enum.map(Enum.uniq(settings.key_tags ++ settings.scenario_tags), &to_string/1)
+  end
+
+  defp keyed_only?(diff, path, keys) do
+    case diff.([path]) do
+      {:ok, text} ->
+        changed =
+          text
+          |> String.split("\n")
+          |> Enum.drop_while(&(not String.starts_with?(&1, "@@")))
+          |> Enum.filter(&String.match?(&1, ~r/^[+-]/))
+
+        changed != [] and Enum.all?(changed, &key_line?(&1, keys))
+
+      _error ->
+        false
+    end
+  end
+
+  @key_line ~r/^\+\s*@(?:tag|moduletag|describetag)\s+\(?\s*(\w+):\s*(?:"[^"]*"|\[\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\])\s*\)?\s*$/
+
+  defp key_line?(line, keys) do
+    case Regex.run(@key_line, line) do
+      [_, key] -> key in keys
+      nil -> String.trim(line) == "+"
+    end
+  end
 
   defp moves(lines) do
     paths = lines |> Map.keys() |> Enum.sort()
