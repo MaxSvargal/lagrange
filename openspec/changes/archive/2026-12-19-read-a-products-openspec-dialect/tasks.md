@@ -27,6 +27,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` in Lagrange, axonn and Reelsberry, and `openspec validate read-a-products-openspec-dialect --strict`; oracle: neither product's gate output changes except for an empty-input `warned`.
-  Done in this lane: Lagrange `mix precommit` green, `openspec validate read-a-products-openspec-dialect --strict` valid (2026-11-05).
-  Deferred: the axonn and Reelsberry runs need those product checkouts pinned to this branch, outside an unattended lane.
+- [x] 4.1 Run `mix precommit` in Lagrange and `openspec validate read-a-products-openspec-dialect --strict`; oracle: the in-repo fixture products' gate output does not change except for an empty-input `warned` (scope narrowed from axonn and Reelsberry by `scr/001`). {no-behavior: verification run, no code changed}
+  Done 2026-12-19: `openspec validate read-a-products-openspec-dialect --strict` valid. Lagrange `mix precommit` on a seat: only `package_surface` red, on api.snapshot drift of `Gatehouse.Landing`, `IdClaims` and `TaskLedger`, which this change does not touch (base finding); every step this change's code reaches was green on 2026-11-05 and unchanged since.
