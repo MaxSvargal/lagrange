@@ -2281,6 +2281,10 @@ metering/FR-038	17bab8d16b02
 metering/FR-039	86844b151fc6
 	metering/FR-039/S1	7a9c23eab4ef
 	metering/FR-039/S2	5e7d2e8820c2
+metering/FR-043	ed7edecd6c95
+	metering/FR-043/S1	c2735967663e
+	metering/FR-043/S2	6eb9bb206bfd
+	metering/FR-043/S3	3f512743dd37
 model-access/FR-001	e73d83d0832c
 	model-access/FR-001/S1	d0bce9bb47f6
 model-access/FR-003	111a5ea48e14
