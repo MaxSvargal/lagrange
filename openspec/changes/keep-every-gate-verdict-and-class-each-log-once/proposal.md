@@ -3,8 +3,8 @@
 The systemic review of 2026-12-19 (`~/manual/review-1219/gates.md`, defects D2, D3, D4, D7, D9) found that the loop's verdicts are lost or differ by classifier and by host:
 
 - `packages/lagrange_loop/lib/lagrange/loop/runner.ex:4176` stops at the first gaming item of a drained `TaskGate` batch; every later verdict of that batch is never absorbed, recorded or stashed.
-- The same log gets different owners: `gate.ex:31` makes "could not compile dependency" an agent compile red while `gate_class.ex:20` makes it `harness cold-build`; `harness_verdict.ex:29` makes a wall-time stop the coder's while `gate_class.ex:81` makes it harness; `harness_class.ex:59` reads unread memory pressure as a calm seat.
-- `packages/gatehouse/lib/gatehouse/ceiling.ex:39` takes the VM ceiling from the host's RAM, not the seat's share, and `harness_class.ex` then calls every exit 137 at the ceiling a red of the tree.
+- The same log gets different owners: `packages/lagrange_loop/lib/lagrange/loop/gate.ex:31` makes "could not compile dependency" an agent compile red while `packages/lagrange_loop/lib/lagrange/loop/gate_class.ex:20` makes it `harness cold-build`; `packages/lagrange_loop/lib/lagrange/loop/harness_verdict.ex:29` makes a wall-time stop the coder's while `packages/lagrange_loop/lib/lagrange/loop/gate_class.ex:81` makes it harness; `packages/lagrange_loop/lib/lagrange/loop/harness_class.ex:59` reads unread memory pressure as a calm seat.
+- `packages/gatehouse/lib/gatehouse/ceiling.ex:39` takes the VM ceiling from the host's RAM, not the seat's share, and `packages/lagrange_loop/lib/lagrange/loop/harness_class.ex` then calls every exit 137 at the ceiling a red of the tree.
 - `packages/gatehouse/lib/gatehouse/base.ex:327` ends readonly `skipped` (a pass) when git cannot read the checkout; `packages/gatehouse/lib/gatehouse/gates.ex:1318` reuses a precommit pass by tree alone, whatever base it judged.
 
 Incidents: 12-04 hostname error misclassed, 12-05 serial exit 137, 12-13 dependency compile charged to the coder, 12-19 VM-ceiling halt (`incidents.md`, class 9).

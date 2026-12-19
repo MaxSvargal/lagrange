@@ -28,3 +28,5 @@ Spec
 ## Proposed replacement
 
 a) On archive, drop "or any VM-ceiling halt (status 137 with the ceiling line)" from `coding-loop/FR-1590` and remove `coding-loop/FR-1590/S4`; `coding-loop/FR-10398/S4` holds the rule.
+
+Until then the one test of the ceiling halt, in `packages/lagrange_loop/test/lagrange/loop/harness_class_test.exs`, carries the tag of `coding-loop/FR-1590/S4` and the name of `coding-loop/FR-10398/S4`, and asserts the replacement.

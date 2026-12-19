@@ -75,8 +75,8 @@ defmodule Lagrange.Loop.HarnessClassTest do
     assert {"real", _} = HarnessClass.evidence(run, readings(48))
   end
 
-  @tag scenario: "coding-loop/FR-10398/S4"
-  test "a ceiling halt at the seat's share is harness, rerun once" do
+  @tag scenario: "coding-loop/FR-1590/S4"
+  test "coding-loop/FR-10398/S4 a ceiling halt at the seat's share is harness, rerun once" do
     run = %{
       thrash()
       | "exit" => 137,
