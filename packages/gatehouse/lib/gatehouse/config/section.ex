@@ -28,6 +28,13 @@ defmodule Gatehouse.Config.Section do
               :ok | {:error, String.t()}
 
   @doc """
+  The tasks of `change` the loop runs or converged and `root`'s `tasks.md`
+  leaves open, one line each (`CHANGE ID STATE`), which the lane start
+  command writes to the lane's brief as the tasks the lane does not do.
+  """
+  @callback loop_tasks(root :: Path.t(), change :: String.t()) :: [String.t()]
+
+  @doc """
   Sections of other keys this package supplies as defaults beneath
   `.gatehouse.exs`, merged key by key (`gates/FR-067`).
   """
@@ -46,6 +53,7 @@ defmodule Gatehouse.Config.Section do
                       paths: 0,
                       handback: 3,
                       lane_claim: 3,
+                      loop_tasks: 2,
                       defaults: 0,
                       readonly_written: 3
 end

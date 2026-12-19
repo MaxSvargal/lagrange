@@ -172,6 +172,11 @@ pattern's fix are in skill `lagrange-reviewer`, `references/code-quality.md`.
   point (gate green, or the task's diff kept and named), and hand back
   with a partial note. Never start a task you cannot finish inside the
   budget. (advisory: a session's budget is read by the runner, not by a gate step)
+- **Never do a task the loop runs.** Tasks your brief lists under "the
+  loop runs these; do not do them", or the `loop_tasks` field of your
+  lane report (`mix gatehouse.lane.report`), are the loop's: leave them open
+  and name them in the hand-back. The landing reports a task both did as
+  `doubled` (`coding-loop/FR-241`). (advisory: the landing flags a doubled task; no gate refuses one)
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.

@@ -16,6 +16,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
     custom_indexes do
       index([:repo_root, :state], name: "task_runs_repo_root_state_index")
       index([:loop_id, :inserted_at], name: "task_runs_loop_id_inserted_at_index")
+      index([:change, :state], name: "task_runs_change_state_index")
     end
   end
 
@@ -143,6 +144,31 @@ defmodule Lagrange.Loop.Store.TaskRun do
       filter(expr(repo_root == ^arg(:repo_root)))
       filter(expr(is_nil(^arg(:prefix)) or fragment("?::text LIKE ? || '%'", id, ^arg(:prefix))))
       prepare(build(sort: [inserted_at: :asc]))
+    end
+
+    read :loop_held do
+      description(
+        "The newest running, waiting or converged run of each task of one change not in `ticked` (`coding-loop/FR-241`)."
+      )
+
+      argument(:change, :string, allow_nil?: false)
+      argument(:ticked, {:array, :string}, default: [])
+
+      filter(
+        expr(
+          change == ^arg(:change) and state in [:running, :waiting, :converged] and
+            task not in ^arg(:ticked)
+        )
+      )
+
+      prepare(
+        build(
+          distinct: [:task],
+          distinct_sort: [task: :asc, inserted_at: :desc],
+          sort: [task: :asc],
+          limit: 200
+        )
+      )
     end
 
     read :of_loop do

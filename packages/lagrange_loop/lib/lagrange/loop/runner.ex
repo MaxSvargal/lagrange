@@ -46,6 +46,7 @@ defmodule Lagrange.Loop.Runner do
     BaseRule,
     Batch,
     Blocked,
+    Claims,
     Config,
     DesignChecklist,
     FileHold,
@@ -950,6 +951,7 @@ defmodule Lagrange.Loop.Runner do
         cond do
           needs_wait?(task, waits[task.change]) -> waits_held(st, task, rest, done)
           held = family_held(st, task) -> family_skip(st, task, rest, done, held)
+          holder = lane_claim(st, task.change) -> claim_skip(st, task, rest, done, holder)
           true -> run_one(st, task, rest, done)
         end
 
@@ -987,13 +989,37 @@ defmodule Lagrange.Loop.Runner do
     if holds != [] and Enum.all?(holds, &elem(&1, 1)), do: hd(holds)
   end
 
+  # `coding-loop/FR-241`: a change a lane claimed while the loop ran it starts no further
+  # task here; the lane does them.
+  defp lane_claim(st, change) do
+    Enum.find_value(Claims.live(st.root), fn c ->
+      c.change == change and not String.starts_with?(c.branch, "loop:") and c.holder
+    end)
+  end
+
+  defp claim_skip(st, task, rest, done, holder) do
+    reason = "claimed by #{holder}; the lane does it"
+    {st, rest, done} = skip_change(st, task.change, [task], rest, done, reason)
+    run_tasks(st, rest, done)
+  end
+
   defp family_skip(st, task, rest, done, held) do
     {st, rest, done} = skip_change(st, task.change, [task], rest, done, held)
     run_tasks(st, rest, done)
   end
 
-  defp skip_change(st, change, first, rest, done, {dir, {family, until}}) do
-    reason = "held by limit:#{dir}@#{family} until #{DateTime.to_iso8601(until)}"
+  defp skip_change(st, change, first, rest, done, {dir, {family, until}}),
+    do:
+      skip_change(
+        st,
+        change,
+        first,
+        rest,
+        done,
+        "held by limit:#{dir}@#{family} until #{DateTime.to_iso8601(until)}"
+      )
+
+  defp skip_change(st, change, first, rest, done, reason) do
     {mine, rest} = Enum.split_with(rest, &(&1.change == change))
     {st, skipped} = skip(st, Enum.map(first ++ mine, &{&1, reason}))
     {st, rest, skipped ++ done}

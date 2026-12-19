@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Claims do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{Carried, IdClaims}
+  alias Gatehouse.OpenSpec.{Carried, IdClaims, Tasks}
   alias Lagrange.Loop.Git
   alias Lagrange.Loop.Locks
 
@@ -491,6 +491,49 @@ defmodule Lagrange.Loop.Claims do
 
       :error ->
         :error
+    end
+  end
+
+  @doc """
+  The tasks of `change` the loop runs, waits on or converged that `root`'s
+  `tasks.md` leaves open (`coding-loop/FR-241`), one `CHANGE ID STATE`
+  line each, for a lane's brief; one line saying so when the loop's store
+  does not answer.
+  """
+  @spec loop_tasks(Path.t(), String.t()) :: [String.t()]
+  def loop_tasks(root, change) do
+    ticked =
+      for %{box: :ticked, id: id} when is_binary(id) <-
+            Tasks.parse(read_tasks(root, change)),
+          do: id
+
+    with :ok <- store() do
+      Lagrange.Loop.Store.TaskRun
+      |> Ash.Query.for_read(:loop_held, %{change: change, ticked: ticked})
+      |> Ash.read!()
+      |> Enum.map(&"#{change} #{&1.task} #{&1.state}")
+    end
+  rescue
+    error -> ["#{change}: the loop's tasks were not read: " <> Exception.message(error)]
+  end
+
+  defp read_tasks(root, change) do
+    case File.read(Path.join([root, "openspec/changes", change, "tasks.md"])) do
+      {:ok, body} -> body
+      _ -> nil
+    end
+  end
+
+  defp store do
+    repo = Lagrange.Loop.Repo
+
+    if Process.whereis(repo) do
+      :ok
+    else
+      {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
+      {:ok, :connected} = Lagrange.Loop.DbWait.connect(repo.config())
+      {:ok, _} = Supervisor.start_link([{repo, pool_size: 1}], strategy: :one_for_one)
+      :ok
     end
   end
 

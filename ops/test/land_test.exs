@@ -453,6 +453,28 @@ defmodule Ops.LandTest do
     refute_received {:enqueued, _, _, _}
   end
 
+  @tag subject: "coding-loop/FR-241/a-task-landed-twice-is-reported"
+  test "ship: a branch ticking a task main already landed lands and is reported", ctx do
+    tasks = "openspec/changes/c/tasks.md"
+    put(ctx.main, tasks, "- [ ] 1.1 First\n- [ ] 1.2 Second\n")
+    commit(ctx.main, "tasks")
+    git(ctx.main, ["push", "-q", "origin", "main"])
+    branch(ctx, "lane/loop", %{tasks => "- [x] 1.1 First\n- [ ] 1.2 Second\n", "a.txt" => "a"})
+
+    branch(ctx, "lane/dup", %{
+      tasks => "- [x] 1.1 First\n- [ ] 1.2 Second\n",
+      "b.txt" => "b"
+    })
+
+    assert {{:ok, report}, _} = ship(ctx, ["lane/loop", "lane/dup"], [])
+
+    assert Enum.map(report.landed, &elem(&1, 0)) == ["lane/loop", "lane/dup"]
+    assert report.doubled == [{"lane/dup", ["c 1.1"]}]
+
+    assert Ops.Ship.format(report) =~
+             "doubled: lane/dup also did c 1.1, which main landed first: keep main's, drop the branch's copy"
+  end
+
   defp ship(ctx, branches, opts) do
     test = self()
 

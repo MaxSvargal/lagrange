@@ -2365,14 +2365,29 @@ defmodule Mix.Tasks.Lagrange.Loop do
     lines =
       for {change, result} <- results do
         case result do
-          :ok -> {:ok, "#{change} is claimed by #{branch}"}
-          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}"}
-          {:conflict, c} -> {:error, "#{change} is not claimed: " <> Claims.refusal(c)}
-          :error -> {:error, "no claim taken: remote did not answer"}
+          :ok ->
+            {:ok, Enum.join(["#{change} is claimed by #{branch}" | held(root, change)], "\n")}
+
+          {:taken, holder} ->
+            {:error, "#{change} is claimed by #{holder}"}
+
+          {:conflict, c} ->
+            {:error, "#{change} is not claimed: " <> Claims.refusal(c)}
+
+          :error ->
+            {:error, "no claim taken: remote did not answer"}
         end
       end
 
     settle!(status, changes, lines, "nothing claimed")
+  end
+
+  # `coding-loop/FR-241`: the tasks the loop already runs, for the lane's brief.
+  defp held(root, change) do
+    case Claims.loop_tasks(root, change) do
+      [] -> []
+      lines -> ["  the loop runs these; do not do them:" | Enum.map(lines, &("    " <> &1))]
+    end
   end
 
   # A forced release drops whoever holds the claim, so it names no claimant

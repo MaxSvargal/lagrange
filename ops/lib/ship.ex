@@ -27,7 +27,7 @@ defmodule Ops.Ship do
 
   alias Gatehouse.MergeDrivers
   alias Gatehouse.MergeDrivers.Append
-  alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.OpenSpec.{LaneNew, Tasks}
   alias Gatehouse.StaticCheck
   alias Ops.Land
   alias Ops.Land.Queue
@@ -38,7 +38,8 @@ defmodule Ops.Ship do
           landed: [{String.t(), String.t()}],
           conflicted: [{String.t(), [String.t()]}],
           red: [{String.t(), String.t()}],
-          full: String.t() | nil
+          full: String.t() | nil,
+          doubled: [{String.t(), [String.t()]}]
         }
 
   @doc """
@@ -63,7 +64,7 @@ defmodule Ops.Ship do
 
     with :ok <- fetch(ctx),
          :ok <- known(root, branches) do
-      empty = %{landed: [], conflicted: [], red: [], full: nil}
+      empty = %{landed: [], conflicted: [], red: [], full: nil, doubled: []}
       report = Enum.reduce(branches, empty, &ship(ctx, &1, &2))
       remove(ctx)
       {:ok, %{report | full: full(ctx, report.landed)}}
@@ -98,7 +99,13 @@ defmodule Ops.Ship do
         id -> ["full suite queued as heavy run #{id}, not waited on; a red is fixed forward"]
       end
 
-    Enum.join(landed ++ red ++ conflicted ++ full, "\n")
+    doubled =
+      for {branch, tasks} <- report.doubled,
+          do:
+            "doubled: #{branch} also did #{Enum.join(tasks, ", ")}, which main landed first: " <>
+              "keep main's, drop the branch's copy"
+
+    Enum.join(landed ++ doubled ++ red ++ conflicted ++ full, "\n")
   end
 
   defp ship(ctx, branch, report, tries \\ 2) do
@@ -107,7 +114,12 @@ defmodule Ops.Ship do
         case push(ctx, head, main) do
           :ok ->
             landed(ctx, branch, head, main)
-            %{report | landed: report.landed ++ [{branch, head}]}
+            report = %{report | landed: report.landed ++ [{branch, head}]}
+
+            case doubled(ctx.root, main, branch) do
+              [] -> report
+              tasks -> %{report | doubled: report.doubled ++ [{branch, tasks}]}
+            end
 
           :moved when tries > 1 ->
             ship(ctx, branch, report, tries - 1)
@@ -328,6 +340,36 @@ defmodule Ops.Ship do
          do: Mix.shell().error(message)
 
     Land.prune(ctx.root, [branch])
+  end
+
+  # `coding-loop/FR-241`: the tasks open at the fork that both `main` and `branch` tick.
+  defp doubled(root, main, branch) do
+    {fork, 0} = cmd(root, ["merge-base", main, branch], [])
+    fork = String.trim(fork)
+    both = MapSet.intersection(tasks_files(root, fork, main), tasks_files(root, fork, branch))
+
+    for path <- Enum.sort(both),
+        ticked = ticked(root, main, path),
+        %{id: id, box: box} when is_binary(id) <- Tasks.parse(show(root, fork, path)),
+        box != :ticked and id in ticked and id in ticked(root, branch, path),
+        do: "#{path |> Path.dirname() |> Path.basename()} #{id}"
+  end
+
+  defp tasks_files(root, from, to) do
+    {out, 0} =
+      cmd(root, ["diff", "--name-only", from, to, "--", "openspec/changes/*/tasks.md"], [])
+
+    out |> String.split("\n", trim: true) |> MapSet.new()
+  end
+
+  defp ticked(root, ref, path),
+    do: for(%{id: id, box: :ticked} <- Tasks.parse(show(root, ref, path)), do: id)
+
+  defp show(root, ref, path) do
+    case cmd(root, ["show", "#{ref}:#{path}"], []) do
+      {body, 0} -> body
+      _ -> nil
+    end
   end
 
   defp full(_ctx, []), do: nil

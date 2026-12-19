@@ -9,7 +9,9 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   checkout's `deps/` and `_build/` into it, runs the session hook's
   once-per-lock preparation and installs the githooks, then prints the path
   (`testing/FR-1109`). It refuses an existing branch or directory. With
-  `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`).
+  `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`) and
+  prints the tasks of CHANGE the loop runs or converged unlanded, which the
+  lane does not do.
   `--branch` names the branch in place of `lane/NAME`. `--kit PATH` writes the
   kit checkout's absolute path to `lagrange-path` in the worktree's git
   directory, the `LAGRANGE_PATH` of the lane's hooks; one that is not a
