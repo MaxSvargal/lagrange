@@ -263,6 +263,45 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert {"", 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/a"])
   end
 
+  defmodule LoopSection do
+    @moduledoc false
+    @behaviour Gatehouse.Config.Section
+
+    @impl true
+    def key, do: :looping
+
+    @impl true
+    def validate(section), do: section
+
+    @impl true
+    def lane_claim(_root, _change, _branch), do: :ok
+
+    @impl true
+    def loop_tasks(_root, change), do: ["#{change} 1.2 running", "#{change} 2.1 converged"]
+  end
+
+  @tag subject: "coding-loop/FR-241/lane-brief-names-the-loop-tasks"
+  test "a lane for a change the loop works on records the loop's tasks in its report", ctx do
+    put(ctx.main, ".gatehouse.exs", "[extensions: [#{inspect(LoopSection)}]]")
+    commit(ctx.main, "section")
+
+    out =
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert {:ok, path} =
+                 LaneNew.create(ctx.main, "a",
+                   base: "local",
+                   dir: ctx.wt,
+                   env: ctx.env,
+                   change: "c"
+                 )
+
+        assert %{"loop_tasks" => ["c 1.2 running", "c 2.1 converged"]} =
+                 Gatehouse.LaneReport.read(path)
+      end)
+
+    assert out =~ "the loop runs these; do not do them"
+  end
+
   defp mirror!(ctx) do
     mirror = Path.join(ctx.tmp_dir, "mirror.git")
     {_, 0} = System.cmd("git", ["init", "-q", "--bare", "-b", "main", mirror])

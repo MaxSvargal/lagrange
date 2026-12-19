@@ -311,6 +311,9 @@ defmodule Lagrange.Loop.Config do
   end
 
   @impl true
+  def loop_tasks(root, change), do: Lagrange.Loop.Claims.loop_tasks(root, change)
+
+  @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
     {section, scout} = scout_model!(section)

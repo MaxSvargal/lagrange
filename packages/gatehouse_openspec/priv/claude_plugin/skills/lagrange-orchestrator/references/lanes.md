@@ -27,7 +27,9 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
    not instructions, in this order: (advisory: lane creation order of the orchestrator)
    - the skill invocation line, if the role has a skill;
    - `role` (coder for a lane), `change`, the worktree path and branch;
-   - `tasks`: the task ids of this lane's batch;
+   - `tasks`: the task ids of this lane's batch; never one that `gatehouse.lane.new --change` or
+     `mix lagrange.loop claim --branch` lists under "the loop runs these; do
+     not do them": copy that list into the brief as it is (`coding-loop/FR-241`);
    - `budget`: `session_tokens`, the soft share point, turns;
    - the stop rules, one line each: commit each task, stop at a stable
      point at the soft share, end with the hand-back;
@@ -82,7 +84,10 @@ of collisions (`mix gatehouse.openspec.ids`).
 
 Pass: land it at once with `mix lagrange.ship BRANCH...`: each lane that
 merges and compiles lands on `main`, and one prepush of the last head is
-queued after it, never waited on (`coding-loop/FR-256`). A lane
+queued after it, never waited on (`coding-loop/FR-256`). A `doubled:` line names a
+task the landed branch did that `main` had landed first: keep `main`'s,
+drop the branch's copy in a follow-up commit and note it in the lane's
+report (`coding-loop/FR-241`). A lane
 that lands alone follows `lagrange-reviewer/references/landing.md` step
 by step: the archive commit on the lane's branch, the rebase, the finish
 gate, one merge commit naming the change, the verdict record entry and

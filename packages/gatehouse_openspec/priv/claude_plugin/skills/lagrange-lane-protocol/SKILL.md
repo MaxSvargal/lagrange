@@ -103,6 +103,7 @@ pattern's fix are in skill `lagrange-reviewer`, `references/code-quality.md`.
 ## Budget
 
 - Your prompt gives `session_tokens` and the soft share point. At the soft share, finish the step you are in, leave the tree at a stable point (gate green, or the task's diff kept and named), and hand back with a partial note. Never start a task you cannot finish inside the budget. (advisory: a session's budget is read by the runner, not by a gate step)
+- **Never do a task the loop runs.** Tasks your brief lists under "the loop runs these; do not do them", or the `loop_tasks` field of your lane report (`mix gatehouse.lane.report`), are the loop's: leave them open and name them in the hand-back. The landing reports a task both did as `doubled` (`coding-loop/FR-241`). (advisory: the landing flags a doubled task; no gate refuses one)
 - Do not explore beyond your tasks. Read what the change and your brief name first; `mix gatehouse.brief --change <id>` prints the brief when your prompt carries none.
 - Before writing product code that bridges a platform seam, run `mix gatehouse.tier --points` (with `--search <word>`) and contribute to the point it lists instead of copying the platform module.
 - Before drafting a change, run `mix gatehouse.openspec.related "<topic words>"`; extend or supersede an open change that covers the topic instead of writing a parallel one. Read `mix gatehouse.brief --codemap` and `--change <id>` for the contexts a hit touches, and `mix gatehouse.graph` for the layer edges.

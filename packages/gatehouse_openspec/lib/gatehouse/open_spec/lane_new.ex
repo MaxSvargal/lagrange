@@ -11,7 +11,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   commit carries it (`Gatehouse.OpenSpec.Carried`, `coding-loop/FR-10011`), then
   claims it for the lane on the claims remote (`coding-loop/FR-241`) and
   creates nothing when the claim is taken or the remote does not answer,
-  dropping the claim when the worktree is not added. A
+  dropping the claim when the worktree is not added; the tasks of the change
+  the loop runs or converged unlanded go to the lane report's `loop_tasks`
+  and the output, marked for the lane not to do. A
   base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
   fetched tip; any other base must be a commit some remote holds, and `local`
   starts the lane at the invoking checkout's HEAD. A kit that is no directory
@@ -63,6 +65,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- claim(root, branch, opts[:change]),
          {:ok, worktree_s} <-
            timed(fn -> root |> add(branch, dir, from) |> unclaim(root, opts[:change]) end),
+         :ok <- loop_tasks(root, dir, opts[:change]),
          warm? = warm?(root, dir),
          {:ok, copy_s} <-
            timed(fn ->
@@ -192,17 +195,17 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp claim(_root, _branch, nil), do: :ok
 
   defp claim(root, branch, change) do
-    case claimer(root) do
+    case extension(root, :lane_claim, 3) do
       nil -> ref_claim(root, branch, change)
       section -> section_claim(section, root, branch, change)
     end
   end
 
-  # `coding-loop/FR-403`: the section that claims in place of the plain ref claim.
-  defp claimer(root) do
+  # `coding-loop/FR-403`: the configured section that answers `fun`.
+  defp extension(root, fun, arity) do
     Enum.find(
       Gatehouse.Config.get(:extensions, [], root),
-      &(Code.ensure_loaded?(&1) and function_exported?(&1, :lane_claim, 3))
+      &(Code.ensure_loaded?(&1) and function_exported?(&1, fun, arity))
     )
   end
 
@@ -221,6 +224,19 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       :ok -> :ok
       :error -> {:error, "no claim taken: remote did not answer; nothing created"}
     end
+  end
+
+  # `coding-loop/FR-241`: the tasks of the change the loop runs go to the lane's brief.
+  defp loop_tasks(_root, _dir, nil), do: :ok
+
+  defp loop_tasks(root, dir, change) do
+    with section when section != nil <- extension(root, :loop_tasks, 2),
+         [_ | _] = lines <- section.loop_tasks(dir, change) do
+      Gatehouse.LaneReport.write(dir, %{"loop_tasks" => lines})
+      Mix.shell().info(Enum.join(["the loop runs these; do not do them:" | lines], "\n  "))
+    end
+
+    :ok
   end
 
   defp unclaim(:ok, _root, _change), do: :ok
