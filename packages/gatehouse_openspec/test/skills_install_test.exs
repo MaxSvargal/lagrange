@@ -317,6 +317,68 @@ defmodule Gatehouse.OpenSpec.SkillsInstallTest do
     end
   end
 
+  describe "a consumer product's operator" do
+    @settings ".claude/settings.local.json"
+
+    @tag scenario: "coding-loop/FR-10307/S1"
+    test "Claude Code gets the plugin enabled at local scope", ctx do
+      File.mkdir_p!(path(ctx, ".claude"))
+      File.write!(path(ctx, @settings), JSON.encode!(%{"permissions" => %{"allow" => ["Bash"]}}))
+
+      assert %{reports: []} = run(ctx, :install, [:claude], role: :operator)
+      settings = JSON.decode!(File.read!(path(ctx, @settings)))
+      assert settings["enabledPlugins"] == %{"gatehouse-openspec@gatehouse" => true}
+      assert settings["permissions"] == %{"allow" => ["Bash"]}
+      assert %{reports: []} = run(ctx, :check, [:claude], role: :operator)
+
+      run(ctx, :uninstall, [:claude], role: :operator)
+
+      assert JSON.decode!(File.read!(path(ctx, @settings))) == %{
+               "permissions" => %{"allow" => ["Bash"]}
+             }
+
+      File.rm!(path(ctx, @settings))
+      run(ctx, :install, [:claude, :codex])
+      run(ctx, :install, [:codex], role: :operator)
+      refute File.exists?(path(ctx, @settings))
+    end
+
+    @tag scenario: "coding-loop/FR-10307/S2"
+    test "a loop host's MCP entry runs the server there over ssh", ctx do
+      host = {"gate@10.0.0.7", "~/loops/shop"}
+      remote = "cd ~/loops/shop && mix lagrange.loop mcp"
+
+      assert %{reports: []} = run(ctx, :install, [:claude, :codex], role: :operator, host: host)
+
+      assert JSON.decode!(File.read!(path(ctx, ".mcp.json")))["mcpServers"]["lagrange-loop"] ==
+               %{"command" => "ssh", "args" => ["gate@10.0.0.7", remote]}
+
+      toml = File.read!(path(ctx, ".codex/config.toml"))
+      assert toml =~ ~s(command = "ssh"\n)
+      assert toml =~ ~s(args = ["gate@10.0.0.7", "#{remote}"]\n)
+    end
+
+    @tag scenario: "coding-loop/FR-10307/S3"
+    test "the estate names the loop host of this checkout's repository" do
+      estate = %{
+        repos: %{"shop" => %{host: "loop"}, "lib" => %{host: nil}},
+        hosts: %{"loop" => %{loop_owner: "gate", address: "10.0.0.7"}}
+      }
+
+      located = &{:ok, %{source: &1, repo: &2, estate: estate}}
+
+      assert SkillsInstall.loop_host(located.(:pointer, "shop")) ==
+               {"gate@10.0.0.7", "~/loops/shop"}
+
+      assert SkillsInstall.loop_host(located.(:env, "shop")) == {"gate@10.0.0.7", "~/loops/shop"}
+      assert SkillsInstall.loop_host(located.(:host_copy, "shop")) == nil
+      assert SkillsInstall.loop_host(located.(:pointer, "lib")) == nil
+      assert SkillsInstall.loop_host(located.(:pointer, nil)) == nil
+      assert SkillsInstall.loop_host(:none) == nil
+      assert SkillsInstall.loop_host({:error, "bad"}) == nil
+    end
+  end
+
   describe "harnesses" do
     @tag scenario: "coding-loop/FR-128/S4"
     test "Codex and the shared folder get one copy", ctx do

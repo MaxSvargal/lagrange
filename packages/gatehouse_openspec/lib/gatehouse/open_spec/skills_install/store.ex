@@ -2,8 +2,8 @@ defmodule Gatehouse.OpenSpec.SkillsInstall.Store do
   @moduledoc """
   Reads, writes and removes one install target under a root
   (`coding-loop/FR-128` to `FR-131`): a file by its path, or a JSON MCP
-  entry by `<file>#<server>`. A JSON file left with no server and no other
-  key is removed; empty folders are pruned up to the agent's skills folder.
+  entry by `<file>#<server>` (under `mcpServers`) or `<file>#<section>/<name>`.
+  A JSON file left with no entry and no other key is removed; empty folders are pruned up to the agent's skills folder.
   """
   @moduledoc tier: :internal
 
@@ -15,9 +15,9 @@ defmodule Gatehouse.OpenSpec.SkillsInstall.Store do
     end
   end
 
-  def current(root, :mcp, key) do
-    [file, server] = String.split(key, "#")
-    get_in(read_json(Path.join(root, file)), ["mcpServers", server])
+  def current(root, :json, key) do
+    {file, section, name} = entry(key)
+    get_in(read_json(Path.join(root, file)), [section, name])
   end
 
   @doc "Writes the target's content."
@@ -27,12 +27,11 @@ defmodule Gatehouse.OpenSpec.SkillsInstall.Store do
     File.write!(path, text)
   end
 
-  def write(root, :mcp, key, entry) do
-    [file, server] = String.split(key, "#")
+  def write(root, :json, key, value) do
+    {file, section, name} = entry(key)
     path = Path.join(root, file)
     doc = read_json(path)
-    servers = Map.put(doc["mcpServers"] || %{}, server, entry)
-    write_json(path, Map.put(doc, "mcpServers", servers))
+    write_json(path, Map.put(doc, section, Map.put(doc[section] || %{}, name, value)))
   end
 
   @doc "Removes the target."
@@ -42,22 +41,28 @@ defmodule Gatehouse.OpenSpec.SkillsInstall.Store do
     prune(Path.dirname(path), Path.join([root | key |> Path.split() |> Enum.take(2)]))
   end
 
-  def remove(root, :mcp, key) do
-    [file, server] = String.split(key, "#")
+  def remove(root, :json, key) do
+    {file, section, name} = entry(key)
     path = Path.join(root, file)
+    doc = read_json(path)
+    rest = Map.delete(doc[section] || %{}, name)
+    doc = if rest == %{}, do: Map.delete(doc, section), else: Map.put(doc, section, rest)
 
-    case Map.update(read_json(path), "mcpServers", %{}, &Map.delete(&1, server)) do
-      %{"mcpServers" => servers} = doc when servers == %{} and map_size(doc) == 1 ->
-        File.rm!(path)
+    if doc == %{}, do: File.rm!(path), else: write_json(path, doc)
+  end
 
-      doc ->
-        write_json(path, doc)
+  defp entry(key) do
+    [file, name] = String.split(key, "#", parts: 2)
+
+    case String.split(name, "/", parts: 2) do
+      [section, name] -> {file, section, name}
+      [name] -> {file, "mcpServers", name}
     end
   end
 
   @doc "The SHA-256 of a target's content, as recorded."
   def sha(:file, text), do: :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)
-  def sha(:mcp, entry), do: sha(:file, JSON.encode!(entry))
+  def sha(:json, value), do: sha(:file, JSON.encode!(value))
 
   @doc "The JSON document at `path`, an empty map when absent."
   def read_json(path) do
