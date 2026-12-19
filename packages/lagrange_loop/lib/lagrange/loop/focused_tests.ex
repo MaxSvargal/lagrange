@@ -191,7 +191,11 @@ defmodule Lagrange.Loop.FocusedTests do
       IO.puts("route: no docker here; " <> Enum.join(["lagrange-lane-run" | args], " "))
 
       {_, code} =
-        System.cmd(exe, args, cd: dir, into: IO.stream(:stdio, :line), stderr_to_stdout: true)
+        Lagrange.Loop.SlotEnv.cmd(exe, args,
+          cd: dir,
+          into: IO.stream(:stdio, :line),
+          stderr_to_stdout: true
+        )
 
       code
     else
