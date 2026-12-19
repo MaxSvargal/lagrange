@@ -17,6 +17,8 @@
 
 ### Options
 
+Two-way door: the rule is one function on the finish and landing grades and can be removed alone.
+
 Rerun the change's failing tests on the base (as `testing/FR-1250`): more precise for flaky tests, but a run per red. Comparing with one base verdict per base commit costs at most one gate per base commit, and none when the base was already graded.
 
 ### Load and time budget

@@ -2,10 +2,7 @@
 
 Owner, 2026-12-19, approving batch hotfix landings with precommit after the push (translated): "The main thing is that a red main blocks nobody, as it has before." Earlier rule (owner 2026-12-14, `never-hold-development-on-anything-but-precommit`): only a lane's precommit and the merged tree's precommit may refuse; a red main is asynchronous fix-forward.
 
-## Evidence
-
-- `packages/lagrange_loop/lib/lagrange/loop/runner.ex`: `land_here/3` sends a red grade to `fix/6` (`land_red`), and `finish_change/5` sends a red finish gate to `finish_red`, whatever the base fails.
-- `packages/lagrange_loop/lib/lagrange/loop/gate_class.ex`: a log saying "on the base branch" is `{"harness", "base-red"}`.
+Evidence: `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1681` sends a red landing grade to the change's repair (`land_red`), whatever the base fails; `packages/lagrange_loop/lib/lagrange/loop/gate_class.ex:66` classes a log saying "on the base branch" as `{"harness", "base-red"}`.
 
 Gap: a merged tree also fails on reds `main` already has, the same failing steps or tests. `Lagrange.Loop.Runner` sends every red of the finish gate and of the landing's grade to the change's repair, so while `main` is red each change spends its repairs on a red it did not cause and then parks, and the parks read as the change's. `Lagrange.Loop.GateClass` classes a log saying "on the base branch" as `harness`/`base-red`, which reruns and parks the task instead.
 
