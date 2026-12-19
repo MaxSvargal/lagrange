@@ -51,6 +51,9 @@ defmodule Lagrange.Loop.Config do
     `handoff: [on_compaction:, context_tokens:, landings:]` (`coding-loop/FR-198`),
     `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
+  - `shared_paths:`, globs of the registry files many changes append to (a
+    fixtures registry, the router, navigation areas, gettext catalogs), which
+    take no path lock (`Lagrange.Loop.Locks.claims/2`); `[]` by default.
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
     `refill_after:` and `alert_after:`, the minutes a seat runs below its target
@@ -179,6 +182,7 @@ defmodule Lagrange.Loop.Config do
     scr_daily: 3,
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
+    shared_paths: [],
     slot_wait_minutes: 30,
     delivery_begin_minutes: 15,
     delivery_wall_minutes: 180,
@@ -331,7 +335,8 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
-    |> Keyword.update!(:code_paths, &code_paths!/1)
+    |> Keyword.update!(:code_paths, &globs!(&1, :code_paths))
+    |> Keyword.update!(:shared_paths, &globs!(&1, :shared_paths))
     |> Keyword.update!(:public, &public!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
@@ -597,13 +602,13 @@ defmodule Lagrange.Loop.Config do
     end
   end
 
-  defp code_paths!(paths) do
+  defp globs!(paths, key) do
     if is_list(paths) and Enum.all?(paths, &is_binary/1),
       do: paths,
       else:
         raise(
           ArgumentError,
-          "loop: [code_paths: #{inspect(paths)}] is not a list of path globs"
+          "loop: [#{key}: #{inspect(paths)}] is not a list of path globs"
         )
   end
 
