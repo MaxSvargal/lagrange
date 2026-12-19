@@ -224,7 +224,7 @@ defmodule Lagrange.Loop.Pin do
     commit = Git.commit(root, "refs/heads/" <> base)
     text = "commit #{commit} on #{base}: " <> reason
 
-    Inbox.alert(root, on_wait(root), %{
+    Inbox.alert(root, [], %{
       kind: "settings",
       addressee: "orchestrator",
       reason: text,
@@ -234,13 +234,6 @@ defmodule Lagrange.Loop.Pin do
     })
 
     Inbox.revise(root, unreadable_key(root), text, %{"commit" => commit})
-  end
-
-  defp on_wait(root) do
-    {config, _} = Code.eval_file(Gatehouse.Config.path(root))
-    [on_wait: get_in(config, [:loop, :on_wait])]
-  rescue
-    _ -> []
   end
 
   @doc "The decision of a tick `settings/3` or `advance/4` held: nothing starts, one reason waits."

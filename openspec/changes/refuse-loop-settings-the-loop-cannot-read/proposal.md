@@ -5,6 +5,14 @@ On 2026-12-19 on 178 a RESHER commit set the loop's reviewer on the coder's mode
 with only a journal line: no gate refused the commit (it was pushed with `--no-verify`), and no alert reached the
 orchestrator.
 
+## Evidence
+
+- `incident.log`: host 178, RESHER commit `057ba73a3` (2026-12-19 06:32 +03:00), `loop: [models: [coder: "opus",
+  reviewer: "opus", fallback: "sonnet"]]`, refused by `Lagrange.Loop.Config` (`independent!/2`,
+  `packages/lagrange_loop/lib/lagrange/loop/config.ex:1158`); the watch held each tick for about 50 minutes.
+- The hold and its only trace: `packages/lagrange_loop/lib/lagrange/loop/pin.ex:203` (`settings/3`), whose `pin:<base>`
+  item runs no `on_wait` (it passes an empty config, `packages/lagrange_loop/lib/lagrange/loop/inbox.ex:834`).
+
 ## What Changes
 
 - **`gates/FR-2001`: the settings step.** A gate step `settings` runs on a diff that changes `.gatehouse.exs` and
@@ -14,8 +22,8 @@ orchestrator.
   loop checkout loads a pushed `.gatehouse.exs` of `main` that changed with that checkout's compiled code and refuses
   the push with the refusal; it runs under `--no-verify`. A check that cannot run admits the push with a warning.
 - **`coding-loop/FR-10243`: the watch alerts once.** The first tick that reads settings it cannot load opens one item
-  for the orchestrator, keyed `settings-unreadable:<repo>`, naming the commit on the base and the refusal, and runs
-  `on_wait`; the item closes when the watch reads a readable tree of the base.
+  for the orchestrator, keyed `settings-unreadable:<repo>`, naming the commit on the base and the refusal, which
+  wakes the orchestrator's inbox wait; the item closes when the watch reads a readable tree of the base.
 
 ## Capabilities
 
