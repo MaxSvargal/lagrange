@@ -1,8 +1,6 @@
 # protects: coding-loop/FR-10244 the watch on a runtime copy switches it to the pinned commit; coding-loop/FR-10245 the running commit is shown beside the pin and a long gap asks the orchestrator
 defmodule Lagrange.Loop.RuntimeTest do
-  use Lagrange.Loop.Case,
-    async: false,
-    reason: "Pin.running reads LAGRANGE_PATH from the process environment"
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Orchestrator, Pin, Runtime, Status}
 
@@ -129,12 +127,7 @@ defmodule Lagrange.Loop.RuntimeTest do
     File.mkdir_p!(root)
     lock(root, url, b)
 
-    old = System.get_env("LAGRANGE_PATH")
-    System.put_env("LAGRANGE_PATH", copy)
-
-    on_exit(fn ->
-      if old, do: System.put_env("LAGRANGE_PATH", old), else: System.delete_env("LAGRANGE_PATH")
-    end)
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_PATH" => copy})
 
     assert Pin.running(root, []) == a
     assert Runtime.copy(root) == copy

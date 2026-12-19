@@ -26,7 +26,7 @@ defmodule Lagrange.Loop.Runtime do
   nil for any other framework checkout.
   """
   @spec copy(Path.t(), map()) :: Path.t() | nil
-  def copy(root, env \\ System.get_env()) do
+  def copy(root, env \\ Lagrange.Env.all()) do
     with dir when is_binary(dir) <- env["LAGRANGE_PATH"],
          true <-
            Regex.match?(~r/^#{Regex.escape(slug(root))}-[0-9a-f]{7,40}$/, Path.basename(dir)),
@@ -48,7 +48,7 @@ defmodule Lagrange.Loop.Runtime do
   """
   @spec switch(Path.t(), keyword()) :: :ok | {:error, String.t()}
   def switch(root, opts \\ []) do
-    env = opts[:env] || System.get_env()
+    env = opts[:env] || Lagrange.Env.all()
     running = env["LAGRANGE_PATH"]
     slug = slug(root)
 
