@@ -35,7 +35,8 @@ defmodule Lagrange.Loop.LimitHold do
         target: @prefix <> account,
         reason: reason,
         by: by,
-        lifts: "itself at " <> DateTime.to_iso8601(until)
+        lifts: "itself at " <> DateTime.to_iso8601(until),
+        until: until
       },
       action: :place
     )
@@ -104,20 +105,9 @@ defmodule Lagrange.Loop.LimitHold do
 
   defp latest(holds) do
     now = DateTime.utc_now()
-
-    holds
-    |> Enum.flat_map(fn hold ->
-      {:ok, at, _} =
-        hold.lifts |> String.replace_prefix("itself at ", "") |> DateTime.from_iso8601()
-
-      if DateTime.compare(at, now) == :gt do
-        [at]
-      else
-        Ash.update!(hold, %{lifted_by: "loop"}, action: :lift)
-        []
-      end
-    end)
-    |> Enum.max(DateTime, fn -> nil end)
+    {standing, ended} = Enum.split_with(holds, &DateTime.after?(&1.until, now))
+    Enum.each(ended, &Ash.update!(&1, %{lifted_by: "loop"}, action: :lift))
+    standing |> Enum.map(& &1.until) |> Enum.max(DateTime, fn -> nil end)
   end
 
   @use_prefix "account.limit:"

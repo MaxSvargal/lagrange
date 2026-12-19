@@ -42,6 +42,7 @@ defmodule Lagrange.Loop.Train do
           %{"outcome" => "failed"} = outcome -> returned(root, outcome, worktrees)
           nil when queued? -> :queued
           nil -> enqueue(root, {prefix, branch, head}, worktrees, opts)
+          %{} -> :settled
         end
       end
     end

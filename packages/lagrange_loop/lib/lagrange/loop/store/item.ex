@@ -13,7 +13,8 @@ defmodule Lagrange.Loop.Store.Item do
   @moduledoc tier: :internal
   use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
 
-  @critical "^(pin|land_ratio|stall|alert:stuck|alert:idle|alert:delivery:lag):"
+  @critical "^(pin|land_ratio|stall|tick-step|hold-expired|" <>
+              "alert:(stuck|idle|delivery:lag|health-check)):"
 
   postgres do
     table("items")

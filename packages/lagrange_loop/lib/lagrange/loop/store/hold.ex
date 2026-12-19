@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Store.Hold do
     create :place do
       description("Places a hold on a target.")
       accept([:repo_root, :repo, :target, :reason, :by, :lifts, :until, :check, :event, :act])
+      change(Lagrange.Loop.Store.Hold.Bound)
     end
 
     destroy :destroy do
@@ -66,7 +67,7 @@ defmodule Lagrange.Loop.Store.Hold do
     attribute(:reason, :string, allow_nil?: false, public?: true)
     attribute(:by, :string, allow_nil?: false, public?: true)
     attribute(:lifts, :string, allow_nil?: false, default: "resume", public?: true)
-    attribute(:until, :utc_datetime_usec, public?: true)
+    attribute(:until, :utc_datetime_usec, allow_nil?: false, public?: true)
     attribute(:check, :string, public?: true)
     attribute(:event, :string, public?: true)
     attribute(:act, :string, public?: true)
