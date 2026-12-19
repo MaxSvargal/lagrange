@@ -8,6 +8,3 @@ blast_radius: contained
 autonomy: attended
 stream: loop
 origin: agent
-gate_incident:
-  - step: settings
-    log: incident.log
