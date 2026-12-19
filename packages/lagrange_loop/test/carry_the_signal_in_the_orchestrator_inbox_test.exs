@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.CarryTheSignalInTheOrchestratorInboxTest do
   # items expire after 48 h; coding-loop/FR-10304 the MCP server answers from
   # the host entry over SSH, never silently from the local store. Plain
   # ExUnit: each check drives store rows, a health pass or the MCP protocol.
-  use Lagrange.Loop.Case, async: false, reason: "sets the estate and hosts environment"
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 
