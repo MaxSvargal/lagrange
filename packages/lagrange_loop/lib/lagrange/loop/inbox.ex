@@ -98,10 +98,7 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec alert(Path.t(), keyword() | nil, map()) :: :new | :open
   def alert(root, config, attrs) do
-    before = items(root) |> Enum.any?(&(&1.key == attrs.key))
-    open(root, attrs)
-
-    if before do
+    if open(root, attrs).seen > 1 do
       :open
     else
       announce(root, config, attrs)

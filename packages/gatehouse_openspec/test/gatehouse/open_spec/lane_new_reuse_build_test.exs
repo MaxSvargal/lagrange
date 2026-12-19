@@ -1,10 +1,10 @@
 defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
-  # protects: a lane made from a built checkout compiles nothing again, in the session hook's githooks step or after it (testing/FR-9176)
+  # protects: a lane made from a built checkout compiles only what differs from it, in the session hook's githooks step or after it (testing/FR-9176)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.OpenSpec.{LaneNew, Warm}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -27,19 +27,33 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
   end
 
   # A product built in test whose dependency `hooks`, a path under `deps/` as a kit's packages
-  # are, holds the `gatehouse.githooks` the session hook runs.
+  # are, holds the `gatehouse.githooks` the session hook runs. Its compile-time config names
+  # the checkout's directory and a regex.
   defp checkout(dir) do
     main = Path.join(dir, "repo")
     config(main, [])
     put(main, "mix.lock", "%{}\n")
     put(main, ".gitignore", "/_build/\n/deps/\n")
 
+    put(
+      main,
+      "config/config.exs",
+      ~s|import Config\nconfig :prod, root: Path.expand("..", __DIR__), pattern: ~r/x/\n|
+    )
+
     project(
       main,
       :prod,
-      "defmodule Prod do\n  def hi, do: Hooks.hi()\nend\n",
+      """
+      defmodule Prod do
+        @root Application.compile_env(:prod, :root)
+        def hi, do: {Hooks.hi(), @root}
+      end
+      """,
       ~s|[{:hooks, path: "deps/hooks"}]|
     )
+
+    put(main, "lib/still.ex", "defmodule Still do\n  def hi, do: :hi\nend\n")
 
     git_init(main)
     commit(main, "init")
@@ -76,15 +90,44 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
         do: {Path.relative_to(path, dir), File.stat!(path).mtime}
   end
 
+  defp changed(wt, seed) do
+    for {beam, mtime} <- beams(wt), beams(seed)[beam] != mtime, do: Path.basename(beam)
+  end
+
+  defp root_in(wt) do
+    assert {out, 0} = mix(wt, ["run", "-e", "IO.write(elem(Prod.hi(), 1))"])
+    out |> String.split("\n") |> List.last()
+  end
+
   @tag scenario: "testing/FR-9176/S1"
-  test "the lane reuses the build of deps/ and compiles the checkout's own code", %{tmp_dir: dir} do
+  test "the lane compiles only what differs from the checkout and what read its directory", %{
+    tmp_dir: dir
+  } do
     main = checkout(dir)
+    put(main, "lib/other.ex", "defmodule Other do\n  def hi, do: :hi\nend\n")
+    assert {_out, 0} = mix(main, ["compile"])
+    commit(main, "other")
     wt = Path.join(dir, "wt/one")
 
     assert {:ok, ^wt} = LaneNew.create(main, "one", base: "local", dir: wt, no_ready: true)
     assert beams(wt) == beams(main)
+    put(wt, "lib/other.ex", "defmodule Other do\n  def hi, do: :ho\nend\n")
     assert {_out, 0} = mix(wt, ["compile"])
-    assert beams(wt, "hooks") == beams(main, "hooks")
-    assert beams(wt, "prod") != beams(main, "prod")
+    assert changed(wt, main) == ["Elixir.Other.beam", "Elixir.Prod.beam"]
+    assert root_in(wt) == Warm.physical(wt)
+  end
+
+  @tag scenario: "testing/FR-9176/S1"
+  test "a lane from a seed copied out of another checkout compiles only what read its directory",
+       %{tmp_dir: dir} do
+    main = checkout(dir)
+    seed = Path.join(dir, "seed")
+    assert {_, 0} = System.cmd("cp", ["-a", main, seed])
+    wt = Path.join(dir, "wt/two")
+
+    assert {:ok, ^wt} = LaneNew.create(seed, "two", base: "local", dir: wt, no_ready: true)
+    assert {_out, 0} = mix(wt, ["compile"])
+    assert changed(wt, seed) == ["Elixir.Prod.beam"]
+    assert root_in(wt) == Warm.physical(wt)
   end
 end

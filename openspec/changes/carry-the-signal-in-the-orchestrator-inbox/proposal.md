@@ -2,10 +2,10 @@
 
 Measured on host 178, loop store `lagrange_loop_gate`, 2026-12-19:
 
-- 19437 `alert` items in 24 h with 18939 distinct keys; about 3500 items open (769 `wait`, 639 `notice` to the person, 556 `raised`, 257 `handback` alerts, 242 health alerts, 148 `hold:overdue`, 125 `failed`). Some alert keys carry a time, a day or a hash of their text (`stall:TIME`, `gate_env:CLASS:DAY`, `agents-host:build:HASH`), so a repeat opens a new item instead of updating one.
+- 19437 `alert` items in 24 h with 18939 distinct keys; about 3500 items open (769 `wait`, 639 `notice` to the person, 556 `raised`, 257 `handback` alerts, 242 health alerts, 148 `hold:overdue`, 125 `failed`). Some alert keys carry a time, a day or a hash of their text (`stall:TIME`, now `packages/lagrange_loop/lib/lagrange/loop/health.ex:79`, `gate_env:CLASS:DAY`, now `packages/lagrange_loop/lib/lagrange/loop/health_pass/gate_env.ex:41`, `agents-host:build:HASH`, now `packages/lagrange_loop/lib/lagrange/loop/invariants.ex:448`), so a repeat opens a new item instead of updating one.
 - The two alerts that named the day's stall, `pin:main` "the loop settings on main are not readable by the running code" (03:32Z) and `land_ratio:resher` "0 landed of 15 converged in 6 h" (04:08Z), were raised and drowned among the rest; nobody read them for hours.
-- Items addressed to the person (a filed change request, `finish` questions, `blocked` asks, `archive`) wait days although the owner's standing grant 13 lets the orchestrator decide them as the person; the loop refuses `--by orchestrator` on them.
-- The orchestrator's `lagrange-loop` MCP server on the owner's workstation answered from a stale local store ("lacks the migration 20261212070604_wait_a_hold_on_an_event") instead of the host 178.
+- Items addressed to the person (a filed change request, `finish` questions, `blocked` asks, `archive`) wait days although the owner's standing grant 13 lets the orchestrator decide them as the person; the loop refuses `--by orchestrator` on them (`packages/lagrange_loop/lib/lagrange/loop/decide.ex:369`).
+- The orchestrator's `lagrange-loop` MCP server on the owner's workstation answered from a stale local store ("lacks the migration 20261212070604_wait_a_hold_on_an_event") instead of the host 178: `packages/lagrange_loop/lib/lagrange/loop/mcp.ex:136` ran every tool in its own process.
 
 ## What Changes
 
