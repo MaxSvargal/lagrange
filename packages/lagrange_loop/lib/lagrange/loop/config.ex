@@ -70,6 +70,10 @@ defmodule Lagrange.Loop.Config do
     `refused_commit_rule:`, `false` to park every refused commit of a run whose
     base moved instead of merging the base and committing once more
     (`coding-loop/FR-1627`);
+    `placement:`, per role the kinds or providers it may run on, in order, and
+    `reviewer_apart:`, `false`, `:provider` or `:kind` (`coding-loop/FR-188`);
+    `switch_after:`, the seconds of a `:quota` reset within which a batch waits on
+    its provider rather than moving (`coding-loop/FR-185`);
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
     `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`);
     `delivery_begin_minutes:` and `delivery_wall_minutes:`, the minutes from a delivery unit's start
@@ -220,6 +224,9 @@ defmodule Lagrange.Loop.Config do
     agent_share: [],
     base_changed_answer: true,
     refused_commit_rule: true,
+    placement: nil,
+    reviewer_apart: false,
+    switch_after: 900,
     public: nil
   ]
 
@@ -344,6 +351,9 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:agent_share, &agent_share!/1)
     |> Keyword.update!(:task_gate, &task_gate!/1)
     |> Keyword.update!(:coder_rules, &coder_rules!/1)
+    |> Keyword.update!(:placement, &placement!/1)
+    |> Keyword.update!(:reviewer_apart, &reviewer_apart!/1)
+    |> Keyword.update!(:switch_after, &switch_after!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -830,6 +840,46 @@ defmodule Lagrange.Loop.Config do
       do: gates,
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
+
+  # coding-loop/FR-188: `placement:` names per role (planner, coder, reviewer)
+  # either `kinds:` or `providers:`, in order.
+  defp placement!(nil), do: nil
+
+  defp placement!(placement) do
+    valid =
+      Keyword.keyword?(placement) and
+        Enum.all?(placement, fn {role, entry} ->
+          role in [:planner, :coder, :reviewer] and Keyword.keyword?(entry) and
+            match?([_], Keyword.keys(entry)) and
+            Enum.all?(entry, fn
+              {:kinds, [_ | _] = kinds} -> Enum.all?(kinds, &is_atom/1)
+              {:providers, [_ | _] = names} -> Enum.all?(names, &(is_binary(&1) and &1 != ""))
+              _ -> false
+            end)
+        end)
+
+    if valid,
+      do: placement,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [placement:] names per role (planner, coder, reviewer) one of kinds: [...] or providers: [...]: #{inspect(placement)}"
+        )
+  end
+
+  defp reviewer_apart!(v) when v in [false, :provider, :kind], do: v
+
+  defp reviewer_apart!(v),
+    do: raise(ArgumentError, "loop: [reviewer_apart: #{inspect(v)}] is false, :provider or :kind")
+
+  defp switch_after!(v) when is_integer(v) and v >= 0, do: v
+
+  defp switch_after!(v),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [switch_after: #{inspect(v)}] is seconds, a non-negative integer"
+      )
 
   defp task_gate!(mode) when mode in [:sync, :async, :end], do: mode
 

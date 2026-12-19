@@ -364,7 +364,8 @@ defmodule Lagrange.Loop.Orchestrator do
         nil,
         Lagrange.Loop.Window.brief_lines(opts[:person] || person())
       ),
-      decisions(root)
+      decisions(root),
+      part("writers", writers(root, opts[:now] || DateTime.utc_now()), nil)
     ]
 
     sections = Enum.reject(sections, &is_nil/1)
@@ -384,6 +385,30 @@ defmodule Lagrange.Loop.Orchestrator do
       attended: attended,
       text: body <> "state-hash: #{hash}\n" <> presence <> "\n"
     }
+  end
+
+  # `coding-loop/FR-1899`: each person and surface that wrote the ledger, with
+  # the age of its last write (its newest `updated_at`, so an old entry edited
+  # an hour ago counts as an hour-old write); past 24 hours it is history, not
+  # a peer that is still writing. Oldest last write first.
+  @live_writer_seconds 24 * 60 * 60
+  defp writers(root, now) do
+    LedgerEntry
+    |> Ash.Query.filter(repo_root == ^root)
+    |> Ash.read!()
+    |> Enum.group_by(&{&1.person, &1.surface}, & &1.updated_at)
+    |> Enum.map(fn {{person, surface}, times} -> {Enum.max(times, DateTime), person, surface} end)
+    |> Enum.sort_by(fn {last, person, surface} ->
+      {DateTime.to_unix(last, :microsecond), person, surface}
+    end)
+    |> Enum.map(fn {last, person, surface} ->
+      label =
+        if DateTime.diff(now, last) > @live_writer_seconds,
+          do: " - history, not a live peer",
+          else: ""
+
+      "#{person} (#{surface}): last write #{Lagrange.Loop.HoldLift.age(last, now)} ago#{label}"
+    end)
   end
 
   # A section: its title, its rows oldest first, the command that lists

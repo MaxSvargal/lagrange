@@ -30,3 +30,7 @@ packages/*/test_kit.snapshot merge=regenerate
 # which loop.rehearsal then judges stale.
 openspec/changes/*/rehearsal.txt merge=record record-tree=packages/lagrange_loop/lib
 openspec/changes/archive/*/rehearsal.txt merge=record record-tree=packages/lagrange_loop/lib
+
+# Gettext catalogs of two branches merge by msgid (coding-loop/FR-2690); `mix setup` registers the `po` driver.
+*.po merge=po
+*.pot merge=po

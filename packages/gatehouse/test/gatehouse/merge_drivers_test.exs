@@ -225,6 +225,36 @@ defmodule Gatehouse.MergeDriversTest do
     assert text == String.trim_trailing(same) <> "\n\n" <> ctxt <> "\n"
   end
 
+  @tag scenario: "coding-loop/FR-2690/S1"
+  test "a catalog under any path, .po or .pot, merges by msgid with the unanchored attributes",
+       %{tmp_dir: dir} do
+    nested = "apps/web/priv/gettext/ru/LC_TABLES/ui.po"
+    pot = "apps/web/priv/gettext/ui.pot"
+
+    repo =
+      repo(dir, "*.po merge=po\n*.pot merge=po\n", %{nested => po(Save: ""), pot => po(Save: "")})
+
+    commit(repo, "a", %{nested => po(Save: "", Open: "Otkryt"), pot => po(Save: "", Open: "")})
+    commit(repo, "b", %{nested => po(Save: "", Close: "Zakryt"), pot => po(Save: "", Close: "")})
+
+    assert {_, 0} = git(repo, ~w(merge -q --no-edit a))
+    assert File.read!(Path.join(repo, nested)) == po(Close: "Zakryt", Open: "Otkryt", Save: "")
+    assert File.read!(Path.join(repo, pot)) == po(Close: "", Open: "", Save: "")
+  end
+
+  @tag scenario: "coding-loop/FR-2690/S1"
+  test "a moved reference comment and a drifted header are no conflict, the msgstr change wins" do
+    ref = fn line, str -> ~s(#: lib/ui.ex:#{line}\nmsgid "Save"\nmsgstr "#{str}") end
+    file = fn head, block -> head <> "\n\n" <> block <> "\n" end
+    base = file.(@header, ref.(1, ""))
+    ours = file.(@header <> ~s(\n"X: 1\\n"), ref.(5, "Sokhranit"))
+    theirs = file.(@header <> ~s(\n"X: 2\\n"), ref.(9, ""))
+
+    assert Po.merge(base, ours, theirs) == {:ok, ours}
+    swapped = file.(@header <> ~s(\n"X: 2\\n"), ref.(5, "Sokhranit"))
+    assert Po.merge(base, theirs, ours) == {:ok, swapped}
+  end
+
   @tag scenario: "coding-loop/FR-2690/S2"
   test "a side that does not parse takes git's text merge" do
     assert {:conflict, text} = Po.merge(po(Save: ""), "msgstr \"a\"\n", "msgstr \"b\"\n")

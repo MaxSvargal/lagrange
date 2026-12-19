@@ -180,6 +180,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   @impl true
   def contract, do: @contract
 
+  @doc "The CLI versions of the recorded fixtures under `test/fixtures/loop/kinds/claude_cli`."
+  @impl true
+  def versions, do: ["2.1.280"]
+
   @doc """
   The turn's usage per model (`model-access/FR-076`): the result's
   `modelUsage`, else its `usage` attributed to the session's model, else

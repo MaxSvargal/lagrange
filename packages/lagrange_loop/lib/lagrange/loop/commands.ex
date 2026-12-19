@@ -111,6 +111,8 @@ defmodule Lagrange.Loop.Commands do
     entry: :string,
     draft: :string,
     bridge: :string,
+    lift: :string,
+    retired_by: :string,
     all: :boolean,
     owner: :string,
     done: :string,
@@ -251,11 +253,24 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "plan",
-      takes: [:base, :model, :agent_cli, :note, :due, :starts, :lane, :bridge, :all, :rev, :by],
+      takes: [
+        :base,
+        :model,
+        :agent_cli,
+        :note,
+        :due,
+        :starts,
+        :lane,
+        :bridge,
+        :retired_by,
+        :all,
+        :rev,
+        :by
+      ],
       usage: [
         {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
          "runs a plan run of CHANGE now"},
-        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT) [--rev R] [--by orchestrator]",
+        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT --retired-by CHANGE) [--rev R] [--by orchestrator]",
          "a plan item: what must start by when; the watch raises it when missed"},
         {"plan done ID", "closes a plan item"},
         {"plan list [--all]", "the open plan items with their state"}
@@ -410,6 +425,7 @@ defmodule Lagrange.Loop.Commands do
         :reason,
         :change,
         :lifts,
+        :lift,
         :staging,
         :unprioritized,
         :steward,
@@ -421,14 +437,15 @@ defmodule Lagrange.Loop.Commands do
         :draft
       ],
       usage: [
-        {"pause [--by orchestrator] [--reason TEXT]", "holds every start"},
-        {"pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]",
+        {"pause [--by person|orchestrator --lift TEXT] [--reason TEXT]",
+         "holds every start; an orchestrator's hold names its lift condition in words (or takes --until-event)"},
+        {"pause --change NAME [--lifts COND] [--by orchestrator --lift TEXT] [--reason TEXT]",
          "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it; for a change a lane runs, take claim --branch lane/X CHANGE instead"},
         {"pause --change NAME|--lane NAME|--entry BRANCH|--draft CHANGE|--unprioritized --until-event EVENT [--then ACT] [--by orchestrator] [--reason TEXT]",
          "holds until EVENT (on-base:REF, verdict:REF:green|red, lane:NAME:done|failed, archived:CHANGE, item:KEY:closed), then ACT (requeue BRANCH, resume TARGET, lane_start PLAN)"},
         {"pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]",
          "holds staging deploys only; NAME: the steward's checkout of it"},
-        {"pause --unprioritized [--by orchestrator] [--reason TEXT]",
+        {"pause --unprioritized [--by orchestrator --lift TEXT] [--reason TEXT]",
          "holds the starts of changes with no priority"},
         {"pause --steward [--repo NAME] [--by orchestrator] [--reason TEXT]",
          "the steward takes no action while held"}
