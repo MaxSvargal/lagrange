@@ -186,7 +186,6 @@ fun Gatehouse.Graph.measure/2
 fun Gatehouse.Graph.reverse/2
 fun Gatehouse.Graph.violations/2
 fun Gatehouse.Graph.without_ported/3
-fun Gatehouse.Handback.loop_host/1
 fun Gatehouse.Handback.main/1
 fun Gatehouse.Handback.main/2
 fun Gatehouse.Handback.main/3
@@ -194,9 +193,6 @@ fun Gatehouse.Handback.run/1
 fun Gatehouse.Handback.run/2
 fun Gatehouse.Kit.catalogue/1
 fun Gatehouse.Kit.parts/1
-fun Gatehouse.Landing.checks/2
-fun Gatehouse.Landing.findings/2
-fun Gatehouse.Landing.refusing/2
 fun Gatehouse.LaneReport.describe/1
 fun Gatehouse.LaneReport.kinds/0
 fun Gatehouse.LaneReport.note/3
@@ -336,10 +332,8 @@ fun Gatehouse.StaticCheck.parse!/0
 fun Gatehouse.StaticCheck.parse!/1
 fun Gatehouse.StaticCheck.run/1
 fun Gatehouse.StaticCheck.run/2
-fun Gatehouse.StaticCheck.run/3
 fun Gatehouse.StaticCheck.steps/1
 fun Gatehouse.StaticCheck.unparsed/1
-fun Gatehouse.StaticCheck.unparsed/2
 fun Gatehouse.Step.load/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
@@ -579,7 +573,6 @@ module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Handback
 module Gatehouse.Kit
-module Gatehouse.Landing
 module Gatehouse.LaneReport
 module Gatehouse.Lessons
 module Gatehouse.MergeDrivers

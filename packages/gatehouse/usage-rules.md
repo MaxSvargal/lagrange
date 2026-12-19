@@ -152,6 +152,19 @@
 - A web product lists `Gatehouse.SourceRules.BespokeDate` to keep
   `Calendar.strftime(` out of its `*_web` apps' `lib/`
   (`source_rules: [bespoke_date: [sources:]]` overrides the globs).
+- An Ash product lists `Gatehouse.SourceRules.DbInLoop` to keep database
+  work in the database (`testing/FR-12194`). `db_in_loop` names an `Ash`
+  read or write, a `Repo` call, a call to a module of
+  `source_rules: [db_in_loop: [modules: [MyApp.Ledgers]]]` or a call to a
+  function of the same file that makes one, inside an `Enum.map`, `each`,
+  `reduce`, `flat_map`, `filter` (and kin) callback or a `for` body.
+  `filter_after_read` names an `Enum.filter`, `reject`, `find`, `sum`,
+  `reduce`, `count` (and kin) over a variable the same function bound from
+  such a call, by `=` or `<-`. A file a rule permits goes in its `seams:`
+  row with its reason; `db_in_loop: [baseline: "db_in_loop.tsv"]` counts the
+  hits that exist today as `<rule>\t<path>\t<count>` rows, so only new code
+  is refused: a file over its row, or with none, fails, and a row above its
+  count, or with no hit, asks to be lowered or dropped. A row only falls.
 - An Ash and Phoenix product lists `Gatehouse.SourceRules.UiReachability`
   with `source_rules: [ui_reachability: [routers: [MyAppWeb.Router]]]`:
   each action is called from a screen or listed, each LiveView route is
