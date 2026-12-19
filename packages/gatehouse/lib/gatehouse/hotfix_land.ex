@@ -9,7 +9,7 @@ defmodule Gatehouse.HotfixLand do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config, Gates, StaticCheck}
+  alias Gatehouse.{Base, Config, Gates}
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Store}
 
@@ -198,9 +198,15 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp step(:static, ctx) do
-    case StaticCheck.run(ctx.root, [{"MIX_ENV", Atom.to_string(Mix.env())}]) do
-      :ok -> {:ok, "static: green on the merged tree", ctx}
-      {:error, out} -> {:error, "static: red on the merged tree", out}
+    case Gatehouse.Landing.checks(ctx.root, ctx.old) do
+      {:ok, []} ->
+        {:ok, "static: green on the merged tree", ctx}
+
+      {:ok, _base} ->
+        {:ok, "static: only the reds #{short(ctx.old)} already has", ctx}
+
+      {:error, found} ->
+        {:error, "static: red on the merged tree", Enum.map_join(found, "\n", & &1.message)}
     end
   end
 

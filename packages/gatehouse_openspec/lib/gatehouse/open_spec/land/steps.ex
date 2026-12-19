@@ -311,6 +311,18 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   end
 
   @doc """
+  `Gatehouse.Landing.checks/2` on `lane` against `old` (`coding-loop/FR-10391`):
+  `{:error, "static", finding}` holds each finding the base does not have.
+  """
+  @spec landing(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  def landing(lane, old) do
+    case Gatehouse.Landing.checks(lane, old) do
+      {:ok, _inherited} -> :ok
+      {:error, found} -> {:error, "static", Enum.map_join(found, "\n", & &1.message)}
+    end
+  end
+
+  @doc """
   Runs the finish gate in `lane` through `runner`, stopping at the first red
   step, or at the first step that could not run yet (`{:wait, step,
   finding}`, `coding-loop/FR-682`).
