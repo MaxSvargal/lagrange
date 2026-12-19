@@ -21,6 +21,7 @@ defmodule Lagrange.Loop.Accounts do
     AgentSeat,
     HostProfile,
     LaunchWindow,
+    Providers,
     LimitHold,
     LoadAdmission,
     Sessions,
@@ -55,6 +56,15 @@ defmodule Lagrange.Loop.Accounts do
   """
   @spec pool(HostProfile.t() | nil, keyword()) :: [account()]
   def pool(profile, config \\ [])
+
+  def pool(%HostProfile{root: root, providers: [_ | _] = providers} = profile, _config) do
+    # coding-loop/FR-184: the providers granted to the loop's tenant whose kind
+    # serves through this pool (`claude_cli`), each one row run as its account.
+    for p <- Providers.serving(providers, tenant: Providers.tenant(profile)),
+        p.kind == :claude_cli,
+        [row] = rows([%{name: p.name, dir: p.config_dir, user: p.account}], root),
+        do: Map.merge(row, %{provider: p.name, lanes: p.lanes})
+  end
 
   def pool(%HostProfile{root: root} = profile, config) do
     case HostProfile.current_accounts(profile) do
@@ -310,7 +320,12 @@ defmodule Lagrange.Loop.Accounts do
   # The turn carries the account that ran it and the launch record, for the
   # runner's `turn` record (the account's window reads them back).
   defp tell({:ok, %{} = turn}, account, launch),
-    do: {:ok, turn |> Map.put(:account, account.dir) |> Map.put(:launch, launch)}
+    do:
+      {:ok,
+       turn
+       |> Map.put(:account, account.dir)
+       |> Map.put(:provider, Map.get(account, :provider, "default"))
+       |> Map.put(:launch, launch)}
 
   defp tell(result, _account, _launch), do: result
 
@@ -515,7 +530,7 @@ defmodule Lagrange.Loop.Accounts do
     |> Enum.map(&{&1, TurnSlots.count(&1.slots)})
     |> Enum.sort_by(&elem(&1, 1))
     |> Enum.find_value(fn {a, _} ->
-      case TurnSlots.take(a.slots, nil) do
+      case TurnSlots.take(a.slots, Map.get(a, :lanes)) do
         nil -> nil
         slot -> {a, [slot]}
       end

@@ -161,7 +161,8 @@ defmodule Lagrange.Loop.Runner do
               config: config,
               env: opts[:env] || System.get_env(),
               sign_ins: sign_ins,
-              carry: carry
+              carry: carry,
+              profile: profile
             }
 
             Enum.each(Preflight.warnings(pre), &preflight_warning(root, &1))
@@ -4792,6 +4793,7 @@ defmodule Lagrange.Loop.Runner do
         "model" => get_in(turn, [:launch, :model]) || entry[:model],
         "briefed_model" => entry[:model],
         "account" => Map.get(turn, :account),
+        "provider" => Map.get(turn, :provider),
         "task_kind" =>
           Atom.to_string(get_in(turn, [:launch, :kind]) || LaunchWindow.kind(tiered(st, task))),
         "tier" => Map.get_lazy(st.session, :tier, fn -> tier_of(st, task) end),

@@ -38,6 +38,8 @@ defmodule Lagrange.Loop.HostProfile do
   `agent_seats` is the absolute directory of the host's agent session
   scheduler (`Lagrange.Loop.AgentSeat`, `coding-loop/FR-1954`); without it no
   turn takes a seat.
+  `providers` declares the host's capacity providers and `tenant` names the
+  loop's tenant their grants name (`coding-loop/FR-184`, `Lagrange.Loop.Providers`).
   """
   @moduledoc tier: :internal
 
@@ -66,7 +68,9 @@ defmodule Lagrange.Loop.HostProfile do
     :order,
     :effect_commands,
     :ignore_units,
-    :agent_seats
+    :agent_seats,
+    :providers,
+    :tenant
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -440,6 +444,11 @@ defmodule Lagrange.Loop.HostProfile do
       "service" => Atom.to_string(profile.service),
       "verify_host" => profile.verify_host,
       "accounts" => Enum.map(profile.accounts, & &1.name),
+      "providers" =>
+        for(
+          p <- Lagrange.Loop.Providers.all(profile, config),
+          do: Lagrange.Loop.Providers.row(p, :ok)
+        ),
       "supplied" => profile.given |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
       "ignored" => Enum.map(profile.ignored, &Atom.to_string/1),
       "budgets" =>
@@ -558,7 +567,9 @@ defmodule Lagrange.Loop.HostProfile do
         route_wait: nil,
         order: [],
         effect_commands: [],
-        ignore_units: []
+        ignore_units: [],
+        providers: [],
+        tenant: nil
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -599,6 +610,15 @@ defmodule Lagrange.Loop.HostProfile do
         {:ok, v} ->
           {:cont, {:ok, Map.put(acc, key, v)}}
 
+        {:error, {:providers, entry}} ->
+          {:halt,
+           {:error,
+            "the host profile #{path} holds the `providers` entry #{entry}, expected " <>
+              "[name:, kind:, grant: [tenant, ...]] with kind one of " <>
+              "#{Enum.map_join(Lagrange.Loop.Providers.kinds(), ", ", &"`#{&1}`")}, " <>
+              "optional keys #{Enum.map_join(Lagrange.Loop.Providers.keys(), ", ", &"`#{&1}`")}, " <>
+              "lanes_max no less than lanes, and no two with the same name"}}
+
         {:error, entry} ->
           {:halt,
            {:error,
@@ -613,6 +633,8 @@ defmodule Lagrange.Loop.HostProfile do
       end
     end)
   end
+
+  defp value(:tenant, v) when is_binary(v) and v != "", do: {:ok, v}
 
   defp value(key, v)
        when key in [:name, :database, :docker_host, :verify_host] and is_binary(v) and v != "",
@@ -638,6 +660,13 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
   defp value(:route_wait, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
+
+  defp value(:providers, v) do
+    case Lagrange.Loop.Providers.parse(v) do
+      {:ok, providers} -> {:ok, providers}
+      {:error, entry} -> {:error, {:providers, entry}}
+    end
+  end
 
   defp value(:order, v) when is_list(v) do
     if Enum.all?(v, &(is_binary(&1) and &1 != "")) and Enum.uniq(v) == v,

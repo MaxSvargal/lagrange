@@ -58,7 +58,8 @@ defmodule Lagrange.Loop.Preflight do
       for({_, {:error, reasons}} <- machine, do: reasons),
       carried(start),
       signed_out(start[:sign_ins] || []),
-      needs_cli(start, sign_in)
+      needs_cli(start, sign_in),
+      providers(start, opts)
     ])
   end
 
@@ -485,6 +486,25 @@ defmodule Lagrange.Loop.Preflight do
         do:
           "the environment holds #{name}, which forbidden_env #{inspect(pattern)} forbids in the coder's environment"
   end
+
+  # coding-loop/FR-184: with declared providers the loop checks each at
+  # configuration and starts while one serves; otherwise one reason per
+  # provider. `opts[:providers]` replaces the host checks for a test.
+  defp providers(%{profile: %{providers: [_ | _] = declared} = profile} = start, opts) do
+    declared
+    |> Lagrange.Loop.Providers.configure(
+      Keyword.merge(
+        [
+          tenant: Lagrange.Loop.Providers.tenant(profile),
+          settings: Path.join([start.root, ".claude", "settings.json"])
+        ],
+        Keyword.get(opts, :providers, [])
+      )
+    )
+    |> Lagrange.Loop.Providers.refusals()
+  end
+
+  defp providers(_start, _opts), do: []
 
   defp matches?(name, pattern) do
     regex = "^" <> (pattern |> String.split("*") |> Enum.map_join(".*", &Regex.escape/1)) <> "$"
