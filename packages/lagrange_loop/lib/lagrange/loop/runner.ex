@@ -4006,6 +4006,18 @@ defmodule Lagrange.Loop.Runner do
         record(st, run, task.change, "harness_fault", %{"reason" => text, "cause" => "egress"})
         park(st, run, task, Settle.limit_ask(text), %{})
 
+      # coding-loop/FR-185/S5: a `:quota` reset past `switch_after` ends the
+      # batch on its provider: the diff stays, no repair is spent, and the
+      # remaining tasks start a fresh session on the next pick from the handoff.
+      {{:error, {:switch, provider, reset}}, nil} ->
+        record(st, run, task.change, "provider_switch", %{
+          "task" => task.id,
+          "from" => provider,
+          "until" => reset && DateTime.to_iso8601(reset)
+        })
+
+        switched(st, run, task, a)
+
       {{:error, {:agent_exit, status, tail}}, _} ->
         said = %{"session" => a.resume, "status" => status, "error" => error_line(tail)}
         empty_turn(st, run, task, a, said)
@@ -4065,8 +4077,28 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  defp switched(st, run, task, a) do
+    session = st.session |> Map.merge(%{id: nil, peak: 0}) |> Map.delete(:provider)
+    # The tree moved since the batch's start, so its check is taken again and
+    # the handoff is built from it (design D4).
+    {st, check} = start_check(%{st | session: session}, task)
+
+    prompt =
+      if a[:ctx],
+        do: Turn.First.prompt(task, %{ctx: fresh(st, task, a.ctx, check)}),
+        else: a[:fresh] || a.prompt
+
+    attempt(
+      st,
+      run,
+      task,
+      Map.merge(a, %{prompt: prompt, resume: nil, fresh: nil, kind: Turn.First})
+    )
+  end
+
   defp ran(st, run, task, a, {turn, figures}, before) do
     session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
+    session = Map.put(session, :provider, Map.get(turn, :provider))
     session = Map.put_new(session, :start, figures.start_context)
     prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
     weights = Weights.from(st.config)
@@ -4670,7 +4702,9 @@ defmodule Lagrange.Loop.Runner do
         root: st.root,
         notify: limit_notify(st, st.change),
         models: entry_models(st.config),
-        placement: st.config[:placement]
+        placement: st.config[:placement],
+        switch_after: st.config[:switch_after],
+        batch: request[:resume] && (st.session || %{})[:provider]
       ] ++ st.waits
     )
   end
@@ -4685,6 +4719,9 @@ defmodule Lagrange.Loop.Runner do
 
   defp limit_notify(st, change) do
     fn
+      {:picked, event} ->
+        record(st, nil, change, "provider_pick", event)
+
       {:deferred, account, id, reset, reason} ->
         record(st, nil, change, "launch_deferred", %{
           "account" => account,

@@ -151,6 +151,86 @@ defmodule Lagrange.Loop.Pick do
   def on_quota(reset, now, switch_after),
     do: if(DateTime.diff(reset, now, :second) <= switch_after, do: :wait, else: :switch)
 
+  @doc """
+  The run event of one pick (design D4): its inputs (the rows, the role and the
+  pick options) and its choice, so `coding-loop/FR-66`'s replay reproduces it
+  through `replay/1`. Times are ISO 8601 strings, atoms strings.
+  """
+  @event_opts [:batch, :placement, :reviewer_apart, :coder, :loop_full, :now]
+
+  @spec event([row()], atom(), keyword(), {:ok, String.t()} | {:wait, list()}) :: map()
+  def event(rows, role, opts, result) do
+    %{
+      "role" => Atom.to_string(role),
+      "rows" => Enum.map(rows, &encode/1),
+      "opts" =>
+        opts
+        |> Keyword.take(@event_opts)
+        |> Map.new(fn {k, v} -> {Atom.to_string(k), encode(v)} end),
+      "choice" =>
+        case result do
+          {:ok, name} -> name
+          {:wait, _} -> nil
+        end
+    }
+  end
+
+  @doc "The pick a recorded `event/4` names, computed again from its inputs."
+  @spec replay(map()) :: {:ok, String.t()} | {:wait, list()}
+  def replay(%{"role" => role, "rows" => rows, "opts" => opts}) do
+    opts =
+      for {k, v} <- opts,
+          key = String.to_existing_atom(k),
+          key in @event_opts,
+          do: {key, decode(key, v)}
+
+    pick(Enum.map(rows, &decode_row/1), String.to_existing_atom(role), opts)
+  end
+
+  defp encode(%DateTime{} = at), do: DateTime.to_iso8601(at)
+  defp encode(%{} = map), do: Map.new(map, fn {k, v} -> {to_string(k), encode(v)} end)
+  defp encode(list) when is_list(list), do: Enum.map(list, &encode_pair/1)
+
+  defp encode(atom) when is_atom(atom) and atom not in [nil, true, false],
+    do: Atom.to_string(atom)
+
+  defp encode(value), do: value
+
+  defp encode_pair({k, v}) when is_atom(k), do: [Atom.to_string(k), encode(v)]
+  defp encode_pair(v), do: encode(v)
+
+  @row_keys ~w(name kind granted refused held_until paused busy lanes share turns maps_model)a
+
+  defp decode_row(row) do
+    for key <- @row_keys, Map.has_key?(row, Atom.to_string(key)), into: %{} do
+      value = row[Atom.to_string(key)]
+
+      {key,
+       case key do
+         :kind -> String.to_existing_atom(value)
+         :held_until when is_binary(value) -> at(value)
+         _ -> value
+       end}
+    end
+  end
+
+  defp decode(:now, v) when is_binary(v), do: at(v)
+  defp decode(:reviewer_apart, v) when is_binary(v), do: String.to_existing_atom(v)
+  defp decode(:coder, %{} = c), do: %{name: c["name"], kind: String.to_existing_atom(c["kind"])}
+  defp decode(:placement, entries) when is_list(entries), do: Enum.map(entries, &decode_place/1)
+  defp decode(_key, v), do: v
+
+  defp decode_place([role, entry]),
+    do: {String.to_existing_atom(role), Enum.map(entry, &decode_entry/1)}
+
+  defp decode_entry(["kinds", kinds]), do: {:kinds, Enum.map(kinds, &String.to_existing_atom/1)}
+  defp decode_entry(["providers", names]), do: {:providers, names}
+
+  defp at(text) do
+    {:ok, at, _} = DateTime.from_iso8601(text)
+    at
+  end
+
   @doc "A wait reason as `status` shows it."
   @spec shown(reason()) :: String.t()
   def shown(:not_granted), do: "not granted"

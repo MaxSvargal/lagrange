@@ -95,6 +95,13 @@ defmodule Lagrange.Loop.Agent.Cli do
     sed "s|^|pool files: kept its mode: |" >&2
   exit $s
   """
+  @turn_wrapper ~S"""
+  "$0" "$@" < "$LAGRANGE_LOOP_PROMPT"
+  s=$?
+  trap '' TERM
+  kill -TERM 0 2>/dev/null
+  exit $s
+  """
   @egress_probe ~S"""
   [ -n "$url" ] || exit 0
   url="${ANTHROPIC_BASE_URL:-$url}"
@@ -304,7 +311,9 @@ defmodule Lagrange.Loop.Agent.Cli do
       port =
         Lagrange.Loop.Spawn.open(
           "sh",
-          ["-c", ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT") | command],
+          # coding-loop/FR-185/S6 (design D6): no harness process outlives its
+          # turn; what the CLI left running in the turn's group is stopped.
+          ["-c", @turn_wrapper | command],
           deadline: @turn_ms,
           cd: request.cwd,
           env: env(request, prompt_file, opts),
