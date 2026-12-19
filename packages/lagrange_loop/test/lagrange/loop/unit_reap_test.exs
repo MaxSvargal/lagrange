@@ -127,7 +127,8 @@ defmodule Lagrange.Loop.UnitReapTest do
     {main, 0} =
       System.cmd("systemctl", ["--user", "show", "-p", "MainPID", "--value", unit])
 
-    System.cmd("kill", ["-KILL", String.trim(main)])
+    beam = String.trim(main)
+    System.cmd("kill", ["-KILL", beam])
 
     assert eventually(fn -> scopes(prefix) == [] end, 10_000), "the scope outlived its BEAM"
     assert eventually(fn -> not Enum.any?(pids, &alive?/1) end, 10_000)

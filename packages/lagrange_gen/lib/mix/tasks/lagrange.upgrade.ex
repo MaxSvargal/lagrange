@@ -545,7 +545,8 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         end
       end
 
-    if is_list(found) and found != [] and
+    # Gatehouse is an optional dependency of this package (platform/FR-067).
+    if is_list(found) and found != [] and Code.ensure_loaded?(Gatehouse.Landing) and
          Gatehouse.Landing.refusing(found, touched: touched) == [],
        do:
          Map.merge(precommit, %{result: "red_main", files: Enum.uniq(Enum.map(found, & &1.file))}),
