@@ -5,4 +5,4 @@
 
 ## 2. deps_drift from the cache
 
-- [ ] 2.1 {later: a person names the gate that carries the step and allocates its id} Run the drift check with `HEX_OFFLINE=1` from the hex cache before compile and tests.
+- [ ] 2.1 {later: docs/agents/later.md a person names the gate that carries the step and allocates its id} Run the drift check with `HEX_OFFLINE=1` from the hex cache before compile and tests.

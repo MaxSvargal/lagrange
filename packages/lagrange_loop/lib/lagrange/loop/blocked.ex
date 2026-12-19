@@ -54,7 +54,7 @@ defmodule Lagrange.Loop.Blocked do
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
   @decide "decide with the best practice and record it: KIND is not on the escalation list (#{Enum.join(@escalations, ", ")}); take the choice the specs, the design or best practice give, write it with its source in the closing note, finish the task and end the turn; the runner gates the tree"
   @no_contract "this change has no contract and no resources; there is nothing to approve"
-  @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: live check HOST}` and end the turn"
+  @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: TARGET live check HOST}`, TARGET the open change or the doc it moves to, and end the turn"
   @network ~r/curl: \((?:5|6|7|28|35|52|56|60)\)|could not resolve host|name or service not known|temporary failure in name resolution|nxdomain|connection (?:refused|reset|timed out)|operation timed out|network is unreachable|no route to host|ssl_connect|ssl_error|tls handshake|handshake failure|econnrefused|econnreset|etimedout/i
   @host ~r/(?<![\w.@-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![\w-])/i
   @ipv4 ~r/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/

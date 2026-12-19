@@ -15,4 +15,4 @@
 
 ## 2. Host
 
-- [ ] 2.1 Converge 178 with `mix host.converge --check --host 178 --tags loop_volume`, then without `--check`, with `lagrange_loop_volume_gb` set so the ext4 root keeps 60 G free; re-measure the lane.new copy as a MEASURED row. {no-behavior: host converge; a root step} {later: needs root on 178 and its inventory} {tier: mechanical}
+- [ ] 2.1 Converge 178 with `mix host.converge --check --host 178 --tags loop_volume`, then without `--check`, with `lagrange_loop_volume_gb` set so the ext4 root keeps 60 G free; re-measure the lane.new copy as a MEASURED row. {no-behavior: host converge; a root step} {later: docs/agents/later.md needs root on 178 and its inventory} {tier: mechanical}

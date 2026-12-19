@@ -11,7 +11,7 @@
 ## 3. The register
 
 - [ ] 3.1 Write the register (`design.md`, "Register") and give each warn-class step `warns: :report`. Verify: `mix test test/gates/warn_class_test.exs` in `ops`.
-- [ ] 3.2 Merge `tasks.md` conflicts at landing by keeping both sides. {later: needs a merge that keeps one line per task id}
+- [ ] 3.2 Merge `tasks.md` conflicts at landing by keeping both sides. {later: docs/agents/later.md needs a merge that keeps one line per task id}
 
 ## 4. Noise
 

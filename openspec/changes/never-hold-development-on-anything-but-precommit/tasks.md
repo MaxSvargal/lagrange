@@ -17,11 +17,11 @@
 
 ## 2. The other refusals of the inventory
 
-- [ ] 2.1 {later: lane budget, 2026-12-14} Rewrite `coding-loop/FR-355/S3` in `packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs`: an env red opens the `verdict-env:` item and places no hold, and the run is queued again when the item closes; then `Lagrange.Loop.VerdictReact` keys `waiting` on the item. {tokens: 15000} {tier: standard}
-- [ ] 2.2 {later: lane budget, 2026-12-14} The queue lander's finish gate (`Gatehouse.OpenSpec.Land.Steps.gate_steps/0`) becomes the merged tree's `precommit`; `land_remote_proof_test.exs` and `watch_train_intake_test.exs` follow. {tokens: 25000} {tier: standard}
-- [ ] 2.3 {later: lane budget, 2026-12-14} `mix gatehouse.handback` grades the merged tree by `precommit` and no longer refuses on `pending-heavy`; the heavy tiers and the prepush run in the host's `mix check`. {tokens: 30000} {tier: standard}
-- [ ] 2.4 {later: lane budget, 2026-12-14} A train entry of a `migration: tests` change without a green report lands and opens one fix item for the report (`GO/land/train.ex:203`). {tokens: 10000} {tier: standard}
-- [ ] 2.5 {later: owned by replace-prepush-with-an-async-mix-check task 3.3} The runner's default `finish_gate` becomes `precommit`. {no-behavior: pointer to another change's task}
+- [ ] 2.1 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} Rewrite `coding-loop/FR-355/S3` in `packages/lagrange_loop/test/lagrange/loop/verdict_react_test.exs`: an env red opens the `verdict-env:` item and places no hold, and the run is queued again when the item closes; then `Lagrange.Loop.VerdictReact` keys `waiting` on the item. {tokens: 15000} {tier: standard}
+- [ ] 2.2 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} The queue lander's finish gate (`Gatehouse.OpenSpec.Land.Steps.gate_steps/0`) becomes the merged tree's `precommit`; `land_remote_proof_test.exs` and `watch_train_intake_test.exs` follow. {tokens: 25000} {tier: standard}
+- [ ] 2.3 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} `mix gatehouse.handback` grades the merged tree by `precommit` and no longer refuses on `pending-heavy`; the heavy tiers and the prepush run in the host's `mix check`. {tokens: 30000} {tier: standard}
+- [ ] 2.4 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} A train entry of a `migration: tests` change without a green report lands and opens one fix item for the report (`GO/land/train.ex:203`). {tokens: 10000} {tier: standard}
+- [ ] 2.5 {later: replace-prepush-with-an-async-mix-check owns it as task 3.3} The runner's default `finish_gate` becomes `precommit`. {no-behavior: pointer to another change's task}
 
 ## 3. Gates
 
