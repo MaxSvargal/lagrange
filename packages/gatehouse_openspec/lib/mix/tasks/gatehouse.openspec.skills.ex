@@ -7,20 +7,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
   folder. `--role loop` (the default) installs the skills declared under
   `skills: [only: [...]]` of `.gatehouse.exs`, all when none are, recorded
   in `.gatehouse/skills.json`. `--role operator` installs the other skills
-  and the `lagrange-loop` MCP entry as local-only files, recorded in
-  `.gatehouse/skills.local.json` and listed in `.git/info/exclude`; for
-  `claude` it also enables the gatehouse-openspec plugin in
-  `.claude/settings.local.json`, and where the estate names a loop host for
-  this repository the MCP entry is `ssh HOST 'cd ~/loops/NAME && mix
-  lagrange.loop mcp'`. A
-  foreign, edited or tracked target is left and the run exits non-zero.
+  and the `lagrange-loop` MCP entry (over ssh to the estate's loop host)
+  as local-only files, and enables the plugin for `claude`. A foreign,
+  edited or tracked target is left and the run exits non-zero.
 
-      mix gatehouse.openspec.skills --agents claude
       mix gatehouse.openspec.skills --role operator --agents claude,codex
       mix gatehouse.openspec.skills --agents claude,cursor --check
-      mix gatehouse.openspec.skills --agents claude,cursor --uninstall
 
-  `--scope user` writes under the home directory instead of the current one.
+  `--scope user` writes under the home directory; `--uninstall` removes.
   """
   use Mix.Task
 
