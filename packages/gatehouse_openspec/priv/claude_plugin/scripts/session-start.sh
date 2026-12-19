@@ -10,7 +10,10 @@
 # with no stamp, so this lock's fetch and build never reach a checkout on
 # another; a dangling link is removed, and each is named (testing/FR-1307). A
 # linked worktree lacking deps/, _build/ or a node_modules/ beside a tracked
-# package.json clones the main checkout's first (testing/FR-1507). The hook waits
+# package.json clones the main checkout's first (testing/FR-1507). A link of
+# the session's build root under _build (MIX_BUILD_ROOT) that resolves to
+# nothing is pointed at what the checkout's own link names (testing/FR-9333),
+# as a copy of _build/ENV leaves a relative priv link. The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
 # context. A session whose project directory is another repository than the
@@ -160,6 +163,20 @@ if [ -n "$common" ] && [ "$(basename "$common")" = .git ] &&
     context "$dir/$seed was missing; this session starts from a clone of $main/$seed, which is left as it was."
   done
 fi
+
+# testing/FR-9333
+here=$(pwd -P)
+root=$(cd -P "${MIX_BUILD_ROOT:-/nonexistent}" 2>/dev/null && pwd) || root=""
+case "$root" in
+"$here"/_build/?*)
+  find "$root" -type l 2>/dev/null | while read -r link; do
+    [ -e "$link" ] && continue
+    own="_build/${link#"$root/"}"
+    target=$(readlink "$own") || continue
+    case "$target" in /*) ;; *) ln -sfn "$here/${own%/*}/$target" "$link" 2>/dev/null ;; esac
+  done
+  ;;
+esac
 
 agent=$(jq -r '.agent_type // .agent // ""' <<<"$input" 2>/dev/null || true)
 case "$agent" in *lagrange-orchestrator) role=orchestrator ;; *) role=${LAGRANGE_ROLE:-} ;; esac

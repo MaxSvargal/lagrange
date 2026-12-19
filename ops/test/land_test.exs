@@ -7,6 +7,8 @@ defmodule Ops.LandTest do
 
   `coding-loop/FR-256`: the ship queue lands each branch alone once it
   merges and compiles and queues the full check after.
+  `coding-loop/FR-10242`: a branch that changes migrations lands only once
+  their chain builds on a scratch database.
   """
   use ExUnit.Case, async: true
 
@@ -14,6 +16,7 @@ defmodule Ops.LandTest do
 
   # protects: coding-loop/FR-249
   # protects: coding-loop/FR-256
+  # protects: coding-loop/FR-10242
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -26,6 +29,11 @@ defmodule Ops.LandTest do
     printf '%s %s %s\\n' "$(basename "$PWD")" "$GATEHOUSE_ACTOR" "$*" >> "#{dir}/mix.log"
     if [ "$1" = "${STUB_FAIL:-}" ]; then echo "$1 is red"; exit 1; fi
     if [ "$1" = compile ] && [ -f red.txt ]; then echo "compile is red"; exit 1; fi
+    if [ "$1" = test ] && [ -f chain-red.txt ]; then
+      echo "** (Postgrex.Error) ERROR 42703 (undefined_column) column \"tenant_id\" does not exist"
+      echo "    priv/repo/migrations/20261217194840_add_budgets.exs:12: (migration)"
+      exit 1
+    fi
     if { [ "$1" = check ] || { [ "$1" = compile ] && [ "$(basename "$PWD")" = ship ]; }; } &&
       [ -n "${STUB_MOVE:-}" ]; then
       git --git-dir="#{dir}/origin.git" update-ref refs/heads/main "refs/heads/$STUB_MOVE"
@@ -410,6 +418,23 @@ defmodule Ops.LandTest do
              ship(ctx, ["lane/a", "lane/b"], [])
 
     assert git(ctx.origin, ["show", "main:.gitignore"]) == "deps/\n_build/\na/\nb/\n"
+  end
+
+  @tag scenario: "coding-loop/FR-10242/S1"
+  test "ship: a branch whose migrations do not build on a scratch database stays", ctx do
+    migration = "priv/repo/migrations/20261217194840_add_budgets.exs"
+    helper = %{"test/test_helper.exs" => "", migration => ""}
+    branch(ctx, "lane/chain", Map.put(helper, "chain-red.txt", "red"))
+    branch(ctx, "lane/table", Map.put(helper, migration, "table"))
+
+    assert {{:ok, report}, _} = ship(ctx, ["lane/chain", "lane/one", "lane/table"], [])
+
+    assert [{"lane/chain", why}] = report.red
+    assert why =~ "the migration chain of . does not build on a scratch database at #{migration}"
+    assert why =~ "42703"
+    assert Enum.map(report.landed, &elem(&1, 0)) == ["lane/one", "lane/table"]
+    ran = ctx.log |> File.read!() |> String.split("\n", trim: true)
+    assert Enum.count(ran, &(&1 =~ " test --exclude test")) == 2
   end
 
   @tag scenario: "coding-loop/FR-256/S5"
