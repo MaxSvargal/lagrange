@@ -141,7 +141,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `systemd` user unit, or nothing for `none`, running `mix lagrange.loop
   watch` in this checkout. It prints the unit's path and the command that
   enables it, and never enables it. With no `loop: [prepare:]` it prints the
-  one the product's assets call for (`coding-loop/FR-654`).
+  one the product's assets call for (`coding-loop/FR-654`). `migrate` applies
+  the pending loop migrations of this code alone, as a runtime switch does
+  before it points the unit at new code (`coding-loop/FR-10319`).
 
   `mcp` serves every other command but `setup` as one MCP tool on standard
   input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`), recording its
@@ -252,6 +254,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case rest do
       ["setup"] ->
         setup(profile)
+
+      ["migrate"] ->
+        :ok
 
       ["mcp"] ->
         with_repo(&mcp/0, :unchecked)
@@ -2745,6 +2750,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-2059`: a start applies the pending loop migrations the way setup does.
   defp started?(["run", _ | _], opts), do: !opts[:dry_run]
   defp started?(["watch"], _opts), do: true
+  defp started?(["migrate"], _opts), do: true
   defp started?(_rest, _opts), do: false
 
   defp migrate_pending! do

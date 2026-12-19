@@ -5,11 +5,15 @@ defmodule Lagrange.Loop.SlotDeps do
   local source that holds the commit, else by the runner's own
   `mix deps.get`. A dependency `deps/` lacks is left to the preparation. What
   the runner wrote there is shared with the pool group (`Slot.share/2`), so a
-  turn run as a pool user writes it (`coding-loop/FR-10196`).
+  turn run as a pool user writes it (`coding-loop/FR-10196`). First each dangling link of the
+  checkout's build roots is pointed at its own `deps/` (`Gatehouse.OpenSpec.Warm.relink/1`).
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.Warm
   alias Lagrange.Loop.{Git, Prepared, Slot}
+
+  require Logger
 
   @type action :: :keep | {:local, Path.t()} | :fetch
 
@@ -44,9 +48,22 @@ defmodule Lagrange.Loop.SlotDeps do
   """
   @spec sync(Path.t(), keyword()) :: {:ok, [map()]} | {:error, String.t()}
   def sync(dir, opts \\ []) do
+    relinked(dir)
+
     case stale(dir) do
       [] -> {:ok, []}
       stale -> bring(dir, stale, opts)
+    end
+  end
+
+  # `coding-loop/FR-10191`: a build link into a deps cache that is gone reaches the slot's own `deps/`.
+  defp relinked(dir) do
+    case Warm.relink(dir) do
+      [] ->
+        :ok
+
+      links ->
+        Logger.info("slot #{dir}: repointed #{length(links)} dangling build link(s) at its deps/")
     end
   end
 

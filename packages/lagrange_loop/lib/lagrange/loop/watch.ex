@@ -300,7 +300,7 @@ defmodule Lagrange.Loop.Watch do
     step(root, "same_ask", fn -> Spend.same_ask(root, config) end)
     step(root, "lift_same_ask", fn -> Spend.lift_same_ask(root) end)
     host = if opts[:start] == :unit, do: path(opts)
-    unit = if host, do: Keyword.get_lazy(opts, :unit, &own_unit/0)
+    unit = if host, do: Keyword.get_lazy(opts, :unit, &ServiceUnit.own/0)
     if host, do: step(root, "own_kills", fn -> own_kills(root, config, host, unit) end)
     # After `orphans/3`, which reads the units it orphans.
     if host, do: step(root, "units", fn -> Units.collect(root, host) end)
@@ -3207,16 +3207,6 @@ defmodule Lagrange.Loop.Watch do
 
       {:error, _} ->
         :ok
-    end
-  end
-
-  # The cgroup of this process names the unit it runs in, under a systemd user manager.
-  defp own_unit do
-    with {:ok, text} <- File.read("/proc/self/cgroup"),
-         [_, unit] <- Regex.run(~r/\/([^\/\s]+)\.service\s*$/, text) do
-      unit
-    else
-      _ -> nil
     end
   end
 

@@ -137,6 +137,20 @@ defmodule Lagrange.Loop.Settle do
     end
   end
 
+  @doc """
+  The class and the line this pass would answer the ask `text` of `run`
+  with, at the base `commit`, for the runner to give in the run's session before any item
+  opens (`coding-loop/FR-10402`); nil when the pass would hold, escalate or
+  leave it.
+  """
+  @spec in_session(Path.t(), String.t(), struct(), String.t()) :: {String.t(), String.t()} | nil
+  def in_session(root, commit, run, text) do
+    case classify(root, commit, %{run | ask: text}, %{names: names(root, commit), standing: []}) do
+      {class, {:answer, line}} -> {class, line}
+      _ -> nil
+    end
+  end
+
   defp ask(root, run, ctx) do
     text = run.ask
 

@@ -25,6 +25,19 @@ it again at 05:26Z"). The orchestrator switched the runtime by hand
 - The backoff of an identical refusal ends when the running code, the pin
   or the loop's settings change (`coding-loop/FR-10246`).
 
+- Follow-up of the review of 2026-12-19 (`runtime-host.md`, D2 to D10,
+  lane lgruntime-1219): the copy is a clone whose branches follow its
+  origin, the pin bump builds in its own build root and retries a failed
+  tag (`coding-loop/FR-10315`); the running commit is the compiled one, and a
+  unit with the runtime drop-in gets its first copy (`coding-loop/FR-10316`);
+  the drop-in is the own unit's, read back after the reload, and converge
+  owns the `60-` drop-ins (`coding-loop/FR-10317`); a failed restart of the code
+  follow is tried again (`coding-loop/FR-10318`); git calls are bounded, a
+  failed switch leaves no copy, and a switch migrates first
+  (`coding-loop/FR-10319`). `coding-loop/FR-10315` replaces the single try of
+  `coding-loop/FR-653`; `coding-loop/FR-10316` replaces "the pin the first tick
+  read" of `coding-loop/FR-1940/S3` with the compiled commit.
+
 ## Impact
 
 `packages/lagrange_loop`: `Lagrange.Loop.Runtime` (new), `Pin`, `Refusals`,

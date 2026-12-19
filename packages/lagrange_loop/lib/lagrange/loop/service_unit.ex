@@ -100,6 +100,20 @@ defmodule Lagrange.Loop.ServiceUnit do
   @spec name(HostProfile.t()) :: String.t()
   def name(profile), do: "lagrange-loop-" <> slug(Path.basename(profile.checkout))
 
+  @doc """
+  The service unit this process runs in, without `.service`, read from
+  `cgroup` (default `/proc/self/cgroup`); nil outside one (`coding-loop/FR-10317`).
+  """
+  @spec own(Path.t()) :: String.t() | nil
+  def own(cgroup \\ "/proc/self/cgroup") do
+    with {:ok, text} <- File.read(cgroup),
+         [_, unit] <- Regex.run(~r/\/([^\/\s]+)\.service\s*$/, text) do
+      unit
+    else
+      _ -> nil
+    end
+  end
+
   defp slug(text), do: String.replace(text, ~r/[^A-Za-z0-9_-]+/, "-")
 
   defp render(:systemd, home, unit) do

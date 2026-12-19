@@ -183,7 +183,46 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   end
 
   @doc """
-  Rebases `lane` on commit `old` unless it already descends from it; a
+  Whether `lane`'s HEAD descends from commit `old` and holds no commit of its
+  own whose patch id `old` already has since the branch's first own commit
+  (`coding-loop/FR-10454`).
+  """
+  @spec rebased?(Path.t(), String.t()) :: boolean()
+  def rebased?(lane, old) do
+    with {:ok, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]),
+         {:ok, own} <- git(lane, ["rev-list", "--no-merges", "--reverse", old <> "..HEAD"]) do
+      case String.split(own, "\n", trim: true) do
+        [] ->
+          true
+
+        [first | _] ->
+          MapSet.disjoint?(
+            patch_ids(lane, old <> "..HEAD"),
+            patch_ids(lane, first <> "^.." <> old)
+          )
+      end
+    else
+      {:error, _} -> false
+    end
+  end
+
+  defp patch_ids(lane, range) do
+    {out, _} =
+      System.cmd(
+        "sh",
+        ["-c", ~s(git log -p --no-merges "$1" | git patch-id --stable), "sh", range],
+        cd: lane,
+        stderr_to_stdout: false
+      )
+
+    for line <- String.split(out, "\n", trim: true),
+        into: MapSet.new(),
+        do: hd(String.split(line))
+  end
+
+  @doc """
+  Rebases `lane` on commit `old` unless `rebased?/2` holds; the rebase drops
+  each commit whose patch `old` already has. A
   rebase that changed `mix.lock` checks the lane's dependencies
   (`coding-loop/FR-832`), `{:wait, "rebase", finding}` when a fetch does
   not mend them.
@@ -191,10 +230,13 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @spec rebase(Path.t(), String.t()) ::
           :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def rebase(lane, old) do
-    with {:error, _} <- git(lane, ["merge-base", "--is-ancestor", old, "HEAD"]) do
+    if rebased?(lane, old) do
+      :ok
+    else
       {:ok, before} = git(lane, ["rev-parse", "HEAD"])
 
-      with {:error, out} <- git(lane, ["rebase", "-q", old], env: @runner_env),
+      with {:error, out} <-
+             git(lane, ["rebase", "-q", "--force-rebase", old], env: @runner_env),
            {:conflict, files} <- resolve_archived(lane) do
         _ = git(lane, ["rebase", "--abort"])
 
@@ -207,8 +249,6 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
       else
         _rebased -> ready(lane, before, "HEAD", "rebase")
       end
-    else
-      {:ok, _} -> :ok
     end
   end
 
@@ -267,6 +307,18 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     case Gatehouse.MessageCheck.range(lane, old <> "..HEAD") do
       :ok -> :ok
       {:error, found} -> {:error, "messages", Gatehouse.MessageCheck.format(found)}
+    end
+  end
+
+  @doc """
+  `Gatehouse.Landing.checks/2` on `lane` against `old` (`coding-loop/FR-10391`):
+  `{:error, "static", finding}` holds each finding the base does not have.
+  """
+  @spec landing(Path.t(), String.t()) :: :ok | {:error, String.t(), String.t()}
+  def landing(lane, old) do
+    case Gatehouse.Landing.checks(lane, old) do
+      {:ok, _inherited} -> :ok
+      {:error, found} -> {:error, "static", Enum.map_join(found, "\n", & &1.message)}
     end
   end
 

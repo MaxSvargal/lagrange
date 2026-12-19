@@ -140,10 +140,9 @@ defmodule Lagrange.Loop.PinWatch do
   defp running?(root, dep, live) do
     last =
       Event
-      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "pin_raise" and data[:dep] == ^dep)
-      |> Ash.read!()
-      |> List.last()
+      |> Ash.Query.for_read(:last_of_kind, %{repo_root: root, kind: "pin_raise"})
+      |> Ash.Query.filter(data[:dep] == ^dep)
+      |> Ash.read_one!()
 
     match?(%{data: %{"state" => "started"}}, last) and live.(dep)
   end

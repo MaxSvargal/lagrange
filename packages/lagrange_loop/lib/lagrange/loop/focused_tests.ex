@@ -40,7 +40,8 @@ defmodule Lagrange.Loop.FocusedTests do
         @usage
 
       {:ok, relative} ->
-        local = fn -> Keyword.get(opts, :local, &local/2).(dir, groups(dir, relative)) end
+        here = fn dir, groups -> local_or_seat(dir, groups, relative) end
+        local = fn -> Keyword.get(opts, :local, here).(dir, groups(dir, relative)) end
 
         case choose(Keyword.get(opts, :choose, &Route.choose/2), dir) do
           {:local, line} ->
@@ -179,6 +180,49 @@ defmodule Lagrange.Loop.FocusedTests do
     if app != "." and File.dir?(deps) and not File.dir?(Path.join([dir, app, "deps"])),
       do: [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", deps}],
       else: [{"MIX_ENV", "test"}]
+  end
+
+  # coding-loop/FR-10458: with no container engine here a test needing the
+  # database cannot run; a host with `lagrange-lane-run` sends the files to a seat.
+  defp local_or_seat(dir, groups, relative) do
+    with exe when is_binary(exe) <- System.find_executable("lagrange-lane-run"),
+         false <- docker?() do
+      args = [repo(dir), "files:" <> Enum.join(relative, ","), "--wait", "1800"]
+      IO.puts("route: no docker here; " <> Enum.join(["lagrange-lane-run" | args], " "))
+
+      {_, code} =
+        Lagrange.Loop.Spawn.cmd(exe, args,
+          cd: dir,
+          into: IO.stream(:stdio, :line),
+          stderr_to_stdout: true,
+          max_output: :infinity,
+          deadline: 1_900_000
+        )
+
+      code
+    else
+      _ -> local(dir, groups)
+    end
+  end
+
+  defp docker? do
+    with exe when is_binary(exe) <- System.find_executable("docker"),
+         {_, 0} <-
+           Lagrange.Loop.Spawn.cmd(exe, ["info"], stderr_to_stdout: true, deadline: 10_000) do
+      true
+    else
+      _ -> false
+    end
+  end
+
+  defp repo(dir) do
+    case Lagrange.Loop.Spawn.cmd("git", ["-C", dir, "remote", "get-url", "origin"],
+           stderr_to_stdout: true,
+           deadline: 30_000
+         ) do
+      {url, 0} -> url |> String.trim() |> Path.basename(".git")
+      _ -> Path.basename(Path.expand(dir))
+    end
   end
 
   defp local(dir, groups) do

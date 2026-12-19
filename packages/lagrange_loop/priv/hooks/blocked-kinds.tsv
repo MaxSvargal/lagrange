@@ -1,0 +1,16 @@
+# The blocked kinds of a coder's closing note and what is never a blocker (coding-loop/FR-10017): CLASS<TAB>NAME<TAB>GLOSS.
+# Lagrange.Loop.Blocked admits the wait and escalation kinds, the coder prompt names every row, and
+# turn-waits.sh writes a never row's gloss for `{never:NAME}` in a refusal.
+wait	waits_on_task	an earlier task of this change, named in `on`, is not on this branch
+wait	waits_on_change	another change, named in `on`, has not landed
+escalation	data_loss
+escalation	money
+escalation	security
+escalation	tenant_isolation
+escalation	irreversible
+escalation	spec_contradiction	approved specs contradict each other
+escalation	product_question	a choice a person using the product would notice
+never	gate	a gate queued behind another run or a busy seat (end the turn: the runner gates your task's commit after it)
+never	environment	a dependency off its lock or a host this checkout cannot reach (an environment fault: the runner refetches, waits or resumes)
+never	result	a test result you have not seen (the runner's check is the proof)
+never	test_edit	an edit to a test file that this change's tasks or contract declare (`test_integrity` accepts it)

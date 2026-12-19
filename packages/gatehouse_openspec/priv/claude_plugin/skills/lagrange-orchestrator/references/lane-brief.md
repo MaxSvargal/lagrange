@@ -34,9 +34,11 @@ House rules.
 - Never execute or source a file in a shared temp directory you did not
   create in this run.
 - One git command per shell call; never chain a commit.
-- Every wait is a blocking until-loop with a 10-minute tool timeout; never
-  end your turn while anything you started still runs. No progress for 30
-  minutes: stop and report what is left.
+- Wait on a seat run with one foreground `lagrange-lane-run REPO GATE --wait 570`
+  (Bash timeout 600000), never a hand-written until-loop: its exit 75 "still
+  running" means run the same command again, which waits on the same run.
+  Never end your turn while anything you started still runs. No progress for
+  30 minutes: stop and report what is left.
 - Never pipe git push; check its exit status and git ls-remote.
 - Decide yourself and hand in finished work; never stop on a question.
   Only a needed spec correction or a fatal environment fault stops you;
@@ -54,10 +56,10 @@ Task. Problem with evidence (paths, counts, log lines), what is ruled out,
 what done looks like, the tests to add first, the draft change and its
 FR ids from `mix gatehouse.openspec.id_next`.
 
-Gate. `mix gatehouse.openspec.check` and the compile above here. On GATE_HOST:
-`ssh GATE_HOST lagrange-lane-gate REPO GATE --commit=TIP --wait`, a bundle
-when the mirror lacks the tip; on "busy" or "below the floor" wait with a
-blocking until-loop, at most 3 runs. Push BRANCH fast-forward only.
+Gate. `mix gatehouse.openspec.check` and the compile above here. On a seat:
+`lagrange-lane-run REPO GATE --wait 570` from WORKTREE, rerun while it exits 75
+("still running"); a green precommit there is the verdict `mix gatehouse.lane.push`
+reads. Push BRANCH fast-forward only.
 
 Report REPORT: findings, files written, drafts, gate lines, the tip.
 Remove the worktree at the end. The very last action: append

@@ -1,4 +1,5 @@
 # protects: gates/FR-066 - a non-trunk push checks each pushed tree once and retries a bare failure once.
+# protects: gates/FR-066 - a finding the remote's main also has is a base note; only the others refuse the push.
 # protects: testing/FR-9183 a push to a GitHub remote runs no check.
 defmodule Gatehouse.GithooksPrePushTreeTest do
   use ExUnit.Case, async: true
@@ -149,6 +150,46 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     assert out =~ "openspec/specs/x.md: names no requirement"
     refute out =~ "retrying once"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
+  end
+
+  # The remote's main is the lane's parent commit.
+  defp remote_main!(%{root: root, repo: repo}) do
+    remote = Path.join(root, "remote.git")
+    git!(root, ["init", "-q", "--bare", remote])
+    git!(repo, ["remote", "add", "origin", remote])
+    git!(repo, ["push", "-q", "--no-verify", "origin", "HEAD~1:refs/heads/main"])
+    repo |> git!(["rev-parse", "HEAD~1"]) |> String.trim()
+  end
+
+  test "a finding the main of the remote also has is a base note, not a red", ctx do
+    main = remote_main!(ctx)
+
+    lane =
+      "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n\nopenspec.check:\n  1s\n"
+
+    base =
+      "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n\nopenspec.check:\n  9s\n"
+
+    assert {0, out, calls} = hook(ctx, [{1, lane}, {1, base}])
+
+    assert out =~ "also on origin's main #{String.slice(main, 0, 12)}: base notes, not reds"
+    assert ["gatehouse.passed" <> _, "openspec.check", "openspec.check --root " <> dir] = calls
+    refute File.exists?(dir)
+    refute ctx.repo |> git!(["worktree", "list"]) |> String.contains?(dir)
+  end
+
+  test "a finding main does not have still fails the push, named alone", ctx do
+    remote_main!(ctx)
+    old = "  openspec/specs/x.md: names no requirement\n"
+    new = "  openspec/specs/y.md: names no requirement\n"
+    lane = "\nspec_refs failed:\n" <> old <> new
+    base = "\nspec_refs failed:\n" <> old
+
+    assert {1, out, _calls} = hook(ctx, [{1, lane}, {1, base}])
+
+    assert out =~
+             "pre-push: 1 finding is not on origin's main:\nspec_refs failed: " <>
+               String.trim(new)
   end
 
   @tag scenario: "testing/FR-9183/S1"

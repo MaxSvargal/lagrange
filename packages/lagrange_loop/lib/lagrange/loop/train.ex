@@ -20,7 +20,8 @@ defmodule Lagrange.Loop.Train do
   @doc """
   Reads the mirror's heads under `land: [intake: PREFIX]`: queues each head
   not queued in a worktree under `worktrees`, pushes a landed entry's merge
-  to the mirror's `main` and `green` (only a mirror on this machine,
+  to the mirror's `main`, never `green`, which only the host's check moves
+  (`coding-loop/FR-10391`; only a mirror on this machine,
   `coding-loop/FR-685`), opens one inbox item for a returned
   entry keyed by its branch and head, and deletes each settled branch on
   the mirror with its worktree. `opts`: `:prepare` (default true), `:warm`
@@ -102,8 +103,7 @@ defmodule Lagrange.Loop.Train do
             {:ok, ""}
 
           {:error, _} ->
-            refspecs = [merge <> ":refs/heads/main", merge <> ":refs/heads/green"]
-            Git.run(root, ["push", "-q", "--atomic", "origin" | refspecs])
+            Git.run(root, ["push", "-q", "origin", merge <> ":refs/heads/main"])
         end
       end
 
@@ -177,7 +177,7 @@ defmodule Lagrange.Loop.Train do
   @doc """
   Settles the hand-offs of loop runs (`coding-loop/FR-155`): for each
   change whose newest landing event is `land_queued`, a landed outcome of
-  its branch and head is pushed to the mirror's `main` and `green` under
+  its branch and head is pushed to the mirror's `main` under
   `push: true` (an `unpushed` item otherwise) and recorded `landed` under
   the run's loop; a returned outcome, or an entry gone from the queue
   without one, is recorded `land_returned` with its step and finding
@@ -219,8 +219,9 @@ defmodule Lagrange.Loop.Train do
     :ok
   end
 
-  # coding-loop/FR-2070: a failed entry whose change a newer hand-off took
-  # over would stay first in the queue and stop every landing behind it.
+  # coding-loop/FR-2070: a failed entry no waiting hand-off names leaves the queue with a
+  # `superseded` outcome line and a `train` item naming its head and lane; a lane with
+  # uncommitted files stays (coding-loop/FR-10394).
   defp superseded(root, config, queue, outcomes, waiting) do
     named = MapSet.new(waiting, & &1.data["branch"])
     intake = get_in(config, [:land, :intake])
@@ -232,8 +233,32 @@ defmodule Lagrange.Loop.Train do
           %{"outcome" => "failed"},
           outcomes |> Enum.filter(&(&1["branch"] == branch and &1["head"] == head)) |> List.last()
         ) do
+      lane = entry["lane"]
+      kept? = is_binary(lane) and File.dir?(lane) and Git.changed(lane) != []
+      dir = Store.dir(root)
+
+      Store.log(
+        dir,
+        Map.merge(Map.take(entry, ["branch", "head", "change", "lane"]), %{
+          "outcome" => "superseded",
+          "reason" => "returned",
+          "time" => DateTime.to_iso8601(DateTime.utc_now())
+        })
+      )
+
+      Inbox.open(root, %{
+        kind: "train",
+        addressee: "orchestrator",
+        change: entry["change"],
+        key: "train:#{branch}:#{head}",
+        reason:
+          "#{branch} at #{String.slice(head, 0, 9)} failed its landing and left the queue" <>
+            if(kept?, do: "; its lane #{lane} keeps uncommitted files", else: ""),
+        data: %{"branch" => branch, "head" => head, "lane" => lane}
+      })
+
       Queue.dequeue(root, branch)
-      remove_lane(root, entry["lane"])
+      if not kept?, do: remove_lane(root, lane)
     end
   end
 
@@ -267,8 +292,10 @@ defmodule Lagrange.Loop.Train do
             true
 
           {:error, _} ->
-            refspecs = [merge <> ":refs/heads/" <> base, merge <> ":refs/heads/green"]
-            match?({:ok, _}, Git.run(root, ["push", "-q", "--atomic", "origin" | refspecs]))
+            match?(
+              {:ok, _},
+              Git.run(root, ["push", "-q", "origin", merge <> ":refs/heads/" <> base])
+            )
         end
 
     tree = Git.run!(root, ["rev-parse", merge <> "^{tree}"])

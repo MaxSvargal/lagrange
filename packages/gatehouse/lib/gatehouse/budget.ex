@@ -519,6 +519,23 @@ defmodule Gatehouse.Budget do
     end
   end
 
+  @doc """
+  The memory this run's seat may hold, in bytes: the least of the machine's RAM and each
+  numeric `memory.high` or `memory.max` up its own control group, read under `root`.
+  """
+  @spec share(Path.t()) :: non_neg_integer() | nil
+  def share(root \\ "/") do
+    total = if root == "/", do: total(), else: meminfo(root, "MemTotal")
+
+    limits =
+      for group <- cgroup_chain(root),
+          file <- ["memory.high", "memory.max"],
+          value <- bytes(Path.join([root, "sys/fs/cgroup", group]), file),
+          do: value
+
+    Enum.min(Enum.filter([total | limits], & &1), fn -> nil end)
+  end
+
   @doc "This machine's RAM in bytes, or nil when it cannot be read."
   def total do
     case :os.type() do

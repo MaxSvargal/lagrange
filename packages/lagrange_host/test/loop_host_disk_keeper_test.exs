@@ -9,7 +9,8 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # checkouts and build trees; coding-loop/FR-1908 the health service passes the
   # role's disk floor; deployment/FR-9183 under the floor a pass reclaims dead
   # worktrees, quiet build caches, aborted git writes and stale mix scratch, and
-  # fails while still under it.
+  # fails while still under it; coding-loop/FR-10191 it keeps a deps cache a build link
+  # points into.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -386,6 +387,27 @@ echo "/dev/x 1000 900 100 90% /"
     assert out =~ "removed #{home}/lanes/dead\n", out
     assert out =~ "<3>lagrange-disk-keeper: free 10% of /, under the floor of 25%\n", out
     refute out =~ "lagrange-disk-keeper: reclaim", out
+  end
+
+  # RESHER slots on 178 on 2026-12-19: the pass removed a deps cache that 33 to 99 build links of each slot named.
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "under the floor a quiet deps cache a _build link points into is kept", %{tmp_dir: dir} do
+    home = Path.join(dir, "home/u")
+    tmp = Path.join(dir, "t")
+    File.mkdir_p!(tmp)
+    linked = Path.join(home, ".cache/lagrange-mix/r/deps-linked")
+    loose = Path.join(home, ".cache/lagrange-mix/r/deps-loose")
+    file!(linked, "deps/d/priv/x", 0)
+    file!(loose, "deps/d/priv/x", 0)
+    link = Path.join(home, "slots/1/_build/test/lib/d/priv")
+    File.mkdir_p!(Path.dirname(link))
+    File.ln_s!(Path.join(linked, "deps/d/priv"), link)
+    age!(Path.join(dir, "home"), 10)
+
+    {out, _} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--floor", "25", "--home", home])
+
+    assert File.exists?(Path.join(link, "x")), out
+    refute File.exists?(loose), out
   end
 
   @tag scenario: "deployment/FR-9183/S2"

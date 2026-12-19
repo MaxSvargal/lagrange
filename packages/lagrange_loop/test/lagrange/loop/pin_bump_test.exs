@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-653 the watch moves a product's Lagrange pin to
-# each new stable tag through the product's gates.
+# each new stable tag through the product's gates; coding-loop/FR-10315 a failed
+# tag is tried again an hour later, three tries in all.
 defmodule Lagrange.Loop.PinBumpTest do
   use Lagrange.Loop.Case, async: true
 
@@ -188,5 +189,23 @@ defmodule Lagrange.Loop.PinBumpTest do
     assert bump(no_pin, []) == :off
     refute_received {:upgrade, _}
     assert tick(no_pin).pin_bump == :off
+  end
+
+  @tag scenario: "coding-loop/FR-10315/S2"
+  test "a failed tag is tried again an hour later, three tries in all", %{dir: dir} do
+    {lagrange, a, _b} = lagrange!(dir)
+    root = product!(dir, lagrange, a)
+    opts = opts(dir, upgrade(lagrange, {:failed, "deps.get"}), &pass/1)
+    later = fn n -> opts ++ [now: DateTime.add(DateTime.utc_now(), n * 3601)] end
+
+    assert {:failed, _} = bump(root, opts)
+    assert bump(root, opts) == :tried
+    assert {:failed, _} = bump(root, later.(1))
+    assert {:failed, _} = bump(root, later.(2))
+    assert bump(root, later.(3)) == :tried
+
+    assert length(bumps(root)) == 3
+    assert locked(root) =~ a
+    assert [_item] = items(root)
   end
 end

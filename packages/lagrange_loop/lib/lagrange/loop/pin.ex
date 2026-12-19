@@ -41,29 +41,16 @@ defmodule Lagrange.Loop.Pin do
   end
 
   @doc """
-  The pin of the code this BEAM runs, read once: the `:pin` option, the
-  commit of the runtime copy it runs (`Runtime.copy/2`), or `root`'s
-  `mix.lock`.
+  The Lagrange commit this BEAM runs: the `:pin` option, else the commit its
+  code was compiled from (`Lagrange.Loop.Build.commit/0`, `coding-loop/FR-10316`),
+  else, for code compiled outside git, `root`'s `mix.lock`.
   """
   @spec running(Path.t(), keyword()) :: String.t() | nil
   def running(root, opts) do
     Keyword.get_lazy(opts, :pin, fn ->
-      key = {__MODULE__, root}
-
-      case :persistent_term.get(key, :unread) do
-        :unread ->
-          pin =
-            case Runtime.copy(root) do
-              nil -> root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
-              dir -> Runtime.commit(dir)
-            end
-
-          :persistent_term.put(key, pin)
-          pin
-
-        pin ->
-          pin
-      end
+      Lagrange.Loop.Build.commit(fn ->
+        root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
+      end)
     end)
   end
 
@@ -129,7 +116,7 @@ defmodule Lagrange.Loop.Pin do
     pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
     running = running(root, opts)
 
-    if pin == running do
+    if pin in [nil, running] do
       {:ok, result}
     else
       reason =
@@ -155,7 +142,7 @@ defmodule Lagrange.Loop.Pin do
     at = "#{String.slice(up, 0, 12)} on #{base}"
 
     cond do
-      new != running ->
+      new not in [nil, running] ->
         {:pin,
          "#{at} pins Lagrange #{new || "none"} and the watch runs #{running || "none"}: it " <>
            "moves the checkout, runs mix deps.get and restarts on the new pin"}
@@ -325,7 +312,7 @@ defmodule Lagrange.Loop.Pin do
 
   # coding-loop/FR-10244: a watch on a runtime copy moves to a copy of the new pin.
   defp prepare(root) do
-    if Runtime.copy(root), do: Runtime.switch(root), else: deps_get(root)
+    if Runtime.runs_copy?(root), do: Runtime.switch(root), else: deps_get(root)
   end
 
   @doc "The last ten lines of a command's output."

@@ -13,6 +13,7 @@ defmodule Lagrange.Loop.Store.Hold do
   postgres do
     table("holds")
     repo(Lagrange.Loop.Repo)
+    migration_defaults(until: "fragment(\"now() + interval '7 days'\")")
 
     custom_indexes do
       index([:repo_root, :target],

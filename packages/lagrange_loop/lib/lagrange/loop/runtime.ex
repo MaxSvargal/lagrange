@@ -12,9 +12,7 @@ defmodule Lagrange.Loop.Runtime do
   """
   @moduledoc tier: :internal
 
-  require Ash.Query
-
-  alias Lagrange.Loop.{Config, Git, HostProfile, Inbox, Pin, ServiceUnit}
+  alias Lagrange.Loop.{Config, Git, HostProfile, Inbox, Pin, PrivateBuild, ServiceUnit}
   alias Lagrange.Loop.Store.Event
 
   @lag_s 1800
@@ -41,33 +39,66 @@ defmodule Lagrange.Loop.Runtime do
   end
 
   @doc """
+  Whether the watch in `root` runs, or is declared to run, a runtime copy:
+  its `LAGRANGE_PATH` is one (`copy/2`), or its unit has the drop-in
+  `60-<checkout>-runtime.conf` (`coding-loop/FR-10316`). Options as `switch/2`.
+  """
+  @spec runs_copy?(Path.t(), keyword()) :: boolean()
+  def runs_copy?(root, opts \\ []) do
+    env = opts[:env] || Lagrange.Env.all()
+    copy(root, env) != nil or File.exists?(dropin(root, env, opts))
+  end
+
+  @doc """
   Moves the unit of the watch in `root` to a runtime copy of the commit
-  `root`'s `mix.lock` pins: `:ok` or `{:error, output}`. Options: `:env`
-  (default the system's), `:elixir_lib` (the toolchain, `ServiceUnit.mix/1`)
-  and `:path` (where `systemctl` is found, default `PATH`).
+  `root`'s `mix.lock` pins: `:ok` or `{:error, output}`. The first copy goes
+  to `~/.local/share/lagrange`, later ones beside the running copy. The copy
+  is a clone whose branches follow its origin's, so `mix lagrange.upgrade`
+  can fetch and find a ref in it (`coding-loop/FR-10315`). After `deps.get`,
+  `compile` and `lagrange.loop migrate` with the copy, the drop-in of the
+  unit the watch runs in is rewritten and its effective environment read
+  back (`coding-loop/FR-10317`); every copy but the new and the running one is
+  removed whether the switch succeeds or not (`coding-loop/FR-10319`). Options:
+  `:env` (default the system's), `:elixir_lib` (the toolchain,
+  `ServiceUnit.mix/1`), `:path` (where `systemctl` is found, default `PATH`)
+  and `:unit` (default the unit in `/proc/self/cgroup`, else the checkout's).
   """
   @spec switch(Path.t(), keyword()) :: :ok | {:error, String.t()}
   def switch(root, opts \\ []) do
     env = opts[:env] || Lagrange.Env.all()
-    running = env["LAGRANGE_PATH"]
+    running = copy(root, env)
     slug = slug(root)
 
-    with {url, sha} <-
-           Pin.git(text(File.read(Path.join(root, "mix.lock"))), "lagrange") ||
-             {:error, "mix.lock pins no git lagrange"},
-         copy = Path.join(Path.dirname(running), "#{slug}-#{String.slice(sha, 0, 10)}"),
-         build = copy <> ".build",
-         :ok <- copied(copy, url, sha),
+    case Pin.git(text(File.read(Path.join(root, "mix.lock"))), "lagrange") do
+      nil ->
+        {:error, "mix.lock pins no git lagrange"}
+
+      {url, sha} ->
+        share = if running, do: Path.dirname(running), else: share(env)
+        copy = Path.join(share, "#{slug}-#{String.slice(sha, 0, 10)}")
+        result = switched(root, {url, sha, copy}, env, opts)
+        prune(share, slug, if(result == :ok, do: [copy, running], else: [running]))
+        result
+    end
+  end
+
+  defp switched(root, {url, sha, copy}, env, opts) do
+    build = copy <> ".build"
+
+    with :ok <- copied(copy, url, sha),
          :ok <- seeded(env["MIX_BUILD_ROOT"] || Path.join(root, "_build"), build),
          {:ok, mix} <- ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))),
          run_env = [{"LAGRANGE_PATH", copy}, {"MIX_BUILD_ROOT", build}],
          :ok <- cmd(mix, ["deps.get"], cd: root, env: run_env),
+         :ok <- intact(build),
          :ok <- cmd(mix, ["compile"], cd: root, env: run_env),
-         :ok <- dropin(root, env, run_env),
-         :ok <- reload(opts[:path] || env["PATH"] || "") do
-      prune(Path.dirname(copy), slug, [copy, running])
+         :ok <- cmd(mix, ["lagrange.loop", "migrate"], cd: root, env: run_env) do
+      pointed(root, env, run_env, opts)
     end
   end
+
+  defp share(env),
+    do: Path.join(env["HOME"] || System.user_home!(), ".local/share/lagrange")
 
   defp copied(copy, url, sha) do
     tmp = copy <> ".tmp"
@@ -79,7 +110,11 @@ defmodule Lagrange.Loop.Runtime do
       File.mkdir_p!(tmp)
 
       with :ok <- cmd("git", ["init", "-q"], cd: tmp),
-           :ok <- cmd("git", ["fetch", "-q", "--depth", "1", "--no-tags", url, sha], cd: tmp),
+           :ok <- cmd("git", ["remote", "add", "origin", url], cd: tmp),
+           :ok <-
+             cmd("git", ["config", "remote.origin.fetch", "+refs/heads/*:refs/heads/*"], cd: tmp),
+           :ok <- cmd("git", ["fetch", "-q", "--update-head-ok", "--tags", "origin"], cd: tmp),
+           :ok <- fetched(tmp, sha),
            :ok <- cmd("git", ["checkout", "-q", "--detach", sha], cd: tmp) do
         File.rm_rf!(copy)
         File.rename!(tmp, copy)
@@ -87,23 +122,52 @@ defmodule Lagrange.Loop.Runtime do
     end
   end
 
+  defp fetched(tmp, sha) do
+    if Git.commit(tmp, sha),
+      do: :ok,
+      else: cmd("git", ["fetch", "-q", "origin", sha], cd: tmp)
+  end
+
   defp seeded(from, build) do
     if File.dir?(build) or not File.dir?(from),
       do: :ok,
-      else: cmd("cp", ["-a", "--reflink=auto", from, build], [])
+      else: seed(from, build)
   end
 
-  defp dropin(root, env, run_env) do
-    slug = slug(root)
-    home = env["HOME"] || System.user_home!()
+  defp seed(from, build) do
+    with :ok <- cmd("cp", ["-a", "--reflink=auto", from, build], []),
+         do: PrivateBuild.repoint(from, build)
+  end
 
-    file =
-      Path.join([home, ".config/systemd/user", unit(root) <> ".d", "60-#{slug}-runtime.conf"])
+  defp intact(build) do
+    case PrivateBuild.dangling(build) do
+      [] ->
+        :ok
 
+      links ->
+        {:error, "build root #{build} holds dangling priv links: " <> Enum.join(links, ", ")}
+    end
+  end
+
+  defp dropin(root, env, opts),
+    do:
+      Path.join([
+        home(env),
+        ".config/systemd/user",
+        unit(root, opts) <> ".service.d",
+        "60-#{slug(root)}-runtime.conf"
+      ])
+
+  defp home(env), do: env["HOME"] || System.user_home!()
+
+  # coding-loop/FR-10317: the drop-in of the unit the watch runs in, kept only once the unit reads it back.
+  defp pointed(root, env, run_env, opts) do
+    file = dropin(root, env, opts)
     keys = Enum.map(run_env, fn {k, _} -> ~s|Environment="#{k}=| end)
+    before = File.read(file)
 
     kept =
-      case File.read(file) do
+      case before do
         {:ok, text} ->
           text |> String.split("\n", trim: true) |> Enum.reject(&String.starts_with?(&1, keys))
 
@@ -111,26 +175,73 @@ defmodule Lagrange.Loop.Runtime do
           ["[Service]"]
       end
 
-    File.mkdir_p!(Path.dirname(file))
-
     lines = kept ++ Enum.map(run_env, fn {k, v} -> ~s|Environment="#{k}=#{v}"| end)
-    File.write!(file, Enum.join(lines, "\n") <> "\n")
+    cmd_env = [env: [{"HOME", home(env)}]]
+
+    with {:ok, systemctl} <- systemctl(opts[:path] || env["PATH"] || "") do
+      File.mkdir_p!(Path.dirname(file))
+      File.write!(file, Enum.join(lines, "\n") <> "\n")
+
+      with :ok <- cmd(systemctl, ["--user", "daemon-reload"], cmd_env),
+           :ok <- effective(systemctl, unit(root, opts), run_env, cmd_env) do
+        :ok
+      else
+        error ->
+          case before do
+            {:ok, text} -> File.write!(file, text)
+            _ -> File.rm(file)
+          end
+
+          _ = cmd(systemctl, ["--user", "daemon-reload"], cmd_env)
+          error
+      end
+    end
   end
 
-  defp reload(path) do
+  defp effective(systemctl, unit, run_env, cmd_env) do
+    args = ["--user", "show", "-p", "Environment", "--value", unit <> ".service"]
+
+    case Lagrange.Loop.Spawn.cmd(
+           systemctl,
+           args,
+           [stderr_to_stdout: true, deadline: 30_000] ++ cmd_env
+         ) do
+      {out, 0} ->
+        seen =
+          for pair <- String.split(out),
+              [k, v] <- [String.split(pair, "=", parts: 2)],
+              into: %{},
+              do: {k, v}
+
+        wrong = for {k, v} <- run_env, seen[k] != v, do: "#{k}=#{seen[k] || "unset"}"
+
+        if wrong == [],
+          do: :ok,
+          else:
+            {:error,
+             "#{unit} reads #{Enum.join(wrong, " ")} after the reload: a later drop-in overrides " <>
+               "60-*-runtime.conf; the drop-in is put back"}
+
+      {out, status} ->
+        {:error, "systemctl show exited #{status}: #{Pin.tail(out)}"}
+    end
+  end
+
+  defp systemctl(path) do
     case :os.find_executable(~c"systemctl", String.to_charlist(path)) do
       false -> {:error, "no systemctl on PATH"}
-      exe -> cmd(List.to_string(exe), ["--user", "daemon-reload"], [])
+      exe -> {:ok, List.to_string(exe)}
     end
   end
 
   defp prune(dir, slug, keep) do
     shape = ~r/^#{Regex.escape(slug)}-[0-9a-f]{7,40}(\.build|\.tmp)?$/
 
-    for name <- File.ls!(dir),
+    for {:ok, names} <- [File.ls(dir)],
+        name <- names,
         Regex.match?(shape, name),
         path = Path.join(dir, name),
-        String.replace(path, ~r/\.(build|tmp)$/, "") not in keep,
+        String.ends_with?(name, ".tmp") or String.replace(path, ~r/\.build$/, "") not in keep,
         do: File.rm_rf!(path)
 
     :ok
@@ -180,14 +291,14 @@ defmodule Lagrange.Loop.Runtime do
   @spec last(Path.t()) :: struct() | nil
   def last(root) do
     Event
-    |> Ash.Query.filter(repo_root == ^root and kind == "runtime")
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
-    |> Ash.Query.limit(1)
+    |> Ash.Query.for_read(:last_of_kind, %{repo_root: root, kind: "runtime"})
     |> Ash.read_one!()
   end
 
   defp apart?(%{data: d} = last, now),
-    do: d["running"] != d["pinned"] and DateTime.diff(now, last.inserted_at) > @lag_s
+    do:
+      d["pinned"] != nil and d["running"] != d["pinned"] and
+        DateTime.diff(now, last.inserted_at) > @lag_s
 
   defp item(root, last, now) do
     %{
@@ -219,7 +330,8 @@ defmodule Lagrange.Loop.Runtime do
   defp short(nil), do: "none"
   defp short(sha), do: String.slice(sha, 0, 10)
 
-  defp unit(root), do: ServiceUnit.name(%HostProfile{checkout: root}) <> ".service"
+  defp unit(root, opts),
+    do: opts[:unit] || ServiceUnit.own() || ServiceUnit.name(%HostProfile{checkout: root})
 
   defp slug(root),
     do:

@@ -90,4 +90,16 @@ defmodule Gatehouse.ReadonlyTest do
   test "the built-in step reads the project's root" do
     assert %{name: "readonly", guards: :security} = Steps.step(:readonly)
   end
+
+  @tag scenario: "coding-loop/FR-10399/S1"
+  test "a checkout git cannot read fails the step, it never passes", %{tmp_dir: dir} do
+    repo!(dir, %{".gatehouse.exs" => ~s([readonly: ["specs/**"]]\n), "specs/a.md" => "a\n"})
+    git!(dir, ["checkout", "-q", "-b", "work"])
+    put!(dir, "specs/a.md", "edited\n")
+    File.rename!(Path.join(dir, ".git"), Path.join(dir, "git.moved"))
+    File.write!(Path.join(dir, ".git"), "gitdir: #{Path.join(dir, "gone")}\n")
+
+    assert {:error, text} = Readonly.run(dir, actor: :agent)
+    assert text =~ "cannot read the git checkout"
+  end
 end

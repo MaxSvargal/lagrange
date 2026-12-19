@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A push to `main` waits on no `prepush` pass (owner 2026-12-10; the whole `mix prepush` proves main after it lands, testing/FR-1190): it needs the recorded `mix precommit` pass on its head (or a passed ancestor and the steps changed since it, testing/FR-9182), unless it changes only `.openspec.yaml` files on top of the remote's main, or the recorded `mix prepush` pass when it removes a package (testing/FR-1043), and a clean id and status check of its own tree. Any other push runs `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
+# A push to `main` waits on no `prepush` pass (owner 2026-12-10; the whole `mix prepush` proves main after it lands, testing/FR-1190): it needs the recorded `mix precommit` pass on its head (or a passed ancestor and the steps changed since it, testing/FR-9182), unless it changes only `.openspec.yaml` files on top of the remote's main, or the recorded `mix prepush` pass when it removes a package (testing/FR-1043), and a clean id and status check of its own tree. Any other push runs `mix openspec.check` on each pushed tree with no green verdict; a finding the remote's main also has is a base note, not a red. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
@@ -88,18 +88,60 @@ fi
 
 echo "pre-push: mix openspec.check (not trunk; the suite runs when this lands on main)"
 log=$(mktemp)
-trap 'rm -f "$log" "$log.exit"' EXIT
 
 check() {
   { mix openspec.check 2>&1 && echo 0 >"$log.exit" || echo $? >"$log.exit"; } | tee "$log"
   code=$(cat "$log.exit")
 }
 
+# Each finding of the run logged in $1 once, as "STEP failed: LINE", the
+# checkout $2 written as ROOT; the run's summary ends the findings.
+findings() {
+  awk -v root="$2" '
+    $0 == "openspec.check:" { h = 0 }
+    /failed:$/ { h = 1; s = $0; next }
+    h && NF {
+      t = $0; out = ""; sub(/^[ \t]+/, "", t)
+      while ((p = index(t, root)) > 0) { out = out substr(t, 1, p - 1) "ROOT"; t = substr(t, p + length(root)) }
+      print s " " out t
+    }' "$1" | sort -u
+}
+
+# A finding the remote's main also has is a base note, not a red: the check
+# runs once more on a worktree of that main, and only the other findings refuse.
+subtract_main() {
+  main=$(git ls-remote "$remote" refs/heads/main 2>/dev/null | cut -f1)
+  [ -n "$main" ] && git cat-file -e "$main^{commit}" 2>/dev/null || return 1
+  base_dir=$(mktemp -d)
+  git worktree add -q --detach "$base_dir/main" "$main" >/dev/null 2>&1 || return 1
+  echo "pre-push: mix openspec.check on $remote's main $(printf %.12s "$main"), to set its own findings apart"
+  mix openspec.check --root "$base_dir/main" >"$log.main" 2>&1
+  findings "$log" "$PWD" >"$log.lane"
+  findings "$log.main" "$base_dir/main" >"$log.base"
+  new=$(comm -23 "$log.lane" "$log.base")
+  if [ -z "$new" ]; then
+    echo "pre-push: every finding above is also on $remote's main $(printf %.12s "$main"): base notes, not reds"
+    return 0
+  fi
+  count=$(printf '%s\n' "$new" | wc -l | tr -d ' ')
+  if [ "$count" = 1 ]; then is="finding is"; else is="findings are"; fi
+  echo "pre-push: $count $is not on $remote's main:" >&2
+  printf '%s\n' "$new" >&2
+  return 1
+}
+
+remote=$1
+base_dir=""
+trap 'rm -f "$log" "$log.exit" "$log.main" "$log.lane" "$log.base"; [ -z "$base_dir" ] || { git worktree remove --force "$base_dir/main" >/dev/null 2>&1; rm -rf "$base_dir"; }' EXIT
+
 check
 [ "$code" = 0 ] && exit 0
 first=$code
 # A finding is a line under a `failed:` header; a run that printed one is not retried.
-awk '/failed:$/ { h = 1; next } h && NF { f = 1 } END { exit !f }' "$log" && exit "$code"
+if awk '/failed:$/ { h = 1; next } h && NF { f = 1 } END { exit !f }' "$log"; then
+  subtract_main && exit 0
+  exit "$code"
+fi
 echo "pre-push: openspec.check exited $first with no finding; retrying once"
 check
 [ "$code" = 0 ] && exit 0

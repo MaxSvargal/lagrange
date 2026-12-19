@@ -182,6 +182,25 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       assert turn(dir, work) == root
       assert File.read!(Path.join(link, "seed.csv")) == "rows"
     end
+
+    # RESHER slots on 178 on 2026-12-19: links into a `lagrange-mix` deps cache that was gone.
+    test "a kept root's absolute link into a gone cache follows the worktree's repointed link",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      own = Path.join(work, "deps/app/priv")
+      put(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      put(Path.join(own, "seed.csv"), "rows")
+      put(Path.join(work, "_build/test/lib/app/ebin/app.app"))
+      File.ln_s!(own, Path.join(work, "_build/test/lib/app/priv"))
+
+      root = turn(dir, work)
+      link = Path.join(root, "test/lib/app/priv")
+      File.rm!(link)
+      File.ln_s!(Path.join(dir, "cache/deps-gone/deps/app/priv"), link)
+
+      assert turn(dir, work) == root
+      assert File.read!(Path.join(link, "seed.csv")) == "rows"
+    end
   end
 
   describe "coding-loop/FR-10151/S2" do
@@ -232,6 +251,28 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       turn(dir, work)
 
       assert File.stat!(fetch).inode == inode
+    end
+  end
+
+  describe "coding-loop/FR-10457/S1" do
+    @describetag scenario: "coding-loop/FR-10457/S1"
+
+    # 305 loop sessions in the week to 2026-12-19: Phoenix's compile alias
+    # `File.cp!`s its core_components template into deps/phoenix/priv and
+    # failed "not owner" on the copy another account made.
+    test "a turn makes Phoenix's template target its own, contents kept", %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      target = Path.join(work, "deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex")
+      put(target, "template")
+      inode = File.stat!(target).inode
+
+      turn(dir, work)
+      assert File.stat!(target).inode == inode
+
+      turn(dir, work, foreign: true)
+      refute File.stat!(target).inode == inode
+      assert File.read!(target) == "template"
+      assert File.ls!(Path.dirname(target)) == ["core_components.ex.eex"]
     end
   end
 

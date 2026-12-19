@@ -37,13 +37,17 @@ defmodule Lagrange.Loop.StoppedShortTest do
           calls: [29_000, 40_000, 47_520],
           note: partial(%{"not_done" => "waits for change x to land"})
         },
+        %{
+          write: %{"lib/a.ex" => "wip"},
+          note: partial(%{"not_done" => "waits for change x to land"})
+        },
         %{write: %{"lib/b.ex" => "b"}}
       ])
 
     [run, next] = runs(loop)
     assert run.state == :waiting
     assert run.ask == "blocked: task 1.1: waits for change x to land"
-    assert [%{data: %{"peak" => 47_520, "soft" => 176_000}}] = events(loop, "stopped")
+    assert [%{data: %{"peak" => 47_520, "soft" => 176_000}}, _] = events(loop, "stopped")
     assert events(loop, "overflow") == []
     [_, overflows] = String.split(Status.report(root), "Overflows:\n")
     assert String.trim(overflows) == ""

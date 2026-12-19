@@ -17,6 +17,20 @@ The loop keeps its runs, task runs and events in its own Postgres
 database, `LAGRANGE_LOOP_DATABASE_URL`, default
 `ecto://localhost/lagrange_loop`.
 
+## The shared store
+
+That database is shared by every product loop on the host, and each
+loop runs on its own Lagrange pin, so a migration one pin applies meets
+writers of every older pin still running. A schema change is expand
+first, contract later: a column an older pin does not write gets a
+database default (or stays nullable), and a constraint that refuses an
+older pin's rows comes only once every running pin carries the writer
+(`coding-loop/FR-10462`). A migration under `priv/repo/migrations` that
+adds or modifies a column to `null: false` without a `default:` is
+refused by the store's test, unless the same or a later migration gives
+the column a default, or the file carries `# every pin writes: REASON`
+naming why every running pin already sets it.
+
 ## Answering a parked run
 
 `mix lagrange.loop answer RUN TEXT` puts the run's kept diff back and

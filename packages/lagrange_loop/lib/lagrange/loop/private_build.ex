@@ -53,20 +53,38 @@ defmodule Lagrange.Loop.PrivateBuild do
     end
   end
 
-  # A plain copy; each relative link Mix wrote under `lib/<app>/` points
-  # from the copy where it pointed from `build`.
-  defp copy(build, private) do
+  @doc "Copies `build` to `private` and repoints its links (`repoint/2`)."
+  @spec copy(Path.t(), Path.t()) :: :ok
+  def copy(build, private) do
     File.cp_r!(build, private)
+    repoint(build, private)
+  end
 
-    for link <- Path.wildcard(Path.join(private, "lib/*/*")),
+  @doc """
+  Repoints each relative link under `lib/<app>/` of `copy`, a copy of
+  `build`, to the absolute target it had at `build`, so a copy at another
+  depth holds no dangling `priv` link.
+  """
+  @spec repoint(Path.t(), Path.t()) :: :ok
+  def repoint(build, copy) do
+    for link <- Path.wildcard(Path.join(copy, "lib/*/*")),
         {:ok, target} <- [:file.read_link(link)],
         target = to_string(target),
         Path.type(target) == :relative do
-      from = Path.join(build, Path.relative_to(Path.dirname(link), private))
+      from = Path.join(build, Path.relative_to(Path.dirname(link), copy))
       File.rm!(link)
       File.ln_s!(Path.expand(target, from), link)
     end
 
     :ok
+  end
+
+  @doc "The links under `build`'s `lib/<app>/` whose target does not exist."
+  @spec dangling(Path.t()) :: [Path.t()]
+  def dangling(build) do
+    for link <- Path.wildcard(Path.join(build, "lib/*/*")),
+        match?({:ok, %{type: :symlink}}, File.lstat(link)),
+        not File.exists?(link),
+        do: link
   end
 end

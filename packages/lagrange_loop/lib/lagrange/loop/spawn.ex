@@ -129,7 +129,7 @@ defmodule Lagrange.Loop.Spawn do
   end
 
   defp find(exe) do
-    if Path.type(exe) == :absolute, do: exe, else: System.find_executable(exe)
+    if Path.type(exe) == :absolute, do: exe, else: Gatehouse.Executable.find(exe)
   end
 
   defp seconds(ms) when is_integer(ms) and ms > 0,

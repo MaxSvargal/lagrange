@@ -6,7 +6,7 @@
 defmodule Lagrange.Loop.HoldARunOnItsUnreadyPrerequisiteTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Blocked, Inbox, Runner, Status, Vitals}
+  alias Lagrange.Loop.{Blocked, Inbox, Status, Vitals}
   alias Lagrange.Loop.Store.{Event, Hold}
 
   @now ~U[2026-12-19 10:05:00Z]
@@ -76,16 +76,9 @@ defmodule Lagrange.Loop.HoldARunOnItsUnreadyPrerequisiteTest do
 
     {{:ok, :waiting, loop}, script} = run_loop(root, ["c"], [%{note: note}, %{note: note}])
 
-    [run] = runs(loop)
-    assert run.ask =~ "blocked: task 1.1: None of 1.1's dependencies has landed"
-    assert held(loop) == []
-
-    Runner.answer(root, String.slice(run.id, 0, 8), "go on",
-      agent: ScriptedAgent,
-      agent_opts: [script: script],
-      check: fn d, _g, _b, _o -> check(d) end
-    )
-
+    [first, second] = ScriptedAgent.requests(script)
+    assert second.resume == first.session
+    assert Inbox.items(root) == []
     assert [hold] = held(loop)
     assert "base:" <> _ = hold
     assert String.ends_with?(hold, " lib/a.ex")

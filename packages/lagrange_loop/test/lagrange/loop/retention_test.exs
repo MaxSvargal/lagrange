@@ -5,7 +5,6 @@ defmodule Lagrange.Loop.RetentionTest do
 
   alias Lagrange.Loop.{Repo, Retention}
   alias Lagrange.Loop.Store.{Event, Hold, Item, TaskRun}
-  require Ash.Query
 
   @now ~U[2026-12-18 03:00:00Z]
 

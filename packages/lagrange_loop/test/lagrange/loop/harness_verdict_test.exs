@@ -1,13 +1,14 @@
 # protects: coding-loop/FR-10177 a harness verdict at the finish gate is healed and retried, then
 # requeued with one harness item, never parked; coding-loop/FR-10178 the watch starts a requeued
 # change again after its backoff and requeues the finish parks of such verdicts;
-# coding-loop/FR-10179 a seed is the loop group's to write; a finish parked on a reviewer's
-# unknown is requeued once; coding-loop/FR-10308 a finish parked on a landing push refused for a
-# missing recorded pass is requeued once.
+# coding-loop/FR-10179 a seed is the loop group's to write; coding-loop/FR-10191 the heal repoints a
+# build link into a gone deps cache first; a finish parked on a reviewer's unknown is requeued once;
+# coding-loop/FR-10308 a finish parked on a landing push refused for a missing recorded pass is
+# requeued once.
 defmodule Lagrange.Loop.HarnessVerdictTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{HarnessVerdict, Inbox, Warm}
+  alias Lagrange.Loop.{HarnessVerdict, Inbox, Verdict, Warm}
   alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
 
   @log "/var/log/gate/precommit.log"
@@ -77,12 +78,26 @@ defmodule Lagrange.Loop.HarnessVerdictTest do
     assert item.reason =~ "harness:"
   end
 
-  test "a red naming no step and no finding is the harness's, a wall time is not" do
-    assert HarnessVerdict.harness?(%{passed: false, failing: [], findings: []})
-    assert HarnessVerdict.harness?(%{passed: false, exit: 75, failing: ["x"], findings: [%{}]})
-    refute HarnessVerdict.harness?(%{passed: false, failing: ["lint"], findings: [%{}]})
-    refute HarnessVerdict.harness?(%{passed: false, environment: :wall_time, findings: []})
-    refute HarnessVerdict.harness?(%{passed: true, failing: [], findings: []})
+  test "a red naming no step and no finding is the harness's, and so is a wall time" do
+    assert Verdict.harness?(%{passed: false, failing: [], findings: []})
+    assert Verdict.harness?(%{passed: false, exit: 75, failing: ["x"], findings: [%{}]})
+    refute Verdict.harness?(%{passed: false, failing: ["lint"], findings: [%{}]})
+    assert Verdict.harness?(%{passed: false, environment: :wall_time, findings: []})
+    refute Verdict.harness?(%{passed: true, failing: [], findings: []})
+  end
+
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "the heal points a link into a gone deps cache at the slot's deps/ before any warm", %{
+    dir: dir
+  } do
+    wt = Path.join(dir, "slot")
+    File.mkdir_p!(Path.join(wt, "deps/dep/include"))
+    link = Path.join(wt, "_build/test/lib/dep/include")
+    File.mkdir_p!(Path.dirname(link))
+    File.ln_s!(Path.join(dir, "cache/deps-gone/deps/dep/include"), link)
+
+    assert HarnessVerdict.heal(wt, Path.join(dir, "no-root")) == []
+    assert File.read_link!(link) == Path.join(wt, "deps/dep/include")
   end
 
   defp parked_loop!(root) do

@@ -284,6 +284,11 @@ defmodule Lagrange.Loop.Finish do
       "(testing/FR-080) moves to the live test it grades, with its ledger row."
   end
 
+  defp moved(_change, :archive_ready) do
+    "\n\nKey each unlinked scenario on the test that proves it, with the tag `tests: [key_tags:]` " <>
+      "names (`@tag scenario: \"<id>\"` by default); where no test proves it, write that test."
+  end
+
   defp moved(_change, _kind), do: ""
 
   @doc "The repair task `id` of `change` again, from its recorded `kind` and `text`."
