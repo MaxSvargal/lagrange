@@ -1,0 +1,214 @@
+#!/bin/sh
+# lagrange-rehearsal-seat present|absent: the rehearsal seat of a loop host (deployment/FR-9356 to FR-9359).
+# present makes, and absent removes, the seat's XFS image with a project quota mounted at its own
+# root, its account with home and lingering there, its system slice cap, its Postgres role with a
+# connection limit owning its database, and its bare mirrors. Each step acts only when the host
+# differs and prints `changed: WHAT`; LAGRANGE_RH_DRY=1 prints what it would change and acts not.
+set -eu
+
+verb=${1:?usage: lagrange-rehearsal-seat present|absent}
+user=${LAGRANGE_RH_USER:-looprh}
+image=${LAGRANGE_RH_IMAGE:?}
+mnt=${LAGRANGE_RH_MOUNT:?}
+size_gb=${LAGRANGE_RH_SIZE_GB:-60}
+quota_gb=${LAGRANGE_RH_QUOTA_GB:-$((size_gb - 2))}
+projid=${LAGRANGE_RH_PROJECT_ID:-4219}
+database=${LAGRANGE_RH_DATABASE:-lagrange_loop_rh}
+conn_limit=${LAGRANGE_RH_CONNECTION_LIMIT:-40}
+mirrors_dir=${LAGRANGE_RH_MIRRORS_DIR:?}
+mirrors=${LAGRANGE_RH_MIRRORS:-}
+slice_dir=${LAGRANGE_RH_SLICE_DIR:-/etc/systemd/system}
+cpu_quota=${LAGRANGE_RH_CPU_QUOTA:?}
+memory_max=${LAGRANGE_RH_MEMORY_MAX:?}
+fstab=${LAGRANGE_RH_FSTAB:-/etc/fstab}
+linger_dir=${LAGRANGE_RH_LINGER_DIR:-/var/lib/systemd/linger}
+pg_host=${LAGRANGE_RH_PG_HOST:-/var/run/postgresql}
+pg_port=${LAGRANGE_RH_PG_PORT:-5432}
+dry=${LAGRANGE_RH_DRY:-0}
+
+home=$mnt/home
+line="$image $mnt xfs loop,nodev,nosuid,prjquota 0 0"
+drop_in_name=10-lagrange-rehearsal.conf
+
+changed() { echo "changed: $*"; }
+act() { [ "$dry" = 1 ] || "$@"; }
+sql() { runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -h "$pg_host" -p "$pg_port" -d postgres -c "$1"; }
+uid() { getent passwd "$user" | cut -d: -f3; }
+mounted() { findmnt -rno TARGET --mountpoint "$mnt" >/dev/null 2>&1; }
+fstab_other() { awk -v m="$mnt" '$2 != m' "$fstab"; }
+
+slice_conf() {
+  printf '%s\n' \
+    "# Written by the loop_host role (deployment/FR-9357); a hand edit is restored." \
+    "[Slice]" \
+    "CPUQuota=$cpu_quota" \
+    "MemoryMax=$memory_max"
+}
+
+present() {
+  if [ ! -e "$image" ]; then
+    changed "image $image ${size_gb}G"
+    act mkdir -p "$(dirname "$image")"
+    act truncate -s "${size_gb}G" "$image"
+    act chmod 0600 "$image"
+    act mkfs.xfs -q -f -L looprh "$image"
+  fi
+
+  if ! grep -qxF -- "$line" "$fstab"; then
+    changed "fstab line for $mnt"
+    if [ "$dry" != 1 ]; then
+      fstab_other > "$fstab.rh"
+      echo "$line" >> "$fstab.rh"
+      cat "$fstab.rh" > "$fstab"
+      rm -f "$fstab.rh"
+    fi
+  fi
+
+  if ! mounted; then
+    changed "mount $mnt"
+    act mkdir -p "$mnt"
+    act mount -T "$fstab" "$mnt"
+  fi
+
+  if ! getent passwd "$user" >/dev/null; then
+    changed "account $user, home $home"
+    act useradd -m -d "$home" -s /bin/bash -U "$user"
+  fi
+
+  if [ "$dry" != 1 ] || [ -d "$home" ]; then
+    proj=$(xfs_io -r -c lsproj "$home" 2>/dev/null | sed -n 's/^projid = //p')
+    if [ "$proj" != "$projid" ]; then
+      changed "project $projid on $home"
+      act xfs_quota -x -c "project -s -p $home $projid" "$mnt"
+    fi
+    hard=$(xfs_quota -x -c "report -p -N -b" "$mnt" 2>/dev/null | awk -v p="#$projid" '$1 == p { print $4 }')
+    if [ "$hard" != "$((quota_gb * 1048576))" ]; then
+      changed "quota ${quota_gb}G on project $projid"
+      act xfs_quota -x -c "limit -p bhard=${quota_gb}g $projid" "$mnt"
+    fi
+    for d in "$home/.config/systemd/user" "$home/loops"; do
+      if [ ! -d "$d" ]; then
+        changed "directory $d"
+        act runuser -u "$user" -- mkdir -p "$d"
+      fi
+    done
+  fi
+
+  if [ ! -e "$linger_dir/$user" ]; then
+    changed "linger $user"
+    act loginctl enable-linger "$user"
+  fi
+
+  if [ "$dry" != 1 ] || getent passwd "$user" >/dev/null; then
+    conf=$slice_dir/user-$(uid).slice.d/$drop_in_name
+    if [ "$(cat "$conf" 2>/dev/null)" != "$(slice_conf)" ]; then
+      changed "slice cap $conf"
+      act mkdir -p "$(dirname "$conf")"
+      [ "$dry" = 1 ] || slice_conf > "$conf"
+      act systemctl daemon-reload
+    fi
+  fi
+
+  limit=$(sql "SELECT rolconnlimit FROM pg_roles WHERE rolname = '$user'")
+  if [ -z "$limit" ]; then
+    changed "postgres role $user"
+    act sql "CREATE ROLE \"$user\" LOGIN CONNECTION LIMIT $conn_limit"
+  elif [ "$limit" != "$conn_limit" ]; then
+    changed "postgres role $user connection limit $conn_limit"
+    act sql "ALTER ROLE \"$user\" CONNECTION LIMIT $conn_limit"
+  fi
+
+  owner=$(sql "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = '$database'")
+  if [ -z "$owner" ]; then
+    changed "database $database"
+    act sql "CREATE DATABASE \"$database\" OWNER \"$user\""
+  elif [ "$owner" != "$user" ]; then
+    changed "database $database owner $user"
+    act sql "ALTER DATABASE \"$database\" OWNER TO \"$user\""
+  fi
+
+  if [ ! -d "$mirrors_dir" ]; then
+    changed "directory $mirrors_dir"
+    act mkdir -p "$mirrors_dir"
+  fi
+  for name in $mirrors; do
+    if [ ! -d "$mirrors_dir/$name.git" ]; then
+      changed "mirror $mirrors_dir/$name.git"
+      act git init -q --bare "$mirrors_dir/$name.git"
+    fi
+  done
+  if [ "$dry" != 1 ] && [ -n "$(find "$mirrors_dir" ! -user "$user" -print -quit)$(find "$mirrors_dir" -perm /022 ! -type l -print -quit)" ]; then
+    changed "mirrors under $mirrors_dir owned and written by $user alone"
+    chown -R "$user:$user" "$mirrors_dir"
+    chmod -R go-w "$mirrors_dir"
+  fi
+}
+
+absent() {
+  for name in $mirrors; do
+    if [ -e "$mirrors_dir/$name.git" ]; then
+      changed "mirror $mirrors_dir/$name.git removed"
+      act rm -rf "$mirrors_dir/$name.git"
+    fi
+  done
+  if [ -d "$mirrors_dir" ] && [ -z "$(ls -A "$mirrors_dir")" ]; then
+    changed "directory $mirrors_dir removed"
+    act rmdir "$mirrors_dir"
+  fi
+
+  if [ -n "$(sql "SELECT 1 FROM pg_database WHERE datname = '$database'")" ]; then
+    changed "database $database dropped"
+    act sql "DROP DATABASE \"$database\" WITH (FORCE)"
+  fi
+  if [ -n "$(sql "SELECT 1 FROM pg_roles WHERE rolname = '$user'")" ]; then
+    changed "postgres role $user dropped"
+    act sql "DROP ROLE \"$user\""
+  fi
+
+  if getent passwd "$user" >/dev/null; then
+    id=$(uid)
+    conf=$slice_dir/user-$id.slice.d/$drop_in_name
+    if [ -e "$linger_dir/$user" ]; then
+      changed "linger $user off"
+      act loginctl disable-linger "$user"
+    fi
+    changed "account $user removed"
+    act systemctl stop "user-$id.slice"
+    act userdel "$user"
+    if [ -e "$conf" ]; then
+      changed "slice cap $conf removed"
+      act rm -f "$conf"
+      act rmdir --ignore-fail-on-non-empty "$(dirname "$conf")"
+      act systemctl daemon-reload
+    fi
+  fi
+
+  if mounted; then
+    changed "unmount $mnt"
+    act umount "$mnt"
+  fi
+  if [ -d "$mnt" ]; then
+    changed "directory $mnt removed"
+    act rmdir "$mnt"
+  fi
+
+  if grep -qF -- " $mnt " "$fstab"; then
+    changed "fstab line for $mnt removed"
+    if [ "$dry" != 1 ]; then
+      fstab_other > "$fstab.rh"
+      cat "$fstab.rh" > "$fstab"
+      rm -f "$fstab.rh"
+    fi
+  fi
+
+  if [ -e "$image" ]; then
+    changed "image $image removed"
+    act rm -f "$image"
+  fi
+}
+
+case "$verb" in
+  present) present ;;
+  absent) absent ;;
+  *) echo "usage: lagrange-rehearsal-seat present|absent" >&2; exit 2 ;;
+esac
