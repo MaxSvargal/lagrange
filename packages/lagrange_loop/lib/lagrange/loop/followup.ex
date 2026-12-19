@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Followup do
   alias Gatehouse.OpenSpec.Tasks
   alias Lagrange.Loop.Store.Event
 
-  @dropped ~r/^(status|created|depends_on|origin|skip_specs|approved_by|hold|hold_by|deferred):.*\n?/m
+  @dropped ~r/^(status|created|depends_on|origin|skip_specs|approved_by|hold|hold_by|hold_kind|deferred):.*\n?/m
 
   @doc "The changes among `rows` that the run table records as follow-ups of `root`."
   @spec open(Path.t(), [map()]) :: MapSet.t()

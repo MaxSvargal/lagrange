@@ -426,6 +426,34 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  Keeps one item per change of `rows`, the watch's rows, that starts without
+  a dependency the person deferred by scope, naming each with its hold,
+  through `sync/3` (`coding-loop/FR-10464`).
+  """
+  @spec starts_without(Path.t(), [map()]) :: :ok
+  def starts_without(root, rows) do
+    sync(
+      root,
+      "starts_without:",
+      for(
+        %{starts_without: deps} = row when deps != %{} <- rows,
+        do: %{
+          kind: "starts_without",
+          addressee: "orchestrator",
+          change: row.id,
+          reason:
+            Enum.map_join(deps, "; ", fn {dep, hold} ->
+              "starts without #{dep}: #{dep} deferred by the owner, #{hold}"
+            end),
+          key: "starts_without:" <> row.id
+        }
+      )
+    )
+
+    :ok
+  end
+
+  @doc """
   Every item that waits on a decision in `root`, oldest first, each a map
   with `:id` (the short id that acts on it: the run's for an ask, the item's
   for an item, the change's for a draft; `coding-loop/FR-2063`),

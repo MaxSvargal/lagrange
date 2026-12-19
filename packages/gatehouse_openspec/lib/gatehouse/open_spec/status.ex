@@ -261,7 +261,7 @@ defmodule Gatehouse.OpenSpec.Status do
   end
 
   @metadata_keys ~w(schema id status created priority capabilities depends_on blast_radius
-                    autonomy level stream exclusive milestone plan origin hold hold_by guards
+                    autonomy level stream exclusive milestone plan origin hold hold_by hold_kind guards
                     skip_specs version goal metric migration deferred)
 
   @doc """
