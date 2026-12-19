@@ -2,6 +2,11 @@
 
 The owner, 2026-12-19: do not wait for checks; move such tasks out and archive. A change whose remaining open tasks only wait (on a measurement, a check, a reconciliation, a live source, another draft or an owner scope cut) stays unarchived and holds its dependents for days: in a product, `{later: ...}` tasks held its changes 17, 18, 19 and 20, the roots of more than 40 changes. `{later: REASON}` (`verification/FR-9167`) already lets such a change count as finished for its dependents, but the archived change keeps the task with its box open, so the work has no owner after the archive, and nothing says where it goes.
 
+## Evidence
+
+- `packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex` on c189146d92: a deferred task is not counted open, and the archived change keeps it with its box open.
+- `openspec/changes/never-hold-development-on-anything-but-precommit/tasks.md` on c189146d92: tasks 2.1 to 2.5, `{later:}` tags that name no owner.
+
 ## What Changes
 
 - **A later tag names its target (`verification/FR-10632`).** `{later: TARGET REASON}`: TARGET, the marker's first word, is an open change or a file of the repository; the rest is the reason. The status check refuses an open task whose later tag names neither, or names its own change. The open later tags of the tree get a target: `docs/agents/measurements.md` for a measurement, `replace-prepush-with-an-async-mix-check` where a change owns the work, else the new `docs/agents/later.md`.
