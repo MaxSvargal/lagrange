@@ -19,7 +19,13 @@ defmodule Lagrange.Loop.LaneClaimTasksTest do
     run =
       Ash.create!(
         TaskRun,
-        %{loop_id: Ecto.UUID.generate(), repo_root: root, change: change, task: task, branch: "b"},
+        %{
+          loop_id: Ecto.UUID.generate(),
+          repo_root: root,
+          change: change,
+          task: task,
+          branch: "b"
+        },
         action: :start
       )
 
