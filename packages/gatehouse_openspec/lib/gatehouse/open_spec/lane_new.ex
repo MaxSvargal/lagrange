@@ -310,8 +310,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   @doc """
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
   Mix project two levels below `dir` that `root` holds too, replacing what
-  `dir` had there. A cloned Elixir manifest of a project under `root`'s
-  `deps/` names the same project under `dir`'s (`testing/FR-9176`). An
+  `dir` had there. A cloned Elixir manifest of a project under `root`
+  names the same project under `dir` (`testing/FR-9176`). An
   account's own build root (`_build/as-USER`) is never cloned: its files
   belong to that account, and another account that builds there fails on
   "not owner" (`testing/FR-9178`).
@@ -326,8 +326,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       File.rm_rf!(to)
       :ok = if name == "_build", do: copy_build(from, to), else: copy(from, to)
 
-      if name == "_build",
-        do: rebase(to, Path.join([root, rel, "deps"]), Path.join([dir, rel, "deps"]))
+      if name == "_build", do: rebase(to, Path.join(root, rel), Path.join(dir, rel))
     end
 
     :ok
@@ -344,36 +343,124 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end)
   end
 
-  # testing/FR-9176: only `deps/` moves, as a module keeps the absolute `__DIR__` it was compiled with.
+  # Mix 1.20's Elixir manifest (version 35). A source that read a moved compile-time config
+  # value through `compile_env` is marked changed, so the lane compiles it with its own. A
+  # config equal to the source's is recorded at the lane's mtime: Mix compares a config only
+  # when it is newer, and a config holding a regex never compares equal.
   defp rebase(build, from, to) do
-    to = Path.join(Warm.physical(Path.dirname(to)), "deps")
-    prefixes = Enum.uniq([from, Path.join(Warm.physical(Path.dirname(from)), "deps")])
+    manifests =
+      for manifest <-
+            Path.wildcard(Path.join(build, "*/lib/*/.mix/compile.elixir"), match_dot: true),
+          {:ok, %File.Stat{mtime: mtime}} <- [File.stat(manifest, time: :posix)],
+          {:ok, term} <- [read_term(manifest)],
+          do: {manifest, mtime, term}
 
-    for manifest <-
-          Path.wildcard(Path.join(build, "*/lib/*/.mix/compile.elixir"), match_dot: true),
-        {:ok, %File.Stat{mtime: mtime}} <- [File.stat(manifest, time: :posix)],
-        {:ok, term} <- [read_term(manifest)] do
-      moved = term |> Tuple.to_list() |> Enum.map(&move(&1, prefixes, to)) |> List.to_tuple()
-      File.write!(manifest, :erlang.term_to_binary(moved, [:compressed]))
+    prefixes = Enum.uniq([from, Warm.physical(from) | compiled_in(manifests, to)])
+    config_mtime = config_mtime(from, to)
+    to = Warm.physical(to)
+
+    for {manifest, mtime, term} <- manifests do
+      term = rebase_term(term, prefixes, to)
+      term = put_elem(term, 9, max(elem(term, 9), config_mtime))
+      File.write!(manifest, :erlang.term_to_binary(term, [:compressed]))
+
       File.touch!(manifest, mtime)
+    end
+  end
+
+  defp config_mtime(from, to) do
+    files = fn root ->
+      for path <- Path.wildcard(Path.join(root, "config/**/*.exs")),
+          do: Path.relative_to(path, root)
+    end
+
+    names = ["mix.lock" | Enum.sort(files.(to))]
+
+    if names == ["mix.lock" | Enum.sort(files.(from))] and
+         Enum.all?(names, &(File.read(Path.join(from, &1)) == File.read(Path.join(to, &1)))) do
+      mtimes =
+        for name <- names,
+            {:ok, %File.Stat{mtime: mtime}} <- [File.stat(Path.join(to, name), time: :posix)],
+            do: mtime
+
+      Enum.max(mtimes, fn -> 0 end)
+    else
+      0
+    end
+  end
+
+  defp rebase_term(term, prefixes, to) do
+    moved =
+      for {app, env} <- elem(term, 7).config,
+          {key, value} <- env,
+          move(value, prefixes, to) != value,
+          do: {app, key}
+
+    read? = fn
+      {app, [key | _], _} -> {app, key} in moved
+      _ -> false
+    end
+
+    sources =
+      :maps.map(
+        fn _path, source ->
+          if Enum.any?(elem(source, 7), read?), do: put_elem(source, 1, -1), else: source
+        end,
+        elem(term, 2)
+      )
+
+    term |> put_elem(2, sources) |> move(prefixes, to)
+  end
+
+  # A seed cloned from another checkout keeps the directories it was compiled in: its own
+  # project's, and the one each dependency under `deps/` was.
+  defp compiled_in(manifests, project) do
+    app =
+      with {:ok, text} <- File.read(Path.join(project, "mix.exs")),
+           [_, app] <- Regex.run(~r/\bapp:\s*:(\w+)/, text),
+           do: app
+
+    for {manifest, _mtime, term} <- manifests,
+        root <- [compiled_root(elem(term, 6), manifest, app)],
+        is_binary(root),
+        do: root
+  end
+
+  defp compiled_root(cwd, manifest, app) do
+    case Regex.run(~r{\A(.+?)/deps/}, cwd) do
+      [_, root] -> root
+      nil -> if manifest |> Path.dirname() |> Path.dirname() |> Path.basename() == app, do: cwd
     end
   end
 
   defp read_term(path) do
     case path |> File.read!() |> :erlang.binary_to_term() do
-      term when is_tuple(term) -> {:ok, term}
-      _ -> :error
+      {35, _, sources, _, _, _, cwd, %{config: _}, _, _, _} = term
+      when is_map(sources) and is_binary(cwd) ->
+        {:ok, term}
+
+      _ ->
+        :error
     end
   rescue
     ArgumentError -> :error
   end
 
   defp move(path, prefixes, to) when is_binary(path) do
-    case Enum.find(prefixes, &String.starts_with?(path, &1 <> "/")) do
+    case Enum.find(prefixes, &(path == &1 or String.starts_with?(path, &1 <> "/"))) do
       nil -> path
       prefix -> to <> String.replace_prefix(path, prefix, "")
     end
   end
+
+  defp move([head | tail], prefixes, to),
+    do: [move(head, prefixes, to) | move(tail, prefixes, to)]
+
+  defp move(tuple, prefixes, to) when is_tuple(tuple),
+    do: tuple |> Tuple.to_list() |> move(prefixes, to) |> List.to_tuple()
+
+  defp move(map, prefixes, to) when is_map(map),
+    do: :maps.map(fn _key, value -> move(value, prefixes, to) end, map)
 
   defp move(other, _prefixes, _to), do: other
 
