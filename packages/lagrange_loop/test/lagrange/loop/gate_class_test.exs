@@ -82,10 +82,10 @@ defmodule Lagrange.Loop.GateClassTest do
     """
 
     assert %{class: "lint", cause: "loop.rehearsal"} =
-             Lagrange.Loop.GateClass.classify(%{exit: 1, failing: ["loop.rehearsal"], log: log})
+             Lagrange.Loop.GateClass.of(%{exit: 1, failing: ["loop.rehearsal"], log: log})
 
     assert %{class: "harness", cause: "network"} =
-             Lagrange.Loop.GateClass.classify(%{
+             Lagrange.Loop.GateClass.of(%{
                exit: 1,
                failing: ["deps.get"],
                log: log <> "ssh: Could not resolve hostname hex.pm\n"
@@ -101,10 +101,10 @@ defmodule Lagrange.Loop.GateClassTest do
     """
 
     assert %{class: "defect", cause: "task_ledger_test.exs:12"} =
-             Lagrange.Loop.GateClass.classify(%{exit: 1, failing: ["tests"], log: log})
+             Lagrange.Loop.GateClass.of(%{exit: 1, failing: ["tests"], log: log})
 
     assert %{class: "harness", cause: "network"} =
-             Lagrange.Loop.GateClass.classify(%{
+             Lagrange.Loop.GateClass.of(%{
                exit: 1,
                failing: ["tests"],
                log: log <> "     ** (Mint.TransportError) econnrefused\n"

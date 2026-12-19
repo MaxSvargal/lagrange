@@ -1,0 +1,13 @@
+lane-gate: seat 1 of lagrange runs tree 3b9f20aa in lagrange-runs.slice as lagrange-lane-gate-lagrange-1
+[warning] DNS probe: Could not resolve host: tenant-a.example.invalid (nxdomain), using the stub resolver
+.....
+
+  1) test a frame hostname names its tenant (Lagrange.Hosting.Routing.DeriveTest)
+     test/lagrange/hosting/routing/derive_test.exs:41
+     Assertion with == failed
+     code:  assert Derive.tenant_id_from_frame_hostname("a--t1.frame.example", "example") == "t1"
+     left:  nil
+     right: "t1"
+
+Finished in 4.1 seconds (3.9s async, 0.2s sync)
+120 tests, 1 failure
