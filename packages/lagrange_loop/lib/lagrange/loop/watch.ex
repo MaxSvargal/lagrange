@@ -1588,14 +1588,22 @@ defmodule Lagrange.Loop.Watch do
     shown =
       Enum.filter(decision.waiting, fn {id, reason} -> before == nil or was[id] != reason end)
 
-    waiting =
-      shown
+    {blocked, other} = Enum.split_with(shown, &match?({_, "waiting on " <> _}, &1))
+
+    grouped =
+      other
       |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
       |> Enum.sort_by(fn {reason, ids} -> {-length(ids), reason} end)
       |> Enum.map(fn
         {reason, [id]} -> "\n  #{id}: #{reason}"
         {reason, ids} -> "\n  #{length(ids)} changes (#{named(ids)}): #{reason}"
       end)
+
+    waiting =
+      grouped ++
+        Enum.map(Enum.sort(blocked), fn {id, reason} ->
+          Enum.map(blocker_lines(id, reason), &("\n" <> &1))
+        end)
 
     gone = if before, do: map_size(Map.drop(was, Map.keys(now))), else: 0
     left = if gone > 0, do: "\n  #{gone} no longer wait", else: ""
@@ -1605,6 +1613,40 @@ defmodule Lagrange.Loop.Watch do
       slot_waits(decision[:slot_waiting]) <>
       staging(decision[:staging]) <>
       times(decision[:times]) <> hot(decision[:hot]) <> Enum.join(waiting) <> left
+  end
+
+  # The watch's journal showed a blocker line cut near 1 KB on a loop host
+  # (2026-12-06); every summary line stays under this many bytes.
+  @line_limit 1000
+
+  @doc "The byte limit every line of `summary/2` stays under (`coding-loop/FR-2064`)."
+  @spec line_limit() :: pos_integer()
+  def line_limit, do: @line_limit
+
+  # `coding-loop/FR-2064`: one line per waiting change naming every blocker;
+  # a line past the limit goes on as `ID (cont.) ...` lines, split only
+  # between blockers, so no blocker is cut or dropped.
+  defp blocker_lines(id, "waiting on " <> text) do
+    head = "  #{id}: waiting on "
+    cont = "  #{id} (cont.) "
+
+    {lines, current} =
+      text
+      |> String.split(", ")
+      |> Enum.reduce({[], nil}, fn part, {lines, current} ->
+        cond do
+          current == nil ->
+            {lines, head <> part}
+
+          byte_size(current) + 2 + byte_size(part) < @line_limit ->
+            {lines, current <> ", " <> part}
+
+          true ->
+            {[current <> "," | lines], cont <> part}
+        end
+      end)
+
+    Enum.reverse([current | lines])
   end
 
   defp named(ids) when length(ids) > 3, do: Enum.join(Enum.take(ids, 3), ", ") <> ", ..."

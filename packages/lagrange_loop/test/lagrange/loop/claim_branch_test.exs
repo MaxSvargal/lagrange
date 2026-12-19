@@ -184,7 +184,8 @@ defmodule Lagrange.Loop.ClaimBranchTest do
 
     mix_loop(root, ["inbox"])
 
-    rows = Enum.filter(said(), &String.starts_with?(&1, "none\tclaim\t"))
+    rows = Enum.filter(said(), &String.contains?(&1, "\tnone\tclaim\t"))
+    assert Enum.all?(rows, &String.starts_with?(&1, "lane/x\t"))
     assert [row] = rows
     assert row =~ "\tc\t"
     assert row =~ "lane/x on laptop"

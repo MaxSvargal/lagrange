@@ -47,7 +47,11 @@ defmodule Lagrange.Loop.InboxSameAskTest do
     entries = entries_of(root, "c")
     assert length(entries) == 2
     assert [group] = Enum.filter(entries, &(&1.reason =~ "3 runs"))
-    assert group.evidence == "mix lagrange.loop log #{String.slice(c.loop_id, 0, 8)}"
+    assert group.id == short(c)
+
+    assert group.evidence ==
+             "loop #{String.slice(c.loop_id, 0, 8)}; mix lagrange.loop log #{short(c)}"
+
     assert group.reason =~ short(a)
     assert group.reason =~ short(b)
     assert group.reason =~ "77 tokens"

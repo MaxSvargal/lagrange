@@ -668,6 +668,14 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end <> lifts(root)
+  end
+
+  # `coding-loop/FR-2065`: the last lifts a resume gave a reason for.
+  defp lifts(root) do
+    case Lagrange.Loop.HoldLift.lines(root) do
+      [] -> ""
+      lines -> Enum.join(["Lifts:" | lines], "\n") <> "\n\n"
     end
   end
 

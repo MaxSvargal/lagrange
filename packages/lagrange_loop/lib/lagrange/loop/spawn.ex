@@ -113,7 +113,8 @@ defmodule Lagrange.Loop.Spawn do
   """
   @spec stop(port(), non_neg_integer()) :: non_neg_integer() | :closed
   def stop(port, wait \\ 10_000) do
-    with {:os_pid, pid} <- Port.info(port, :os_pid), do: :os.cmd(~c"kill -TERM #{pid}")
+    with {:os_pid, pid} <- Port.info(port, :os_pid),
+         do: System.cmd("kill", ["-TERM", Integer.to_string(pid)], stderr_to_stdout: true)
 
     receive do
       {^port, {:exit_status, status}} -> status

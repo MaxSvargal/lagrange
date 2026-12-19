@@ -55,6 +55,7 @@ fun Gatehouse.OpenSpec.Hygiene.write/1
 fun Gatehouse.OpenSpec.IdClaims.claim/4
 fun Gatehouse.OpenSpec.IdClaims.claim/5
 fun Gatehouse.OpenSpec.IdClaims.claim/6
+fun Gatehouse.OpenSpec.IdClaims.fetched/3
 fun Gatehouse.OpenSpec.IdClaims.holder/3
 fun Gatehouse.OpenSpec.IdClaims.holder/4
 fun Gatehouse.OpenSpec.IdClaims.holder_branch/3
@@ -168,6 +169,9 @@ fun Gatehouse.OpenSpec.Status.tree_findings/2
 fun Gatehouse.OpenSpec.Status.unbacked_message/1
 fun Gatehouse.OpenSpec.Status.verdict/2
 fun Gatehouse.OpenSpec.Status.verdict/3
+fun Gatehouse.OpenSpec.TaskLedger.caught_by/1
+fun Gatehouse.OpenSpec.TaskLedger.gate_result/0
+fun Gatehouse.OpenSpec.TaskLedger.gate_result/1
 fun Gatehouse.OpenSpec.TaskLedger.records/0
 fun Gatehouse.OpenSpec.TaskLedger.records/1
 fun Gatehouse.OpenSpec.TaskLedger.records/2

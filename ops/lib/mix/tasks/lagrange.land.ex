@@ -25,22 +25,43 @@ defmodule Mix.Tasks.Lagrange.Land do
   `--from TARGET:PATH` reads the pass from that checkout over ssh instead of
   the throwaway tree. It never changes this checkout's work tree.
 
+  With `--prepush SHORT` or `--train BRANCH` it lands a train the loop host
+  already proved (`coding-loop/FR-649`, `Ops.Land.Host`): it waits on the
+  host run named by `handback:`, refuses unless it is green, imports the
+  pass and its records patch in a throwaway worktree, records it in this
+  checkout's ledger and, with `--push`, moves the refs `land: [publish:]`
+  declares by leased pushes through the hooks. A rerun is idempotent.
+
       mix lagrange.land BRANCH... [--name NAME]
       mix lagrange.land BRANCH... --plan
       mix lagrange.land BRANCH... --batch NAME [--push] [--from TARGET:PATH]
+      mix lagrange.land --prepush SHORT | --train BRANCH [--push]
   """
 
   use Mix.Task
 
-  @switches [name: :string, plan: :boolean, batch: :string, push: :boolean, from: :string]
-  @usage "usage: mix lagrange.land BRANCH... [--name NAME | --plan | --batch NAME [--push] [--from TARGET:PATH]]"
+  @switches [
+    name: :string,
+    plan: :boolean,
+    batch: :string,
+    push: :boolean,
+    from: :string,
+    prepush: :string,
+    train: :string
+  ]
+  @usage "usage: mix lagrange.land BRANCH... [--name NAME | --plan | --batch NAME [--push] [--from TARGET:PATH]]\n" <>
+           "       mix lagrange.land --prepush SHORT | --train BRANCH [--push]"
 
   @impl Mix.Task
   def run(argv) do
     {opts, branches} = OptionParser.parse!(argv, strict: @switches)
-    if branches == [], do: Mix.raise(@usage)
+    hosted = opts[:prepush] || opts[:train]
+    if branches == [] and hosted == nil, do: Mix.raise(@usage)
 
     cond do
+      hosted && (branches != [] || (opts[:prepush] && opts[:train])) -> Mix.raise(@usage)
+      opts[:prepush] -> host({:prepush, opts[:prepush]}, opts)
+      opts[:train] -> host({:train, opts[:train]}, opts)
       opts[:plan] -> plan(branches)
       opts[:batch] -> batch(branches, opts)
       opts[:push] || opts[:from] -> Mix.raise("--push and --from need --batch NAME\n" <> @usage)
@@ -69,6 +90,31 @@ defmodule Mix.Tasks.Lagrange.Land do
 
     case Ops.Land.Batch.run(Ops.Gates.root(), branches, run_opts) do
       {:ok, outcome} -> Mix.shell().info("lagrange.land: " <> Ops.Land.Batch.format(outcome))
+      {:error, message} -> Mix.raise("lagrange.land: " <> message)
+    end
+  end
+
+  # `coding-loop/FR-649`: the host, path and remote of `handback:`, the refs of
+  # `land: [publish:]`.
+  defp host(run, opts) do
+    root = Ops.Gates.root()
+
+    host =
+      case Gatehouse.Handback.loop_host(root) do
+        {:ok, nil} ->
+          Mix.raise("lagrange.land: no loop host; set handback: [host:, path:] in .gatehouse.exs")
+
+        {:ok, host} ->
+          host
+
+        {:error, message} ->
+          Mix.raise("lagrange.land: " <> message)
+      end
+
+    publish = Keyword.get(Gatehouse.Config.section(:land, root), :publish)
+
+    case Ops.Land.Host.run(root, run, host: host, publish: publish, push: opts[:push] == true) do
+      {:ok, outcome} -> Mix.shell().info("lagrange.land: " <> Ops.Land.Host.format(outcome))
       {:error, message} -> Mix.raise("lagrange.land: " <> message)
     end
   end
