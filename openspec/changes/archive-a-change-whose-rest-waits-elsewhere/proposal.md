@@ -1,8 +1,15 @@
 ## Why
 
-Measured on a product loop, 2026-12-19: five changes started 10-25 held every dependent change for weeks. One had only `{later:}` tasks left, two had one gate task each, and one had its last screens held on another change. The runner counts a dependency as landed only once it is archived, and a change with an open task that waits on another change never finishes, so nobody's move ever came. The status gave no line that said so.
+Measured on a product loop, 2026-12-19: five changes started 10-25 held every dependent change for weeks. One had only `{later:}` tasks left, two had one gate task each, and one had its last screens held on another change. The runner counts a dependency as landed only once it is archived, and a change with an open task that waits on another change never finishes, so nobody's move ever came (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1129`, `packages/lagrange_loop/lib/lagrange/loop/blocked.ex:352`). The status gave no line that said so.
 
-A second case of the same class, the orchestrator's tick of 2026-12-19: a change with every task ticked was archived by the lander, and its precommit refused the landing on the `readonly` step, because the archive moves read-only paths (`openspec/specs`, the change's `contract/` files the branch added). The finish repair a coder then got could never pass, and the archive went to a person.
+A second case of the same class, the orchestrator's tick of 2026-12-19: a change with every task ticked was archived by the lander, and its precommit refused the landing on the `readonly` step, because the archive moves read-only paths (`openspec/specs`, the change's `contract/` files the branch added). The finish repair a coder then got could never pass (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_move.ex:162`), and the archive went to a person.
+
+## Evidence
+
+- `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, `finish/3` on base `9f5ba883d7`: a change reaches `arrived/3` only when `mine == []` and every task is ticked or deferred; a run held on `change:X` leaves `{change, :waiting}` in `done` and a non-deferred open task, so it never does.
+- `packages/lagrange_loop/lib/lagrange/loop/blocked.ex`, `lifted?/4`: a `change:X` hold lifts only once X is archived or every task of X is ticked or deferred.
+- `packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_move.ex`, `moved?/4` and `synced/5`: a moved file passes only when its blob equals the fork's, and the specs only when replayed over the fork's tree; a contract file the branch added, or a fork the base moved past, makes the archive a `readonly` finding.
+- The product's run `b6966e86` of `195-make-controls-web-native-first`: "finish-gate-1: refused - refused for gaming: readonly".
 
 ## What Changes
 
