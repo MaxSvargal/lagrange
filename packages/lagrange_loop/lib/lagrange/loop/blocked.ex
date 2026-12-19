@@ -470,6 +470,14 @@ defmodule Lagrange.Loop.Blocked do
     end
   end
 
+  @doc "The held runs of `change` in `root` whose hold is another change, by task id: `{holder, run}`."
+  @spec change_holds(Path.t(), String.t()) :: %{String.t() => {String.t(), struct()}}
+  def change_holds(root, change) do
+    for {%{change: ^change} = run, %{"hold" => "change:" <> on}} <- held(root),
+        into: %{},
+        do: {run.task, {change_wait(on), run}}
+  end
+
   @doc """
   Ends each held run of `root` whose hold lifts at `commit`, so its change
   starts again with no answer. The lifted runs.
