@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host).
+#
+# Release the logind sessions left closing with no leader, as root:
+#   lagrange-sessions [--limit N]
+#
+# Terminates each closing session whose leader process is gone. When more than N (1000) sessions are still listed,
+# restarts systemd-logind, which drops a session whose scope is gone; still over N, it prints
+# `<3>lagrange-sessions: COUNT sessions, over the limit of N` and exits 1, so the failed unit reaches the health pass.
+set -uo pipefail
+
+loginctl="${LAGRANGE_LOGINCTL:-loginctl}"
+systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
+proc="${LAGRANGE_PROC:-/proc}"
+limit=1000
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --limit) limit="$2"; shift 2 ;;
+    *) printf 'usage: lagrange-sessions [--limit N]\n' >&2; exit 2 ;;
+  esac
+done
+
+count() { "$loginctl" list-sessions --no-legend | wc -l; }
+
+released=0
+for id in $("$loginctl" list-sessions --no-legend | awk '$6 == "closing" { print $1 }'); do
+  leader=$("$loginctl" show-session "$id" -p Leader --value 2>/dev/null) || continue
+  [ "${leader:-0}" != 0 ] && [ -e "$proc/$leader" ] && continue
+  "$loginctl" terminate-session "$id" 2>/dev/null && released=$((released + 1))
+done
+printf 'lagrange-sessions: released %s closing sessions\n' "$released"
+
+n=$(count)
+if [ "$n" -gt "$limit" ]; then
+  printf '<4>lagrange-sessions: %s sessions, over the limit of %s: restarting systemd-logind\n' "$n" "$limit"
+  "$systemctl" restart systemd-logind
+  n=$(count)
+fi
+if [ "$n" -gt "$limit" ]; then
+  printf '<3>lagrange-sessions: %s sessions, over the limit of %s\n' "$n" "$limit" >&2
+  exit 1
+fi

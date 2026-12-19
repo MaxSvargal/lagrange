@@ -1,0 +1,40 @@
+---
+# The loop host's logind sessions: a root sweep releases the sessions left closing with no
+# leader and fails over lagrange_sessions_limit, and each loop account's shell finds its runtime dir without one.
+- name: The session sweep
+  ansible.builtin.copy:
+    src: lagrange-sessions
+    dest: "{{ lagrange_sessions }}"
+    owner: "{{ lagrange_sessions_file_owner }}"
+    mode: "0755"
+
+- name: The session sweep's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_sessions_units }}/{{ item }}"
+    owner: "{{ lagrange_sessions_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-sessions.service
+    - lagrange-sessions.timer
+  register: lagrange_sessions_unit_files
+
+- name: The session sweep's timer runs, and a reboot brings it back
+  ansible.builtin.systemd:
+    name: lagrange-sessions.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_sessions_unit_files is changed }}"
+  when: lagrange_sessions_start | bool
+
+- name: Each loop account's shell sets its runtime dir and bus when its login got no session
+  ansible.builtin.blockinfile:
+    path: "{{ item }}/.bashrc"
+    create: true
+    insertbefore: BOF
+    mode: "0644"
+    marker: "# {mark} lagrange runtime dir"
+    block: |
+      [ -n "${XDG_RUNTIME_DIR:-}" ] || [ ! -d "/run/user/$(id -u)" ] || export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+      [ -z "${XDG_RUNTIME_DIR:-}" ] || [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+  loop: "{{ lagrange_sessions_homes }}"

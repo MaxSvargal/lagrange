@@ -925,7 +925,7 @@ defmodule Lagrange.Loop.Invariants do
          {group, 0} <-
            System.cmd(
              systemctl,
-             ["--user", "-M", scope <> "@", "show", "-p", "ControlGroup", "--value", unit],
+             manager(scope) ++ ["show", "-p", "ControlGroup", "--value", unit],
              stderr_to_stdout: true
            ),
          "/" <> _ = group <- String.trim(group),
@@ -993,22 +993,20 @@ defmodule Lagrange.Loop.Invariants do
   defp run_unit?(unit), do: unit =~ ~r/^lagrange-(loop-(run-)?[0-9a-f]{8}\.service$|answer-|run-)/
 
   defp systemctl(verb, scope, unit) do
-    System.cmd("systemctl", ["--user", "-M", scope <> "@", verb, unit], stderr_to_stdout: true)
+    System.cmd("systemctl", manager(scope) ++ [verb, unit], stderr_to_stdout: true)
   end
+
+  # The own manager without `-M`, which opens a logind session per call.
+  defp manager(scope),
+    do: if(scope == System.get_env("USER"), do: ["--user"], else: ["--user", "-M", scope <> "@"])
 
   # The unit's working directory is the app's checkout; its build is fetched and compiled again.
   defp build(scope, unit) do
     with {dir, 0} <-
-           System.cmd("systemctl", [
-             "--user",
-             "-M",
-             scope <> "@",
-             "show",
-             "-p",
-             "WorkingDirectory",
-             "--value",
-             unit
-           ]),
+           System.cmd(
+             "systemctl",
+             manager(scope) ++ ~w(show -p WorkingDirectory --value) ++ [unit]
+           ),
          dir = String.trim(dir),
          true <- File.exists?(Path.join(dir, "mix.exs")),
          {_, 0} <-

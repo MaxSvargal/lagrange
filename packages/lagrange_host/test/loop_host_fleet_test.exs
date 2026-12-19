@@ -1,4 +1,4 @@
-# protects: a loop host with fleet values keeps its fleet key, its authorized block beside a person's key, its peers' host keys, its ssh config and its seats file, and a second converge changes nothing (deployment/FR-480/S1)
+# protects: a loop host with fleet values keeps its fleet key, its authorized block beside a person's key, its peers' host keys, its ssh config sharing one connection per account and peer and its seats file, and a second converge changes nothing (deployment/FR-480/S1)
 defmodule LagrangeHost.LoopHostFleetTest do
   use ExUnit.Case, async: true
 
@@ -99,6 +99,8 @@ defmodule LagrangeHost.LoopHostFleetTest do
     config = File.read!(Path.join(dir, "etc/ssh/ssh_config.d/lagrange-fleet.conf"))
     assert config =~ ~r/^Host 10\.0\.0\.2$/m
     assert config =~ "IdentityFile #{key}"
+    assert config =~ ~s(Match host 10.0.0.2 exec "test -w %d/.ssh"\n  ControlMaster auto\n)
+    assert config =~ "ControlPath %d/.ssh/lagrange-%C\n  ControlPersist 10m\n"
 
     assert File.read!(Path.join(dir, "etc/lagrange/heavy-seats.exs")) == seats
   end

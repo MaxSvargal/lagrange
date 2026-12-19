@@ -19,7 +19,7 @@
 #   the failure instead, and the pass reports it. DIR/restarts-ACCOUNT.txt lists the loop units that restarted in the
 #   last 15 min, DIR/restarts-system.txt the system's lagrange-* and *-serve units that did (deployment/FR-2629), DIR/agents-host.txt the loops' agent sessions, and DIR/checkload-HOST.txt the load of the check
 #   host of /etc/lagrange/mix.env, read through `lagrange-lane-gate REPO load`. Runs as root (the service's
-#   ExecStartPre=+) to reach each account's user manager through `--user -M ACCOUNT@`.
+#   ExecStartPre=+) to reach each account's user manager as that account.
 #
 #   DIR/builds-host.txt (coding-loop/FR-1920) holds one line "KIND PID SECONDS USER DIR" per beam of this host that has
 #   run 120 s or more in DIR, a directory holding mix.exs: KIND fallback for one `lagrange-mix` started here as its
@@ -55,20 +55,30 @@ dir="$1"
 shift
 export TZ=UTC LC_ALL=C
 systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
+setpriv="${LAGRANGE_SETPRIV:-setpriv}"
 journalctl="${LAGRANGE_JOURNALCTL:-journalctl}"
 step="${LAGRANGE_HEALTH_STEP_SECONDS:-5}"
 mkdir -p "$dir" || exit 1
 
 timers() {
   local names
-  names=$("$systemctl" "$@" list-timers --all --plain --no-legend 'lagrange*' |
+  names=$("$@" list-timers --all --plain --no-legend 'lagrange*' |
     awk '{ for (i = 1; i <= NF; i++) if ($i ~ /\.timer$/) { print $i; break } }') || return 1
   [ -n "$names" ] || return 0
   # shellcheck disable=SC2086
-  "$systemctl" "$@" show -p Id,ActiveState,LastTriggerUSec,NextElapseUSecRealtime,TimersMonotonic,TimersCalendar $names
+  "$@" show -p Id,ActiveState,LastTriggerUSec,NextElapseUSecRealtime,TimersMonotonic,TimersCalendar $names
 }
 
-failed() { "$systemctl" "$@" list-units --failed --plain --no-legend; }
+failed() { "$@" list-units --failed --plain --no-legend; }
+
+# systemctl of ACCOUNT's user manager, run as ACCOUNT over its own bus: `--user -M ACCOUNT@` opens a logind
+# session per call.
+userctl() {
+  local account="$1" uid gid
+  shift
+  uid=$("${LAGRANGE_ID:-id}" -u "$account") && gid=$("${LAGRANGE_ID:-id}" -g "$account") || return 1
+  "$setpriv" --reuid="$uid" --regid="$gid" --init-groups env XDG_RUNTIME_DIR="/run/user/$uid" "$systemctl" --user "$@"
+}
 
 # The loop units of ACCOUNT that restarted in the last 15 min (deployment/FR-1686): one line each, `UNIT COUNT LINE`,
 # LINE the unit's last error line. The user manager logs each restart under USER_UNIT, the unit's own output is
@@ -76,7 +86,7 @@ failed() { "$systemctl" "$@" list-units --failed --plain --no-legend; }
 restarts() {
   local account="$1" uid units u n line
   uid=$("${LAGRANGE_ID:-id}" -u "$account") || return 1
-  units=$("$systemctl" --user -M "$account@" list-units --all --plain --no-legend 'lagrange-loop-*.service' | awk '{ print $1 }') || return 1
+  units=$(userctl "$account" list-units --all --plain --no-legend 'lagrange-loop-*.service' | awk '{ print $1 }') || return 1
   for u in $units; do
     n=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "USER_UNIT=$u" | grep -c 'Scheduled restart job')
     [ "${n:-0}" -gt 0 ] || continue
@@ -106,9 +116,9 @@ sysrestarts() {
 progress() {
   local account="$1" uid u n last line
   uid=$("${LAGRANGE_ID:-id}" -u "$account") || return 1
-  "$systemctl" --user -M "$account@" list-units --state=active --plain --no-legend 'lagrange-loop-*.service' \
+  userctl "$account" list-units --state=active --plain --no-legend 'lagrange-loop-*.service' \
     'lagrange-run-*.service' 'lagrange-answer-*.service' | awk '{ print $1 }' | while read -r u; do
-    n=$("$systemctl" --user -M "$account@" show -p NRestarts --value "$u") || continue
+    n=$(userctl "$account" show -p NRestarts --value "$u") || continue
     last=$("$journalctl" -n 1 -o short-unix --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
       awk '$1 ~ /^[0-9]/ { split($1, t, "."); print t[1]; exit }')
     line=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
@@ -138,7 +148,7 @@ checkload() {
 }
 
 ps_cmd="${LAGRANGE_PS:-ps}" proc="${LAGRANGE_PROC:-/proc}"
-export dir systemctl journalctl ps_cmd proc
+export dir systemctl setpriv journalctl ps_cmd proc
 builds() {
   local pid secs user comm cwd run kind
   "$ps_cmd" -e -o pid=,etimes=,user=,comm= | while read -r pid secs user comm; do
@@ -386,7 +396,7 @@ slow() {
   [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
 }
 
-export -f timers failed agents builds barecheckouts loopcheckouts fallbacks lasterr slow forwards
+export -f timers failed userctl agents builds barecheckouts loopcheckouts fallbacks lasterr slow forwards
 
 stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }
 
@@ -429,10 +439,10 @@ case "$mode" in
     ;;
 esac
 
-scope system
+scope system "$systemctl"
 write host agents agents && rm -f "$dir/unread-host.txt"
 for account in "$@"; do
-  scope "$account" --user -M "$account@"
+  scope "$account" userctl "$account"
   write "$account" bare barecheckouts "$account" || true
   write "$account" checkout loopcheckouts "$account" || true
 done

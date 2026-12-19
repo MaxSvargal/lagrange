@@ -1,0 +1,10 @@
+# Written by the loop_host role; a hand edit is restored.
+[Unit]
+Description=The loop host's logind session sweep, {{ lagrange_sessions_schedule }}
+
+[Timer]
+OnCalendar={{ lagrange_sessions_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
