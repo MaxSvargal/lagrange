@@ -8,8 +8,31 @@
 # `readonly` step still judges the diff.
 set -u
 
+# A pipeline of `sed -n`, grep, `git grep`, cat, head, tail, ls and wc with
+# no redirection, chaining, substitution, in-place edit or sed write only
+# reads: it passes without starting mix.
+read_only() {
+  local seg segs
+  case "$1" in '' | *'>'* | *'<'* | *';'* | *'&'* | *'`'* | *"\$("* | *$'\n'* | *'||'*) return 1 ;; esac
+  IFS='|' read -r -a segs <<<"$1"
+  for seg in "${segs[@]}"; do
+    seg="${seg#"${seg%%[![:space:]]*}"}"
+    case "$seg" in
+      'sed -n '*)
+        case "$seg" in *' -i'* | *' --in-place'*) return 1 ;; esac
+        [[ $seg =~ [0-9\$/\;}][[:space:]]*[wWe] ]] && return 1
+        ;;
+      'git grep '*) case "$seg" in *' -O'* | *' --open-files'*) return 1 ;; esac ;;
+      grep | 'grep '* | 'cat '* | 'head '* | 'tail '* | ls | 'ls '* | 'wc '*) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
+
 input=$(cat)
 command -v jq >/dev/null 2>&1 || exit 0
+read_only "$(jq -r '.tool_input.command // ""' <<<"$input" 2>/dev/null)" && exit 0
 cwd=$(jq -r '.cwd // ""' <<<"$input" 2>/dev/null) || exit 0
 [ -n "$cwd" ] && [ -d "$cwd" ] || exit 0
 
