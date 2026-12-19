@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.SlotEnvTest do
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 
-  alias Lagrange.Loop.SlotEnv
+  alias Lagrange.Loop.Spawn, as: SlotEnv
 
   test "env/1 unsets the runtime variables the caller does not name" do
     env = SlotEnv.env([{"MIX_DEPS_PATH", "/slot/deps"}, {"MIX_ENV", "test"}])
@@ -21,7 +21,11 @@ defmodule Lagrange.Loop.SlotEnvTest do
   test "cmd/3 runs with the runtime variables unset" do
     with_env(%{"MIX_BUILD_ROOT" => "/runtime/build"})
 
-    assert {"[]\n", 0} = SlotEnv.cmd("sh", ["-c", ~s(echo "[$MIX_BUILD_ROOT]")], cd: "/tmp")
+    assert {"[]\n", 0} =
+             SlotEnv.cmd("sh", ["-c", ~s(echo "[$MIX_BUILD_ROOT]")],
+               cd: "/tmp",
+               deadline: 10_000
+             )
   end
 
   @own_runtime ~w(runtime.ex code_follow.ex slot.ex inbox.ex invariants.ex)

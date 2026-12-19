@@ -14,7 +14,11 @@ defmodule Lagrange.Loop.ArchiveGate do
   def commands(dir, commands) do
     for cmd <- commands,
         {out, status} =
-          Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: dir, stderr_to_stdout: true),
+          Lagrange.Loop.Spawn.cmd("sh", ["-c", cmd],
+            cd: dir,
+            stderr_to_stdout: true,
+            deadline: 3_600_000
+          ),
         status != 0 do
       %{
         step: "archive_gate",

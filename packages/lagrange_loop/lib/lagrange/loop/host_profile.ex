@@ -292,7 +292,10 @@ defmodule Lagrange.Loop.HostProfile do
   end
 
   defp one_minute(false) do
-    case System.cmd("sysctl", ~w(-n vm.loadavg), stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("sysctl", ~w(-n vm.loadavg),
+           stderr_to_stdout: true,
+           deadline: 10_000
+         ) do
       {text, 0} -> first_number(String.trim_leading(text, "{"))
       _ -> 0.0
     end
@@ -329,7 +332,10 @@ defmodule Lagrange.Loop.HostProfile do
         false
 
       exe ->
-        match?({out, 0} when byte_size(out) > 0, System.cmd(exe, args, stderr_to_stdout: true))
+        match?(
+          {out, 0} when byte_size(out) > 0,
+          Lagrange.Loop.Spawn.cmd(exe, args, stderr_to_stdout: true, deadline: 60_000)
+        )
     end
   end
 

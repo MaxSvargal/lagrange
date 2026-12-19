@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.PinRaise do
 
   @tail 20
   @message "tmp/lagrange_upgrade_message.txt"
-  @mix_env ~w(MIX_ENV MIX_EXS MIX_LOCKFILE MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT)
+  @mix_env ~w(MIX_ENV MIX_EXS)
 
   @type step :: %{step: String.t(), result: String.t()}
   @type result ::
@@ -244,7 +244,7 @@ defmodule Lagrange.Loop.PinRaise do
 
   # coding-loop/FR-10014: compile is the only gate, on the pin, not a LAGRANGE_PATH checkout.
   defp compiled(dir, dep, pin, target, opts) do
-    env = [{"LAGRANGE_PATH", nil} | env(opts)]
+    env = env(opts)
 
     run_steps([
       {"raise", fn -> raise_pin(dir, dep, pin, target, env) end},
@@ -336,7 +336,8 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp upgrade(dir, sha, env),
     do:
-      Lagrange.Loop.SlotEnv.cmd("mix", ["lagrange.upgrade", sha, "--json"],
+      Lagrange.Loop.Spawn.cmd("mix", ["lagrange.upgrade", sha, "--json"],
+        deadline: 3_600_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
@@ -361,7 +362,13 @@ defmodule Lagrange.Loop.PinRaise do
   defp upgrade_step(%{"step" => step, "result" => result}), do: %{step: step, result: result}
 
   defp mix(dir, args, env),
-    do: Lagrange.Loop.SlotEnv.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
+    do:
+      Lagrange.Loop.Spawn.cmd("mix", args,
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true,
+        deadline: 3_600_000
+      )
 
   defp failure(step, out), do: %{step: step, result: "failed", output: tail(out)}
 

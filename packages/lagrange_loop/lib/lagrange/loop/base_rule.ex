@@ -132,7 +132,8 @@ defmodule Lagrange.Loop.BaseRule do
 
         for {path, "writer"} <- rules do
           {_, _} =
-            Lagrange.Loop.SlotEnv.cmd("sh", ["-c", writers[path]],
+            Lagrange.Loop.Spawn.cmd("sh", ["-c", writers[path]],
+              deadline: 300_000,
               cd: tmp,
               stderr_to_stdout: true
             )

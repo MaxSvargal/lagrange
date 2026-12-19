@@ -275,7 +275,7 @@ defmodule Lagrange.Loop.AgentShare do
 
   defp show(args) do
     with exe when is_binary(exe) <- System.find_executable("systemctl"),
-         {out, 0} <- System.cmd(exe, args, stderr_to_stdout: true) do
+         {out, 0} <- Lagrange.Loop.Spawn.cmd(exe, args, stderr_to_stdout: true, deadline: 60_000) do
       String.trim(out)
     else
       _ -> nil

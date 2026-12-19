@@ -142,7 +142,7 @@ defmodule Lagrange.Loop.RehearseOnHost do
     do: out |> String.split("\n", trim: true) |> List.first("no output") |> String.trim()
 
   defp cmd(command, args) do
-    System.cmd(command, args, stderr_to_stdout: true)
+    Lagrange.Loop.Spawn.cmd(command, args, stderr_to_stdout: true, deadline: 3_600_000)
   rescue
     error in ErlangError -> {Exception.message(error), @unreachable}
   end

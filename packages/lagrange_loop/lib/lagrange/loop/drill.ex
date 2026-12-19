@@ -138,7 +138,8 @@ defmodule Lagrange.Loop.Drill do
     end
   end
 
-  defp os_user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
+  defp os_user,
+    do: "id" |> Lagrange.Loop.Spawn.cmd(["-un"], deadline: 10_000) |> elem(0) |> String.trim()
 
   defp same_user(%{user: user}, user), do: :ok
 
@@ -334,7 +335,11 @@ defmodule Lagrange.Loop.Drill do
       {:error, "no injection for #{fault}: name its command under faults in the copy's drill.exs"}
 
   defp shell(cmd, root) do
-    case Lagrange.Loop.SlotEnv.cmd("sh", ["-c", cmd], cd: root, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("sh", ["-c", cmd],
+           cd: root,
+           stderr_to_stdout: true,
+           deadline: 3_600_000
+         ) do
       {_, 0} -> :ok
       {out, status} -> {:error, "`#{cmd}` exited #{status}: #{String.trim(out)}"}
     end

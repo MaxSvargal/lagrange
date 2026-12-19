@@ -568,10 +568,14 @@ defmodule Lagrange.Loop.Claims do
 
   defp running?(pid) when is_binary(pid) do
     not String.match?(pid, ~r/\A\d+\z/) or
-      match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
+      match?(
+        {_, 0},
+        Lagrange.Loop.Spawn.cmd("ps", ["-p", pid], stderr_to_stdout: true, deadline: 10_000)
+      )
   end
 
   defp running?(nil), do: true
 
-  defp host, do: System.cmd("hostname", []) |> elem(0) |> String.trim()
+  defp host,
+    do: Lagrange.Loop.Spawn.cmd("hostname", [], deadline: 10_000) |> elem(0) |> String.trim()
 end

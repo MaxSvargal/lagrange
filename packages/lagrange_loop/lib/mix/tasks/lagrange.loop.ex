@@ -2966,8 +2966,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-1504`: the run again, in a new BEAM on the dependencies `deps.get` fetched.
   defp restart(changes, opts) do
     {_, code} =
-      System.cmd("mix", run_argv(changes, opts),
+      Lagrange.Loop.Spawn.cmd("mix", run_argv(changes, opts),
         cd: cwd(),
+        deadline: 86_400_000,
+        inherit: Lagrange.Loop.Spawn.scrubbed(),
+        max_output: :infinity,
         into: IO.stream(),
         stderr_to_stdout: true
       )
@@ -2997,8 +3000,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
           ["--unit", unit, "--", find(path, "mix") || "mix" | run_argv(changes, opts)]
 
       {_, code} =
-        System.cmd(find(path, "systemd-run"), argv,
+        Lagrange.Loop.Spawn.cmd(find(path, "systemd-run"), argv,
           cd: cwd(),
+          deadline: 86_400_000,
+          inherit: Lagrange.Loop.Spawn.scrubbed(),
+          max_output: :infinity,
           env: [{@scoped, "1"}],
           into: IO.stream(),
           stderr_to_stdout: true

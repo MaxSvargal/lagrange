@@ -152,7 +152,12 @@ defmodule Lagrange.Loop.Mcp do
   end
 
   defp on_host(host, name, args, opts) do
-    cmd = Keyword.get(opts, :host_cmd, &System.cmd(&1, &2, stderr_to_stdout: true))
+    cmd =
+      Keyword.get(
+        opts,
+        :host_cmd,
+        &Lagrange.Loop.Spawn.cmd(&1, &2, stderr_to_stdout: true, deadline: 60_000)
+      )
 
     line =
       "cd #{shell(host["dir"] || ".")} && mix lagrange.loop " <>
@@ -267,7 +272,13 @@ defmodule Lagrange.Loop.Mcp do
         Process.alive?(:erlang.list_to_pid(String.to_charlist(row.pid)))
 
       true ->
-        match?({_, 0}, System.cmd("kill", ["-0", row.os_pid], stderr_to_stdout: true))
+        match?(
+          {_, 0},
+          Lagrange.Loop.Spawn.cmd("kill", ["-0", row.os_pid],
+            stderr_to_stdout: true,
+            deadline: 10_000
+          )
+        )
     end
   end
 

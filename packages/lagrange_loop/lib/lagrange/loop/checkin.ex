@@ -117,7 +117,11 @@ defmodule Lagrange.Loop.Checkin do
 
   defp sysctl_load do
     with exe when is_list(exe) <- :os.find_executable(~c"sysctl"),
-         {out, 0} <- System.cmd(List.to_string(exe), ["-n", "vm.loadavg"], stderr_to_stdout: true),
+         {out, 0} <-
+           Lagrange.Loop.Spawn.cmd(List.to_string(exe), ["-n", "vm.loadavg"],
+             stderr_to_stdout: true,
+             deadline: 10_000
+           ),
          [one | _] <- out |> String.replace(["{", "}"], "") |> String.split(),
          {load, ""} <- Float.parse(one) do
       load

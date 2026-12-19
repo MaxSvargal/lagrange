@@ -56,7 +56,8 @@ defmodule Lagrange.Loop.Database do
       docker ->
         args = ["compose", "-p", @project, "-f", compose, "up", "-d", "--wait"]
 
-        case System.cmd(docker, args,
+        case Lagrange.Loop.Spawn.cmd(docker, args,
+               deadline: 300_000,
                env: [{"LAGRANGE_LOOP_DB_PORT", port}],
                stderr_to_stdout: true
              ) do

@@ -260,7 +260,7 @@ defmodule Lagrange.Loop.Stop do
         found -> List.to_string(found)
       end
 
-    System.cmd(exe, args, stderr_to_stdout: true)
+    Lagrange.Loop.Spawn.cmd(exe, args, stderr_to_stdout: true, deadline: 60_000)
   rescue
     e in ErlangError -> {"#{name}: #{Exception.message(e)}", 127}
   end

@@ -23,13 +23,16 @@ defmodule Lagrange.Loop.Git do
 
     git = Gatehouse.Config.override(:git) || Gatehouse.Executable.command("git")
     seconds = Keyword.get_lazy(opts, :timeout, fn -> timeout(args) end)
-    {exe, argv} = bounded(git, ["-C", dir | args], seconds)
 
-    case System.cmd(exe, argv, env: env, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(git, ["-C", dir | args],
+           env: env,
+           stderr_to_stdout: true,
+           deadline: seconds * 1000
+         ) do
       {out, 0} ->
         {:ok, if(Keyword.get(opts, :trim, true), do: String.trim(out), else: out)}
 
-      {out, 124} when exe != git ->
+      {out, 124} ->
         {:error, {124, "git #{Enum.join(args, " ")} timed out after #{seconds} s\n" <> out}}
 
       {out, status} ->
@@ -39,13 +42,6 @@ defmodule Lagrange.Loop.Git do
 
   # coding-loop/FR-10319: no git call holds a watch tick past its bound.
   defp timeout(args), do: if(Enum.any?(args, &(&1 in @network)), do: 120, else: 600)
-
-  defp bounded(git, argv, seconds) do
-    case Gatehouse.Executable.find("timeout") do
-      nil -> {git, argv}
-      timeout -> {timeout, ["--kill-after=10", Integer.to_string(seconds), git | argv]}
-    end
-  end
 
   @doc "As `run/3`, raising on a failure."
   @spec run!(Path.t(), [String.t()], keyword()) :: String.t()

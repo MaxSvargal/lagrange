@@ -141,6 +141,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   ]
 
   @silent_ms 30 * 60_000
+  @turn_ms 6 * 60 * 60_000
 
   @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
 
@@ -243,7 +244,10 @@ defmodule Lagrange.Loop.Agent.Cli do
       end
 
     env = [{"HOME", home(opts)} | Enum.map(request.env, fn {k, v} -> {k, v || nil} end)]
-    {out, _} = System.cmd("sh", argv, env: env, stderr_to_stdout: true)
+
+    {out, _} =
+      Lagrange.Loop.Spawn.cmd("sh", argv, env: env, stderr_to_stdout: true, deadline: 60_000)
+
     for "left: " <> _ = line <- String.split(out, "\n"), do: Logger.warning(line)
     :ok
   end
@@ -294,19 +298,14 @@ defmodule Lagrange.Loop.Agent.Cli do
 
     try do
       port =
-        Port.open({:spawn_executable, System.find_executable("sh")}, [
-          :binary,
-          :exit_status,
-          {:line, 4_194_304},
-          {:cd, request.cwd},
-          {:env, env(request, prompt_file, opts)},
-          {:args,
-           [
-             "-c",
-             ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT")
-             | command
-           ]}
-        ])
+        Lagrange.Loop.Spawn.open(
+          "sh",
+          ["-c", ~s(exec "$0" "$@" < "$LAGRANGE_LOOP_PROMPT") | command],
+          deadline: @turn_ms,
+          cd: request.cwd,
+          env: env(request, prompt_file, opts),
+          port: [:binary, :exit_status, {:line, 4_194_304}]
+        )
 
       {events, status, halted} =
         collect(
@@ -378,7 +377,10 @@ defmodule Lagrange.Loop.Agent.Cli do
       [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh", egress_url(opts)] ++
         ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
 
-    {out, status} = System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null) | argv])
+    {out, status} =
+      Lagrange.Loop.Spawn.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null) | argv],
+        deadline: 60_000
+      )
 
     case status do
       0 -> :ok
@@ -391,7 +393,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp egress(opts) do
     env = Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
 
-    case System.cmd("sh", ["-c", @own_probe, "sh", egress_url(opts)], env: env) do
+    case Lagrange.Loop.Spawn.cmd("sh", ["-c", @own_probe, "sh", egress_url(opts)],
+           env: env,
+           deadline: 60_000
+         ) do
       {_out, 0} -> :ok
       {out, _status} -> {:error, no_egress(out)}
     end
@@ -408,7 +413,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp own_auth_status(executable, opts) do
     with path when is_binary(path) <- locate(executable, home(opts)),
          {out, _status} <-
-           System.cmd(
+           Lagrange.Loop.Spawn.cmd(
              "sh",
              [
                "-c",
@@ -418,7 +423,8 @@ defmodule Lagrange.Loop.Agent.Cli do
                "status",
                "--json"
              ],
-             env: Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
+             env: Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end),
+             deadline: 60_000
            ),
          {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
       if logged_in == true, do: egress(opts), else: {:error, @not_signed_in}
@@ -527,15 +533,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp optional(flag, value), do: [flag, to_string(value)]
 
   defp env(request, prompt_file, opts) do
-    for({k, v} <- Lagrange.Env.child(), do: {k, v || false})
-    |> Enum.concat([{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env()])
+    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env()]
     |> Enum.concat(vm_env(opts) ++ turn_env(request))
     |> Map.new()
-    |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
+    |> Enum.to_list()
   end
-
-  defp value(false), do: false
-  defp value(v), do: String.to_charlist(v)
 
   defp silent_minutes(opts), do: Keyword.get(opts, :silent_ms, @silent_ms) / 60_000
 
@@ -571,16 +573,7 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
-  defp stop(port) do
-    case Port.info(port, :os_pid) do
-      {:os_pid, pid} -> System.cmd("kill", ["-TERM", to_string(pid)], stderr_to_stdout: true)
-      nil -> :ok
-    end
-
-    Port.close(port)
-  catch
-    :error, _ -> :ok
-  end
+  defp stop(port), do: Lagrange.Loop.Spawn.stop(port, 0)
 
   # coding-loop/FR-013: a CLI that refuses a session before its first turn may
   # print its usage limit line as plain text; it reads as the refused result.

@@ -241,7 +241,10 @@ defmodule Lagrange.Loop.Review.Figures do
   end
 
   defp ps do
-    case System.cmd("ps", ["-eo", "etimes=,args="], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("ps", ["-eo", "etimes=,args="],
+           stderr_to_stdout: true,
+           deadline: 60_000
+         ) do
       {out, 0} -> out
       _ -> nil
     end

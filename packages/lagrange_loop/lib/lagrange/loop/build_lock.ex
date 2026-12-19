@@ -102,7 +102,10 @@ defmodule Lagrange.Loop.BuildLock do
   end
 
   defp command(pid) do
-    case System.cmd("ps", ["-ww", "-o", "command=", "-p", pid], stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd("ps", ["-ww", "-o", "command=", "-p", pid],
+           stderr_to_stdout: true,
+           deadline: 10_000
+         ) do
       {out, 0} -> {:ok, String.trim(out)}
       _ -> :error
     end

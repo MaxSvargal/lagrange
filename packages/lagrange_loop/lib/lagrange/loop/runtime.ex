@@ -201,7 +201,11 @@ defmodule Lagrange.Loop.Runtime do
   defp effective(systemctl, unit, run_env, cmd_env) do
     args = ["--user", "show", "-p", "Environment", "--value", unit <> ".service"]
 
-    case System.cmd(systemctl, args, [stderr_to_stdout: true] ++ cmd_env) do
+    case Lagrange.Loop.Spawn.cmd(
+           systemctl,
+           args,
+           [stderr_to_stdout: true, deadline: 30_000] ++ cmd_env
+         ) do
       {out, 0} ->
         seen =
           for pair <- String.split(out),
@@ -244,7 +248,7 @@ defmodule Lagrange.Loop.Runtime do
   end
 
   defp cmd(exe, args, opts) do
-    case System.cmd(exe, args, [stderr_to_stdout: true] ++ opts) do
+    case Lagrange.Loop.Spawn.cmd(exe, args, [stderr_to_stdout: true, deadline: 3_600_000] ++ opts) do
       {_, 0} ->
         :ok
 
