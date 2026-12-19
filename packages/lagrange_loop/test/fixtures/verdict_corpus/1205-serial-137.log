@@ -1,0 +1,7 @@
+lane-gate: seat 2 of lagrange runs tree 6c1d0b2e in lagrange-runs.slice as lagrange-lane-gate-lagrange-2
+prove: lanes test-r0-1of4, test-r0-2of4, serial-r0, committed-r0
+  test-r0-1of4 passed (412 tests, 0 failures)
+  test-r0-2of4 passed (398 tests, 0 failures)
+Killed
+  serial FAILED (137), full log at /tmp/gl-6c1d0b2e/serial-r0.log
+prove: 1 failed, 0 skipped: serial
