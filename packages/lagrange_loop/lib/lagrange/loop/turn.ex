@@ -144,7 +144,7 @@ defmodule Lagrange.Loop.Turn do
   @doc "The coder's settings layer."
   @spec coder_settings(map()) :: String.t()
   def coder_settings(%{config: config}) do
-    Prompt.settings(
+    Prompt.coder_settings(
       config[:turn_waits],
       config[:bash_output_chars],
       Config.scout(config) != nil
