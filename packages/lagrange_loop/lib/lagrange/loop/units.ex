@@ -133,7 +133,7 @@ defmodule Lagrange.Loop.Units do
   end
 
   defp cmd(exe, args) do
-    case System.cmd(exe, args, stderr_to_stdout: true) do
+    case Lagrange.Loop.Spawn.cmd(exe, args, stderr_to_stdout: true, deadline: 60_000) do
       {out, 0} -> {:ok, out}
       {out, code} -> {:error, "systemctl exited #{code}: #{String.trim(out)}"}
     end

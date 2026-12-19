@@ -236,8 +236,14 @@ defmodule Lagrange.Loop.CodeFollow do
     case opts[:units] do
       nil ->
         case :os.find_executable(~c"systemd-run", String.to_charlist(path(opts))) do
-          false -> {"no systemd-run on PATH", 127}
-          exe -> System.cmd(List.to_string(exe), argv, stderr_to_stdout: true)
+          false ->
+            {"no systemd-run on PATH", 127}
+
+          exe ->
+            Lagrange.Loop.Spawn.cmd(List.to_string(exe), argv,
+              stderr_to_stdout: true,
+              deadline: 60_000
+            )
         end
 
       units ->
@@ -247,9 +253,24 @@ defmodule Lagrange.Loop.CodeFollow do
 
   defp compile(root, opts) do
     case opts[:compile] || ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))) do
-      {:ok, mix} -> System.cmd(mix, ["compile"], cd: root, stderr_to_stdout: true)
-      {:error, reason} -> {reason, 127}
-      [exe | args] -> System.cmd(exe, args, cd: root, stderr_to_stdout: true)
+      {:ok, mix} ->
+        Lagrange.Loop.Spawn.cmd(mix, ["compile"],
+          cd: root,
+          inherit: Lagrange.Loop.Spawn.scrubbed(),
+          stderr_to_stdout: true,
+          deadline: 3_600_000
+        )
+
+      {:error, reason} ->
+        {reason, 127}
+
+      [exe | args] ->
+        Lagrange.Loop.Spawn.cmd(exe, args,
+          cd: root,
+          inherit: Lagrange.Loop.Spawn.scrubbed(),
+          stderr_to_stdout: true,
+          deadline: 3_600_000
+        )
     end
   rescue
     error -> {Exception.message(error), 127}

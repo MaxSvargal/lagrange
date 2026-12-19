@@ -57,6 +57,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   alias Gatehouse.OpenSpec.{
     Approve.Plan,
     DependencyMet,
+    ForwardReview,
     DeriveContract,
     Escalation,
     Guards,
@@ -276,6 +277,7 @@ defmodule Gatehouse.OpenSpec.Approve do
             with nil <- metric_refusal(settings, change),
                  nil <- contract_refusal(root, settings, change, check?),
                  nil <- proposed_refusal(root, settings, change),
+                 nil <- forward_refusal(root, change),
                  {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
                  nil <- escalation(root, settings, by, change) do
               plan
@@ -284,6 +286,13 @@ defmodule Gatehouse.OpenSpec.Approve do
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
         end
+    end
+  end
+
+  defp forward_refusal(root, change) do
+    case ForwardReview.findings(root, change: change.id) do
+      [] -> nil
+      [finding | _] -> {"approve.forward_review", finding.message}
     end
   end
 

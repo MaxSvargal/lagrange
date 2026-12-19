@@ -12,12 +12,15 @@ defmodule Lagrange.Loop.Ready do
   `:ok`, or `{:refused, kind, line}` with `kind` `:disk` or `:not_ready`.
   Options: `:kind` (the disk floor's run kind, default `:precommit`),
   `:cmd` (`fn argv, dir, env -> {output, status} end`, default
-  `System.cmd/3`) and `:free` (the free bytes, for a test).
+  `Lagrange.Loop.Prepared.run_mix/3`) and `:free` (the free bytes, for a test).
   """
   @spec check(Path.t(), keyword()) :: :ok | {:refused, :disk | :not_ready, String.t()}
   def check(dir, opts \\ []) do
     with :ok <- disk(dir, opts),
-         do: Gatehouse.OpenSpec.WorktreeReady.check(dir, Keyword.take(opts, [:cmd]))
+         do:
+           Gatehouse.OpenSpec.WorktreeReady.check(dir,
+             cmd: opts[:cmd] || (&Lagrange.Loop.Prepared.run_mix/3)
+           )
   end
 
   defp disk(dir, opts) do

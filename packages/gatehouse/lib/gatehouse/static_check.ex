@@ -17,11 +17,13 @@ defmodule Gatehouse.StaticCheck do
 
   @doc """
   Each tracked `.ex` and `.exs` file under `root` that does not parse, with
-  the parser's message, read with bounded concurrency and no per-file timeout.
+  the parser's message, read with bounded concurrency and no per-file timeout;
+  `cmd` (as `System.cmd/3`) runs `git ls-files`.
   """
-  @spec unparsed(Path.t()) :: [{Path.t(), String.t()}]
-  def unparsed(root) do
-    {out, 0} = System.cmd("git", ["ls-files", "-z", "--", "*.ex", "*.exs"], cd: root)
+  @spec unparsed(Path.t(), (String.t(), [String.t()], keyword() -> tuple())) ::
+          [{Path.t(), String.t()}]
+  def unparsed(root, cmd \\ &System.cmd/3) do
+    {out, 0} = cmd.("git", ["ls-files", "-z", "--", "*.ex", "*.exs"], cd: root)
 
     out
     |> String.split(<<0>>, trim: true)
@@ -65,15 +67,17 @@ defmodule Gatehouse.StaticCheck do
 
   @doc """
   Checks the parse of `root` here, then runs the static steps in a child
-  `mix gatehouse.static`: `:ok`, or `{:error, output}` naming every red.
+  `mix gatehouse.static` started by `cmd` (as `System.cmd/3`): `:ok`, or
+  `{:error, output}` naming every red.
   """
-  @spec run(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
-  def run(root, env \\ []) do
+  @spec run(Path.t(), [{String.t(), String.t()}], (String.t(), [String.t()], keyword() -> tuple())) ::
+          :ok | {:error, String.t()}
+  def run(root, env \\ [], cmd \\ &System.cmd/3) do
     mix = Config.override(:mix) || System.find_executable("mix") || "mix"
 
-    with [] <- unparsed(root),
+    with [] <- unparsed(root, cmd),
          {_out, 0} <-
-           System.cmd(mix, ["gatehouse.static"], cd: root, env: env, stderr_to_stdout: true) do
+           cmd.(mix, ["gatehouse.static"], cd: root, env: env, stderr_to_stdout: true) do
       :ok
     else
       [_ | _] = found -> {:error, "parse: red\n" <> format(found)}

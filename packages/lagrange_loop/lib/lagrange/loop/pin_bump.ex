@@ -181,7 +181,8 @@ defmodule Lagrange.Loop.PinBump do
 
   defp upgrade(dir, tag),
     do:
-      Lagrange.Loop.SlotEnv.cmd("mix", ["lagrange.upgrade", tag, "--json"],
+      Lagrange.Loop.Spawn.cmd("mix", ["lagrange.upgrade", tag, "--json"],
+        deadline: 3_600_000,
         cd: dir,
         stderr_to_stdout: true
       )

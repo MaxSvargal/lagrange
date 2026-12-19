@@ -23,6 +23,24 @@ defmodule Lagrange.Loop.Test.FakeKinds do
     def usage(_events), do: :not_reported
   end
 
+  defmodule NoMcp do
+    @moduledoc "A kind that declares no mechanism for keeping MCP servers out."
+    def kind, do: :cursor_cli
+
+    def contract,
+      do: %{
+        turn: "t",
+        tools: "t",
+        mcp: :none,
+        guards: "g",
+        limits: "l",
+        usage: :not_reported,
+        skill: "s"
+      }
+
+    def versions, do: ["1.0.0"]
+  end
+
   defmodule Bare do
     @moduledoc "A kind that declares nothing."
   end

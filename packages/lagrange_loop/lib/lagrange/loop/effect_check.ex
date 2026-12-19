@@ -176,7 +176,7 @@ defmodule Lagrange.Loop.EffectCheck do
     task =
       Task.async(fn ->
         try do
-          System.cmd(exe, args, stderr_to_stdout: true)
+          Lagrange.Loop.Spawn.cmd(exe, args, stderr_to_stdout: true, deadline: 300_000)
         rescue
           error -> {Exception.message(error), 127}
         end

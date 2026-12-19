@@ -4,6 +4,7 @@ callback Lagrange.Loop.Agent.contract/0
 callback Lagrange.Loop.Agent.kind/0
 callback Lagrange.Loop.Agent.turn/2
 callback Lagrange.Loop.Agent.usage/1
+callback Lagrange.Loop.Agent.versions/0
 fun Lagrange.Loop.Agent.opts/2
 fun Lagrange.Loop.Config.idle_rounds/1
 fun Lagrange.Loop.Config.load/1

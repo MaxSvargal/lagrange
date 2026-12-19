@@ -133,10 +133,11 @@ defmodule Lagrange.Loop.MainStatic do
 
     case Git.run(at, args) do
       {:ok, _} ->
-        Gatehouse.StaticCheck.run(dir, [
-          {"MIX_ENV", "test"},
-          {"MIX_DEPS_PATH", Path.join(root, "deps")}
-        ])
+        Gatehouse.StaticCheck.run(
+          dir,
+          [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}],
+          &Lagrange.Loop.Spawn.cmd(&1, &2, [deadline: 3_600_000] ++ &3)
+        )
 
       {:error, {_, out}} ->
         {:tree, out}

@@ -63,7 +63,8 @@ defmodule Lagrange.Loop.Prepared do
 
     try do
       result =
-        Lagrange.Loop.SlotEnv.cmd("sh", ["-c", script, file, exe | args],
+        Lagrange.Loop.Spawn.cmd("sh", ["-c", script, file, exe | args],
+          deadline: 3_600_000,
           cd: dir,
           env: env,
           stderr_to_stdout: true

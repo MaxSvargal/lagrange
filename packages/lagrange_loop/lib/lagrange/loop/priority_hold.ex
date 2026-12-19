@@ -66,6 +66,8 @@ defmodule Lagrange.Loop.PriorityHold do
           hold.by == "file" -> "lifts on a "
           hold.event != nil -> "lifts on "
           Lagrange.Loop.HoldLift.condition?(hold.lifts) -> "lifts on "
+          # `coding-loop/FR-1896`: an orchestrator's lift condition in words.
+          not String.starts_with?(hold.lifts, "resume") -> "lifts when "
           true -> "lift with mix lagrange.loop "
         end
 

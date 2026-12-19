@@ -163,7 +163,7 @@ defmodule Lagrange.Loop.IdleRedAlarm do
 
       cmd ->
         Enum.reduce_while(1..tries, {:error, :untried}, fn n, _ ->
-          case System.cmd(cmd, args, stderr_to_stdout: true) do
+          case Lagrange.Loop.Spawn.cmd(cmd, args, stderr_to_stdout: true, deadline: 300_000) do
             {_, 0} ->
               {:halt, :ok}
 
