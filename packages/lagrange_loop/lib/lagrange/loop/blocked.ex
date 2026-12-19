@@ -21,8 +21,15 @@ defmodule Lagrange.Loop.Blocked do
   alias Lagrange.Loop.{Git, Inbox, Tasks}
   alias Lagrange.Loop.Store.Event
 
-  @waits ~w(waits_on_task waits_on_change)
-  @escalations ~w(data_loss money security tenant_isolation irreversible spec_contradiction product_question)
+  @table_file Path.expand("../../../priv/hooks/blocked-kinds.tsv", __DIR__)
+  @external_resource @table_file
+  @table for line <- String.split(File.read!(@table_file), "\n"),
+             line != "",
+             not String.starts_with?(line, "#"),
+             [class, name | gloss] = String.split(line, "\t"),
+             do: {class, name, Enum.join(gloss)}
+  @waits for {"wait", name, _} <- @table, do: name
+  @escalations for {"escalation", name, _} <- @table, do: name
   @harms ~w(data_loss money security tenant_isolation irreversible)
   @harness [
     {"slot", ~r/\bslots?\b/i},
@@ -64,6 +71,32 @@ defmodule Lagrange.Loop.Blocked do
   @doc "The kinds a coder may name: the two waits and the escalation list."
   @spec kinds() :: [String.t()]
   def kinds, do: @waits ++ @escalations
+
+  @doc false
+  @spec table() :: [{String.t(), String.t(), String.t()}]
+  def table, do: @table
+
+  @doc """
+  The kinds of `class` (`:wait` or `:escalation`) as the coder prompt names
+  them, or with `:never` what is never a blocker, from `priv/hooks/blocked-kinds.tsv`.
+  """
+  @spec listed(:wait | :escalation | :never) :: String.t()
+  def listed(:never) do
+    [last | rest] = Enum.reverse(for {"never", _, gloss} <- @table, do: gloss)
+    Enum.join(Enum.reverse(rest), ", ") <> ", and " <> last
+  end
+
+  def listed(class) do
+    class = to_string(class)
+
+    [last | rest] =
+      Enum.reverse(
+        for {^class, name, gloss} <- @table,
+            do: "`#{name}`" <> if(gloss == "", do: "", else: " (#{gloss})")
+      )
+
+    Enum.join(Enum.reverse(rest), ", ") <> " or " <> last
+  end
 
   @doc """
   The note's `blocked` as `%{kind, on, evidence, text}`, or nil when it sets
