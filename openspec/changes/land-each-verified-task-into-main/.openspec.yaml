@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-19
+status: draft
+level: process
+depends_on:
+  - land-a-loop-change-on-its-precommit
+blast_radius: coupled
+autonomy: attended
+stream: gates
+metric: loop_landed_per_converged_change higher

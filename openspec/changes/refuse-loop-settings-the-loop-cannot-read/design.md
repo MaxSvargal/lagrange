@@ -37,7 +37,7 @@ keys; this change keeps the strict read in the gates, as that change says.
 
 ### Options
 
-A `mix` task in the hook (rejected: a compile per push on a shared host); a refusal only in the watch (rejected: the
+Two-way door: a `mix` task in the hook (rejected: a compile per push on a shared host); a refusal only in the watch (rejected: the
 commit still lands and holds the loop).
 
 ### Load and time budget

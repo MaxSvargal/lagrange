@@ -6,16 +6,15 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
   Role `:loop` installs the skills `.gatehouse.exs` declares, recorded in
   `.gatehouse/skills.json`; `:operator` installs the others and the MCP
   entry as local-only files (`.gatehouse/skills.local.json`, listed in
-  `.git/info/exclude`), and for Claude Code enables the gatehouse-openspec
-  plugin at local scope; with a loop host the MCP entry runs the loop's
-  server there over ssh (`coding-loop/FR-10307`). Each target is recorded with the SHA-256 of what
-  was written; a foreign, edited or (operator) tracked target is reported
-  and never overwritten, and a recorded target no longer wanted is stale.
+  `.git/info/exclude`), enables the plugin for Claude Code, and runs the
+  MCP server over ssh on a loop host (`coding-loop/FR-10307`). Each target
+  is recorded with the SHA-256 of what was written; a foreign, edited or
+  (operator) tracked target is reported and never overwritten, and a
+  recorded target no longer wanted is stale.
 
   `run/2` takes the mode (`:install`, `:check`, `:uninstall`) and options
   `:root`, `:agents`, `:role`, `:declared`, `:source`, `:scope`, `:loop?`,
-  `:host` (`loop_host/1`);
-  it returns `%{changed: [{action, key}], reports: [{kind, key}], notes: [text]}`.
+  `:host`; it returns `%{changed: [...], reports: [...], notes: [text]}`.
   """
   @moduledoc tier: :public
 
