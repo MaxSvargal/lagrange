@@ -36,7 +36,9 @@ defmodule Lagrange.Loop.Agent.Cli do
   loop's `LAGRANGE_LOOP_HOST` (option `:loop_host`), which sudo drops
   (`coding-loop/FR-10151`).
   `deps/` is the pool's one tree, read and written in place through the
-  worktree's group: the turn copies none of it (`coding-loop/FR-1979`).
+  worktree's group: the turn copies none of it (`coding-loop/FR-1979`) but
+  the file Phoenix's compile copies over with its mode, which it makes its
+  own (`coding-loop/FR-10457`).
   """
   @moduledoc tier: :internal
 
@@ -73,6 +75,10 @@ defmodule Lagrange.Loop.Agent.Cli do
     [ -z "$f" ] ||
       echo "build root: $f is another account's and could not be replaced; Mix fails on it with \"not owner\"" >&2
   done
+  t=deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex
+  [ ! -f "$t" ] || [ -n "$(find "$t" -user "$(id -u)" 2>/dev/null)" ] ||
+    { cp -p "$t" "$t.own-$$" && mv -f "$t.own-$$" "$t"; } 2>/dev/null ||
+    { rm -f "$t.own-$$"; echo "deps: $t is another account's and could not be replaced; Phoenix's compile fails on it with \"not owner\"" >&2; }
   exec 3<&0
   "$@" <&3 3<&- &
   c=$!
