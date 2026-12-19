@@ -6,6 +6,7 @@ precommit	format
 precommit	source_rules
 precommit	text
 precommit	readonly
+precommit	settings
 precommit	shebang_mode
 precommit	prompt_names
 precommit	rule_checks
@@ -52,6 +53,7 @@ prepush	format
 prepush	source_rules
 prepush	text
 prepush	readonly
+prepush	settings
 prepush	shebang_mode
 prepush	prompt_names
 prepush	rule_checks

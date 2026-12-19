@@ -1,0 +1,7 @@
+host 178 (gate@178), 2026-12-19: RESHER commit 057ba73a3cd7aab233558f72313b3e8f41354962 (committed 06:32:12 +03:00,
+"Review on opus: sonnet's window is too small for large review prompts") set
+`loop: [models: [coder: "opus", reviewer: "opus", fallback: "sonnet"]]` in `.gatehouse.exs` and was pushed with
+--no-verify under grant 32. From then on every tick of the RESHER watch logged "the loop settings on main are not
+readable by the running code: loop: [models: [reviewer:]] and [models: [coder:]] both run on opus ..."
+(packages/lagrange_loop/lib/lagrange/loop/pin.ex:203) and started no run for about 50 minutes. No inbox item
+announced it, and no gate refused the commit.
