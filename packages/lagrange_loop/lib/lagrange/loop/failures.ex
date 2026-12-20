@@ -397,7 +397,10 @@ defmodule Lagrange.Loop.Failures do
   The changes of `changes` at the daily ceiling of `coding-loop/FR-570` at
   `tick.now`: the newest code loop ended `failed` or `stalled`, and
   `failed_retries:` plus one loops of it that each followed such a loop started in
-  the 24 hours before. `change => %{count, of, loop, until, line,
+  the 24 hours before. A start after a harness end (an orphaned or reaped
+  loop marked `harness`, a `harness_fault`, a `unit_stopped`, a gate of
+  class `harness` or exit 75) does not count: the ceiling holds a change
+  for faults its agents caused. `change => %{count, of, loop, until, line,
   blocker}`, where `until` is when the oldest of those starts leaves the
   window.
   """
@@ -409,12 +412,25 @@ defmodule Lagrange.Loop.Failures do
     of = (health[:failed_retries] || 2) + 1
     since = DateTime.add(now, -86_400)
 
-    for change <- changes,
-        [newest | _] = ls <- [Enum.filter(loops, &(change in &1.changes))],
-        newest.outcome in @ended,
-        starts =
-          for([l, prev] <- Enum.chunk_every(ls, 2, 1, :discard), prev.outcome in @ended, do: l),
-        starts = Enum.filter(starts, &(DateTime.compare(&1.inserted_at, since) == :gt)),
+    pairs =
+      for change <- changes,
+          [newest | _] = ls <- [Enum.filter(loops, &(change in &1.changes))],
+          newest.outcome in @ended,
+          pairs =
+            for(
+              [l, prev] <- Enum.chunk_every(ls, 2, 1, :discard),
+              prev.outcome in @ended,
+              do: {l, prev}
+            ),
+          pairs = Enum.filter(pairs, &(DateTime.compare(elem(&1, 0).inserted_at, since) == :gt)),
+          length(pairs) >= of,
+          into: %{},
+          do: {change, {newest, pairs}}
+
+    events = loop_events(root, for({_, {_, ps}} <- pairs, {_, prev} <- ps, do: prev.id))
+
+    for {change, {newest, pairs}} <- pairs,
+        starts = for({l, prev} <- pairs, not harness?(Map.get(events, prev.id, [])), do: l),
         length(starts) >= of,
         into: %{} do
       until = starts |> List.last() |> Map.fetch!(:inserted_at) |> DateTime.add(86_400)
@@ -435,6 +451,19 @@ defmodule Lagrange.Loop.Failures do
        }}
     end
   end
+
+  defp harness?(events), do: Enum.any?(events, &harness_end?/1)
+
+  defp harness_end?(%{kind: kind}) when kind in ["harness_fault", "unit_stopped"], do: true
+
+  defp harness_end?(%{kind: kind, data: %{"harness" => true}})
+       when kind in ["orphaned", "reaped"],
+       do: true
+
+  defp harness_end?(%{data: data}) when is_map(data),
+    do: data["class"] == "harness" or data["outcome"] == "harness" or data["exit"] == 75
+
+  defp harness_end?(_event), do: false
 
   @doc """
   Keeps one orchestrator item `ceiling:<change>` for each change of
