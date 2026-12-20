@@ -277,6 +277,38 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert_received {:turn_on, "half done"}
   end
 
+  # On 178 run 36609362 spent its three resumes on one crash in minutes and
+  # then stood on its alert for two days while the base moved.
+  @tag scenario: "coding-loop/FR-10018/S3"
+  test "a run past its resumes is resumed again once the base moves", %{dir: dir} do
+    {root, _loop, run, _worktree} = orphan!(dir)
+    short = String.slice(run.id, 0, 8)
+    bin = fakes(dir)
+    Reap.reap(root)
+    for _ <- 1..Reap.limit(), do: answered_and_gone(root, run)
+    alerts = fn -> Enum.filter(Inbox.items(root), &(&1.key == Reap.alert_key(run))) end
+
+    unit_tick(root, bin)
+    assert calls(bin) == []
+    assert [_] = alerts.()
+
+    write!(root, "lib/fix.ex", "fix")
+    git!(root, ["add", "-A"])
+    later = DateTime.utc_now() |> DateTime.add(60) |> DateTime.to_iso8601()
+
+    {_, 0} =
+      System.cmd("git", ["commit", "-q", "-m", "fix"],
+        cd: root,
+        env: [{"GIT_COMMITTER_DATE", later}]
+      )
+
+    unit_tick(root, bin)
+
+    assert [call] = calls(bin)
+    assert call =~ "--unit lagrange-answer-#{short} "
+    assert alerts.() == []
+  end
+
   # On 178 on 2026-12-18 five orphan alerts stayed open after their runs were
   # withdrawn, converged or ticked on main.
   @tag scenario: "coding-loop/FR-10198/S1"

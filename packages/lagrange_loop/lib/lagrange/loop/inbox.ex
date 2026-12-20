@@ -762,6 +762,43 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  Withdraws each waiting run of `root` with no ask and no hold that recorded
+  nothing for `after_s` seconds before `now`, so its change starts again;
+  `false` withdraws none. The withdrawn runs.
+  """
+  @spec withdraw_askless(Path.t(), pos_integer() | false, DateTime.t()) :: [struct()]
+  def withdraw_askless(_root, false, _now), do: []
+
+  def withdraw_askless(root, after_s, now) do
+    cutoff = DateTime.add(now, -after_s)
+
+    quiet =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        state == :waiting and (is_nil(ask) or ask == "") and inserted_at < ^cutoff
+      )
+      |> Ash.read!()
+
+    recent =
+      Event
+      |> Ash.Query.filter(task_run_id in ^Enum.map(quiet, & &1.id) and inserted_at >= ^cutoff)
+      |> Ash.Query.select([:task_run_id])
+      |> Ash.read!()
+      |> MapSet.new(& &1.task_run_id)
+
+    case Enum.reject(quiet, &MapSet.member?(recent, &1.id)) do
+      [] ->
+        []
+
+      runs ->
+        held = MapSet.new(Lagrange.Loop.Blocked.held(root), &elem(&1, 0).id)
+        reason = "it waited with no recorded ask for over #{div(after_s, 3600)} h"
+        for run <- runs, run.id not in held, do: withdrawn(root, run, reason)
+    end
+  end
+
+  @doc """
   Withdraws the waiting `run` as `withdraw/3` ends a run, with `reason`
   (`coding-loop/FR-524`). The withdrawn run.
   """

@@ -81,7 +81,8 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-1976`); `silent_stop_after:`, the seconds a live run unit with no agent
     process may record nothing under the load hold (nil: four times `limit_wait`, `false`
     off, `coding-loop/FR-1993`); `agent_share: [window_s:, foreign_share:, loops_reserved:]`,
-    the health pass's agent share check (`coding-loop/FR-1955`).
+    the health pass's agent share check (`coding-loop/FR-1955`); `askless_after:`, the seconds a run
+    may wait with no recorded ask and no hold before the watch withdraws it (`false` off).
   - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
   - `vitals:`: the autonomy targets (`coding-loop/FR-887`), `tasks_per_day:`, the
     ticked tasks a day the daily review holds the loop to (0 for none, `coding-loop/FR-1906`),
@@ -191,6 +192,7 @@ defmodule Lagrange.Loop.Config do
     delivery_begin_minutes: 15,
     delivery_wall_minutes: 180,
     silent_stop_after: nil,
+    askless_after: 7200,
     refill_after: 10,
     alert_after: 30,
     output_floor: 3,
