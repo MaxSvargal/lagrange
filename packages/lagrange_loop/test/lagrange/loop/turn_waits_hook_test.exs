@@ -120,6 +120,20 @@ defmodule Lagrange.Loop.TurnWaitsHookTest do
     end
   end
 
+  test "a local test database is refused with the seat's focused run", %{tmp_dir: dir} do
+    for command <- [
+          "mix ecto.create",
+          "MIX_ENV=test mix ecto.create --quiet",
+          "cd apps/x && mix ecto.setup",
+          "mix ecto.reset"
+        ] do
+      line = refused!(dir, command, "test-db")
+      assert line =~ "mix lagrange.focus", line
+    end
+
+    assert run(dir, "mix ecto.gen.migration add_x") == {0, ""}
+  end
+
   @tag scenario: "coding-loop/FR-2066/S2"
   test "no wait rule names a way to wait on a gate" do
     rules = File.read!(Path.join(Path.dirname(@hook), "turn-waits.rules"))
