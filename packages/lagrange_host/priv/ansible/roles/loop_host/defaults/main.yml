@@ -561,6 +561,12 @@ lagrange_loop_scratch_temp_paths: [/tmp/gl-*, /tmp/loop-base-*]
 # Paths under each checkout that the converge may have installed as root; the checkout's account owns them.
 lagrange_loop_scratch_owned: [ops/ansible/.collections]
 lagrange_loop_journald_dropin: /etc/systemd/journald.conf.d/90-loop-host.conf
+# The data disks (udev KERNEL globs) that run the bfq IO scheduler; false removes the rule and the module entry.
+lagrange_io_bfq: true
+lagrange_io_bfq_disks: ["sd[a-z]", "vd[a-z]"]
+lagrange_io_bfq_rule: /etc/udev/rules.d/60-lagrange-bfq.rules
+lagrange_io_bfq_modules: /etc/modules-load.d/bfq.conf
+lagrange_io_bfq_file_owner: root
 lagrange_loop_scratch_file_owner: root
 lagrange_loop_scratch_checkout_owner: "{{ lagrange_loop_owner.name }}"
 loop_host_journal_max: 500M

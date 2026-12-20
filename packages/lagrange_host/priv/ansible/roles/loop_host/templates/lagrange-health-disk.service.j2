@@ -6,7 +6,7 @@ Description=The health pass's seat disk walk, one tree at a time, outside the pa
 Type=oneshot
 Environment="LAGRANGE_SEAT_ROOT={{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}"
 ExecStart={{ lagrange_health_units_script }} --disk {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
-TimeoutStartSec=3h
+TimeoutStartSec=50min
 Nice=19
 IOSchedulingClass=idle
 CPUSchedulingPolicy=idle
