@@ -31,3 +31,57 @@ The hold's time is its verdict event's; `git log -1 -- mix.lock PATHS` on the ba
 ## Risks / Trade-offs
 
 - A `mix.lock` bump lifts every change hold once; each coder re-holds at the cost of one short turn.
+
+## Forward review
+
+### Related changes
+
+- `retry-a-run-parked-on-a-machine-fault`: the park kinds and the moved-base retry this extends.
+- `address-machine-causes-to-the-steward`: its machine checks would add kinds this backoff retries.
+- `release-a-stopped-loops-locks-and-group-the-stall-reasons` (`coding-loop/FR-10008`): the claim release `coding-loop/FR-10467` restates.
+
+### Options
+
+Two-way door: a steward `retry` action for every machine park was rejected, because the watch already holds the heads and the clock.
+
+### Load and time budget
+
+One `verdict` event read and one `skipped` count per parked run per tick; one `git log -1` per change hold per tick.
+
+### Complexity
+
+Linear in the waiting runs of the repository.
+
+### Resource bounds
+
+Retries are bounded by `machine_retries` per task; the cause items are one per cause.
+
+### Recursion and re-entry
+
+None.
+
+### Failure and degraded mode
+
+A park with no verdict event takes the run's start as its time; a git read that fails leaves the hold as it is.
+
+### Security and tenancy
+
+Reads one repository's own rows and git history only.
+
+### Public interface
+
+Two `health:` keys, `machine_retries:` and `machine_backoff_minutes:`; the `delegate` ledger kind.
+
+### Observability
+
+The `machine:CAUSE` item, the withdrawal reasons, the brief's `orphans:` line.
+
+### Second and third step
+
+`ledger repeats` can list which shapes have a `delegate` entry; the cause item can name the check of `address-machine-causes-to-the-steward` once it lands.
+
+### Grounding
+
+`packages/lagrange_loop/lib/lagrange/loop/machine_parks.ex`,
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex`,
+`packages/lagrange_loop/lib/lagrange/loop/blocked.ex`.

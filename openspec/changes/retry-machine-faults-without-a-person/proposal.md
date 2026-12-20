@@ -1,6 +1,6 @@
 ## Why
 
-The owner, 2026-12-20 (lever 3): machine faults never wait for a person. The orchestrator answers the same shapes by hand dozens of times a day, each costing a run 0.5 to 5 hours: "harness or environment fault, start again in a fresh session from the handoff" (an empty turn, a deps "not owner" copy error, a seat or build-root fault, a killed turn) and "a stale ask whose task is already done".
+The owner, 2026-12-20 (lever 3): machine faults never wait for a person. The orchestrator answers the same shapes by hand dozens of times a day, each costing a run 0.5 to 5 hours: "harness or environment fault, start again in a fresh session from the handoff" (an empty turn, a deps "not owner" copy error, a seat or build-root fault, a killed turn) and "a stale ask whose task is already done". `packages/lagrange_loop/lib/lagrange/loop/machine_parks.ex` retries only on a moved base or a cleared load, and `packages/lagrange_loop/lib/lagrange/loop/inbox.ex` withdraws an askless run only while it stays quiet; see `## Evidence`.
 
 ## Evidence
 
