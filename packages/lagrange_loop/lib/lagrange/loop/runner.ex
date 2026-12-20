@@ -158,7 +158,8 @@ defmodule Lagrange.Loop.Runner do
             pre = %{
               root: root,
               changes: changes,
-              base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
+              base: opts[:start_at],
+              from: opts[:from],
               config: config,
               env: opts[:env] || System.get_env(),
               sign_ins: sign_ins,
@@ -167,7 +168,9 @@ defmodule Lagrange.Loop.Runner do
             }
 
             Enum.each(Preflight.warnings(pre), &preflight_warning(root, &1))
-            {Preflight.run(pre, preflight), sign_ins, opts}
+            reasons = Preflight.run(pre, preflight)
+            evidence = if reasons != [], do: Preflight.evidence(pre, reasons)
+            {reasons, sign_ins, Keyword.put(opts, :evidence, evidence)}
         end
 
       if reasons == [] do
@@ -341,7 +344,17 @@ defmodule Lagrange.Loop.Runner do
       opts[:loop] ||
         Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :refused)
 
-    record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
+    record(
+      %{loop: loop, root: root},
+      nil,
+      nil,
+      "refused_start",
+      Map.merge(
+        %{"reasons" => reasons, "base" => Git.commit(root, base || "HEAD")},
+        opts[:evidence] || %{}
+      )
+    )
+
     if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     withdraw_gone(root, Enum.filter(changes, &(Git.tree(root, base || "HEAD", &1) == nil)))
     {:refused, reasons}
@@ -7754,6 +7767,36 @@ defmodule Lagrange.Loop.Runner do
     case Enum.filter(Tasks.all(worktree, run.change), &(&1.id == run.task)) do
       [task] -> {:ok, Map.put(task, :change, run.change)}
       [] -> repair_of(run)
+    end
+  end
+
+  @doc """
+  Why the waiting `run` of `root` can never resume, or `nil`: its change is
+  archived on the base, or its task is in neither the tasks.md of its kept
+  ref or its branch (of the base when the branch is gone) nor a recorded repair.
+  """
+  @spec left(Path.t(), struct()) :: String.t() | nil
+  def left(root, run) do
+    base = Gatehouse.Base.ref(root)
+    ref = if run.branch && Git.commit(root, run.branch), do: run.branch, else: base
+
+    cond do
+      Blocked.archived?(root, base, run.change) ->
+        "its change #{run.change} is archived on #{base}"
+
+      not Enum.any?([run.ref, ref], &(&1 && listed?(root, &1, run))) and
+          match?({:error, _}, repair_of(run)) ->
+        "task #{run.task} is in neither tasks.md of #{ref} nor a recorded repair"
+
+      true ->
+        nil
+    end
+  end
+
+  defp listed?(root, ref, run) do
+    case Git.run(root, ["show", "#{ref}:openspec/changes/#{run.change}/tasks.md"]) do
+      {:ok, body} -> Enum.any?(Gatehouse.OpenSpec.Tasks.parse(body), &(&1.id == run.task))
+      {:error, _} -> false
     end
   end
 

@@ -45,7 +45,8 @@ defmodule Lagrange.Loop.Delivery do
   `prefix`, with `opts` as `Lagrange.Loop.Runner.answer/4`'s options; a
   decision by `rule:NAME` is answered as that rule, and one of a cause
   (`coding-loop/FR-433`) with the cause's ID. A run blocked on a skip reason or
-  a person-red check is withdrawn instead (`coding-loop/FR-740`),
+  a person-red check is withdrawn instead (`coding-loop/FR-740`), and so is
+  a run that can never resume (`Lagrange.Loop.Runner.left/2`), with its reason:
   `{:ok, :withdrawn}`. `{:ok, outcome}` or `{:error, text}`.
   """
   @spec deliver(Path.t(), String.t(), keyword()) :: {:ok, atom()} | {:error, String.t()}
@@ -57,13 +58,17 @@ defmodule Lagrange.Loop.Delivery do
         {:error, "run #{prefix} holds no recorded answer in #{Path.basename(root)}"}
 
       {run, item} ->
-        case blocked(root, run) do
-          nil ->
-            answer(root, {run, item}, opts)
+        cond do
+          why = Runner.left(root, run) ->
+            Inbox.withdraw_run(root, run, why)
+            {:ok, :withdrawn}
 
-          line ->
+          line = blocked(root, run) ->
             Inbox.withdraw_run(root, run, "blocked: #{line}; the picker takes the task again")
             {:ok, :withdrawn}
+
+          true ->
+            answer(root, {run, item}, opts)
         end
     end
   end
