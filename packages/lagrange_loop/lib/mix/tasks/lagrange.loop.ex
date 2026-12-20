@@ -3440,7 +3440,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     try do
       File.cd!(work, fn -> fun.(work) end)
     after
-      Git.run(root, ["worktree", "remove", "--force", work])
+      for dir <- [Path.join(work <> ".loop", "watch"), work],
+          do: Git.run(root, ["worktree", "remove", "--force", dir])
+
+      File.rm_rf(work <> ".loop")
     end
   end
 

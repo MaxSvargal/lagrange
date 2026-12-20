@@ -10,6 +10,8 @@
 # asks the class its caller names; deployment/FR-2041/S1 the installs run here; coding-loop/FR-2253 a check host that
 # refuses the key is no busy host: the run drops it, a light gate runs in the warm checkout here and a run with no host
 # left exits 69 before its first poll; testing/FR-9162/S4 an admitted fallback run gets the CPU quota of the host bound
+# guards: coding-loop/FR-2253 a git-shell refusal (exit 128, "unrecognized command") is a refused host, and a mix
+# inside a lane-gate seat run never leaves the seat
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -136,7 +138,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     #!/bin/bash
     echo "asked" >> "$STUB_LOG.asks"
     echo "gate@10.0.0.9: ${REFUSE_TEXT:-Permission denied (publickey).}" >&2
-    exit 255
+    exit "${REFUSE_EXIT:-255}"
     """,
     "refuse-primary-ssh" => ~S"""
     #!/bin/bash
@@ -992,6 +994,34 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "seat mix test in clone"
     assert Enum.count(asks(dir), &(&1 == "asked gate@seat")) == 1
     assert "asked gate2@seat" in asks(dir)
+  end
+
+  test "a check host whose git-shell refuses the gate command is refused, never a red gate", %{
+    tmp_dir: dir
+  } do
+    {out, status} =
+      mix(dir, ["prepush"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/refuse-ssh")},
+        {"REFUSE_TEXT", "fatal: unrecognized command 'lagrange-lane-gate demo mix:abc'"},
+        {"REFUSE_EXIT", "128"},
+        {"LAGRANGE_MIX_HOST", "gate@10.0.0.9"},
+        {"LAGRANGE_MIX_MAX_WAIT_S", "5"}
+      ])
+
+    assert status == 69, out
+    assert out =~ "refuses this host's key (git-shell)", out
+    assert out =~ "with restrict", out
+
+    assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
+             "build:refused:gate@10.0.0.9 git-shell"
+  end
+
+  test "a mix inside a lane-gate seat run runs here with the real mix, never back to a seat", %{
+    tmp_dir: dir
+  } do
+    {out, 0} = mix(dir, ["test"], [{"LANE_GATE_EXIT", Path.join(dir, "exit")}])
+    assert log(dir) =~ "local mix test run", out
+    refute log(dir) =~ "ssh"
   end
 
   @tag scenario: "coding-loop/FR-2253/S3"

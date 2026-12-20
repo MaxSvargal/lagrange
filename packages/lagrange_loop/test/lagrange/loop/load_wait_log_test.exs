@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.LoadWaitLogTest do
-  # protects: coding-loop/FR-9333, a turn waiting in load admission logs its reason each
-  # 5 minutes and holds no turn slot while it waits
+  # protects: SCR-001 of admit-every-start-through-one-measured-room, a turn waiting in
+  # load admission logs its reason each 5 minutes and holds no turn slot while it waits
   use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureLog
@@ -60,7 +60,6 @@ defmodule Lagrange.Loop.LoadWaitLogTest do
     end)
   end
 
-  @tag scenario: "coding-loop/FR-9333/S3"
   test "a turn held 20 min logs the reason each 5 min", %{dir: dir} do
     log = held_turn(profile!(dir), dir, fn -> :ok end)
 
@@ -73,7 +72,6 @@ defmodule Lagrange.Loop.LoadWaitLogTest do
     refute_received {:notify, {:load_waiting, _}}
   end
 
-  @tag scenario: "coding-loop/FR-9333/S4"
   test "a turn waiting in load admission holds no turn slot", %{dir: dir} do
     profile = profile!(dir)
     turns = HostProfile.turns_dir(profile)

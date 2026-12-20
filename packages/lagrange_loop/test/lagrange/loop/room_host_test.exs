@@ -35,9 +35,7 @@ defmodule Lagrange.Loop.RoomHostTest do
     end
   end
 
-  describe "coding-loop/FR-9333/S2" do
-    @describetag scenario: "coding-loop/FR-9333/S2"
-
+  describe "SCR-001 of admit-every-start-through-one-measured-room" do
     test "IO pressure over the gate bound lets an agent turn in" do
       assert :ok = Room.check(calm_swap() ++ [reading: %{@quiet | io_full: 40.46}])
       assert Gatehouse.HeavyRun.Room.held("gate", %{@quiet | io_full: 40.46}, 64) =~ "40.46"

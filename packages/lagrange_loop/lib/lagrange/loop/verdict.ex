@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Verdict do
   @tooling ~r/Recorder\.attach|The task "[^"]+" could not be found|task \S+ could not be found/
   @timeout ~r/ExUnit\.TimeoutError|\btimed out after\b/
   @checkout ~r/DBConnection\.ConnectionError|could not checkout|connection not available/
+  @seat_refused ~r/fatal: unrecognized command 'lagrange-lane-gate|Permission denied \(publickey|ssh: connect to host \S+ port \d+: Connection refused|refuses this host's key/
   @named [
     disk: ~r/No space left on device|\benospc\b/i,
     port: ~r/eaddrinuse|address already in use/i,
@@ -69,6 +70,9 @@ defmodule Lagrange.Loop.Verdict do
 
       log =~ "on the base branch" ->
         {:base_red, "base-red"}
+
+      tests == [] and log =~ @seat_refused ->
+        {:harness, "seat-refused"}
 
       run[:exit] == 75 or env == :heavy_run or log =~ ~r/waited \d+ min for/ ->
         {:harness, "admission"}
