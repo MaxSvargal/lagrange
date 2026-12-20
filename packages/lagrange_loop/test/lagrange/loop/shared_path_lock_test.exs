@@ -20,7 +20,12 @@ defmodule Lagrange.Loop.SharedPathLockTest do
       "[extensions: [Lagrange.Loop.Config], loop: [shared_paths: #{inspect(shared)}]]\n"
     )
 
-    for file <- [@registry, @po, "test/support/fixtures/orders.ex", "test/resher_web/a_test.exs"] do
+    for file <- [
+          @registry,
+          @po,
+          "test/support/fixtures/orders.ex",
+          "test/resher_web/live/a_test.exs"
+        ] do
       File.mkdir_p!(Path.dirname(Path.join(root, file)))
       File.write!(Path.join(root, file), "x\n")
     end
@@ -50,12 +55,12 @@ defmodule Lagrange.Loop.SharedPathLockTest do
       )
 
     b = change(root, "b", "- [ ] 1.1 Edit `test/support/fixtures/other.ex`.\n")
-    c = change(root, "c", "- [ ] 1.1 Edit the tests of `test/resher_web`.\n")
-    d = change(root, "d", "- [ ] 1.1 Edit `test/resher_web/a_test.exs`.\n")
+    c = change(root, "c", "- [ ] 1.1 Edit the tests of `test/resher_web/live`.\n")
+    d = change(root, "d", "- [ ] 1.1 Edit `test/resher_web/live/a_test.exs`.\n")
 
     assert Locks.claim(root, a) == ["path:test/support/fixtures/orders.ex"]
     assert conflict(root, a, b) == nil
-    assert "path:test/resher_web" in Locks.claim(root, c)
+    assert "path:test/resher_web/live" in Locks.claim(root, c)
     assert {_, "lane/b"} = conflict(root, c, d)
   end
 

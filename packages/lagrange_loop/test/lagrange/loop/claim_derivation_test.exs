@@ -155,16 +155,16 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
   test "a directory and a missing file under a union pattern keep their path locks",
        %{tmp_dir: root} do
     repo!(root, "docs/** merge=union\n", [@log])
-    e = change(root, "e", "- [ ] 1.1 Edit the files of `docs/agents`.\n")
-    f = change(root, "f", "- [ ] 1.1 Write `docs/agents/new.md`.\n")
+    e = change(root, "e", "- [ ] 1.1 Edit the files of `docs/agents/runbooks`.\n")
+    f = change(root, "f", "- [ ] 1.1 Write `docs/agents/runbooks/new.md`.\n")
 
-    assert "path:docs/agents" in Locks.claim(root, e)
-    assert "path:docs/agents/new.md" in Locks.claim(root, f)
+    assert "path:docs/agents/runbooks" in Locks.claim(root, e)
+    assert "path:docs/agents/runbooks/new.md" in Locks.claim(root, f)
 
     assert {lock, "lane/f"} =
              Locks.conflict(Locks.claim(root, e), [{"lane/f", Locks.claim(root, f)}])
 
-    assert lock =~ "path:docs/agents"
+    assert lock =~ "path:docs/agents/runbooks"
   end
 
   defp root_dirs!(root, dirs), do: for(d <- dirs, do: File.mkdir_p!(Path.join(root, d)))

@@ -359,7 +359,11 @@ from them; `mix gates.check` fails on a step with no fix.
 - **Shared registry files take no path lock** (`loop: [shared_paths:]`,
   globs): concurrent appends merge at the landing, and a real conflict
   returns to the later run. A directory a change names claims only the
-  files its tasks name under it, when they name any. RESHER's list:
+  files its tasks name under it, when they name any; a top- or
+  second-level directory (`lib/`, `test/support/`) or a glob under one
+  claims nothing else. Paths a merge cannot join keep their lock
+  regardless (`loop: [exclusive_paths:]`, default `mix.lock`, the
+  migrations, the resource snapshots and `api.snapshot`). RESHER's list:
   `["test/support/fixtures/registry.ex", "lib/resher_web/router.ex",
   "lib/resher_web/navigation/areas/*.ex", "priv/gettext/**/*.po",
   "priv/gettext/*.pot"]`.
