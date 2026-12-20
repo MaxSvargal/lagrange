@@ -4,8 +4,9 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   files moved unchanged from `<changes>/C/` to
   `<changes>/archive/<date>-C/`, and the living specs as
   `Gatehouse.OpenSpec.Archive` writes them archiving `C` over the base. A
-  path only an archive commit since the fork changed passes when that commit
-  is exactly the archive replayed on its parent (`verification/FR-9202`).
+  path only an archive commit since the fork changed, or only the archive
+  the working tree holds over HEAD, passes when it is exactly the archive
+  replayed on its parent (`verification/FR-9202`).
   """
   @moduledoc tier: :public
 
@@ -42,10 +43,19 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     by_path = commits_by_path(root, fork, paths)
     dirty = dirty(root, paths)
 
-    for {sha, archived} <- archive_commits(root, fork, changes),
-        mine = for(p <- paths, by_path[p] == [sha], p not in dirty, do: p),
-        mine != [],
-        path <- replayed(root, sha, spec_root, changes, archived, mine),
+    staged =
+      {"HEAD", for({source, _} <- moves(root, "HEAD", changes), do: Path.basename(source)),
+       for(p <- paths, by_path[p] == nil, do: p), &File.read(Path.join(root, &1))}
+
+    commits =
+      for {sha, archived} <- archive_commits(root, fork, changes),
+          do:
+            {sha <> "^", archived, for(p <- paths, by_path[p] == [sha], p not in dirty, do: p),
+             &blob(root, sha, &1)}
+
+    for {parent, archived, mine, read} <- [staged | commits],
+        archived != [] and mine != [],
+        path <- replayed(root, parent, spec_root, changes, archived, mine, read),
         do: path
   end
 
@@ -107,13 +117,13 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     end
   end
 
-  defp replayed(root, sha, spec_root, changes, archived, paths) do
+  defp replayed(root, parent, spec_root, changes, archived, paths, read) do
     tmp = Path.join(System.tmp_dir!(), "gatehouse-archive-#{System.unique_integer([:positive])}")
 
     try do
-      with :ok <- base_tree(root, sha <> "^", spec_root, tmp),
+      with :ok <- base_tree(root, parent, spec_root, tmp),
            true <- Enum.all?(archived, &(Archive.run(tmp, &1, validate: false) == :ok)) do
-        Enum.filter(paths, &(blob(root, sha, &1) == File.read(replay_path(tmp, changes, &1))))
+        Enum.filter(paths, &(read.(&1) == File.read(replay_path(tmp, changes, &1))))
       else
         _ -> []
       end

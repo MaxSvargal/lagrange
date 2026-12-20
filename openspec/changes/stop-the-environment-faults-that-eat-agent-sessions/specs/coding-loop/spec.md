@@ -11,12 +11,17 @@ Before the agent CLI starts as a pool account, the as-user script SHALL replace 
 
 ### Requirement: `coding-loop/FR-10458` - a focused run with no container engine goes to a seat
 
-When `mix lagrange.focus` would run its files on this host, `lagrange-lane-run` is on `PATH` and `docker info` does not succeed within 10 seconds, it SHALL run `lagrange-lane-run REPO files:PATH,... --wait 1800` in the checkout, REPO the base name of the `origin` remote without `.git`, print one line `route: no docker here; ` followed by that command, stream its output and end with its exit status. Otherwise it SHALL run `mix test` here as before.
+When `mix lagrange.focus` would run its files on this host, `lagrange-lane-run` is on `PATH` and `docker info` does not succeed within 10 seconds, it SHALL run `lagrange-lane-run REPO files:PATH,... --wait 1800` in the checkout, REPO the base name of the `origin` remote without `.git`, print one line `route: no docker here; ` followed by that command, stream its output and end with its exit status. Otherwise it SHALL run `mix test` here as before. Through the alias `Lagrange.Loop.MixAlias` gives a project, `mix lagrange.focus` SHALL load the build in place with no dependency check and no compile, and compile the dependencies first only when the task is not built, so a turn as a pool account in a slot another account built reaches the route.
 
 #### Scenario: no docker sends the files to lagrange-lane-run {#coding-loop/FR-10458/S1}
 - **GIVEN** a checkout with origin `/srv/git/lagrange.git`, a `docker` that fails and a `lagrange-lane-run` on `PATH`
 - **WHEN** `mix lagrange.focus` runs two test files on a local route
 - **THEN** `lagrange-lane-run lagrange files:A,B --wait 1800` runs in the checkout, the line naming it is printed and the run ends with its exit status
+
+#### Scenario: a focused run on a built checkout compiles nothing {#coding-loop/FR-10458/S2}
+- **GIVEN** a project whose build holds the `lagrange.focus` task, and a dependency source changed since
+- **WHEN** `mix lagrange.focus PATH` runs
+- **THEN** the task runs, no file of the build changes and no `Compiling` line is written
 
 ### Requirement: `coding-loop/FR-10459` - a switched slot invokes the platform's skills by name
 
