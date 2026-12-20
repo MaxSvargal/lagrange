@@ -34,6 +34,11 @@
 - D6. The lane gate's shell admission (`deployment/FR-9174`) stays; it
   already counts steal as busy. Calling mix from it per claim would cost a
   VM start per attempt; folding it in is left open.
+- D7. IO pressure holds a gate or heavy start at 10 and a lane at 35
+  (`deployment/FR-9362`), never a turn: on 2026-12-20 178's spinning disk
+  held `full avg60` at 25-57 from seat runs, the room held every turn and
+  both loops were silent 70 minutes while the seat runs went on (hotfixes
+  `eb3c76d89a4`, `7d5e70f3ede`).
 
 ## Measurements
 
