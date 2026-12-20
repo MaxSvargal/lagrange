@@ -13,7 +13,7 @@ Owner order of 2026-12-18 (lane lgstaticland-1218); see proposal.md for the evid
 - [ ] 1.3 `mix lagrange.ship` runs the static steps after its compile and keeps a red branch. Verify `gates/FR-1992/S3`: `mix test ops/test/land_test.exs` green. {tier: standard}
   Fault-injection: ops/lib/ship.ex:140 -- replaced the `static` clause with `true`; S3 failed
   Caught-by: ops/test/land_test.exs:338 -- a branch that leaves a file that does not parse stays, the next one lands
-- [ ] 1.4 `trainq express` runs the static steps on the merged tree of its branches before it starts the train. {later: docs/agents/later.md the train's gate is in lgtrain.sh outside the repository; the merged-tree build belongs in trainq's cheap check path}
+- [ ] 1.4 `trainq express` runs the static steps on the merged tree of its branches before it starts the train. {later: docs/agents/later.md the train's gate is in lgtrain.sh outside the repository; the merged-tree build belongs in trainq's cheap check path} {tier: deep}
 - [ ] 1.5 The precommit `format` step refuses any unparseable tracked `.ex` or `.exs` file. Verify `gates/FR-1993/S1` and `S2`: `mix test test/gatehouse/static_check_test.exs` in packages/gatehouse green. {tier: standard}
   Fault-injection: packages/gatehouse/lib/gatehouse/steps.ex:82 -- removed the `StaticCheck.parse!()` call; S2 failed
   Caught-by: packages/gatehouse/test/gatehouse/static_check_test.exs:27 -- the precommit format step refuses an unparseable tracked file

@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-19
-status: draft
+status: approved
 level: process
 depends_on: [never-hold-development-on-anything-but-precommit]
 blast_radius: coupled
