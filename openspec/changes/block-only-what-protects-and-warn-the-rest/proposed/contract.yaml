@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9189/S1
+    test: packages/gatehouse/test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: verification/FR-9190/S1
+    test: packages/gatehouse/test/gatehouse/message_check_test.exs
+    app: gatehouse
+  - id: verification/FR-9190/S2
+    test: packages/lagrange_host/test/loop_host_msgcheck_hook_test.exs
+    app: lagrange_host
+  - id: verification/FR-9191/S1
+    test: packages/gatehouse/test/gatehouse/friction_checks_test.exs
+    app: gatehouse
+  - id: verification/FR-9191/S2
+    test: packages/gatehouse/test/gatehouse/friction_checks_test.exs
+    app: gatehouse
+  - id: verification/FR-9192/S1
+    test: test/gates/warn_class_test.exs
+    app: ops
+  - id: coding-loop/FR-10176/S1
+    test: packages/lagrange_loop/test/lagrange/loop/refused_gone_change_test.exs
+    app: lagrange_loop

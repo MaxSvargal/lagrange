@@ -19,7 +19,7 @@ Lane NAME (REPO, one line: what this lane delivers).
 Follow the lagrange-lane-protocol skill and the product's CLAUDE.md.
 
 House rules.
-- English only in the repository, ASCII punctuation, no em or en dashes.
+- English preferred in code, not checked elsewhere; ASCII punctuation, no em or en dashes.
   Never quote the person in another language: translate and mark it
   "(translated)".
 - Forbidden: prepush (the train runs it; hand back with prepush=skipped), the full suite

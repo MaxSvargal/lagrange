@@ -79,7 +79,7 @@ defmodule Gatehouse.OpenSpec.CaughtBy do
       Macro.prewalk(ast, [], fn
         {:describe, _, [_name, [do: block]]} = node, acc ->
           tags = scenario_tags(block, :describetag)
-          {node, if(id in tags, do: tests(block, :all) ++ acc, else: acc)}
+          {node, tests(block, if(id in tags, do: :all, else: id)) ++ acc}
 
         {:defmodule, _, [_, [do: block]]} = node, acc ->
           {node, tests(block, id) ++ acc}

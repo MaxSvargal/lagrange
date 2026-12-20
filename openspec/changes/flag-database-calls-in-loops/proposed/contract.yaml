@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-12194/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/db_in_loop_test.exs
+    app: gatehouse
+  - id: testing/FR-12194/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/db_in_loop_test.exs
+    app: gatehouse
+  - id: testing/FR-12194/S3
+    test: packages/gatehouse/test/gatehouse/source_rules/db_in_loop_test.exs
+    app: gatehouse
