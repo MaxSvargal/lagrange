@@ -38,7 +38,8 @@ defmodule Lagrange.Loop.Agent.Cli do
   `deps/` is the pool's one tree, read and written in place through the
   worktree's group: the turn copies none of it (`coding-loop/FR-1979`) but
   the file Phoenix's compile copies over with its mode, which it makes its
-  own (`coding-loop/FR-10457`).
+  own before the turn and, through a `mix` first on its `PATH` under the
+  build root, before each `mix` it runs (`coding-loop/FR-10457`).
   """
   @moduledoc tier: :internal
 
@@ -60,7 +61,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       [ -z "$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)" ] || {
       rm -rf "$MIX_BUILD_ROOT/$e" "$seed" "$MIX_BUILD_ROOT/.copy-$e" &&
         mkdir -p "$MIX_BUILD_ROOT/.copy-$e" &&
-        cp -Rp "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
+        cp -R "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
         mv "$MIX_BUILD_ROOT/.copy-$e/$e" "$MIX_BUILD_ROOT/$e" &&
         rmdir "$MIX_BUILD_ROOT/.copy-$e" &&
         cp mix.lock "$seed"
@@ -75,10 +76,15 @@ defmodule Lagrange.Loop.Agent.Cli do
     [ -z "$f" ] ||
       echo "build root: $f is another account's and could not be replaced; Mix fails on it with \"not owner\"" >&2
   done
-  t=deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex
+  own='t="${MIX_DEPS_PATH:-deps}/phoenix/priv/templates/phx.gen.live/core_components.ex.eex"
   [ ! -f "$t" ] || [ -n "$(find "$t" -user "$(id -u)" 2>/dev/null)" ] ||
-    { cp -p "$t" "$t.own-$$" && mv -f "$t.own-$$" "$t"; } 2>/dev/null ||
-    { rm -f "$t.own-$$"; echo "deps: $t is another account's and could not be replaced; Phoenix's compile fails on it with \"not owner\"" >&2; }
+    { cp "$t" "$t.own-$$" && mv -f "$t.own-$$" "$t"; } 2>/dev/null ||
+    { rm -f "$t.own-$$"; echo "deps: $t is another account'"'"'s and could not be replaced; Phoenix'"'"'s compile fails on it with \"not owner\"" >&2; }'
+  eval "$own"
+  m=$(command -v mix) && case $m in "$MIX_BUILD_ROOT"/*) false ;; esac &&
+    mkdir -p "$MIX_BUILD_ROOT/bin" &&
+    printf '#!/bin/sh\n%s\nexec "%s" "$@"\n' "$own" "$m" > "$MIX_BUILD_ROOT/bin/mix" &&
+    chmod 755 "$MIX_BUILD_ROOT/bin/mix" && PATH="$MIX_BUILD_ROOT/bin:$PATH" && export PATH
   stamp=$(mktemp) || stamp=
   exec 3<&0
   "$@" <&3 3<&- &
