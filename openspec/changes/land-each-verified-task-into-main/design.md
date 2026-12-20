@@ -115,6 +115,12 @@ one marker in gatehouse_openspec, one small module, one gate step.
 The whole-change checks read the task's diff names and the change's
 metadata, both bounded by the change.
 
+### Recursion and re-entry
+
+A task landing does not start another: the next task of the run starts after
+it, from the base that holds the landed ref, and the change's finish lands
+only what no task landing carried (same patch skipped).
+
 ### Failure and degraded mode
 
 A failed task landing leaves the task converged and recorded; the next one

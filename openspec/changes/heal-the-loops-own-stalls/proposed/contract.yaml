@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-10180/S1
+    test: test/lagrange/loop/delivery_outcome_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10181/S1
+    test: test/lagrange/loop/status_oom_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10182/S1
+    test: test/lagrange/loop/blocked_kind_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10183/S1
+    test: test/lagrange/loop/preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10184/S1
+    test: test/lagrange/loop/memory_hold_test.exs
+    app: lagrange_loop
+  - id: testing/FR-9183/S1
+    test: test/gatehouse/githooks_pre_push_tree_test.exs
+    app: gatehouse

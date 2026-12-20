@@ -6,7 +6,8 @@ swap, and gave 114 DBConnection errors an hour. Eleven admission changes
 exist (`design.md`, "Inventory"); none held the host near 1x cores, because:
 
 - a loop turn is admitted on swap growth alone (`coding-loop/FR-1922`,
-  `Lagrange.Loop.Room`): CPU, IO and memory never hold a turn;
+  `Lagrange.Loop.Room`, `packages/lagrange_loop/lib/lagrange/loop/room.ex:12`):
+  CPU, IO and memory never hold a turn;
 - `mix gatehouse.lane.new` and its first compile ask nothing, so the
   orchestrator's lanes bypass every rule;
 - the loop's seat rule reads the load net of steal (`coding-loop/FR-523`),

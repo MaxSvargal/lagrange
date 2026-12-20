@@ -1,0 +1,54 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-10244/S1
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10244/S2
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10244/S3
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10245/S1
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10246/S1
+    test: test/lagrange/loop/watch_refusal_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10315/S1
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10315/S2
+    test: test/lagrange/loop/pin_bump_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10316/S1
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10316/S2
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10317/S1
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10317/S2
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10317/S3
+    test: test/loop_host_dropin_drift_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-10318/S1
+    test: test/lagrange/loop/code_follow_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10319/S1
+    test: test/lagrange/loop/git_timeout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10319/S2
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10319/S3
+    test: test/lagrange/loop/runtime_test.exs
+    app: lagrange_loop

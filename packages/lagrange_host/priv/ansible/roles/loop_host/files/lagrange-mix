@@ -44,8 +44,9 @@
 #   above. Each verdict row the shim appends names where its gate ran, "host" the check host or "local".
 #
 #   A check host whose ssh exits 255 with "Permission denied (publickey" or "Host key verification failed" in its error
-#   output refuses this host's key (coding-loop/FR-2253): that is no busy host. It is left out of the run's hosts, said
-#   once with the fix, and logged as the row "build:refused:HOST CLASS" (publickey or host-key) in build-fallback.log, which
+#   output, or 128 with git-shell's "unrecognized command", refuses this host's key (coding-loop/FR-2253): that is no busy
+#   host. It is left out of the run's hosts, said once with the fix, and logged as the row "build:refused:HOST CLASS"
+#   (publickey, host-key or git-shell) in build-fallback.log, which
 #   the health pass raises at once. A light gate then goes to the warm checkout as on exit 75; when every host refused and
 #   the run cannot start here, the command exits 69 before its first poll and never waits LAGRANGE_MIX_MAX_WAIT_S. Any
 #   other 255 stays a host that does not answer.
@@ -56,6 +57,8 @@
 #   it never takes Mix's build lock (coding-loop/FR-2130). `mix gatehouse.lane.push` runs the same way, since it reads
 #   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help`, `mix -v`, `mix --version`,
 #   `local.hex`, `local.rebar` and `archive.*` run here too, with the real mix; they compile nothing.
+#   Inside a lane-gate seat run (LANE_GATE_EXIT or LANE_GATE_RUN set) every command runs here with the real mix: the seat
+#   is the place the run was sent to, never a host to send it on from.
 #
 #   LAGRANGE_MIX_CLASS (main, land or lane, the default) is the seat class a run asks of the lane gate
 #   (`--class`, coding-loop/FR-1970); LAGRANGE_MIX_URGENT=1 with land asks `--urgent`.
@@ -73,6 +76,7 @@ conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
 # shellcheck disable=SC1090
 [ ! -r "$conf" ] || . "$conf"
 real="${LAGRANGE_MIX_REAL:-/usr/local/bin/mix}"
+[ -z "${LANE_GATE_EXIT:-}${LANE_GATE_RUN:-}" ] || exec "$real" "$@"
 read -r -a hosts <<< "${LAGRANGE_MIX_HOST:-}"
 host="${hosts[0]:-}"
 self="${LAGRANGE_MIX_SELF:-$(hostname -s 2>/dev/null || echo here)}"
@@ -403,12 +407,14 @@ warm_run() {
   where=local
 }
 
-# The class of a refused key in an ssh error file ($1): publickey, host-key, or empty for any other failure.
+# The class of a refused key in an ssh error file ($1): publickey, host-key, git-shell, or empty for any other failure.
 refusal_class() {
   if grep -qF 'Permission denied (publickey' "$1"; then
     echo publickey
   elif grep -qF 'Host key verification failed' "$1"; then
     echo host-key
+  elif grep -qF "unrecognized command" "$1"; then
+    echo git-shell
   fi
 }
 
@@ -417,7 +423,9 @@ refusal_class() {
 gone=" "
 refused() {
   gone="$gone$1 "
-  say "the check host $1 refuses this host's key ($2); fix: authorize the public half of LAGRANGE_MIX_KEY on $1"
+  local fix="authorize the public half of LAGRANGE_MIX_KEY on $1"
+  [ "$2" != git-shell ] || fix="$fix with restrict, ahead of any git-shell line of that key"
+  say "the check host $1 refuses this host's key ($2); fix: $fix"
   if mkdir -p "$state" 2>/dev/null; then
     printf '%s %s build:refused:%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" "$2" >> "$state/build-fallback.log" \
       2>/dev/null || true
@@ -461,7 +469,7 @@ remote() {
         break 2
       fi
       rclass=""
-      [ "$code" != 255 ] || rclass="$(refusal_class "$tmp/err")"
+      case "$code" in 255 | 128) rclass="$(refusal_class "$tmp/err")" ;; esac
       if [ -n "$rclass" ]; then
         refused "$h" "$rclass"
         [ -n "$first" ] || first=75 pwhy="the check host $h refuses this host's key ($rclass)"

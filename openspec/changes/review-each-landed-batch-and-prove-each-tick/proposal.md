@@ -2,10 +2,10 @@
 
 The audit of 2026-12-19 (`review-1219/agents-quality.md`, sections 2, 5 and 8) measured four gaps in the loop's quality gates:
 
-- 30 of 54 repair-main reviews ended with no verdict: their prompt diffed against the loop's start point (`origin/green`), hundreds of files of main, not the repair's own commits (`packages/lagrange_loop/lib/lagrange/loop/runner.ex`, `review/3`).
+- 30 of 54 repair-main reviews ended with no verdict: their prompt diffed against the loop's start point (`origin/green`), hundreds of files of main, not the repair's own commits (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1604`, `review/3`).
 - 247 task commits of a product with 30-100 tasks per change landed in batches with no review: the reviewer runs only when a change finishes.
 - 4 of 15 sampled ticks carried a known gap, 25 review findings named ticks without evidence, and 2 fault records were fake: nothing ties a tick to its `Caught-by:` test having run green (`packages/gatehouse_openspec/lib/gatehouse/open_spec/task_ledger.ex`).
-- 23 of 96 loop commits on a product's main were second copies of a patch main already had: a landing merges a branch that holds a commit whose copy landed first (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex`, `rebase/2`).
+- 23 of 96 loop commits on a product's main were second copies of a patch main already had: a landing merges a branch that holds a commit whose copy landed first (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:232`, `rebase/2`).
 
 ## Evidence
 

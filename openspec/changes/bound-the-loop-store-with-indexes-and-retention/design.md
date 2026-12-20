@@ -24,3 +24,58 @@ Index what the read actions filter on; bound the three tables that grow. No arch
 
 - [A reader needing more than 14 days of events] -> the window is one constant in `Retention`.
 - [Index write cost on events] -> five small indexes on an append table, against 16M seq scans.
+
+## Forward review
+
+### Related changes
+
+- `prune-observability-rollups-from-one-module`: the same once-a-day prune shape for rollups; not reused, its module serves observability's tables.
+- Requirement `platform/FR-026` (retention declared on the resource): this change keeps its windows in one `Retention` constant set for the loop store only.
+
+### Options
+
+One-way door: deleting rows is irreversible. Criteria in order: no reader loses a row it reads, the database does the work, the hand indexes stay.
+
+| Option | Cost now | Cost at 10x | Risk | Lines |
+|---|---|---|---|---|
+| Daily `Ash.bulk_destroy` behind a `retention` event (chosen) | one pass a day | same, bounded by a day's rows | a reader past 14 days | ~80 |
+| Extend the hand prune with CSV archives | a host script | archives grow | one more host-only path | ~60 |
+| Partition events by day | migration of a live table | drop a partition | schema change on the hot table | ~150 |
+
+Switch if: a reader needs events older than 14 days, or the daily pass takes over 10 s.
+
+### Load and time budget
+
+Five index writes per event insert; one daily pass, measured after the hand fix: +3 seq scans and +195 index scans per 100 s, 0 DB timeouts.
+
+### Complexity
+
+O(d) in a day's rows per pass; O(log n) per indexed read in the table size.
+
+### Resource bounds
+
+No new process: the pass runs in the watch tick; a crash mid-pass leaves rows for the next day's pass.
+
+### Recursion and re-entry
+
+The per-day `retention` event keeps a second tick of the same day from running the pass again; a restarted watch reads it and skips.
+
+### Failure and degraded mode
+
+A failed pass logs and leaves the rows; reads stay correct, only slower, until the next day.
+
+### Security and tenancy
+
+n/a: the loop store holds one loop host's rows; no tenant data and no secret.
+
+### Public interface
+
+A migration with `create_if_not_exists` indexes (a no-op on 178, D1) and a `retention` event kind; read actions keep their shape.
+
+### Observability
+
+The `retention` event carries the rows removed per table; the alarm is DB timeouts above 0 or seq scans on events rising.
+
+### Second and third step
+
+Declare retention on each resource (`platform/FR-026`); at 10x events, partition by day.
