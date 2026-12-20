@@ -83,7 +83,7 @@ take a seat, check the bundle out, fetch deps quietly, and run
 command of SPEC in its directory. All the entry prints SHALL go to stderr;
 once the command ends, stdout SHALL carry one tar archive of the result
 (a bundle of the work tree, index and HEAD the command left, and the build
-when SPEC asks for it). A mix gate SHALL never join another run, and SHALL
+when SPEC asks for it). A mix gate SHALL join another run only as `deployment/FR-9363` sets, and SHALL
 refuse `--detach`, `--commit` and a SPEC that is not base64. A claim
 another host sends as its fallback, `--fallback` (`coding-loop/FR-1919`),
 SHALL be refused with exit 75, naming the busy share and the ceiling,

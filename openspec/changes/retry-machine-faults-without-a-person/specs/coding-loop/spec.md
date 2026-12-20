@@ -49,3 +49,17 @@ A run held on a change (`waits_on_change`) SHALL be withdrawn, so its coder read
 - **GIVEN** a run held on `change:x` and a base that then commits `mix.lock`
 - **WHEN** the watch ticks before and after the commit
 - **THEN** the first tick keeps the run held and the second withdraws it "the hold change:x is read again: mix.lock moved on the base" and starts its change
+
+### Requirement: `coding-loop/FR-10470` - a task whose last two coder turns edited nothing on one tree gets no third turn
+
+Before a coder turn of a task, answered or not, the runner SHALL read the task's two newest events among its coder `turn` events and its `no_edit_twice` events. When both are `turn` events with `edited: false` and the same `tree`, the tree the turn started on, and the worktree holds that tree now, the runner SHALL start no turn: it SHALL record a `no_edit_twice` event and park the run on an ask that names the tree and each turn's session and closing-note line, for the person or the orchestrator to answer. An answer to that ask SHALL start the next turn, as the newest event is then the `no_edit_twice` one. Each coder `turn` event SHALL record `tree` and `note`, the first line of its closing note's `not_done`, `next` or `done`.
+
+#### Scenario: the third turn on an unchanged tree waits on an ask {#coding-loop/FR-10470/S1}
+- **GIVEN** a task whose check stays red and whose coder turns, each started by an answer, edit nothing
+- **WHEN** the third turn would start
+- **THEN** no turn starts, the run waits on an ask naming both earlier notes, and the answer to it starts one turn
+
+#### Scenario: a turn that edits keeps the next turn {#coding-loop/FR-10470/S2}
+- **GIVEN** the task of S1 whose second turn writes a file
+- **WHEN** the next answer comes
+- **THEN** the third turn starts

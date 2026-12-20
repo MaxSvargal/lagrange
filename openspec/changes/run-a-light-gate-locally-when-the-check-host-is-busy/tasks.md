@@ -9,3 +9,8 @@
 
 - [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate run-a-light-gate-locally-when-the-check-host-is-busy --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 10000}
 - [ ] 2.2 {needs: host dev2} {no-behavior: a measurement} After the converge on 130, point `LAGRANGE_MIX_WARM` at the RESHER bridge's warm clone, retire the bridge, and record in this task the light gates that ran with `"host":"local"` while 178 answered 75. {after: 1.1} {tokens: 5000}
+
+## 3. Runs that cannot change the result (lane lgwaste-1220)
+
+- [ ] 3.1 Write `deployment/FR-9363/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_join_test.exs` over the entry with a stub seat run, red on the base, whose key for a `mix:` gate carries the entry's pid. Then key a `mix:` gate by tree and SPEC in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`, and have a joiner copy the run's result archive to its stdout once the run ends. Verify S1, S2, `deployment/FR-447` and `deployment/FR-1677/S1`. Fault-injection plan: keep `$$` in the `mix:` key; S1 sees three seats. {tokens: 60000}
+- [ ] 3.2 Write `deployment/FR-9364/S1` and `S2` first in `packages/lagrange_host/test/loop_host_mix_local_test.exs`, then send a `mix:` request naming only steps without a compile need (read from `mix gatehouse.brief --gates`, kept in the warm checkout) to the local run of `deployment/FR-2022` at once, run as `mix gatehouse.step NAME --no-compile --no-deps-check`. Verify S1, S2 and `deployment/FR-2022/S1` to `S4`. Fault-injection plan: route `credo` the same way; S2 runs it at once. {after: 1.1} {tokens: 40000}

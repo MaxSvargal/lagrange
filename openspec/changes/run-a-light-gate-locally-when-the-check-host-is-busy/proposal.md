@@ -27,6 +27,11 @@ The callers inside the VM already overflow at once: the precommit offload (`Gate
 - Creating or refreshing the warm checkout: the operator places it (the RESHER bridge's clone serves); a stale one is refused by its `mix.lock`.
 - A nested `mix` the local run starts goes through the shim, as a fallback's does today.
 
+## Also (lane lgwaste-1220, 2026-12-20)
+
+- **Join a run of the same spec and tree (`deployment/FR-9363`).** Measured on 178: three `gatehouse.step readonly --format json` runs at tree `h:56e18c7406` ran at once on three RESHER seats for 8 to 21 minutes each. `lagrange-lane-gate` joins a precommit, prepush or step run of one tree and gate (`deployment/FR-447`), but keys a `mix:` gate by its own process id (`deployment/FR-1677`), so every `mix:` request takes a seat.
+- **Run a compile-free step without a compile seat (`deployment/FR-9364`).** `readonly`, the format check and the `test_integrity` listing need no compiled code, yet each takes a full seat and its compile.
+
 ## Capabilities
 
 ### New Capabilities
@@ -36,6 +41,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: `deployment/FR-2022` (added); it narrows the wait of `deployment/FR-1676` for a light gate.
+- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) and `deployment/FR-9364` (added).
 
 ## Metric
 

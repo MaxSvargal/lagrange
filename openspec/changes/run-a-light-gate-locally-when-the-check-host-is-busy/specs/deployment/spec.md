@@ -23,3 +23,31 @@ When every seat of the check host refuses a mix command of `lagrange-mix` (`depl
 - **GIVEN** a work tree whose `mix.lock` differs from the warm checkout's, or no warm checkout at all
 - **WHEN** a busy light gate runs through the shim
 - **THEN** it says why the local run cannot start, records no verdict, waits for the first free seat and runs there
+
+### Requirement: `deployment/FR-9363` - a lane-gate request of a queued or running spec and tree joins that run
+
+A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those of a run of the same repository queued or running on the host SHALL join that run instead of taking a seat or a queue place: one execution, each joined client getting the run's log, exit and result as the run's own client does. This SHALL hold for `step:NAME`, `precommit-step:NAME`, `files:` and `mix:SPEC` gates as for `precommit` and `prepush` (`deployment/FR-447`); a `mix:SPEC` joiner SHALL get the same result archive on stdout. A `mix:SPEC` whose command writes the tree, `format` without `--check-formatted` or a `--fix`, SHALL join only a run of the same SPEC, which the key already holds.
+
+#### Scenario: three step requests of one tree run once {#deployment/FR-9363/S1}
+- **GIVEN** three `mix:SPEC` requests of `gatehouse.step readonly --format json` on tree T, sent while the first runs
+- **WHEN** the entry claims them
+- **THEN** one seat runs it, the other two print the seat line with `, attached`, and all three exit with its exit and print its result
+
+#### Scenario: another tree takes its own run {#deployment/FR-9363/S2}
+- **GIVEN** the run of S1 and a request of the same SPEC on tree U
+- **WHEN** the entry claims it
+- **THEN** it takes its own seat
+
+### Requirement: `deployment/FR-9364` - a step that needs no compiled code runs without a compile seat
+
+A light gate that names only steps whose `needs` hold no compile step, `readonly`, the format check and the `test_integrity` listing, SHALL run without taking a lane-gate seat and without compiling the project: on the loop host in the warm checkout's tree as `deployment/FR-2022` runs a local gate, under the checkout's lock, with no `mix compile` and no dependency compile. A request that also names a step needing the compile SHALL take a seat as before.
+
+#### Scenario: readonly runs beside held seats {#deployment/FR-9364/S1}
+- **GIVEN** every seat of the repository held and a request `mix:SPEC` of `gatehouse.step readonly --format json`
+- **WHEN** the shim sends it
+- **THEN** it runs at once in the warm checkout, prints the step's JSON, takes no seat and starts no compile
+
+#### Scenario: a compiling step still waits {#deployment/FR-9364/S2}
+- **GIVEN** the seats of S1 and a request of `gatehouse.step credo`
+- **WHEN** the shim sends it
+- **THEN** it waits for a seat as `deployment/FR-1676` sets

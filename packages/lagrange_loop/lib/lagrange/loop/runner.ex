@@ -3996,8 +3996,17 @@ defmodule Lagrange.Loop.Runner do
     }
   end
 
-  defp attempt(st, run, task, %{answer: answer} = a) when answer != nil,
-    do: turn_attempt(st, run, task, a)
+  defp attempt(st, run, task, %{answer: answer} = a) when answer != nil do
+    case idle_twice(st, task) do
+      nil ->
+        turn_attempt(st, run, task, a)
+
+      idle ->
+        Git.run!(st.worktree, ["reset", "-q", "--hard", answer.head])
+        Git.run!(st.worktree, ["clean", "-q", "-fd"])
+        idle_park(st, run, task, idle, &park_kept(st, run, task, &1, run.ref, &2))
+    end
+  end
 
   defp attempt(st, run, task, a) do
     cond do
@@ -4007,9 +4016,48 @@ defmodule Lagrange.Loop.Runner do
       reason = Spend.check(st.root, task.change, st.config, passed(st)) ->
         park(st, run, task, reason, %{"hold" => "change:#{task.change}"})
 
+      idle = idle_twice(st, task) ->
+        idle_park(st, run, task, idle, &park(st, run, task, &1, &2))
+
       true ->
         turn_attempt(st, run, task, a)
     end
+  end
+
+  # `coding-loop/FR-10470`: the last two coder turns of the task edited nothing on
+  # the tree the worktree holds now, and no answer to this ask came after them.
+  defp idle_twice(st, task) do
+    Event
+    |> Ash.Query.filter(
+      repo_root == ^st.root and change == ^task.change and task == ^task.id and
+        ((kind == "turn" and data[:role] == "coder") or kind == "no_edit_twice")
+    )
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(2)
+    |> Ash.read!()
+    |> case do
+      [
+        %{kind: "turn", data: %{"edited" => false, "tree" => tree} = last},
+        %{kind: "turn", data: %{"edited" => false, "tree" => tree} = older}
+      ]
+      when is_binary(tree) ->
+        if tree == Worktree.snapshot_tree(st.worktree), do: {tree, [older, last]}
+
+      _ ->
+        nil
+    end
+  end
+
+  defp idle_park(st, run, task, {tree, turns}, park) do
+    notes = Enum.map_join(turns, "; ", &"session #{&1["session"]}: #{&1["note"] || "no note"}")
+    record(st, run, task.change, "no_edit_twice", %{"task" => task.id, "tree" => tree})
+
+    ask =
+      "task #{task.id}: the last two coder turns edited nothing on tree " <>
+        "#{String.slice(tree, 0, 10)} (#{notes}); answer with what the next turn should do, " <>
+        "or mark the task for a person, with mix lagrange.loop answer"
+
+    park.(ask, %{"class" => "no_edit_twice", "tree" => tree})
   end
 
   defp held_stop(st, run, task, hold) do
@@ -4111,7 +4159,7 @@ defmodule Lagrange.Loop.Runner do
           said = %{"session" => turn.session_id, "account" => Map.get(turn, :account)}
           empty_turn(st, run, task, a, Map.put(said, "error", error_line(turn.text)))
         else
-          ran(st, run, task, a, {turn, figures}, before)
+          ran(st, run, task, a, {Map.put(turn, :tree, before), figures}, before)
         end
     end
   end
@@ -4918,6 +4966,8 @@ defmodule Lagrange.Loop.Runner do
         "before_first_edit_raw" => figures.before_first_edit_raw,
         "idle_capped" => Map.get(turn, :idle_capped, false),
         "edited" => figures.edited,
+        "tree" => Map.get(turn, :tree),
+        "note" => note_line(turn[:note]),
         "first_edit_round" => figures.first_edit_round,
         "compacted" => figures.compacted,
         "usage_reported" => figures.usage_reported,
@@ -6553,6 +6603,11 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp first_line(_text), do: nil
+
+  defp note_line(%{} = note),
+    do: Enum.find_value(["not_done", "next", "done"], &first_line(note[&1]))
+
+  defp note_line(_note), do: nil
 
   # `coding-loop/FR-885`: a turn held for load past `load_wait` holds its run on
   # the load hold with its diff kept and no ask; `Blocked.lift/2` ends the hold

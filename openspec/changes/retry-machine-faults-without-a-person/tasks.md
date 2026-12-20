@@ -15,6 +15,12 @@
 - [ ] 1.5 Write `coding-loop/FR-10469/S1` first in `packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs`, then add `moved_since/3` to `Blocked.lift/2` and the hold's time to `held/1`. {tokens: 20000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/blocked.ex -- `lift_reason/4` without its `moved_since/3` clause
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs -- "a change hold is read again once a pin moves on the base"
+- [ ] 1.6 Write `coding-loop/FR-10470/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/no_third_idle_turn_test.exs`, then add `idle_twice/2` and `idle_park/5` to both clauses of `attempt/4` in `Lagrange.Loop.Runner` and `tree` and `note` to the `turn` event. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:4000 -- the answered clause of `attempt/4` reads `case nil` instead of `idle_twice/2`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/no_third_idle_turn_test.exs:42 -- "two turns with no edit on one tree park the third with an ask naming both notes" gets a third turn
+- [ ] 1.7 Write `verification/FR-10471/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_product_marker_test.exs`, then read `person_markers` in `tasks/3` of `Gatehouse.OpenSpec.PersonQueue`. {tokens: 10000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/person_queue.ex -- `tasks/3` without its `marked?/2` term
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_product_marker_test.exs -- "an open task carrying a product marker, on its line or a note, is a person item" lists nothing
 
 ## 2. Gates
 

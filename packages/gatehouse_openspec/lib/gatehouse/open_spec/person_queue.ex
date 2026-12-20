@@ -2,7 +2,8 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   @moduledoc """
   The decisions that belong to the person, derived from the repository
   (`verification/FR-1065` to `verification/FR-1068`): drafts the
-  orchestrator may not approve, open SCRs, unticked attended tasks (those
+  orchestrator may not approve, open SCRs, unticked attended tasks or tasks
+  carrying one of the product's `person_markers` (those
   needing the signed-in agent CLI listed together as `machine` items,
   `verification/FR-1110`), patches waiting for a protected path, person
   files not yet done
@@ -91,7 +92,9 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     named = Enum.map(scrs ++ patches, &Path.basename(&1.anchor))
 
     approvals(root, settings, tree) ++
-      scrs ++ patches ++ person_files(root, tree, applied?) ++ tasks(tree, named)
+      scrs ++
+      patches ++
+      person_files(root, tree, applied?) ++ tasks(tree, named, settings[:person_markers] || [])
   end
 
   defp approvals(root, settings, tree) do
@@ -201,13 +204,13 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
     )
   end
 
-  defp tasks(tree, named) do
+  defp tasks(tree, named, markers) do
     for change <- tree.changes,
         change.tasks,
         task <- PersonFiles.tasks(change.tasks),
         not task.ticked?,
         %{number: number, text: text, notes: notes} = task,
-        machine?(task) or attended?(task),
+        machine?(task) or attended?(task) or marked?(task, markers),
         PersonFiles.marked(task) |> Enum.filter(&String.starts_with?(&1, "person/")) == [],
         not Enum.any?(named, &String.contains?(text, &1)) do
       {type, reason, command} =
@@ -255,6 +258,11 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
       ((attended?(task) or String.contains?(task.text, "(attended")) and
          String.contains?(task.text, @machine_text))
   end
+
+  # `verification/FR-10471`: a product marker (`coding-loop/FR-891`) the loop skips is listed here.
+  defp marked?(task, markers),
+    do:
+      Enum.any?(markers, fn m -> Enum.any?([task.text | task.notes], &String.contains?(&1, m)) end)
 
   defp attended?(task) do
     Regex.match?(@attended, task.text) or

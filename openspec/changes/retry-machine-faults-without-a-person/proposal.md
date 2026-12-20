@@ -15,6 +15,8 @@ The owner, 2026-12-20 (lever 3): machine faults never wait for a person. The orc
 - **`coding-loop/FR-10467`**: states and tests what the watch already does: a change whose run waits on an ask or a hold with no live loop gives back the watch's claim and its locks (`Watch.claimed/4`); its next start claims them again.
 - **`coding-loop/FR-10468`**: an open `delegate` ledger entry (key: the ask shape, text: the answer) is a steward `answer` entry for its repository; the answer is recorded by the steward.
 - **`coding-loop/FR-10469`**: a `waits_on_change` hold is read again once `mix.lock` or a file its evidence cites moved on the base since the hold: the run is withdrawn and its coder goes on or restates the hold.
+- **`coding-loop/FR-10470`**: a task whose last two coder turns edited nothing on the tree the worktree still holds gets no third turn, answered or not: the run waits on an ask naming both notes, and the answer to that ask starts the turn. Measured 2026-12-20 on RESHER: 155 opus coder turns in 24 h, 49% with no edit (about $80 of $168), clustered on tasks retried 4 to 7 times with no edit; a no-edit red turn stalls at once ("the turn moved no line"), so the repeats come from answers and resumes, each a new turn on the same tree.
+- **`verification/FR-10471`**: a task the loop skips for a product's `person_markers` text (`coding-loop/FR-891`) is listed in the person queue, so it reaches a person instead of no one. RESHER marks such tasks `ЧЕЛОВЕК-КОММИТ` but names no `person_markers`; its coders got them.
 
 ## Capabilities
 
@@ -24,7 +26,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-10465` to `coding-loop/FR-10469`.
+- `coding-loop`: adds `coding-loop/FR-10465` to `coding-loop/FR-10470`.
+- `verification`: adds `verification/FR-10471`.
 
 ## Metric
 
@@ -34,4 +37,5 @@ None.
 ## Impact
 
 - `lagrange_loop`: `Lagrange.Loop.MachineParks`, `Lagrange.Loop.Watch`, `Lagrange.Loop.Inbox`, `Lagrange.Loop.Blocked`, `Lagrange.Loop.Steward`, `Lagrange.Loop.Orchestrator` (brief), `Lagrange.Loop.Config`, `Lagrange.Loop.Runner` (park kind), `Lagrange.Loop.Store.LedgerRule` (the `delegate` kind).
+- `gatehouse_openspec`: `Gatehouse.OpenSpec.PersonQueue` (`verification/FR-10471`).
 - No resource or migration.
