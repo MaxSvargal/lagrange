@@ -2,9 +2,9 @@
 # verification/FR-1101, FR-1290: formats what is staged. Each staged Elixir
 # source file the formatter inputs match and whose working copy equals its
 # staged copy is formatted by one `mix format` and staged again. A file
-# with unstaged edits is never formatted or staged: if its staged copy is
-# not formatted, the commit is refused with the commands that format and
-# stage it. A staged file outside the inputs is committed as staged. With
+# with unstaged edits has only its staged copy formatted, in the index;
+# its working copy is never touched. A staged file outside the inputs is
+# committed as staged. With
 # no such input file staged, `mix` is not started. `mix format` runs with
 # `--no-compile`: a file it cannot format without compiling a plugin is
 # committed as it is and named. For an actor, testing/FR-1344 then judges
@@ -71,15 +71,21 @@ for file in $partial; do
   fi
 done
 
-if [ -n "$refused" ]; then
-  printf '  pre-commit  staged files are not formatted and have unstaged edits, so the hook leaves them alone:\n' >&2
-  for file in $refused; do
-    printf '                mix format %s && git add %s\n' "$file" "$file" >&2
-  done
-  printf '              (that stages the unstaged edits too; to keep them out, format the staged copy by hand)\n' >&2
-  "$fixes" pre_commit.partly_staged >&2
-  exit 1
-fi
+# gates/FR-1995: the staged copy is formatted in the index alone; the
+# working copy keeps its unstaged edits. One the formatter cannot read is
+# committed as staged, named.
+for file in $refused; do
+  mode=$(git ls-files -s -- "$file" | cut -d' ' -f1)
+  copy=$(mktemp)
+  if git show ":$file" | mix format --no-compile --stdin-filename "$file" - >"$copy" 2>/dev/null && [ -s "$copy" ]; then
+    git update-index --cacheinfo "$mode,$(git hash-object -w -- "$copy"),$file"
+    rm -f "$copy"
+    printf '  pre-commit  formatted the staged copy of %s; its unstaged edits are left as they were\n' "$file" >&2
+  else
+    rm -f "$copy"
+    printf '  pre-commit  warning: the staged copy of %s is not formatted and is committed as staged\n' "$file" >&2
+  fi
+done
 
 if [ -n "$clean" ]; then
   # shellcheck disable=SC2086 # IFS is a newline: one word per file
@@ -140,9 +146,10 @@ log="$(git rev-parse --absolute-git-dir)/gatehouse-commit.log"
 # own; the hook watches the git process that ran it and its own HUP, INT and
 # TERM, and on either ends the group: TERM, then KILL after 5 seconds.
 # testing/FR-2142: a step whose last output is Mix's build lock line, with
-# nothing after it for GATEHOUSE_LOCK_WAIT_S seconds, is ended the same way
-# and the commit refused with the holder named. The hook never signals the
-# holder: it may be another session's live run.
+# nothing after it for GATEHOUSE_LOCK_WAIT_S seconds, prints a status line
+# naming the holder and waits on (gates/FR-1997); after six such bounds it is
+# ended the same way and the commit refused with the holder named. The hook
+# never signals the holder: it may be another session's live run.
 git_pid=$PPID
 lock_wait=${GATEHOUSE_LOCK_WAIT_S:-300}
 group=""
@@ -194,7 +201,7 @@ end_group() {
 trap 'end_group; printf "  pre-commit  stopped by a signal; its steps are ended and the commit is refused\n" >&2; exit 1' HUP INT TERM
 
 # run_step OUT COMMAND...: runs COMMAND in its own group with its output in
-# OUT and returns its status. A lock wait past the bound returns 75 with
+# OUT and returns its status. A lock wait past six bounds returns 75 with
 # `holder` set to the pid Mix named.
 run_step() {
   out=$1
@@ -211,6 +218,7 @@ run_step() {
   leader_status=""
   size=-1
   since=$(date +%s)
+  lock_waits=0
   while group_alive; do
     parent_now=$(ps -o ppid= -p $$ 2>/dev/null | tr -d ' ' || true)
     if [ -n "$parent_now" ] && [ "$parent_now" != "$git_pid" ]; then
@@ -225,8 +233,14 @@ run_step() {
     elif [ $(($(date +%s) - since)) -ge "$lock_wait" ] &&
       tail -n 1 "$out" | grep -q 'Waiting for lock on the build directory (held by process'; then
       holder=$(tail -n 1 "$out" | sed -n 's/.*held by process \([0-9][0-9]*\).*/\1/p')
-      end_group
-      return 75
+      lock_waits=$((lock_waits + 1))
+      if [ "$lock_waits" -ge 6 ]; then
+        end_group
+        return 75
+      fi
+      printf '  pre-commit  waiting %s s so far on the build lock held by process %s; the commit goes on when it is free\n' "$((lock_waits * lock_wait))" "$holder" >&2
+      holder=""
+      since=$(date +%s)
     fi
     sleep 1
   done
@@ -238,7 +252,7 @@ run_step() {
 # holder_report WHAT: names the lock holder and prints the fix; a holder
 # whose parent is gone is a leftover, and only then the fix is `kill`.
 holder_report() {
-  printf '  pre-commit  %s waited %s s on the build lock held by process %s and was ended\n' "$1" "$lock_wait" "$holder" >&2
+  printf '  pre-commit  %s waited %s s on the build lock held by process %s and was ended\n' "$1" "$((lock_wait * 6))" "$holder" >&2
   described=$(ps -o ppid=,etime=,command= -p "$holder" 2>/dev/null || true)
   if [ -z "$described" ]; then
     printf '              process %s could not be described (it may have ended)\n' "$holder" >&2
@@ -275,15 +289,19 @@ case "${GATEHOUSE_ACTOR:-}" in
     if [ -n "${branch:-}" ] && [ "$branch" != "${base:-main}" ]; then
       out="$log.step"
       step_status=0
+      # gates/FR-1996: a person's task (GATEHOUSE_PERSON_TASK) commits as the person,
+      # so the guards report and refuse nothing.
+      guard_actor=$GATEHOUSE_ACTOR
+      [ -z "${GATEHOUSE_PERSON_TASK:-}" ] || guard_actor=orchestrator
       gate_env=""
       if [ -z "${MIX_ENV:-}" ]; then
         gate_env=$(cat "$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/gate_env" 2>/dev/null || true)
         case "$gate_env" in *[!a-z0-9_]*) gate_env="" ;; esac
       fi
       if [ -n "$gate_env" ]; then
-        run_step "$out" env MIX_ENV="$gate_env" GATEHOUSE_GATE_ENV_GUESS=1 mix gatehouse.step readonly,test_integrity || step_status=$?
+        run_step "$out" env GATEHOUSE_ACTOR="$guard_actor" MIX_ENV="$gate_env" GATEHOUSE_GATE_ENV_GUESS=1 mix gatehouse.step readonly,test_integrity || step_status=$?
       else
-        run_step "$out" mix gatehouse.step readonly,test_integrity || step_status=$?
+        run_step "$out" env GATEHOUSE_ACTOR="$guard_actor" mix gatehouse.step readonly,test_integrity || step_status=$?
       fi
       if [ "$step_status" -ne 0 ]; then
         cat "$out" >&2

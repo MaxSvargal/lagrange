@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   @moduledoc """
   The commit gate runs beside the agent (`testing/FR-1033`): the plugin's
-  `PreToolUse` hook keeps the guards and the red-verdict refusal in front of
+  `PreToolUse` hook keeps the guards and the red-verdict warning in front of
   a commit, and its `PostToolUse` hook starts the rest of the gate detached,
   recording the verdict by tree hash. `mix` is a stub whose gate waits until
   the file `STUB_HOLD` names exists, when it is set, and fails `format` on `lib/a.ex` while `lib/bad.ex`
@@ -103,7 +103,8 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
       {"TMPDIR", ctx.tmp_dir},
       {"GATEHOUSE_LOOP", nil},
       {"GATEHOUSE_ACTOR", nil},
-      {"STUB_HOLD", nil}
+      {"STUB_HOLD", nil},
+      {"LAGRANGE_ORCHESTRATOR", nil}
     ] ++ extra
   end
 
@@ -195,17 +196,18 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   end
 
   @tag scenario: "testing/FR-1033/S2"
-  test "testing/FR-1033/S2 a commit over a red verdict is refused naming it, the step and the file",
+  test "testing/FR-1033/S2 a commit over a red verdict goes on with a warning naming it, the step and the file",
        ctx do
     assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
     red = git!(ctx.project, ["rev-parse", "HEAD"])
     assert %{"status" => "failed"} = await_verdict(ctx, tree(ctx), 30_000)
+    File.write!(Path.join(ctx.project, "lib/c.ex"), "c\n")
+    git!(ctx.project, ["add", "-A"])
 
-    assert {{:refused, output}, _} = agent_commit(ctx, "lib/c.ex", "c")
-    assert output =~ String.slice(red, 0, 12)
+    assert {output, 0} = hook(ctx, "precommit.sh", "git commit -qm c", [])
+    assert output =~ "Warning: commit " <> String.slice(red, 0, 12)
     assert output =~ "format"
     assert output =~ "lib/a.ex"
-    assert git!(ctx.project, ["rev-parse", "HEAD"]) == red
   end
 
   test "an amend of the red commit builds on its parent and passes", ctx do
@@ -225,6 +227,17 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
     assert File.read!(ctx.log) =~ "|agent|gatehouse.step readonly,test_integrity\n"
     assert gate_runs(ctx) == []
+  end
+
+  @tag scenario: "testing/FR-1033/S3"
+  test "testing/FR-1033/S3 an orchestrator session runs the guards as the orchestrator", ctx do
+    File.write!(Path.join(ctx.project, "lib/o.ex"), "o\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {_, 0} =
+             hook(ctx, "precommit.sh", "git commit -qm o", [{"LAGRANGE_ORCHESTRATOR", "1"}])
+
+    assert File.read!(ctx.log) =~ "|orchestrator|gatehouse.step readonly,test_integrity\n"
   end
 
   @tag scenario: "testing/FR-1033/S4"
@@ -414,13 +427,13 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     refute File.exists?(queue)
   end
 
-  test "a subagent's commit over a red verdict is still refused", ctx do
+  test "a subagent's commit over a red verdict goes on with a warning", ctx do
     assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
     assert %{"status" => "failed"} = await_verdict(ctx, tree(ctx), 30_000)
     File.write!(Path.join(ctx.project, "lib/c.ex"), "c\n")
     git!(ctx.project, ["add", "-A"])
 
-    assert {output, 2} = agent_hook(ctx, "precommit.sh", "git commit -qm c")
+    assert {output, 0} = agent_hook(ctx, "precommit.sh", "git commit -qm c")
     assert output =~ "red precommit verdict"
   end
 
@@ -460,28 +473,33 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   end
 
   @tag scenario: "testing/FR-1059/S5"
-  @tag subject: "testing/FR-1059/S5/inconclusive-parent-real-red-refuses"
-  test "over an inconclusive verdict a failing check in the checkout refuses the commit", ctx do
+  @tag subject: "testing/FR-1059/S5/inconclusive-parent-real-red-warns"
+  test "over an inconclusive verdict a failing check in the checkout warns and the commit goes on",
+       ctx do
     assert {:ok, _} = agent_commit(ctx, "lib/env.ex", "env")
-    head = git!(ctx.project, ["rev-parse", "HEAD"])
     assert %{"status" => "inconclusive"} = raw_verdict(ctx, tree(ctx))
+    File.write!(Path.join(ctx.project, "lib/real_bad.ex"), "bad\n")
+    git!(ctx.project, ["add", "-A"])
 
-    assert {{:refused, output}, _} = agent_commit(ctx, "lib/real_bad.ex", "bad")
+    assert {output, 0} = hook(ctx, "precommit.sh", "git commit -qm bad", [])
     assert output =~ "lib/real_bad.ex is not formatted"
+    assert output =~ "Warning: precommit fails in this checkout"
     refute output =~ "red precommit verdict"
-    assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
   end
 
   @tag scenario: "testing/FR-1059/S5"
   @tag subject: "testing/FR-1059/S5/real-finding-beside-environment-stays-red"
-  test "a real finding beside an environment failure stays red and refuses", ctx do
+  test "a real finding beside an environment failure stays red and warns", ctx do
     File.write!(Path.join(ctx.project, "lib/mixed.ex"), "m\n")
     assert {:ok, _} = agent_commit(ctx, "lib/env.ex", "env")
 
     assert %{"status" => "failed", "failed" => [%{"step" => "format"}]} =
              await_verdict(ctx, tree(ctx), 30_000)
 
-    assert {{:refused, output}, _} = agent_commit(ctx, "lib/c.ex", "c")
+    File.write!(Path.join(ctx.project, "lib/c.ex"), "c\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {output, 0} = hook(ctx, "precommit.sh", "git commit -qm c", [])
     assert output =~ "red precommit verdict"
     assert real_runs(ctx) == []
   end

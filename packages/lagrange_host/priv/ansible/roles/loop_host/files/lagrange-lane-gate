@@ -679,6 +679,11 @@ place_build() {
       rm -f "$l"
     fi
   done
+  # Mix links a dep's include and src and an app's priv relative to _build, which the kernel resolves in build_dir.
+  [ -z "$build_dir" ] || for l in "$clone"/* "$clone"/packages/*/*; do
+    case "${l#"$clone"/}" in _build | packages | packages/*/_build) continue ;; esac
+    ln -sfn "$l" "$build_dir/${l#"$clone"/}" 2>/dev/null || true
+  done
   [ -z "$build_dir" ] || printf 'lane-gate: seat %s of %s builds in %s\n' "$seat" "$repo" "$build_dir"
 }
 

@@ -285,4 +285,18 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert body =~ ~r/^Good: Bash `mix lagrange\.focus [^`]+_test\.exs` with timeout \d+$/m
     assert Mix.Task.get("lagrange.focus") == Mix.Tasks.Lagrange.Focus
   end
+
+  @tag subject: "Lagrange.Loop.Prompt.system/2"
+  test "the system prompt carries the six-line code economy checklist" do
+    [_, list] =
+      String.split(Lagrange.Loop.Prompt.system(), "Code economy, which the reviewer blocks:\n")
+
+    items = list |> String.split("\n") |> Enum.take_while(&String.starts_with?(&1, "- "))
+
+    assert length(items) == 6
+
+    for word <- ~w(filter loop growing Aggregates lagrange.where dead) do
+      assert Enum.any?(items, &(&1 =~ word)), word
+    end
+  end
 end

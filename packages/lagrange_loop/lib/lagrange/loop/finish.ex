@@ -46,10 +46,11 @@ defmodule Lagrange.Loop.Finish do
   @doc """
   The reviewer's prompt for `change` in `worktree`, with the diff and its stat against `base`:
   lock, translation and generated files left out, the diff cut at #{@diff_bytes} bytes and the
-  stat at #{@stat_files} files.
+  stat at #{@stat_files} files. The coding rules it names are CLAUDE.md and the docs the
+  product's `coder_rules` name.
   """
-  @spec prompt(Path.t(), String.t(), String.t()) :: String.t()
-  def prompt(worktree, change, base) do
+  @spec prompt(Path.t(), String.t(), String.t(), [{String.t(), String.t()}]) :: String.t()
+  def prompt(worktree, change, base, coder_rules \\ []) do
     dir = "openspec/changes/#{change}"
     range = base <> "...HEAD"
 
@@ -72,7 +73,8 @@ defmodule Lagrange.Loop.Finish do
     Review the finished change #{change} in #{worktree}.
     What was approved: #{dir}/proposal.md, #{dir}/design.md, #{dir}/tasks.md, #{dir}/specs/ and the change's contract, if it has one.
     Block on what the change gets wrong against them: a scenario not met, behaviour nobody approved, a test that does not test what it names.
-    Block on code quality too (skill lagrange-reviewer, references/code-quality.md): work the database can do done in Elixir (a read then Enum.filter, count, sum or group_by, a loop of single reads or writes) where a filter, aggregate, calculation, bulk action, upsert or constraint fits; an unbounded read of a growing table on a command or tick path, or a new filter without its index; code an existing module, helper or DSL already gives, a near copy, dead code; a macro where a function fits. Give the smaller fix. Skip formatting; the gates own it.
+    Block on code quality too (#{code_quality(worktree)}): work the database can do done in Elixir (a read then Enum.filter, count, sum or group_by, a loop of single reads or writes) where a filter, aggregate, calculation, bulk action, upsert or constraint fits; an unbounded read of a growing table on a command or tick path, or a new filter without its index; code an existing module, helper or DSL already gives, a near copy, dead code; a macro where a function fits. Give the smaller fix. Skip formatting; the gates own it.
+    Check the diff against the product's coding rules (#{Enum.join(["CLAUDE.md" | rule_docs(coder_rules)], ", ")}) and the coder's code economy checklist: queries in the database, no database call inside a loop or an Enum callback, bounded reads of growing tables, aggregates, calculations and bulk actions over Elixir sums, reuse before writing, least code and no dead code; report each economy breach as a finding.
     Read in full each library file the stat lists; a pass with fewer reads than library files changed is taken as unknown (`coding-loop/FR-10143`).
     Name each finding with its file and line.
     #{DesignChecklist.prompt(DesignChecklist.subjects(worktree, change, base))}
@@ -85,6 +87,23 @@ defmodule Lagrange.Loop.Finish do
 
     #{diff}
     """
+  end
+
+  defp code_quality(worktree) do
+    case Lagrange.Loop.Skills.resolve(worktree, "lagrange-reviewer") do
+      {:ok, skill} ->
+        "read `#{Path.relative_to(skill.dir, worktree)}/references/code-quality.md`"
+
+      :error ->
+        "skill lagrange-reviewer, references/code-quality.md"
+    end
+  end
+
+  defp rule_docs(coder_rules) do
+    coder_rules
+    |> Enum.flat_map(fn {_name, fix} -> Regex.scan(~r{[\w./-]+\.md\b}, fix) end)
+    |> Enum.map(&hd/1)
+    |> Enum.uniq()
   end
 
   @doc """

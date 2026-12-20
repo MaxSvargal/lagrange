@@ -137,7 +137,7 @@ defmodule Gatehouse.OpenSpec.DependencyMetTest do
     test "verification/FR-1293/S2 a short citation two capabilities define stays held as ambiguous",
          %{root: root} do
       open(root, "F", "status: approved\n", %{
-        "specs/cap/spec.md" => delta(["fixture-cap/FR-40", "other-cap/FR-40"]),
+        "specs/cap/spec.md" => delta(["fixture-cap/FR-40", "fixture-other-cap/FR-40"]),
         "tasks.md" => "- [ ] 1.1 Build FR-40/S1\n- [x] 1.2 Done\n"
       })
 

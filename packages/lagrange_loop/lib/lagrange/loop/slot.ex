@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.Slot do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Warm}
+  alias Lagrange.Loop.{Git, Skills, Warm}
 
   require Logger
 
@@ -548,12 +548,6 @@ defmodule Lagrange.Loop.Slot do
     end
   end
 
-  @plugins [
-    "packages/gatehouse_openspec",
-    "deps/gatehouse_openspec",
-    "deps/lagrange/packages/gatehouse_openspec"
-  ]
-
   @doc """
   Links each skill of the platform's Claude plugin into the slot's
   `.claude/skills/` where the slot has none of that name, so a coder run
@@ -566,8 +560,8 @@ defmodule Lagrange.Loop.Slot do
     skills = Path.join(path, ".claude/skills")
 
     linked =
-      for plugin <- Enum.take(Enum.filter(@plugins, &File.dir?(skill_root(path, &1))), 1),
-          dir <- Path.wildcard(Path.join(skill_root(path, plugin), "*")),
+      for root <- List.wrap(Skills.platform(path)),
+          dir <- Path.wildcard(Path.join(root, "*")),
           name = Path.basename(dir),
           not match?({:ok, _}, File.lstat(Path.join(skills, name))),
           :ok <- [File.mkdir_p(skills)],
@@ -577,8 +571,6 @@ defmodule Lagrange.Loop.Slot do
     exclude(path, Enum.map(linked, &"/.claude/skills/#{&1}"))
     linked
   end
-
-  defp skill_root(path, plugin), do: Path.join([path, plugin, "priv/claude_plugin/skills"])
 
   defp exclude(_path, []), do: :ok
 
