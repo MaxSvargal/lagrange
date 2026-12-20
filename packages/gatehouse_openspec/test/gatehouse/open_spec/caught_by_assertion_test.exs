@@ -67,6 +67,20 @@ defmodule Gatehouse.OpenSpec.CaughtByAssertionTest do
   end
 
   @tag scenario: "verification/FR-9149/S1"
+  test "a tagged test inside a describe is found", %{tmp_dir: root} do
+    body =
+      String.replace(
+        test_file("    assert Pace.start() == :ok"),
+        "  @tag",
+        "  describe \"d\" do\n  @tag"
+      )
+
+    setup_repo(root, String.replace(body, "\nend\n", "\nend\nend\n"))
+
+    assert {:ok, _sha} = TaskCommit.commit_ticked(root, @change, [])
+  end
+
+  @tag scenario: "verification/FR-9149/S1"
   test "a Caught-by file with no test tagged with the scenario is refused", %{tmp_dir: root} do
     setup_repo(
       root,
