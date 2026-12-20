@@ -127,9 +127,10 @@ from them; `mix gates.check` fails on a step with no fix.
 - **A commit hook's steps end with their commit and wait on a held build
   lock a bounded time** (`testing/FR-2141`, `testing/FR-2142`): a step
   runs in its own process group, ended when git is gone or the hook is
-  signalled; after `GATEHOUSE_LOCK_WAIT_S` seconds (default 300) on Mix's
-  lock line the commit is refused with exit 75 and the holder named, with
-  `kill <P>` only for a holder whose parent is gone.
+  signalled; each `GATEHOUSE_LOCK_WAIT_S` seconds (default 300) on Mix's
+  lock line prints a status line naming the holder, and after six the
+  commit is refused with exit 75 and the holder named, with `kill <P>`
+  only for a holder whose parent is gone (`gates/FR-1997`).
   (check: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs)
 - **The `pre-commit` hook formats the staged files in the formatter
   inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's

@@ -9,7 +9,6 @@ commit_msg.line_two	leave line 2 blank and start the body on line 3 (docs/commit
 commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conventions.md#the-body)
 commit_msg.cyrillic	write each named line in English; a `text: [allow:]` entry is a person's, committed on their explicit word by `mix gatehouse.instruct --covers .gatehouse.exs --words TEXT` (docs/agents/gates.md#which-gate-runs-what, the `text` row)
 commit_msg.approved_by_by_hand	drop the `Approved-By:` lines; a person's act is committed on their explicit word by its task: `mix gatehouse.openspec.approve CHANGE --commit`, `mix gatehouse.instruct` or `mix gatehouse.ceiling.raise` (verification/FR-9140)
-pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.gate_red	fix each failed step above (its fix is in the summary, the whole run in the log named), stage the fix, then commit again; `mix precommit` runs the same steps on the working tree (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.gate_environment	the machine, not the change, stopped the gate (see the cause above); free what it names, then commit again (docs/agents/gates.md#which-gate-runs-what)
@@ -43,5 +42,5 @@ ids.misfiled	move the MODIFIED requirement under the spec that holds its id, or 
 ids.duplicate_heading	give all but one heading the ids `mix gatehouse.openspec.id_next CAPABILITY --count N` prints
 pre_commit.base_branch	switch to a lane: `mix gatehouse.lane.new NAME` (or an intake branch), `git switch` to it, then commit again; the person commits on the base branch
 time_budget.slower	make the test faster: wait with Within.until/2, build shared fixtures with Fixtures.once/2, run async, or open one converged container (docs/agents/testing-tiers.md#speed); or raise its row in time.ceiling with `# change: <id>`
-pre_commit.build_lock	the holder named above is a live run: wait for it to end, or stop it from the session that started it, then commit again; `GATEHOUSE_LOCK_WAIT_S` raises the wait (default 300 s) on a slow host (docs/agents/gates.md#which-gate-runs-what)
 approve.forward_review	repair what the refusal names in the change's `design.md` `## Forward review` (`openspec/schemas/lagrange/templates/design.md`), then run `mix gatehouse.openspec.approve CHANGE` again
+pre_commit.build_lock	the holder named above is a live run: wait for it to end, or stop it from the session that started it, then commit again; the hook ended the step after six waits of `GATEHOUSE_LOCK_WAIT_S` (default 300 s), which a slow host raises (docs/agents/gates.md#which-gate-runs-what)
