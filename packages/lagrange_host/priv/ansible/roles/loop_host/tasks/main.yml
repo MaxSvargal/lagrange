@@ -126,6 +126,9 @@
 - name: The scratch ceiling,the daily sweep per loop account and the journal cap (`deployment/FR-357`)
   ansible.builtin.import_tasks: scratch.yml
 
+- name: The data disks run bfq, which honours the idle IO class
+  ansible.builtin.import_tasks: io_scheduler.yml
+
 - name: Each row with serve, its staging behind basic auth, and each static site
   ansible.builtin.include_tasks:
     file: serve.yml

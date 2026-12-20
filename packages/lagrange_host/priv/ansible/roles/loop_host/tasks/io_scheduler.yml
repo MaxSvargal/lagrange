@@ -1,0 +1,43 @@
+# The data disks' IO scheduler: bfq, which honours the idle IO class of the disk walks. lagrange_io_bfq false removes
+# the rule and the module entry; the running scheduler stays until a reboot. Applying now is best effort: a container
+# has no module to load, and the rule holds from the next boot.
+- name: The bfq module loads at boot
+  ansible.builtin.copy:
+    content: "bfq\n"
+    dest: "{{ lagrange_io_bfq_modules }}"
+    owner: "{{ lagrange_io_bfq_file_owner }}"
+    mode: "0644"
+  register: lagrange_io_bfq_module
+  when: lagrange_io_bfq | bool
+
+- name: The udev rule sets bfq on each data disk
+  ansible.builtin.template:
+    src: lagrange-bfq.rules.j2
+    dest: "{{ lagrange_io_bfq_rule }}"
+    owner: "{{ lagrange_io_bfq_file_owner }}"
+    mode: "0644"
+  register: lagrange_io_bfq_udev
+  when: lagrange_io_bfq | bool
+
+- name: The bfq module loads now
+  ansible.builtin.command:
+    argv: [modprobe, bfq]
+  when: lagrange_io_bfq | bool and lagrange_io_bfq_module is changed
+  changed_when: true
+  failed_when: false
+
+- name: The data disks take bfq now
+  ansible.builtin.command:
+    argv: [udevadm, trigger, --subsystem-match=block, --action=change]
+  when: lagrange_io_bfq | bool and (lagrange_io_bfq_module is changed or lagrange_io_bfq_udev is changed)
+  changed_when: true
+  failed_when: false
+
+- name: Off, the rule and the module entry are gone
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ lagrange_io_bfq_rule }}"
+    - "{{ lagrange_io_bfq_modules }}"
+  when: not (lagrange_io_bfq | bool)
