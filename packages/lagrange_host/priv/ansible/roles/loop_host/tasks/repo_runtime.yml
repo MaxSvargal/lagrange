@@ -1,0 +1,78 @@
+# A row's `runtime` is a Lagrange ref its watch runs from one directory of its own: a clone at the ref and a build root,
+# moved in place with an incremental mix compile; the unit points at it only after a green compile.
+- name: The row's runtime directory and the unit's drop-in for it
+  ansible.builtin.set_fact:
+    lagrange_repo_runtime_dir: "{{ lagrange_acct_home }}/.local/share/lagrange/{{ lagrange_repo_name }}"
+    lagrange_repo_runtime_dropin: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/60-{{ lagrange_repo_unit | regex_replace('^lagrange-loop-|[.]service$', '') }}-runtime.conf"
+
+- name: The ref is built into the runtime directory as the account, the build root kept
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        dir=$1; mirror=$2; ref=$3; repo=$4; deps=$5; hexhome=$6
+        mkdir -p "$dir" || exit 1
+        [ -d "$dir/src/.git" ] || git clone -q "$mirror" "$dir/src" || exit 1
+        git -C "$dir/src" fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*' || exit 1
+        sha=$(git -C "$dir/src" rev-parse --verify -q "origin/$ref^{commit}" || git -C "$dir/src" rev-parse --verify -q "$ref^{commit}") \
+          || { echo "no ref $ref in $mirror" >&2; exit 1; }
+        if [ "$(cat "$dir/built" 2>/dev/null)" = "$sha" ] && [ -d "$dir/_build" ]; then echo current; exit 0; fi
+        git -C "$dir/src" checkout -q --detach "$sha" || exit 1
+        cd "$repo" || exit 1
+        export LAGRANGE_PATH="$dir/src" MIX_BUILD_ROOT="$dir/_build"
+        { if [ -x "$deps" ]; then HEX_HOME="$hexhome" "$deps"; else mix deps.get; fi; } && mix compile || exit 1
+        echo "$sha" > "$dir/built" && echo "built $sha"
+      - sh
+      - "{{ lagrange_repo_runtime_dir }}"
+      - "{{ lagrange_loop_runtime_source }}"
+      - "{{ lagrange_repo.runtime }}"
+      - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_hex_deps_get }}"
+      - "{{ lagrange_hex_cache_dir }}"
+  register: lagrange_repo_runtime_built
+  changed_when: lagrange_repo_runtime_built.stdout | trim is match('built ')
+  failed_when: false
+  when:
+    - lagrange_repo.runtime is defined
+    - lagrange_repo_git.stat.exists
+
+- name: A runtime that did not build is named, and the watch stays where it is
+  ansible.builtin.debug:
+    msg: >-
+      warning: the runtime {{ lagrange_repo.runtime }} of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }} did not build,
+      so its watch keeps the runtime it has: {{ ((lagrange_repo_runtime_built.stderr | default('')) | trim).split('\n')[-1] }}
+  when:
+    - lagrange_repo_runtime_built is not skipped
+    - lagrange_repo_runtime_built.rc != 0
+
+- name: The drop-in directory, as the account
+  ansible.builtin.file:
+    path: "{{ lagrange_repo_runtime_dropin | dirname }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  when:
+    - lagrange_repo_runtime_built is not skipped
+    - lagrange_repo_runtime_built.rc == 0
+
+- name: The unit runs Lagrange from the row's runtime directory
+  ansible.builtin.copy:
+    content: |
+      # Managed by ops/ansible (role loop_host).
+      [Service]
+      Environment=LAGRANGE_PATH={{ lagrange_repo_runtime_dir }}/src
+      Environment=MIX_BUILD_ROOT={{ lagrange_repo_runtime_dir }}/_build
+    dest: "{{ lagrange_repo_runtime_dropin }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_repo_runtime_read
+  when:
+    - lagrange_repo_runtime_built is not skipped
+    - lagrange_repo_runtime_built.rc == 0
+
