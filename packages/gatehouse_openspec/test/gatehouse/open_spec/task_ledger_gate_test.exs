@@ -85,6 +85,36 @@ defmodule Gatehouse.OpenSpec.TaskLedgerGateTest do
     assert {:error, _} = run(dir, gate_result: result(dir, ["test/a_test.exs"]))
   end
 
+  test "a behaviour tick whose record says its tests did not run is refused in the task gate and by the record check",
+       %{tmp_dir: dir} do
+    for note <- [
+          "  Verify: none of its tests have run: docker is down for this user.\n",
+          "  Verify: the tests were not run here; the proof is the runner's check.\n",
+          "  Verify: тесты в этой копии не запускались.\n"
+        ] do
+      tick(dir, "- [x] 2.2 Add the read-only step.\n", note <> @record)
+      green = result(dir, ["test/a_test.exs"])
+      assert {:error, message} = run(dir, gate_result: green), note
+      assert message =~ "task 2.2"
+      assert message =~ "did not run"
+      assert run(dir, []) == :ok
+
+      body = "- [ ] 2.2 A.\n" <> note <> @record
+      assert [_] = TaskLedger.unnoted_once_ticked(body, "2.2", @requires, dir)
+    end
+
+    tick(
+      dir,
+      "- [x] 2.2 Add the read-only step.\n",
+      "  Verify: `mix test test/a_test.exs` ran green.\n" <> @record
+    )
+
+    assert run(dir, gate_result: result(dir, ["test/a_test.exs"])) == :ok
+
+    body = "- [ ] 2.2 A. {no-behavior: docs}\n  Tests not run: docs only.\n"
+    assert TaskLedger.unnoted_once_ticked(body, "2.2", @requires, dir) == []
+  end
+
   test "the Caught-by paths of a task" do
     [task] =
       TaskLedger.tasks("- [x] 2.2 A.\n" <> @record <> "  Caught-by: `test/b_test.exs` -- b\n")

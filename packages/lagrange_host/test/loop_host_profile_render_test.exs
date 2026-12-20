@@ -11,7 +11,7 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
   @loop_host Path.join(LagrangeHost.package_roles(), "loop_host")
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
 
-  defp profile(dir, acct) do
+  defp profile(dir, acct, over \\ nil) do
     dest = Path.join(dir, "loop_host.exs")
 
     vars = %{
@@ -19,6 +19,8 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       "lagrange_acct_uid" => 1000,
       "lagrange_acct_claude" => []
     }
+
+    vars = if over, do: Map.put(vars, "lagrange_repo_profile", over), else: vars
 
     {out, status} =
       System.cmd(
@@ -68,6 +70,16 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       for acct <- [%{}, %{"order" => []}] do
         refute Keyword.has_key?(profile(dir, acct), :order), inspect(acct)
       end
+    end
+  end
+
+  describe "a row's own loop config" do
+    test "the row's keys go over the account's, the others stay", %{tmp_dir: dir} do
+      terms = profile(dir, %{"slots" => 6, "lanes" => 4}, %{"slots" => 20})
+
+      assert terms[:slots] == 20
+      assert terms[:lanes] == 4
+      assert File.read!(Path.join(dir, "loop_host.exs")) =~ ~r/^# inventory slots: 20$/m
     end
   end
 

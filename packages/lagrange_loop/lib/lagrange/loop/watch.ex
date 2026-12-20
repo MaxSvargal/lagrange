@@ -278,7 +278,7 @@ defmodule Lagrange.Loop.Watch do
 
     # `coding-loop/FR-10018`: a run this tick's reap parks is answered in the same tick.
     step(root, "reap", fn -> Reap.reap(root) end)
-    asks = step(root, "orphan_asks", [], fn -> Reap.orphan_asks(root) end)
+    asks = step(root, "orphan_asks", [], fn -> Reap.orphan_asks(root, commit) end)
     step(root, "hold_lift", fn -> Lagrange.Loop.HoldLift.lift(root, base, now: opts[:now]) end)
     step(root, "spend_lapse", fn -> Spend.lapse(root, now) end)
     step(root, "hold_expiry", fn -> Lagrange.Loop.HoldExpiry.tick(root, now) end)
@@ -410,6 +410,7 @@ defmodule Lagrange.Loop.Watch do
 
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
+    {ran, resume} = askless(root, config[:askless_after], crash.now, {ran, resume}, newest)
 
     {ran, resume, ended} =
       ended_with_open_tasks(
@@ -2320,6 +2321,16 @@ defmodule Lagrange.Loop.Watch do
         else
           {ran, resume, ended}
         end
+    end
+  end
+
+  # A run waiting with no recorded ask past `askless_after` is withdrawn and its
+  # change starts again from its newest loop's branch.
+  defp askless(root, after_s, now, {ran, resume}, newest) do
+    for run <- Inbox.withdraw_askless(root, after_s, now), reduce: {ran, resume} do
+      {ran, resume} ->
+        loops = if l = newest[run.change], do: [l], else: []
+        {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
     end
   end
 

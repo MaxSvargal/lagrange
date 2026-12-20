@@ -191,10 +191,12 @@ killed() {
 # home, `seat BYTES GARBAGE_BYTES PATH`, BYTES the clone's disk usage and GARBAGE_BYTES the size-garbage of
 # `git count-objects -v`, or `unread PATH REASON` when either cannot be read. A file that vanishes while du walks a
 # live seat leaves its total standing. A seat line is measured at most once per LAGRANGE_SEATDISK_SECONDS (3600) and
-# reprinted from DIR/.seatdisk-ACCOUNT.cache, "EPOCH<TAB>PATH<TAB>LINE", in between; an unread line is not kept
-# (coding-loop/FR-2633).
+# reprinted from DIR/.seatdisk-ACCOUNT.cache, "EPOCH<TAB>PATH<TAB>MTIMES<TAB>LINE", in between; an unread line is not
+# kept (coding-loop/FR-2633). Past that, a seat whose top dir, .git and pack dir mtimes (MTIMES) are unchanged keeps its
+# line up to LAGRANGE_SEATDISK_MAX_SECONDS (86400). Each measured line is appended to the cache at once, so a walk
+# its unit's timeout stops keeps what it measured.
 seatdisk() {
-  local home d bytes kib line cache now kept
+  local home d bytes kib line cache now kept mtimes
   home="$(getent passwd "$1" | cut -d : -f 6)"
   [ -n "$home" ] || return 0
   cache="$dir/.seatdisk-$1.cache"
@@ -203,8 +205,12 @@ seatdisk() {
   for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
     d="${d%/}"
     [ -e "$d/.git" ] || continue
-    kept="$(seat="$d" since="$((now - ${LAGRANGE_SEATDISK_SECONDS:-3600}))" \
-      awk -F '\t' '$2 == ENVIRON["seat"] && $1 > ENVIRON["since"] + 0 && NF == 3 { print; exit }' "$cache" 2>/dev/null)"
+    mtimes="$(stat -c %.9Y -- "$d" "$d/.git" "$d/.git/objects/pack" 2>/dev/null | paste -sd , -)"
+    kept="$(seat="$d" mtimes="$mtimes" since="$((now - ${LAGRANGE_SEATDISK_SECONDS:-3600}))" \
+      until="$((now - ${LAGRANGE_SEATDISK_MAX_SECONDS:-86400}))" \
+      awk -F '\t' '$2 == ENVIRON["seat"] && NF == 4 &&
+        ($1 > ENVIRON["since"] + 0 || ($3 == ENVIRON["mtimes"] && $1 > ENVIRON["until"] + 0)) { kept = $0 }
+        END { if (kept != "") print kept }' "$cache" 2>/dev/null)"
     if [ -n "$kept" ]; then
       printf '%s\n' "$kept" >> "$cache.$$"
       printf '%s\n' "${kept##*$'\t'}"
@@ -218,7 +224,7 @@ seatdisk() {
       printf 'unread %s git count-objects failed\n' "$d"
     else
       line="$(printf 'seat %s %s %s' "$bytes" "$((kib * 1024))" "$d")"
-      printf '%s\t%s\t%s\n' "$now" "$d" "$line" >> "$cache.$$"
+      printf '%s\t%s\t%s\t%s\n' "$now" "$d" "$mtimes" "$line" | tee -a "$cache" >> "$cache.$$"
       printf '%s\n' "$line"
     fi
   done

@@ -7035,8 +7035,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, rewrite} <- rewrite_reason(run, text),
          {:ok, profile} <- answer_profile(root, opts),
          loop = Ash.get!(Loop, run.loop_id),
-         {:ok, settings} <- pinned_settings(root, loop, run),
-         config = HostProfile.on_host(profile, settings),
+         config = HostProfile.on_host(profile, Config.load(root)),
          brings = Git.start_point(root, loop.base, [run.change]),
          pool = opts[:slots] || HostProfile.pool(profile),
          {:ok, restored, loop} <-
@@ -7241,24 +7240,6 @@ defmodule Lagrange.Loop.Runner do
       |> Ash.read_one!()
 
     match?(%{kind: "answered"}, newest)
-  end
-
-  # `coding-loop/FR-298`, design D4: an answer loads the settings of the pinned
-  # commit; a hash other than the pinned one loads nothing and the run waits.
-  defp pinned_settings(root, loop, run) do
-    case Lagrange.Loop.Inputs.settings(root, loop) do
-      {:ok, settings} ->
-        {:ok, settings}
-
-      {:moved, pinned, found} ->
-        found = found || "none"
-        data = %{"commit" => loop.commit, "pinned" => pinned, "found" => found}
-        record(%{loop: loop, root: root}, run, run.change, "settings_refused", data)
-
-        {:error,
-         "answer: .gatehouse.exs at #{loop.commit} hashes to #{found}, not the pinned #{pinned}; " <>
-           "run #{String.slice(run.id, 0, 8)} still waits on its ask"}
-    end
   end
 
   # `coding-loop/FR-10150`: the base the answer merged may lock other deps than

@@ -53,6 +53,28 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
     assert git(repo, ~w(rev-list --count HEAD)) == "2"
   end
 
+  test "a stale api.snapshot lands as its own derived commit", %{repo: repo, calls: calls} do
+    GitFixture.repo!(repo, %{"packages/a/api.snapshot" => "stale\n", "mix.lock" => "lock\n"})
+    git(repo, ~w(config user.email t@example.com))
+    git(repo, ~w(config user.name t))
+    head = git(repo, ~w(rev-parse HEAD))
+
+    mix = Path.join(Path.dirname(calls), "mix_api")
+
+    File.write!(mix, """
+    #!/bin/sh
+    echo "$@" >> #{calls}
+    sed -i 's/stale/current/' packages/a/api.snapshot
+    """)
+
+    File.chmod!(mix, 0o755)
+
+    assert Config.with_scoped(:mix, mix, fn -> MergeDrivers.ash_sections(repo) end) == :ok
+    assert File.read!(calls) == "gatehouse.api --write\n"
+    assert git(repo, ~w(log -1 --format=%s)) == "api: regenerate package snapshots"
+    assert git(repo, ["diff", "--name-only", head, "HEAD"]) == "packages/a/api.snapshot"
+  end
+
   test "a tree with no generated region runs no sync and commits nothing",
        %{repo: repo, mix: mix, calls: calls} do
     GitFixture.repo!(repo, %{"README.md" => "# readme\n"})

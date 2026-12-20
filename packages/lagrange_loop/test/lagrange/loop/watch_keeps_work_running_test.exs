@@ -338,6 +338,47 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
     end
   end
 
+  defp askless!(root, loop) do
+    TaskRun
+    |> Ash.create!(
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        change: "c",
+        task: "1.1",
+        branch: Worktree.branch("c", String.slice(loop.id, 0, 8))
+      },
+      action: :start
+    )
+    |> Ash.update!(%{}, action: :hold)
+  end
+
+  defp hours_on(h), do: DateTime.add(DateTime.utc_now(), h * 3600)
+
+  # On 178 run 9a763f23 stood `waiting` with no recorded ask for five days.
+  describe "a run waiting with no recorded ask" do
+    test "is withdrawn past the bound, and its change starts again", %{dir: dir} do
+      root = repo!(dir, @single)
+      run = askless!(root, loop!(root, :waiting))
+
+      assert tick(root).start == []
+      assert Ash.get!(TaskRun, run.id).state == :waiting
+
+      assert tick(root, now: hours_on(3)).start == [["c"]]
+      withdrawn = Ash.get!(TaskRun, run.id)
+      assert withdrawn.state == :failed
+      assert withdrawn.ask =~ "withdrawn: it waited with no recorded ask for over 2 h"
+    end
+
+    test "a run held on a wait stays", %{dir: dir} do
+      root = repo!(dir, @single)
+      run = held!(root, loop!(root, :waiting), "change:x")
+
+      tick(root, now: hours_on(3))
+      assert Ash.get!(TaskRun, run.id).state == :waiting
+    end
+  end
+
   describe "asks" do
     @tag scenario: "coding-loop/FR-1946/S1"
     test "the ask of a run a newer loop superseded is withdrawn", %{dir: dir} do
