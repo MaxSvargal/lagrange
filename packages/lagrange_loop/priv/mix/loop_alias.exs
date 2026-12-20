@@ -12,8 +12,9 @@ defmodule Lagrange.Loop.MixAlias do
   command (`status`, `inbox`, `log`, `results`, `roadmap`, `metrics`,
   `sessions`) on a current build, where no path dependency has a source
   newer than its compile manifest, loads the code paths without that check
-  and runs without the lock; any other command, or a stale build, goes the
-  usual way.
+  and runs without the lock. `reap`, a run unit's stop step, loads the build
+  as it is, stale or not, and never takes the lock. Any other command, or a
+  stale build, goes the usual way.
 
   `lagrange.focus` loads the build in place and compiles only when the task is
   not built (`coding-loop/FR-10458`): it builds nothing itself, and a turn as a
@@ -21,6 +22,7 @@ defmodule Lagrange.Loop.MixAlias do
   """
 
   @read_only ~w(status inbox log results roadmap metrics sessions)
+  @lockless ~w(reap)
 
   @doc "The alias rows: `lagrange.loop` and `lagrange.focus`."
   @spec aliases() :: keyword()
@@ -36,6 +38,12 @@ defmodule Lagrange.Loop.MixAlias do
 
   @doc false
   @spec loop([String.t()]) :: term()
+  def loop([command | _] = args) when command in @lockless do
+    Mix.Task.run("loadpaths", ["--no-deps-check", "--no-compile"])
+    Code.ensure_loaded?(Mix.Tasks.Lagrange.Loop) || Mix.Task.run("deps.loadpaths")
+    Mix.Task.run("lagrange.loop", args)
+  end
+
   def loop(args) do
     if read_only?(args) and stale(path_deps(), Mix.Project.build_path()) == [] do
       Mix.Task.run("loadpaths", ["--no-deps-check"])

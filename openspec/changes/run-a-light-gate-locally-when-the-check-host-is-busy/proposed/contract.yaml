@@ -16,3 +16,15 @@ scenarios:
   - id: deployment/FR-2022/S4
     test: test/loop_host_mix_local_test.exs
     app: lagrange_host
+  - id: deployment/FR-9363/S1
+    test: test/loop_host_lane_gate_join_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9363/S2
+    test: test/loop_host_lane_gate_join_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9364/S1
+    test: test/loop_host_mix_local_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9364/S2
+    test: test/loop_host_mix_local_test.exs
+    app: lagrange_host
