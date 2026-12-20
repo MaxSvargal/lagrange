@@ -4,8 +4,8 @@ Owner order 2026-12-18 (lane lgland-1218): the RESHER loop does work and never l
 
 ## 1. Land a finished change on its precommit
 
-- [ ] 1.1 The runner runs the radius's `finish:` commands after `landed` or `land_queued`, recording a red one as a `finish_commands` event, never a repair in front of the landing. Verify `coding-loop/FR-10172/S1`, `coding-loop/FR-020/S3` and `coding-loop/FR-005/S3`: `mix test test/lagrange/loop/finish_test.exs` in packages/lagrange_loop green. {tier: standard}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1041 -- set the finish's first step back to the finish commands in front of the reviewer
+- [x] 1.1 The runner runs the radius's `finish:` commands after `landed` or `land_queued`, recording a red one as a `finish_commands` event, never a repair in front of the landing. Verify `coding-loop/FR-10172/S1`, `coding-loop/FR-020/S3` and `coding-loop/FR-005/S3`: `mix test test/lagrange/loop/finish_test.exs` in packages/lagrange_loop green. {tier: standard}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1252 -- set the finish's first step back to the finish commands in front of the reviewer
   Caught-by: packages/lagrange_loop/test/lagrange/loop/finish_test.exs:176 -- a failing finish command runs after the landing
 - [ ] 1.2 Each unit the watch starts reads the row's env file `LAGRANGE_LOOP_ROW_ENV` names after `loop.env`, and the role's drop-in sets that variable. Verify `coding-loop/FR-10173/S1` and `deployment/FR-301/S1`: `mix test test/lagrange/loop/watch_row_env_test.exs` in packages/lagrange_loop and `mix test test/loop_repo_env_test.exs` in packages/lagrange_host green. {tier: standard}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:3410 -- dropped the row's file from the unit's env files
