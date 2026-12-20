@@ -90,6 +90,9 @@ fun Gatehouse.OpenSpec.Ids.collisions/1
 fun Gatehouse.OpenSpec.Ids.describe/1
 fun Gatehouse.OpenSpec.Ids.tree_findings/1
 fun Gatehouse.OpenSpec.Lane.report/1
+fun Gatehouse.OpenSpec.Later.move/2
+fun Gatehouse.OpenSpec.Later.restore/1
+fun Gatehouse.OpenSpec.Later.target/3
 fun Gatehouse.OpenSpec.Lessons.entries/2
 fun Gatehouse.OpenSpec.MetricLine.problem/2
 fun Gatehouse.OpenSpec.Metrics.week/2
@@ -234,6 +237,7 @@ module Gatehouse.OpenSpec.IdNext
 module Gatehouse.OpenSpec.IdReservations
 module Gatehouse.OpenSpec.Ids
 module Gatehouse.OpenSpec.Lane
+module Gatehouse.OpenSpec.Later
 module Gatehouse.OpenSpec.Lessons
 module Gatehouse.OpenSpec.MetricLine
 module Gatehouse.OpenSpec.Metrics
