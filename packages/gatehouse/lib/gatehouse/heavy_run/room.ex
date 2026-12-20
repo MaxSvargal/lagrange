@@ -6,7 +6,7 @@ defmodule Gatehouse.HeavyRun.Room do
 
   `held/3` reads CPU pressure `some avg60`, the idle cores of the `cpu` line of
   `stat` between two readings (steal and IO wait busy), IO pressure `full
-  avg60` and `MemAvailable` less the swap in use against the kind's cost.
+  avg60` (for a lane, a gate run and a heavy run, not a turn) and `MemAvailable` less the swap in use against the kind's cost.
   `GATEHOUSE_PROC` (or the `:proc` override) names the directory read in
   place of `/proc`; a reading that is missing holds nothing.
   `GATEHOUSE_ROOM` names the waiting room in place of `/tmp/gatehouse-room`.
@@ -17,6 +17,10 @@ defmodule Gatehouse.HeavyRun.Room do
 
   @cpu_bound 20.0
   @io_bound 10.0
+  # An agent turn waits on its model, not the disk; its builds and tests run on seats that are
+  # admitted on their own. Holding turns on IO pressure starved every loop on a loaded disk while
+  # the seat runs that caused it kept going (178, 2026-12-20: loops silent 70 min at io full 44).
+  @io_kinds ~w(lane gate heavy)
   @reserve_mb 4096
   @poll_ms 5_000
   @costs %{
@@ -56,7 +60,7 @@ defmodule Gatehouse.HeavyRun.Room do
       idle != nil and idle < cores ->
         "#{idle} idle cores of #{cpus}, steal and IO wait busy, under the #{cores} of a #{kind}"
 
-      at_or_over(reading.io_full, @io_bound) ->
+      kind in @io_kinds and at_or_over(reading.io_full, @io_bound) ->
         "io pressure #{reading.io_full} at or over #{@io_bound} (full avg60)"
 
       free != nil and free < mb ->

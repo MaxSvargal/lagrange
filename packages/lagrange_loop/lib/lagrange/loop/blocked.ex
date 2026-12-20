@@ -454,7 +454,9 @@ defmodule Lagrange.Loop.Blocked do
     |> Ash.count!()
   end
 
-  defp archived?(root, commit, name) do
+  @doc "Whether `commit` of `root` holds change `name` under `openspec/changes/archive/`."
+  @spec archived?(Path.t(), String.t(), String.t()) :: boolean()
+  def archived?(root, commit, name) do
     case Git.run(root, ["ls-tree", "--name-only", commit, "openspec/changes/archive/"]) do
       {:ok, out} ->
         out

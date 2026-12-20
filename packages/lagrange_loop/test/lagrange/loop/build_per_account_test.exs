@@ -46,12 +46,15 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
     )
 
     File.chmod!(Path.join(shim, "id"), 0o755)
+    if opts[:mix], do: File.write!(Path.join(shim, "mix"), opts[:mix])
+    if opts[:mix], do: File.chmod!(Path.join(shim, "mix"), 0o755)
     path = if opts[:foreign], do: ~s(PATH="#{shim}:$PATH"; export PATH\n), else: ""
     File.write!(sudo, "#!/bin/sh\n#{path}shift 3\nexec \"$@\"\n")
 
     File.write!(cli, """
     #!/bin/sh
     echo "$MIX_BUILD_ROOT" > "#{seen}"
+    #{opts[:run]}
     env > "#{seen}.env"
     echo '{"type":"result","session_id":"s1","result":"done","structured_output":{}}'
     """)
@@ -273,6 +276,32 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       refute File.stat!(target).inode == inode
       assert File.read!(target) == "template"
       assert File.ls!(Path.dirname(target)) == ["core_components.ex.eex"]
+    end
+
+    # RESHER run 95b4c87b on 2026-12-20: `mix format` as dev1bel failed
+    # "File.CopyError ... deps/phoenix/priv/templates/...: not owner" after
+    # another account had written the target during the turn.
+    test "each mix of the turn makes the target its own again, after another account wrote it",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      t = "deps/phoenix/priv/templates/phx.gen.live/core_components.ex.eex"
+      put(Path.join(work, t), "template")
+      stolen = Path.join(dir, "stolen")
+      exit = Path.join(dir, "mix-exit")
+
+      mix = """
+      #!/bin/sh
+      [ "$(ls -i #{t})" != "$(cat #{stolen})" ] ||
+        { echo "** (File.CopyError) could not copy to #{t}: not owner" >&2; exit 1; }
+      """
+
+      run =
+        "cp #{t} #{t}.x && mv -f #{t}.x #{t}; ls -i #{t} > #{stolen}; mix format; echo $? > #{exit}"
+
+      turn(dir, work, foreign: true, mix: mix, run: run)
+
+      assert File.read!(exit) == "0\n"
+      assert File.read!(Path.join(work, t)) == "template"
     end
   end
 
