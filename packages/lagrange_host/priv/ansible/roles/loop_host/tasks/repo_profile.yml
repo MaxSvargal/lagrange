@@ -1,0 +1,51 @@
+# A row that carries owner keys of the host profile (`lagrange_loop_row_profile_keys`) gets a loop config of its own, which its unit reads
+# through LAGRANGE_LOOP_HOST; a row without them keeps reading loop_host.exs.
+- name: The row's own loop config and the unit drop-in that reads it
+  ansible.builtin.set_fact:
+    lagrange_repo_profile_file: "{{ lagrange_acct_home }}/.config/lagrange/loop-{{ lagrange_repo_name }}.exs"
+    lagrange_repo_profile_dropin: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/70-row-profile.conf"
+    lagrange_repo_profile_over: "{{ lagrange_repo | dict2items | selectattr('key', 'in', lagrange_loop_row_profile_keys) | list | items2dict }}"
+
+- name: The drop-in's directory, as the account
+  ansible.builtin.file:
+    path: "{{ lagrange_repo_profile_dropin | dirname }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  when: lagrange_repo_profile_over | length > 0
+
+- name: The row's loop config, the account's profile with the row's keys over it
+  ansible.builtin.template:
+    src: host_profile.exs.j2
+    dest: "{{ lagrange_repo_profile_file }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  vars:
+    lagrange_repo_profile: "{{ lagrange_repo_profile_over }}"
+  register: lagrange_repo_profile_written
+  when: lagrange_repo_profile_over | length > 0
+
+- name: The unit reads the row's loop config
+  ansible.builtin.copy:
+    content: |
+      # Managed by ops/ansible (role loop_host).
+      [Service]
+      Environment=LAGRANGE_LOOP_HOST={{ lagrange_repo_profile_file }}
+    dest: "{{ lagrange_repo_profile_dropin }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_repo_profile_read
+  when: lagrange_repo_profile_over | length > 0
+
+- name: A row without owner keys leaves neither file
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ lagrange_repo_profile_file }}"
+    - "{{ lagrange_repo_profile_dropin }}"
+  register: lagrange_repo_profile_removed
+  when: lagrange_repo_profile_over | length == 0

@@ -1,19 +1,20 @@
+{% set acct = lagrange_acct | combine(lagrange_repo_profile | default({})) %}
 # Written by the loop_host role from lagrange_loop_owner and
 # lagrange_loop_claude_accounts (deployment/FR-250, deployment/FR-264), load_per_core a positive number (coding-loop/FR-523). Change the row and converge; a hand edit is restored.
-{% if lagrange_acct.slots is defined %}
-# inventory slots: {{ lagrange_acct.slots }}
+{% if acct.slots is defined %}
+# inventory slots: {{ acct.slots }}
 {% endif %}
 [
-  database: "ecto://{{ lagrange_acct.name }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_acct.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}",
+  database: "ecto://{{ acct.name }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ acct.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}",
   service: :systemd,
   docker_host: "unix:///run/user/{{ lagrange_acct_uid }}/docker.sock",
 {% for key in ['lanes', 'slots', 'answers', 'weekly_tokens', 'reserve', 'run_memory'] %}
-{% if lagrange_acct[key] is defined %}
-  {{ key }}: {{ lagrange_acct[key] }},
+{% if acct[key] is defined %}
+  {{ key }}: {{ acct[key] }},
 {% endif %}
 {% endfor %}
-{% if lagrange_acct.load_per_core is number and lagrange_acct.load_per_core > 0 %}
-  load_per_core: {{ lagrange_acct.load_per_core }},
+{% if acct.load_per_core is number and acct.load_per_core > 0 %}
+  load_per_core: {{ acct.load_per_core }},
 {% endif %}
 {% if lagrange_acct_claude %}
   accounts: [
@@ -22,18 +23,18 @@
 {% endfor %}
   ],
 {% endif %}
-{% if lagrange_acct.plan is defined %}
-  plan: :{{ lagrange_acct.plan }},
+{% if acct.plan is defined %}
+  plan: :{{ acct.plan }},
 {% endif %}
 {# deployment/FR-441: the steward's period, in the profile of the account whose database it writes only. #}
 {% set lagrange_steward_period = lagrange_steward_every | default('') | string %}
-{% if (lagrange_steward_enabled | default(false) | bool) and lagrange_acct.name == (lagrange_loop_owner | default({})).get('name') %}
+{% if (lagrange_steward_enabled | default(false) | bool) and acct.name == (lagrange_loop_owner | default({})).get('name') %}
   steward: [every_minutes: {{ ((lagrange_steward_period[:-1] | int) * 60) if lagrange_steward_period is match('^[0-9]+h$') else ([lagrange_steward_period | regex_replace('[^0-9]', '') | int, 1] | max) }}],
 {% endif %}
 {% if (lagrange_agent_seats | default(0) | int) > 0 %}
   agent_seats: "{{ lagrange_agent_seats_dir }}",
 {% endif %}
-{% if lagrange_acct.order is defined and lagrange_acct.order %}
-  order: {{ lagrange_acct.order | to_json }},
+{% if acct.order is defined and acct.order %}
+  order: {{ acct.order | to_json }},
 {% endif %}
 ]
