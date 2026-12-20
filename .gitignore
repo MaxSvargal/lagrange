@@ -24,3 +24,5 @@ __pycache__/
 
 # Test runs of lagrange_gen generate apps under run-<pid>/; never part of a hand-back.
 /packages/lagrange_gen/run-*/
+# A test that joins ".loop" onto a package path leaves packages/<pkg>.loop/ (an embedded watch repository); never part of a hand-back.
+/packages/*.loop/
