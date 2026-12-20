@@ -5,9 +5,12 @@ ext4) ran at IO pressure `full avg60` 25-65% for hours on 2026-12-20. The
 writers were jbd2 at about 5.3 MB/s, the lane-gate seats' builds and tests
 at about 1.5 MB/s and postgres at 0.16 MB/s: small random metadata writes
 saturate the disk. Agent turns no longer wait on IO (hotfix `eb3c76d89a`),
-but seat runs (`lagrange-lane-gate`) are admitted on cores and memory only
-and keep writing. The owner applied four host settings by hand (grant 20)
-that a converge would not keep.
+but seat runs are admitted on cores and memory only (`host_busy` in
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`;
+the IO bound of `packages/gatehouse/lib/gatehouse/heavy_run/room.ex` holds
+lane prep and the heavy queue, not a seat claim) and keep writing. The
+owner applied four host settings by hand (grant 20) that a converge would
+not keep.
 
 ## What Changes
 
