@@ -1,6 +1,6 @@
 ## Why
 
-`LagrangeTestKit.Database.delete_tenant!/2` deletes a tenant's own row from the fixed table `tenants`. A product whose tenant resource lives in another table (`companies`) is never cleaned, so its committing tests leak rows.
+`LagrangeTestKit.Database.delete_tenant!/2` (`packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex:487`) deletes a tenant's own row from the fixed table `tenants`. A product whose tenant resource lives in another table (`companies`) is never cleaned, so its committing tests leak rows.
 
 ## What Changes
 
