@@ -116,8 +116,8 @@ defmodule Lagrange.Loop.ProductBuildTest do
 
   @dep "** (File.Error) could not read file \"deps/yamerl/include/yamerl_constr.hrl\": no such file or directory\ncould not compile dependency :yaml_elixir, \"mix compile\" failed\n"
 
-  defp dangling!(dir, links) do
-    build = Path.join(dir, "share/product.build")
+  defp dangling!(root, links) do
+    build = Path.join(root, "_build")
 
     for {app, name, target} <- links do
       File.mkdir_p!(Path.join(build, "dev/lib/#{app}"))
@@ -132,10 +132,10 @@ defmodule Lagrange.Loop.ProductBuildTest do
        %{dir: dir} do
     root = repo!(dir, %{})
     write!(root, "deps/yamerl/include/yamerl_constr.hrl", "hrl")
-    build = dangling!(dir, [{"yamerl", "include", "../../../../../loops/x/deps/yamerl/include"}])
+    build = dangling!(root, [{"yamerl", "include", "../../../../../loops/x/deps/yamerl/include"}])
     cmd = sequence([{@dep, 1}, {"", 0}])
 
-    assert ProductBuild.ensure(root, cmd: cmd, env: %{"MIX_BUILD_ROOT" => build}) == :ok
+    assert ProductBuild.ensure(root, cmd: cmd) == :ok
     assert File.read!(Path.join(build, "dev/lib/yamerl/include/yamerl_constr.hrl")) == "hrl"
     assert_received {:built, _, _}
     assert_received {:built, _, _}
@@ -145,21 +145,119 @@ defmodule Lagrange.Loop.ProductBuildTest do
   test "a dangling build link with nothing to point at is named with its dep in the alert",
        %{dir: dir} do
     root = repo!(dir, %{})
-    build = dangling!(dir, [{"purl", "priv", "../../../../../loops/x/deps/purl/priv"}])
+    build = dangling!(root, [{"purl", "priv", "../../../../../loops/x/deps/purl/priv"}])
     link = Path.join(build, "dev/lib/purl/priv")
 
     ExUnit.CaptureIO.capture_io(:stderr, fn ->
-      assert ProductBuild.ensure(root,
-               cmd: counting({@dep, 1}),
-               env: %{"MIX_BUILD_ROOT" => build}
-             ) ==
-               :held
+      assert ProductBuild.ensure(root, cmd: counting({@dep, 1})) == :held
     end)
 
     assert_received {:built, _, _}
     refute_received {:built, _, _}
     assert [item] = for(i <- Inbox.items(root), i.kind == "build", do: i)
     assert item.reason =~ "dangling links in the build root: purl #{link}"
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S3"
+  test "the product builds in its own build root, never the runtime's of MIX_BUILD_ROOT",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    write!(root, "deps/yamerl/include/yamerl_constr.hrl", "hrl")
+    target = "../../../../../loops/x/deps/yamerl/include"
+    dangling!(root, [{"yamerl", "include", target}])
+    runtime = Path.join(dir, "share/resher-c0faa90e6a.build")
+    File.mkdir_p!(Path.join(runtime, "dev/lib/yamerl"))
+    File.ln_s!(target, Path.join(runtime, "dev/lib/yamerl/include"))
+    cmd = sequence([{@dep, 1}, {"", 0}])
+
+    System.put_env("MIX_BUILD_ROOT", runtime)
+
+    try do
+      assert ProductBuild.ensure(root, cmd: cmd) == :ok
+    after
+      System.delete_env("MIX_BUILD_ROOT")
+    end
+
+    assert File.read!(Path.join(root, "_build/dev/lib/yamerl/include/yamerl_constr.hrl")) == "hrl"
+    assert {:ok, ^target} = File.read_link(Path.join(runtime, "dev/lib/yamerl/include"))
+  end
+
+  # Recorded on 178 on 2026-12-20, the watch of RESHER at tree 115b46c743f8.
+  @stale """
+  Compiling 412 files (.ex)
+  == Compilation error in file lib/resher/billing/invoice.ex ==
+  ** (UndefinedFunctionError) function AshMoney.Types.Money.constraints_schema/0 is undefined or private, but the behaviour Ash.Type expects it to be present.
+  """
+
+  defp stale!(root) do
+    for {app, mod} <- [
+          {"ash", "Ash.Type"},
+          {"ash_money", "AshMoney.Types.Money"},
+          {"resher", "Resher.Billing"}
+        ] do
+      write!(root, "_build/dev/lib/#{app}/ebin/Elixir.#{mod}.beam", "beam")
+    end
+
+    for app <- ~w(ash ash_money ash_postgres ashes spark),
+        do: File.mkdir_p!(Path.join(root, "deps/#{app}"))
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S3"
+  test "a compiler error in a dependency's module force-compiles its family once and builds again",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    stale!(root)
+    cmd = sequence([{@stale, 1}, {"", 0}, {"", 0}])
+
+    log =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        assert ProductBuild.ensure(root, cmd: cmd) == :ok
+      end)
+
+    assert_received {:built, ["compile"], _}
+    assert_received {:built, ["deps.compile", "ash", "ash_money", "ash_postgres", "--force"], _}
+    assert_received {:built, ["compile"], _}
+    assert log =~ "stale dependency ash, ash_money"
+    assert for(i <- Inbox.items(root), i.kind == "build", do: i) == []
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S3"
+  test "a dependency still red after its forced compile alerts naming it and the fix taken",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    stale!(root)
+    cmd = sequence([{@stale, 1}, {"", 0}, {@stale, 1}])
+
+    ExUnit.CaptureIO.capture_io(:stderr, fn ->
+      assert ProductBuild.ensure(root, cmd: cmd) == :held
+    end)
+
+    assert [item] = for(i <- Inbox.items(root), i.kind == "build", do: i)
+
+    assert item.reason =~
+             "but the behaviour Ash.Type expects it to be present.; stale dependency ash, ash_money: " <>
+               "ran mix deps.compile ash ash_money ash_postgres --force"
+  end
+
+  @tag scenario: "coding-loop/FR-1962/S3"
+  test "a held tree builds again when the build root's dependencies change", %{dir: dir} do
+    root = repo!(dir, %{})
+    out = "== Compilation error in file lib/a.ex ==\n** (CompileError) lib/a.ex:1\n"
+    manifest = Path.join(root, "_build/dev/lib/ash/.mix/compile.elixir")
+    write!(root, "_build/dev/lib/ash/.mix/compile.elixir", "old")
+    File.touch!(manifest, System.os_time(:second) - 60)
+
+    ExUnit.CaptureIO.capture_io(:stderr, fn ->
+      assert ProductBuild.ensure(root, cmd: counting({out, 1})) == :held
+      assert ProductBuild.ensure(root, cmd: counting({out, 1})) == :held
+    end)
+
+    assert_received {:built, _, _}
+    refute_received {:built, _, _}
+
+    File.touch!(manifest, System.os_time(:second) + 60)
+    assert ProductBuild.ensure(root, cmd: counting({"", 0})) == :ok
+    assert_received {:built, _, _}
   end
 
   @wall "lane-gate: seat 2 of resher ran over its wall time of 3600 s; stopped"
