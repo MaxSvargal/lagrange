@@ -1,7 +1,9 @@
 ## 1. The rehearsal seat (`deployment/FR-9356` to `deployment/FR-9359`)
 
-- [ ] 1.1 Write `deployment/FR-9356/S1` to `deployment/FR-9359/S1` in `packages/lagrange_host/test/loop_host_rehearsal_seat_test.exs`, a local play of `rehearsal_seat.yml` against stub root tools, then `files/lagrange-rehearsal-seat` (present and absent), `tasks/rehearsal_seat.yml`, the defaults and the include in `tasks/main.yml`. Fault-injection plan: drop `prjquota` from the fstab line (caught by FR-9356/S1); compare the quota limit in gigabytes instead of KiB so every converge sets it again (caught by FR-9356/S2); skip the memory cap assertion (caught by FR-9357/S2); leave the fstab line on absent (caught by FR-9359/S1). {tokens: 60000} {tier: standard}
+- [x] 1.1 Write `deployment/FR-9356/S1` to `deployment/FR-9359/S1` in `packages/lagrange_host/test/loop_host_rehearsal_seat_test.exs`, a local play of `rehearsal_seat.yml` against stub root tools, then `files/lagrange-rehearsal-seat` (present and absent), `tasks/rehearsal_seat.yml`, the defaults and the include in `tasks/main.yml`. Fault-injection plan: drop `prjquota` from the fstab line (caught by FR-9356/S1); compare the quota limit in gigabytes instead of KiB so every converge sets it again (caught by FR-9356/S2); skip the memory cap assertion (caught by FR-9357/S2); leave the fstab line on absent (caught by FR-9359/S1). {tokens: 60000} {tier: standard}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test --include local_play test/loop_host_rehearsal_seat_test.exs`.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-rehearsal-seat:85 -- the quota limit compared in gigabytes instead of KiB, so every converge sets it again
+  Caught-by: packages/lagrange_host/test/loop_host_rehearsal_seat_test.exs:168 -- "a converge right after a converge changes nothing"
 
 ## 2. Gates and the host
 
