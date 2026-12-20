@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.SlotDeps do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Warm
+  alias Gatehouse.OpenSpec.{DepsCache, Warm}
   alias Lagrange.Loop.{Git, Prepared, Slot}
 
   require Logger
@@ -67,7 +67,9 @@ defmodule Lagrange.Loop.SlotDeps do
     end
   end
 
+  # testing/FR-1109: the shared cache is never written; the slot moves its own copy.
   defp bring(dir, stale, opts) do
+    DepsCache.own(dir)
     sources = opts[:sources] || []
 
     moved =

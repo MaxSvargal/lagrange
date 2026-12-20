@@ -16,4 +16,10 @@ System.put_env(
   Path.join(System.tmp_dir!(), "gatehouse-test-room-#{System.pid()}")
 )
 
+# A test's worktrees share the deps caches of its own run, never the account's (`testing/FR-1109`).
+System.put_env(
+  "GATEHOUSE_DEPS_CACHE",
+  Path.join(System.tmp_dir!(), "gatehouse-test-deps-#{System.pid()}")
+)
+
 ExUnit.start(timeout: 180_000)
