@@ -1,5 +1,5 @@
-# protects: gates/FR-066 - a non-trunk push checks each pushed tree once and retries a bare failure once.
-# protects: gates/FR-066 - a finding the remote's main also has is a base note; only the others refuse the push.
+# protects: gates/FR-066 gates/FR-1998 - a non-trunk push checks each pushed tree once, prints its findings and goes on.
+# protects: verification/FR-1429 - a draft head's finding the remote's main also has is a base note; only the others refuse the push.
 # protects: testing/FR-9183 a push to a GitHub remote runs no check.
 defmodule Gatehouse.GithooksPrePushTreeTest do
   use ExUnit.Case, async: true
@@ -10,6 +10,7 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
 
   @hook Path.expand("../../priv/githooks/pre-push", __DIR__)
   @zero String.duplicate("0", 40)
+  @draft {"url", "refs/heads/draft/x"}
 
   setup %{tmp_dir: root} do
     repo = Path.join(root, "repo")
@@ -120,34 +121,21 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
   end
 
-  @tag scenario: "gates/FR-066/S2"
-  test "a check that exits with no finding is run once more", ctx do
-    assert {0, out, calls} = hook(ctx, [{137, ""}, {0, ""}])
-
-    assert out =~ "pre-push: openspec.check exited 137 with no finding; retrying once"
-
-    assert calls == [
-             "gatehouse.passed openspec.check #{ctx.head}",
-             "openspec.check",
-             "openspec.check"
-           ]
-  end
-
-  @tag scenario: "gates/FR-066/S2"
-  test "a second bare failure fails the push naming both exits", ctx do
-    assert {1, out, calls} = hook(ctx, [{137, ""}, {1, ""}])
-
-    assert out =~ "pre-push: openspec.check exited 137, then 1"
-    assert length(calls) == 3
-  end
-
-  @tag scenario: "gates/FR-066/S3"
-  test "a check that printed a finding fails the push after one run", ctx do
+  @tag scenario: "gates/FR-1998/S1"
+  test "a bare failure or a finding is printed once and the branch push goes on", ctx do
     finding = "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n"
 
-    assert {1, out, calls} = hook(ctx, [{1, finding}, {0, ""}])
+    assert {0, out, calls} = hook(ctx, [{1, finding}, {0, ""}])
 
     assert out =~ "openspec/specs/x.md: names no requirement"
+    assert out =~ "openspec.check exited 1; its findings above block at landing"
+    assert out =~ "this branch push goes on"
+    refute out =~ "retrying once"
+    assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
+
+    assert {0, out, calls} = hook(ctx, [{137, ""}, {1, ""}])
+    assert out =~ "openspec.check exited 137"
+    assert out =~ "this branch push goes on"
     refute out =~ "retrying once"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
   end
@@ -161,7 +149,8 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     repo |> git!(["rev-parse", "HEAD~1"]) |> String.trim()
   end
 
-  test "a finding the main of the remote also has is a base note, not a red", ctx do
+  test "a finding of a draft head the main of the remote also has is a base note, not a red",
+       ctx do
     main = remote_main!(ctx)
 
     lane =
@@ -170,22 +159,22 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     base =
       "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n\nopenspec.check:\n  9s\n"
 
-    assert {0, out, calls} = hook(ctx, [{1, lane}, {1, base}])
+    assert {0, out, calls} = hook(ctx, [{1, lane}, {1, base}], @draft)
 
     assert out =~ "also on origin's main #{String.slice(main, 0, 12)}: base notes, not reds"
-    assert ["gatehouse.passed" <> _, "openspec.check", "openspec.check --root " <> dir] = calls
+    assert ["openspec.check", "openspec.check --root " <> dir] = calls
     refute File.exists?(dir)
     refute ctx.repo |> git!(["worktree", "list"]) |> String.contains?(dir)
   end
 
-  test "a finding main does not have still fails the push, named alone", ctx do
+  test "a finding of a draft head main does not have still fails the push, named alone", ctx do
     remote_main!(ctx)
     old = "  openspec/specs/x.md: names no requirement\n"
     new = "  openspec/specs/y.md: names no requirement\n"
     lane = "\nspec_refs failed:\n" <> old <> new
     base = "\nspec_refs failed:\n" <> old
 
-    assert {1, out, _calls} = hook(ctx, [{1, lane}, {1, base}])
+    assert {1, out, _calls} = hook(ctx, [{1, lane}, {1, base}], @draft)
 
     assert out =~
              "pre-push: 1 finding is not on origin's main:\nspec_refs failed: " <>

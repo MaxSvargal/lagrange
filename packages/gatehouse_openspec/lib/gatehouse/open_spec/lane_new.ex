@@ -1,9 +1,10 @@
 defmodule Gatehouse.OpenSpec.LaneNew do
   @moduledoc """
   Creates a lane worktree ready to commit in (`testing/FR-1109`): `git worktree
-  add -b lane/NAME DIR BASE`, the directories the invoking checkout's `deps/`,
-  `_build/` and `assets/node_modules` resolve to cloned in (copy-on-write where
-  the OS allows), never a link to them, `npm ci` in `assets` instead when there
+  add -b lane/NAME DIR BASE`, `deps/` a link to the shared cache of its lock
+  and the dependency builds hard links into theirs (`Gatehouse.OpenSpec.DepsCache`),
+  the project's own apps of the invoking checkout's `_build/` and its
+  `assets/node_modules` cloned in (copy-on-write where the OS allows), `npm ci` in `assets` instead when there
   is no `node_modules` to clone, then the session hook's once-per-lock
   preparation (`testing/FR-1003`) run on it, which also installs the githooks.
   Refuses an existing branch or directory before touching anything. With a
@@ -20,7 +21,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   creates nothing; else its path is the lane's `lagrange-path` (`create/3`).
   """
 
-  alias Gatehouse.OpenSpec.{IdClaims, Warm}
+  alias Gatehouse.OpenSpec.{DepsCache, IdClaims, Warm}
 
   @script "priv/claude_plugin/scripts/session-start.sh"
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
@@ -78,8 +79,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       setup(root, name, stages, warm?)
 
       with {:ok, ^dir} <- prepared,
-           :ok <- if(opts[:no_ready], do: :ok, else: ready(dir, env)),
-           do: {:ok, dir}
+           :ok <- if(opts[:no_ready], do: :ok, else: ready(dir, env)) do
+        DepsCache.link(dir)
+        DepsCache.gc()
+        {:ok, dir}
+      end
     end
   end
 
@@ -339,25 +343,82 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         from = Path.join([root, rel, name]),
         File.dir?(from) do
       to = Path.join([dir, rel, name])
-      File.rm_rf!(to)
-      :ok = if name == "_build", do: copy_build(from, to), else: copy(from, to)
+      key = same_lock(Path.join(root, rel), Path.join(dir, rel))
 
-      if name == "_build", do: rebase(to, Path.join(root, rel), Path.join(dir, rel))
+      if name == "_build" do
+        File.rm_rf!(to)
+
+        shared =
+          key != nil and DepsCache.linked?(Path.join(dir, rel)) and
+            {key, dep_apps(Path.join([dir, rel, "deps"]))}
+
+        :ok = copy_build(from, to, shared)
+        rebase(to, Path.join(root, rel), Path.join(dir, rel))
+      else
+        with true <- key != nil, {:ok, _} <- DepsCache.link(Path.join(dir, rel), from) do
+          :ok
+        else
+          _ ->
+            File.rm_rf!(to)
+            :ok = copy(from, to)
+        end
+      end
     end
 
     :ok
   end
 
-  defp copy_build(from, to) do
+  # testing/FR-1109: the lock key both checkouts share, or nil.
+  defp same_lock(root, dir) do
+    key = DepsCache.key(dir)
+    if key != nil and key == DepsCache.key(root), do: key
+  end
+
+  # Each dependency under `deps` and each package of a dependency's own tree.
+  defp dep_apps(deps) do
+    nested =
+      for file <- Path.wildcard(Path.join(deps, "*/{apps,packages}/*/mix.exs")),
+          do: file |> Path.dirname() |> Path.basename()
+
+    case File.ls(deps) do
+      {:ok, names} -> Enum.uniq(names ++ nested)
+      {:error, _} -> []
+    end
+  end
+
+  # testing/FR-1109: a dependency app's files are hard links into the build cache of the
+  # lock; the project's own apps, and every app when the locks differ, are copied.
+  defp copy_build(from, to, shared) do
     File.mkdir_p!(to)
 
     from
     |> File.ls!()
     |> Enum.reject(&String.starts_with?(&1, "as-"))
     |> Enum.find_value(:ok, fn name ->
-      with :ok <- copy(Path.join(from, name), Path.join(to, name)), do: nil
+      with :ok <- copy_env(Path.join(from, name), Path.join(to, name), name, shared), do: nil
     end)
   end
+
+  defp copy_env(from, to, env, {key, deps}) do
+    if File.dir?(Path.join(from, "lib")) do
+      linked = DepsCache.link_libs(Path.join(from, "lib"), Path.join(to, "lib"), deps, key, env)
+
+      from
+      |> File.ls!()
+      |> Enum.flat_map(fn
+        "lib" -> for app <- File.ls!(Path.join(from, "lib")), app not in linked, do: "lib/" <> app
+        other -> [other]
+      end)
+      |> Enum.find_value(:ok, fn rel ->
+        File.mkdir_p!(Path.dirname(Path.join(to, rel)))
+        with :ok <- copy(Path.join(from, rel), Path.join(to, rel)), do: nil
+      end)
+    else
+      copy(from, to)
+    end
+  end
+
+  defp copy_env(from, to, _env, _unshared), do: copy(from, to)
 
   # Mix 1.20's Elixir manifest (version 35). A source that read a moved compile-time config
   # value through `compile_env` is marked changed, so the lane compiles it with its own. A

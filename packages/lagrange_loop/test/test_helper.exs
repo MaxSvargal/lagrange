@@ -9,6 +9,12 @@ repo = Application.fetch_env!(:lagrange_loop, Lagrange.Loop.Repo)
 System.delete_env("GATEHOUSE_HOST_HEAVY_RUNS")
 System.delete_env("GATEHOUSE_HOST_HEAVY_PORT")
 
+# A slot of a test shares the deps caches of its own run, never the account's (`testing/FR-1109`).
+System.put_env(
+  "GATEHOUSE_DEPS_CACHE",
+  Path.join(System.tmp_dir!(), "gatehouse-test-deps-#{System.pid()}")
+)
+
 Application.put_env(
   :lagrange_loop,
   Lagrange.Loop.Repo,

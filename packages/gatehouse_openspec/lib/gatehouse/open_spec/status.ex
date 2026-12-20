@@ -262,7 +262,7 @@ defmodule Gatehouse.OpenSpec.Status do
 
   @metadata_keys ~w(schema id status created priority capabilities depends_on blast_radius
                     autonomy level stream exclusive milestone plan origin hold hold_by hold_kind guards
-                    skip_specs version goal metric migration deferred)
+                    skip_specs version goal metric migration deferred land)
 
   @doc """
   The top-level keys a change's `.openspec.yaml` may carry: the dialect's
@@ -274,8 +274,8 @@ defmodule Gatehouse.OpenSpec.Status do
 
   @doc """
   `verification/FR-1271`: an unknown top-level key of an open change's
-  `.openspec.yaml`, with the nearest known key, and a bad `hold:` or
-  `hold_by:` value, each as a finding.
+  `.openspec.yaml`, with the nearest known key, and a bad `hold:`,
+  `hold_by:` or `land:` value (`coding-loop/FR-10311`), each as a finding.
   """
   @spec metadata_findings(Tree.t(), keyword()) :: [Finding.t()]
   def metadata_findings(%Tree{} = tree, settings) do
@@ -307,6 +307,9 @@ defmodule Gatehouse.OpenSpec.Status do
     by = Map.get(metadata, "hold_by")
 
     [
+      if(Map.has_key?(metadata, "land") and Map.get(metadata, "land") != "whole",
+        do: "`land:` takes the one value `whole`"
+      ),
       if(Map.has_key?(metadata, "hold") and not (is_binary(hold) and String.trim(hold) != ""),
         do: "`hold:` must be a non-empty reason"
       ),

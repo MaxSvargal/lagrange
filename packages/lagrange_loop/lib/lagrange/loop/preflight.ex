@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Preflight do
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides
-  `lagrange-lane-protocol` (`coding-loop/FR-144`), and no hand-back branch that
+  `lagrange-lane-protocol` (`coding-loop/FR-144`) and keeps no platform skill
+  that differs from the pinned copy (`Lagrange.Loop.Skills.drifted/1`), and
+  no hand-back branch that
   can land carries a change (`coding-loop/FR-10011`,
   `coding-loop/FR-10159`; `start.carry` is `Gatehouse.OpenSpec.Carried.loop_start/2`
   when the runner read it already). It
@@ -269,7 +271,10 @@ defmodule Lagrange.Loop.Preflight do
   defp protocol(root, config_dir) do
     case Skills.find(root, "lagrange-lane-protocol", config_dir: config_dir) do
       {:ok, _} ->
-        []
+        for name <- Skills.drifted(root) do
+          "`.claude/skills/#{name}` differs from the pinned copy under #{Path.relative_to(Skills.platform(root), root)}: " <>
+            "refresh it with `mix gatehouse.openspec.skills` and commit, or `git rm -r .claude/skills/#{name}` so the loop links the pinned copy"
+        end
 
       :error ->
         [

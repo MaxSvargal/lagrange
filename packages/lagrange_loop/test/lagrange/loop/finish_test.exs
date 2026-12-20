@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.FinishTest do
     lines = for i <- 1..n, do: "1.#{i} Edit `lib/c#{i}.ex` {tokens: 1000}"
 
     change =
-      planned("status: approved\n", %{
+      planned("status: approved\n" <> Keyword.get(opts, :meta, ""), %{
         tasks: tasks(lines),
         spec: @spec_text,
         radius: Keyword.get(opts, :radius, "coupled")
@@ -49,7 +49,7 @@ defmodule Lagrange.Loop.FinishTest do
 
   test "coding-loop/FR-020/S1 a passed change is archived and lands as one merge commit, unpushed",
        %{dir: dir} do
-    root = fixture(dir, tasks: 4)
+    root = fixture(dir, tasks: 4, meta: "land: whole\n")
 
     {{:ok, :converged, loop}, _} = run_loop(root, ["c"], edits(4), review: [verdict("pass")])
 

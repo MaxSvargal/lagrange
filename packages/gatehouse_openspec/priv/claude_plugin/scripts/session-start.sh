@@ -5,7 +5,9 @@
 # _build/gatehouse_prepared holds the lock's hash, the env and the steps that
 # passed (testing/FR-1069), then the deps and build paths set. A matching
 # stamp skips the steps it names; gatehouse.githooks always runs, and once a
-# step runs every later one does. A deps/ or _build/ that links elsewhere is
+# step runs every later one does. A deps/ linked to the shared cache of this
+# lock (a directory named by the first 16 hex digits of its sha256) is kept and
+# needs no deps.get (testing/FR-1109); any other deps/ or _build/ that links elsewhere is
 # first replaced by a clone of its own, copy-on-write where the disk allows,
 # with no stamp, so this lock's fetch and build never reach a checkout on
 # another; a dangling link is removed, and each is named (testing/FR-1307). A
@@ -59,6 +61,10 @@ log=_build/gatehouse_prepare.log
 step_file=_build/gatehouse_prepare.step
 lock=$({ cat mix.lock 2>/dev/null || true; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)
 key="$lock $MIX_ENV"
+cached=""
+if [ -L deps ] && [ -d deps ]; then
+  case $(basename "$(readlink deps)") in "${lock:0:16}" | *-"${lock:0:16}") cached=1 ;; esac
+fi
 all=deps.get,compile,gatehouse.githooks
 vars=""
 # Then each of MIX_DEPS_PATH and MIX_BUILD_PATH the steps run with, made
@@ -130,6 +136,7 @@ clone() {
 # own and never the link target's.
 for link in _build deps; do
   [ -L "$link" ] || continue
+  [ "$link" = deps ] && [ -n "$cached" ] && continue
   target=$(readlink "$link")
   shared=$(cd -P "$link" 2>/dev/null && pwd) || shared=""
   rm -f "$link"
@@ -199,6 +206,7 @@ if [ -f "$stamp" ]; then
 fi
 run=()
 for step in deps.get compile gatehouse.githooks; do
+  [ "$step" = deps.get ] && [ -n "$cached" ] && continue
   if [ ${#run[@]} -eq 0 ] && [ "$step" != gatehouse.githooks ] && [ -d deps ]; then
     case ",$passed," in *",$step,"*) continue ;; esac
   fi

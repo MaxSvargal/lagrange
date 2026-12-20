@@ -19,6 +19,7 @@ defmodule Lagrange.Loop.Warm do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.DepsCache
   alias Lagrange.Loop.Git
 
   @complete "COMPLETE"
@@ -354,8 +355,7 @@ defmodule Lagrange.Loop.Warm do
         touch(seed)
         share(seed)
         roots = [seed, source]
-        File.rm_rf!(Path.join(slot, "deps"))
-        link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot, scratch?)
+        seed_deps(seed, slot, roots, scratch?)
 
         packages =
           for file <- Path.wildcard(Path.join(seed, "{apps,packages}/*/KEY")),
@@ -376,6 +376,15 @@ defmodule Lagrange.Loop.Warm do
 
       other ->
         other
+    end
+  end
+
+  # testing/FR-1109: a slot's `deps/` links to the shared cache of its lock; the scratch
+  # checkout, which fetches into its own, gets a copy.
+  defp seed_deps(seed, slot, roots, scratch?) do
+    if scratch? or not match?({:ok, _}, DepsCache.link(slot, Path.join(seed, "deps"))) do
+      File.rm_rf!(Path.join(slot, "deps"))
+      link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot, scratch?)
     end
   end
 
@@ -616,6 +625,8 @@ defmodule Lagrange.Loop.Warm do
             opts[:now] || DateTime.utc_now(),
             pool[:warm_bytes]
           )
+
+          DepsCache.gc()
         end)
 
         :started

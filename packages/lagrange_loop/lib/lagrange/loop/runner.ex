@@ -1075,7 +1075,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_one(st, task, rest, done) do
     {st, outcome} = run_task(st, task)
-    st = if outcome == :converged, do: land_task(st, task, rest), else: st
+    st = if outcome == :converged, do: land_task(st, task), else: st
     done = [{task.change, outcome} | done]
 
     st =
@@ -1102,16 +1102,19 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `coding-loop/FR-10175`: a converged task lands on its precommit at once; the change's
-  # last task lands through the finish, and a failed landing waits for the next one.
-  defp land_task(st, task, rest) do
+  # `coding-loop/FR-10309`: each converged task lands on its precommit at once through the
+  # land queue, whatever task of its change follows; the change's last task lands through the
+  # finish, a whole one (`coding-loop/FR-10311`) waits for it, and a failed landing waits for
+  # the next one.
+  defp land_task(st, task) do
     with true <- st.land and st.mode == :code and is_binary(st.branches[task.change]),
-         false <- Enum.any?(rest, &(&1.change == task.change)),
          false <- finished?(st.worktree, task.change),
+         base = Land.branch_of(st.root, st.base),
+         false <- whole?(st.worktree, task, base),
          {%{} = st, _} <- switch(st, task.change) do
       branch = st.branches[task.change]
-      base = Land.branch_of(st.root, st.base)
       mode = push_mode(st.config, base)
+      record(st, nil, task.change, "task_land_queued", %{"task" => task.id, "branch" => branch})
 
       result =
         try do
@@ -1149,6 +1152,30 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @land_with ~r/\{land: with ([\d.]+)\}/
+
+  # `coding-loop/FR-10311`: a `land: whole` or `migration: tests` change, an unlanded diff
+  # touching the change's contract, or an open task of the task's `{land: with ID}` group.
+  defp whole?(wt, task, base) do
+    dir = Path.join(["openspec", "changes", task.change])
+
+    meta =
+      with {:ok, text} <- File.read(Path.join([wt, dir, ".openspec.yaml"])),
+           {:ok, meta} <- Gatehouse.OpenSpec.Metadata.parse(text),
+           do:
+             {Gatehouse.OpenSpec.Metadata.text(meta, "land"),
+              Gatehouse.OpenSpec.Metadata.text(meta, "migration")}
+
+    contract = [Path.join([dir, "proposed", "contract.yaml"]), Path.join(dir, "contract.yaml")]
+    group = fn t -> for [_, id] <- Regex.scan(@land_with, t.text || ""), do: id end
+
+    match?({"whole", _}, meta) or match?({_, "tests"}, meta) or
+      Git.run(wt, ["diff", "--name-only", base <> "...HEAD", "--" | contract]) != {:ok, ""} or
+      Enum.any?(Tasks.all(wt, task.change), fn t ->
+        t.id != task.id and t.box != :ticked and (t.id in group.(task) or task.id in group.(t))
+      end)
+  end
+
   # `coding-loop/FR-10456`: a landed batch of converged tasks gets one review over the batch's
   # diff, the change's finish review being the last batch's; each blocking finding becomes a
   # repair run of the change, landing with its next batch.
@@ -1159,7 +1186,7 @@ defmodule Lagrange.Loop.Runner do
     v =
       Reviewer.review(
         st.worktree,
-        Finish.prompt(st.worktree, task.change, base),
+        Finish.prompt(st.worktree, task.change, base, st.config[:coder_rules]),
         review_ctx(st, task.change, library)
       )
 
@@ -1608,7 +1635,7 @@ defmodule Lagrange.Loop.Runner do
     v =
       Reviewer.review(
         st.worktree,
-        Finish.prompt(st.worktree, change, base),
+        Finish.prompt(st.worktree, change, base, st.config[:coder_rules]),
         review_ctx(st, change, library)
       )
 
@@ -3566,10 +3593,31 @@ defmodule Lagrange.Loop.Runner do
   defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
 
   # `coding-loop/FR-10455`: a repair-main change is reviewed against the red main commit.
+  # `coding-loop/FR-10310`: a change with a landed task is reviewed from the base its first
+  # `task_landed` merge left.
   defp review_base(st, change) do
     case MainRepair.red_base(st.worktree, change) do
-      nil -> since(st, st.worktree)
+      nil -> first_landed(st, change) || since(st, st.worktree)
       red -> Git.fork_point(st.worktree, red)
+    end
+  end
+
+  defp first_landed(st, change) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+    |> Ash.Query.filter(change == ^change and kind == "task_landed")
+    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> case do
+      [%{data: %{"merge" => m}}] ->
+        case Git.run(st.worktree, ["rev-parse", "--verify", "-q", m <> "^1"]) do
+          {:ok, base} -> base
+          _ -> nil
+        end
+
+      _ ->
+        nil
     end
   end
 

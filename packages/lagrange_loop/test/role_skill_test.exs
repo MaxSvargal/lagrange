@@ -112,4 +112,56 @@ defmodule Lagrange.Loop.RoleSkillTest do
 
     assert Enum.find(hd(sessions), &(&1["name"] == "lagrange-lane-protocol"))
   end
+
+  @pinned "deps/lagrange/packages/gatehouse_openspec/priv/claude_plugin/skills"
+
+  @tag subject: "Lagrange.Loop.Skills.resolve/3"
+  test "a platform skill the worktree neither tracks nor enables resolves to the pinned copy", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{})
+    write!(root, @pinned <> "/lagrange-reviewer/SKILL.md", "---\nname: lagrange-reviewer\n---\n")
+
+    assert {:ok, skill} = Skills.resolve(root, "lagrange-reviewer", config_dir: dir)
+    assert skill.invoked == "lagrange-reviewer"
+    assert skill.source == @pinned <> "/lagrange-reviewer"
+
+    assert Lagrange.Loop.Finish.prompt(root, "c", "HEAD") =~
+             "read `#{@pinned}/lagrange-reviewer/references/code-quality.md`"
+  end
+
+  @tag subject: "Lagrange.Loop.Preflight.machine/2"
+  test "a tracked platform skill that differs from the pinned copy refuses the start, naming the skill and its fix",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    write!(root, @pinned <> "/lagrange-lane-protocol/SKILL.md", "current\n")
+    write!(root, @pinned <> "/lagrange-reviewer/SKILL.md", "current\n")
+    write!(root, ".claude/skills/lagrange-reviewer/SKILL.md", "current\n")
+
+    start = %{root: root, base: "main", config: Config.load(root), env: %{}}
+
+    machine =
+      &List.keyfind(Lagrange.Loop.Preflight.machine(start, database: fn -> :ok end), &1, 0)
+
+    assert {"protocol", {:error, [reason]}} = machine.("protocol")
+    assert reason =~ "`.claude/skills/lagrange-lane-protocol` differs from the pinned copy"
+    assert reason =~ "mix gatehouse.openspec.skills"
+    assert reason =~ "git rm -r .claude/skills/lagrange-lane-protocol"
+
+    write!(root, ".claude/skills/lagrange-lane-protocol/SKILL.md", "current\n")
+    assert {"protocol", :ok} = machine.("protocol")
+  end
+
+  @tag subject: "Lagrange.Loop.Finish.prompt/4"
+  test "the review checks the diff against the product's coding rules and the economy checklist",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    rules = [{"reuse", "read docs/agents/coding.md's reuse table first"}, {"x", "no doc"}]
+    prompt = Lagrange.Loop.Finish.prompt(root, "c", "HEAD", rules)
+
+    assert prompt =~ "the product's coding rules (CLAUDE.md, docs/agents/coding.md)"
+    assert prompt =~ "no database call inside a loop or an Enum callback"
+    assert prompt =~ "report each economy breach as a finding"
+    assert Lagrange.Loop.Finish.prompt(root, "c", "HEAD") =~ "coding rules (CLAUDE.md)"
+  end
 end

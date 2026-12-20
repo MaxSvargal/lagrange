@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A push to `main` waits on no `prepush` pass (owner 2026-12-10; the whole `mix prepush` proves main after it lands, testing/FR-1190): it needs the recorded `mix precommit` pass on its head (or a passed ancestor and the steps changed since it, testing/FR-9182), unless it changes only `.openspec.yaml` files on top of the remote's main, or the recorded `mix prepush` pass when it removes a package (testing/FR-1043), and a clean id and status check of its own tree. Any other push runs `mix openspec.check` on each pushed tree with no green verdict; a finding the remote's main also has is a base note, not a red. Bypass: --no-verify.
+# A push to `main` waits on no `prepush` pass (owner 2026-12-10; the whole `mix prepush` proves main after it lands, testing/FR-1190): it needs the recorded `mix precommit` pass on its head (or a passed ancestor and the steps changed since it, testing/FR-9182), unless it changes only `.openspec.yaml` files on top of the remote's main, or the recorded `mix prepush` pass when it removes a package (testing/FR-1043), and a clean id and status check of its own tree. Any other push runs `mix openspec.check` on each pushed tree with no green verdict and prints its findings without refusing the push. A draft head is still refused for a finding the remote's main does not have. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
@@ -136,14 +136,11 @@ trap 'rm -f "$log" "$log.exit" "$log.main" "$log.lane" "$log.base"; [ -z "$base_
 
 check
 [ "$code" = 0 ] && exit 0
-first=$code
-# A finding is a line under a `failed:` header; a run that printed one is not retried.
-if awk '/failed:$/ { h = 1; next } h && NF { f = 1 } END { exit !f }' "$log"; then
+# verification/FR-1429: a draft head that edits an approved change is still refused, but for findings main has too.
+if [ -n "$draft_heads" ]; then
   subtract_main && exit 0
   exit "$code"
 fi
-echo "pre-push: openspec.check exited $first with no finding; retrying once"
-check
-[ "$code" = 0 ] && exit 0
-echo "pre-push: openspec.check exited $first, then $code" >&2
-exit "$code"
+# gates/FR-1998: a branch push is not the landing; its findings are printed and it goes on.
+echo "pre-push: openspec.check exited $code; its findings above block at landing, this branch push goes on" >&2
+exit 0
