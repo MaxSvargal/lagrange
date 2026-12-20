@@ -14,13 +14,25 @@ defmodule Lagrange.Loop.MixAlias do
   newer than its compile manifest, loads the code paths without that check
   and runs without the lock; any other command, or a stale build, goes the
   usual way.
+
+  `lagrange.focus` loads the build in place and compiles only when the task is
+  not built (`coding-loop/FR-10458`): it builds nothing itself, and a turn as a
+  pool account cannot recompile a slot another account built.
   """
 
   @read_only ~w(status inbox log results roadmap metrics sessions)
 
-  @doc "The alias rows: `lagrange.loop`."
+  @doc "The alias rows: `lagrange.loop` and `lagrange.focus`."
   @spec aliases() :: keyword()
-  def aliases, do: ["lagrange.loop": &loop/1]
+  def aliases, do: ["lagrange.loop": &loop/1, "lagrange.focus": &focus/1]
+
+  @doc false
+  @spec focus([String.t()]) :: term()
+  def focus(args) do
+    Mix.Task.run("loadpaths", ["--no-deps-check", "--no-compile"])
+    Code.ensure_loaded?(Mix.Tasks.Lagrange.Focus) || Mix.Task.run("deps.loadpaths")
+    Mix.Task.run("lagrange.focus", args)
+  end
 
   @doc false
   @spec loop([String.t()]) :: term()

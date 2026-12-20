@@ -169,12 +169,34 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
     assert readonly(root) == :ok
   end
 
+  @tag scenario: "verification/FR-9202/S1"
+  test "an archive that adds a capability's spec passes, staged and committed", %{tmp_dir: root} do
+    files =
+      @contract_files
+      |> Map.delete("contract/c_test.exs")
+      |> Map.put("specs/orders/spec.md", @delta)
+      |> Map.put("specs/contracts/spec.md", String.replace(@delta, "orders", "contracts"))
+
+    repo!(root, @contract ++ ["openspec/specs/**"], files, @branch_test)
+
+    assert File.exists?(Path.join(root, "openspec/specs/contracts/spec.md"))
+    git(root, ~w(add -A))
+    assert readonly(root) == :ok
+    commit(root, "c: archive")
+    assert readonly(root) == :ok
+  end
+
   @tag scenario: "verification/FR-9202/S2"
   test "an edit in or after the archive commit still blocks", %{tmp_dir: root} do
     files = Map.delete(@contract_files, "contract/c_test.exs")
     dir = repo!(root, @contract, files, @branch_test)
     edited = "defmodule CTest do\n  @moduletag :skip\nend\n"
     put(root, "#{dir}/contract/c_test.exs", edited)
+    git(root, ~w(add -A))
+
+    assert {:error, text} = readonly(root)
+    assert text =~ "#{dir}/contract/c_test.exs: added"
+
     commit(root, "c: archive")
 
     assert {:error, text} = readonly(root)
