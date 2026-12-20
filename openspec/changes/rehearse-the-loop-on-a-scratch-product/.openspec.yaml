@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-19
-status: draft
+status: approved
 metric: loop_incidents_reaching_products_unrehearsed lower
 level: process
 depends_on: []

@@ -7,9 +7,14 @@ defmodule Lagrange.Loop.ProductBuild do
   on a compiler error, else only that tick, as a build that did not finish.
   A tick held on a compiler error first moves the checkout to its base
   (`Lagrange.Loop.Pin.advance/4`) and builds again when that moves the tree.
-  A dependency that does not compile beside dangling links in the build root
-  (`MIX_BUILD_ROOT`, else `_build`) has them pointed at `deps/` and builds
-  once more; the links left dangling join the reason.
+  The build runs in the checkout's own build root, `_build`, never the
+  runtime's of `MIX_BUILD_ROOT`. A dependency that does not compile beside
+  dangling links there has them pointed at `deps/` and builds once more; the
+  links left dangling join the reason. A compiler error naming a module a
+  dependency's ebin holds is a stale dependency: its family (the deps named
+  as its first `_` segment, or starting with it and `_`) is force-compiled
+  once and built again, and the reason names it and the command. A held tree
+  builds again when its build root's compile manifests or `mix.lock` change.
   """
   @moduledoc tier: :internal
 
@@ -23,8 +28,7 @@ defmodule Lagrange.Loop.ProductBuild do
   `opts[:cmd]` runs the build (`fn argv, dir -> {output, status} end`),
   default the watch's mix (`ServiceUnit.mix/1` of `opts[:elixir_lib]`,
   `coding-loop/FR-2358`), never a `mix` found on `PATH`. `opts[:base]` is the
-  base a held checkout moves to, default `Gatehouse.Base.ref/1`; `opts[:env]`
-  the environment naming the build root, default the system's.
+  base a held checkout moves to, default `Gatehouse.Base.ref/1`.
   """
   @spec ensure(Path.t(), keyword()) :: :ok | :held
   def ensure(root, opts \\ []) do
@@ -34,9 +38,9 @@ defmodule Lagrange.Loop.ProductBuild do
       {^tree, :ok} ->
         :ok
 
-      {^tree, {:held, reason}} ->
+      {^tree, {:held, reason, stamp}} ->
         case advanced(root, tree, opts) do
-          ^tree -> held(reason, true)
+          ^tree -> if stamp(root) == stamp, do: held(reason, true), else: build(root, tree, opts)
           moved -> build(root, moved, opts)
         end
 
@@ -57,25 +61,36 @@ defmodule Lagrange.Loop.ProductBuild do
       tree
   end
 
+  defp stamp(root) do
+    paths = [
+      Path.join(root, "mix.lock") | Path.wildcard(Path.join(root, "_build/*/lib/*/.mix/*"))
+    ]
+
+    for path <- paths,
+        {:ok, %File.Stat{mtime: mtime}} <- [File.stat(path, time: :posix)],
+        reduce: 0,
+        do: (acc -> max(acc, mtime))
+  end
+
   defp build(root, tree, opts) do
     cmd = opts[:cmd] || (&mix_compile(&1, &2, opts[:elixir_lib]))
 
-    case compile(root, cmd, opts) do
+    case compile(root, cmd) do
       {_out, 0} ->
         safely(fn -> Inbox.close(root, "build:") end)
         Process.put({__MODULE__, root}, {tree, :ok})
         :ok
 
-      {out, status, dangling} ->
-        compiler? = status == 1 and out =~ @compiler and not (out =~ @transport)
-        line = last_error(out, compiler?) <> links(dangling)
+      {out, status, note} ->
+        compiler? = compiler?(out, status)
+        line = last_error(out, compiler?) <> note
         short = String.slice(tree, 0, 12)
         config = Config.load(root)
 
         reason =
           "the watch holds: mix compile of tree #{short} in #{root} exited #{status}: #{line}"
 
-        if compiler?, do: Process.put({__MODULE__, root}, {tree, {:held, reason}})
+        if compiler?, do: Process.put({__MODULE__, root}, {tree, {:held, reason, stamp(root)}})
 
         safely(fn ->
           Inbox.alert(root, config, %{
@@ -92,33 +107,76 @@ defmodule Lagrange.Loop.ProductBuild do
     end
   end
 
-  defp compile(root, cmd, opts) do
-    case cmd.(["compile"], root) do
-      {_out, 0} = ok ->
-        ok
+  defp compiler?(out, status), do: status == 1 and out =~ @compiler and not (out =~ @transport)
 
-      {out, status} ->
-        repaired(root, cmd, {out, status, []}, out =~ "could not compile dependency", opts)
+  defp compile(root, cmd) do
+    with {out, status} when status != 0 <- cmd.(["compile"], root),
+         {out, status, _note} = failed <- relinked(root, cmd, {out, status, ""}) do
+      forced(root, cmd, failed, compiler?(out, status) && stale(root, out))
     end
   end
 
-  defp repaired(root, cmd, failed, true, opts) do
-    env = opts[:env] || Lagrange.Env.all()
-    build = env["MIX_BUILD_ROOT"] || Path.join(root, "_build")
+  defp relinked(root, cmd, {out, _status, _note} = failed) do
+    build = Path.join(root, "_build")
 
-    with [_ | _] = before <- PrivateBuild.dangling(build),
-         left when left != before <-
-           PrivateBuild.relink(build, env["MIX_DEPS_PATH"] || Path.join(root, "deps")),
+    with true <- out =~ "could not compile dependency",
+         [_ | _] = before <- PrivateBuild.dangling(build),
+         left when left != before <- PrivateBuild.relink(build, Path.join(root, "deps")),
          {out, status} when status != 0 <- cmd.(["compile"], root) do
-      {out, status, left}
+      {out, status, links(left)}
     else
-      [] -> failed
       {_out, 0} = ok -> ok
-      left -> put_elem(failed, 2, left)
+      [_ | _] = left -> put_elem(failed, 2, links(left))
+      _ -> failed
     end
   end
 
-  defp repaired(_root, _cmd, failed, false, _opts), do: failed
+  defp forced(_root, _cmd, failed, stale) when stale in [false, nil], do: failed
+
+  defp forced(root, cmd, {out, status, note}, {apps, family}) do
+    args = ["deps.compile" | family] ++ ["--force"]
+    fix = "stale dependency #{Enum.join(apps, ", ")}: ran mix #{Enum.join(args, " ")}"
+
+    case cmd.(args, root) do
+      {_, 0} ->
+        case cmd.(["compile"], root) do
+          {_, 0} = ok ->
+            IO.puts(:stderr, "warning: the watch's build found a #{fix}")
+            ok
+
+          {out, status} ->
+            {out, status, note <> "; " <> fix}
+        end
+
+      {_, code} ->
+        {out, status, note <> "; " <> fix <> ", which exited #{code}"}
+    end
+  end
+
+  # The deps whose ebin holds a module an error line names, with their families in deps/.
+  defp stale(root, out) do
+    deps = Path.join(root, "deps")
+
+    apps =
+      for line <- String.split(out, "\n"),
+          line =~ "** (",
+          [mod] <- Regex.scan(~r/\b[A-Z]\w*(?:\.[A-Z]\w*)*/, line),
+          beam <- Path.wildcard(Path.join(root, "_build/*/lib/*/ebin/Elixir.#{mod}.beam")),
+          app = beam |> Path.dirname() |> Path.dirname() |> Path.basename(),
+          File.dir?(Path.join(deps, app)),
+          uniq: true,
+          do: app
+
+    prefixes = apps |> Enum.map(&hd(String.split(&1, "_"))) |> Enum.uniq()
+
+    family =
+      for {:ok, names} <- [File.ls(deps)],
+          name <- Enum.sort(names),
+          Enum.any?(prefixes, &(name == &1 or String.starts_with?(name, &1 <> "_"))),
+          do: name
+
+    if apps != [], do: {Enum.sort(apps), family}
+  end
 
   defp links([]), do: ""
 

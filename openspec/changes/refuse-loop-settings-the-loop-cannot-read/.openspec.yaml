@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-19
-status: draft
+status: approved
 metric: watch_minutes_held_by_unreadable_settings lower
 level: process
 depends_on: []

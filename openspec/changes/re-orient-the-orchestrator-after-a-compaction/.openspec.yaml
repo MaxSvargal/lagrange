@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-19
-status: draft
+status: approved
 metric: orchestrator_turns_without_skill_after_compaction lower
 level: platform
 depends_on: []

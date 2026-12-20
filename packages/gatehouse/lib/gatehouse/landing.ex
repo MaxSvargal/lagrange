@@ -89,11 +89,9 @@ defmodule Gatehouse.Landing do
       [{"MIX_ENV", "test"} | for(n <- @unset, do: {n, nil})] ++
         if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: [])
 
-    with true <- File.exists?(Path.join(dir, "mix.exs")),
-         {:error, out} <- Gatehouse.StaticCheck.run(dir, env) do
-      findings("static", out)
-    else
-      _green_or_no_project -> []
+    case Gatehouse.StaticCheck.run(dir, env) do
+      {:error, out} -> findings("static", out)
+      :ok -> []
     end
   end
 

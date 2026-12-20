@@ -2,12 +2,17 @@
 
 ### Requirement: `coding-loop/FR-10195` - a machine fault is retried, then alerted, never asked
 
-The settle pass SHALL read an ask naming a machine fault (EPERM or "not owner", ENOSPC, a missing command, a seat template failure; `Blocked.env_fault/1`) as the class `environment`, before any other class of its text: it SHALL withdraw the run so the watch starts the task again on a fresh slot while the task has fewer than `Blocked.env_limit/0` such retries, and then open one alert addressed to the orchestrator. It SHALL NOT escalate it to the person. A coder's escalation naming a machine fault SHALL hold on `env:CAUSE` as `coding-loop/FR-10182` holds a harness cause.
+The settle pass SHALL read an ask naming a machine fault (EPERM or "not owner", ENOSPC, a missing command, a seat template failure, a docker daemon or test database the host routes to a seat; `Blocked.env_fault/1`) as the class `environment`, before any other class of its text: it SHALL withdraw the run so the watch starts the task again on a fresh slot while the task has fewer than `Blocked.env_limit/0` such retries, and then open one alert addressed to the orchestrator. It SHALL NOT escalate it to the person. A coder's escalation naming a machine fault SHALL hold on `env:CAUSE` as `coding-loop/FR-10182` holds a harness cause.
 
 #### Scenario: a "not owner" copy is retried, then alerted {#coding-loop/FR-10195/S1}
 - **GIVEN** a run asking "cp deps/ash/priv/x: EPERM (not owner); the deps owner must fix it" and one naming ENOSPC
 - **WHEN** the settle pass runs, and the first task parks on the same ask after each retry
 - **THEN** each is retried, the fourth ask of the task opens one orchestrator alert, and no item is addressed to the person
+
+#### Scenario: a missing docker daemon or test database is the machine's {#coding-loop/FR-10195/S2}
+- **GIVEN** the asks of 178 on 2026-12-20 naming a seat account's rootless docker daemon, "docker daemon for user dev3bel" and "a docker or PostgreSQL test host"
+- **WHEN** the settle pass reads each, and a coder's `product_question` names one
+- **THEN** each is the machine fault `test_db`, settled as `environment`, and the escalation holds on `env:test_db`
 
 ### Requirement: `coding-loop/FR-10196` - the runner's deps sync shares what it writes
 
