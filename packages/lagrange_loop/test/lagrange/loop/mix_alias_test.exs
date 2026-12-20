@@ -102,6 +102,83 @@ defmodule Lagrange.Loop.MixAliasTest do
     assert mtimes(dir) == before
   end
 
+  # guards: coding-loop/FR-509 a run unit's stop step `reap` runs on the build as
+  # it is, stale or not, while another process holds the build lock.
+  @tag timeout: 300_000
+  test "reap runs under a held build lock over a stale path dependency", %{tmp_dir: dir} do
+    dep = Path.join(dir, "loop_dep")
+    File.mkdir_p!(Path.join(dep, "lib"))
+
+    File.write!(Path.join(dep, "mix.exs"), """
+    defmodule LoopDep.MixProject do
+      use Mix.Project
+      def project, do: [app: :loop_dep, version: "0.1.0"]
+    end
+    """)
+
+    File.write!(Path.join(dep, "lib/loop.ex"), """
+    defmodule Mix.Tasks.Lagrange.Loop do
+      use Mix.Task
+      def run(args), do: IO.puts("loop ran " <> Enum.join(args, " "))
+    end
+    """)
+
+    File.write!(Path.join(dir, "mix.exs"), """
+    Code.require_file(#{inspect(@alias_file)})
+
+    defmodule Scratch.MixProject do
+      use Mix.Project
+
+      def project,
+        do: [
+          app: :scratch,
+          version: "0.1.0",
+          deps: [{:loop_dep, path: "loop_dep"}],
+          aliases: Lagrange.Loop.MixAlias.aliases()
+        ]
+    end
+    """)
+
+    assert {_, 0} = mix(dir, ["compile"])
+    File.write!(Path.join(dep, "lib/other.ex"), "defmodule LoopDep.Other, do: nil\n")
+    port = hold!(Path.join([dir, "_build", "dev"]))
+
+    try do
+      reap = Task.async(fn -> mix(dir, ["lagrange.loop", "reap", "--loop", "ab12"]) end)
+      assert {:ok, {out, 0}} = Task.yield(reap, 60_000) || Task.shutdown(reap, :brutal_kill)
+      assert out =~ "loop ran reap --loop ab12"
+      refute out =~ "Compiling"
+    after
+      Port.close(port)
+    end
+  end
+
+  # An OS process that holds Mix's lock on `key` until its standard input closes.
+  defp hold!(key) do
+    script = """
+    Mix.start()
+    Mix.Sync.Lock.with_lock(hd(System.argv()), fn ->
+      IO.puts("held")
+      IO.read(:eof)
+    end)
+    """
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("elixir")}, [
+        :binary,
+        :exit_status,
+        args: ["-e", script, key]
+      ])
+
+    assert_receive {^port, {:data, "held" <> _}}, 30_000
+    port
+  end
+
+  defp mix(dir, args) do
+    env = for {k, _} <- System.get_env(), String.starts_with?(k, "MIX_"), do: {k, nil}
+    System.cmd("mix", args, cd: dir, env: env ++ [{"MIX_ENV", "dev"}], stderr_to_stdout: true)
+  end
+
   defp focus(dir) do
     env = for {k, _} <- System.get_env(), String.starts_with?(k, "MIX_"), do: {k, nil}
 

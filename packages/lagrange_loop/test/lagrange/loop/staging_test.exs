@@ -729,4 +729,81 @@ defmodule Lagrange.Loop.StagingTest do
       assert reads.(4) == one
     end
   end
+
+  # guards: coding-loop/FR-045 under units the watch starts a stable deploy as
+  # `deploy --staging` in a unit of its own and returns; the unit records the outcome.
+  describe "the deploy outside the tick" do
+    defp script!(bin, name, body) do
+      path = Path.join(bin, name)
+      File.write!(path, "#!/bin/sh\n" <> body)
+      File.chmod!(path, 0o755)
+    end
+
+    # A `systemd-run` that records its arguments and runs nothing, a `systemctl`
+    # that answers from the unit's state file, and the toolchain's `mix`.
+    defp units!(dir) do
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(Path.join(bin, "units"))
+      script!(bin, "systemd-run", "printf '%s\\n' \"$*\" >> #{bin}/systemd-run.calls\n")
+
+      script!(bin, "systemctl", """
+      case "$*" in
+        *Version*) echo 255 ;;
+        *ActiveState*) for u; do :; done; cat #{bin}/units/$u 2>/dev/null || echo inactive ;;
+      esac
+      """)
+
+      script!(bin, "mix", "exit 0\n")
+      script!(bin, "elixir", "exit 0\n")
+      bin
+    end
+
+    defp unit_tick(root, bin) do
+      Watch.tick(root,
+        base: "main",
+        worktrees: Path.join(Path.dirname(root), "worktrees"),
+        path: Enum.join([bin, System.get_env("PATH", "")], ":"),
+        elixir_lib: Path.join([Path.dirname(bin), "lib", "elixir"]),
+        staging: [now: later(31), cmd: host(@deployed), served?: true]
+      )
+    end
+
+    defp unit_calls(bin),
+      do: bin |> Path.join("systemd-run.calls") |> File.read!() |> String.split("\n", trim: true)
+
+    test "a stable deploy starts its unit and the tick does not wait on it", %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      bin = units!(dir)
+
+      assert {:started, "lagrange-staging-" <> _ = unit} = unit_tick(root, bin).staging
+      assert deploys(ran()) == []
+      assert ref(root) == nil
+
+      assert [call] = Enum.filter(unit_calls(bin), &(&1 =~ "--unit #{unit} "))
+      assert call =~ " -- #{bin}/mix lagrange.loop deploy --staging --base main --by rule:watch"
+      refute call =~ "ExecStopPost"
+
+      File.write!(Path.join([bin, "units", unit]), "active\n")
+      assert unit_tick(root, bin).staging == {:waiting, "the staging deploy runs in #{unit}"}
+      assert [_] = Enum.filter(unit_calls(bin), &(&1 =~ "--unit #{unit} "))
+    end
+
+    test "the deploy's mix is the toolchain's, never a mix shim first on PATH", %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      shim = Path.join(dir, "shim")
+      File.mkdir_p!(shim)
+      script!(shim, "mix", "touch #{shim}/called\nexit 0\n")
+      LagrangeTestKit.Env.with_env(%{"PATH" => shim <> ":" <> System.get_env("PATH", "")})
+
+      config = Lagrange.Loop.Config.load(root)
+      assert {:failed, %{step: "deps"}} = Staging.tick(root, h, config, now: later(31))
+      refute File.exists?(Path.join(shim, "called"))
+    end
+  end
 end

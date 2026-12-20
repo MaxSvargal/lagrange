@@ -94,7 +94,9 @@ defmodule Lagrange.Loop.Finish do
   the archive. Each `lessons:` entry of its contract appends a `guarded`
   ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
   `{:refused, tail}` when the commit is refused, undone, with the last 40
-  lines of its output (`coding-loop/FR-642`).
+  lines of its output (`coding-loop/FR-642`). The commit runs no gate of the
+  platform hook (`GATEHOUSE_IN_HOOK`), so it never waits on the heavy-run
+  room: the landing after it is the gate, and its red is fixed forward.
   """
   @spec archive(Path.t(), String.t(), [String.t()]) ::
           {:ok, String.t()} | {:error, [map()]} | {:refused, String.t()}
@@ -134,7 +136,9 @@ defmodule Lagrange.Loop.Finish do
            ]),
          nil <- build_output(String.split(staged, "\n", trim: true)),
          {:ok, _} <-
-           Git.run(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env()) do
+           Git.run(worktree, ["commit", "-q", "-m", "#{change}: archive"],
+             env: Git.runner_env() ++ [{"GATEHOUSE_IN_HOOK", "1"}]
+           ) do
       {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
     else
       {:error, {_status, out}} ->

@@ -32,6 +32,7 @@ defmodule Lagrange.Loop.Watch do
   @moduledoc tier: :internal
 
   @answer_unit "lagrange-answer-"
+  @staging_unit "lagrange-staging-"
 
   require Ash.Query
   require Logger
@@ -653,7 +654,8 @@ defmodule Lagrange.Loop.Watch do
           base: base,
           worktrees: opts[:worktrees],
           warm: pool(opts)[:warm],
-          profile: opts[:profile]
+          profile: opts[:profile],
+          detach: staging_detach(root, base, opts)
         ] ++ scope,
         opts[:staging] || []
       )
@@ -718,6 +720,28 @@ defmodule Lagrange.Loop.Watch do
 
       _ ->
         fn _root, _request -> {:error, "this watch starts no loop unit"} end
+    end
+  end
+
+  # The stable staging deploy runs as `deploy --staging` in its own unit, one per
+  # checkout, which records its outcome; the tick does not wait on it.
+  defp staging_detach(root, base, opts) do
+    if opts[:start] == :unit do
+      fn _green ->
+        name = @staging_unit <> Integer.to_string(:erlang.phash2(root), 36)
+        command = ["deploy", "--staging", "--base", base, "--by", "rule:watch"]
+
+        cond do
+          active?(name, path(opts)) ->
+            {:waiting, "the staging deploy runs in #{name}"}
+
+          true ->
+            case systemd_run(root, {name, nil}, [], command, opts) do
+              {_, 0} -> {:started, name}
+              {out, code} -> {:waiting, "systemd-run exited #{code}: #{String.trim(out)}"}
+            end
+        end
+      end
     end
   end
 
@@ -1688,6 +1712,7 @@ defmodule Lagrange.Loop.Watch do
   defp staging(nil), do: ""
   defp staging(:off), do: ""
   defp staging({:waiting, reason}), do: ", staging waits: #{reason}"
+  defp staging({:started, unit}), do: ", staging deploys in #{unit}"
   defp staging({:deployed, %{commit: c}}), do: ", staging deployed #{String.slice(c, 0, 12)}"
   defp staging({:failed, %{step: step}}), do: ", staging failed at #{step} and is held"
 
@@ -3385,6 +3410,7 @@ defmodule Lagrange.Loop.Watch do
   @spec alive?(String.t(), String.t()) :: boolean()
   def alive?(@unit <> _ = unit, path), do: active?(unit, path)
   def alive?(@answer_unit <> _ = unit, path), do: active?(unit, path)
+  def alive?(@staging_unit <> _ = unit, path), do: active?(unit, path)
 
   def alive?(owner, _path) do
     if owner == System.pid(),
@@ -3757,7 +3783,8 @@ defmodule Lagrange.Loop.Watch do
 
   # `systemd-run` of `mix lagrange.loop COMMAND` in the transient unit
   # `name` for the loop `run`: the loop's slice, environment and
-  # `ExecStopPost` reap, with `props` before them.
+  # `ExecStopPost` reap, with `props` before them; a unit of no loop (`run`
+  # nil) has no reap.
   defp systemd_run(root, {name, run}, props, command, opts) do
     case toolchain_mix(opts) do
       {:ok, mix} -> systemd_run(root, {name, run}, props, command, opts, mix)
@@ -3767,16 +3794,22 @@ defmodule Lagrange.Loop.Watch do
 
   defp systemd_run(root, {name, run}, props, command, opts, mix) do
     path = path(opts)
-    reap = Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")
+
+    {reap, env} =
+      if run,
+        do:
+          {["ExecStopPost=-" <> Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")],
+           ["LAGRANGE_LOOP_RUN=" <> run]},
+        else: {[], []}
 
     args =
       ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
         ["--working-directory", root] ++
         Enum.flat_map(
-          [Units.success_property() | props] ++ env_files() ++ ["ExecStopPost=-" <> reap],
+          [Units.success_property() | props] ++ env_files() ++ reap,
           &["-p", &1]
         ) ++
-        Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++
+        Enum.flat_map(@passed ++ env, &["--setenv", &1]) ++
         ["--", mix, "lagrange.loop" | command]
 
     Lagrange.Loop.Spawn.cmd(find("systemd-run", path), args,

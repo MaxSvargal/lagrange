@@ -34,6 +34,11 @@ started (lane report `/home/gate/manual/lanes-1218/rsarch-1219.report`:
   scenario-link or obligation-lock finding of the archived tree, the loop
   runs one repair task with them (`finish_repairs:` bounds it) and archives
   after it; any other reason still parks the change.
+- Hotfix lgwatchfree-1220 (measured on 178, 2026-12-20): the archive commit
+  runs no hook gate and the landing after it judges it; the watch starts a
+  stable staging deploy in a unit of its own at the loop's weight; a run
+  unit's `reap` stop step loads the build as it is and takes no build lock.
+  Tasks 2.1 to 2.3; their requirement text is written on approval.
 
 ## Capabilities
 
@@ -46,6 +51,7 @@ started (lane report `/home/gate/manual/lanes-1218/rsarch-1219.report`:
 `packages/gatehouse/lib/gatehouse/tests/settings.ex`,
 `packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex`,
 `packages/lagrange_loop/lib/lagrange/loop/runner.ex`,
-`packages/lagrange_loop/lib/lagrange/loop/finish.ex`, the two docs above.
+`packages/lagrange_loop/lib/lagrange/loop/finish.ex`, `staging.ex`, `watch.ex`,
+`packages/lagrange_loop/priv/mix/loop_alias.exs`, the two docs above.
 Already-parked changes keep their open `finish:CHANGE:archive_ready` person
 item until it is closed; the next start then repairs them.
