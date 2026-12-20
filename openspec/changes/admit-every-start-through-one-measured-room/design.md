@@ -44,3 +44,50 @@
 - Before: `heavy room` answered `held` on load only; a turn and `lane.new`
   started regardless. After: on the same reading every kind is held by CPU
   pressure 32.45, then IO pressure 11.76 (`testing/FR-9330/S1`, `S3`).
+
+## Forward review
+
+### Related changes
+
+- Extends and replaces the admission rules of the Inventory above: `admit-coders-and-agents-by-measured-load` (`testing/FR-1433`), `start-work-by-server-load-only` (`coding-loop/FR-1922`), `admit-a-gate-run-by-cpu-pressure-and-free-memory` (`deployment/FR-1586`), `count-a-hosts-effective-cores-in-its-load-rules` (`deployment/FR-538`).
+- Leaves `admit-a-lane-gate-run-by-measured-resources` (`deployment/FR-9174`) in place (D6); `steady-by-default-and-judge-overload-by-pressure` and `settle-one-seat-admission-against-the-built-gate-queues` are never wired and are superseded by this decision.
+
+### Options
+
+Two-way door: one function and a host-wide directory of waiter files; removing the calls restores today's rules, and no stored data or schema changes.
+
+### Load and time budget
+
+One read each of `/proc/pressure/cpu`, `/proc/pressure/io`, `/proc/meminfo` and two of `/proc/stat` 2 s apart per decision, under 3 s; a waiter re-asks each poll.
+
+### Complexity
+
+O(w) in the waiters of the room for the rank, w under 50 on 178 today.
+
+### Resource bounds
+
+No process: one file per waiter in `/tmp/gatehouse-room`, removed on start; a file of a gone process holds no place (D3), so a crash leaves a file the next ask ignores.
+
+### Recursion and re-entry
+
+A start admitted by the room does not ask it again; a gate or commit run inside an admitted lane asks as kind `gate`, which waits behind nothing it holds itself, since its own waiter file is gone once it started.
+
+### Failure and degraded mode
+
+A start that does not fit waits and says why; it never fails, and running work is never touched. An unreadable `/proc` file counts as room, so a host without PSI admits as today.
+
+### Security and tenancy
+
+n/a: reads host counters only; the room directory is mode 1777 and holds no secret, only rank and pid.
+
+### Public interface
+
+New `Gatehouse.HeavyRun.Room.held/3` and `mix gatehouse.heavy room --kind KIND`; `mix gatehouse.lane.new` waits before it creates the worktree; existing `heavy room` callers keep their answer shape.
+
+### Observability
+
+Each held start prints the bound it is over; the change's metric counts starts admitted while CPU pressure is over its bound, alarm when non-zero.
+
+### Second and third step
+
+Fold the lane gate's shell admission (D6) into the same decision; at 10x waiters, rank once per poll from one directory listing.
