@@ -186,9 +186,9 @@ defmodule Lagrange.Loop.FailedTriageTest do
   @tag scenario: "coding-loop/FR-570/S4"
   test "a loop that fails at every start stops at the daily ceiling", %{dir: dir} do
     root = repo!(dir, Map.new([approved("f")]), config: "[health: [failed_retries: 2]]")
-    harness = [{"harness_fault", %{"reason" => "session ended"}}]
     crash = [{"crashed", %{"class" => "change", "error" => "boom"}}]
-    for events <- [crash, harness, crash, harness], do: failed!(root, "f", events)
+    prepare = [{"prepared", %{"status" => "failed"}}]
+    for events <- [crash, prepare, crash, prepare], do: failed!(root, "f", events)
     later = DateTime.add(DateTime.utc_now(), 11 * 60)
 
     for _ <- 1..2 do
@@ -205,6 +205,32 @@ defmodule Lagrange.Loop.FailedTriageTest do
 
     assert tick(root, now: DateTime.add(DateTime.utc_now(), 25 * 3600)).start == [["f"]]
     assert for(i <- Inbox.items(root), i.key == "ceiling:f", do: i) == []
+  end
+
+  @tag scenario: "coding-loop/FR-570/S4"
+  test "harness ends do not count toward the daily ceiling", %{dir: dir} do
+    crash = [{"crashed", %{"class" => "change", "error" => "boom"}}]
+
+    harness = %{
+      "fault" => [{"harness_fault", %{"reason" => "session ended"}}],
+      "orphan" => [{"orphaned", %{"harness" => true, "reason" => "no record for 1819 s"}}],
+      "reaped" => [{"reaped", %{"harness" => true}}],
+      "stopped" => [{"unit_stopped", %{"unit" => "lagrange-loop-8c7214cc"}}],
+      "gate" => [{"gate_failed", %{"class" => "harness", "exit" => 75}}]
+    }
+
+    root =
+      repo!(dir, Map.new(for({c, _} <- harness, do: approved(c))),
+        config: "[health: [failed_retries: 2]]"
+      )
+
+    for {change, ends} <- harness,
+        events <- [crash, ends, crash, ends],
+        do: failed!(root, change, events)
+
+    decision = tick(root, now: DateTime.add(DateTime.utc_now(), 11 * 60))
+    refute Enum.any?(decision.waiting, fn {_, line} -> line =~ "ceiling of" end)
+    assert for(i <- Inbox.items(root), String.starts_with?(i.key, "ceiling:"), do: i) == []
   end
 
   test "a change whose last three loops lapsed starts on the next tick once its base moved",
