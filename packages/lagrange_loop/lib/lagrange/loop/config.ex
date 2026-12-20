@@ -56,6 +56,9 @@ defmodule Lagrange.Loop.Config do
   - `shared_paths:`, globs of the registry files many changes append to (a
     fixtures registry, the router, navigation areas, gettext catalogs), which
     take no path lock (`Lagrange.Loop.Locks.claims/2`); `[]` by default.
+  - `exclusive_paths:`, globs of the paths a merge cannot join (migrations,
+    resource snapshots, `mix.lock`, api snapshots), which keep a path lock
+    whatever else narrows a claim (`Lagrange.Loop.Locks.claims/2`).
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
     `refill_after:` and `alert_after:`, the minutes a seat runs below its target
@@ -190,6 +193,14 @@ defmodule Lagrange.Loop.Config do
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
     shared_paths: [],
+    exclusive_paths: [
+      "mix.lock",
+      "priv/repo/migrations",
+      "priv/resource_snapshots",
+      "{apps,packages}/*/priv/repo/migrations",
+      "{apps,packages}/*/priv/resource_snapshots",
+      "{apps,packages}/*/api.snapshot"
+    ],
     slot_wait_minutes: 30,
     delivery_begin_minutes: 15,
     delivery_wall_minutes: 180,
@@ -353,6 +364,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:after_landing, &after_landing!/1)
     |> Keyword.update!(:code_paths, &globs!(&1, :code_paths))
     |> Keyword.update!(:shared_paths, &globs!(&1, :shared_paths))
+    |> Keyword.update!(:exclusive_paths, &globs!(&1, :exclusive_paths))
     |> Keyword.update!(:public, &public!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)

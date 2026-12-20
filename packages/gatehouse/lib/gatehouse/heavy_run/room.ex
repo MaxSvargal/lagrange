@@ -20,7 +20,10 @@ defmodule Gatehouse.HeavyRun.Room do
   # An agent turn waits on its model, not the disk; its builds and tests run on seats that are
   # admitted on their own. Holding turns on IO pressure starved every loop on a loaded disk while
   # the seat runs that caused it kept going (178, 2026-12-20: loops silent 70 min at io full 44).
-  @io_kinds ~w(lane gate heavy)
+  # Lane prep copies a worktree once and then hands the disk to the lane's own seats; at the gate
+  # bound of 10 it waited hours behind seat runs that are not IO-admitted (178, 2026-12-20: four
+  # lane preps queued 70 min at io full 25), so it has its own, higher bound.
+  @io_bounds %{"lane" => 35.0, "gate" => @io_bound, "heavy" => @io_bound}
   @reserve_mb 4096
   @poll_ms 5_000
   @costs %{
@@ -60,8 +63,8 @@ defmodule Gatehouse.HeavyRun.Room do
       idle != nil and idle < cores ->
         "#{idle} idle cores of #{cpus}, steal and IO wait busy, under the #{cores} of a #{kind}"
 
-      kind in @io_kinds and at_or_over(reading.io_full, @io_bound) ->
-        "io pressure #{reading.io_full} at or over #{@io_bound} (full avg60)"
+      Map.has_key?(@io_bounds, kind) and at_or_over(reading.io_full, @io_bounds[kind]) ->
+        "io pressure #{reading.io_full} at or over #{@io_bounds[kind]} (full avg60)"
 
       free != nil and free < mb ->
         "#{reading.avail_mb} MB available less #{reading.swap_mb} MB of swap in use and " <>

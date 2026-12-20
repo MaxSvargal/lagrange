@@ -100,9 +100,13 @@ defmodule Lagrange.Loop.Locks do
   glob claims its directory, and a path whose first segment is a part of
   the change's directory and no root entry claims the change's own file (`coding-loop/FR-10153`).
   A directory the change also names files under claims only those files,
-  and a file matching a glob of `loop: [shared_paths:]` (a registry many
-  changes append to) gets no `path:` lock: the landing's merge joins
-  concurrent edits and returns a real conflict to the later run.
+  a top- or second-level directory (`lib/`, `test/support/`) or a glob
+  under one claims nothing else, and a file matching a glob of
+  `loop: [shared_paths:]` (a registry many changes append to) gets no
+  `path:` lock: the landing's merge joins concurrent edits and returns a
+  real conflict to the later run. A path under a glob of
+  `loop: [exclusive_paths:]` (migrations, `mix.lock`) claims that
+  exclusive path whatever else narrows the claim.
   """
   @spec claim(Path.t(), String.t()) :: [lock()]
   def claim(root, change), do: root |> claims([change]) |> Map.fetch!(change)
@@ -110,10 +114,12 @@ defmodule Lagrange.Loop.Locks do
   @doc "`claim/2` of each of `changes`, with one `git check-attr` call for all of them."
   @spec claims(Path.t(), [String.t()]) :: %{String.t() => [lock()]}
   def claims(root, changes) do
+    config = Lagrange.Loop.Config.load(root)
+    exclusive = expand(root, config[:exclusive_paths] || [])
     entries = ls(root)
-    named = Map.new(changes, &{&1, named(root, &1, entries)})
+    named = Map.new(changes, &{&1, named(root, &1, entries, exclusive)})
     unioned = named |> Map.values() |> Enum.concat() |> Enum.uniq() |> then(&union(root, &1))
-    unioned = MapSet.new(unioned ++ shared(root))
+    unioned = MapSet.new((unioned ++ expand(root, config[:shared_paths] || [])) -- exclusive)
     settings = Gatehouse.OpenSpec.settings(root)
 
     Map.new(named, fn {change, paths} ->
@@ -124,24 +130,62 @@ defmodule Lagrange.Loop.Locks do
     end)
   end
 
-  defp named(root, change, entries) do
+  defp named(root, change, entries, exclusive) do
     own = MapSet.union(@change_parts, ls(Path.join([root, "openspec", "changes", change])))
 
     paths =
       for task <- Lagrange.Loop.Tasks.open(root, change),
-          path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
-          resolved = resolve(path, change, entries, own),
-          resolved != "",
+          path <- targets(root, task, &resolve(&1, change, entries, own), exclusive),
           uniq: true,
-          do: resolved
+          do: path
 
     Enum.reject(paths, fn dir -> Enum.any?(paths, &prefix?(&1, dir)) end)
   end
 
-  defp shared(root) do
-    for glob <- Lagrange.Loop.Config.load(root)[:shared_paths] || [],
-        path <- Path.wildcard(Path.join(root, glob)),
-        do: Path.relative_to(path, root)
+  defp targets(root, task, resolve, exclusive) do
+    case written(task, exclusive) do
+      [] ->
+        app_trees(root, task.apps)
+
+      written ->
+        for path <- written,
+            resolved = resolve.(path),
+            resolved != "",
+            target <- narrow(root, path, resolved, exclusive),
+            do: target
+    end
+  end
+
+  # A path under an exclusive one claims the exclusive path; a top- or
+  # second-level directory claims only the exclusive paths under it.
+  defp narrow(root, path, resolved, exclusive) do
+    cond do
+      held = Enum.find(exclusive, &(&1 == resolved or prefix?(resolved, &1))) ->
+        [held]
+
+      length(Path.split(resolved)) <= 2 and dir?(root, path, resolved) ->
+        Enum.filter(exclusive, &prefix?(&1, resolved))
+
+      true ->
+        [resolved]
+    end
+  end
+
+  defp dir?(root, path, resolved),
+    do:
+      String.ends_with?(path, "/") or String.contains?(path, ["*", "?", "["]) or
+        File.dir?(Path.join(root, resolved))
+
+  # The repository paths of `globs`; a glob without a wildcard counts before its path exists.
+  defp expand(root, globs) do
+    for glob <- globs,
+        path <-
+          if(String.contains?(glob, ["*", "?", "[", "{"]),
+            do: Enum.map(Path.wildcard(Path.join(root, glob)), &Path.relative_to(&1, root)),
+            else: [glob]
+          ),
+        uniq: true,
+        do: path
   end
 
   # `coding-loop/FR-10153`: a glob locks the directory before its first
@@ -202,7 +246,8 @@ defmodule Lagrange.Loop.Locks do
     end
   end
 
-  defp written(task), do: Enum.filter(task.paths, &String.contains?(&1, "/"))
+  defp written(task, exclusive),
+    do: Enum.filter(task.paths, &(String.contains?(&1, "/") or &1 in exclusive))
 
   defp app_trees(root, apps) do
     for app <- apps,
