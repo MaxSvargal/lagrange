@@ -234,7 +234,9 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   @spec gate_result(keyword()) :: [String.t()] | nil
   def gate_result(opts \\ []) do
     with path when is_binary(path) and path != "" <-
-           Keyword.get_lazy(opts, :gate_result, fn -> System.get_env("GATEHOUSE_TASK_GATE") end) do
+           Keyword.get_lazy(opts, :gate_result, fn ->
+             Gatehouse.Config.env("GATEHOUSE_TASK_GATE")
+           end) do
       with {:ok, body} <- File.read(path),
            {:ok, %{"passed" => passed}} when is_list(passed) <- JSON.decode(body) do
         passed
