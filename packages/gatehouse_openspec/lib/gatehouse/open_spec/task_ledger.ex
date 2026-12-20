@@ -13,7 +13,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   freely. A tick is also a finding while its task holds a `{later:}` or
   waits note, and, in the runner's task gate (`GATEHOUSE_TASK_GATE`), while
   a `Caught-by:` file it cites did not run green there
-  (`verification/FR-10453`). An accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`),
+  (`verification/FR-10453`) or a behaviour task's record says its tests did
+  not run; the coder's `--record` check refuses that record too. An accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`),
   as may the last commit on that `tasks.md` when it carries the full person
   trailer set and `Change:` naming the change and holds the text as it is
   (`verification/FR-1423`).
@@ -32,6 +33,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
   @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
   @deferral ~r/\{(?:later|waits?)\s*:|^waits?(?:_on_task|_on_change)?\b/im
+  @untested ~r/\bnone of (?:its|the|these) tests\b|\btests?\b[^.\n]{0,40}?\b(?:not|never|n't)\s+(?:been\s+)?(?:run|ran)\b|тест\w*[^.\n]{0,40}?\bне\s+(?:запуска|запущ|прогоня|прогна|выполня)/iu
 
   @doc "The `task_ledger` gate step over the project root."
   @spec step() :: Gatehouse.Step.t()
@@ -161,7 +163,9 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       for task <- now,
           task.ticked?,
           not MapSet.member?(ticked, task.key),
-          message <- missing(task, requires, root) ++ deferred(task) ++ unproven(task, passed),
+          message <-
+            missing(task, requires, root) ++
+              deferred(task) ++ unproven(task, passed) ++ untested(task, passed),
           do: "#{path}: #{message}"
 
     accepted = if by_person == [], do: [], else: [{elem(person, 0), name}]
@@ -217,7 +221,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       for(
         task <- parse(body),
         task.key == id,
-        message <- missing(task, requires, root),
+        message <- missing(task, requires, root) ++ untested(task, []),
         do: message
       )
 
@@ -289,6 +293,17 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       true ->
         for line <- requires, message <- note_for(task, line, root), do: message
     end
+  end
+
+  defp untested(_task, nil), do: []
+
+  defp untested(task, _passed) do
+    if Tier.no_behavior(task.text) in [nil, ""] and
+         Enum.any?(task.notes, &Regex.match?(@untested, &1)),
+       do: [
+         "task #{label(task)} is ticked while its record says its tests did not run; run them with `mix lagrange.focus FILE` (it reaches a seat when this host has no database) and record the run, or leave the task open"
+       ],
+       else: []
   end
 
   defp note_for(task, line, root) do
