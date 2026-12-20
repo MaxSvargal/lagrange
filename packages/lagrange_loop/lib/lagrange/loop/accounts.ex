@@ -36,6 +36,7 @@ defmodule Lagrange.Loop.Accounts do
   @poll 250
   @load_poll 5_000
   @load_report :timer.minutes(30)
+  @load_log :timer.minutes(5)
   @load_wait 7200
   @slot_wait :timer.minutes(60)
   @pick_takeover 10
@@ -156,7 +157,8 @@ defmodule Lagrange.Loop.Accounts do
   (`Lagrange.Loop.LoadAdmission`), outside the slot wait; `:load_reader`
   goes to `Lagrange.Loop.Room.check/1`. `:notify`
   is told `{:load_waiting, reason}` when that wait starts and each 30
-  minutes of it (`coding-loop/FR-884`); past `:load_wait` seconds (7200)
+  minutes of it (`coding-loop/FR-884`), and logs the reason each 5 minutes,
+  holding no slot while it waits (`coding-loop/FR-9333`); past `:load_wait` seconds (7200)
   it is told `{:ran_out, :load, ms}` and the turn answers
   `{:error, :load_wait}` (`coding-loop/FR-885`).
   A turn whose every account is held for a usage limit starts no session
@@ -454,11 +456,12 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  # coding-loop/FR-884, coding-loop/FR-885: a turn held for load says so when the
-  # wait starts and each half hour, and ends past `:load_wait` seconds.
+  # coding-loop/FR-884, coding-loop/FR-885, coding-loop/FR-9333: a turn held for load
+  # records so when the wait starts and each half hour, logs it each 5 minutes, and
+  # ends past `:load_wait` seconds.
   defp load_wait(candidates, opts, reason) do
     at = now(opts)
-    {since, told} = opts[:load_since] || {at, nil}
+    {since, told, logged} = opts[:load_since] || {at, nil, nil}
 
     told =
       if told == nil or at - told >= @load_report do
@@ -468,11 +471,23 @@ defmodule Lagrange.Loop.Accounts do
         told
       end
 
+    logged =
+      if logged == nil or at - logged >= @load_log do
+        Logger.warning(
+          "turn waiting #{div(at - since, 60_000)} min in load admission, " <>
+            "no turn slot taken: #{reason}"
+        )
+
+        at
+      else
+        logged
+      end
+
     if at - since >= (opts[:load_wait] || @load_wait) * 1000 do
       {:load_ran_out, at - since}
     else
       Keyword.get(opts, :sleep, &Process.sleep/1).(@load_poll)
-      take(candidates, Keyword.put(opts, :load_since, {since, told}), nil)
+      take(candidates, Keyword.put(opts, :load_since, {since, told, logged}), nil)
     end
   end
 
