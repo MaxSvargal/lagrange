@@ -172,4 +172,29 @@ defmodule Gatehouse.OpenSpec.StatusTest do
       assert message =~ "open | closed"
     end
   end
+
+  describe "land metadata" do
+    defp land_findings(yaml) do
+      {:ok, metadata} = Gatehouse.OpenSpec.Metadata.parse(yaml)
+
+      change = %{
+        id: "c",
+        yaml_path: "openspec/changes/c/.openspec.yaml",
+        yaml: yaml,
+        metadata: metadata,
+        metadata_error: nil,
+        tasks_path: "openspec/changes/c/tasks.md",
+        tasks: "- [ ] 1.1 One\n"
+      }
+
+      Status.metadata_findings(%Tree{changes: [change]}, @settings)
+    end
+
+    @tag scenario: "coding-loop/FR-10311/S1"
+    test "land is a known key whose one value is whole" do
+      assert land_findings("status: approved\nland: whole\n") == []
+      assert [%{message: message}] = land_findings("status: approved\nland: parts\n")
+      assert message =~ "`land:` takes the one value `whole`"
+    end
+  end
 end

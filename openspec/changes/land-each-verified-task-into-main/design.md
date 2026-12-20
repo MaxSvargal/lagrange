@@ -121,6 +121,9 @@ A task landing does not start another: the next task of the run starts after
 it, from the base that holds the landed ref, and the change's finish lands
 only what no task landing carried (same patch skipped).
 
+No retry loop: a task landing runs once per converged task, and a returned one is
+carried by the branch's next landing, never retried in a loop.
+
 ### Failure and degraded mode
 
 A failed task landing leaves the task converged and recorded; the next one

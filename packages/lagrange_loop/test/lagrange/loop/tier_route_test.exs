@@ -19,7 +19,12 @@ defmodule Lagrange.Loop.TierRouteTest do
   """
 
   defp change(lines, radius \\ "coupled"),
-    do: planned("status: approved\n", %{tasks: tasks(lines), radius: radius, spec: @spec_text})
+    do:
+      planned("status: approved\nland: whole\n", %{
+        tasks: tasks(lines),
+        radius: radius,
+        spec: @spec_text
+      })
 
   defp edits(n), do: for(i <- 1..n, do: %{write: %{"lib/c#{i}.ex" => "ok #{i}"}})
 
@@ -208,7 +213,7 @@ defmodule Lagrange.Loop.TierRouteTest do
 
   defp gated(lines, radius),
     do:
-      planned("status: approved\n", %{
+      planned("status: approved\nland: whole\n", %{
         tasks: tasks(lines),
         radius: radius,
         spec: @spec_text,
