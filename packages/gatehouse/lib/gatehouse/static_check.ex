@@ -67,8 +67,8 @@ defmodule Gatehouse.StaticCheck do
 
   @doc """
   Checks the parse of `root` here, then runs the static steps in a child
-  `mix gatehouse.static` started by `cmd` (as `System.cmd/3`): `:ok`, or
-  `{:error, output}` naming every red.
+  `mix gatehouse.static` started by `cmd` (as `System.cmd/3`) when `root`
+  holds a `mix.exs`: `:ok`, or `{:error, output}` naming every red.
   """
   @spec run(Path.t(), [{String.t(), String.t()}], (String.t(), [String.t()], keyword() -> tuple())) ::
           :ok | {:error, String.t()}
@@ -76,10 +76,12 @@ defmodule Gatehouse.StaticCheck do
     mix = Config.override(:mix) || System.find_executable("mix") || "mix"
 
     with [] <- unparsed(root, cmd),
+         true <- File.exists?(Path.join(root, "mix.exs")),
          {_out, 0} <-
            cmd.(mix, ["gatehouse.static"], cd: root, env: env, stderr_to_stdout: true) do
       :ok
     else
+      false -> :ok
       [_ | _] = found -> {:error, "parse: red\n" <> format(found)}
       {out, _status} -> {:error, out}
     end
