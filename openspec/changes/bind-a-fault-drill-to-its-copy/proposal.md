@@ -2,7 +2,7 @@
 
 The systemic review of 2026-12-19 (test-architecture defects D1 to D3) found that a fault drill can touch a live loop: it injects and reads through whatever repo the mix task opened, it never compares the OS user with the copy's, and it misses an alert that was already open.
 
-- `packages/lagrange_loop/lib/lagrange/loop/drill.ex` guards `profile.database` against the live list, then creates a Loop, TaskRun, Hold and Event through the default repo, which is the invoker's.
+- `packages/lagrange_loop/lib/lagrange/loop/drill.ex:69` guards `profile.database` against the live list, then creates a Loop, TaskRun, Hold and Event through the default repo, which is the invoker's.
 - `checker_stopped` and `disk_floor` run as whoever invokes the drill.
 - `observe` counts only alerts inserted after the injection, so a fault whose key is already open reads "not detected".
 

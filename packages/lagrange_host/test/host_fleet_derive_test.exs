@@ -3,6 +3,7 @@
 # protects: a fleet row whose checks: names a check host is that host's client, and a routing row with no key or a checks: entry that is no check host is refused (deployment/FR-2307/S1 to S3)
 # protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
 # protects: a fallback check row comes last among a loop host's seats and is marked fallback (testing/FR-9184/S4)
+# protects: a fallback seat or gate client of a loop host gets restrict, never git-shell, and no key twice (deployment/FR-478, testing/FR-9184)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
 
@@ -465,5 +466,28 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     assert [{"check", primary}, {"spare", fallback}] = :proplists.get_value("lagrange", seats)
     assert fallback[:fallback] == true and primary[:fallback] == nil
     assert List.last(me.check_hosts)["fallback"] == true
+  end
+
+  test "a fallback seat or gate client of a loop host is admitted with restrict, each key once",
+       %{tmp_dir: dir} do
+    spare = %{
+      name: "spare",
+      ssh: "gate@10.0.0.9",
+      role: :check,
+      products: ["lagrange"],
+      fallback: true,
+      fleet_key: "ssh-ed25519 KEYSPARE spare"
+    }
+
+    [dev | rest] = @hosts
+    fleet = fleet(dir, [dev, spare | rest])
+
+    assert {:ok, me} = Fleet.derive(fleet, "dev")
+    assert "restrict ssh-ed25519 KEYSPARE spare" in me.authorized
+    refute Enum.any?(me.authorized, &(&1 =~ "git-shell" and &1 =~ "KEYSPARE"))
+
+    assert {:ok, me} = Fleet.derive(fleet, "dev", ["ssh-ed25519 KEYSPARE gate@130"])
+    refute Enum.any?(me.authorized, &(&1 =~ "KEYSPARE"))
+    assert Enum.uniq(me.authorized) == me.authorized
   end
 end
