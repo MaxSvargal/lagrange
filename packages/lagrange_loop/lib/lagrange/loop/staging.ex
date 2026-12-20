@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.Staging do
   @type result ::
           :off
           | {:waiting, String.t()}
+          | {:started, String.t()}
           | {:deployed, %{commit: String.t()}}
           | {:failed, %{commit: String.t(), step: String.t()}}
 
@@ -57,7 +58,9 @@ defmodule Lagrange.Loop.Staging do
   Options: `:now`, `:cmd` (`fn argv, dir, env -> {output, status} end`,
   the commands the deploy runs), `:worktrees` and `:served?` (a boolean or
   a 0-arity function: whether this machine has `lagrange-serve`; with
-  `release:` set and none, the tick is `:off`, `coding-loop/FR-1987`).
+  `release:` set and none, the tick is `:off`, `coding-loop/FR-1987`) and
+  `:detach` (`fn green -> {:started, unit} | {:waiting, reason} end`: starts
+  the deploy elsewhere, which records its own outcome, and the tick returns).
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
   def tick(root, _head, config, opts \\ []) do
@@ -77,7 +80,16 @@ defmodule Lagrange.Loop.Staging do
 
         with {:ok, green} <- green(root),
              :ok <- stable(root, green, staging, now, opts[:out_of_turn] == true) do
-          deploy(root, green, host, staging, Keyword.merge(opts, now: now, push: config[:push]))
+          if detach = opts[:detach],
+            do: detach.(green),
+            else:
+              deploy(
+                root,
+                green,
+                host,
+                staging,
+                Keyword.merge(opts, now: now, push: config[:push])
+              )
         else
           {:wait, reason} -> {:waiting, reason}
         end
@@ -583,7 +595,17 @@ defmodule Lagrange.Loop.Staging do
     dir
   end
 
-  defp cmd([exe | args], dir, env),
+  # A deploy's `mix` is the toolchain's, never a `mix` shim first on `PATH`.
+  defp cmd(["mix" | args], dir, env) do
+    case Lagrange.Loop.ServiceUnit.mix() do
+      {:ok, mix} -> exec([mix | args], dir, env)
+      {:error, _} -> exec(["mix" | args], dir, env)
+    end
+  end
+
+  defp cmd(argv, dir, env), do: exec(argv, dir, env)
+
+  defp exec([exe | args], dir, env),
     do:
       Lagrange.Loop.Spawn.cmd(exe, args,
         cd: dir,

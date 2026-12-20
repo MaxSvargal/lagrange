@@ -60,4 +60,37 @@ defmodule Lagrange.Loop.FinishArchiveRefusedTest do
     assert item.change == "c"
     assert item.reason =~ "mix lagrange.loop log"
   end
+
+  # guards: coding-loop/FR-642 the archive commit never waits on the heavy-run
+  # room: the platform hook's gate is skipped (`GATEHOUSE_IN_HOOK`), the landing after it is the gate.
+  @busy """
+  #!/bin/sh
+  [ -z "${GATEHOUSE_IN_HOOK:-}" ] || exit 0
+  echo "lagrange-lane-gate: heavy run r7 has waited 1503 s on the load; new precommits wait"
+  exit 75
+  """
+
+  test "a hook whose gate waits on the heavy-run room does not refuse the archive", %{dir: dir} do
+    change =
+      planned("status: approved\n", %{
+        tasks: "## 1. Work\n\n- [x] 1.1 Edit `lib/app.ex`\n",
+        spec: @spec_text
+      })
+
+    root = repo!(dir, %{"c" => change})
+
+    hook =
+      Path.join(
+        git!(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+        "hooks/pre-commit"
+      )
+
+    File.mkdir_p!(Path.dirname(hook))
+    File.write!(hook, @busy)
+    File.chmod!(hook, 0o755)
+
+    assert {:ok, sha} = Lagrange.Loop.Finish.archive(root, "c")
+    assert git!(root, ["log", "-1", "--format=%s", sha]) == "c: archive"
+    assert Path.wildcard(Path.join(root, "openspec/changes/archive/*-c")) != []
+  end
 end
