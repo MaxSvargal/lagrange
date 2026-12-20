@@ -1,11 +1,11 @@
 defmodule Lagrange.Loop.LoadWaitLogTest do
   # protects: coding-loop/FR-9333, a turn waiting in load admission logs its reason each
-  # 5 minutes
+  # 5 minutes and holds no turn slot while it waits
   use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureLog
 
-  alias Lagrange.Loop.{Accounts, HostProfile}
+  alias Lagrange.Loop.{Accounts, HostProfile, TurnSlots}
 
   @over %{load: 44.0, cores: 32, steal: 0.0, swapped: 7}
 
@@ -71,5 +71,29 @@ defmodule Lagrange.Loop.LoadWaitLogTest do
     assert Enum.all?(lines, fn [_, _, reason] -> reason =~ "7 pages swapped out in 1 s" end)
     assert_received {:notify, {:load_waiting, _}}
     refute_received {:notify, {:load_waiting, _}}
+  end
+
+  @tag scenario: "coding-loop/FR-9333/S4"
+  test "a turn waiting in load admission holds no turn slot", %{dir: dir} do
+    profile = profile!(dir)
+    turns = HostProfile.turns_dir(profile)
+    accounts = profile |> Accounts.pool() |> Enum.map(& &1.slots) |> Enum.filter(& &1)
+    test = self()
+
+    held_turn(profile, dir, fn ->
+      send(test, {:slots, Enum.map([turns | accounts], &TurnSlots.count/1)})
+    end)
+
+    counts = for {:slots, counts} <- messages(), do: counts
+    assert length(counts) == 240
+    assert counts |> List.flatten() |> Enum.all?(&(&1 == 0))
+  end
+
+  defp messages do
+    receive do
+      message -> [message | messages()]
+    after
+      0 -> []
+    end
   end
 end

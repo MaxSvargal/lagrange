@@ -9,7 +9,7 @@
 ## 3. The loop turn (`coding-loop/FR-9333`)
 
 - [ ] 3.1 Write `coding-loop/FR-9333/S1` first in `packages/lagrange_loop/test/lagrange/loop/room_host_test.exs`, red on the base where only swap holds a turn. Then ask the room from `Lagrange.Loop.Room.check/1` (design D5). Verify the file.
-- [ ] 3.2 Write `coding-loop/FR-9333/S2` in `room_host_test.exs` and `S3` in `packages/lagrange_loop/test/lagrange/loop/load_wait_log_test.exs`; S3 is red on the base, which logs no load wait. Then log the wait's reason each 5 minutes from `Lagrange.Loop.Accounts`. Verify both files.
+- [ ] 3.2 Write `coding-loop/FR-9333/S2` in `room_host_test.exs` and `S3` and `S4` in `packages/lagrange_loop/test/lagrange/loop/load_wait_log_test.exs`; S3 is red on the base, which logs no load wait. Then log the wait's reason each 5 minutes from `Lagrange.Loop.Accounts`, the slot taken only after admission. Verify both files.
 
 ## 4. Gates
 

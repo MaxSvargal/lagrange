@@ -34,3 +34,6 @@ scenarios:
   - id: coding-loop/FR-9333/S3
     test: test/lagrange/loop/load_wait_log_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-9333/S4
+    test: test/lagrange/loop/load_wait_log_test.exs
+    app: lagrange_loop
