@@ -79,6 +79,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   [ ! -f "$t" ] || [ -n "$(find "$t" -user "$(id -u)" 2>/dev/null)" ] ||
     { cp -p "$t" "$t.own-$$" && mv -f "$t.own-$$" "$t"; } 2>/dev/null ||
     { rm -f "$t.own-$$"; echo "deps: $t is another account's and could not be replaced; Phoenix's compile fails on it with \"not owner\"" >&2; }
+  stamp=$(mktemp) || stamp=
   exec 3<&0
   "$@" <&3 3<&- &
   c=$!
@@ -90,9 +91,16 @@ defmodule Lagrange.Loop.Agent.Cli do
   done
   g=$(stat -c %G . 2>/dev/null || stat -f %Sg .)
   me=$(id -u)
-  find . -user "$me" ! -type l -exec chgrp "$g" {} + -exec chmod g+rwX {} + 2>/dev/null
-  find . -user "$me" ! -type l \( ! -group "$g" -o ! -perm -g=rw \) -print 2>/dev/null |
+  u=$(id -un)
+  # Only what this command created or changed (ctime after the stamp) and is not yet shared: a pass over every
+  # file of the slot after each command, with a chgrp and chmod of each, saturated the loop host's disk (2026-12-20).
+  # Other accounts' build roots are skipped: none of their entries is this account's.
+  set -- . \( -path "./_build/as-*" ! -path "./_build/as-$u" ! -path "./_build/as-$u/*" -prune \) -o \
+    -user "$me" ! -type l ${stamp:+-cnewer "$stamp"} \( ! -group "$g" -o ! -perm -g=rw \)
+  find "$@" -exec chgrp "$g" {} + -exec chmod g+rwX {} + 2>/dev/null
+  find "$@" -print 2>/dev/null |
     sed "s|^|pool files: kept its mode: |" >&2
+  [ -z "$stamp" ] || rm -f "$stamp"
   exit $s
   """
   @turn_wrapper ~S"""
