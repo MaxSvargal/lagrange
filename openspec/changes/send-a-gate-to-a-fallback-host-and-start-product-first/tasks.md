@@ -25,4 +25,4 @@ Owner order 2026-12-18 (lane lgoverflow-1218): more product turns on 178 by movi
 ## 4. Gates and the hosts
 
 - [ ] 4.1 Run `mix openspec.check` and the lane's precommit on a gate seat. Verify each exits 0. {no-behavior: gate runs} {tier: gate}
-- [ ] 4.2 {needs: person} After landing, the orchestrator adds 130's check row with `fallback: true` to the estate's fleet file, names it in 178's `checks`, and converges 178 and 130 (`lagrange_loop_fallback_cpu_max_pct` 85 and `lagrange_loop_mix_cpu_ceil_pct` 80 are the role's defaults). {no-behavior: a converge}
+- [ ] 4.2 {needs: person} After landing, the orchestrator adds 130's check row with `fallback: true` to the estate's fleet file, names it in 178's `checks`, and converges 178 and 130 (`lagrange_loop_fallback_cpu_max_pct` 85 and `lagrange_loop_mix_cpu_ceil_pct` 80 are the role's defaults). {no-behavior: a converge} {tier: mechanical}
