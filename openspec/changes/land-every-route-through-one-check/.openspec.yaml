@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-19
-status: draft
+status: approved
 level: process
 depends_on: [land-past-reds-the-base-already-has]
 blast_radius: coupled
