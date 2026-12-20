@@ -278,7 +278,7 @@ defmodule Lagrange.Loop.Watch do
 
     # `coding-loop/FR-10018`: a run this tick's reap parks is answered in the same tick.
     step(root, "reap", fn -> Reap.reap(root) end)
-    asks = step(root, "orphan_asks", [], fn -> Reap.orphan_asks(root) end)
+    asks = step(root, "orphan_asks", [], fn -> Reap.orphan_asks(root, commit) end)
     step(root, "hold_lift", fn -> Lagrange.Loop.HoldLift.lift(root, base, now: opts[:now]) end)
     step(root, "spend_lapse", fn -> Spend.lapse(root, now) end)
     step(root, "hold_expiry", fn -> Lagrange.Loop.HoldExpiry.tick(root, now) end)

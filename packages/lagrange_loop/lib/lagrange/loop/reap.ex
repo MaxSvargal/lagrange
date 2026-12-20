@@ -188,16 +188,25 @@ defmodule Lagrange.Loop.Reap do
   The waiting task runs of `root` on their orphan ask (`coding-loop/FR-381`)
   with no decision waiting for delivery: `{run, :resume}` while fewer than
   `limit/0` `answered` events by `rule:orphaned` name it, else `{run, :alert}`.
+  With `base`, a commit of `root`, only the answers after that commit's time
+  count, so a run past the limit is resumed again once the base moves.
   """
-  @spec orphan_asks(Path.t()) :: [{struct(), :resume | :alert}]
-  def orphan_asks(root) do
+  @spec orphan_asks(Path.t(), String.t() | nil) :: [{struct(), :resume | :alert}]
+  def orphan_asks(root, base \\ nil) do
     events =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.Query.filter(kind in ["reaped", "answered"] and not is_nil(task_run_id))
+      |> since(base && committed(root, base))
       |> Ash.read!()
 
-    parked = for e <- events, e.kind == "reaped", e.data["orphaned"] == true, do: e.task_run_id
+    parked =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "reaped" and fragment("(?->>'orphaned')::boolean", data))
+      |> Ash.Query.select([:task_run_id])
+      |> Ash.read!()
+      |> Enum.map(& &1.task_run_id)
 
     answers =
       Enum.frequencies(
@@ -229,6 +238,16 @@ defmodule Lagrange.Loop.Reap do
         |> Ash.read!()
         |> Enum.map(&{&1, if(counted(answers, stops, &1.id) < @limit, do: :resume, else: :alert)})
     end
+  end
+
+  defp since(query, nil), do: query
+  defp since(query, at), do: Ash.Query.filter(query, inserted_at > ^at)
+
+  defp committed(root, commit) do
+    with {:ok, out} <- Git.run(root, ["show", "-s", "--format=%cI", commit]),
+         {:ok, at, _} <- DateTime.from_iso8601(String.trim(out)),
+         do: at,
+         else: (_ -> nil)
   end
 
   # `coding-loop/FR-10174`: an answer to a stop the watch made spends no resume.
