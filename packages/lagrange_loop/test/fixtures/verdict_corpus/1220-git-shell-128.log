@@ -1,0 +1,6 @@
+route mix precommit: local server-ajhrku.localdomain 749 s (0 held, 1 queued, 1 heavy seats, 749 s median of 5 history, load 55.94/96); dev1@130.17.17.61 749 s + transport 0 s = 749 s (0 held, 0 queued, 1 heavy seats, 749 s median of 5 history (borrowed), load 4.28/16) -> dev1@130.17.17.61 (fallback: no other seat has room); compile on dev1@130.17.17.61 (this host's mix is lagrange-mix)
+lane-gate: admitted at cost 0.6 with 0.6 of 15 cores in use
+lane-gate: seat 1 of lagrange runs tree 75feeec985e309a8660b109bcbdf902058bca21e in lagrange-runs.slice as lagrange-lane-gate-lagrange-1; /tmp/gl-*: 204, oldest 42 h
+lane-gate: a fallback run at CPU 33.8% busy gets a quota of 819%, under the host bound of 85%
+fatal: unrecognized command 'lagrange-lane-gate lagrange mix:YzouAGg6YWE4 --class=lane'
+lane-gate: seat 1 of lagrange precommit exit 128: peak 51 MB, anon - MB at the peak, cpu 1 s, wall 1 s

@@ -18,7 +18,8 @@ defmodule Lagrange.Loop.VerdictCorpusTest do
     {"1205-serial-137.log", 137, :harness, []},
     {"1213-dep-compile.log", 1, :harness, []},
     {"1219-ceiling-137.log", 137, :harness, []},
-    {"1219-wall-time.log", 124, :harness, []}
+    {"1219-wall-time.log", 124, :harness, []},
+    {"1220-git-shell-128.log", 128, :harness, []}
   ]
 
   defp owners(log, exit, failures, readings) do
@@ -59,6 +60,11 @@ defmodule Lagrange.Loop.VerdictCorpusTest do
   end
 
   @tag scenario: "coding-loop/FR-10398/S2"
+  test "a seat whose ssh refused the gate command is the harness's, named seat-refused" do
+    log = File.read!(Path.join(@dir, "1220-git-shell-128.log"))
+    assert Verdict.classify(%{exit: 128, log: log}) == {:harness, "seat-refused"}
+  end
+
   test "a train red of timeouts under unread memory pressure is harness for every classifier" do
     failures =
       for n <- 0..20,
