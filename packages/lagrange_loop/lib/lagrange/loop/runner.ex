@@ -7789,6 +7789,36 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @doc """
+  Why the waiting `run` of `root` can never resume, or `nil`: its change is
+  archived on the base, or its task is in neither the tasks.md of its kept
+  ref or its branch (of the base when the branch is gone) nor a recorded repair.
+  """
+  @spec left(Path.t(), struct()) :: String.t() | nil
+  def left(root, run) do
+    base = Gatehouse.Base.ref(root)
+    ref = if run.branch && Git.commit(root, run.branch), do: run.branch, else: base
+
+    cond do
+      Blocked.archived?(root, base, run.change) ->
+        "its change #{run.change} is archived on #{base}"
+
+      not Enum.any?([run.ref, ref], &(&1 && listed?(root, &1, run))) and
+          match?({:error, _}, repair_of(run)) ->
+        "task #{run.task} is in neither tasks.md of #{ref} nor a recorded repair"
+
+      true ->
+        nil
+    end
+  end
+
+  defp listed?(root, ref, run) do
+    case Git.run(root, ["show", "#{ref}:openspec/changes/#{run.change}/tasks.md"]) do
+      {:ok, body} -> Enum.any?(Gatehouse.OpenSpec.Tasks.parse(body), &(&1.id == run.task))
+      {:error, _} -> false
+    end
+  end
+
   defp repair_of(run) do
     Event
     |> Ash.Query.for_read(:repairs_of_task, %{
