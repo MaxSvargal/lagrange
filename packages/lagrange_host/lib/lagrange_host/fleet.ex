@@ -58,7 +58,7 @@ defmodule LagrangeHost.Fleet do
 
     with :ok <- no_hand_rows(hand, path),
          {:ok, fleet} <- read(path),
-         {:ok, derived} <- derive(fleet, name),
+         {:ok, derived} <- derive(fleet, name, gate_keys(inventory)),
          {:ok, rows} <- LagrangeHost.Inventory.loop_rows(inventory),
          :ok <- no_hand_forward(rows.repos, fleet) do
       {:ok,
@@ -263,9 +263,12 @@ defmodule LagrangeHost.Fleet do
   @spec host(t(), String.t()) :: row() | nil
   def host(fleet, name), do: Enum.find(fleet.hosts, &(&1.name == name))
 
-  @doc "The values host `name` takes from `fleet`."
-  @spec derive(t(), String.t()) :: {:ok, derived()} | {:error, String.t()}
-  def derive(fleet, name) do
+  @doc """
+  The values host `name` takes from `fleet`. A key of `gate_keys`, the host's
+  `lagrange_loop_gate_clients`, is left out of `authorized`: that block admits it with restrict.
+  """
+  @spec derive(t(), String.t(), [String.t()]) :: {:ok, derived()} | {:error, String.t()}
+  def derive(fleet, name, gate_keys \\ []) do
     case host(fleet, name) do
       nil ->
         {:error, "#{fleet.path} names no host #{inspect(name)}; add it with `mix host.fleet add`"}
@@ -293,7 +296,7 @@ defmodule LagrangeHost.Fleet do
              Map.new(successors(fleet, me), fn {product, to} ->
                {product, not role?(to, :check)}
              end),
-           authorized: authorized(fleet, me),
+           authorized: authorized(fleet, me, Enum.map(gate_keys, &key_body/1)),
            peers: Enum.map(targets, &address/1),
            addresses: Enum.map(fleet.hosts, &address/1),
            known_hosts:
@@ -368,18 +371,35 @@ defmodule LagrangeHost.Fleet do
     Enum.filter(fleet.hosts, &(&1 in forwarders or &1 in routers or &1 in claimants))
   end
 
-  defp authorized(fleet, me) do
+  defp authorized(fleet, me, gate_keys) do
     hosts =
       for %{fleet_key: key} = client <- clients(fleet, me),
           is_binary(key),
-          do: "#{prefix(fleet, me, client)} #{key}"
+          key_body(key) not in gate_keys,
+          do: {prefix(fleet, me, client), key}
 
-    hosts ++ workstations(fleet, me)
+    (hosts ++ workstations(fleet, me))
+    |> Enum.uniq_by(fn {_, key} -> key_body(key) end)
+    |> Enum.map(fn {prefix, key} -> "#{prefix} #{key}" end)
   end
 
   defp prefix(fleet, me, client) do
-    if role?(me, :loop) and me not in seats_of(fleet, client), do: @git_shell, else: "restrict"
+    if role?(me, :loop) and me not in seats_of(fleet, client) and
+         not fallback_seat?(fleet, me, client),
+       do: @git_shell,
+       else: "restrict"
   end
+
+  defp fallback_seat?(fleet, me, client), do: fallback?(client) and client in seats_of(fleet, me)
+
+  defp gate_keys(inventory) do
+    for %{"key" => key} <-
+          LagrangeHost.Inventory.get(inventory, "lagrange_loop_gate_clients") || [],
+        is_binary(key),
+        do: key
+  end
+
+  defp key_body(key), do: key |> String.split() |> Enum.take(2)
 
   defp check_hosts(fleet, me),
     do:
@@ -435,7 +455,7 @@ defmodule LagrangeHost.Fleet do
         for(
           %{key: key} <- Map.get(fleet, :workstations, []),
           is_binary(key),
-          do: "restrict #{key}"
+          do: {"restrict", key}
         ),
       else: []
   end
