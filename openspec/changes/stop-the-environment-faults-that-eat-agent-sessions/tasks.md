@@ -9,10 +9,10 @@
 - [x] 1.3 The Ecto store's migration is guarded on its runner (`accounts/FR-103`). Verify: `mix test test/visitor_sign_in/store_ecto_guard_test.exs` in packages/visitor_sign_in green. {tier: deep}
   Fault-injection: packages/visitor_sign_in/lib/visitor_sign_in/store/ecto.ex -- the guard back on `Ecto.Migration`; the warning printed
   Caught-by: packages/visitor_sign_in/test/visitor_sign_in/store_ecto_guard_test.exs -- with Ecto.Migration loaded and no runner the migration module is left out, unwarned
-- [ ] 1.4 `mix gatehouse.openspec.task` compiles nothing on a built checkout (`testing/FR-12193`). Verify: `GATEHOUSE_SCRATCH_PROJECT=1 mix test test/gatehouse/openspec_task_alias_build_test.exs` in packages/gatehouse green. {tier: deep}
+- [x] 1.4 `mix gatehouse.openspec.task` compiles nothing on a built checkout (`testing/FR-12193`). Verify: `GATEHOUSE_SCRATCH_PROJECT=1 mix test test/gatehouse/openspec_task_alias_build_test.exs` in packages/gatehouse green. {tier: deep}
   Fault-injection: packages/gatehouse/priv/mix/step_alias.exs -- the `gatehouse.openspec.task` row removed; the dependency compile ran
   Caught-by: packages/gatehouse/test/gatehouse/openspec_task_alias_build_test.exs -- a task check on a built checkout compiles nothing
-- [ ] 1.5 A switched slot invokes the platform's skills by name (`coding-loop/FR-10459`). Verify: `mix test test/lagrange/loop/slot_test.exs` in packages/lagrange_loop green. {tier: deep}
+- [x] 1.5 A switched slot invokes the platform's skills by name (`coding-loop/FR-10459`). Verify: `mix test test/lagrange/loop/slot_test.exs` in packages/lagrange_loop green. {tier: deep}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- `link_skills/1` not called; `Skills.find/2` returned `:error`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- a switched slot invokes the platform's skills by name and stays clean
 - [ ] 1.6 {later: docs/agents/later.md a RESHER lane} Package test configs reach a socket `PGHOST` with the OS user, as the product's own config does (`packages/dated_records/config/test.exs` and `packages/_template` in RESHER). {tier: deep}
