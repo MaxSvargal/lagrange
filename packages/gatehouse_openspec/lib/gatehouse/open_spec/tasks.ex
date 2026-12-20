@@ -12,7 +12,7 @@ defmodule Gatehouse.OpenSpec.Tasks do
   @line ~r/^\s*- \[(?<box>[ xX~])\](?:\s+(?<rest>.*))?$/
   @id ~r/^(?<id>\d+(?:\.\d+)*)\.?(?:\s+|$)/
   @marker ~r/\{(?<key>[a-z_]+):(?<value>[^}]*)\}/
-  @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh))`/
+  @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh|lock))`/
 
   @type box :: :open | :ticked | :in_progress
   @type line :: %{
