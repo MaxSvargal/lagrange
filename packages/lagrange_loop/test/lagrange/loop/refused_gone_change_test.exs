@@ -70,7 +70,7 @@ defmodule Lagrange.Loop.RefusedGoneChangeTest do
     assert Ash.get!(TaskRun, gone.id).ask == "withdrawn: its change no longer exists"
     assert Ash.get!(TaskRun, kept.id).state == :waiting
     assert open_items(root, "gone") == []
-    assert [_] = open_items(root, "c")
+    assert "k:c" in Enum.map(open_items(root, "c"), & &1.key)
 
     commit = git!(root, ["rev-parse", "HEAD"]) |> String.trim()
     later = DateTime.add(DateTime.utc_now(), 30, :day)
