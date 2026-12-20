@@ -178,6 +178,12 @@
 #   LANE_GATE_MEM_PRESSURE (10); a heavy claim with --wait waits it out in the heavy queue. A seat run carries
 #   OOMScoreAdjust=500 and takes ManagedOOMPreference=prefer from lagrange-runs.slice: a user manager refuses
 #   that property on a transient unit with "Invalid argument" (deployment/FR-9176).
+#   deployment/FR-9362: with LANE_GATE_IO_FULL set (the role sets it on a rotational root disk) and /proc/pressure/io
+#   (LAGRANGE_LANE_GATE_IO_PRESSURE) readable, a lane claim is refused with "io pressure P at or over the bound B (full
+#   avg60); the host is busy" while its `full avg60` is at or over it, and a heavy claim with --wait waits it out in the
+#   heavy queue; a landing and a main prove go on, and a running seat is never touched.
+#   deployment/FR-9361: with LANE_GATE_BUILD_TMPFS a tmpfs, a seat builds in memory while it has room ("lane-gate: seat
+#   N of REPO builds in DIR"), else on disk ("lane-gate: seat N of REPO builds on disk: ...").
 #   deployment/FR-9174: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) and two `cpu` lines of /proc/stat
 #   are readable, they decide in place of the cost, the CPU pressure, the floor and the ceiling, and LANE_GATE_SEATS is
 #   only the ceiling of seats. A claim is refused with "memory pressure P at or over the bound B (full avg10); the host
@@ -618,6 +624,64 @@ outside_vms() {
   done
 }
 
+# deployment/FR-9361: on a rotational root disk the role mounts a size-capped tmpfs and names it LANE_GATE_BUILD_TMPFS.
+# A seat's _build and each packages/*/_build are links into its own directory there, ACCOUNT-REPO-SEAT, holding the
+# path of the seat's lock in .holder, while the tmpfs has room for the seat's last measured build
+# (LANE_GATE_LOGS/lane-gate-REPO-SEAT.build-kb) plus LANE_GATE_BUILD_MARGIN_MB, after it removed the least recently
+# placed builds of the account whose seat no live process holds. Else they are directories on disk again. A link
+# whose directory is gone points at a new empty one, a cold build.
+build_tmpfs_ok() { [ -n "${LANE_GATE_BUILD_TMPFS:-}" ] && [ "$(stat -f -c %T "$LANE_GATE_BUILD_TMPFS" 2>/dev/null)" = tmpfs ]; }
+build_free() { df -Pk "$LANE_GATE_BUILD_TMPFS" | awk 'NR == 2 { print $4 }'; }
+build_lru() {
+  local d lk pid best="" bt=0 t
+  for d in "$LANE_GATE_BUILD_TMPFS"/*; do
+    [ "$d" != "$1" ] && [ -d "$d" ] && [ -O "$d" ] || continue
+    lk="$(cat "$d/.holder" 2>/dev/null || true)"
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$lk/pid" || true)"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && continue
+    t="$(stat -c %Y "$d/.holder" 2>/dev/null || echo 0)"
+    if [ -z "$best" ] || [ "$t" -lt "$bt" ]; then best="$d" bt="$t"; fi
+  done
+  printf '%s' "$best"
+}
+mend_build() {
+  local l
+  for l in "$1/_build" "$1"/packages/*/_build; do
+    [ -L "$l" ] && [ ! -e "$l" ] || continue
+    if ! build_tmpfs_ok || ! mkdir -p "$(readlink "$l")" 2>/dev/null; then rm -f "$l"; fi
+  done
+}
+place_build() {
+  local own l t last need d
+  own="${LANE_GATE_BUILD_TMPFS:-}/$(id -un)-$repo-$seat" build_dir=""
+  if build_tmpfs_ok && mkdir -p "$own" 2>/dev/null && printf '%s\n' "$lock" > "$own/.holder"; then
+    last="$(tr -cd '0-9' 2>/dev/null < "$LANE_GATE_LOGS/lane-gate-$repo-$seat.build-kb" || true)"
+    need=$((${last:-0} + build_margin * 1024 - $(du -sk "$own" | cut -f1)))
+    while [ "$(build_free)" -lt "$need" ] && d="$(build_lru "$own")" && [ -n "$d" ]; do
+      printf 'lane-gate: seat %s of %s removes the build %s from %s\n' "$seat" "$repo" "${d##*/}" "$LANE_GATE_BUILD_TMPFS"
+      rm -rf "$d"
+    done
+    if [ "$(build_free)" -ge "$need" ]; then
+      build_dir="$own"
+    else
+      printf 'lane-gate: seat %s of %s builds on disk: %s KB free in %s, under the last build %s KB plus %s MB\n' \
+        "$seat" "$repo" "$(build_free)" "$LANE_GATE_BUILD_TMPFS" "${last:-0}" "$build_margin"
+      rm -rf "$own"
+    fi
+  fi
+  for l in "$clone/_build" "$clone"/packages/*/mix.exs; do
+    case "$l" in */mix.exs) [ -f "$l" ] || continue; l="${l%mix.exs}_build" ;; esac
+    t="$build_dir/${l#"$clone"/}"
+    if [ -n "$build_dir" ]; then
+      [ -L "$l" ] || rm -rf "$l"
+      { mkdir -p "$t" && ln -sfn "$t" "$l"; } 2>/dev/null || true
+    elif [ -L "$l" ]; then
+      rm -f "$l"
+    fi
+  done
+  [ -z "$build_dir" ] || printf 'lane-gate: seat %s of %s builds in %s\n' "$seat" "$repo" "$build_dir"
+}
+
 # Another seat's question to this one's heavy-run queue, answered from the first clone, whose deps are the last run's
 # while its checkout is back at the base (deployment/FR-457).
 if [ "$gate" = heavy ]; then
@@ -642,6 +706,7 @@ if [ "$gate" = heavy ]; then
     done
   fi
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
+  mend_build "$LANE_GATE_CLONE"
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
@@ -790,12 +855,15 @@ mem_pressure_bound="${LANE_GATE_MEM_PRESSURE:-10}"
 case "$mem_pressure_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_MEM_PRESSURE=$mem_pressure_bound is not a number" ;; esac
 full_bound="${LANE_GATE_MEM_FULL_AVG10:-5}"
 case "$full_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_MEM_FULL_AVG10=$full_bound is not a number" ;; esac
+io_full_bound="${LANE_GATE_IO_FULL:-}"
+case "$io_full_bound" in '') ;; *[!0-9.]* | *.*.*) die "LANE_GATE_IO_FULL=$io_full_bound is not a number" ;; esac
+build_margin="${LANE_GATE_BUILD_MARGIN_MB:-2048}"
 peak_light="${LANE_GATE_PEAK_MB_LIGHT:-6144}"
 peak_heavy="${LANE_GATE_PEAK_MB_HEAVY:-8192}"
 mem_reserve="${LANE_GATE_MEM_RESERVE_MB:-4096}"
 mem_floor="${LANE_GATE_MEM_FLOOR_MB:-8192}"
 swap_max="${LANE_GATE_SWAP_MAX_PCT:-50}"
-for v in LANE_GATE_PEAK_MB_LIGHT="$peak_light" LANE_GATE_PEAK_MB_HEAVY="$peak_heavy" LANE_GATE_MEM_RESERVE_MB="$mem_reserve" LANE_GATE_MEM_FLOOR_MB="$mem_floor" LANE_GATE_SWAP_MAX_PCT="$swap_max"; do
+for v in LANE_GATE_PEAK_MB_LIGHT="$peak_light" LANE_GATE_PEAK_MB_HEAVY="$peak_heavy" LANE_GATE_MEM_RESERVE_MB="$mem_reserve" LANE_GATE_MEM_FLOOR_MB="$mem_floor" LANE_GATE_SWAP_MAX_PCT="$swap_max" LANE_GATE_BUILD_MARGIN_MB="$build_margin"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of MB" ;; esac
 done
 for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S_PRECOMMIT="$max_precommit" \
@@ -1621,6 +1689,17 @@ mem_pressed() {
   [ -n "$p" ] && awk -v p="$p" -v b="$mem_pressure_bound" 'BEGIN { exit !(p + 0 > b + 0) }' || return 0
   printf 'memory pressure %s over the bound %s (full avg10); the host is busy' "$p" "$mem_pressure_bound"
 }
+# deployment/FR-9362: on a rotational root disk (the role sets LANE_GATE_IO_FULL) the refusal of a lane claim while IO
+# pressure `full avg60` (LAGRANGE_LANE_GATE_IO_PRESSURE) is at or over it, empty otherwise. A landing and a main prove go on.
+io_pressed() {
+  local f p
+  [ -n "$io_full_bound" ] && [ "${cls:-$class}" = lane ] && [ -z "${main_prove:-}" ] || return 0
+  f="$(host_file "${LAGRANGE_LANE_GATE_IO_PRESSURE:-}" /proc/pressure/io)"
+  [ -n "$f" ] || return 0
+  p="$(awk '$1 == "full" { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { print substr($i, 7); exit } }' "$f" 2> /dev/null || true)"
+  [ -n "$p" ] && awk -v p="$p" -v b="$io_full_bound" 'BEGIN { exit !(p + 0 >= b + 0) }' || return 0
+  printf 'io pressure %s at or over the bound %s (full avg60); the host is busy' "$p" "$io_full_bound"
+}
 mem_available() {
   local f
   f="$(host_file "${LAGRANGE_LANE_GATE_MEMINFO:-}" /proc/meminfo)"
@@ -1776,6 +1855,7 @@ host_busy() {
     return 0
   fi
   p="$(memory_floor)"
+  [ -n "$p" ] || p="$(io_pressed)"
   if [ -n "$p" ]; then
     printf '%s' "$p"
     return 0
@@ -1965,7 +2045,7 @@ suspect_on() {
   if [ -n "$1" ]; then printf '%s' "${1%%,*}"; else printf 'a dependency option'; fi
 }
 
-seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
+seat="" lock="" clone="" build_dir="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
 queued_until=0 reason="" stopped="" heavy="" steps="" suspect_step=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
@@ -2012,6 +2092,7 @@ cleanup() {
         'BEGIN { if (w > 0) printf "%s %.1f %d\n", g, u / 1000000, w }' >> "$cost_dir/runs"
     fi
     [ -z "${started_at:-}" ] || run_row "$code"
+    [ -z "$build_dir" ] || du -sk "$build_dir" 2>/dev/null | cut -f1 > "$LANE_GATE_LOGS/lane-gate-$repo-$seat.build-kb" || true
     if [ -n "${tree:-}" ]; then
       [ "$code" = 0 ] || steps="$(failed_steps)"
       if [ "$code" != 0 ] && [ -z "$stopped" ] && [ -z "${LANE_GATE_RERUN_OF:-}" ]; then
@@ -2501,11 +2582,12 @@ if [ -z "$queue_wait" ]; then
 fi
 release_claim
 
-# A run with --wait whose cost does not fit, or that meets memory pressure (deployment/FR-2638), waits in the heavy
-# queue until neither holds, at most LANE_GATE_LOAD_WAIT_S (testing/FR-1571).
+# A run with --wait whose cost does not fit, or that meets memory pressure (deployment/FR-2638) or IO pressure
+# (deployment/FR-9362), waits in the heavy queue until none holds, at most LANE_GATE_LOAD_WAIT_S (testing/FR-1571).
 heavy_wait() {
   local m
   m="$(mem_pressed)"
+  [ -n "$m" ] || m="$(io_pressed)"
   if [ -n "$m" ]; then
     printf '%s' "${m%; the host is busy}"
   elif ! cost_fits "$gate"; then
@@ -2524,7 +2606,7 @@ if [ -n "$queue_wait" ]; then
     while held_by="$(heavy_wait)" && [ -n "$held_by" ]; do
       if [ "$(($(date +%s) - cost_from))" -ge "$load_wait_s" ]; then
         printf 'lagrange-lane-gate: waited %s s in the heavy queue on the %s; the host is busy\n' "$load_wait_s" \
-          "$(case "$held_by" in "memory pressure "*) echo "memory pressure" ;; *) echo cost ;; esac)" >&2
+          "$(case "$held_by" in "memory pressure "*) echo "memory pressure" ;; "io pressure "*) echo "io pressure" ;; *) echo cost ;; esac)" >&2
         exit "$busy"
       fi
       sleep "$poll"
@@ -2552,6 +2634,7 @@ umask 002
 make_writable "$clone"
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
 clean_clone
+place_build
 dirs="$(asset_dirs | paste -sd' ' -)"
 browser_dir="$assets"
 if [ -z "$browser_dir" ]; then

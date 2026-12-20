@@ -43,6 +43,19 @@ defmodule Gatehouse.HeavyRun.RoomTest do
     end
   end
 
+  describe "deployment/FR-9362/S3" do
+    @describetag scenario: "deployment/FR-9362/S3"
+
+    test "lane prep goes on at the seats' IO bound of a rotational disk and waits above its own" do
+      seat_bound = 30.0
+
+      assert Room.held("lane", %{@quiet | io_full: seat_bound}, 64) == nil
+      assert Room.held("lane", %{@quiet | io_full: 34.99}, 64) == nil
+      assert Room.held("lane", %{@quiet | io_full: 35.0}, 64) =~ "at or over 35.0"
+      assert Room.held("turn", %{@quiet | io_full: 65.0}, 64) == nil
+    end
+  end
+
   describe "testing/FR-9330/S2" do
     @describetag scenario: "testing/FR-9330/S2"
 
