@@ -19,3 +19,6 @@ scenarios:
   - id: testing/FR-12195/S5
     test: test/gatehouse/open_spec/deps_cache_test.exs
     app: gatehouse_openspec
+  - id: testing/FR-12195/S6
+    test: test/gatehouse/open_spec/deps_cache_test.exs
+    app: gatehouse_openspec
