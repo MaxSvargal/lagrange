@@ -465,6 +465,12 @@
   register: lagrange_repo_unit_slice
   when: lagrange_repo_unit_file.stat.exists
 
+- name: The row's own loop config
+  ansible.builtin.import_tasks: repo_profile.yml
+
+- name: The row's runtime, built in place
+  ansible.builtin.import_tasks: repo_runtime.yml
+
 # coding-loop/FR-10317: the role owns the unit's drop-ins; a 60- file other than the watch's runtime one goes, another is named.
 - name: The loop unit keeps only its declared drop-ins
   ansible.builtin.command:
@@ -476,17 +482,19 @@
         [ -d "$d" ] || exit 0
         u=$(basename "$1" .service)
         keep="60-${u#lagrange-loop-}-runtime.conf"
+        [ "$2" = yes ] || keep=-
         for f in "$d"/*; do
           [ -e "$f" ] || continue
           n=$(basename "$f")
           case "$n" in
-            10-lagrange-oom.conf|10-loop-slice.conf|20-row-env.conf|30-real-mix.conf|"$keep") ;;
+            10-lagrange-oom.conf|10-loop-slice.conf|20-row-env.conf|30-real-mix.conf|70-row-profile.conf|"$keep") ;;
             60-*) rm -rf "$f" && echo "removed $n" ;;
             *) echo "unknown $n" ;;
           esac
         done
       - sh
       - "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
+      - "{{ 'yes' if lagrange_repo.runtime is defined else 'no' }}"
   register: lagrange_repo_unit_dropins
   changed_when: "'removed ' in lagrange_repo_unit_dropins.stdout"
 
@@ -573,7 +581,10 @@
       (lagrange_repo_env_written is changed) or (lagrange_repo_env_read is changed) or
       (lagrange_repo_env_removed is changed) or (lagrange_repo_unit_dropin is changed) or
       (lagrange_repo_unit_slice is changed) or (lagrange_repo_unit_oom is changed) or
-      (lagrange_repo_unit_dropins is changed)
+      (lagrange_repo_unit_dropins is changed) or
+      (lagrange_repo_profile_written is changed) or (lagrange_repo_profile_read is changed) or
+      (lagrange_repo_profile_removed is changed) or (lagrange_repo_runtime_built is changed) or
+      (lagrange_repo_runtime_read is changed) or (lagrange_repo_runtime_removed is changed)
 
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:

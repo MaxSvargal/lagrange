@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.Inputs do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git}
+  alias Lagrange.Loop.Git
   alias Lagrange.Loop.Store.Loop
 
   @doc "The pin of `commit` in `root`: `%{commit, lock, config}`, a hash nil when the commit holds no such file."
@@ -82,33 +82,5 @@ defmodule Lagrange.Loop.Inputs do
     else
       _ -> nil
     end
-  end
-
-  @doc """
-  The `loop:` settings of `.gatehouse.exs` at the pinned commit of `loop`
-  in `root` (design D4): `{:ok, settings}`, or `{:moved, pinned, found}`
-  when that file's hash is not the pinned one. A loop that pins no
-  settings reads `root`'s file.
-  """
-  @spec settings(Path.t(), struct()) ::
-          {:ok, keyword()} | {:moved, String.t(), String.t() | nil}
-  def settings(root, %{commit: commit, config: pinned})
-      when is_binary(commit) and is_binary(pinned) do
-    case Git.run(root, ["show", "#{commit}:.gatehouse.exs"], trim: false) do
-      {:ok, text} ->
-        if sha(text) == pinned,
-          do: {:ok, loop_section(root, text)},
-          else: {:moved, pinned, sha(text)}
-
-      {:error, _} ->
-        {:moved, pinned, nil}
-    end
-  end
-
-  def settings(root, _loop), do: {:ok, Config.load(root)}
-
-  defp loop_section(root, text) do
-    {config, _} = Code.eval_string(text, [], file: Gatehouse.Config.path(root))
-    Gatehouse.Config.validate(config)[:loop] || Config.validate([])
   end
 end

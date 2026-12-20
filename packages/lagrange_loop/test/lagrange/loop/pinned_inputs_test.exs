@@ -325,11 +325,14 @@ defmodule Lagrange.Loop.PinnedInputsTest do
              for(e <- events(loop, "base_merged"), e.data["pinned"], do: e.data)
   end
 
+  # On 178 run 36609362's every answer raised on the settings its pin held,
+  # which the base's loader no longer accepts.
   @tag scenario: "coding-loop/FR-298/S4"
-  test "an answer runs on the pinned settings", %{dir: dir} do
+  test "an answer runs on the base's settings, never the pin's", %{dir: dir} do
     root = two_tasks(dir, config: ~s([gate: "g1"]))
-    {_loop, run, script} = waiting!(root, %{write: %{"lib/b.ex" => "b"}})
+    {loop, run, script} = waiting!(root, %{write: %{"lib/b.ex" => "b"}})
     land_g2!(root)
+    Ash.update!(Ash.get!(Loop, loop.id), %{config: String.duplicate("0", 64)}, action: :rebase)
 
     assert {:ok, :converged} =
              Runner.answer(root, String.slice(run.id, 0, 8), "go on",
@@ -338,31 +341,8 @@ defmodule Lagrange.Loop.PinnedInputsTest do
                check: gates(self())
              )
 
-    assert_received {:gate, "g1"}
-    refute_received {:gate, "g2"}
-  end
-
-  @tag scenario: "coding-loop/FR-298/S4"
-  test "settings whose hash differs from the pin leave the run waiting", %{dir: dir} do
-    root = two_tasks(dir, config: ~s([gate: "g1"]))
-    {loop, run, script} = waiting!(root, %{write: %{"lib/b.ex" => "b"}})
-    found = settings_hash(root, "main")
-    pinned = String.duplicate("0", 64)
-    Ash.update!(Ash.get!(Loop, loop.id), %{config: pinned}, action: :rebase)
-
-    assert {:error, text} =
-             Runner.answer(root, String.slice(run.id, 0, 8), "go on",
-               agent: ScriptedAgent,
-               agent_opts: [script: script],
-               check: gates(self())
-             )
-
-    assert text =~ pinned
-    assert text =~ found
-    refute_received {:gate, _}
-    assert Ash.get!(Lagrange.Loop.Store.TaskRun, run.id).state == :waiting
-
-    assert [%{"pinned" => ^pinned, "found" => ^found}] =
-             for(e <- events(loop, "settings_refused"), do: e.data)
+    assert_received {:gate, "g2"}
+    refute_received {:gate, "g1"}
+    assert events(loop, "settings_refused") == []
   end
 end
