@@ -9,18 +9,20 @@
 - A `deps/` is shared only when every entry is a dependency `mix.lock` locks: a path dependency placed under `deps/` would make the content depend on more than the lock.
 - Dependency builds are hard links, not directory links: Mix deletes a stale beam before it writes the new one, so a recompile stays in the worktree, and each worktree keeps its own `.mix/` manifests, which `clone_in/2` rewrites to its paths. The files are read-only so an in-place write fails instead of reaching other worktrees.
 - The build cache key adds the env, the account (hard links to another account's files are refused by `protected_hardlinks`) and the Elixir and OTP versions.
+- A worktree's `deps/` is a copy of the cache, never a link (hotfix lgslotdeps-1221, canary loop 8dfc0b30 on 2026-12-21): through a link Mix resolves a path dependency inside a dependency's tree (`deps/lagrange/packages/X` naming `../../packages/Y`) against the cache's real path and the product's own against the worktree, and refuses the mismatch; Phoenix also writes `deps/phoenix/priv` on a fresh compile by another account. `.gatehouse_deps_cache` in the copy names its lock. Path dependencies inside a dependency's tree are left out of the shared builds for the same reason.
+- The default root is `<_loop>/deps-cache`, the loop directory a worktree or slot sits in, set-group-ID and group-writable so every pool account reads and registers; never a home directory.
 
 ## Risks
 
-- A dependency whose compile writes into its own sources (Phoenix copies its installer templates into `deps/phoenix/priv`) fails against a linked `deps/`; the platform compiles a dependency only after `DepsCache.own/1`, and dependency builds come from the source checkout's build, so none compiles in the usual path.
-- A cache root under a mode-700 home is unreadable to the other accounts: `GATEHOUSE_DEPS_CACHE` must name a directory every account reads.
+- A copy costs the full bytes where the disk takes no reflink; the dependency builds stay shared.
+- A `GATEHOUSE_DEPS_CACHE` the pool accounts cannot read leaves each slot to fetch its own.
 
 ## Forward review
 
 ### Related changes
 
 - `keep-lanes-from-filling-the-disk` (`testing/FR-1057`): its disk floor still applies; this change lowers what each lane writes.
-- `prepare-a-worktree-once-per-lock` (`testing/FR-1003`, `testing/FR-1069`): the stamp and the hook stay; the hook skips `deps.get` for a linked cache.
+- `prepare-a-worktree-once-per-lock` (`testing/FR-1003`, `testing/FR-1069`): the stamp and the hook stay; the hook skips `deps.get` for a `deps/` copied from the cache of its lock.
 
 ### Options
 

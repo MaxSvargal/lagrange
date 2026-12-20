@@ -2,19 +2,40 @@ defmodule Gatehouse.OpenSpec.DepsCache do
   @moduledoc """
   One read-only `deps/` per `mix.lock` and one set of dependency builds per
   (lock, env, account, Elixir, OTP), shared by every worktree
-  (`testing/FR-1109`). A cache is made once, under a `flock(1)` of
-  `<cache>.lock`, into a scratch directory renamed into place; a worktree's
-  `deps/` is a link to the cache of its lock, and the files of its
-  `_build/ENV/lib/<dep>` are hard links into the build cache but `.mix/`,
-  copied. A worktree that writes its `deps/` first owns a copy (`own/1`).
-  `gc/0` drops the caches no worktree links to.
+  (`testing/FR-1109`). The caches live under `GATEHOUSE_DEPS_CACHE`, else the
+  `deps-cache` beside the loop's `_loop` directory the worktree sits in,
+  group-shared; a worktree outside one shares nothing. A cache is made once,
+  under a `flock(1)` of `<cache>.lock`, into a scratch directory renamed into
+  place. A worktree's `deps/` is its own writable copy of the cache
+  (copy-on-write where the disk allows), so its path dependencies resolve
+  inside the worktree; `.gatehouse_deps_cache` in it names the lock it was
+  copied for. The files of its `_build/ENV/lib/<dep>` are hard links into the
+  build cache but `.mix/`, copied. `gc/1` drops the caches no worktree holds.
   """
 
   alias Gatehouse.Config
 
-  @doc "The cache root: `GATEHOUSE_DEPS_CACHE`, default `~/.cache/lagrange/deps`."
-  @spec root() :: Path.t()
-  def root, do: Path.expand(Config.env("GATEHOUSE_DEPS_CACHE") || "~/.cache/lagrange/deps")
+  @marker ".gatehouse_deps_cache"
+
+  @doc """
+  The cache root for `dir`: `GATEHOUSE_DEPS_CACHE`, else `<_loop>/deps-cache` of
+  the nearest ancestor of `dir` named `_loop`, else nil.
+  """
+  @spec root(Path.t()) :: Path.t() | nil
+  def root(dir) do
+    case Config.env("GATEHOUSE_DEPS_CACHE") do
+      path when path in [nil, ""] -> loop_cache(Path.expand(dir))
+      path -> Path.expand(path)
+    end
+  end
+
+  defp loop_cache(dir) do
+    cond do
+      Path.basename(dir) == "_loop" -> Path.join(dir, "deps-cache")
+      Path.dirname(dir) == dir -> nil
+      true -> loop_cache(Path.dirname(dir))
+    end
+  end
 
   @doc "The first 16 hex digits of the sha256 of `dir/mix.lock`, nil without one."
   @spec key(Path.t()) :: String.t() | nil
@@ -28,47 +49,43 @@ defmodule Gatehouse.OpenSpec.DepsCache do
     end
   end
 
-  @doc "Whether `dir/deps` links to a cache directory of `dir`'s own lock."
-  @spec linked?(Path.t()) :: boolean()
-  def linked?(dir) do
+  @doc "Whether `dir/deps` is a directory of its own copied from the cache of `dir`'s lock."
+  @spec cached?(Path.t()) :: boolean()
+  def cached?(dir) do
+    deps = Path.join(dir, "deps")
     key = key(dir)
 
-    with true <- key != nil,
-         {:ok, target} <- :file.read_link(Path.join(dir, "deps")),
-         name = Path.basename(to_string(target)),
-         true <- name == key or String.ends_with?(name, "-" <> key) do
-      File.dir?(Path.join(dir, "deps"))
-    else
-      _ -> false
-    end
+    key != nil and match?({:ok, %File.Stat{type: :directory}}, File.lstat(deps)) and
+      File.read(Path.join(deps, @marker)) == {:ok, key}
   end
 
   @doc """
-  Makes `dir/deps` a link to the cache of `dir`'s lock: `{:ok, cache}`. An absent
-  cache is made from `from`, a `deps/` the caller holds for the same lock, else by
-  moving `dir/deps` itself when it is a directory (its fetch for this lock done);
-  `:existing` links only to a cache already made. `:absent` when there is no cache
-  and no source, or `dir` holds no `mix.lock`.
+  Makes `dir/deps` a writable copy of the cache of `dir`'s lock: `{:ok, cache}`. An
+  absent cache is made from `from`, a `deps/` the caller holds for the same lock,
+  else from `dir/deps` itself when it is a directory (its fetch for this lock done),
+  which then stays as it is; `:existing` takes only a cache already made. `:absent`
+  when there is no cache root, no cache and no source, or `dir` holds no `mix.lock`.
   """
   @spec link(Path.t(), Path.t() | :existing | nil) :: {:ok, Path.t()} | :absent
   def link(dir, from \\ nil) do
     deps = Path.join(dir, "deps")
+    own = match?({:ok, %File.Stat{type: :directory}}, File.lstat(deps))
 
     with key when key != nil <- key(dir),
-         cache = Path.join(root(), key),
-         {:ok, cache} <- made(cache, from || own_dir(deps), dir) do
-      unless linked?(dir), do: replace(deps, cache)
+         root when root != nil <- root(dir),
+         cache = Path.join(root, key),
+         {:ok, cache} <- made(cache, from || (own and deps) || nil, dir) do
+      cond do
+        cached?(dir) -> :ok
+        own and from == nil -> :ok
+        true -> replace(deps, cache)
+      end
+
+      File.write!(Path.join(deps, @marker), key)
       register(cache, dir)
       {:ok, cache}
     else
       _ -> :absent
-    end
-  end
-
-  defp own_dir(deps) do
-    case File.lstat(deps) do
-      {:ok, %File.Stat{type: :directory}} -> {:move, deps}
-      _ -> nil
     end
   end
 
@@ -82,9 +99,7 @@ defmodule Gatehouse.OpenSpec.DepsCache do
   end
 
   # Only a `deps/` that holds nothing but what `mix.lock` locks is a function of the lock.
-  defp locked_only?(dir, source) do
-    deps = with {:move, path} <- source, do: path
-
+  defp locked_only?(dir, deps) do
     locked =
       ~r/^\s*"([^"]+)":/m
       |> Regex.scan(File.read!(Path.join(dir, "mix.lock")))
@@ -96,24 +111,32 @@ defmodule Gatehouse.OpenSpec.DepsCache do
     end
   end
 
-  # One writer per cache: the copy (or the move of a worktree's own `deps/`) goes to a
-  # scratch directory under the lock, is made read-only and renamed into place.
+  # One writer per cache: the copy goes to a scratch directory under the lock, is made
+  # read-only and readable by every account, and is renamed into place.
   @make ~S"""
   [ -d "$2" ] && exit 0
   t="$2.tmp.$$"
   rm -rf "$t"
-  if [ "$3" = move ]; then mv "$1" "$t"; else cp -pRH "$1" "$t"; fi || exit 1
-  chmod -R a-w "$t" && mv "$t" "$2"
+  cp -pRH "$1" "$t" || exit 1
+  rm -f "$t/.gatehouse_deps_cache"
+  chmod -R a-w,a+rX "$t" && mv "$t" "$2"
   """
 
   defp make(cache, source) do
-    {mode, from} = if match?({:move, _}, source), do: source, else: {:copy, source}
-    File.mkdir_p!(Path.dirname(cache))
+    shared_dir!(Path.dirname(cache))
 
-    case locked(cache, @make, [from, cache, to_string(mode)]) do
+    case locked(cache, @make, [source, cache]) do
       {_, 0} -> {:ok, cache}
       {out, _} -> note("#{cache} was not made: " <> String.trim(out))
     end
+  end
+
+  # The cache root and its registrations are written by every account of the pool group.
+  defp shared_dir!(dir) do
+    File.mkdir_p!(dir)
+
+    with {:ok, %File.Stat{mode: mode}} <- File.stat(dir),
+         do: File.chmod(dir, Bitwise.bor(mode, 0o2070))
   end
 
   defp locked(cache, script, args) do
@@ -133,17 +156,21 @@ defmodule Gatehouse.OpenSpec.DepsCache do
     :absent
   end
 
-  # The link, or the writable copy, takes `deps`'s place by rename.
-  defp replace(deps, with) do
+  # The writable copy takes `deps`'s place by rename, in the group of the directory
+  # holding it, so every account of a set-group-ID slot may write it.
+  defp replace(deps, from) do
     id = "#{System.pid()}-#{System.unique_integer([:positive])}"
     new = "#{deps}.new-#{id}"
     old = "#{deps}.old-#{id}"
 
-    :ok =
-      case with do
-        {:copy, from} -> copy(from, new)
-        cache -> File.ln_s(cache, new)
-      end
+    with {_, 0} <- Gatehouse.Clone.copy(from, new, flags: ["-H"]),
+         {_, 0} <- System.cmd("chmod", ["-R", "u+w,g+w", new], stderr_to_stdout: true) do
+      System.cmd("chgrp", ["-R", to_string(File.stat!(Path.dirname(deps)).gid), new],
+        stderr_to_stdout: true
+      )
+    else
+      {out, _} -> raise File.Error, reason: String.trim(out), action: "copy", path: from
+    end
 
     case File.lstat(deps) do
       {:ok, %File.Stat{type: :directory}} -> File.rename!(deps, old)
@@ -156,21 +183,12 @@ defmodule Gatehouse.OpenSpec.DepsCache do
     :ok
   end
 
-  defp copy(from, to) do
-    with {_, 0} <- Gatehouse.Clone.copy(from, to, flags: ["-H"]),
-         {_, 0} <- System.cmd("chmod", ["-R", "u+w", to], stderr_to_stdout: true) do
-      :ok
-    else
-      {out, _} -> raise File.Error, reason: String.trim(out), action: "copy", path: from
-    end
-  end
-
-  # `<cache>.users/<hash of dir>` links to `dir/deps`; `gc/0` reads it.
+  # `<cache>.users/<hash of dir>` links to `dir/deps`; `gc/1` reads it.
   defp register(cache, dir) do
     users = cache <> ".users"
     deps = Path.join(Path.expand(dir), "deps")
     entry = Path.join(users, :sha256 |> :crypto.hash(deps) |> Base.encode16(case: :lower))
-    File.mkdir_p!(users)
+    shared_dir!(users)
 
     unless match?({:ok, _}, :file.read_link(entry)) do
       File.rm(entry)
@@ -190,7 +208,7 @@ defmodule Gatehouse.OpenSpec.DepsCache do
     deps = Path.join(dir, "deps")
 
     with {:ok, _} <- :file.read_link(deps) do
-      if File.dir?(deps), do: replace(deps, {:copy, deps}), else: File.rm(deps)
+      if File.dir?(deps), do: replace(deps, deps), else: File.rm(deps)
     end
 
     :ok
@@ -210,18 +228,27 @@ defmodule Gatehouse.OpenSpec.DepsCache do
   Gives `to` (a `_build/ENV/lib`) the dependency apps `names` of `from`: the files of
   each from the build cache of (`key`, `env`, this account, Elixir, OTP) as hard
   links, made read-only, `.mix/` copied and links kept; the cache is made from
-  `from` when absent. The apps given; a name `from` lacks is skipped.
+  `from` when absent. The apps given; a name `from` lacks is skipped, and none
+  without a cache root.
   """
   @spec link_libs(Path.t(), Path.t(), [String.t()], String.t(), String.t()) :: [String.t()]
   def link_libs(from, to, names, key, env) do
+    case root(to) do
+      nil -> []
+      root -> link_libs(from, to, names, key, env, root)
+    end
+  end
+
+  defp link_libs(from, to, names, key, env, root) do
     names = Enum.filter(names, &File.dir?(Path.join(from, &1)))
     account = Config.env("USER") || "user"
     otp = to_string(:erlang.system_info(:otp_release))
 
     cache =
-      Path.join([root(), "build", Enum.join([key, env, account, System.version(), otp], "-")])
+      Path.join([root, "build", Enum.join([key, env, account, System.version(), otp], "-")])
 
-    File.mkdir_p!(Path.dirname(cache))
+    shared_dir!(root)
+    shared_dir!(Path.dirname(cache))
 
     if names != [] and not File.dir?(cache) do
       locked(cache, @libs, [from, cache | names])
@@ -257,7 +284,7 @@ defmodule Gatehouse.OpenSpec.DepsCache do
 
   @drop ~S"""
   for e in "$1.users"/*; do
-    [ -L "$e" ] && [ "$(readlink "$(readlink "$e")" 2>/dev/null)" = "$1" ] && exit 3
+    [ -L "$e" ] && [ "$(cat "$(readlink "$e")/.gatehouse_deps_cache" 2>/dev/null)" = "$2" ] && exit 3
   done
   chmod -R u+w "$1" 2>/dev/null
   rm -rf "$1" "$1.users"
@@ -266,14 +293,14 @@ defmodule Gatehouse.OpenSpec.DepsCache do
   """
 
   @doc """
-  Drops each cache whose registered worktrees no longer link to it, with its build
-  caches, and the registrations that went stale. The caches dropped.
+  Drops each cache under the root of `dir` whose registered worktrees no longer hold
+  a copy of it, with its build caches, and the registrations that went stale. The
+  caches dropped.
   """
-  @spec gc() :: [Path.t()]
-  def gc do
-    root = root()
-
-    for users <- Path.wildcard(Path.join(root, "*.users")),
+  @spec gc(Path.t()) :: [Path.t()]
+  def gc(dir) do
+    for root <- List.wrap(root(dir)),
+        users <- Path.wildcard(Path.join(root, "*.users")),
         cache = String.replace_suffix(users, ".users", ""),
         not live?(users, cache),
         {_, 0} <- [locked(cache, @drop, [cache, Path.basename(cache), root])] do
@@ -285,8 +312,8 @@ defmodule Gatehouse.OpenSpec.DepsCache do
     entries =
       for name <- File.ls!(users), entry = Path.join(users, name) do
         with {:ok, deps} <- :file.read_link(entry),
-             {:ok, target} <- :file.read_link(to_string(deps)),
-             true <- to_string(target) == cache do
+             {:ok, key} <- File.read(Path.join(to_string(deps), @marker)),
+             true <- key == Path.basename(cache) do
           true
         else
           _ ->

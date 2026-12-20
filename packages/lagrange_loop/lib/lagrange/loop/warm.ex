@@ -379,8 +379,8 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  # testing/FR-1109: a slot's `deps/` links to the shared cache of its lock; the scratch
-  # checkout, which fetches into its own, gets a copy.
+  # testing/FR-1109: a slot's `deps/` is a writable copy of the shared cache of its lock;
+  # the scratch checkout, which fetches into its own, gets the seed's files.
   defp seed_deps(seed, slot, roots, scratch?) do
     if scratch? or not match?({:ok, _}, DepsCache.link(slot, Path.join(seed, "deps"))) do
       File.rm_rf!(Path.join(slot, "deps"))
@@ -626,7 +626,7 @@ defmodule Lagrange.Loop.Warm do
             pool[:warm_bytes]
           )
 
-          DepsCache.gc()
+          DepsCache.gc(warm)
         end)
 
         :started

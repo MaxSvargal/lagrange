@@ -408,11 +408,11 @@ defmodule Lagrange.Loop.Worktree do
 
   @env [{"MIX_ENV", "test"}]
 
-  # testing/FR-1109: a `deps/` linked to the shared cache of the lock is fetched; one
+  # testing/FR-1109: a `deps/` copied from the shared cache of the lock is fetched; one
   # linked elsewhere becomes the checkout's own before the fetch writes it.
   defp step(run, path, ["deps.get"] = args, offline) do
-    if DepsCache.linked?(path) do
-      {{"deps/ links to the shared cache of mix.lock", 0}, nil}
+    if DepsCache.cached?(path) do
+      {{"deps/ is a copy of the shared cache of mix.lock", 0}, nil}
     else
       DepsCache.own(path)
 

@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.LaneNew do
   @moduledoc """
   Creates a lane worktree ready to commit in (`testing/FR-1109`): `git worktree
-  add -b lane/NAME DIR BASE`, `deps/` a link to the shared cache of its lock
+  add -b lane/NAME DIR BASE`, `deps/` a copy of the shared cache of its lock
   and the dependency builds hard links into theirs (`Gatehouse.OpenSpec.DepsCache`),
   the project's own apps of the invoking checkout's `_build/` and its
   `assets/node_modules` cloned in (copy-on-write where the OS allows), `npm ci` in `assets` instead when there
@@ -81,7 +81,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       with {:ok, ^dir} <- prepared,
            :ok <- if(opts[:no_ready], do: :ok, else: ready(dir, env)) do
         DepsCache.link(dir)
-        DepsCache.gc()
+        DepsCache.gc(dir)
         {:ok, dir}
       end
     end
@@ -349,7 +349,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         File.rm_rf!(to)
 
         shared =
-          key != nil and DepsCache.linked?(Path.join(dir, rel)) and
+          key != nil and DepsCache.cached?(Path.join(dir, rel)) and
             {key, dep_apps(Path.join([dir, rel, "deps"]))}
 
         :ok = copy_build(from, to, shared)
@@ -374,14 +374,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     if key != nil and key == DepsCache.key(root), do: key
   end
 
-  # Each dependency under `deps` and each package of a dependency's own tree.
+  # Each dependency directly under `deps`; a path dependency inside one (a package of
+  # its own tree) records this worktree's sources in its build and is copied.
   defp dep_apps(deps) do
-    nested =
-      for file <- Path.wildcard(Path.join(deps, "*/{apps,packages}/*/mix.exs")),
-          do: file |> Path.dirname() |> Path.basename()
-
     case File.ls(deps) do
-      {:ok, names} -> Enum.uniq(names ++ nested)
+      {:ok, names} -> names
       {:error, _} -> []
     end
   end

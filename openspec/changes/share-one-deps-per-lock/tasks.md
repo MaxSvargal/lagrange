@@ -28,3 +28,10 @@
 
 - [ ] 4.1 {later: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh live check lane start on 178} Measure a lane's start time and bytes written with the cache present, as gate, from `launch.sh`, and add the MEASURED rows to the proposal. {tokens: 5000}
 - [ ] 4.2 {no-behavior: gate runs; no logic} `openspec validate share-one-deps-per-lock --strict`, `mix openspec.check` and the landing batch's precommit. {tokens: 5000}
+
+## 5. Hotfix: slots that cannot read or compile the cache (lgslotdeps-1221)
+
+- [ ] 5.1 `DepsCache.root/1` defaults to `<_loop>/deps-cache` (group-shared, set-group-ID, cache files readable by every account; `GATEHOUSE_DEPS_CACHE` overrides; none outside a loop), and `link/2` gives each worktree and slot a writable copy of the cache (`.gatehouse_deps_cache` names its lock, `cached?/1` reads it) instead of a link, so path dependencies inside `deps/` resolve in the worktree; `gc/1` keeps a cache a worktree holds a copy of; `clone_in/2` copies path dependencies inside a dependency's tree; the session hook skips `deps.get` for a copied `deps/` and clones any link. {tokens: 20000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/deps_cache.ex -- `link/2` replaces `deps/` by a symlink to the cache again.
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/deps_cache_test.exs -- `testing/FR-12195/S6` (`mix compile` in the slot: "the dependency lagrange_test_kit in mix.exs is overriding a child dependency ... deps-cache/<key>/lagrange/packages/lagrange_resource/mix.exs").
+  Verify: `cd packages/gatehouse_openspec && MIX_ENV=test MIX_DEPS_PATH=$PWD/../../deps mix test test/gatehouse/open_spec/deps_cache_test.exs test/gatehouse/open_spec/lane_new_reuse_build_test.exs test/gatehouse/open_spec/lane_new_warm_test.exs test/gatehouse/open_spec/warm_worktree_test.exs test/gatehouse/open_spec/warm_current_source_test.exs test/claude_plugin_session_start_test.exs` green (46 tests, 178, 2026-12-20).
