@@ -16,3 +16,6 @@ Application.put_env(
 )
 
 LagrangeTestKit.start()
+
+watch_dir = Path.expand(".") <> ".loop"
+unless File.exists?(watch_dir), do: ExUnit.after_suite(fn _ -> File.rm_rf(watch_dir) end)
