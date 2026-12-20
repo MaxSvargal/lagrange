@@ -95,6 +95,32 @@ defmodule Lagrange.Loop.EmptyTurnTest do
     assert length(ScriptedAgent.requests(script)) == 2
   end
 
+  @tag scenario: "coding-loop/FR-2048/S1"
+  test "a turn cut while its subagent works is not empty and resumes its session",
+       %{dir: dir} do
+    root = root!(dir)
+    {loop, script, parked} = parked!(root, "c")
+
+    heartbeat = %{
+      "type" => "tool_progress",
+      "elapsed_time_seconds" => 630,
+      "heartbeat" => true,
+      "parent_tool_use_id" => "toolu_1",
+      "session_id" => parked.session_id,
+      "tool_name" => "Bash"
+    }
+
+    cut = %{replay: [heartbeat], note: :none}
+
+    assert {:ok, _} = answer(root, parked, scripted(script, [cut]))
+
+    assert events(loop, "harness_fault") == []
+    [_first, cut_turn] = ScriptedAgent.requests(script)
+    assert cut_turn.resume == parked.session_id
+    assert [%{session_id: session}] = runs(loop)
+    assert session == parked.session_id
+  end
+
   @tag scenario: "coding-loop/FR-2048/S2"
   test "two empty turns park each run on the harness ask and open one alert per host",
        %{dir: dir} do

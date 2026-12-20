@@ -4093,7 +4093,7 @@ defmodule Lagrange.Loop.Runner do
             before
           )
 
-        if empty?(figures) do
+        if empty?(figures) and not Stream.active?(turn.events) do
           record_turn(st, run, task, a, turn, figures)
           said = %{"session" => turn.session_id, "account" => Map.get(turn, :account)}
           empty_turn(st, run, task, a, Map.put(said, "error", error_line(turn.text)))

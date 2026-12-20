@@ -12,6 +12,12 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stream_cost_test.exs` green on the 178 lane gate. {tokens: 15000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex -- `ran/1` dropped, so runs of an `empty_turn` harness fault stay in the window
   Caught-by: packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs -- "runs whose only turns were empty leave the stream window" (the fix item of a 0.4 park share)
+- [x] 1.3 A turn cut while its subagent works (a `tool_progress` heartbeat with `parent_tool_use_id`, no result) is no empty turn: `Lagrange.Loop.Agent.Stream.active?/1`, read by `Lagrange.Loop.Agent.Cli` before `agent_exit` and by the runner's empty-turn check; the run keeps its session. {subject: A turn cut while its subagent works is no empty turn}
+  Verify: `cut_turn_test.exs` and `empty_turn_test.exs` on a 178 seat, 8 tests, 0 failures.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex -- the `Stream.active?(events)` clause dropped, so a cut turn ends as `agent_exit`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/agent/cut_turn_test.exs -- "a turn cut after its subagent's heartbeat keeps its session"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `not Stream.active?(turn.events)` dropped from the empty-turn check
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs -- "a turn cut while its subagent works is not empty and resumes its session"
 
 ## 2. Gates and the probe
 

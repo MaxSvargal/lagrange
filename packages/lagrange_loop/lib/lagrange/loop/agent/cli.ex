@@ -353,7 +353,7 @@ defmodule Lagrange.Loop.Agent.Cli do
         status == :silent -> {:error, {:agent_silent, silent_minutes(opts), tail(events)}}
         Stream.not_signed_in?(events) -> {:error, @not_signed_in}
         text = Stream.no_egress(events) -> {:error, {:no_egress, text}}
-        halted or result != %{} -> {:ok, turn}
+        halted or result != %{} or Stream.active?(events) -> {:ok, turn}
         true -> {:error, {:agent_exit, status, tail(events)}}
       end
     after

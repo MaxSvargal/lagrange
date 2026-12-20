@@ -460,6 +460,19 @@ defmodule Lagrange.Loop.Agent.Stream do
     end
   end
 
+  @doc """
+  Whether `events` show the agent at work (`coding-loop/FR-2048`): a tool's
+  progress or heartbeat, or a subagent's event.
+  """
+  @spec active?([map()]) :: boolean()
+  def active?(events) do
+    Enum.any?(
+      events,
+      &(&1["type"] == "tool_progress" or &1["heartbeat"] == true or
+          is_binary(&1["parent_tool_use_id"]))
+    )
+  end
+
   @doc "The session id `events` name."
   @spec session_id([map()]) :: String.t() | nil
   def session_id(events), do: Enum.find_value(events, & &1["session_id"])
