@@ -43,7 +43,9 @@ defmodule Lagrange.Loop.Blocked do
     {"disk", ~r/\bENOSPC\b|no space left/i},
     {"tool",
      ~r/command not found|executable (file )?not found|not installed on|is not installed/i},
-    {"template", ~r/\bseat template\b|\btemplate\b[^.\n]{0,40}\bfail/i}
+    {"template", ~r/\bseat template\b|\btemplate\b[^.\n]{0,40}\bfail/i},
+    {"test_db",
+     ~r/\bdocker (daemon|api)\b|docker\.sock|\bdocker or postgres|\btest (database|db)\b|postgres\w* test host/i}
   ]
   @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
@@ -191,8 +193,9 @@ defmodule Lagrange.Loop.Blocked do
 
   @doc """
   The machine fault `text` names (`coding-loop/FR-10195`): `permission`
-  (EPERM, "not owner"), `disk` (ENOSPC), `tool` (a missing command) or
-  `template` (a seat template failure), else nil.
+  (EPERM, "not owner"), `disk` (ENOSPC), `tool` (a missing command),
+  `template` (a seat template failure) or `test_db` (a docker daemon or test
+  database, which `mix lagrange.focus` reaches on a seat), else nil.
   """
   @spec env_fault(String.t() | nil) :: String.t() | nil
   def env_fault(text) when is_binary(text),

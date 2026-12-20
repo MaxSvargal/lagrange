@@ -16,6 +16,9 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/slot.ex -- `link_skills/1` not called; `Skills.find/2` returned `:error`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/slot_test.exs -- a switched slot invokes the platform's skills by name and stays clean
 - [ ] 1.6 {later: docs/agents/later.md a RESHER lane} Package test configs reach a socket `PGHOST` with the OS user, as the product's own config does (`packages/dated_records/config/test.exs` and `packages/_template` in RESHER).
+- [ ] 1.7 `mix lagrange.focus` loads the build in place and compiles nothing on a built checkout (`coding-loop/FR-10458/S2`). Verify: `mix test test/lagrange/loop/mix_alias_test.exs` in packages/lagrange_loop green.
+  Fault-injection: packages/lagrange_loop/priv/mix/loop_alias.exs -- the `lagrange.focus` row removed; Mix recompiled the stale dependency first
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/mix_alias_test.exs -- a focused run on a built checkout compiles nothing
 
 ## 2. Gates
 
