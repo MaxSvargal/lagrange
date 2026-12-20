@@ -1,13 +1,16 @@
-# protects: verification/FR-1101 FR-1290 - the shipped pre-commit hook
-# formats a fully staged Elixir file, never stages an unstaged edit, and
+# protects: verification/FR-1101 FR-1290 gates/FR-1995 - the shipped pre-commit hook
+# formats a fully staged Elixir file, formats a partly staged one in the
+# index alone, never stages an unstaged edit, and
 # starts no `mix` when no Elixir file is staged; its `mix format` compiles
 # nothing (`format-a-commit-without-compiling-the-dev-env`); it formats,
 # checks and stages only the formatter's inputs, in a merge commit too, and
 # commits every other staged file as staged.
-# protects: testing/FR-2141 FR-2142 - a killed or signalled commit leaves
-# no step of its hook running, and a step stuck on a held build lock is
-# ended after GATEHOUSE_LOCK_WAIT_S with the holder named and never signalled
+# protects: testing/FR-2141 FR-2142 gates/FR-1997 - a killed or signalled commit
+# leaves no step of its hook running, and a step stuck on a held build lock
+# prints a status line each GATEHOUSE_LOCK_WAIT_S and is ended after six,
+# with the holder named and never signalled
 # (`bound-a-commit-hooks-build-lock-wait`).
+# protects: gates/FR-1996 - a person's task commits as the person.
 defmodule Gatehouse.GithooksPreCommitTest do
   use ExUnit.Case, async: true
 
@@ -93,21 +96,20 @@ defmodule Gatehouse.GithooksPreCommitTest do
     assert mix_calls(fx) == ["format --no-compile lib/a.ex"]
   end
 
-  @tag subject: "verification/FR-1101/S2"
-  test "a staged file with unstaged edits is refused and left as it was", %{tmp_dir: root} do
+  @tag subject: "gates/FR-1995/S1"
+  test "a staged file with unstaged edits has its staged copy formatted", %{tmp_dir: root} do
     fx = fixture(root)
     put!(fx.project, "lib/b.ex", @unformatted)
     git!(fx.project, ["add", "lib/b.ex"])
     edited = @unformatted <> "# more\n"
     put!(fx.project, "lib/b.ex", edited)
 
-    assert {out, 1} = commit(fx)
+    assert {out, 0} = commit(fx)
 
-    assert git!(fx.project, ["show", ":lib/b.ex"]) == @unformatted
+    formatted = @unformatted |> Code.format_string!() |> IO.iodata_to_binary() |> Kernel.<>("\n")
+    assert git!(fx.project, ["show", "HEAD:lib/b.ex"]) == formatted
     assert File.read!(Path.join(fx.project, "lib/b.ex")) == edited
-    assert out =~ "mix format lib/b.ex"
-    assert out =~ "git add lib/b.ex"
-    assert git!(fx.project, ["rev-list", "--count", "HEAD"]) == "1\n"
+    assert out =~ "formatted the staged copy of lib/b.ex"
   end
 
   # A formatter plugin makes `mix format` load paths, which compiles each
@@ -630,15 +632,17 @@ defmodule Gatehouse.GithooksPreCommitTest do
     String.trim(out)
   end
 
-  @tag subject: "testing/FR-2142/S1"
+  @tag subject: ["testing/FR-2142/S1", "gates/FR-1997/S1"]
   test "a leftover holder is named and the commit is refused", %{tmp_dir: root} do
     fx = lane_fixture(root, waiting_step(0))
     holder = leftover_holder(fx)
 
-    task = start_commit(fx, [{"GATEHOUSE_LOCK_WAIT_S", "5"}], true)
+    task = start_commit(fx, [{"GATEHOUSE_LOCK_WAIT_S", "1"}], true)
 
     assert {:ok, {out, 1}} = Task.yield(task, 20_000)
     assert hook_status(fx) == "75"
+    assert out =~ "waiting 1 s so far on the build lock held by process #{holder}"
+    assert out =~ "waited 6 s on the build lock"
     assert out =~ "held by process #{holder}"
     assert out =~ "holder #{holder}: "
     assert out =~ "with_build_lock"
@@ -654,7 +658,7 @@ defmodule Gatehouse.GithooksPreCommitTest do
     fx = lane_fixture(root, waiting_step(0))
     {holder, parent} = live_holder(fx)
 
-    task = start_commit(fx, [{"GATEHOUSE_LOCK_WAIT_S", "5"}], true)
+    task = start_commit(fx, [{"GATEHOUSE_LOCK_WAIT_S", "1"}], true)
 
     assert {:ok, {out, 1}} = Task.yield(task, 20_000)
     assert hook_status(fx) == "75"
@@ -698,6 +702,16 @@ defmodule Gatehouse.GithooksPreCommitTest do
     assert {out, 0} = Task.await(task, 60_000)
     refute out =~ "refused"
     assert commits(fx) == "3"
+  end
+
+  @tag subject: "gates/FR-1996/S1"
+  test "a person task in an agent session runs the guards as the orchestrator",
+       %{tmp_dir: root} do
+    seen = Path.join(root, "guard-actor")
+    fx = lane_fixture(root, "echo \"$GATEHOUSE_ACTOR\" > '#{seen}'")
+
+    assert {_, 0} = fx |> start_commit([{"GATEHOUSE_PERSON_TASK", "1"}]) |> Task.await(60_000)
+    assert File.read!(seen) == "orchestrator\n"
   end
 
   defp helper, do: Path.join(Gatehouse.Githooks.dir(), "format-inputs.exs")

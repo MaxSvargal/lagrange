@@ -1,5 +1,5 @@
 defmodule Ops.PrePushHookTest do
-  @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's precommit record, any other push runs the process check, and no other hook directory exists (`testing/FR-1190`)."
+  @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's precommit record, any other push runs the process check and refuses only a draft head on it, and no other hook directory exists (`testing/FR-1190`)."
   use ExUnit.Case, async: true
   # guards: packages/gatehouse/priv/githooks/pre-push
 
@@ -51,16 +51,20 @@ defmodule Ops.PrePushHookTest do
   end
 
   @tag scenario: "testing/FR-1190/S2"
-  test "a failed check refuses another branch, and a head with no record refuses main",
-       %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/feature", @sha, ["gatehouse.passed", "openspec.check"]) ==
-             {1, ["gatehouse.passed openspec.check #{@sha}", "openspec.check", "openspec.check"]}
-
+  test "a head with no record refuses main", %{tmp_dir: repo} do
     assert hook(repo, "refs/heads/main", @sha, ["gatehouse.passed"]) ==
              {1, ["gatehouse.passed precommit #{@sha}"]}
+  end
 
-    assert hook(repo, "refs/heads/main", @zero, ["openspec.check"]) ==
-             {1, ["openspec.check", "openspec.check"]}
+  @tag scenario: "gates/FR-1998/S1"
+  test "a failed check on a branch push is printed and the push goes on", %{tmp_dir: repo} do
+    assert hook(repo, "refs/heads/feature", @sha, ["gatehouse.passed", "openspec.check"]) ==
+             {0, ["gatehouse.passed openspec.check #{@sha}", "openspec.check"]}
+  end
+
+  @tag scenario: "gates/FR-1998/S2"
+  test "a failed check on a draft push still refuses it", %{tmp_dir: repo} do
+    assert hook(repo, "refs/heads/draft/x", @sha, ["openspec.check"]) == {1, ["openspec.check"]}
   end
 
   @tag scenario: "testing/FR-1190/S3"

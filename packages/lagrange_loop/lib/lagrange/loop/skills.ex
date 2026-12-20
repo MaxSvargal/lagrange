@@ -15,6 +15,11 @@ defmodule Lagrange.Loop.Skills do
   its source (the worktree path `.claude/skills/<name>`, or
   `plugin@version`) and the SHA-256 of its directory's files read in name
   order, so a run shows which instructions it ran.
+
+  A platform skill no copy or plugin provides resolves to the pinned
+  platform's shipped copy, which a slot links by its bare name
+  (`coding-loop/FR-10459`); `drifted/1` names a kept copy that differs
+  from it.
   """
 
   @type skill :: %{name: String.t(), invoked: String.t(), source: String.t(), dir: Path.t()}
@@ -38,7 +43,7 @@ defmodule Lagrange.Loop.Skills do
 
       settings
       |> enabled()
-      |> Enum.find_value(:error, fn key ->
+      |> Enum.find_value(fn key ->
         with {:ok, dir} <- plugin_dir(worktree, settings, config, key),
              {:ok, plugin, version, skill_dir} <- provides(dir, key, name) do
           {:ok,
@@ -51,8 +56,44 @@ defmodule Lagrange.Loop.Skills do
         else
           _ -> nil
         end
-      end)
+      end) || pinned(worktree, name)
     end
+  end
+
+  defp pinned(worktree, name) do
+    with root when is_binary(root) <- platform(worktree),
+         dir = Path.join(root, name),
+         true <- File.regular?(Path.join(dir, "SKILL.md")) do
+      {:ok, %{name: name, invoked: name, source: Path.relative_to(dir, worktree), dir: dir}}
+    else
+      _ -> :error
+    end
+  end
+
+  @platform [
+    "packages/gatehouse_openspec",
+    "deps/gatehouse_openspec",
+    "deps/lagrange/packages/gatehouse_openspec"
+  ]
+
+  @doc "The pinned platform's shipped skills directory under `root`, or nil."
+  @spec platform(Path.t()) :: Path.t() | nil
+  def platform(root) do
+    Enum.find_value(@platform, fn package ->
+      dir = Path.join([root, package, "priv/claude_plugin/skills"])
+      File.dir?(dir) && dir
+    end)
+  end
+
+  @doc "The platform skills `root` keeps as a directory under `.claude/skills/` whose files differ from the pinned copy."
+  @spec drifted(Path.t()) :: [String.t()]
+  def drifted(root) do
+    for source <- List.wrap(platform(root)),
+        dir <- Path.wildcard(Path.join(source, "*")),
+        local = Path.join([root, ".claude/skills", Path.basename(dir)]),
+        match?({:ok, %{type: :directory}}, File.lstat(local)),
+        hash(local) != hash(dir),
+        do: Path.basename(dir)
   end
 
   @doc "The records of the skills `names` the worktree finds, in order; an absent one is left out."

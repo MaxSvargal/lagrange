@@ -10,7 +10,7 @@ defmodule Gatehouse.OpenSpec.Warm do
   """
 
   alias Gatehouse.Handback
-  alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.OpenSpec.{DepsCache, LaneNew}
 
   @type finding :: %{dep: String.t(), kind: :dangling | :no_shared_object, fix: String.t()}
 
@@ -252,8 +252,7 @@ defmodule Gatehouse.OpenSpec.Warm do
   end
 
   defp warm?(dir) do
-    prepared?(dir) and
-      match?({:ok, %{type: :directory}}, File.lstat(Path.join(dir, "deps"))) and check(dir) == []
+    prepared?(dir) and File.dir?(Path.join(dir, "deps")) and check(dir) == []
   end
 
   # A different lock copies no build; the worktree fetches and compiles as a cold
@@ -262,7 +261,14 @@ defmodule Gatehouse.OpenSpec.Warm do
     IO.puts(:stderr, "mix.lock differs between #{from} and #{dir}; preparing #{dir} cold")
     mix = opts[:mix] || System.find_executable("mix")
 
-    Enum.reduce_while(~w(deps.get compile), :ok, fn step, :ok ->
+    steps =
+      if match?({:ok, _}, DepsCache.link(dir, :existing)),
+        do: ~w(compile),
+        else: ~w(deps.get compile)
+
+    if steps != ~w(compile), do: DepsCache.own(dir)
+
+    Enum.reduce_while(steps, :ok, fn step, :ok ->
       case System.cmd(mix, [step],
              cd: dir,
              env: mix_env() ++ (opts[:env] || []),
@@ -274,6 +280,7 @@ defmodule Gatehouse.OpenSpec.Warm do
     end)
     |> case do
       :ok ->
+        DepsCache.link(dir)
         File.mkdir_p!(Path.join(dir, "_build"))
         File.write!(Path.join(dir, "_build/gatehouse_prepared"), stamp(dir))
         still_missing(dir, %{copied: false, compiled: []})
@@ -302,6 +309,9 @@ defmodule Gatehouse.OpenSpec.Warm do
 
   defp compile(dir, deps, done, opts) do
     mix = opts[:mix] || System.find_executable("mix")
+
+    DepsCache.own(dir)
+    for dep <- deps, do: File.rm_rf!(Path.join([dir, "_build/test/lib", dep]))
 
     Enum.reduce_while(deps, :ok, fn dep, :ok ->
       case System.cmd(mix, ["deps.compile", dep, "--force"],

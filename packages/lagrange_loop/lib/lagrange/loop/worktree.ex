@@ -9,6 +9,7 @@ defmodule Lagrange.Loop.Worktree do
 
   require Logger
 
+  alias Gatehouse.OpenSpec.DepsCache
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
   alias Gatehouse.OpenSpec.WorktreeReady
@@ -407,10 +408,18 @@ defmodule Lagrange.Loop.Worktree do
 
   @env [{"MIX_ENV", "test"}]
 
+  # testing/FR-1109: a `deps/` linked to the shared cache of the lock is fetched; one
+  # linked elsewhere becomes the checkout's own before the fetch writes it.
   defp step(run, path, ["deps.get"] = args, offline) do
-    case fetch(run, path, args, offline) do
-      {{_, 0}, _} = done -> done
-      {failed, f} -> {mend(run, path, args, failed), f}
+    if DepsCache.linked?(path) do
+      {{"deps/ links to the shared cache of mix.lock", 0}, nil}
+    else
+      DepsCache.own(path)
+
+      case fetch(run, path, args, offline) do
+        {{_, 0}, _} = done -> done
+        {failed, f} -> {mend(run, path, args, failed), f}
+      end
     end
   end
 

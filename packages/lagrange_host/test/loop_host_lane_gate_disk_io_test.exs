@@ -234,6 +234,9 @@ exec "$@"
     assert File.read_link!(Path.join(clone(dir), "packages/p/_build")) ==
              Path.join(seat_dir(), "packages/p/_build")
 
+    assert File.read!(Path.join(clone(dir), "_build/../packages/p/mix.exs")) == "# a package\n"
+    assert File.read!(Path.join(clone(dir), "packages/p/_build/../mix.exs")) == "# a package\n"
+
     assert File.read!(Path.join(home(dir), "loops/logs/lane-gate-demo-1.build-kb")) =~ ~r/^\d+\n$/
 
     File.rm_rf!(seat_dir())
