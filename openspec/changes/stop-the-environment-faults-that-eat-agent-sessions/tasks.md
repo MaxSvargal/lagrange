@@ -1,12 +1,12 @@
 ## 1. Environment faults that eat agent sessions
 
-- [ ] 1.1 A turn as a pool account owns Phoenix's template target (`coding-loop/FR-10457`). Verify: `mix test test/lagrange/loop/build_per_account_test.exs` in packages/lagrange_loop green. {tier: deep}
+- [x] 1.1 A turn as a pool account owns Phoenix's template target (`coding-loop/FR-10457`). Verify: `mix test test/lagrange/loop/build_per_account_test.exs` in packages/lagrange_loop green. {tier: deep}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex -- the `core_components.ex.eex` replacement removed; the inode stayed
   Caught-by: packages/lagrange_loop/test/lagrange/loop/build_per_account_test.exs -- a turn makes Phoenix's template target its own, contents kept
-- [ ] 1.2 `mix lagrange.focus` with no docker runs `lagrange-lane-run files:` and says so (`coding-loop/FR-10458`). Verify: `mix test test/lagrange/loop/focused_tests_test.exs` in packages/lagrange_loop green. {tier: deep}
+- [x] 1.2 `mix lagrange.focus` with no docker runs `lagrange-lane-run files:` and says so (`coding-loop/FR-10458`). Verify: `mix test test/lagrange/loop/focused_tests_test.exs` in packages/lagrange_loop green. {tier: deep}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/focused_tests.ex -- `local_or_seat/3` always running `local/2`; mix test ran here
   Caught-by: packages/lagrange_loop/test/lagrange/loop/focused_tests_test.exs -- with no docker here the local run goes to lagrange-lane-run and says so
-- [ ] 1.3 The Ecto store's migration is guarded on its runner (`accounts/FR-103`). Verify: `mix test test/visitor_sign_in/store_ecto_guard_test.exs` in packages/visitor_sign_in green. {tier: deep}
+- [x] 1.3 The Ecto store's migration is guarded on its runner (`accounts/FR-103`). Verify: `mix test test/visitor_sign_in/store_ecto_guard_test.exs` in packages/visitor_sign_in green. {tier: deep}
   Fault-injection: packages/visitor_sign_in/lib/visitor_sign_in/store/ecto.ex -- the guard back on `Ecto.Migration`; the warning printed
   Caught-by: packages/visitor_sign_in/test/visitor_sign_in/store_ecto_guard_test.exs -- with Ecto.Migration loaded and no runner the migration module is left out, unwarned
 - [ ] 1.4 `mix gatehouse.openspec.task` compiles nothing on a built checkout (`testing/FR-12193`). Verify: `GATEHOUSE_SCRATCH_PROJECT=1 mix test test/gatehouse/openspec_task_alias_build_test.exs` in packages/gatehouse green. {tier: deep}
