@@ -19,6 +19,7 @@ defmodule KitTest.Examples.TenantTableTest do
   defp count(table, id),
     do: outside(fn -> sql(~s|SELECT 1 FROM "#{table}" WHERE id = $1|, [id]).num_rows end)
 
+  @tag scenario: "testing/FR-2190/S1"
   test "testing/FR-2190: a declared tenant table is deleted with its tenant" do
     id = Ecto.UUID.bingenerate()
     outside(fn -> sql("CREATE TABLE kit_companies (id uuid PRIMARY KEY)") end)
@@ -34,6 +35,7 @@ defmodule KitTest.Examples.TenantTableTest do
     assert count("kit_companies", id) == 0
   end
 
+  @tag scenario: "testing/FR-2190/S2"
   test "testing/FR-2190: without a declaration the tenant table is tenants" do
     assert Database.tenant_table() == "tenants"
   end
