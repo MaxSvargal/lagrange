@@ -2,7 +2,8 @@
 
 A converged task waits on its change branch until every task of its change
 is done, so a long change reaches main hours after its first task was
-verified, and the person using the product sees nothing of it until then.
+verified, and the person using the product sees nothing of it until then
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex`, `land_task/3`; see Evidence).
 
 ## Evidence
 

@@ -115,6 +115,11 @@ one marker in gatehouse_openspec, one small module, one gate step.
 The whole-change checks read the task's diff names and the change's
 metadata, both bounded by the change.
 
+### Recursion and re-entry
+
+None added: a task landing runs once per converged task, and a returned one is
+carried by the branch's next landing, never retried in a loop.
+
 ### Failure and degraded mode
 
 A failed task landing leaves the task converged and recorded; the next one
