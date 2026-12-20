@@ -23,6 +23,7 @@ defmodule Lagrange.Loop.Inbox do
 
   @retained ~w(wait notice run_ended)
   @retention_s 48 * 3600
+  @orphan_s 30 * 60
 
   @doc """
   Opens an item unless one with the same `key` is open; a repeat counts on
@@ -759,6 +760,57 @@ defmodule Lagrange.Loop.Inbox do
         other.id != run.id,
         group_key(other) == key,
         do: withdrawn(root, other, reason)
+  end
+
+  @doc """
+  The orphans of `root` (`coding-loop/FR-10466`): waiting runs with no ask
+  and no hold whose loop ended over #{div(@orphan_s, 60)} minutes before `now`, so
+  nothing will ever write their ask.
+  """
+  @spec orphans(Path.t(), DateTime.t()) :: [struct()]
+  def orphans(root, now \\ DateTime.utc_now()) do
+    quiet =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(state == :waiting and (is_nil(ask) or ask == ""))
+      |> Ash.read!()
+
+    case quiet do
+      [] ->
+        []
+
+      runs ->
+        ended =
+          Loop
+          |> Ash.Query.filter(
+            id in ^Enum.map(runs, & &1.loop_id) and not is_nil(outcome) and outcome != :running and
+              (finished_at < ^DateTime.add(now, -@orphan_s) or
+                 (is_nil(finished_at) and inserted_at < ^DateTime.add(now, -@orphan_s)))
+          )
+          |> Ash.Query.select([:id])
+          |> Ash.read!()
+          |> MapSet.new(& &1.id)
+
+        held = MapSet.new(Lagrange.Loop.Blocked.held(root), &elem(&1, 0).id)
+        for run <- runs, run.loop_id in ended, run.id not in held, do: run
+    end
+  end
+
+  @doc "Withdraws the `orphans/2` of `root`, so their changes start again. The withdrawn runs."
+  @spec withdraw_orphans(Path.t(), DateTime.t()) :: [struct()]
+  def withdraw_orphans(root, now),
+    do:
+      for(
+        run <- orphans(root, now),
+        do: withdrawn(root, run, "it waited with no ask after its loop ended")
+      )
+
+  @doc "Closes the fold item of `run`'s ask, whatever else still waits on it."
+  @spec unfold(struct()) :: :ok
+  def unfold(run) do
+    key = fold_key(run)
+    for item <- items(run.repo_root), item.key == key, do: Ash.update!(item, %{}, action: :close)
+    :ok
   end
 
   @doc """

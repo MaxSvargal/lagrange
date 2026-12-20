@@ -405,12 +405,17 @@ defmodule Lagrange.Loop.Watch do
         commit,
         newest,
         policy: opts[:steward_policy],
-        load: opts[:host_load] && opts[:host_load].()
+        load: opts[:host_load] && opts[:host_load].(),
+        retries: config[:health][:machine_retries],
+        backoff: config[:health][:machine_backoff_minutes],
+        now: crash.now
       )
 
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
-    {ran, resume} = askless(root, config[:askless_after], crash.now, {ran, resume}, newest)
+    askless = Inbox.withdraw_askless(root, config[:askless_after], crash.now)
+    orphans = Inbox.withdraw_orphans(root, crash.now)
+    {ran, resume} = restart(root, askless ++ orphans, {ran, resume}, newest)
 
     {ran, resume, ended} =
       ended_with_open_tasks(
@@ -2311,6 +2316,8 @@ defmodule Lagrange.Loop.Watch do
   # past them leaves `ran` and starts from its newest loop's branch; its line
   # stays in `ended` for its dependants, as every other head's does.
   defp machine_parks(root, parks, acc, newest) do
+    MachineParks.spent(root, parks)
+
     for {change, head} <- parks, reduce: acc do
       {ran, resume, ended} ->
         ended = Map.put(ended, change, {:wait, head.line, head.blocker})
@@ -2324,10 +2331,10 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # A run waiting with no recorded ask past `askless_after` is withdrawn and its
-  # change starts again from its newest loop's branch.
-  defp askless(root, after_s, now, {ran, resume}, newest) do
-    for run <- Inbox.withdraw_askless(root, after_s, now), reduce: {ran, resume} do
+  # A withdrawn run's change starts again from its newest loop's branch: an
+  # orphan of an ended loop at once, a run waiting with no ask past `askless_after`.
+  defp restart(root, runs, {ran, resume}, newest) do
+    for run <- runs, reduce: {ran, resume} do
       {ran, resume} ->
         loops = if l = newest[run.change], do: [l], else: []
         {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}

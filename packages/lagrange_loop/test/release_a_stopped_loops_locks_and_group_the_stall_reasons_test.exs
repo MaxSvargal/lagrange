@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.StoppedLocksTest do
-  # protects: coding-loop/FR-10008 a stopped loop's kept claim holds its change but no
+  # protects: coding-loop/FR-10008 (and FR-10467, a waiting run's change) a stopped loop's kept claim holds its change but no
   # lock, so changes on the same paths start; coding-loop/FR-10009 the stall warning
   # names the reasons the waiting changes wait, grouped, the 10 most frequent.
   use Lagrange.Loop.Case, async: false
@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.StoppedLocksTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Claims, Health}
-  alias Lagrange.Loop.Store.{Event, Lease, Loop}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   defp remote!(dir, root) do
     remote = Path.join(dir, "shared.git")
@@ -43,6 +43,37 @@ defmodule Lagrange.Loop.StoppedLocksTest do
     assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
     assert reason =~ "release --force c"
     assert %{locks: []} = Enum.find(Claims.live(root), &(&1.change == "c"))
+  end
+
+  @tag scenario: "coding-loop/FR-10467/S1"
+  test "a change whose run waits on an ask gives back its claim and its path lock", %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/c.ex`"])}),
+        "d" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/d.ex`"])})
+      })
+
+    remote!(dir, root)
+
+    loop =
+      Loop
+      |> Ash.create!(%{repo_root: root, changes: ["c"], base: "main", kind: "code"},
+        action: :start
+      )
+      |> Ash.update!(%{outcome: :waiting}, action: :finish)
+
+    TaskRun
+    |> Ash.create!(%{loop_id: loop.id, repo_root: root, change: "c", task: "1.1", branch: "c"},
+      action: :start
+    )
+    |> Ash.update!(%{ask: "blocked: which currency does it post?"}, action: :park)
+
+    assert Claims.claim(root, "c", Claims.loop(root), locks: ["path:lib"]) == :ok
+
+    decision = tick(root)
+
+    assert ["d"] in decision.start
+    refute Enum.find(Claims.live(root), &(&1.change == "c"))
   end
 
   @tag scenario: "coding-loop/FR-10008/S2"
