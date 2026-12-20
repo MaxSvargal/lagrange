@@ -6,7 +6,9 @@
 `lane`, `gate` or `heavy`, nil or the reason it does not fit, in this order:
 CPU pressure `some avg60` at or over 20; idle vCPUs, the vCPUs times the
 idle share of the `cpu` ticks between two readings with steal and IO wait
-busy, under the kind's cores; IO pressure `full avg60` at or over 10;
+busy, under the kind's cores; IO pressure `full avg60` at or over the
+kind's IO bound, 10 for a `gate` and a `heavy` run, 35 for a `lane`, none
+for a `turn`;
 `MemAvailable` less the swap in use and a 4096 MB reserve under the kind's
 MB. A reading that is missing SHALL hold nothing. `mix gatehouse.heavy room
 --kind KIND` (default `turn`) and the heavy queue's local admission SHALL
