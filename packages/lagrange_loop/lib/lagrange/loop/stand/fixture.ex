@@ -35,6 +35,7 @@ defmodule Lagrange.Loop.Stand.Fixture do
     git!(root, ["config", "user.email", "loop@example.com"])
     git!(root, ["config", "user.name", "Loop"])
     git!(root, ["config", "commit.gpgsign", "false"])
+    write!(root, ".git/info/exclude", "/_build/\n/deps/\n")
 
     loop = in_slot_gate(Keyword.get(opts, :config, "[]"), opts[:gate_default])
     base = if b = opts[:base], do: "base: #{inspect(b)},\n", else: ""

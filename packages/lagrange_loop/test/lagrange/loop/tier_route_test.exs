@@ -261,7 +261,7 @@ defmodule Lagrange.Loop.TierRouteTest do
 
     assert [%{model: model, prompt: prompt}] = ScriptedAgent.requests(review)
     assert {model[:model], model[:effort]} == {"opus", "medium"}
-    assert prompt =~ ~r/Files changed:\s+lib\/c1\.ex\s+\| /
+    assert prompt =~ ~r/Files changed, [^\n]*left out:\s+lib\/c1\.ex\s+\| /
     assert prompt =~ "references/code-quality.md"
   end
 
