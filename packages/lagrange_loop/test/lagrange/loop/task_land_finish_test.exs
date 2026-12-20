@@ -38,8 +38,8 @@ defmodule Lagrange.Loop.TaskLandFinishTest do
 
     assert [%{data: %{"task" => "1.1"}}] = events(loop, "task_landed")
     finish = List.last(ScriptedAgent.requests(review))
-    assert finish.prompt =~ "lib/c1.ex"
-    assert finish.prompt =~ "lib/c2.ex"
+    assert finish.prompt =~ "+ok 1"
+    assert finish.prompt =~ "+ok 2"
     assert git!(root, ["ls-tree", "--name-only", "main", "openspec/changes/archive/"]) =~ ~r/-c$/m
   end
 end
