@@ -23,8 +23,8 @@ scenarios:
     test: packages/gatehouse/test/gatehouse/friction_checks_test.exs
     app: gatehouse
   - id: verification/FR-9192/S1
-    test: ops/test/gates/warn_class_test.exs
-    app: lagrange_ops
+    test: test/gates/warn_class_test.exs
+    app: ops
   - id: coding-loop/FR-10176/S1
     test: packages/lagrange_loop/test/lagrange/loop/refused_gone_change_test.exs
     app: lagrange_loop
