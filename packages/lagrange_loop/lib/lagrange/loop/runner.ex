@@ -158,7 +158,8 @@ defmodule Lagrange.Loop.Runner do
             pre = %{
               root: root,
               changes: changes,
-              base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
+              base: opts[:start_at],
+              from: opts[:from],
               config: config,
               env: opts[:env] || System.get_env(),
               sign_ins: sign_ins,
@@ -167,7 +168,9 @@ defmodule Lagrange.Loop.Runner do
             }
 
             Enum.each(Preflight.warnings(pre), &preflight_warning(root, &1))
-            {Preflight.run(pre, preflight), sign_ins, opts}
+            reasons = Preflight.run(pre, preflight)
+            evidence = if reasons != [], do: Preflight.evidence(pre, reasons)
+            {reasons, sign_ins, Keyword.put(opts, :evidence, evidence)}
         end
 
       if reasons == [] do
@@ -341,7 +344,17 @@ defmodule Lagrange.Loop.Runner do
       opts[:loop] ||
         Ash.create!(Loop, %{repo_root: root, changes: changes, base: base}, action: :refused)
 
-    record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
+    record(
+      %{loop: loop, root: root},
+      nil,
+      nil,
+      "refused_start",
+      Map.merge(
+        %{"reasons" => reasons, "base" => Git.commit(root, base || "HEAD")},
+        opts[:evidence] || %{}
+      )
+    )
+
     if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     withdraw_gone(root, Enum.filter(changes, &(Git.tree(root, base || "HEAD", &1) == nil)))
     {:refused, reasons}

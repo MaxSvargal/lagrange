@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Preflight do
   @moduledoc """
   The checks before a change's first coder turn (`coding-loop/FR-021`):
   each change validates strictly in an extract of the `openspec/` tree of
-  `start.base` and the in-tree targets of its symlinks, never in the
+  the ref it starts from (`ref/2`) and the in-tree targets of its symlinks, never in the
   checkout (`coding-loop/FR-315`), the base ref exists, the tools the
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
@@ -46,14 +46,15 @@ defmodule Lagrange.Loop.Preflight do
     {sign_in, machine} = List.keytake(machine(start, opts), "sign-in", 0)
 
     List.flatten([
-      if(Git.commit(start.root, start.base) != nil,
+      for(
+        {ref, changes} <- Enum.group_by(start.changes, &ref(start, &1)),
+        Git.commit(start.root, ref) != nil,
         do:
           extracted(
             start.root,
-            start.base,
-            &Enum.flat_map(start.changes, fn c -> error(validate.(&1, c)) end)
-          ),
-        else: []
+            ref,
+            &Enum.flat_map(changes, fn c -> error(validate.(&1, c)) end)
+          )
       ),
       for({_, {:error, reasons}} <- machine, do: reasons),
       carried(start),
@@ -62,6 +63,28 @@ defmodule Lagrange.Loop.Preflight do
       providers(start, opts),
       placement(start)
     ])
+  end
+
+  @doc "The ref `change` validates at: its branch in `start.from`, else `start.base`."
+  @spec ref(map(), String.t()) :: String.t()
+  def ref(start, change), do: Map.get(start[:from] || %{}, change) || start.base
+
+  @doc """
+  The data a refused start records beside its reasons: `"base"`, the commit
+  of `start.base`, and `"items"`, each change `reasons` fail validating with
+  the commit it was validated at.
+  """
+  @spec evidence(map(), [String.t()]) :: map()
+  def evidence(start, reasons) do
+    %{
+      "base" => Git.commit(start.root, start.base),
+      "items" =>
+        for(
+          c <- start.changes,
+          Enum.any?(reasons, &String.starts_with?(&1, c <> " fails openspec validate")),
+          do: %{"change" => c, "base" => Git.commit(start.root, ref(start, c))}
+        )
+    }
   end
 
   @doc """
