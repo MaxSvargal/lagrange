@@ -509,6 +509,35 @@ defmodule Lagrange.Loop.SettleTest do
     assert Blocked.env_fault("which owner of the invoice signs it?") == nil
   end
 
+  @test_db [
+    "Neither the focused tests nor the fault injection can run until the user's rootless " <>
+      "docker daemon is started on this host.",
+    "blocked: task 2.1: missing_machine: docker daemon for user dev3bel (evidence: mix " <>
+      "lagrange.focus packages/lagrange_resource/test/lagrange/resource/matrix_read_test.exs)",
+    "blocked: task 1.3: missing_machine: Someone needs to refresh the slot's mdex deps, or " <>
+      "provide a docker or PostgreSQL test host, before any focused run"
+  ]
+
+  @tag scenario: "coding-loop/FR-10195/S2"
+  test "a missing docker daemon or test database is the machine's, never the person's", %{
+    dir: dir
+  } do
+    root = root!(dir, %{"c" => %{tasks: tasks(["1.1 A", "1.2 B", "1.3 C"])}})
+
+    for {ask, i} <- Enum.with_index(@test_db, 1) do
+      assert Blocked.env_fault(ask) == "test_db", ask
+      parked!(root, "1.#{i}", ask)
+    end
+
+    assert [_, _, _] = actions = settle(root)
+    assert Enum.all?(actions, &match?(%{class: "environment", action: :retry}, &1))
+    assert Enum.filter(Inbox.rows(root), &(&1.addressee == "person")) == []
+
+    note = %{kind: "product_question", on: nil, evidence: "mix test", text: hd(@test_db)}
+    assert Blocked.hold(note) == "env:test_db"
+    assert Blocked.env_fault("which PostgreSQL column holds the invoice total?") == nil
+  end
+
   @tag scenario: "coding-loop/FR-10197/S1"
   test "a machine ask already escalated to the person is the runner's and the orchestrator's",
        %{dir: dir} do

@@ -10,6 +10,9 @@ scenarios:
   - id: coding-loop/FR-10195/S1
     test: packages/lagrange_loop/test/lagrange/loop/settle_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-10195/S2
+    test: packages/lagrange_loop/test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-10196/S1
     test: packages/lagrange_loop/test/bring_a_slots_git_deps_to_its_lock_before_a_turn_test.exs
     app: lagrange_loop
