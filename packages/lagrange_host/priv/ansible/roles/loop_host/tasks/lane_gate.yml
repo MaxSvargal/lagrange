@@ -85,6 +85,7 @@
         fi
         lock="$(sha256sum < mix.lock 2>/dev/null || echo none)"
         [ "$(cat "$stamp" 2>/dev/null)" = "$lock" ] && exit 0
+        find . -maxdepth 3 -name _build -xtype l -exec rm -f {} + 2>/dev/null
         "$mix" local.hex --force --if-missing && "$mix" local.rebar --force --if-missing && "$mix" deps.get &&
           "$mix" compile || exit $?
         mkdir -p "$(dirname "$stamp")"

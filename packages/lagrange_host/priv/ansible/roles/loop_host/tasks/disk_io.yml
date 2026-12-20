@@ -1,0 +1,164 @@
+# A loop host on a rotational root disk (deployment/FR-9360): the root mount's options, the writeback settings and the
+# mirrors' fsync, applied now and kept by fstab and sysctl.d; the tmpfs the lane-gate seats build in (deployment/FR-9361).
+# On any disk, a root timer removes the lane-gate run directories at the top of /tmp once they are 12 hours unchanged.
+# Applying now is best effort: a container has no root mount or sysctl to change, and the files hold from the next boot.
+- name: Whether the root disk is rotational, its queue/rotational in sysfs as lsblk reads it
+  ansible.builtin.command:
+    argv: [sh, -c, 'lsblk -ndo ROTA "$(findmnt -no SOURCE /)"']
+  register: lagrange_io_rota
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The rotational fact the lane-gate settings read
+  ansible.builtin.set_fact:
+    lagrange_io_rotational_root: "{{ lagrange_io_rota.stdout | default('') | trim == '1' }}"
+
+- name: The settings of a rotational root disk
+  when: lagrange_io_rotational_root | bool
+  block:
+    - name: The writeback settings
+      ansible.builtin.copy:
+        content: |
+          # Written by the loop_host role (deployment/FR-9360); a hand edit is restored.
+          {% for key, value in lagrange_io_writeback | dictsort %}
+          {{ key }} = {{ value }}
+          {% endfor %}
+        dest: "{{ lagrange_io_sysctl }}"
+        owner: "{{ lagrange_io_bfq_file_owner }}"
+        mode: "0644"
+      register: lagrange_io_sysctl_file
+
+    - name: The writeback settings hold now
+      ansible.builtin.command:
+        argv: [sysctl, -p, "{{ lagrange_io_sysctl }}"]
+      when: lagrange_io_sysctl_file is changed
+      changed_when: true
+      failed_when: false
+
+    - name: The fstab, read
+      ansible.builtin.slurp:
+        src: "{{ lagrange_io_fstab }}"
+      register: lagrange_io_fstab_text
+
+    - name: The root mount's fields and the options it takes
+      ansible.builtin.set_fact:
+        lagrange_io_root_fields: "{{ lagrange_io_root_line.split() }}"
+        lagrange_io_root_now: "{{ lagrange_io_root_line.split()[3] | default('defaults') }}"
+        lagrange_io_root_want: "{{ ((lagrange_io_root_line.split()[3] | default('defaults')).split(',') | reject('match', '^(atime|noatime|relatime|strictatime|lazytime|nolazytime|commit=.*)$') | list + lagrange_io_root_options) | join(',') }}"
+      vars:
+        lagrange_io_root_line: "{{ (lagrange_io_fstab_text.content | b64decode).splitlines() | select('match', '^\\s*[^#\\s]+\\s+/\\s') | first | default('') }}"
+
+    - name: The root mount's options in the fstab
+      ansible.builtin.lineinfile:
+        path: "{{ lagrange_io_fstab }}"
+        regexp: '^\s*[^#\s]+\s+/\s'
+        line: "{{ lagrange_io_root_fields[0] }} / {{ lagrange_io_root_fields[2] }} {{ lagrange_io_root_want }} {{ lagrange_io_root_fields[4] | default('0') }} {{ lagrange_io_root_fields[5] | default('1') }}"
+      when: lagrange_io_root_fields | length > 2 and lagrange_io_root_want != lagrange_io_root_now
+      register: lagrange_io_root_written
+
+    - name: The root mount takes them now
+      ansible.builtin.command:
+        argv: [mount, -o, "remount,{{ lagrange_io_root_options | join(',') }}", /]
+      when: lagrange_io_root_written is changed
+      changed_when: true
+      failed_when: false
+
+    - name: Each mirror fsyncs only what a commit needs  # noqa command-instead-of-module
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - '[ "$(git config --file "$1/config" --get core.fsync)" = "$2" ] || { git config --file "$1/config" core.fsync "$2" && echo set; }'
+          - sh
+          - "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git"
+          - "{{ lagrange_io_mirror_fsync }}"
+      loop: "{{ lagrange_loop_repos }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: lagrange_io_mirror_fsync_set
+      changed_when: "'set' in lagrange_io_mirror_fsync_set.stdout"
+
+    - name: The seats' build tmpfs mount point
+      ansible.builtin.file:
+        path: "{{ lagrange_lane_build_tmpfs }}"
+        state: directory
+        owner: "{{ lagrange_io_bfq_file_owner }}"
+        mode: "0755"
+
+    - name: The seats' build tmpfs in the fstab, so a reboot mounts it again, empty
+      ansible.builtin.lineinfile:
+        path: "{{ lagrange_io_fstab }}"
+        regexp: '^\S+\s+{{ lagrange_lane_build_tmpfs | regex_escape }}\s'
+        line: "tmpfs {{ lagrange_lane_build_tmpfs }} tmpfs size={{ lagrange_lane_build_size }},mode=1777,nosuid,nodev,noatime 0 0"
+      register: lagrange_io_build_line
+
+    - name: Whether the seats' build tmpfs is mounted
+      ansible.builtin.command:
+        argv: [mountpoint, -q, "{{ lagrange_lane_build_tmpfs }}"]
+      register: lagrange_io_build_mounted
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: The seats' build tmpfs is mounted with the fstab's size
+      ansible.builtin.command:
+        argv: "{{ ['mount'] + (['-o', 'remount'] if lagrange_io_build_mounted.rc == 0 else []) + [lagrange_lane_build_tmpfs] }}"
+      when: lagrange_io_build_mounted.rc != 0 or lagrange_io_build_line is changed
+      changed_when: true
+      failed_when: false
+
+- name: The lane-gate run directories' sweep, its service and timer
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ lagrange_gl_sweep_units }}/{{ item.name }}"
+    owner: "{{ lagrange_io_bfq_file_owner }}"
+    mode: "0644"
+  loop:
+    - name: lagrange-gl-sweep.service
+      content: |
+        # Written by the loop_host role (deployment/FR-9360); a hand edit is restored.
+        [Unit]
+        Description=Remove the lane-gate run directories unchanged for {{ lagrange_gl_sweep_minutes }} minutes
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/bin/find {{ lagrange_gl_sweep_dir }} -mindepth 1 -maxdepth 1 -name gl-* -mmin +{{ lagrange_gl_sweep_minutes }} -exec rm -rf {} +
+        Nice=10
+        IOSchedulingClass=idle
+    - name: lagrange-gl-sweep.timer
+      content: |
+        # Written by the loop_host role (deployment/FR-9360); a hand edit is restored.
+        [Unit]
+        Description=Remove stale lane-gate run directories
+
+        [Timer]
+        OnCalendar={{ lagrange_gl_sweep_schedule }}
+        RandomizedDelaySec=5min
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_gl_sweep_files
+
+- name: Whether the sweep's timer is enabled
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, lagrange-gl-sweep.timer]
+  register: lagrange_gl_sweep_enabled
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The sweep's units are read again
+  ansible.builtin.command:
+    argv: [systemctl, daemon-reload]
+  when: lagrange_gl_sweep_files is changed
+  changed_when: true
+
+- name: The sweep's timer runs, and a reboot brings it back
+  ansible.builtin.command:
+    argv: [systemctl, enable, --now, lagrange-gl-sweep.timer]
+  when: lagrange_gl_sweep_enabled.rc != 0 or lagrange_gl_sweep_files is changed
+  changed_when: lagrange_gl_sweep_enabled.rc != 0
