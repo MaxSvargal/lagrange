@@ -97,7 +97,10 @@ defmodule Lagrange.Loop.GateOnceTest do
       :counters.add(first, 1, 1)
 
       if :counters.get(first, 1) == 1,
-        do: redden(green(dir), [red("verify", "mix test fails on lib/c1.ex")]),
+        do:
+          redden(green(dir), [
+            %{red("verify", "mix test fails on lib/c1.ex") | file: nil, line: nil}
+          ]),
         else: green(dir)
     end
 
