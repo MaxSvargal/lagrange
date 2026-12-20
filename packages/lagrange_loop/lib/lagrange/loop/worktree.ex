@@ -240,9 +240,15 @@ defmodule Lagrange.Loop.Worktree do
 
     {source, offline} =
       cond do
-        same -> {"slot", whole}
-        whole and Warm.seed_slot(warm, key, dir) == :hit -> {"seed", true}
-        true -> {"cold", false}
+        same ->
+          Gatehouse.OpenSpec.Warm.relink(dir)
+          {"slot", whole}
+
+        whole and Warm.seed_slot(warm, key, dir) == :hit ->
+          {"seed", true}
+
+        true ->
+          {"cold", false}
       end
 
     if source != "slot", do: File.rm(file)

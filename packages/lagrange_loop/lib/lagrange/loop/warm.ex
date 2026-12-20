@@ -342,7 +342,8 @@ defmodule Lagrange.Loop.Warm do
   holds the package at the key the seed names for it (`coding-loop/FR-1600`).
   Every env of `:envs` (default `test` and `dev`) is copied, and each path
   the copied apps' Mix manifests name in the seed or its checkout names its
-  twin in `slot` (`coding-loop/FR-1903`). `:hit` when seeded, else the
+  twin in `slot` (`coding-loop/FR-1903`). A build link that then resolves to
+  nothing is pointed into the slot's own `deps/` (`coding-loop/FR-10191`). `:hit` when seeded, else the
   seed's state.
   """
   @spec seed_slot(Path.t(), String.t(), Path.t(), keyword()) :: :hit | :none | :damaged
@@ -371,6 +372,7 @@ defmodule Lagrange.Loop.Warm do
           for dep <- copied, do: relocate(Path.join(into, dep), roots, slot)
         end
 
+        Gatehouse.OpenSpec.Warm.relink(slot)
         prune_orphans(slot, envs)
         :hit
 

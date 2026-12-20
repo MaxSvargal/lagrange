@@ -226,6 +226,29 @@ defmodule Lagrange.Loop.WarmSeedTest do
     assert File.exists?(Path.join(slot, "_build/test/lib/own/src/own.ex"))
   end
 
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "a seeded slot's build links into a deps cache since gone read the slot's own deps",
+       %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    write!(src, "deps/dep_a/include/a.hrl", "slot header")
+    cache = Path.join(dir, "home/.cache/deps-old/deps/dep_a")
+    write!(cache, "include/a.hrl", "old header")
+    lib = Path.join(src, "_build/test/lib/dep_a")
+
+    target = Path.relative_to(Path.join(cache, "include"), lib, force: true)
+    File.ln_s!(target, Path.join(lib, "include"))
+
+    key = Warm.key(@new, [])
+    assert :built = Warm.ensure(warm, key, &Warm.fill(&1, src, key))
+    File.rm_rf!(Path.join(dir, "home"))
+    slot = Path.join(dir, "pool/slots/1")
+    assert :hit = Warm.seed_slot(warm, key, slot)
+
+    assert File.read!(Path.join(slot, "_build/test/lib/dep_a/include/a.hrl")) == "slot header"
+    assert Gatehouse.OpenSpec.Warm.check(slot) == []
+  end
+
   @tag scenario: "coding-loop/FR-446/S2"
   test "a fill that stops part way leaves no COMPLETE", %{dir: dir} do
     warm = Path.join(dir, "warm")
