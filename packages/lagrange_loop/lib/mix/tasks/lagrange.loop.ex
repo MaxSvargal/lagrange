@@ -162,6 +162,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @context :lagrange_loop_context
   @scoped "LAGRANGE_LOOP_SCOPED"
   @pool_sizes %{run: 2, watch: 4, command: 2}
+  @stall_bounds [queue_target: 20_000, timeout: 60_000]
 
   @impl Mix.Task
   def run(args), do: command(args, [])
@@ -654,8 +655,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
 
     {Lagrange.Loop.Repo,
-     pool_size: Map.fetch!(@pool_sizes, role),
-     parameters: [application_name: "lagrange-loop:" <> name]}
+     [
+       pool_size: Map.fetch!(@pool_sizes, role),
+       parameters: [application_name: "lagrange-loop:" <> name]
+     ] ++ @stall_bounds}
   end
 
   defp pin_raise(dep, opts) do
