@@ -1,6 +1,6 @@
 ## 1. Behaviour (`coding-loop/FR-10324` to `coding-loop/FR-10329`)
 
-- [ ] 1.1 Write `coding-loop/FR-10324/S1`, `S2` and `coding-loop/FR-10325/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs`, then run each tick step through `Watch.step/4`, each health check through `HealthPass.check/3`, stamp liveness only for a complete tick, settle any train outcome and rescue any settings error (design D1-D3, D8). {tokens: 60000} {tier: standard}
+- [x] 1.1 Write `coding-loop/FR-10324/S1`, `S2` and `coding-loop/FR-10325/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs`, then run each tick step through `Watch.step/4`, each health check through `HealthPass.check/3`, stamp liveness only for a complete tick, settle any train outcome and rescue any settings error (design D1-D3, D8). {tokens: 60000} {tier: standard}
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs` green.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the old `ticked/3` with no step wrapper (origin/main 374fa16219)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs -- "each step raising alone leaves the others running and the tick unstamped"
