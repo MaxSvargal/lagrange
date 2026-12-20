@@ -34,6 +34,9 @@ defmodule Gatehouse.HeavyRun.RoomTest do
       # A turn writes no build; IO pressure from seat runs never holds it.
       assert Room.held("turn", %{@quiet | io_full: 44.03}, 64) == nil
       assert Room.held("heavy", %{@quiet | io_full: 44.03}, 64) =~ "io pressure 44.03"
+      assert Room.held("lane", %{@quiet | io_full: 25.34}, 64) == nil
+      assert Room.held("lane", %{@quiet | io_full: 44.03}, 64) =~ "at or over 35.0"
+      assert Room.held("gate", %{@quiet | io_full: 25.34}, 64) =~ "at or over 10.0"
 
       assert Room.held("lane", %{@quiet | avail_mb: 9000, swap_mb: 6400}, 64) =~
                "9000 MB available less 6400 MB of swap in use"
