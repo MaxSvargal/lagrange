@@ -131,26 +131,41 @@ defmodule Gatehouse.MergeDrivers do
 
   @ash_marker "<!-- ash-derived:start"
   @ash_subject "specs: regenerate Ash sections"
+  @snapshots ["*.snapshot"]
+  @snapshot_subject "api: regenerate package snapshots"
 
   @doc """
   Runs `mix gatehouse.openspec.ash_sync` in `dir` when a tracked Markdown
   file holds a generated Ash region, and commits the Markdown it rewrote as
-  one derived commit, `#{@ash_subject}` (`gates/FR-2000`). `:ok`, or the
-  writer's or the commit's failure.
+  one derived commit, `#{@ash_subject}` (`gates/FR-2000`). Then, when the
+  tree tracks an `api.snapshot`, runs `mix gatehouse.api --write` and commits
+  what it rewrote as `#{@snapshot_subject}`, so a snapshot never lags the
+  source a landing merged. `:ok`, or the writer's or the commit's failure.
   """
   @spec ash_sections(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
   def ash_sections(dir, env \\ []) do
-    with {_, 0} <- git(dir, ["grep", "-q", "-F", @ash_marker, "--", "*.md"], env),
-         {:cont, :ok} <- mix_writer(dir, ["gatehouse.openspec.ash_sync"], env),
-         {_, 0} <- git(dir, ["add", "-u", "--", "*.md"], env),
+    with :ok <-
+           derived(dir, env, ["gatehouse.openspec.ash_sync"], ["*.md"], @ash_subject, fn ->
+             match?({_, 0}, git(dir, ["grep", "-q", "-F", @ash_marker, "--", "*.md"], env))
+           end) do
+      derived(dir, env, ["gatehouse.api", "--write"], @snapshots, @snapshot_subject, fn ->
+        match?({<<_, _::binary>>, 0}, git(dir, ["ls-files", "--" | @snapshots], env))
+      end)
+    end
+  end
+
+  defp derived(dir, env, task, pathspec, subject, wanted?) do
+    with true <- wanted?.(),
+         {:cont, :ok} <- mix_writer(dir, task, env),
+         {_, 0} <- git(dir, ["add", "-u", "--" | pathspec], env),
          {_, 1} <- git(dir, ["diff", "--cached", "--quiet"], env) do
-      case git(dir, ["commit", "-q", "-m", @ash_subject], env ++ [{"GATEHOUSE_ACTOR", "runner"}]) do
+      case git(dir, ["commit", "-q", "-m", subject], env ++ [{"GATEHOUSE_ACTOR", "runner"}]) do
         {_, 0} -> :ok
-        {out, _} -> {:error, "committing the regenerated Ash sections failed in #{dir}:\n" <> out}
+        {out, _} -> {:error, "committing `#{subject}` failed in #{dir}:\n" <> out}
       end
     else
       {:halt, error} -> error
-      _no_region_or_nothing_rewritten -> :ok
+      _nothing_to_regenerate -> :ok
     end
   end
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Gatehouse.MergeDrivers.ash_sections/2`, run by every landing (loop lander, `mix gatehouse.hotfix.land`, `mix lagrange.ship`), also runs `mix gatehouse.api --write` when the tree tracks a snapshot and commits what it rewrote as `api: regenerate package snapshots`, so a package's `api.snapshot` never lags the source a landing merged.
+
 - `Gatehouse.SourceRules.DbInLoop` (`testing/FR-12194`, change `flag-database-calls-in-loops`): `db_in_loop` names a database call (an `Ash` read or write, a `Repo` call, a module of `source_rules: [db_in_loop: [modules:]]`, or a function of the same file that makes one) inside an `Enum` callback or a `for` body; `filter_after_read` names an `Enum` filter, count, sum or reduce over a variable bound from such a call in the same function. Seams rows permit a file with its reason; `db_in_loop: [baseline:]` counts existing hits per file, so only new ones fail.
 
 - `Gatehouse.HeavyRun.Room`, one admission decision for every start on a host (`testing/FR-9330`, change `admit-every-start-through-one-measured-room`): CPU pressure, idle cores with steal and IO wait busy, IO pressure `full` and memory less swap, against the cost of a `turn`, `lane`, `gate` or `heavy` start. `mix gatehouse.heavy room --kind KIND` and the heavy queue ask it; `mix gatehouse.lane.new` waits in a host-wide room ranked by the change's value (`testing/FR-9331`, `testing/FR-9332`). `GATEHOUSE_PROC` and `GATEHOUSE_ROOM` name the readings and the room in tests.
