@@ -1159,7 +1159,7 @@ defmodule Lagrange.Loop.Runner do
     v =
       Reviewer.review(
         st.worktree,
-        Finish.prompt(st.worktree, task.change, base),
+        Finish.prompt(st.worktree, task.change, base, st.config[:coder_rules]),
         review_ctx(st, task.change, library)
       )
 
@@ -1608,7 +1608,7 @@ defmodule Lagrange.Loop.Runner do
     v =
       Reviewer.review(
         st.worktree,
-        Finish.prompt(st.worktree, change, base),
+        Finish.prompt(st.worktree, change, base, st.config[:coder_rules]),
         review_ctx(st, change, library)
       )
 
