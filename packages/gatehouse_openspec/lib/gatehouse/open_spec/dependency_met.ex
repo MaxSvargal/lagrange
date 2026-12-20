@@ -61,7 +61,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
 
     Map.new(staged, fn
       {pair, :met} -> {pair, :met}
-      {pair, {cited, dep}} -> {pair, verdict(cited, tasks[dep], defined)}
+      {pair, {cited, dep}} -> {pair, verdict(cited, tasks[dep], defined, anchors[dep].ids)}
     end)
   end
 
@@ -184,11 +184,11 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     end
   end
 
-  defp verdict(%{ids: [], modules: []}, _tasks, _defined), do: {:unmet, "has not landed"}
+  defp verdict(%{ids: [], modules: []}, _tasks, _defined, _ids), do: {:unmet, "has not landed"}
 
-  defp verdict(cited, tasks, defined) do
+  defp verdict(cited, tasks, defined, ids) do
     missing =
-      Enum.flat_map(cited.ids, &id_missing(&1, tasks)) ++
+      Enum.flat_map(cited.ids, &id_missing(&1, tasks, ids)) ++
         for module <- cited.modules,
             not MapSet.member?(defined, module),
             do: "`#{module}`, which the tree does not define"
@@ -199,8 +199,8 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     end
   end
 
-  defp id_missing(id, tasks) do
-    naming = Enum.filter(tasks, &names_id?(&1.text, id))
+  defp id_missing(id, tasks, ids) do
+    naming = Enum.filter(tasks, &(names_id?(&1.text, id) or short_names?(&1.text, id, ids)))
 
     open =
       for task <- naming,
@@ -208,9 +208,17 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
           do: task.id || "on line #{task.line}"
 
     cond do
-      naming == [] -> ["`#{id}`, which no task of it names"]
-      open == [] -> []
-      true -> ["`#{id}`, open in task #{Enum.join(open, ", ")}"]
+      naming == [] and Enum.any?(tasks, &ambiguous?(&1.text, id, ids)) ->
+        ["`#{id}`, which a task of it cites in a short form that is ambiguous"]
+
+      naming == [] ->
+        ["`#{id}`, which no task of it names"]
+
+      open == [] ->
+        []
+
+      true ->
+        ["`#{id}`, open in task #{Enum.join(open, ", ")}"]
     end
   end
 
@@ -221,6 +229,24 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
           do: body
 
     Enum.join(files ++ [change.tasks || ""] ++ Enum.map(change.deltas, &elem(&1, 2)), "\n")
+  end
+
+  # A short citation `FR-N` names the id when exactly one capability of the
+  # change defines that FR.
+  defp short_names?(text, id, ids), do: short_cited?(text, id) and unique_short?(id, ids)
+
+  defp ambiguous?(text, id, ids), do: short_cited?(text, id) and not unique_short?(id, ids)
+
+  defp short_cited?(text, id) do
+    short = id |> String.split("/") |> List.last()
+
+    String.contains?(text, short) and
+      Regex.match?(~r/(?<![\w\/-])#{Regex.escape(short)}(?![0-9A-Za-z])/, text)
+  end
+
+  defp unique_short?(id, ids) do
+    short = "/" <> (id |> String.split("/") |> List.last())
+    Enum.count(ids, &String.ends_with?(&1, short)) == 1
   end
 
   # A text that does not hold the name cannot name it: the substring test
