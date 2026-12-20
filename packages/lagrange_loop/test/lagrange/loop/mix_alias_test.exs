@@ -5,6 +5,8 @@ defmodule Lagrange.Loop.MixAliasTest do
   # protects: coding-loop/FR-509 a read-only loop command on a current build
   # takes no build lock: the alias knows the read-only commands and finds a
   # path dependency stale only when a source is not older than its manifest.
+  # protects: coding-loop/FR-10458 a focused run loads the build in place and compiles nothing.
+  # guards: the focus case builds a scratch Mix project; no ladder rung builds and runs a project.
   use ExUnit.Case, async: true
 
   alias Lagrange.Loop.MixAlias
@@ -48,5 +50,72 @@ defmodule Lagrange.Loop.MixAliasTest do
 
     File.touch!(Path.join(dep, "lib/a.ex"), old + 10)
     assert MixAlias.stale([dep: dep], build) == [:dep]
+  end
+
+  @alias_file Path.expand("../../../priv/mix/loop_alias.exs", __DIR__)
+
+  @tag scenario: "coding-loop/FR-10458/S2"
+  @tag timeout: 300_000
+  test "a focused run on a built checkout compiles nothing", %{tmp_dir: dir} do
+    dep = Path.join(dir, "focus_dep")
+    File.mkdir_p!(Path.join(dep, "lib"))
+
+    File.write!(Path.join(dep, "mix.exs"), """
+    defmodule FocusDep.MixProject do
+      use Mix.Project
+      def project, do: [app: :focus_dep, version: "0.1.0"]
+    end
+    """)
+
+    File.write!(Path.join(dep, "lib/focus.ex"), """
+    defmodule Mix.Tasks.Lagrange.Focus do
+      use Mix.Task
+      def run(args), do: IO.puts("focus ran " <> Enum.join(args, " "))
+    end
+    """)
+
+    File.write!(Path.join(dir, "mix.exs"), """
+    Code.require_file(#{inspect(@alias_file)})
+
+    defmodule Scratch.MixProject do
+      use Mix.Project
+
+      def project,
+        do: [
+          app: :scratch,
+          version: "0.1.0",
+          deps: [{:focus_dep, path: "focus_dep"}],
+          aliases: Lagrange.Loop.MixAlias.aliases()
+        ]
+    end
+    """)
+
+    assert {out, 0} = focus(dir)
+    assert out =~ "focus ran test/a_test.exs"
+
+    File.write!(Path.join(dep, "lib/other.ex"), "defmodule FocusDep.Other, do: nil\n")
+    before = mtimes(dir)
+
+    assert {out, 0} = focus(dir)
+    assert out =~ "focus ran test/a_test.exs"
+    refute out =~ "Compiling"
+    assert mtimes(dir) == before
+  end
+
+  defp focus(dir) do
+    env = for {k, _} <- System.get_env(), String.starts_with?(k, "MIX_"), do: {k, nil}
+
+    System.cmd("mix", ["lagrange.focus", "test/a_test.exs"],
+      cd: dir,
+      env: env ++ [{"MIX_ENV", "dev"}],
+      stderr_to_stdout: true
+    )
+  end
+
+  defp mtimes(dir) do
+    for path <- Path.wildcard(Path.join(dir, "_build/**"), match_dot: true),
+        File.regular?(path),
+        into: %{},
+        do: {path, File.stat!(path).mtime}
   end
 end
