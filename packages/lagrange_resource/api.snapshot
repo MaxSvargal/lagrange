@@ -60,6 +60,7 @@ dsl Lagrange.Resource.Invariants entity invariants.idempotent
 dsl Lagrange.Resource.Invariants entity invariants.invariant
 dsl Lagrange.Resource.Invariants entity invariants.inverse
 dsl Lagrange.Resource.Invariants option invariants.idempotent.action
+dsl Lagrange.Resource.Invariants option invariants.idempotent.on
 dsl Lagrange.Resource.Invariants option invariants.invariant.after
 dsl Lagrange.Resource.Invariants option invariants.invariant.enforce
 dsl Lagrange.Resource.Invariants option invariants.invariant.explain
@@ -71,6 +72,7 @@ dsl Lagrange.Resource.Invariants option invariants.invariant.scan
 dsl Lagrange.Resource.Invariants option invariants.inverse.action
 dsl Lagrange.Resource.Invariants option invariants.inverse.measure
 dsl Lagrange.Resource.Invariants option invariants.inverse.of
+dsl Lagrange.Resource.Invariants option invariants.inverse.on
 dsl Lagrange.Resource.Invariants section invariants
 dsl Lagrange.Resource.Objectives.Slo entity observability.edit_of_run
 dsl Lagrange.Resource.Objectives.Slo entity observability.funnel
@@ -110,7 +112,9 @@ dsl Lagrange.Resource.Verification entity verification.state
 dsl Lagrange.Resource.Verification entity verification.transition
 dsl Lagrange.Resource.Verification entity verification.untested
 dsl Lagrange.Resource.Verification option verification.commutes.actions
+dsl Lagrange.Resource.Verification option verification.commutes.on
 dsl Lagrange.Resource.Verification option verification.conserves.measure
+dsl Lagrange.Resource.Verification option verification.conserves.on
 dsl Lagrange.Resource.Verification option verification.conserves.over
 dsl Lagrange.Resource.Verification option verification.ensures.action
 dsl Lagrange.Resource.Verification option verification.ensures.check
