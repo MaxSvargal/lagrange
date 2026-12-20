@@ -1,12 +1,12 @@
 ## 1. The runner and status (`coding-loop/FR-10298`, `coding-loop/FR-10299`)
 
-- [ ] 1.1 `Lagrange.Loop.Followup.rest/2` and `write/5` move the held tasks of a change into `<change>-followup`; `Lagrange.Loop.Blocked.change_holds/2` names the runs held on a change; the runner's `finish/3` splits and archives in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`; scenarios `coding-loop/FR-10298/S1` and `coding-loop/FR-10298/S2` in `packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs`. {tokens: 30000} {tier: standard}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the `rest_elsewhere/4` clause of `finish/3` never taken
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs:70 -- coding-loop/FR-10298/S1
+- [x] 1.1 `Lagrange.Loop.Followup.rest/2` and `write/5` move the held tasks of a change into `<change>-followup`; `Lagrange.Loop.Blocked.change_holds/2` names the runs held on a change; the runner's `finish/3` splits and archives in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`; scenarios `coding-loop/FR-10298/S1` and `coding-loop/FR-10298/S2` in `packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs`. {tokens: 30000} {tier: standard}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1255 -- the `rest_elsewhere/4` clause of `finish/3` never taken
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs:73 -- coding-loop/FR-10298/S1
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs` green.
-- [ ] 1.2 `Lagrange.Loop.Status.archive_ready_lines/1` and the `Archive-ready:` block of the report, one query for the last finish event of each change; scenario `coding-loop/FR-10299/S1`. {tokens: 15000} {tier: deep}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- a change whose rest waits elsewhere left out of the list
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs:117 -- coding-loop/FR-10299/S1
+- [x] 1.2 `Lagrange.Loop.Status.archive_ready_lines/1` and the `Archive-ready:` block of the report, one query for the last finish event of each change; scenario `coding-loop/FR-10299/S1`. {tokens: 15000} {tier: deep}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex:715 -- a change whose rest waits elsewhere left out of the list
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rest_elsewhere_test.exs:120 -- coding-loop/FR-10299/S1
   Verify: as 1.1.
 
 ## 2. The readonly step and an archive commit (`verification/FR-9202`)
