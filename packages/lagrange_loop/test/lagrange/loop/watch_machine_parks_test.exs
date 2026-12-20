@@ -214,4 +214,80 @@ defmodule Lagrange.Loop.WatchMachineParksTest do
     assert [%{data: %{"verdict" => "waiting", "base" => ^main}}] = events(loop, "verdict")
     assert [%{kind: "harness"}] = runs(loop)
   end
+
+  @tag scenario: "coding-loop/FR-10465/S1"
+  test "a machine park past its backoff is retried on an unmoved base, steward or not", %{
+    dir: dir
+  } do
+    root = repo!(dir, @one)
+    loop = loop!(root)
+    run = parked!(root, loop, "harness")
+    later = DateTime.add(DateTime.utc_now(), 16 * 60)
+
+    assert tick(root, start: fn _, _, _ -> :ok end).start == []
+    assert [%{state: :waiting}] = Inbox.waiting(root)
+
+    decision = tick(root, now: later)
+
+    assert decision.start == [["c"]]
+    assert %{ask: "withdrawn: retried after its backoff"} = Ash.get!(TaskRun, run.id)
+  end
+
+  @tag scenario: "coding-loop/FR-10465/S2"
+  test "spent machine retries become one orchestrator item per cause", %{dir: dir} do
+    root = repo!(dir, @one)
+    held!(root)
+
+    for _try <- 1..2 do
+      parked!(root, loop!(root), "harness")
+      move_main!(root)
+      assert tick(root).start == [["c"]]
+    end
+
+    loop = loop!(root)
+    first = parked!(root, loop, "harness")
+    second = parked!(root, loop, "harness", task: "2.1")
+    move_main!(root)
+
+    decision = tick(root)
+    tick(root)
+
+    assert decision.start == []
+    assert wait(decision, "c") =~ "waits on item machine:harness"
+
+    assert [item] =
+             for(i <- Inbox.items(root), String.starts_with?(i.key || "", "machine:"), do: i)
+
+    assert item.key == "machine:harness"
+    assert item.addressee == "orchestrator"
+    assert Enum.sort(item.data["runs"]) == Enum.sort([first.id, second.id])
+    refute Enum.any?(Inbox.items(root), &String.starts_with?(&1.key || "", "raised:"))
+  end
+
+  @tag scenario: "coding-loop/FR-10466/S1"
+  test "a run waiting with no ask in an ended loop is withdrawn and its change starts", %{
+    dir: dir
+  } do
+    root = repo!(dir, @one)
+    loop = loop!(root)
+
+    run =
+      TaskRun
+      |> Ash.create!(
+        %{loop_id: loop.id, repo_root: root, change: "c", task: "1.1", branch: "c"},
+        action: :start
+      )
+      |> Ash.update!(%{ask: nil}, action: :park)
+
+    later = DateTime.add(DateTime.utc_now(), 31 * 60)
+    assert Inbox.orphans(root) == []
+    assert [_] = Inbox.orphans(root, later)
+    assert Lagrange.Loop.Orchestrator.brief(root, now: later).body =~ "orphans: 1 waiting run(s)"
+
+    decision = tick(root, now: later)
+
+    assert decision.start == [["c"]]
+    assert %{state: :failed, ask: "withdrawn: " <> _} = Ash.get!(TaskRun, run.id)
+    assert Inbox.orphans(root, later) == []
+  end
 end

@@ -377,6 +377,24 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       tick(root, now: hours_on(3))
       assert Ash.get!(TaskRun, run.id).state == :waiting
     end
+
+    @tag scenario: "coding-loop/FR-10469/S1"
+    test "a change hold is read again once a pin moves on the base", %{dir: dir} do
+      root = repo!(dir, @single)
+      run = held!(root, loop!(root, :waiting), "change:x")
+
+      assert tick(root).start == []
+      assert Ash.get!(TaskRun, run.id).state == :waiting
+
+      write!(root, "mix.lock", "%{ash_sdui: \"25d5e65\"}\n")
+      git!(root, ["add", "-A"])
+      git!(root, ["commit", "-q", "-m", "pin ash_sdui"])
+
+      assert tick(root).start == [["c"]]
+
+      assert Ash.get!(TaskRun, run.id).ask ==
+               "withdrawn: the hold change:x is read again: mix.lock moved on the base"
+    end
   end
 
   describe "asks" do

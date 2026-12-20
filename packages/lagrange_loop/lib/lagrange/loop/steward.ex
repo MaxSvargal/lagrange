@@ -40,6 +40,8 @@ defmodule Lagrange.Loop.Steward do
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.{Git, Verdicts, VerdictReact}
 
   alias Lagrange.Loop.Steward.{
@@ -386,6 +388,7 @@ defmodule Lagrange.Loop.Steward do
 
       {:ok, policy} ->
         {policy, refused} = refuse(policy, ctx)
+        policy = %{policy | entries: policy.entries ++ delegated(ctx)}
         fetched = fetch(ctx)
         rows = Verdicts.read(ctx.stream)
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
@@ -409,6 +412,24 @@ defmodule Lagrange.Loop.Steward do
 
         {state, first ++ refused ++ fetched ++ resumed ++ Enum.reverse(results)}
     end
+  end
+
+  # `coding-loop/FR-10468`: each open `delegate` ledger entry of the repository
+  # answers the asks of its shape (the key) with its text.
+  defp delegated(ctx) do
+    Lagrange.Loop.Store.LedgerEntry
+    |> Ash.Query.for_read(:in_repo, %{repo_root: ctx.root})
+    |> Ash.Query.filter(kind == "delegate" and state == "open")
+    |> Ash.read!()
+    |> Enum.map(fn entry ->
+      %{
+        id: "delegate:" <> entry.key,
+        action: :answer,
+        repo: ctx.repo,
+        trigger: %{"row" => ["ask"], "shape" => [entry.key]},
+        limits: [answer: entry.text]
+      }
+    end)
   end
 
   # FR-1612: an entry whose action needs a verb the host lacks takes no

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-20
+status: draft
+level: process
+metric: machine_fault_asks_answered_by_hand_per_day lower
+depends_on: [retry-a-run-parked-on-a-machine-fault]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

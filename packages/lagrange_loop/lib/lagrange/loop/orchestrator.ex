@@ -351,7 +351,7 @@ defmodule Lagrange.Loop.Orchestrator do
         open_entries(root, "merge"),
         "mix lagrange.loop ledger list --kind merge"
       ),
-      waiting(root),
+      waiting(root, opts[:now] || DateTime.utc_now()),
       approved(root, base),
       part("notices", notices(root), "mix lagrange.loop inbox"),
       part("holds and budget", holds(root), "mix lagrange.loop status", [
@@ -648,7 +648,7 @@ defmodule Lagrange.Loop.Orchestrator do
     |> Ash.read!()
   end
 
-  defp waiting(root) do
+  defp waiting(root, now) do
     asks =
       for run <-
             TaskRun
@@ -681,7 +681,15 @@ defmodule Lagrange.Loop.Orchestrator do
       |> Enum.map_join(", ", fn {addressee, n} -> "#{addressee} #{n}" end)
 
     title = if rows == [], do: "waiting", else: "waiting (#{length(rows)}: #{counts})"
-    part(title, Enum.map(rows, &elem(&1, 3)), nil)
+    part(title, Enum.map(rows, &elem(&1, 3)), nil, orphans(root, now))
+  end
+
+  # `coding-loop/FR-10466`: the runs of ended loops waiting with no ask, the next tick withdraws.
+  defp orphans(root, now) do
+    case Inbox.orphans(root, now) do
+      [] -> []
+      runs -> ["orphans: #{length(runs)} waiting run(s) with no ask in ended loops"]
+    end
   end
 
   defp answer_cause(%{kind: "host_idle", data: %{"cause" => id}}),

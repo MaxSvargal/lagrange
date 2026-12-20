@@ -4,10 +4,12 @@ defmodule Lagrange.Loop.MachineParks do
   each waiting run of the change has the kind `harness`, `base_moved` or
   `stale_approval` (`coding-loop/FR-792`). `heads/4` reads one head per such
   change: `:moved` once the base moved past the commit each park recorded
-  and the steward retries nothing, `:kept` until then, and `:spent` after
-  the retries of one of its tasks. A change that also holds a run parked
-  otherwise reads `:agent` and waits on that run's ask. `retry/2` withdraws
-  the runs of a moved head, for the watch to start the change again.
+  and the steward retries nothing, or once the park's backoff passed
+  (`coding-loop/FR-10465`), `:kept` until then, and `:spent` after the
+  `machine_retries` of one of its tasks. A change that also holds a run
+  parked otherwise reads `:agent` and waits on that run's ask. `retry/2`
+  withdraws the runs of a moved head, for the watch to start the change
+  again; `spent/2` keeps one orchestrator item per cause of the spent heads.
   """
   @moduledoc tier: :internal
 
@@ -19,7 +21,10 @@ defmodule Lagrange.Loop.MachineParks do
 
   @kinds ~w(harness base_moved stale_approval)
   @per_run 2
+  @backoff_minutes 15
   @reason "retried on a moved base"
+  @backed_off "retried after its backoff"
+  @prefix "machine:"
 
   @typedoc "One change's head: the runs it waits on, its wait line and its dependants' words."
   @type head :: %{
@@ -32,8 +37,11 @@ defmodule Lagrange.Loop.MachineParks do
   @doc """
   The heads by change of `root` at the base commit `commit`, for the changes
   whose newest code loop in `newest` ended and whose runs neither run nor
-  hold a recorded decision. `opts[:policy]` is the steward's policy file and
-  `opts[:load]` the host's load, under which a harness park's cause is gone.
+  hold a recorded decision. `opts[:policy]` is the steward's policy file,
+  `opts[:load]` the host's load, under which a harness park's cause is gone,
+  `opts[:retries]` the tries of a task (default #{@per_run}), `opts[:backoff]`
+  the minutes after a park before its first retry, doubled at each try
+  (default #{@backoff_minutes}), and `opts[:now]` the clock.
   """
   @spec heads(Path.t(), String.t() | nil, %{String.t() => struct()}, keyword()) ::
           %{String.t() => head()}
@@ -48,19 +56,54 @@ defmodule Lagrange.Loop.MachineParks do
       %{}
     else
       taken = taken(root)
-      steward = steward_retries?(root, opts)
-      load = opts[:load]
+
+      ctx = %{
+        steward: steward_retries?(root, opts),
+        load: opts[:load],
+        retries: opts[:retries] || @per_run,
+        backoff: (opts[:backoff] || @backoff_minutes) * 60,
+        now: opts[:now] || DateTime.utc_now()
+      }
 
       for {change, runs} <- parked, not MapSet.member?(taken, change), into: %{} do
-        {change, head(root, commit, change, runs, {steward, load})}
+        {change, head(root, commit, change, runs, ctx)}
       end
     end
   end
 
   @doc "Withdraws the runs of a moved `head`; their asks close as retried."
   @spec retry(Path.t(), head()) :: :ok
-  def retry(root, %{case: :moved, runs: runs}),
-    do: Enum.each(runs, &Inbox.withdraw_run(root, &1, @reason))
+  def retry(root, %{case: :moved, runs: runs} = head),
+    do: Enum.each(runs, &Inbox.withdraw_run(root, &1, Map.get(head, :reason, @reason)))
+
+  @doc """
+  Keeps open one orchestrator item `machine:CAUSE` per cause of the `:spent`
+  heads of `heads` and closes the rest (`coding-loop/FR-10465`); a spent
+  run's own fold item closes into it.
+  """
+  @spec spent(Path.t(), %{String.t() => head()}) :: :ok
+  def spent(root, heads) do
+    runs = for {_change, %{case: :spent, runs: runs}} <- heads, run <- runs, do: run
+    Enum.each(runs, &Inbox.unfold/1)
+
+    wanted =
+      for {cause, runs} <- Enum.group_by(runs, &cause(root, &1)) do
+        named = Enum.map_join(runs, ", ", &"#{&1.change} #{&1.task} (#{short(&1)})")
+
+        %{
+          kind: "alert",
+          addressee: "orchestrator",
+          key: @prefix <> cause,
+          reason:
+            "#{length(runs)} run(s) parked on the machine cause #{cause} spent their retries: " <>
+              "#{named}; fix the cause, then answer one run with mix lagrange.loop answer",
+          data: %{"cause" => cause, "runs" => Enum.map(runs, & &1.id)}
+        }
+      end
+
+    Inbox.sync(root, @prefix, wanted)
+    :ok
+  end
 
   defp machine?(run), do: run.kind in @kinds
 
@@ -76,10 +119,10 @@ defmodule Lagrange.Loop.MachineParks do
     MapSet.new(running ++ decided, & &1.change)
   end
 
-  defp head(root, commit, change, runs, {steward, load}) do
+  defp head(root, commit, change, runs, ctx) do
     case Enum.reject(runs, &machine?/1) do
       [run | _] -> agent(run, runs)
-      [] -> machine(root, commit, change, runs, {steward, load})
+      [] -> machine(root, commit, change, runs, ctx)
     end
   end
 
@@ -94,31 +137,35 @@ defmodule Lagrange.Loop.MachineParks do
     }
   end
 
-  defp machine(root, commit, change, runs, {steward, load}) do
+  defp machine(root, commit, change, runs, ctx) do
     {run, tried} =
       runs |> Enum.map(&{&1, tried(root, change, &1.task)}) |> Enum.max_by(&elem(&1, 1))
 
     cond do
-      tried >= @per_run ->
-        said = "its #{@per_run} machine retries are spent"
+      tried >= ctx.retries ->
+        said = "its #{ctx.retries} machine retries are spent"
 
         %{
           case: :spent,
           runs: runs,
-          line: "#{said}; run #{short(run)} (#{run.kind}) waits on its ask",
-          blocker: "#{said}; run #{short(run)} waits on its ask"
+          line: "#{said}; run #{short(run)} (#{run.kind}) waits on item #{@prefix}#{run.kind}",
+          blocker: "#{said}; run #{short(run)} waits on the orchestrator"
         }
 
-      not steward and Enum.all?(runs, &(moved?(root, commit, &1) or cleared?(root, &1, load))) ->
-        retrying(:moved, run, runs, tried)
+      not ctx.steward and
+          Enum.all?(runs, &(moved?(root, commit, &1) or cleared?(root, &1, ctx.load))) ->
+        retrying(:moved, run, runs, tried, ctx)
+
+      Enum.all?(runs, &backed_off?(root, &1, tried, ctx)) ->
+        Map.put(retrying(:moved, run, runs, tried, ctx), :reason, @backed_off)
 
       true ->
-        retrying(:kept, run, runs, tried)
+        retrying(:kept, run, runs, tried, ctx)
     end
   end
 
-  defp retrying(kind, run, runs, tried) do
-    line = "retrying (#{run.kind}, try #{tried + 1} of #{@per_run})"
+  defp retrying(kind, run, runs, tried, ctx) do
+    line = "retrying (#{run.kind}, try #{tried + 1} of #{ctx.retries})"
     %{case: kind, runs: runs, line: line, blocker: line}
   end
 
@@ -128,15 +175,22 @@ defmodule Lagrange.Loop.MachineParks do
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(
       change == ^change and task == ^task and kind == "skipped" and
-        fragment("?->>'reason'", data) == ^@reason
+        fragment("?->>'reason'", data) in [^@reason, ^@backed_off]
     )
     |> Ash.count!()
   end
 
   # `coding-loop/FR-476`'s test on the base commit the park recorded.
   defp moved?(root, commit, run) do
-    base = base(root, run)
+    base = park(root, run)[:base]
     is_binary(base) and commit != base and Git.ancestor?(root, base, commit)
+  end
+
+  # `coding-loop/FR-10465`: the watch retries a machine park by itself once
+  # `backoff * 2^tried` seconds passed since the park, whatever the steward does.
+  defp backed_off?(root, run, tried, ctx) do
+    at = park(root, run)[:at] || run.inserted_at
+    DateTime.diff(ctx.now, at) >= ctx.backoff * Integer.pow(2, tried)
   end
 
   # `coding-loop/FR-1946`: a harness park's cause is gone once the host's load is
@@ -148,7 +202,8 @@ defmodule Lagrange.Loop.MachineParks do
 
   defp cleared?(_root, _run, _load), do: false
 
-  defp base(root, run) do
+  # The park's verdict row: the base commit it recorded, its time and its cause.
+  defp park(root, run) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
@@ -156,10 +211,16 @@ defmodule Lagrange.Loop.MachineParks do
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do
-      %{data: %{"base" => base}} -> base
-      _ -> nil
+      %{data: data, inserted_at: at} ->
+        cause = data["class"] || data["cause"] || data["environment"]
+        %{base: data["base"], at: at, cause: cause}
+
+      _ ->
+        %{}
     end
   end
+
+  defp cause(root, run), do: park(root, run)[:cause] || run.kind
 
   # Whether the steward retries this repository's machine parks: its policy
   # reads, holds a `retry` entry for it, and no hold stops it.

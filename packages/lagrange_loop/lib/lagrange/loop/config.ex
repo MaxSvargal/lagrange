@@ -24,7 +24,9 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-272` to `coding-loop/FR-274`), `stall_retries:` and
     `stall_cooldown_minutes:`, a stalled change's restarts (`coding-loop/FR-476`),
     `failed_retries:` and `failed_retry_hours:`, a failed change's restarts
-    (`coding-loop/FR-665`), and `idle_use:` and `parked_minutes:`, when a host
+    (`coding-loop/FR-665`), `machine_retries:` and `machine_backoff_minutes:`, the
+    tries of a machine park and the backoff before the first (`coding-loop/FR-10465`),
+    and `idle_use:` and `parked_minutes:`, when a host
     is idle behind asks (`coding-loop/FR-431`); `slot_wait_minutes:`,
     `steward_silent_minutes:` (nil: six times the steward's period) and
     `converge_hours:`, the `slot_wait`, `steward_silent` and `host_behind`
@@ -254,6 +256,8 @@ defmodule Lagrange.Loop.Config do
     stall_cooldown_minutes: 30,
     failed_retries: 2,
     failed_retry_hours: 6,
+    machine_retries: 2,
+    machine_backoff_minutes: 15,
     idle_use: 0.5,
     parked_minutes: 30,
     slot_wait_minutes: 30,
@@ -685,7 +689,9 @@ defmodule Lagrange.Loop.Config do
     :stall_retries,
     :stall_cooldown_minutes,
     :failed_retries,
-    :failed_retry_hours
+    :failed_retry_hours,
+    :machine_retries,
+    :machine_backoff_minutes
   ]
 
   defp vitals!(section) do

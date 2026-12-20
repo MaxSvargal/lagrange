@@ -541,7 +541,7 @@ defmodule Lagrange.Loop.Blocked do
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do
-      %{data: data} -> data
+      %{data: data, inserted_at: at} -> Map.put(data, "held_at", at)
       nil -> %{}
     end
   end
@@ -556,14 +556,44 @@ defmodule Lagrange.Loop.Blocked do
 
   @doc """
   Ends each held run of `root` whose hold lifts at `commit`, so its change
-  starts again with no answer. The lifted runs.
+  starts again with no answer, and each run held on a change whose pins or
+  cited files moved on the base since the hold (`coding-loop/FR-10469`), so
+  its coder reads its evidence again and goes on or restates the hold. The
+  lifted runs.
   """
   @spec lift(Path.t(), String.t()) :: [struct()]
   def lift(root, commit) do
-    for {run, %{"hold" => hold}} <- held(root),
-        lifted?(root, commit, run.change, hold),
-        do: Inbox.withdraw_run(root, run, "the hold #{hold} lifted")
+    for {run, %{"hold" => hold} = data} <- held(root),
+        reason = lift_reason(root, commit, run.change, data),
+        do: Inbox.withdraw_run(root, run, "the hold #{hold} #{reason}")
   end
+
+  defp lift_reason(root, commit, change, %{"hold" => hold} = data) do
+    cond do
+      lifted?(root, commit, change, hold) -> "lifted"
+      path = moved_since(root, commit, data) -> "is read again: #{path} moved on the base"
+      true -> nil
+    end
+  end
+
+  @pins ~w(mix.lock)
+  @cited ~r{[\w.-]+/[\w./-]*\w|[\w-]+\.(?:ex|exs|lock|md|yaml|yml|json|toml)\b}
+
+  defp moved_since(root, commit, %{"hold" => "change:" <> _, "held_at" => %DateTime{} = at} = d) do
+    paths = Enum.uniq(@pins ++ List.flatten(Regex.scan(@cited, d["evidence"] || "")))
+
+    with {:ok, out} <- Git.run(root, ["log", "-1", "--format=%cI %H", commit, "--" | paths]),
+         [stamp, sha] <- String.split(String.trim(out), " "),
+         {:ok, moved, _} <- DateTime.from_iso8601(stamp),
+         true <- DateTime.compare(moved, DateTime.truncate(at, :second)) != :lt,
+         {:ok, names} <- Git.run(root, ["show", "--format=", "--name-only", sha, "--" | paths]) do
+      names |> String.split("\n", trim: true) |> List.first()
+    else
+      _ -> nil
+    end
+  end
+
+  defp moved_since(_root, _commit, _data), do: nil
 
   @doc """
   One line per prerequisite the held runs of `root` wait on, with their

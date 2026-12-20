@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-20
+status: draft
+level: process
+depends_on: []
+blast_radius: coupled
+stream: gates
+origin: orchestrator
+metric: loop_host_io_pressure_full_avg60_pct lower

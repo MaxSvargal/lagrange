@@ -6612,8 +6612,10 @@ defmodule Lagrange.Loop.Runner do
   end
 
   # `coding-loop/FR-792`: the kind is read from the runner's facts, not the ask.
-  defp park_kind(_st, _task, %{"environment" => env}) when env in ["harness", "slot"],
-    do: "harness"
+  # `coding-loop/FR-10465`: a seat, build-root or load fault is the machine's too.
+  defp park_kind(_st, _task, %{"environment" => env})
+       when env in ~w(harness slot not_ready build_race unreachable seat_output load_red),
+       do: "harness"
 
   defp park_kind(_st, _task, %{"red_main" => _files}), do: "red_main"
 
