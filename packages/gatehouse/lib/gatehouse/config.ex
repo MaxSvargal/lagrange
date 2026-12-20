@@ -178,6 +178,8 @@ defmodule Gatehouse.Config do
      "A read-only pass store, a path or HOST:PATH, merged before a selection."},
     {"GATEHOUSE_STEP_SILENT_S", :integer, "900",
      "Seconds a running step may print nothing before it is stopped red; 0 never."},
+    {"GATEHOUSE_TASK_GATE", :path, nil,
+     "The runner's task gate result file naming the Caught-by tests that ran green."},
     {"GATEHOUSE_TEST_CASES", :integer, nil, "Pins the cases a test run is sized for."},
     {"GATEHOUSE_TEST_LANES", :integer, nil, "Pins the test lanes run at once."},
     {"GATEHOUSE_TEST_PARTITIONS", :integer, nil, "Pins the partitions of a test lane."},

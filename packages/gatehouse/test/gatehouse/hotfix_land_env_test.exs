@@ -55,9 +55,12 @@ defmodule Gatehouse.HotfixLandEnvTest do
     {out, status} =
       System.cmd(
         "sh",
-        ["-c", "#{System.find_executable("elixir")} #{GitFixture.pa_args()} -e '#{land}'"],
+        ["-c", "#{System.find_executable("elixir")} -e '#{land}'"],
         cd: work,
-        env: [{"MIX_ENV", nil}],
+        env: [
+          {"MIX_ENV", nil},
+          {"ELIXIR_ERL_OPTIONS", Enum.map_join(:code.get_path(), " ", &"-pa #{&1}")}
+        ],
         stderr_to_stdout: true
       )
 
