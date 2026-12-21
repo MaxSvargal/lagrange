@@ -29,6 +29,7 @@ defmodule Lagrange.Loop.HandRunSlotTest do
 
     script!(bin, "systemd-run", """
     printf '%s\\n' "$*" >> #{bin}/systemd-run.calls
+    printf '%s %s\\n' "${LAGRANGE_PATH:-none}" "${MIX_BUILD_ROOT:-none}" >> #{bin}/systemd-run.env
     ext=service
     while [ $# -gt 0 ] && [ "$1" != "--" ]; do
       case "$1" in --unit) unit=$2; shift ;; --slice) slice=$2; shift ;; --scope) ext=scope ;; esac
@@ -212,5 +213,24 @@ defmodule Lagrange.Loop.HandRunSlotTest do
     assert call =~ "--unit lagrange-answer-#{short(run)} "
     assert call =~ "--slice #{@slice} "
     assert hd(decided(run)).data["delivery"] == "started"
+  end
+
+  test "a delivery unit runs the runtime the watch runs", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = manager!(dir, [])
+    run = waiting_run!(root, "c")
+    runtime = Path.join(dir, "resher-5bf38a5499")
+
+    LagrangeTestKit.Env.with_env(%{
+      "LAGRANGE_PATH" => runtime,
+      "MIX_BUILD_ROOT" => runtime <> ".build"
+    })
+
+    loop!(root, ["answer", short(run), "use the sku"], bin)
+    unit_tick(root, bin)
+
+    assert [call] = deliveries(bin)
+    assert call =~ "--setenv LAGRANGE_PATH --setenv MIX_BUILD_ROOT "
+    assert File.read!(Path.join(bin, "systemd-run.env")) =~ "#{runtime} #{runtime}.build\n"
   end
 end

@@ -96,4 +96,25 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
 
     assert reason =~ "was not delivered after 3 tries"
   end
+
+  test "a delivery that fails twice on one cause raises one harness item and waits", %{dir: dir} do
+    {root, run, _script} = parked!(dir, %{write: %{"lib/a.ex" => "a"}})
+    [{^run, rec_item}] = Enum.filter(Delivery.recorded(root), fn {r, _} -> r.id == run.id end)
+    rec = {run, rec_item}
+    later = DateTime.add(DateTime.utc_now(), 3600)
+    dead = fn cpu -> "Unchecked dependencies; Consumed #{cpu}s CPU time" end
+
+    assert Delivery.failed(root, rec, dead.("1.2"), waits: true) == :retry
+    assert Delivery.due?(root, rec, later)
+    assert Delivery.failed(root, rec, dead.("3.4"), waits: true) == :retry
+    refute Delivery.due?(root, rec, later)
+
+    key = "harness:delivery:" <> String.slice(run.id, 0, 8)
+
+    assert [%{addressee: "orchestrator", reason: reason}] =
+             Enum.filter(Inbox.items(root), &(&1.key == key))
+
+    assert reason =~ "failed twice on one cause: Unchecked dependencies"
+    assert item(run).decision == "go on"
+  end
 end
