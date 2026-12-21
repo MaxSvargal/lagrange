@@ -56,7 +56,7 @@
 #   repository and every build a running VM holds (coding-loop/FR-324). The VM loads its paths with no deps check, so
 #   it never takes Mix's build lock (coding-loop/FR-2130). `mix gatehouse.lane.push` runs the same way, since it reads
 #   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help`, `mix -v`, `mix --version`,
-#   `local.hex`, `local.rebar` and `archive.*` run here too, with the real mix; they compile nothing.
+#   `local.hex`, `local.rebar`, `deps.get` and `archive.*` run here too, with the real mix; they compile nothing.
 #   Inside a lane-gate seat run (LANE_GATE_EXIT or LANE_GATE_RUN set) every command runs here with the real mix: the seat
 #   is the place the run was sent to, never a host to send it on from.
 #
@@ -263,7 +263,7 @@ for a in ${args[@]+"${args[@]}"}; do
   case "$a" in -*) ;; *) task="$a" && break ;; esac
 done
 case "$task:${1:-}" in
-  help:* | local.hex:* | local.rebar:* | archive:* | archive.*:* | :-v | :--version | :-h | :--help)
+  help:* | local.hex:* | deps.get:* | local.rebar:* | archive:* | archive.*:* | :-v | :--version | :-h | :--help)
     exec "$real" ${args[@]+"${args[@]}"} ;;
 esac
 class="${LAGRANGE_MIX_CLASS:-lane}"
