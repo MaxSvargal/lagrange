@@ -41,6 +41,15 @@ defmodule Gatehouse.HeavyRun.RoomTest do
       assert Room.held("lane", %{@quiet | avail_mb: 9000, swap_mb: 6400}, 64) =~
                "9000 MB available less 6400 MB of swap in use"
     end
+
+    test "lane prep is held by the disk and memory only, never by CPU pressure or busy cores" do
+      loaded = %{@quiet | cpu_some: 41.2, idle: 0.01}
+
+      assert Room.held("lane", loaded, 64) == nil
+      assert Room.held("gate", loaded, 64) =~ "cpu pressure 41.2"
+      assert Room.held("turn", %{loaded | cpu_some: 2.0}, 64) =~ "0.6 idle cores of 64"
+      assert Room.held("lane", %{loaded | io_full: 36.0}, 64) =~ "at or over 35.0"
+    end
   end
 
   describe "deployment/FR-9362/S3" do

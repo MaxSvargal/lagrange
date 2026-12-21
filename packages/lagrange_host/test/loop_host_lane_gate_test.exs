@@ -281,6 +281,21 @@ exit 0
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
     end
 
+    test "a seat over the converged clones is never taken: the run is busy, not refused",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      env = seats!(dir, 3)
+      File.rm_rf!(seat(dir, 3))
+      hold(dir, 1, "tree aaaa from lane-one")
+      hold(dir, 2, "tree bbbb from lane-two")
+
+      {out, 75} = entry(dir, bundle, env)
+
+      assert out =~ "all 3 lane-gate seats of demo are busy", out
+      refute out =~ "no clone", out
+      refute File.exists?(Path.join(logs(dir), "lane-gate-demo-3.lock"))
+    end
+
     test "with a seat free and fewer idle cores than the floor it exits 75 naming both",
          %{tmp_dir: dir} do
       %{bundle: bundle} = lane_bundle(dir)
