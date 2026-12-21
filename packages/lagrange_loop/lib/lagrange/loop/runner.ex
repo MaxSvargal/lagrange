@@ -1052,7 +1052,7 @@ defmodule Lagrange.Loop.Runner do
           Land.queued(st.root, st.worktree, branch, base,
             subject: task.change,
             body: "Lands its converged task #{task.id}.",
-            grade: &graded(st, &1, task.change),
+            grade: &land_graded(st, &1, task.change),
             merged: &Finish.merged(&1, st.config[:finish][:merged]),
             push: mode,
             steps: st.land_steps
@@ -1081,6 +1081,14 @@ defmodule Lagrange.Loop.Runner do
     else
       _not_landed_here -> st
     end
+  end
+
+  # `coding-loop/FR-10309`: a rebased head whose tree holds a recorded pass of the finish gate
+  # lands on it, with no second run and no seat wait.
+  defp land_graded(st, wt, change) do
+    if Gatehouse.Gates.passed?(st.config[:finish_gate], "HEAD", wt),
+      do: %{passed: true, findings: []},
+      else: graded(st, wt, change)
   end
 
   @land_with ~r/\{land: with ([\d.]+)\}/

@@ -38,7 +38,9 @@ defmodule Lagrange.Loop.TaskLandTest do
     assert Path.wildcard(Path.join(root, "openspec/changes/archive/*-c")) == []
   end
 
-  defp two!(dir) do
+  @precommit_finish "[models: [coder: \"opus\", fallback: \"sonnet\"], finish_gate: \"precommit\"]"
+
+  defp two!(dir, config \\ @config) do
     change =
       planned("status: approved\n", %{
         tasks:
@@ -46,7 +48,7 @@ defmodule Lagrange.Loop.TaskLandTest do
         spec: @spec_text
       })
 
-    repo!(dir, %{"c" => change}, config: @config)
+    repo!(dir, %{"c" => change}, config: config)
   end
 
   @wait %{"kind" => "waits_on_change", "on" => "x", "evidence" => "openspec list: x in progress"}
@@ -63,6 +65,43 @@ defmodule Lagrange.Loop.TaskLandTest do
     assert [%{data: %{"task" => "1.1", "merge" => merge}}] = events(loop, "task_landed")
     assert merge == git!(root, ["rev-parse", "main"])
     assert git!(root, ["show", "main:lib/c1.ex"]) == "ok 1"
+  end
+
+  @tag scenario: "coding-loop/FR-10309/S1"
+  test "a task whose tree holds a recorded pass lands with no second gate run", %{dir: dir} do
+    assert landing_checks(dir, true) == 1
+    assert landing_checks(dir, false) == 2
+  end
+
+  defp landing_checks(dir, record?) do
+    root = two!(Path.join(dir, "record-#{record?}"), @precommit_finish)
+    test = self()
+    note = %{"done" => "nothing", "fragile" => "nothing", "next" => "wait", "blocked" => @wait}
+
+    check = fn wt, _gate, _base, _opts ->
+      check = check(wt)
+      if record? and check.passed, do: Gatehouse.Gates.record_pass(wt, check.tree)
+      send(test, {:task_tree_check, check.tree})
+      check
+    end
+
+    {{:ok, :waiting, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok 1"}}, %{note: note}],
+        review: [],
+        check: check
+      )
+
+    assert [%{data: %{"merge" => merge}}] = events(loop, "task_landed")
+    tree = git!(root, ["rev-parse", merge <> "^2^{tree}"])
+    Enum.count(checked([]), &(&1 == tree))
+  end
+
+  defp checked(trees) do
+    receive do
+      {:task_tree_check, tree} -> checked([tree | trees])
+    after
+      0 -> trees
+    end
   end
 
   @tag scenario: "coding-loop/FR-10309/S1"
