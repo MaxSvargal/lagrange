@@ -56,6 +56,38 @@ defmodule Gatehouse.GithooksTest do
     assert git!(root, ["config", "core.hooksPath"]) == ".githooks"
   end
 
+  test "a held config lock neither blocks an installed hooks path nor a new one", %{tmp_dir: root} do
+    git!(root, ["init", "-b", "main", "-q"])
+    assert Githooks.install(root) == :ok
+    lock = Path.join(root, ".git/config.lock")
+    File.write!(lock, "")
+
+    assert Githooks.install(root) == :ok
+
+    File.rm!(lock)
+    git!(root, ["config", "--unset", "core.hooksPath"])
+    File.write!(lock, "")
+
+    release =
+      Task.async(fn ->
+        Process.sleep(300)
+        File.rm!(lock)
+      end)
+
+    assert Githooks.install(root) == :ok
+    Task.await(release)
+    assert git!(root, ["config", "core.hooksPath"]) == Githooks.dir()
+  end
+
+  test "two installs at once both succeed", %{tmp_dir: root} do
+    git!(root, ["init", "-b", "main", "-q"])
+
+    assert 1..8
+           |> Enum.map(fn _ -> Task.async(fn -> Githooks.install(root) end) end)
+           |> Task.await_many(10_000) ==
+             List.duplicate(:ok, 8)
+  end
+
   @tag scenario: "testing/FR-1190/S3"
   test "a hooks path naming no directory gets the shipped hooks", %{tmp_dir: root} do
     git!(root, ["init", "-b", "main", "-q"])
