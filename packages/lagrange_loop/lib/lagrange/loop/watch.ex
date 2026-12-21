@@ -2073,7 +2073,8 @@ defmodule Lagrange.Loop.Watch do
     "UMask=0002"
   ]
   @no_units "no systemd-run on PATH; --unit needs the systemd user manager"
-  @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
+  @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR) ++
+            ~w(LAGRANGE_PATH MIX_BUILD_ROOT)
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
   # (`Lagrange.Loop.Refusals` holds those), less those whose every loop was orphaned fewer than
@@ -3741,6 +3742,7 @@ defmodule Lagrange.Loop.Watch do
 
       case Lagrange.Loop.Spawn.cmd(find("systemd-run", path(opts)), args,
              stderr_to_stdout: true,
+             inherit: @passed,
              deadline: 60_000
            ) do
         {_, 0} -> :ok
@@ -3843,6 +3845,7 @@ defmodule Lagrange.Loop.Watch do
         ["--", mix, "lagrange.loop" | command]
 
     Lagrange.Loop.Spawn.cmd(find("systemd-run", path), args,
+      inherit: @passed,
       stderr_to_stdout: true,
       deadline: 60_000
     )

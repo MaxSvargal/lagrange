@@ -7,7 +7,10 @@ defmodule Lagrange.Loop.Delivery do
   still waiting records `delivery_failed`, keeps the decision for the
   watch to try again with a backoff (`due?/3`), and after the third failure
   of one decision clears it, names the fault on the item and raises one
-  `harness:delivery:` item for the orchestrator (`coding-loop/FR-10180`).
+  `harness:delivery:` item for the orchestrator (`coding-loop/FR-10180`). A
+  decision whose last two deliveries failed on one cause under the code the
+  watch still runs raises that item at once and is not due again until the
+  watch runs other code or the ask is answered again.
   The delivery's command records `delivery_began` once Mix has started it,
   before the run's turn, so the watch tells a delivery that never began
   from one that runs (`coding-loop/FR-1976`).
@@ -17,7 +20,7 @@ defmodule Lagrange.Loop.Delivery do
   require Ash.Query
   require Logger
 
-  alias Lagrange.Loop.{Decide, Inbox, Runner, Tasks}
+  alias Lagrange.Loop.{Crashes, Decide, Inbox, Runner, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @tries 3
@@ -139,11 +142,21 @@ defmodule Lagrange.Loop.Delivery do
   @spec failed(Path.t(), {struct(), struct()}, String.t(), keyword()) :: :retry | :reopened
   def failed(root, {run, item}, reason, opts \\ []) do
     waits = opts[:waits] == true
-    record(root, {run, item}, "delivery_failed", %{"reason" => reason, "waits" => waits})
+    cause = if not Runner.wait?(reason), do: String.replace(reason, ~r/\d+/, "#")
+
+    record(root, {run, item}, "delivery_failed", %{
+      "reason" => reason,
+      "waits" => waits,
+      "cause" => cause,
+      "identity" => Crashes.identity()
+    })
 
     tries = tries(root, {run, item})
 
     if waits or length(tries) < @tries do
+      if held?(root, {run, item}),
+        do: alert(root, run, item, "failed twice on one cause: #{reason}")
+
       mark(item, "queued")
       :retry
     else
@@ -159,29 +172,56 @@ defmodule Lagrange.Loop.Delivery do
         action: :revise
       )
 
-      Inbox.alert(root, nil, %{
-        kind: "alert",
-        addressee: "orchestrator",
-        change: run.change,
-        task: run.task,
-        key: "harness:delivery:" <> String.slice(run.id, 0, 8),
-        reason:
-          "run #{String.slice(run.id, 0, 8)}: the answer #{inspect(item.decision)} by " <>
-            "#{item.decided_by} was not delivered after #{@tries} tries: #{reason}",
-        data: %{"cause" => "delivery"}
-      })
-
+      alert(root, run, item, "was not delivered after #{@tries} tries: #{reason}")
       :reopened
+    end
+  end
+
+  defp alert(root, run, item, why) do
+    Inbox.alert(root, nil, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: run.change,
+      task: run.task,
+      key: "harness:delivery:" <> String.slice(run.id, 0, 8),
+      reason:
+        "run #{String.slice(run.id, 0, 8)}: the answer #{inspect(item.decision)} by " <>
+          "#{item.decided_by} #{why}",
+      data: %{"cause" => "delivery"}
+    })
+  end
+
+  defp held?(root, rec) do
+    identity = Crashes.identity()
+
+    root
+    |> of_decision(rec, ["delivery_failed"])
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(2)
+    |> Ash.read!()
+    |> case do
+      [
+        %{data: %{"cause" => c, "identity" => ^identity}},
+        %{data: %{"cause" => c, "identity" => ^identity}}
+      ]
+      when is_binary(c) ->
+        true
+
+      _ ->
+        false
     end
   end
 
   @doc """
   Whether the decision `item` holds on `run` is due again at `now`
   (`coding-loop/FR-10180`): the first retry at once, then n counted
-  failures wait 60 s * 2^(n-2) after the newest.
+  failures wait 60 s * 2^(n-2) after the newest; never while the run is held
+  on one cause.
   """
   @spec due?(Path.t(), {struct(), struct()}, DateTime.t()) :: boolean()
-  def due?(root, {run, item}, now) do
+  def due?(root, rec, now), do: not held?(root, rec) and due_after(root, rec, now)
+
+  defp due_after(root, {run, item}, now) do
     case tries(root, {run, item}) do
       tries when length(tries) < 2 ->
         true
@@ -286,17 +326,18 @@ defmodule Lagrange.Loop.Delivery do
   defp tries(root, rec),
     do: for(e <- events(root, rec), e.kind == "delivery_failed", e.data["waits"] != true, do: e)
 
-  defp events(root, {run, item}) do
+  defp events(root, rec),
+    do: root |> of_decision(rec, @kinds) |> Ash.Query.sort(seq: :asc) |> Ash.read!()
+
+  defp of_decision(root, {run, item}, kinds) do
     at = DateTime.to_iso8601(item.decided_at)
 
     Event
     |> Ash.Query.filter(
-      repo_root == ^root and task_run_id == ^run.id and kind in ^@kinds and
+      repo_root == ^root and task_run_id == ^run.id and kind in ^kinds and
         fragment("?->>'item'", data) == ^item.id and
         fragment("?->>'decided_at'", data) == ^at
     )
-    |> Ash.Query.sort(seq: :asc)
-    |> Ash.read!()
   end
 
   defp record(root, {run, item}, kind, data) do
