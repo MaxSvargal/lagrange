@@ -10,8 +10,9 @@ defmodule Lagrange.Loop.Warm do
   every file. A seed without `COMPLETE`, or whose files do not match it, is
   never read and is built again.
 
-  The key hashes `mix.lock`, the Elixir version, the OTP release, `MIX_ENV`
-  and each `config/*.exs` that configures a locked dependency. One writer
+  The key of a checkout or a commit hashes `mix.lock`, the Elixir version,
+  the OTP release and `MIX_ENV`, no config file: Mix rebuilds a dependency
+  whose compile-time config moved (`:envoutdated`). One writer
   builds a key at a time, under a `flock(1)` of `<warm>/<key>.lock`; a
   second writer waits for it, then finds `COMPLETE` and stops.
   `prune/3` keeps the 3 newest keys and drops a key unused for 7 days,
@@ -67,7 +68,7 @@ defmodule Lagrange.Loop.Warm do
 
   @doc """
   The key of the package `rel` of the checkout at `dir` (`coding-loop/FR-1600`):
-  its own `mix.lock`, else the checkout's, and its own `config/*.exs`.
+  its own `mix.lock`, else the checkout's.
   """
   @spec key_of_package(Path.t(), String.t(), keyword()) :: String.t() | nil
   def key_of_package(dir, rel, opts \\ []) do
@@ -75,15 +76,8 @@ defmodule Lagrange.Loop.Warm do
     lock = if File.regular?(Path.join(pkg, "mix.lock")), do: pkg, else: dir
 
     case File.read(Path.join(lock, "mix.lock")) do
-      {:ok, bytes} ->
-        configs =
-          for file <- Path.wildcard(Path.join([pkg, "config", "*.exs"])),
-              do: {Path.basename(file), File.read!(file)}
-
-        key(bytes, configs, opts)
-
-      {:error, _} ->
-        nil
+      {:ok, bytes} -> key(bytes, [], opts)
+      {:error, _} -> nil
     end
   end
 
@@ -96,20 +90,8 @@ defmodule Lagrange.Loop.Warm do
   @doc "The key of `commit` of the repository at `repo`, read from git."
   @spec key_of_commit(Path.t(), String.t(), keyword()) :: String.t() | nil
   def key_of_commit(repo, commit, opts \\ []) do
-    with {:ok, lock} <- Git.run(repo, ["show", "#{commit}:mix.lock"]) do
-      names =
-        case Git.run(repo, ["ls-tree", "--name-only", commit, "config/"]) do
-          {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.filter(&(&1 =~ ~r/\.exs$/))
-          _ -> []
-        end
-
-      configs =
-        for name <- names,
-            {:ok, bytes} <- [Git.run(repo, ["show", "#{commit}:#{name}"])],
-            do: {Path.basename(name), bytes}
-
-      key(lock, configs, opts)
-    else
+    case Git.run(repo, ["show", "#{commit}:mix.lock"]) do
+      {:ok, lock} -> key(lock, [], opts)
       _ -> nil
     end
   end
@@ -540,13 +522,14 @@ defmodule Lagrange.Loop.Warm do
         {:ok, target} = :file.read_link(from)
         File.ln_s!(moved(to_string(target), roots, slot), to)
 
-      {:ok, _} when copy? ->
-        File.cp!(from, to)
-
       {:ok, _} ->
-        link_file(from, to)
+        if copy? or rewritten?(from), do: File.cp!(from, to), else: link_file(from, to)
     end
   end
+
+  # Files git and rebar3 rewrite in place in a dependency (refs, logs, `_build/`):
+  # a hard link would carry the slot's write into the seed and damage it.
+  defp rewritten?(path), do: path =~ ~r{/\.git/(?!objects/)|/_build/}
 
   @doc """
   Hard-links `from` at `to`, else copies it, replacing a file already at
@@ -666,6 +649,7 @@ defmodule Lagrange.Loop.Warm do
         :none
 
       match?({:ok, _}, seed(warm, key)) ->
+        freshen(repo, commit, warm, opts)
         :present
 
       locked?(warm, key) ->
@@ -698,6 +682,48 @@ defmodule Lagrange.Loop.Warm do
         do: String.trim(key)
   end
 
+  # The built scratch checkout of `repo` follows the base at its lock key: checked out at
+  # `commit` and prepared, so a lane takes a whole build of the current base (`lend/3`).
+  defp freshen(repo, commit, warm, opts) do
+    dir = scratch_dir(warm, repo)
+
+    if File.regular?(Path.join(dir, @stamp)) and not held?(dir <> ".lock") and
+         Git.run(dir, ["rev-parse", "HEAD"]) != Git.run(repo, ["rev-parse", commit]) do
+      cmd = niced(opts[:cmd] || (&Lagrange.Loop.Prepared.run_mix/3))
+
+      (opts[:start] || (&Task.start/1)).(fn ->
+        holding(dir <> ".lock", opts, fn ->
+          with :ok <- scratch(repo, dir, commit),
+               do: Lagrange.Loop.Worktree.prepare(dir, cmd: cmd)
+        end)
+      end)
+    end
+  end
+
+  defp scratch_dir(warm, repo), do: Path.join([warm, ".scratch", Path.basename(repo)])
+
+  @doc """
+  Runs `fun` on the built scratch checkout of `repo` under `warm`, the whole build of
+  the base the watch keeps (`coding-loop/FR-446`), its lock held so no build runs in
+  it meanwhile: `fun`'s result, or `false` when there is no built one or a build
+  holds it.
+  """
+  @spec lend(Path.t(), Path.t(), (Path.t() -> term())) :: term() | false
+  def lend(warm, repo, fun) do
+    dir = scratch_dir(warm, repo)
+
+    with true <- File.regular?(Path.join(dir, @stamp)),
+         :ok <- take_lock(dir <> ".lock") do
+      try do
+        fun.(dir)
+      after
+        release_lock(dir <> ".lock")
+      end
+    else
+      _ -> false
+    end
+  end
+
   @doc "Whether a live writer holds the seed of `key`."
   @spec locked?(Path.t(), String.t()) :: boolean()
   def locked?(warm, key), do: held?(dir(warm, key) <> ".lock")
@@ -711,7 +737,7 @@ defmodule Lagrange.Loop.Warm do
   # the dependencies Mix finds stale compile (`coding-loop/FR-446`).
   defp from_commit(repo, commit, key, seed, opts) do
     warm = Path.dirname(seed)
-    scratch = Path.join([warm, ".scratch", Path.basename(repo)])
+    scratch = scratch_dir(warm, repo)
     opts = Keyword.put(opts, :cmd, niced(opts[:cmd] || (&Lagrange.Loop.Prepared.run_mix/3)))
     File.mkdir_p!(Path.dirname(scratch))
 
@@ -846,9 +872,14 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
+  # Under the scratch's lock no other git runs in it: an `index.lock` is a killed git's.
   defp scratch(repo, dir, commit) do
     steps =
       if File.exists?(Path.join(dir, ".git")) do
+        with {:ok, lock} <-
+               Git.run(dir, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]),
+             do: File.rm(lock)
+
         [
           {dir, ["checkout", "-q", "--detach", "--force", commit]},
           {dir, ["clean", "-q", "-fdx", "-e", "deps/", "-e", "_build/"]}

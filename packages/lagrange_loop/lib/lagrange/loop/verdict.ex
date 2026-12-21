@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Verdict do
   @moduledoc """
   The one owner of a failed gate or train run (`coding-loop/FR-10398`): `:code`,
   `:harness` or `:base_red`, with its cause, by ordered rules where the first match wins.
-  Evidence the run did not give (unread memory pressure, a red naming no failure) is
+  A test template that does not build is the code's, naming its migration
+  (`coding-loop/FR-10242`). Evidence the run did not give (unread memory pressure, a red naming no failure) is
   the harness's, never the coder's.
   """
   @moduledoc tier: :internal
@@ -34,6 +35,7 @@ defmodule Lagrange.Loop.Verdict do
   @timeout ~r/ExUnit\.TimeoutError|\btimed out after\b/
   @checkout ~r/DBConnection\.ConnectionError|could not checkout|connection not available/
   @seat_refused ~r/fatal: unrecognized command 'lagrange-lane-gate|Permission denied \(publickey|ssh: connect to host \S+ port \d+: Connection refused|refuses this host's key/
+  @template_red ~r{the test template does not build(?: at (\S+\.exs))?}
   @named [
     disk: ~r/No space left on device|\benospc\b/i,
     port: ~r/eaddrinuse|address already in use/i,
@@ -70,6 +72,9 @@ defmodule Lagrange.Loop.Verdict do
 
       log =~ "on the base branch" ->
         {:base_red, "base-red"}
+
+      red = Regex.run(@template_red, log) ->
+        {:code, "template: " <> (Enum.at(red, 1) || "migrations")}
 
       tests == [] and log =~ @seat_refused ->
         {:harness, "seat-refused"}

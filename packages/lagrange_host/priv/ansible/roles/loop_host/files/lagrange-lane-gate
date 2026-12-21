@@ -2345,8 +2345,10 @@ take_ready_seat() {
   return 1
 }
 
+# A seat whose clone is missing is never taken: a LANE_GATE_SEATS over the converged clones is not a seat.
 take_seat() {
   [ "$1" != "${LANE_GATE_RERUN_OF:-}" ] || return 1
+  [ -d "$(seat_clone "$1")/.git" ] || return 1
   mkdir "$(seat_lock "$1")" 2>/dev/null || return 1
   seat="$1" lock="$(seat_lock "$1")"
   echo "$$" > "$lock/pid"

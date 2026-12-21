@@ -34,6 +34,10 @@ House rules.
 - Never execute or source a file in a shared temp directory you did not
   create in this run.
 - One git command per shell call; never chain a commit.
+- Strict rules R1 to R4 of the lane protocol: a fix states its invariant
+  and lands with its end-to-end test and fault run; the hand-back names a
+  live check (command and expected value); extend an existing mechanism;
+  no personal scripts.
 - Wait on a seat run with one foreground `lagrange-lane-run REPO GATE --wait 570`
   (Bash timeout 600000), never a hand-written until-loop: its exit 75 "still
   running" means run the same command again, which waits on the same run.

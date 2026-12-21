@@ -250,6 +250,51 @@ gets here: "Keep learning" at the end.
     `mix gatehouse.openspec.skills --agents claude --check`
     (`coding-loop/FR-380`) and reinstall when it names a file. (advisory: an orchestrator practice, kept by review and not scanned)
 
+## Strict rules
+
+The four rules of `SKILL.md`, "Strict rules", with the evidence behind
+them. They bind you and every agent you brief.
+
+28. **R1 Root, not symptom.** Before a fix, write the invariant the user
+    needs ("a change with no takeable task is never prepared"). The fix
+    lands with an end-to-end test of that invariant and a fault run. The
+    same symptom fixed twice: stop and find the shared root. Lesson 3 is
+    the tuning form of this rule.
+    Why: task-level waits were fixed four times (c39bbe2d9a, 910365efb9,
+    f64fa0bc7e, 98e16b13ae), each closing one symptom inside the run, none
+    testing the invariant; the loop still prepared a slot for a change
+    with no takeable task (run ece8e291: 25 CPU minutes, every task held).
+    How: the brief of a fix lane states the invariant in one sentence and
+    asks for its end-to-end test and fault run; the reviewer refuses a fix
+    without them. (advisory: the reviewer refuses it, no gate step scans a fix's intent)
+
+29. **R2 Landed is not delivered.** A fix is done only when a live check
+    on the host shows its number moved. Lesson 2 is the landing side.
+    Why: the four fixes of lesson 28 were each called done at landing;
+    the next run showed the symptom unchanged.
+    How: the hand-back names the check, its command and expected value
+    (`mix gatehouse.lane.note live-check "COMMAND -> EXPECTED"`; the
+    pushed block prints `Live check: missing` without one). You run it on
+    the host and record the result as a ledger decision before you call
+    the work done. (advisory: lane.push prints the missing line; running the check is yours)
+
+30. **R3 One mechanism.** Before you write or brief a mechanism, search
+    for one: `docs/agents/codemap.md`, `mix gatehouse.tier --points`,
+    `git log --grep`, the specs. Extend what you find. Lesson 5 is the
+    product-copy form.
+    Why: the loop and the lanes grew two build-copy mechanisms for one
+    job, and each fix had to be made twice.
+    How: a brief names the mechanism it extends; review refuses a second
+    copy of an existing one. (advisory: duplication is judged in review)
+
+31. **R4 Platform tools, not scripts.** No personal script for a
+    recurring act; a missing command becomes a platform command with
+    docs, briefed as a lane. Lesson 1 is the hand-step form.
+    Why: an orchestrator kept about 280 hand scripts; none was tested,
+    shared or known to the next session.
+    How: when you reach for a script a second time, draft the command
+    instead and use the script only as a named bridge until it lands. (advisory: an orchestrator practice, kept by review and not scanned)
+
 ## Keep learning
 
 - **Gate failures learn by themselves.** `mix lagrange.lessons` promotes a

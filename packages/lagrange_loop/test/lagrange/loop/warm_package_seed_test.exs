@@ -123,6 +123,7 @@ defmodule Lagrange.Loop.WarmPackageSeedTest do
   test "a package at another key or absent from the seed builds as before", %{dir: dir} do
     {warm, key} = seeded!(dir)
     slot = slot!(dir, @reconfigured)
+    write!(slot, "packages/pkg/mix.lock", @new)
 
     assert :hit = Warm.seed_slot(warm, key, slot)
     assert File.read!(Path.join(slot, "_build/test/lib/dep_a/ebin/dep_a.app")) == "app"

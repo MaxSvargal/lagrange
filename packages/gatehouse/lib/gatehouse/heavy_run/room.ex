@@ -24,11 +24,14 @@ defmodule Gatehouse.HeavyRun.Room do
   # bound of 10 it waited hours behind seat runs that are not IO-admitted (178, 2026-12-20: four
   # lane preps queued 70 min at io full 25), so it has its own, higher bound.
   @io_bounds %{"lane" => 35.0, "gate" => @io_bound, "heavy" => @io_bound}
+  # Lane prep copies a build and compiles nothing: CPU pressure and busy cores never hold it, only
+  # the disk and memory (178, 2026-12-21: lane preps queued 20-30 min at load 88 of 64 cores).
+  @cpu_kinds ~w(turn gate heavy)
   @reserve_mb 4096
   @poll_ms 5_000
   @costs %{
     "turn" => %{cores: 1, mb: 1536},
-    "lane" => %{cores: 4, mb: 3072},
+    "lane" => %{cores: 1, mb: 3072},
     "gate" => %{cores: 4, mb: 6144},
     "heavy" => %{cores: 8, mb: 8192}
   }
@@ -57,10 +60,10 @@ defmodule Gatehouse.HeavyRun.Room do
     free = reading.avail_mb && reading.avail_mb - (reading.swap_mb || 0) - @reserve_mb
 
     cond do
-      at_or_over(reading.cpu_some, @cpu_bound) ->
+      kind in @cpu_kinds and at_or_over(reading.cpu_some, @cpu_bound) ->
         "cpu pressure #{reading.cpu_some} at or over #{@cpu_bound} (some avg60)"
 
-      idle != nil and idle < cores ->
+      kind in @cpu_kinds and idle != nil and idle < cores ->
         "#{idle} idle cores of #{cpus}, steal and IO wait busy, under the #{cores} of a #{kind}"
 
       Map.has_key?(@io_bounds, kind) and at_or_over(reading.io_full, @io_bounds[kind]) ->

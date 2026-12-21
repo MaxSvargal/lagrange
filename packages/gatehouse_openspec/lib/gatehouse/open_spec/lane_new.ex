@@ -3,13 +3,15 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   Creates a lane worktree ready to commit in (`testing/FR-1109`): `git worktree
   add -b lane/NAME DIR BASE`, `deps/` a copy of the shared cache of its lock
   and the dependency builds hard links into theirs (`Gatehouse.OpenSpec.DepsCache`),
-  the project's own apps of the invoking checkout's `_build/` and its
+  the project's own apps of the invoking checkout's `_build/` (of the host's warm
+  build of the base instead where a section's `lane_build/2` keeps one) and its
   `assets/node_modules` cloned in (copy-on-write where the OS allows), `npm ci` in `assets` instead when there
   is no `node_modules` to clone, then the session hook's once-per-lock
   preparation (`testing/FR-1003`) run on it, which also installs the githooks.
   Refuses an existing branch or directory before touching anything. With a
-  change, refuses it after the base's fetch when another branch or a landed
-  commit carries it (`Gatehouse.OpenSpec.Carried`, `coding-loop/FR-10011`), then
+  change, the newest unlanded lane that carries it is the default base, and the
+  change is refused after the base's fetch when another branch than the base or a
+  landed commit carries it (`Gatehouse.OpenSpec.Carried`, `coding-loop/FR-10011`), then
   claims it for the lane on the claims remote (`coding-loop/FR-241`) and
   creates nothing when the claim is taken or the remote does not answer,
   dropping the claim when the worktree is not added; the tasks of the change
@@ -54,7 +56,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   def create(root, name, opts \\ []) do
     branch = opts[:branch] || "lane/" <> name
     dir = Path.expand(opts[:dir] || default_dir(root, name))
-    base = opts[:base] || default_base(root)
+    base = opts[:base] || continued(root, opts[:change]) || default_base(root)
 
     kit = opts[:kit] && Path.expand(opts[:kit])
     env = opts[:env] || []
@@ -65,21 +67,23 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- check_free(root, branch, dir),
          {:ok, from} <- base(root, base),
          {:ok, from} <- after_base(root, from, opts[:after]),
-         :ok <- carried(root, branch, opts[:change]),
+         :ok <- carried(root, branch, opts[:change], base),
          :ok <- claim(root, branch, opts[:change]),
          {:ok, worktree_s} <-
            timed(fn -> root |> add(branch, dir, from) |> unclaim(root, opts[:change]) end),
          :ok <- loop_tasks(root, dir, opts[:change]),
-         warm? = warm?(root, dir),
+         {pool_ms, pooled?} = :timer.tc(fn -> pooled(root, dir) end, :millisecond),
+         warm? = pooled? or warm?(root, dir),
          {:ok, copy_s} <-
            timed(fn ->
-             with :ok <- warm(root, dir, env),
+             with :ok <- if(pooled?, do: :ok, else: warm(root, dir, env)),
                   :ok <- write_kit(dir, kit),
                   do: node_modules(root, dir, env)
            end) do
       {hook_s, prepared} = :timer.tc(fn -> prepare(dir, env) end, :millisecond)
+      copy_s = copy_s + pool_ms / 1000
       stages = %{"worktree_s" => worktree_s, "copy_s" => copy_s, "hook_s" => hook_s / 1000}
-      setup(root, name, stages, warm?)
+      setup(root, name, stages, %{"warm" => warm?, "pool" => pooled?})
 
       with {:ok, ^dir} <- prepared,
            :ok <- if(opts[:no_ready], do: :ok, else: ready(dir, env)) do
@@ -116,12 +120,13 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   # verification/FR-1352: a failed write is a note; the lane stands.
-  defp setup(root, name, stages, warm?) do
+  defp setup(root, name, stages, flags) do
     data =
-      Map.merge(stages, %{
+      stages
+      |> Map.merge(flags)
+      |> Map.merge(%{
         "lane" => Gatehouse.Events.key(name),
-        "total_s" => Float.round(Enum.sum(Map.values(stages)), 3),
-        "warm" => warm?
+        "total_s" => Float.round(Enum.sum(Map.values(stages)), 3)
       })
 
     case Gatehouse.Events.append(root, "lane_setup", data, source: "lane.new") do
@@ -190,10 +195,27 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  defp carried(_root, _branch, nil), do: :ok
+  # A change handed back on an unlanded lane goes on from that lane's newest tip.
+  defp continued(_root, nil), do: nil
 
-  defp carried(root, branch, change) do
-    case Gatehouse.OpenSpec.Carried.of(root, change, except: branch) do
+  defp continued(root, change) do
+    root
+    |> Gatehouse.OpenSpec.Carried.of(change)
+    |> Enum.filter(&Map.has_key?(&1, :branch))
+    |> List.last()
+    |> then(&(&1 && "origin/" <> &1.branch))
+  end
+
+  # The lane the new one starts from carries the change by design.
+  defp carried(_root, _branch, nil, _base), do: :ok
+
+  defp carried(root, branch, change, base) do
+    found =
+      for carrier <- Gatehouse.OpenSpec.Carried.of(root, change, except: branch),
+          base not in [carrier[:branch], "origin/#{carrier[:branch]}"],
+          do: carrier
+
+    case found do
       [] -> :ok
       found -> {:error, Gatehouse.OpenSpec.Carried.refusal(change, found) <> "\nnothing created"}
     end
@@ -320,6 +342,14 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     case git(root, ["worktree", "add", "-q", "-b", branch, dir, base]) do
       {_, 0} -> :ok
       {out, _} -> {:error, "git worktree add failed:\n" <> String.trim(out)}
+    end
+  end
+
+  # `coding-loop/FR-446`: the host's warm build of the base, when a section keeps one.
+  defp pooled(root, dir) do
+    case extension(root, :lane_build, 2) do
+      nil -> false
+      section -> section.lane_build(root, dir) == true
     end
   end
 

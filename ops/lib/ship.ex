@@ -268,21 +268,10 @@ defmodule Ops.Ship do
 
   defp migrate(ctx, project) do
     deps = if project == ".", do: [], else: [{"MIX_DEPS_PATH", Path.join(ctx.dir, "deps")}]
-    env = Land.child_env([{"MIX_ENV", "test"} | deps] ++ ctx.env)
-    args = ["test", "--exclude", "test"]
-    cwd = Path.join(ctx.dir, project)
 
-    case System.cmd(ctx.mix, args, cd: cwd, env: env, stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
-
-      {out, _} ->
-        IO.write(out)
-        at = with [file | _] <- Regex.run(@migration, out), do: " at " <> file
-
-        {:red,
-         "the migration chain of #{project} does not build on a scratch database#{at}:\n" <>
-           (out |> String.split("\n", trim: true) |> Enum.take(-20) |> Enum.join("\n"))}
+    case Gatehouse.Migrations.build(ctx.dir, project, Land.child_env(deps ++ ctx.env), ctx.mix) do
+      :ok -> :ok
+      {:error, message} -> {:red, message}
     end
   end
 
