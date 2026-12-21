@@ -948,7 +948,9 @@ defmodule Lagrange.Loop.Warm do
     :ok
   end
 
-  defp held?(path) do
+  @doc "Whether a process holds the lock `path`."
+  @spec held?(Path.t()) :: boolean()
+  def held?(path) do
     File.exists?(path) and
       match?(
         {_, 75},

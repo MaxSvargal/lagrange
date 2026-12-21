@@ -26,6 +26,9 @@ Owner order of 2026-12-18 (lane lgstaticland-1218); see proposal.md for the evid
 - [x] 2.2 The watch judges each main tip once with the static steps and a red tip opens the main repair. Verify `coding-loop/FR-10188/S1`: `mix test test/lagrange/loop/main_static_test.exs` in packages/lagrange_loop green. {tier: standard}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/main_static.ex:46 -- replaced the known-tip guard with `false`; S1 failed
   Caught-by: packages/lagrange_loop/test/lagrange/loop/main_static_test.exs:37 -- each tip is judged once and a red tip is the main repair's proof
+- [x] 2.3 The watch tick never waits on the main static check: it starts the check of the tip off the tick under one lock per root and a later tick reads the verdict. Verify `coding-loop/FR-10188/S1`: `mix test test/lagrange/loop/main_static_test.exs` in packages/lagrange_loop green. {tier: standard} {subject: Run the main static check off the watch tick}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/main_static.ex:65 -- replaced `Task.start(fn -> judge(...) end)` with a direct `judge(root, tip, check)`; S1 failed "the tick waited on the static check"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/main_static_test.exs:37 -- each tip is judged once off the tick and a red tip is the main repair's proof
 
 ## 3. Pin raises need no hand steps
 
