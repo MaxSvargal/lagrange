@@ -15,9 +15,9 @@ defmodule Lagrange.Loop.WarmPackageSeedTest do
   # test, as Mix builds a dependency it finds unbuilt; `broken` fails to build.
   defp mix(test) do
     fn
-      ["nice", "-n", "19" | argv], dir, env ->
-        send(test, {:niced, argv})
-        mix(test).(argv, dir, env)
+      ["nice", "-n", "19", _mix | args], dir, env ->
+        send(test, {:niced, ["mix" | args]})
+        mix(test).(["mix" | args], dir, env)
 
       ["mix" | args], dir, env ->
         send(test, {:mix, args, dir, env})

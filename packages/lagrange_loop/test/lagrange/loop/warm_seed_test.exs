@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.WarmSeedTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Warm
+  alias Lagrange.Loop.{ServiceUnit, Warm}
 
   @old ~s(%{\n  "dep_a": {:hex, :dep_a, "1.0.0"},\n}\n)
   @new ~s(%{\n  "dep_a": {:hex, :dep_a, "1.1.0"},\n}\n)
@@ -18,9 +18,9 @@ defmodule Lagrange.Loop.WarmSeedTest do
 
   defp mix_stub(test) do
     fn
-      ["nice", "-n", "19" | argv], dir, env ->
-        send(test, {:niced, argv})
-        mix_stub(test).(argv, dir, env)
+      ["nice", "-n", "19", mix | args], dir, env ->
+        send(test, {:niced, [mix | args]})
+        mix_stub(test).(["mix" | args], dir, env)
 
       ["mix" | args], dir, _env ->
         send(test, {:mix, args, dir})
@@ -249,6 +249,39 @@ defmodule Lagrange.Loop.WarmSeedTest do
     assert Gatehouse.OpenSpec.Warm.check(slot) == []
   end
 
+  test "a build of another lock entry is marked stale with every locked dependency on it",
+       %{dir: dir} do
+    entry = fn app, vsn, deps ->
+      {:hex, app, vsn, "sum", [:mix], for(d <- deps, do: {d, ">= 0.0.0", [hex: d]}), "hexpm",
+       "sum"}
+    end
+
+    lock = %{
+      dep_a: entry.(:dep_a, "1.1.0", []),
+      dep_b: entry.(:dep_b, "1.0.0", [:dep_a]),
+      dep_c: entry.(:dep_c, "1.0.0", [:dep_b]),
+      dep_d: entry.(:dep_d, "1.0.0", [])
+    }
+
+    write!(dir, "mix.lock", inspect(lock))
+    built = Map.put(lock, :dep_a, entry.(:dep_a, "1.0.0", []))
+
+    manifest = &Path.join(dir, "_build/test/lib/#{&1}/.mix/compile.elixir_scm")
+
+    for {app, built_from} <- built do
+      write!(
+        dir,
+        Path.relative_to(manifest.(app), dir),
+        :erlang.term_to_binary({2, {"1.20.4", ~c"29"}, Hex.SCM, built_from})
+      )
+    end
+
+    assert Enum.sort(Warm.mark_stale(dir)) == ["dep_a", "dep_b", "dep_c"]
+    refute File.exists?(manifest.(:dep_c))
+    assert File.exists?(manifest.(:dep_d))
+    assert Warm.mark_stale(dir) == []
+  end
+
   @tag scenario: "coding-loop/FR-446/S2"
   test "a fill that stops part way leaves no COMPLETE", %{dir: dir} do
     warm = Path.join(dir, "warm")
@@ -297,8 +330,9 @@ defmodule Lagrange.Loop.WarmSeedTest do
     old = Warm.key_of_commit(root, "main")
     assert {:ok, _} = Warm.seed(pool.warm, old)
     assert_received {:mix, ["compile"], _}
-    assert_received {:niced, ["mix", "compile"]}
-    assert_received {:niced, ["mix", "deps.compile"]}
+    {:ok, mix} = ServiceUnit.mix()
+    assert_received {:niced, [^mix, "compile"]}
+    assert_received {:niced, [^mix, "deps.compile"]}
 
     write!(root, "mix.lock", @new)
     git!(root, ["commit", "-q", "-am", "bump dep_a"])

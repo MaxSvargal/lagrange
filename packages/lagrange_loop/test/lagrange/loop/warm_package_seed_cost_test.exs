@@ -16,9 +16,9 @@ defmodule Lagrange.Loop.WarmPackageSeedCostTest do
   # when it is not there, telling the test; `packages/bad` fails to build.
   defp mix(test) do
     fn
-      ["nice", "-n", "19" | argv], dir, env ->
-        send(test, {:niced, argv, dir})
-        mix(test).(argv, dir, env)
+      ["nice", "-n", "19", _mix | args], dir, env ->
+        send(test, {:niced, ["mix" | args], dir})
+        mix(test).(["mix" | args], dir, env)
 
       ["mix" | args], dir, _env ->
         send(test, {:mix, args, dir})

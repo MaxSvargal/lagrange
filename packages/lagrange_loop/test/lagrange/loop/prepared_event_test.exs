@@ -64,15 +64,33 @@ defmodule Lagrange.Loop.PreparedEventTest do
   test "a cold preparation that fails records its cost and no hit", %{dir: dir} do
     root = repo!(dir, %{})
 
+    out = Enum.map_join(1..30, "\n", &"line #{&1}")
+
     cmd = fn ["mix" | args], _dir, _env ->
-      if args == ["compile"], do: {"boom", 1}, else: {"", 0}
+      if args == ["compile"], do: {out, 1}, else: {"", 0}
     end
 
-    assert {:error, {:prepare, "compile", "boom"}} =
+    assert {:error, {:prepare, "compile", ^out}} =
              Worktree.prepare(root, cmd: cmd, root: root, clock: fn -> 0 end, cpu: fn -> 0 end)
 
-    assert [%{data: %{"source" => "cold", "hit" => false, "status" => "failed"}}] =
+    assert [%{data: %{"source" => "cold", "hit" => false, "status" => "failed"} = data}] =
              prepared(root)
+
+    assert %{"failed_step" => "compile", "exit" => 1, "tail" => tail} = data
+    assert tail == Enum.map_join(21..30, "\n", &"line #{&1}")
+  end
+
+  test "a step past the runner's deadline records a timeout", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    cmd = fn ["mix" | args], _dir, _env ->
+      if args == ["compile"], do: {"", 124}, else: {"", 0}
+    end
+
+    assert {:error, {:prepare, "compile", ""}} =
+             Worktree.prepare(root, cmd: cmd, root: root, clock: fn -> 0 end, cpu: fn -> 0 end)
+
+    assert [%{data: %{"failed_step" => "compile", "exit" => "timeout"}}] = prepared(root)
   end
 
   test "the default runner counts the CPU of the command it ran", %{dir: dir} do

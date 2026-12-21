@@ -299,7 +299,9 @@ defmodule Lagrange.Loop.Worktree do
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
   `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
   `:repaired` when given (`deployment/FR-525`), with `steps_ms`, the wall of
-  each step (`coding-loop/FR-2129`).
+  each step (`coding-loop/FR-2129`); a failed preparation adds its
+  `failed_step`, its `exit` (`timeout` past the runner's deadline) and the
+  `tail` of its output.
 
   Where `mix` (`:mix`; without it, the `mix` on `PATH` unless a `:cmd`
   runner is given, which runs the steps itself) is `lagrange-mix`, each
@@ -314,7 +316,7 @@ defmodule Lagrange.Loop.Worktree do
     remote = remote?(opts)
     clock = opts[:clock] || fn -> System.monotonic_time(:millisecond) end
 
-    {{result, fetch, walls}, cost} =
+    {{result, fetch, walls, failed}, cost} =
       Prepared.measure(
         fn ->
           if remote,
@@ -335,6 +337,7 @@ defmodule Lagrange.Loop.Worktree do
           "steps_ms" => walls,
           "status" => if(result == :ok, do: "ok", else: "failed")
         })
+        |> Map.merge(failed)
 
       repaired = opts[:repaired]
       data = if repaired, do: Map.put(data, "repaired", repaired), else: data
@@ -381,9 +384,9 @@ defmodule Lagrange.Loop.Worktree do
     local = fn ["mix" | args], dir, env -> run.([mix | args], dir, env) end
 
     case run_steps([["deps.get"]], path, local, offline, clock) do
-      {{:error, {:prepare, _, out}}, fetch, walls} ->
+      {{:error, {:prepare, _, out}}, fetch, walls, _} ->
         Logger.warning("prepare #{path}: deps.get failed on a shim host:\n" <> Pin.tail(out))
-        {:ok, fetch, walls}
+        {:ok, fetch, walls, %{}}
 
       done ->
         done
@@ -392,32 +395,39 @@ defmodule Lagrange.Loop.Worktree do
 
   defp shim_deps(path, _run, _offline, _clock, {:error, why}) do
     Logger.warning("prepare #{path}: no deps.get on a shim host: #{why}")
-    {:ok, nil, %{}}
+    {:ok, nil, %{}, %{}}
   end
 
   defp steps(path, run, offline, extra, clock),
     do: run_steps(@prepare ++ extra, path, run, offline, clock)
 
   defp run_steps(list, path, run, offline, clock) do
-    Enum.reduce_while(list, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
+    Enum.reduce_while(list, {:ok, :online, %{}, %{}}, fn args, {:ok, fetch, walls, none} ->
       t0 = clock.()
       done = step(run, path, args, offline)
       name = Enum.join(args, " ")
       walls = Map.put(walls, name, clock.() - t0)
 
       case done do
-        {{_, 0}, f} -> {:cont, {:ok, f || fetch, walls}}
-        {{out, _}, f} -> {:halt, {{:error, {:prepare, name, out}}, f || fetch, walls}}
+        {{_, 0}, f} ->
+          {:cont, {:ok, f || fetch, walls, none}}
+
+        {{out, status}, f} ->
+          exit = if status == 124, do: "timeout", else: status
+          failed = %{"failed_step" => name, "exit" => exit, "tail" => Pin.tail(out)}
+          {:halt, {{:error, {:prepare, name, out}}, f || fetch, walls, failed}}
       end
     end)
   end
 
   @env [{"MIX_ENV", "test"}]
 
-  # testing/FR-1109: a `deps/` copied from the shared cache of the lock is fetched; one
-  # linked elsewhere becomes the checkout's own before the fetch writes it.
+  # testing/FR-1109: a `deps/` copied from the shared cache of the lock is fetched, its
+  # stale builds marked as Mix's fetch marks them; one linked elsewhere becomes the
+  # checkout's own before the fetch writes it.
   defp step(run, path, ["deps.get"] = args, offline) do
     if DepsCache.cached?(path) do
+      Warm.mark_stale(path)
       {{"deps/ is a copy of the shared cache of mix.lock", 0}, nil}
     else
       DepsCache.own(path)

@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Warm do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.DepsCache
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{Git, ServiceUnit}
 
   @complete "COMPLETE"
   @used "USED"
@@ -379,6 +379,62 @@ defmodule Lagrange.Loop.Warm do
       other ->
         other
     end
+  end
+
+  @doc """
+  Clears the Mix manifest of each dependency build under `dir/_build/*/lib`
+  made from another `mix.lock` entry, and of each locked dependency depending
+  on one, as `mix deps.get` does for what it fetches. A `deps/` copied for the
+  lock fetches nothing, so Mix would rebuild a changed dependency alone and
+  keep its dependents' builds against the old one. The apps cleared.
+  """
+  @spec mark_stale(Path.t()) :: [String.t()]
+  def mark_stale(dir) do
+    lock =
+      Map.new(Mix.Dep.Lock.read(Path.join(dir, "mix.lock")), fn {k, v} -> {to_string(k), v} end)
+
+    parents =
+      for {app, entry} <- lock, child <- lock_deps(entry), reduce: %{} do
+        acc -> Map.update(acc, to_string(child), [app], &[app | &1])
+      end
+
+    for libs <- Path.wildcard(Path.join(dir, "_build/*/lib")),
+        changed = Enum.filter(lock, fn {app, entry} -> built_from_other?(libs, app, entry) end),
+        app <- with_depending(Enum.map(changed, &elem(&1, 0)), parents),
+        File.rm(Path.join([libs, app, ".mix", "compile.elixir_scm"])) == :ok,
+        uniq: true,
+        do: app
+  end
+
+  defp lock_deps(entry) when is_tuple(entry) and tuple_size(entry) >= 6 do
+    case elem(entry, 5) do
+      deps when is_list(deps) -> for {app, _req, _opts} <- deps, do: app
+      _ -> []
+    end
+  end
+
+  defp lock_deps(_entry), do: []
+
+  defp built_from_other?(libs, app, entry) do
+    case File.read(Path.join([libs, app, ".mix", "compile.elixir_scm"])) do
+      {:ok, bytes} -> match?({_, _, _, built} when built != entry, safe_term(bytes))
+      {:error, _} -> false
+    end
+  end
+
+  defp safe_term(bytes) do
+    :erlang.binary_to_term(bytes, [:safe])
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp with_depending(apps, parents, seen \\ MapSet.new())
+  defp with_depending([], _parents, seen), do: MapSet.to_list(seen)
+
+  defp with_depending([app | rest], parents, seen) do
+    if app in seen,
+      do: with_depending(rest, parents, seen),
+      else: with_depending(Map.get(parents, app, []) ++ rest, parents, MapSet.put(seen, app))
   end
 
   # testing/FR-1109: a slot's `deps/` is a writable copy of the shared cache of its lock;
@@ -748,8 +804,17 @@ defmodule Lagrange.Loop.Warm do
   defp say(line), do: IO.puts(:stderr, "loop: " <> line)
 
   # Every mix command of a seed build runs at the lowest CPU priority
-  # (`coding-loop/FR-1903`).
-  defp niced(run), do: fn argv, dir, env -> run.(["nice", "-n", "19" | argv], dir, env) end
+  # (`coding-loop/FR-1903`), with the running toolchain's mix: a `lagrange-mix`
+  # on PATH would build on a seat and leave the seed's `_build` stale.
+  defp niced(run) do
+    mix =
+      case ServiceUnit.mix() do
+        {:ok, mix} -> mix
+        {:error, _} -> "mix"
+      end
+
+    fn ["mix" | args], dir, env -> run.(["nice", "-n", "19", mix | args], dir, env) end
+  end
 
   # `mix <task>` in each package of `dir`, one at a time, in each env
   # (`coding-loop/FR-1902`), on the root's `deps/` unless the package has
