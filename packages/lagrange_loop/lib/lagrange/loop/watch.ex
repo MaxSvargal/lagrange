@@ -318,11 +318,14 @@ defmodule Lagrange.Loop.Watch do
     step(root, "seat_wait", fn -> Lagrange.Loop.SeatWait.answer(root) end)
     step(root, "main_static_answer", fn -> Lagrange.Loop.MainStatic.answer(root, base) end)
     step(root, "harness_verdicts", fn -> HarnessVerdict.sweep(root) end)
-    core = step(root, "start", nil, fn -> start_pass(root, opts, at, {rows, stacked}) end)
+
+    core =
+      step(root, "start", nil, fn -> start_pass(root, opts, at, {rows, stacked, roadmap}) end)
+
     after_start(root, opts, at, {rows, roadmap, withdraw_ms}, core)
   end
 
-  defp start_pass(root, opts, at, {rows, stacked}) do
+  defp start_pass(root, opts, at, {rows, stacked, roadmap}) do
     %{base: base, config: config, commit: commit, view: view, clock: clock} = at
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
@@ -478,7 +481,16 @@ defmodule Lagrange.Loop.Watch do
       claimed: claimed,
       claims: standing_claims(claims, claimed, live),
       slots: slots(pool(opts)),
-      leased: leased(root)
+      leased: leased(root),
+      untakeable:
+        untakeable(
+          root,
+          view,
+          Enum.filter(rows, &(startable?(&1, %{in_progress: in_progress}) and &1.planned)),
+          line: Enum.map(rows, & &1.id),
+          roadmap: roadmap,
+          defined: defined(view, commit)
+        )
     }
 
     decision = decide(rows, Map.put(ctx, :live, live))
@@ -868,7 +880,7 @@ defmodule Lagrange.Loop.Watch do
   holds it, `:refused`, the reason by `{change, kind}` that the backoff of
   `coding-loop/FR-312` holds it, `:tried`, the changes a code loop started
   at this base commit, `:person_items`, the reason of an open person
-  item by change, and `:slots`, the pool's room as `slots/1` gives it, under
+  item by change, `:untakeable`, the first reason by change of which no run can take a task now (`coding-loop/FR-10400`), and `:slots`, the pool's room as `slots/1` gives it, under
   which no code loop starts (`coding-loop/FR-588`), and `:target` with `:lanes`, the seat's
   target of running loops, `Lagrange.Loop.Seat`, `coding-loop/FR-561`). Toward `:limit` count
   only the live loops that hold a worktree (`holds`).
@@ -906,10 +918,14 @@ defmodule Lagrange.Loop.Watch do
         &((&1.open == [] or &1[:free] not in [nil, []]) and &1.dangling == [])
       )
 
+    untakeable = ctx[:untakeable] || %{}
+    {unready, ready} = Enum.split_with(ready, &Map.has_key?(untakeable, &1.id))
+
     waiting =
       Enum.flat_map(ran, &ran_reason(&1.id, ended[&1.id])) ++
         for(r <- held_finished, do: {r.id, finished_wait(r, ctx)}) ++
-        for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)})
+        for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)}) ++
+        for(r <- unready, do: {r.id, untakeable[r.id]})
 
     {starts, waiting, _held} =
       Enum.reduce(ready, {[], waiting, held}, fn r, {starts, waiting, held} ->
@@ -1303,6 +1319,20 @@ defmodule Lagrange.Loop.Watch do
       "a critical change with every task ticked; archive it after your review with mix lagrange.loop run #{change}"
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
+
+  # `coding-loop/FR-10400`: the first reason by change of which `Tasks.takeable/4`
+  # gives no task; a change dependency is the roadmap's (`:line` names every change).
+  defp untakeable(root, view, rows, opts) do
+    ids = Enum.map(rows, & &1.id)
+    {take, held} = Tasks.takeable(root, view, ids, opts)
+    taken = MapSet.new(take, & &1.change)
+
+    for {t, reason, _by} <- Enum.sort_by(held, &elem(&1, 0).line),
+        not MapSet.member?(taken, t.change),
+        reduce: %{} do
+      acc -> Map.put_new(acc, t.change, "task #{t.id} #{reason}")
+    end
+  end
 
   # An approved change, or an in-progress one the tick may resume (`coding-loop/FR-346`),
   # that is not deferred (`coding-loop/FR-2635`).
