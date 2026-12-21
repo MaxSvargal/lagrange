@@ -331,6 +331,22 @@ defmodule Lagrange.Loop.Config do
   def loop_tasks(root, change), do: Lagrange.Loop.Claims.loop_tasks(root, change)
 
   @impl true
+  def lane_build(root, dir) do
+    with {:ok, profile} <- Lagrange.Loop.HostProfile.load(root),
+         %{warm: warm} <- Lagrange.Loop.HostProfile.pool(profile),
+         {:ok, common} <-
+           Lagrange.Loop.Git.run(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) do
+      Lagrange.Loop.Warm.lend(
+        warm,
+        Path.dirname(common),
+        &(Gatehouse.OpenSpec.LaneNew.clone_in(&1, dir) == :ok)
+      )
+    else
+      _ -> false
+    end
+  end
+
+  @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
     {section, scout} = scout_model!(section)
