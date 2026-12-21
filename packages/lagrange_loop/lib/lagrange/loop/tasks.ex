@@ -91,6 +91,108 @@ defmodule Lagrange.Loop.Tasks do
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
 
+  @doc """
+  The tasks of `changes` a run can take now, the one answer the watch's pick
+  and the runner read (`coding-loop/FR-10400`): `{take, held}`, each held task
+  as `{task, reason, by}`. `by` is `:skip` (`pick/3` skips it), `{:park, run}`
+  (a waiting run holds its change), `{:run, run}` (a waiting run holds the
+  task), `{:wait, on}` (its last stop waits on a task or a change unmet at
+  `:base`, else at `tree`'s `HEAD`) or `:behind` (an earlier task's wait holds
+  it). `root` is the store's repository, `tree` the checkout read; `opts` go
+  to `pick/3`, `:line` defaulting to `changes`.
+  """
+  @spec takeable(Path.t(), Path.t(), [String.t()], keyword()) ::
+          {[map()], [{map(), String.t(), term()}]}
+  def takeable(root, tree, changes, opts \\ []) do
+    opts = Keyword.put_new(opts, :line, changes)
+    picks = Enum.map(changes, &pick(tree, &1, opts))
+    open = Enum.flat_map(picks, &elem(&1, 0))
+    runs = for run <- Lagrange.Loop.Inbox.waiting(root), run.change in changes, do: run
+    unmet = Lagrange.Loop.Blocked.unmet(root, tree, opts[:base] || "HEAD", open)
+    held(open, Enum.flat_map(picks, &elem(&1, 1)), runs, unmet)
+  end
+
+  @doc """
+  `takeable/4` over its facts: the picked `open` tasks and the `skipped` ones,
+  the waiting `runs` and the `unmet` waits by `{change, task}`.
+  """
+  @spec held([map()], [{map(), String.t()}], [struct()], map()) ::
+          {[map()], [{map(), String.t(), term()}]}
+  def held(open, skipped, runs, unmet) do
+    {parked, open} = parked(open, runs)
+    {waited, open} = Enum.split_with(open, &Map.has_key?(unmet, {&1.change, &1.id}))
+
+    waits =
+      for t <- waited, hold = unmet[{t.change, t.id}] do
+        {t, "waits on #{hold}, unmet at the base, as its last stop named", {:wait, on(hold)}}
+      end
+
+    holds = Enum.group_by(waits, &elem(&1, 0).change, fn {t, _, {:wait, on}} -> {t.id, on} end)
+    {behind, take} = Enum.split_with(open, &behind?(&1, holds[&1.change]))
+
+    {take,
+     for({t, reason} <- skipped, do: {t, reason, :skip}) ++
+       parked ++
+       waits ++
+       for(t <- behind, do: {t, "an earlier task of #{t.change} holds on a wait", :behind})}
+  end
+
+  defp on("after:" <> on), do: on |> String.split(" ") |> List.last()
+  defp on(_change), do: :change
+
+  # `coding-loop/FR-363`, `coding-loop/FR-10234`: a waiting run with an ask, or
+  # one on every open task of its change, holds the change; else its task alone.
+  defp parked(open, runs) do
+    own = Enum.group_by(runs, &{&1.change, &1.task})
+
+    by =
+      for {change, mine} <- Enum.group_by(open, & &1.change),
+          held = Enum.flat_map(mine, &Map.get(own, {change, &1.id}, [])),
+          held != [],
+          reduce: %{} do
+        acc ->
+          park =
+            Enum.find(held, &is_binary(&1.ask)) ||
+              if length(Enum.uniq_by(held, & &1.task)) == length(mine), do: hd(held)
+
+          if park,
+            do: Enum.reduce(mine, acc, &Map.put(&2, {change, &1.id}, {:park, park})),
+            else: Enum.reduce(held, acc, &Map.put(&2, {change, &1.task}, {:run, &1}))
+      end
+
+    {parked, open} = Enum.split_with(open, &Map.has_key?(by, {&1.change, &1.id}))
+
+    {for(
+       t <- parked,
+       {_, run} = hold = by[{t.change, t.id}],
+       do: {t, "waits on #{String.slice(run.id, 0, 8)}", hold}
+     ), open}
+  end
+
+  @doc """
+  Whether a wait in `holds`, `{blocked task, on}` of `task`'s change, holds
+  `task` (`coding-loop/FR-1984`): a wait on a change holds every task, a wait
+  on a task one naming the waited or the blocked task or following the
+  blocked one in its numbered group.
+  """
+  @spec behind?(map(), [{String.t(), String.t() | :change}] | nil) :: boolean()
+  def behind?(_task, nil), do: false
+
+  def behind?(task, holds) do
+    Enum.any?(holds, fn
+      {_blocked, :change} ->
+        true
+
+      {blocked, on} ->
+        names?(task.text, on) or names?(task.text, blocked) or group(task.id) == group(blocked)
+    end)
+  end
+
+  defp names?(text, id) when is_binary(text),
+    do: Regex.match?(~r/(?<![\d.])#{Regex.escape(id)}(?![\d])/, text)
+
+  defp names?(_text, _id), do: false
+
   # A task naming an earlier open task this run does not take waits on it (`coding-loop/FR-10400`).
   defp unrun_waits(all, run) do
     ids = MapSet.new(run, & &1.id)

@@ -152,7 +152,11 @@ defmodule Gatehouse.OpenSpec.LanePushTest do
     head = rev(ctx.lane)
 
     assert {:ok, first} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert first =~ "Live check: missing: for a fix, mix gatehouse.lane.note live-check"
+    {:ok, _} = Gatehouse.LaneReport.note(ctx.lane, "live-check", "mix x.status -> held 0")
     assert {:ok, second} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert second =~ "Live check: mix x.status -> held 0\n"
+    refute second =~ "live-check: mix x.status"
     assert length(pushes(ctx.shim)) == 1
 
     for block <- [first, second] do

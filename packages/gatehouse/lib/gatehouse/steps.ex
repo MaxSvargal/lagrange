@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:credo`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:settings`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:settings`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:migrations`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
   `{name, check_module}` for a `Gatehouse.Check`,
   `{name, {:mix, [task | args]}, options}` for a product task, and an extension's own
   `Gatehouse.Step`. `Gatehouse.Preset` names the
@@ -411,6 +411,21 @@ defmodule Gatehouse.Steps do
       needs: [@compile_step],
       run: fn _argv -> Gatehouse.Config.check(Gatehouse.Config.root()) end,
       fix: {:edit, "the setting of .gatehouse.exs the message above refuses"}
+    }
+  end
+
+  def step(:migrations) do
+    %Step{
+      name: "migrations",
+      checks:
+        "the migration chain builds on an empty database when the diff touches a migration or a resource snapshot (`coding-loop/FR-10242`)",
+      command: "Gatehouse.Migrations.run/2",
+      paths: Gatehouse.Migrations.paths(),
+      needs: [@compile_step],
+      run: fn _argv ->
+        Gatehouse.Migrations.run(Gatehouse.Config.root(), Gatehouse.Gates.changed())
+      end,
+      fix: {:edit, "the migration the message above names"}
     }
   end
 
