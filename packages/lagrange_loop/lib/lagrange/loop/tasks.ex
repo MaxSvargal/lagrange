@@ -87,7 +87,35 @@ defmodule Lagrange.Loop.Tasks do
           reason = marked[t.id] || attended(t, markers) || unready[t.id],
           do: {t, reason}
 
+    skipped = skipped ++ unrun_waits(all, tasks -- Enum.map(skipped, &elem(&1, 0)))
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
+  end
+
+  # A task naming an earlier open task this run does not take waits on it (`coding-loop/FR-10400`).
+  defp unrun_waits(all, run) do
+    ids = MapSet.new(run, & &1.id)
+
+    unrun =
+      for t <- all,
+          t.box != :ticked and is_binary(t.id) and not Parser.deferred?(t),
+          not MapSet.member?(ids, t.id),
+          not Enum.any?(ids, &String.starts_with?(&1, t.id <> ".")),
+          into: %{},
+          do: {t.id, t.line}
+
+    {skipped, _unrun} =
+      Enum.flat_map_reduce(run, unrun, fn t, unrun ->
+        case Enum.find(Lagrange.Loop.Schedule.named(t), &(Map.get(unrun, &1, t.line) < t.line)) do
+          nil ->
+            {[], unrun}
+
+          on ->
+            {[{t, "waits on after:#{on}, an open task this run does not take"}],
+             Map.put(unrun, t.id, t.line)}
+        end
+      end)
+
+    skipped
   end
 
   # A task an open SCR names holds the later open tasks of its group (`coding-loop/FR-2173`).

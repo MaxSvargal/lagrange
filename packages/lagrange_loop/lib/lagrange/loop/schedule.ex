@@ -81,7 +81,9 @@ defmodule Lagrange.Loop.Schedule do
 
   defp empty?(task), do: task.paths == [] and task.apps == []
 
-  defp named(task) do
+  @doc "The task ids `task`'s `{after:}` marker and its text name."
+  @spec named(map()) :: [String.t()]
+  def named(task) do
     after_ids =
       task
       |> Map.get(:markers, %{})
