@@ -49,8 +49,10 @@ Here run only git, edits, formatting of touched files, the compile a mix
 task needs, and one test-env compile with warnings as errors, all at the
 lowest priority. Never stop or wait on this host's load.
 
-Base. Cut WORKTREE from the mirror's main at BASE_SHA, branch BRANCH.
-Seed its deps and build from a built checkout before it first runs mix.
+Base. WORKTREE on BRANCH at BASE_SHA, made by
+`mix gatehouse.lane.new NAME --change CHANGE [--after PRED]` before the agent
+starts (deps and build cloned, change claimed; `--after` for a continuation
+of a lane main does not hold yet).
 
 Task. Problem with evidence (paths, counts, log lines), what is ruled out,
 what done looks like, the tests to add first, the draft change and its
@@ -74,6 +76,9 @@ Rules for the orchestrator around the brief:
   pushes or fetches.
 - Never put an approval, a push to a product's public remote, or a person
   step into a brief: those stay with the main session or the person. (advisory: an orchestrator's act is not scanned)
+- Start the lane and land its hand-back with the commands of
+  `references/tools.md`, "One command per act"; write no launch, land or
+  tick script around them.
 - Read the report's last line, not the log, to learn the outcome; a lane
   with no DONE or FAILED line is still running or died: check its process
   by pid before you start it again under a new name.

@@ -22,7 +22,8 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
    per change), made only by `mix gatehouse.lane.new CHANGE-lane-N --base
    BASE --branch loop/CHANGE/lane-N`, which clones the build so the
    lane compiles no dependency again, never a worktree made with git
-   directly; one sub-agent, the model the
+   directly; a continuation of a lane not yet on main takes `--after PRED`,
+   which starts it at `lane/PRED`'s pushed tip, never a base set by hand; one sub-agent, the model the
    settings pin for the change's blast radius. Its prompt is fields,
    not instructions, in this order: (advisory: lane creation order of the orchestrator)
    - the skill invocation line, if the role has a skill;
@@ -81,6 +82,12 @@ committed, the trial merge with the base and the whole-tree checks are
 green, every ticked task states its verify step and, for behaviour, its
 `Fault-injection:` and `Caught-by:` lines, and the change's ids are free
 of collisions (`mix gatehouse.openspec.ids`).
+
+With `lane_reports:` in the host profile the steward does this for you:
+a report ending `NAME-DONE SHA` goes through `mix lagrange.ship lane/NAME`,
+and one ending `NAME-FAILED REASON` opens `lane_failed:NAME` in the inbox.
+Never land hand-backs with a script of your own (`references/tools.md`,
+"One command per act").
 
 Pass: land it at once with `mix lagrange.ship BRANCH...`: each lane that
 merges and compiles lands on `main`, and one prepush of the last head is
