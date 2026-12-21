@@ -249,6 +249,8 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
           {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
           {"LAGRANGE_MIX_SELF", "130"},
+          {"LANE_GATE_EXIT", nil},
+          {"LANE_GATE_RUN", nil},
           {"MIX_DEPS_PATH", nil},
           {"MIX_BUILD_PATH", nil},
           {"MIX_ENV", nil}
