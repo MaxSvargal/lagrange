@@ -9,10 +9,12 @@
   changed_when: false
   failed_when: false
   check_mode: false
+  tags: [always]
 
 - name: The rotational fact the lane-gate settings read
   ansible.builtin.set_fact:
     lagrange_io_rotational_root: "{{ lagrange_io_rota.stdout | default('') | trim == '1' }}"
+  tags: [always]
 
 - name: The settings of a rotational root disk
   when: lagrange_io_rotational_root | bool

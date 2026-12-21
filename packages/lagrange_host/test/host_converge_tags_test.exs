@@ -79,6 +79,48 @@ defmodule LagrangeHost.HostConvergeTagsTest do
   end
 
   @tag :local_play
+  @tag scenario: "deployment/FR-9362/S1"
+  test "a lane_gate-only converge on a rotational root keeps the IO bound", %{tmp_dir: dir} do
+    _bin =
+      LagrangeHost.LoopHostCase.write_bins(dir, %{
+        "findmnt" => "#!/bin/sh\necho /dev/stub\n",
+        "lsblk" => "#!/bin/sh\necho 1\n"
+      })
+
+    out = Path.join(dir, "lane-gate.env")
+    role = Path.join(LagrangeHost.package_roles(), "loop_host")
+
+    tasks = [
+      %{"ansible.builtin.import_role" => %{"name" => "loop_host", "tasks_from" => "disk_io.yml"}},
+      %{
+        "ansible.builtin.template" => %{
+          "src" => Path.join(role, "templates/lane-gate.env.j2"),
+          "dest" => out
+        },
+        "tags" => ["lane_gate"]
+      }
+    ]
+
+    vars = %{
+      "lagrange_acct_lane_gate_passes" => "",
+      "lagrange_acct_lane_gate_path" => dir,
+      "lagrange_acct_lane_gate_repo" => "demo",
+      "lagrange_acct_logs" => dir,
+      "lagrange_lane_gate_row" => %{},
+      "lagrange_gl_sweep_units" => dir,
+      "lagrange_io_sysctl" => Path.join(dir, "sysctl.conf"),
+      "lagrange_io_fstab" => Path.join(dir, "fstab"),
+      "lagrange_lane_build_tmpfs" => Path.join(dir, "build")
+    }
+
+    {log, status} =
+      LagrangeHost.LoopHostCase.run_play(dir, vars, tasks, [], ~w(--tags lane_gate))
+
+    assert status == 0, log
+    assert File.read!(out) =~ "LANE_GATE_IO_FULL=30\n", log
+  end
+
+  @tag :local_play
   test "the loop play under the lane_gate tag", %{tmp_dir: dir} do
     root = root(dir)
     config = LagrangeHost.load(root)
