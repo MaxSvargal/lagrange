@@ -338,12 +338,13 @@ spec_of() {
   while IFS= read -r name; do
     case "$name" in
       *TOKEN* | *SECRET* | *PASS* | *KEY*) continue ;;
-      MIX_ENV | MIX_TARGET | MIX_EXS | MIX_DEPS_PATH | MIX_BUILD_PATH | MIX_BUILD_ROOT | HEX_OFFLINE | GATEHOUSE_*) ;;
+      MIX_ENV | MIX_TARGET | MIX_EXS | MIX_DEPS_PATH | MIX_BUILD_PATH | HEX_OFFLINE | GATEHOUSE_*) ;;
+      MIX_BUILD_ROOT) continue ;;
       *) continue ;;
     esac
     value="${!name}"
     case "$name:$value" in
-      MIX_EXS:/* | MIX_DEPS_PATH:/* | MIX_BUILD_PATH:/* | MIX_BUILD_ROOT:/*)
+      MIX_EXS:/* | MIX_DEPS_PATH:/* | MIX_BUILD_PATH:/*)
         value="$(realpath -m "$value")"
         case "$value" in "$top") value="@/." ;; "$top"/*) value="@/${value#"$top"/}" ;; *) continue ;; esac
         ;;

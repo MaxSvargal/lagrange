@@ -98,6 +98,8 @@ fi
 with_local_bin='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; umask 002; GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"; export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; exec "$@"'
 # mise exec puts its tool dirs first, so the lead is taken back after it.
 local_bin_first='case "$PATH" in "$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; exec "$@"'
+# -s (a lane-gate seat runs as its caller): no shim first, so a seat runs the toolchain mix and never sends a nested mix to another seat.
+[ "$same" -eq 1 ] && local_bin_first='exec "$@"'
 
 if [ "$plain" -eq 1 ]; then
   exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" "ERL_AFLAGS=$aflags" "${egress_vars[@]}" sh -c "$with_local_bin" sh "$@"

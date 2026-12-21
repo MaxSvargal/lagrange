@@ -124,6 +124,28 @@ defmodule Lagrange.Loop.MainRepairTest do
            ] =~ "culprit"
   end
 
+  @tag scenario: "coding-loop/FR-2231/S1"
+  test "a repair change from a 2 MB log and a 3000-file diff stays inside the soft share", ctx do
+    log = Path.join(ctx.dir, "big.log")
+    wide = String.duplicate("x", 50_000)
+    File.write!(log, String.duplicate("line of a check log\n", 100_000) <> wide <> "\n" <> wide)
+    diff = for n <- 1..3000, do: "lib/very/long/path/to/file_#{n}.ex"
+
+    files =
+      MainRepair.files(%{
+        sha: "fee1234567890",
+        log: log <> " " <> Enum.join(diff, " "),
+        change: "repair-main-x-1",
+        culprit: "c0ffee1234567890",
+        culprit_changes: ["alpha"]
+      })
+
+    bytes = files |> Map.values() |> Enum.map(&byte_size/1) |> Enum.sum()
+    assert bytes < 20_000
+    assert String.valid?(Enum.join(Map.values(files)))
+    assert Map.fetch!(files, "openspec/changes/repair-main-x-1/tasks.md") =~ log
+  end
+
   @tag scenario: "coding-loop/FR-10025/S1"
   test "the generated repair change writes no contract, a path an agent's readonly guard holds" do
     files =

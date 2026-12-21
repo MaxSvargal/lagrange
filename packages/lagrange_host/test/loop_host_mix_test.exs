@@ -38,6 +38,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     "mix" => ~S"""
     #!/bin/sh
     [ "$1" = deps.get ] && { echo "Resolving Hex dependencies"; exit 0; }
+    echo "seat build root ${MIX_BUILD_ROOT:-none}" >> "$STUB_LOG"
     echo "seat mix $* in ${PWD##*/} env ${MIX_ENV:-none} deps ${MIX_DEPS_PATH:-none}" >> "$STUB_LOG"
     [ -e _build/dev/keep ] && echo "seat has the sender's _build" >> "$STUB_LOG"
     echo "Compiling 3 files (.ex)"
@@ -275,6 +276,16 @@ defmodule LagrangeHost.LoopHostMixTest do
         Process.sleep(50)
         wait_for(path, tries - 1)
     end
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S1"
+  test "a MIX_BUILD_ROOT in the caller's tree is not sent: the seat builds in its own _build",
+       %{tmp_dir: dir, work: work} do
+    root = Path.join(work, "_build/as-dev2bel")
+    {out, status} = mix(dir, ["format", "--check-formatted"], [{"MIX_BUILD_ROOT", root}])
+
+    assert status == 3, out
+    assert log(dir) =~ "seat build root none\n"
   end
 
   @tag scenario: "coding-loop/FR-1919/S1"
