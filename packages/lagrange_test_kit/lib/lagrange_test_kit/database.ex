@@ -972,6 +972,7 @@ defmodule LagrangeTestKit.Database do
 
     try do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{building}" WITH \(FORCE\)))
+      make_room(&query!(server, &1, &2).rows, free_bytes(server))
       Mix.shell().info("==> building the test template #{template}")
       build!(build, url(server, building))
 
@@ -1121,11 +1122,12 @@ defmodule LagrangeTestKit.Database do
 
     names = for [name, _, _] <- rows, do: name
 
-    drop_dead_runs(names, &os_pid_alive?/1, &query!(server, &1, &2).rows)
+    sql = &query!(server, &1, &2).rows
+    drop_dead_runs(names, &os_pid_alive?/1, sql)
 
     case stale_templates(templates(rows), live, System.os_time(:second)) do
       [] -> :ok
-      stale -> Enum.each(stale, &drop_template(server, &1))
+      stale -> Enum.each(stale, &drop_template(sql, &1))
     end
   end
 
@@ -1193,17 +1195,68 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  defp drop_template(server, template) do
-    if match?(
-         %{rows: [[true]]},
-         query!(server, "SELECT pg_try_advisory_lock(hashtext($1))", [template])
-       ) do
+  defp drop_template(sql, template) do
+    if sql.("SELECT pg_try_advisory_lock(hashtext($1))", [template]) == [[true]] do
       try do
-        query!(server, ~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE false))
-        query!(server, ~s(DROP DATABASE IF EXISTS "#{template}" WITH \(FORCE\)))
+        sql.(~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE false), [])
+        sql.(~s(DROP DATABASE IF EXISTS "#{template}" WITH \(FORCE\)), [])
       after
-        query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [template])
+        sql.("SELECT pg_advisory_unlock(hashtext($1))", [template])
       end
+    end
+  end
+
+  @doc false
+  def make_room(sql, free) do
+    sized =
+      for [name, size, used] <-
+            sql.(
+              "SELECT datname, pg_database_size(datname), shobj_description(oid, 'pg_database') " <>
+                "FROM pg_database WHERE datistemplate",
+              []
+            ),
+          String.starts_with?(name, [@template_prefix, @old_template_prefix]),
+          do: {name, size, used}
+
+    for name <- evict(sized, free), do: drop_template(sql, name)
+    :ok
+  end
+
+  @doc """
+  The templates to drop, least recently used first, until `free` bytes of the server's
+  tmpfs hold twice the largest template: the new one and a clone of it. `free` of
+  `nil` drops none.
+  """
+  def evict(_templates, nil), do: []
+
+  def evict(templates, free) do
+    need = 2 * Enum.max(Enum.map(templates, &elem(&1, 1)), fn -> 0 end)
+
+    templates
+    |> Enum.sort_by(fn {_name, _size, used} -> used_at(used) end)
+    |> Enum.reduce_while({free, []}, fn {name, size, _used}, {free, drop} ->
+      if free >= need, do: {:halt, {free, drop}}, else: {:cont, {free + size, [name | drop]}}
+    end)
+    |> elem(1)
+    |> Enum.reverse()
+  end
+
+  defp used_at(used) do
+    case Integer.parse(used || "") do
+      {at, ""} -> at
+      _ -> 0
+    end
+  end
+
+  defp free_bytes(server) do
+    with {:ok, out} <-
+           docker(["exec", server.id, "df", "-Pk", "/var/lib/postgresql"], &System.cmd/3),
+         [_, line | _] <- String.split(out, "\n", trim: true),
+         [_, _, _, kb | _] <- String.split(line),
+         {kb, ""} <- Integer.parse(kb) do
+      kb * 1024
+    else
+      _ -> nil
     end
   end
 

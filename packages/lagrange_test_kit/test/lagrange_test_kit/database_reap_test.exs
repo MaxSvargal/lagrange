@@ -61,4 +61,51 @@ defmodule LagrangeTestKit.DatabaseReapTest do
     assert Database.drop_dead_runs(@names, fn _pid -> true end, server([], [])) == []
     refute_received {:sql, _, _}
   end
+
+  @gb 1024 * 1024 * 1024
+
+  defp templates_server(rows) do
+    test = self()
+
+    fn sql, params ->
+      send(test, {:sql, sql, params})
+
+      case sql do
+        "SELECT datname, pg_database_size" <> _ ->
+          rows
+
+        "SELECT pg_try_advisory_lock" <> _ ->
+          if hd(params) == "lagrange_tpl_busy", do: [[false]], else: [[true]]
+
+        _ ->
+          []
+      end
+    end
+  end
+
+  # protects: a full tmpfs never stops a template build while stale templates exist
+  @tag subject: "LagrangeTestKit.Database.make_room/2/oldest-first"
+  test "drops the oldest unused templates until the new one fits, and keeps one in use" do
+    sql =
+      templates_server([
+        ["lagrange_tpl_new", 1 * @gb, "300"],
+        ["lagrange_tpl_busy", 1 * @gb, "100"],
+        ["lagrange_tpl_old", 1 * @gb, "200"],
+        ["lagrange_tpl_older", 1 * @gb, "50"],
+        ["template1", 9 * @gb, nil]
+      ])
+
+    assert Database.evict([{"a", @gb, "20"}, {"b", @gb, "10"}, {"c", @gb, "30"}], 0) ==
+             ["b", "a"]
+
+    assert Database.evict([{"a", @gb, "20"}], 2 * @gb) == []
+    assert Database.evict([{"a", @gb, "20"}], nil) == []
+
+    assert Database.make_room(sql, 0) == :ok
+
+    assert_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_older") <> _, _}
+    refute_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_busy") <> _, _}
+    refute_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_new") <> _, _}
+    refute_received {:sql, ~s(DROP DATABASE IF EXISTS "template1") <> _, _}
+  end
 end
