@@ -158,6 +158,24 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert run(ctx, ["sh", "-c", "command -v mix"]) == {local <> "/mix\n", 0}
     end
 
+    test "-s runs the toolchain mix, never the one in ~/.local/bin", ctx do
+      local = ctx.home <> "/.local/bin"
+      tool = Path.join(ctx.tmp_dir, "mise-tool")
+
+      for dir <- [local, tool] do
+        File.mkdir_p!(dir)
+        script(dir, "mix", "#!/bin/sh\n")
+      end
+
+      script(ctx.bin, "mise", "#!/bin/sh\nshift 2\nPATH=\"#{tool}:$PATH\" exec \"$@\"\n")
+      path = ctx.bin <> ":" <> System.get_env("PATH")
+
+      assert System.cmd(ctx.helper, ["-s", "sh", "-c", "command -v mix"],
+               env: [{"PATH", path}, {"HOME", ctx.home}],
+               stderr_to_stdout: true
+             ) == {tool <> "/mix\n", 0}
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 
