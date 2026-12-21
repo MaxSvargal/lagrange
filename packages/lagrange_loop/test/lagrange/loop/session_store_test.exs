@@ -87,6 +87,33 @@ defmodule Lagrange.Loop.SessionStoreTest do
       assert open?(Path.join(kept, "old.jsonl"))
     end
 
+    # The recorded shape: the run's session ran in slot 3; its answer is
+    # delivered in slot 7, whose project directory does not hold it.
+    test "a resumed session the store keeps under another cwd is copied into this cwd's",
+         %{tmp_dir: dir} do
+      home = Path.join(dir, "home")
+      store = Path.join(dir, "sessions")
+      work = Path.join(dir, "work") |> tap(&File.mkdir_p!/1)
+      other = Path.join(store, Cli.slug(Path.join(dir, "slot-3")))
+      File.mkdir_p!(other)
+      File.write!(Path.join(other, "s1.jsonl"), "earlier turns\n")
+      cli = Path.join(dir, "claude")
+      here = Path.join([home, ".claude", "projects", Cli.slug(work), "s1.jsonl"])
+
+      File.write!(cli, """
+      #!/bin/sh
+      [ -f "#{here}" ] || { echo "No conversation found with session ID: s1" >&2; exit 1; }
+      echo '{"type":"result","session_id":"s1","result":"done","structured_output":{}}'
+      """)
+
+      File.chmod!(cli, 0o755)
+      request = %{request(work, store) | resume: "s1"}
+
+      assert {:ok, %{session_id: "s1"}} = Cli.turn(request, executable: cli, home: home)
+      assert File.read!(Path.join([store, Cli.slug(work), "s1.jsonl"])) == "earlier turns\n"
+      assert File.read!(Path.join(other, "s1.jsonl")) == "earlier turns\n"
+    end
+
     test "a real project directory whose entries the store already holds is left and logged",
          %{tmp_dir: dir} do
       home = Path.join(dir, "home")
