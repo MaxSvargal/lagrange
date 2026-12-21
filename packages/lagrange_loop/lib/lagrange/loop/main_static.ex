@@ -11,8 +11,9 @@ defmodule Lagrange.Loop.MainStatic do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
-  alias Lagrange.Loop.{Decide, Git}
+  alias Lagrange.Loop.{Decide, Git, Warm}
   alias Lagrange.Loop.Store.{Event, TaskRun}
 
   @rule "rule:red-main"
@@ -33,28 +34,52 @@ defmodule Lagrange.Loop.MainStatic do
   def outside(_findings, _touched), do: nil
 
   @doc """
-  Judges the tip of `base` in `root` once with `check` (`fn root, tip -> :ok |
-  {:error, log} end`); `:off` without one. `{:judged, tip, status}`, `:known`
-  for a tip already judged, or `{:error, reason}` when the check could not run.
+  Starts the judgement of the tip of `base` in `root` with `check` (`fn root,
+  tip -> :ok | {:error, log} end`) off the tick and returns; `judged/1` reads
+  its verdict on a later tick. One check per root runs at a time.
+  `{:started, tip}`, `:running` while a check holds the root, `:known` for a
+  tip already judged, `:off` without a check, or `{:error, reason}`.
   """
   @spec tick(Path.t(), String.t(), (Path.t(), String.t() -> term()) | nil | false) ::
-          {:judged, String.t(), String.t()} | :known | :off | {:error, term()}
+          {:started, String.t()} | :running | :known | :off | {:error, term()}
   def tick(_root, _base, check) when check in [nil, false], do: :off
 
   def tick(root, base, check) do
-    with tip when is_binary(tip) <- Git.commit(root, base),
-         false <- match?(%{sha: ^tip}, judged(root)) do
-      case check.(root, tip) do
-        :ok -> write(root, tip, "green", "")
-        {:error, log} when is_binary(log) -> write(root, tip, "red", tail(log))
-        other -> {:error, other}
-      end
-    else
-      true -> :known
-      nil -> {:error, "no commit at #{base}"}
+    case Git.commit(root, base) do
+      nil ->
+        {:error, "no commit at #{base}"}
+
+      tip ->
+        cond do
+          match?(%{sha: ^tip}, judged(root)) -> :known
+          Warm.held?(lock(root)) -> :running
+          true -> start(root, tip, check)
+        end
     end
   rescue
     error -> {:error, Exception.message(error)}
+  end
+
+  defp start(root, tip, check) do
+    File.mkdir_p!(Path.dirname(lock(root)))
+    {:ok, _} = Task.start(fn -> judge(root, tip, check) end)
+    {:started, tip}
+  end
+
+  defp judge(root, tip, check) do
+    with :ok <- Warm.take_lock(lock(root)) do
+      try do
+        unless match?(%{sha: ^tip}, judged(root)) do
+          case check.(root, tip) do
+            :ok -> write(root, tip, "green", "")
+            {:error, log} when is_binary(log) -> write(root, tip, "red", tail(log))
+            other -> Logger.warning("main static check of #{tip} did not run: #{inspect(other)}")
+          end
+        end
+      after
+        Warm.release_lock(lock(root))
+      end
+    end
   end
 
   @doc "The judged tip of `root`: `%{sha:, status:, log:}`, or `nil`."
@@ -151,6 +176,8 @@ defmodule Lagrange.Loop.MainStatic do
   end
 
   defp path(root), do: Path.join(common(root), "lagrange/main-static")
+
+  defp lock(root), do: path(root) <> ".lock"
 
   defp common(root),
     do: Git.run!(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
