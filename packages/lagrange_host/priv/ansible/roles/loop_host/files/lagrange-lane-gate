@@ -221,13 +221,24 @@ die() {
 }
 
 # The packages of DIR's mix.lock whose fetched copy in DIR/deps is not the locked one, one name per line: a Hex package
-# whose hex_metadata.config names another version, a git dependency checked out at another commit, a missing one
-# (deployment/FR-1619).
+# whose hex_metadata.config names another version or lists a file the copy lacks (a half-copied tree), a git dependency
+# checked out at another commit, a missing one (deployment/FR-1619).
+hex_partial() {
+  local file
+  while read -r file; do
+    [ -e "$1/deps/$2/$file" ] || return 0
+  done < <(sed -n '/^{<<"files">>/,/\]}\./p' "$1/deps/$2/hex_metadata.config" 2>/dev/null | tail -n +2 |
+    grep -o '<<"[^"]*">>' | sed -e 's/^<<"//' -e 's/">>$//')
+  return 1
+}
+
 deps_differ() {
   sed -nE 's/^ *"([^"]+)": \{:hex, :[^,]+, "([^"]+)".*/hex \1 \2/p; s/^ *"([^"]+)": \{:git, "[^"]*", "([0-9a-f]+)".*/git \1 \2/p' \
     "$1/mix.lock" 2>/dev/null | while read -r kind name want; do
     if [ "$kind" = hex ]; then
-      grep -qF "<<\"version\">>,<<\"$want\">>" "$1/deps/$name/hex_metadata.config" 2>/dev/null || printf '%s\n' "$name"
+      if ! grep -qF "<<\"version\">>,<<\"$want\">>" "$1/deps/$name/hex_metadata.config" 2>/dev/null || hex_partial "$1" "$name"; then
+        printf '%s\n' "$name"
+      fi
     else
       [ "$(git -C "$1/deps/$name" rev-parse HEAD 2>/dev/null || true)" = "$want" ] || printf '%s\n' "$name"
     fi
@@ -2678,6 +2689,12 @@ lock_hash="$(git -C "$clone" hash-object mix.lock 2>/dev/null || true)"
 if [ -n "$lock_hash" ] && { [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.lock-hash" || true)" != "$lock_hash" ] ||
   [ -n "$(deps_differ "$clone")" ]; }; then
   rm -f "$clone/deps/.lock-hash"
+  # A half-copied Hex package matches its version, so deps.get keeps it: it goes, with its builds, to be fetched whole.
+  while read -r name; do
+    [ -d "$clone/deps/$name" ] && hex_partial "$clone" "$name" || continue
+    printf 'lane-gate: seat %s of %s replaces the incomplete deps/%s\n' "$seat" "$repo" "$name"
+    "$LANE_GATE_AS" -e -s sh -c 'cd "$1" && rm -rf "deps/$2" _build/*/lib/"$2"' sh "$clone" "$name" < /dev/null || true
+  done < <(sed -nE 's/^ *"([^"]+)": \{:hex, .*/\1/p' "$clone/mix.lock" 2>/dev/null)
   set +e
   fetched="$(
     cd "$clone" || exit 1
