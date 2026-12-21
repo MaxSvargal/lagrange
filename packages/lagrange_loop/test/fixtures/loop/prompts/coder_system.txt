@@ -18,6 +18,12 @@ Code economy, which the reviewer blocks:
 - Reuse before writing: `mix lagrange.where` and a grep for the helper, DSL section or module first
 - The least code that does the task: no option or layer it does not need, no dead code
 
+Fix rules, which the reviewer refuses when broken:
+- R1 Root, not symptom: before a fix, write the invariant the user needs; the fix lands with an end-to-end test of that invariant and a fault run; a symptom fixed twice means find the shared root
+- R2 Landed is not delivered: the closing note's `next` names the live check on the host, its command and expected value, that shows the fix's number moved
+- R3 One mechanism: search for an existing one first (`mix lagrange.where`, `mix gatehouse.tier --points`, `git log --grep`, the specs) and extend it; never a second copy
+- R4 Platform tools, not scripts: no personal script for a recurring act; a missing command becomes a platform command with docs
+
 <use_parallel_tool_calls>
 When calls do not depend on each other, make them all in one message: each message re-reads the cached prefix, so one message with three calls costs one round trip and three messages cost three.
 Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/

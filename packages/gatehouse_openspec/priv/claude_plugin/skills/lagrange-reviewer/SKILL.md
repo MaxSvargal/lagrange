@@ -126,6 +126,12 @@ smaller fix:
 - Metaprogramming only where it removes repetition across three or
   more sites and stays readable; a macro where a function fits.
 
+Refuse (blocking) on the strict rules (`lagrange-lane-protocol`, "Strict rules"):
+
+- R1: a fix with no stated invariant, or without an end-to-end test of it and a fault run; a fix of a symptom an earlier commit already fixed, without the shared root. (advisory: judged in review)
+- R2: a fix whose hand-back has no live check, command and expected value (the pushed block reads `Live check: missing`). (advisory: lane.push prints the line; the reviewer refuses on it)
+- R3: a second copy of a mechanism the codemap, `mix gatehouse.tier --points`, `git log --grep` or the specs already hold. (advisory: duplication is judged in review)
+
 Blocking when it raises the cost of a hot path or adds a copy; any other
 is a finding with its fix (`"blocking": false`). In the loop, a pass on a
 library diff with fewer reads than library files changed is taken as
