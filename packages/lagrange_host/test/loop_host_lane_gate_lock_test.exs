@@ -203,6 +203,30 @@ exit 0
     assert log(dir) == ["mix deps.get", "mix precommit"], first <> out
   end
 
+  test "a Hex dep of the locked version missing a file its metadata lists is replaced whole", %{
+    tmp_dir: dir
+  } do
+    reset_log(dir)
+    File.write!(Path.join(dir, "repair"), "")
+    assert {_, 0} = entry(dir, bundle(dir, "a", @lock))
+    seed_dep(dir, "0.13.5")
+    mdex = Path.join([home(dir), "lane-gate", "demo", "deps", "mdex"])
+
+    File.write!(
+      Path.join(mdex, "hex_metadata.config"),
+      ~s|{<<"version">>,<<"0.13.5">>}.\n{<<"files">>,\n [<<"mix.exs">>,<<"include/a.hrl">>]}.\n|
+    )
+
+    File.write!(Path.join(mdex, "mix.exs"), "")
+    File.write!(Path.join(mdex, "stale.txt"), "")
+
+    reset_log(dir)
+    assert {out, 0} = entry(dir, bundle(dir, "b", @lock))
+    assert out =~ "replaces the incomplete deps/mdex", out
+    assert log(dir) == ["mix deps.get", "mix precommit"], out
+    refute File.exists?(Path.join(mdex, "stale.txt"))
+  end
+
   test "a seat whose deps still differ from the lock after one fetch is not ready", %{
     tmp_dir: dir
   } do
