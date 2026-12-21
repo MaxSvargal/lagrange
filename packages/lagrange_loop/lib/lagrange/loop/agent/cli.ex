@@ -150,6 +150,11 @@ defmodule Lagrange.Loop.Agent.Cli do
       rmdir "$l" 2>/dev/null || echo "left: $l holds entries $s already has"
     fi
     [ -e "$l" ] || [ -L "$l" ] || ln -s "$s" "$l"
+    if [ -n "$4" ] && [ ! -e "$s/$4.jsonl" ]; then
+      for f in "$2"/*/"$4.jsonl"; do
+        [ -f "$f" ] && cp -p "$f" "$s/" && break
+      done
+    fi
   fi
   [ -L "$l" ] && chmod -R g+rwX "$s" 2>/dev/null
   exit 0
@@ -257,10 +262,12 @@ defmodule Lagrange.Loop.Agent.Cli do
   # `:sessions` store keeps its cwd's project directory there. Before the turn,
   # as the turn's own uid, the store's directory is made and the account's
   # `projects/<slug>` links to it; a real one is moved in, which is safe then
-  # because the run starts its only turn in that cwd. Before and after, the
-  # CLI's 0600 files are opened to the loop group.
+  # because the run starts its only turn in that cwd. A resumed session the
+  # store keeps under another cwd (an answer delivered in another slot) is
+  # copied in first. Before and after, the CLI's 0600 files are opened to the
+  # loop group.
   defp share(%{sessions: store} = request, opts, phase) when is_binary(store) do
-    args = ["sh", "-c", @share, "sh", slug(request.cwd), store, phase]
+    args = ["sh", "-c", @share, "sh", slug(request.cwd), store, phase, request.resume || ""]
 
     argv =
       case Map.get(request, :as) do

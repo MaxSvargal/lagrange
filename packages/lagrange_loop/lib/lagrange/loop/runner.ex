@@ -2488,10 +2488,38 @@ defmodule Lagrange.Loop.Runner do
 
           {:error, _} ->
             case {on, unmerged(wt)} do
-              {:answer, [_ | _] = paths} -> in_turn(st, change, "merge", paths, head)
-              _ -> base_conflict(st, change, head)
+              {{:answer, run, task}, [_ | _] = paths} ->
+                answer_merge(st, {change, run, task, kept}, paths, head)
+
+              _ ->
+                base_conflict(st, change, head)
             end
         end
+    end
+  end
+
+  # `coding-loop/FR-364`: a conflict a rule resolves merges with no turn; any other
+  # goes to the answer's turn (`coding-loop/FR-382`).
+  defp answer_merge(st, {change, run, task, kept}, paths, head) do
+    wt = st.worktree
+    Git.run!(wt, ["reset", "-q", "--hard", head])
+
+    case by_rule(st, task, paths) do
+      {:answered, %{rule: rule, rules: rules, merge: merge}} ->
+        record(st, run, change, "rule_answered", %{
+          "task" => task.id,
+          "rule" => rule,
+          "rules" => rules,
+          "paths" => Enum.sort(paths),
+          "merge" => merge
+        })
+
+        AskStream.rule_answered(run, rule, %{"paths" => Enum.sort(paths), "merge" => merge})
+        restore_kept(st, change, kept, head)
+
+      {:left, _note} ->
+        _ = Git.run(wt, ["merge", "-q", "--no-edit", base_ref(st)], env: Git.runner_env())
+        in_turn(st, change, "merge", paths, head)
     end
   end
 
@@ -2674,14 +2702,38 @@ defmodule Lagrange.Loop.Runner do
 
   # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
   defp start_task(st, task, switched, given \\ nil) do
-    case sync_deps(st, given, task.change) do
-      :ok ->
-        if gate_run?(st, task),
-          do: gate_task(st, task, switched, given),
-          else: start_model(st, task, switched, given)
-
+    with nil <- done_on_base(st, task),
+         :ok <- sync_deps(st, given, task.change) do
+      if gate_run?(st, task),
+        do: gate_task(st, task, switched, given),
+        else: start_model(st, task, switched, given)
+    else
       {:error, reason} ->
         deps_park(st, task, given, reason)
+
+      evidence ->
+        record(st, given, task.change, "skipped", %{
+          "task" => task.id,
+          "reason" => "done on the base",
+          "evidence" => evidence
+        })
+
+        if given, do: Ash.update!(given, %{session_id: nil}, action: :converge)
+        {st, :converged}
+    end
+  end
+
+  # A task the merged base already ticks, with the commit that did it when one carries its trailer.
+  defp done_on_base(st, task) do
+    ticked? =
+      Map.get(st, :mode) != :plan and is_nil(task[:repair]) and
+        Enum.any?(Tasks.all(st.worktree, task.change), &(&1.id == task.id and &1.box == :ticked))
+
+    if ticked? do
+      case Blocked.task_commit(st.worktree, "HEAD", task.change, task.id) do
+        nil -> "tasks.md of #{task.change} at HEAD ticks task #{task.id}"
+        sha -> "commit #{String.slice(sha, 0, 10)} on the branch closes task #{task.id}"
+      end
     end
   end
 
@@ -7349,7 +7401,8 @@ defmodule Lagrange.Loop.Runner do
 
     # A worktree that held exactly the kept diff gets it back from the ref it was set aside under.
     restore = if match?(%{same: true}, st.aside), do: nil, else: kept
-    restored = bring_base(st, run.change, restore, if(rewrite, do: :task, else: :answer), state)
+    on = if rewrite, do: :task, else: {:answer, run, task}
+    restored = bring_base(st, run.change, restore, on, state)
 
     case put_back(restored, st, run, head) do
       :ok ->
