@@ -35,6 +35,13 @@ defmodule Gatehouse.Config.Section do
   @callback loop_tasks(root :: Path.t(), change :: String.t()) :: [String.t()]
 
   @doc """
+  Gives the new lane worktree `dir` of checkout `root` its `deps/` and `_build/`
+  from the host's warm build of the base (`coding-loop/FR-446`) before the lane
+  start command's own copy from `root`: `true` when it did, which skips that copy.
+  """
+  @callback lane_build(root :: Path.t(), dir :: Path.t()) :: boolean()
+
+  @doc """
   Sections of other keys this package supplies as defaults beneath
   `.gatehouse.exs`, merged key by key (`gates/FR-067`).
   """
@@ -54,6 +61,7 @@ defmodule Gatehouse.Config.Section do
                       handback: 3,
                       lane_claim: 3,
                       loop_tasks: 2,
+                      lane_build: 2,
                       defaults: 0,
                       readonly_written: 3
 end
