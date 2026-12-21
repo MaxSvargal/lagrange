@@ -144,6 +144,20 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert length(String.split(out, local)) == 2, out
     end
 
+    test "the account's mix in ~/.local/bin wins over the one in a mise tool dir", ctx do
+      local = ctx.home <> "/.local/bin"
+      tool = Path.join(ctx.tmp_dir, "mise-tool")
+
+      for dir <- [local, tool] do
+        File.mkdir_p!(dir)
+        script(dir, "mix", "#!/bin/sh\n")
+      end
+
+      script(ctx.bin, "mise", "#!/bin/sh\nshift 2\nPATH=\"#{tool}:$PATH\" exec \"$@\"\n")
+
+      assert run(ctx, ["sh", "-c", "command -v mix"]) == {local <> "/mix\n", 0}
+    end
+
     test "-n runs the command without mise", ctx do
       script(ctx.bin, "mise", "#!/bin/sh\necho mise ran >&2\nexit 9\n")
 

@@ -11,7 +11,8 @@
 # The account's primary gid, groups and HOME come from the passwd database. mise's data
 # and config are shared and read-only; its state and cache live under the
 # account's own HOME, so nothing under another account's home is written.
-# The account's own $HOME/.local/bin leads PATH on both branches: the agent CLI installs there.
+# The account's own $HOME/.local/bin leads PATH on both branches, ahead of mise's tool dirs: the mix shim and the
+# agent CLI live there.
 # The caller's working directory is kept unless the account cannot enter it,
 # then the command starts in the account's HOME (Erlang will not boot otherwise).
 # A caller other than root reaches the account through its sudo grant (deployment/FR-1499).
@@ -95,8 +96,10 @@ if [ "${switch[0]}" != env ] && ! "${switch[@]}" test -r . -a -x . 2>/dev/null; 
 fi
 
 with_local_bin='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; umask 002; GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"; export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; exec "$@"'
+# mise exec puts its tool dirs first, so the lead is taken back after it.
+local_bin_first='case "$PATH" in "$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; exec "$@"'
 
 if [ "$plain" -eq 1 ]; then
   exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" "ERL_AFLAGS=$aflags" "${egress_vars[@]}" sh -c "$with_local_bin" sh "$@"
 fi
-exec "${switch[@]}" env -u LC_ALL "HOME=$home" "ERL_AFLAGS=$aflags" "${env_vars[@]}" "${egress_vars[@]}" sh -c "$with_local_bin" sh mise exec -- "$@"
+exec "${switch[@]}" env -u LC_ALL "HOME=$home" "ERL_AFLAGS=$aflags" "${env_vars[@]}" "${egress_vars[@]}" sh -c "$with_local_bin" sh mise exec -- sh -c "$local_bin_first" sh "$@"
