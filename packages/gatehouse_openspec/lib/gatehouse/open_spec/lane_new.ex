@@ -17,7 +17,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   and the output, marked for the lane not to do. A
   base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
   fetched tip; any other base must be a commit some remote holds, and `local`
-  starts the lane at the invoking checkout's HEAD. A kit that is no directory
+  starts the lane at the invoking checkout's HEAD. With a predecessor (`:after`), the lane
+  starts at the predecessor's fetched tip while the base does not hold it. A kit that is no directory
   creates nothing; else its path is the lane's `lagrange-path` (`create/3`).
   """
 
@@ -38,7 +39,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   Creates and prepares the worktree for `name` from checkout `root`. Options:
   `:base` (default the upstream of the base branch, else the base branch;
   `local` for this checkout's HEAD), `:dir` (default `default_dir/2`),
-  `:branch` (default `lane/NAME`), `:env` (extra environment for the
+  `:branch` (default `lane/NAME`), `:after` (a predecessor lane NAME or BRANCH: the lane starts
+  at its tip on the base's remote while the base does not hold it), `:env` (extra environment for the
   preparation), `:change` (the change the lane claims) and `:kit` (the kit checkout,
   expanded against the current directory: refused before anything else when
   it is not a directory, else its absolute path is written to `lagrange-path`
@@ -62,6 +64,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          {:ok, from} <- base(root, base),
+         {:ok, from} <- after_base(root, from, opts[:after]),
          :ok <- carried(root, branch, opts[:change]),
          :ok <- claim(root, branch, opts[:change]),
          {:ok, worktree_s} <-
@@ -249,6 +252,27 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp unclaim(error, root, change) do
     if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
     error
+  end
+
+  # A continuation starts at its predecessor's pushed tip until the base holds it.
+  defp after_base(_root, from, nil), do: {:ok, from}
+
+  defp after_base(root, from, pred) do
+    branch = if String.contains?(pred, "/"), do: pred, else: "lane/" <> pred
+
+    with {:ok, tip} <- base(root, remote_of(root, from) <> "/" <> branch) do
+      case git(root, ["merge-base", "--is-ancestor", tip, from]) do
+        {_, 0} -> {:ok, from}
+        _ -> {:ok, tip}
+      end
+    end
+  end
+
+  defp remote_of(root, from) do
+    with [remote, _] <- String.split(from, "/", parts: 2),
+         {_, 0} <- git(root, ["remote", "get-url", remote]),
+         do: remote,
+         else: (_ -> "origin")
   end
 
   defp base(_root, "local"), do: {:ok, "HEAD"}

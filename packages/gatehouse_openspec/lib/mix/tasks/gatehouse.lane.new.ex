@@ -12,6 +12,8 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`) and
   prints the tasks of CHANGE the loop runs or converged unlanded, which the
   lane does not do.
+  `--after LANE` (a lane name or a branch) starts a continuation at the
+  predecessor's pushed tip while the base does not hold it, else at the base.
   `--branch` names the branch in place of `lane/NAME`. `--kit PATH` writes the
   kit checkout's absolute path to `lagrange-path` in the worktree's git
   directory, the `LAGRANGE_PATH` of the lane's hooks; one that is not a
@@ -21,11 +23,11 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   It first waits its turn in the host's waiting room (`testing/FR-9332`), ranked by
   the change's value, until the host has room for a lane; a deferred change takes no place.
 
-      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]
+      mix gatehouse.lane.new NAME [--base REF] [--after LANE] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]
   """
   use Mix.Task
 
-  @usage "usage: mix gatehouse.lane.new NAME [--base REF] [--dir PATH] " <>
+  @usage "usage: mix gatehouse.lane.new NAME [--base REF] [--after LANE] [--dir PATH] " <>
            "[--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]"
 
   @impl Mix.Task
@@ -34,6 +36,7 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
       OptionParser.parse(argv,
         strict: [
           base: :string,
+          after: :string,
           dir: :string,
           branch: :string,
           change: :string,
