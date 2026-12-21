@@ -753,14 +753,14 @@ defmodule Lagrange.Loop.Runner do
 
     if mode != :plan, do: deliver_recorded(st, changes, opts)
 
-    {tasks, skipped} =
+    if mode != :plan, do: Inbox.withdraw_superseded(root)
+
+    {tasks, held} =
       if mode == :plan,
         do: {[PlanRun.task(worktree, first)], []},
-        else: pick(worktree, changes, opts[:start_at] || base)
+        else: Tasks.takeable(root, worktree, changes, base: opts[:start_at] || base)
 
-    {st, done} = skip(st, skipped)
-    {st, tasks, done} = hold_parked(st, tasks, done)
-    {st, tasks, done} = hold_waits(st, tasks, done, opts[:start_at] || base)
+    {st, done} = hold(st, held)
     {st, done} = hold_out(st, out, done)
     {st, done} = run_tasks(st, tasks, done)
     {st, done} = if mode == :plan, do: {st, done}, else: finish(st, changes, done)
@@ -833,12 +833,6 @@ defmodule Lagrange.Loop.Runner do
     branches
   end
 
-  # `coding-loop/FR-430`: the markers of the base the watch read count with the tree's.
-  defp pick(worktree, changes, base) do
-    picks = Enum.map(changes, &Tasks.pick(worktree, &1, base: base, line: changes))
-    {Enum.flat_map(picks, &elem(&1, 0)), Enum.flat_map(picks, &elem(&1, 1))}
-  end
-
   defp skip(st, skipped) do
     for {task, reason} <- skipped,
         do: record(st, nil, task.change, "skipped", %{"task" => task.id, "reason" => reason})
@@ -848,7 +842,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   # `coding-loop/FR-1509`: a recorded answer of a waiting run of these changes is delivered
-  # here, as a watch tick does, so `hold_parked/3` holds only on runs with no answer.
+  # here, as a watch tick does, so `hold/2` holds only on runs with no answer.
   # `coding-loop/FR-1511`: a run parked on the heavy seat is answered first.
   defp deliver_recorded(st, changes, opts) do
     answer_opts = Keyword.take(opts, [:agent, :agent_opts, :check, :profile, :waits, :slots])
@@ -863,38 +857,19 @@ defmodule Lagrange.Loop.Runner do
     :ok
   end
 
-  # `coding-loop/FR-363`: a change one of whose picked tasks has a waiting
-  # run is held for this run on that run, read from the store, and no
-  # session starts on it; an answered run no longer waits, so it holds nothing.
-  # A run this loop supersedes holds nothing either (`coding-loop/FR-954`).
-  # A run held on a wait with no ask holds only its own task while the change
-  # has another (`coding-loop/FR-10234`).
-  defp hold_parked(st, tasks, done) do
-    Inbox.withdraw_superseded(st.root)
-    waiting = Inbox.waiting(st.root)
+  # `coding-loop/FR-10400`: the tasks `Tasks.takeable/4` holds are recorded at
+  # the start; a run's hold records `held` with its run, a later task behind a
+  # wait `held`, any other `skipped`, and the waits hold later tasks as a turn's do.
+  defp hold(st, held) do
+    {st, done} =
+      skip(
+        st,
+        for({t, reason, by} <- held, by == :skip or match?({:wait, _}, by), do: {t, reason})
+      )
 
-    {parked, kept} =
-      tasks
-      |> Enum.group_by(& &1.change)
-      |> Enum.reduce({[], []}, fn {change, mine}, {parked, kept} ->
-        runs = for t <- mine, run <- waiting, run.change == change, run.task == t.id, do: run
+    runs = for {_, _, {kind, run}} <- held, kind in [:park, :run], uniq: true, do: run
 
-        cond do
-          runs == [] ->
-            {parked, kept}
-
-          asked = Enum.find(runs, &is_binary(&1.ask)) ->
-            {[{change, asked} | parked], kept}
-
-          length(Enum.uniq_by(runs, & &1.task)) == length(mine) ->
-            {[{change, hd(runs)} | parked], kept}
-
-          true ->
-            {parked, kept ++ runs}
-        end
-      end)
-
-    for run <- Enum.map(parked, &elem(&1, 1)) ++ kept,
+    for run <- runs,
         do:
           record(st, nil, run.change, "held", %{
             "task" => run.task,
@@ -902,40 +877,19 @@ defmodule Lagrange.Loop.Runner do
             "reason" => "waits on #{String.slice(run.id, 0, 8)}"
           })
 
-    held = Enum.map(parked, &elem(&1, 0))
-    skip = MapSet.new(kept, &{&1.change, &1.task})
-    tasks = Enum.reject(tasks, &(&1.change in held or {&1.change, &1.id} in skip))
+    for {t, reason, :behind} <- held,
+        do: record(st, nil, t.change, "held", %{"task" => t.id, "reason" => reason})
 
-    {%{st | held: Enum.into(held, st.held)}, tasks, Enum.map(held, &{&1, :waiting}) ++ done}
-  end
-
-  # `coding-loop/FR-10400`: a task whose last closing note waited on a task or a
-  # change still unmet at `base` gets no turn; later tasks wait as on a held run.
-  defp hold_waits(st, tasks, done, base) do
-    unmet = Blocked.unmet(st.root, st.worktree, base, tasks)
-    {held, tasks} = Enum.split_with(tasks, &Map.has_key?(unmet, {&1.change, &1.id}))
-
-    {st, skipped} =
-      skip(
-        st,
-        for(
-          t <- held,
-          do: {t, "waits on #{unmet[{t.change, t.id}]}, unmet at #{base}, as its last stop named"}
-        )
-      )
+    parked = for {t, _, {:park, _}} <- held, uniq: true, do: t.change
+    behind = for {t, _, :behind} <- held, do: {t.change, :waiting}
 
     waits =
-      Enum.reduce(held, Map.get(st, :wait_holds, %{}), fn t, acc ->
-        on =
-          case unmet[{t.change, t.id}] do
-            "after:" <> on -> on |> String.split(" ") |> List.last()
-            _change -> :change
-          end
+      for {t, _, {:wait, on}} <- held, reduce: %{} do
+        acc -> Map.update(acc, t.change, [{t.id, on}], &[{t.id, on} | &1])
+      end
 
-        Map.update(acc, t.change, [{t.id, on}], &[{t.id, on} | &1])
-      end)
-
-    {Map.put(st, :wait_holds, waits), tasks, skipped ++ done}
+    st = Map.put(%{st | held: Enum.into(parked, st.held)}, :wait_holds, waits)
+    {st, behind ++ Enum.map(parked, &{&1, :waiting}) ++ done}
   end
 
   # `coding-loop/FR-293`, `coding-loop/FR-363`: a change a waiting loop holds was left
@@ -963,7 +917,7 @@ defmodule Lagrange.Loop.Runner do
     case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
       nil ->
         cond do
-          needs_wait?(task, waits[task.change]) -> waits_held(st, task, rest, done)
+          Tasks.behind?(task, waits[task.change]) -> waits_held(st, task, rest, done)
           held = family_held(st, task) -> family_skip(st, task, rest, done, held)
           holder = lane_claim(st, task.change) -> claim_skip(st, task, rest, done, holder)
           true -> run_one(st, task, rest, done)
@@ -1049,29 +1003,6 @@ defmodule Lagrange.Loop.Runner do
 
     run_tasks(st, rest, [{task.change, :waiting} | done])
   end
-
-  # `coding-loop/FR-1984`: a task wait holds a later task only when it names the
-  # waited or the blocked task or follows the blocked one in its numbered group;
-  # a wait on a change holds every later task.
-  defp needs_wait?(_task, nil), do: false
-
-  defp needs_wait?(task, holds) do
-    Enum.any?(holds, fn
-      {_blocked, :change} ->
-        true
-
-      {blocked, on} ->
-        names?(task.text, on) or names?(task.text, blocked) or same_group?(task.id, blocked)
-    end)
-  end
-
-  defp names?(text, id) when is_binary(text),
-    do: Regex.match?(~r/(?<![\d.])#{Regex.escape(id)}(?![\d])/, text)
-
-  defp names?(_text, _id), do: false
-
-  defp same_group?(id, blocked),
-    do: hd(String.split(id, ".")) == hd(String.split(blocked, "."))
 
   defp run_one(st, task, rest, done) do
     {st, outcome} = run_task(st, task)

@@ -488,7 +488,8 @@ defmodule Lagrange.Loop.Blocked do
   @doc """
   The waits of `tasks` still unmet (`coding-loop/FR-10400`): `{change, id}` to
   the `after:` or `change:` hold of the task's last `held` verdict in `root`,
-  met neither at `base` nor on the `HEAD` of `dir`.
+  met neither at `base` nor on the `HEAD` of `dir`. A withdrawal of its run
+  after it reads the hold again (`coding-loop/FR-10469`).
   """
   @spec unmet(Path.t(), Path.t(), String.t(), [map()]) :: %{
           {String.t(), String.t()} => String.t()
@@ -502,8 +503,9 @@ defmodule Lagrange.Loop.Blocked do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(
-      change in ^changes and task in ^ids and kind == "verdict" and
-        fragment("?->>'verdict'", data) == "held"
+      change in ^changes and task in ^ids and
+        ((kind == "verdict" and fragment("?->>'verdict'", data) == "held") or
+           (kind == "skipped" and not is_nil(fragment("?->>'withdrawn'", data))))
     )
     |> Ash.Query.distinct([:change, :task])
     |> Ash.Query.distinct_sort(inserted_at: :desc, seq: :desc)
