@@ -328,6 +328,14 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "ssh"
   end
 
+  @tag scenario: "deployment/FR-2041/S1"
+  test "deps.get runs here with the real mix and never calls the lane gate", %{tmp_dir: dir} do
+    {out, 0} = mix(dir, ["deps.get"])
+    assert log(dir) =~ "local mix deps.get run  build none only none\n", out
+    refute log(dir) =~ "ssh"
+    refute log(dir) =~ "gate arg"
+  end
+
   @tag scenario: "testing/FR-1833/S3"
   test "the record of reds of a seat run comes back, replacing the last one, and git sees none",
        %{
