@@ -108,8 +108,7 @@ defmodule Gatehouse.Githooks do
     relative = Path.relative_to(hooks, top)
     path = if relative == hooks, do: hooks, else: relative
 
-    {_, 0} = git(root, ["config", "core.hooksPath", path])
-    :ok
+    Gatehouse.MergeDrivers.set(root, [{"core.hooksPath", path}])
   end
 
   defp git(root, args) do

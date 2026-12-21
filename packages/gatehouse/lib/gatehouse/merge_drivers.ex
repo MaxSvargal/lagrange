@@ -58,11 +58,25 @@ defmodule Gatehouse.MergeDrivers do
   def set(root, pairs) do
     for {key, value} <- pairs,
         System.cmd("git", ["config", "--get", key], cd: root, stderr_to_stdout: true) !=
-          {value <> "\n", 0} do
-      {_, 0} = System.cmd("git", ["config", key, value], cd: root, stderr_to_stdout: true)
-    end
+          {value <> "\n", 0},
+        do: write(root, key, value, 10)
 
     :ok
+  end
+
+  defp write(root, key, value, tries) do
+    case System.cmd("git", ["config", key, value], cd: root, stderr_to_stdout: true) do
+      {_, 0} ->
+        :ok
+
+      {out, _} ->
+        if tries > 1 and out =~ "could not lock config file" do
+          Process.sleep(:rand.uniform(100) + 50)
+          write(root, key, value, tries - 1)
+        else
+          raise "git config #{key}: #{String.trim(out)}"
+        end
+    end
   end
 
   @doc """
