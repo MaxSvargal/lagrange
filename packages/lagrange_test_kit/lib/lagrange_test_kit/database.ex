@@ -50,6 +50,8 @@ defmodule LagrangeTestKit.Database do
   @old_template_prefix "axonn_tpl_"
   @role_lock "lagrange_test_roles"
   @template_idle_seconds 3 * 24 * 3600
+  @template_red "the test template does not build"
+  @migration ~r{[\w./-]*priv/repo/\w*migrations/\d+_\w+\.exs}
   @idle_minutes 30
   @gb 1024 * 1024 * 1024
   @settings [
@@ -207,8 +209,9 @@ defmodule LagrangeTestKit.Database do
             {"LAGRANGE_TEST_DB_NAME", database}
           ] ++ env
 
-      {_, status} = System.cmd("mix", args, cd: dir, env: env, into: IO.binstream(:stdio, :line))
-      if status != 0, do: Mix.raise("building the test template failed (#{status})")
+      {out, status} = System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
+      IO.write(out)
+      if status != 0, do: raise(template_red(out))
       :ok
     end
   end
@@ -970,7 +973,7 @@ defmodule LagrangeTestKit.Database do
     try do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{building}" WITH \(FORCE\)))
       Mix.shell().info("==> building the test template #{template}")
-      build.(url(server, building))
+      build!(build, url(server, building))
 
       query!(
         server,
@@ -987,6 +990,30 @@ defmodule LagrangeTestKit.Database do
     after
       query!(server, "SELECT pg_advisory_unlock(hashtext($1))", [@role_lock])
     end
+  end
+
+  defp build!(build, url) do
+    build.(url)
+  rescue
+    error ->
+      text = Exception.format(:error, error, __STACKTRACE__)
+
+      if text =~ @template_red,
+        do: reraise(error, __STACKTRACE__),
+        else: raise(template_red(text))
+  end
+
+  @doc """
+  The error of a template build whose output is `output` (`coding-loop/FR-10242`): the
+  migration it names and its first error line, as a red of the tree, never of the seat.
+  """
+  @spec template_red(String.t()) :: String.t()
+  def template_red(output) do
+    at = with [file | _] <- Regex.run(@migration, output), do: " at " <> file
+    lines = output |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    error = Enum.find(lines, List.last(lines), &String.starts_with?(&1, "** ("))
+
+    "#{@template_red}#{at}: #{error}; the tree is red, not the seat: fix the migration"
   end
 
   defp database_exists?(server, name) do

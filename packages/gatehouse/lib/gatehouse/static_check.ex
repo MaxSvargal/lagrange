@@ -3,13 +3,14 @@ defmodule Gatehouse.StaticCheck do
   The static steps every landing runs on its merged tree and the main watch
   runs on each new tip (`gates/FR-1992`): every tracked `.ex` and `.exs`
   file parses (`gates/FR-1993`), then the project's `compile`, `format` and
-  `credo` steps, as its gate defines them, run whole. Seconds, no test.
+  `credo` steps, as its gate defines them, run whole, and its `migrations` step
+  when its gate enables it (`Gatehouse.Migrations`). Seconds, no test.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.Config
 
-  @steps ~w(compile format credo)
+  @steps ~w(compile format credo migrations)
 
   @doc "The static step names among `names`, in their order."
   @spec steps([String.t()]) :: [String.t()]
