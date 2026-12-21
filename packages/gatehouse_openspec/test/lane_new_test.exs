@@ -336,6 +336,28 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert head(path) == tip
   end
 
+  test "a continuation starts at its predecessor's pushed tip until the base holds it", ctx do
+    mirror!(ctx)
+    git!(ctx.main, ["switch", "-q", "-c", "lane/pred"])
+    put(ctx.main, "pred.txt", "pred")
+    commit(ctx.main, "pred")
+    git!(ctx.main, ["push", "-q", "server", "lane/pred"])
+    pred = head(ctx.main)
+    git!(ctx.main, ["switch", "-q", "main"])
+
+    opts = [base: "server/main", after: "pred", env: ctx.env]
+    assert {:ok, path} = LaneNew.create(ctx.main, "one", [dir: ctx.wt] ++ opts)
+    assert head(path) == pred
+
+    git!(ctx.main, ["fetch", "-q", "server", "main"])
+    git!(ctx.main, ["merge", "-q", "--no-edit", "server/main"])
+    git!(ctx.main, ["merge", "-q", "--no-edit", "lane/pred"])
+    git!(ctx.main, ["push", "-q", "server", "HEAD:main"])
+    two = Path.join(ctx.tmp_dir, "wt/two")
+    assert {:ok, path} = LaneNew.create(ctx.main, "two", [dir: two] ++ opts)
+    assert head(path) == head(ctx.main)
+  end
+
   test "an unreachable mirror creates nothing and names the fix", ctx do
     git!(ctx.main, ["remote", "add", "server", Path.join(ctx.tmp_dir, "gone.git")])
 

@@ -81,10 +81,21 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
   end
 
   test "a report that is not done, or names no lane of origin, is left alone", ctx do
-    report(ctx, "one", ["one-FAILED gate red"])
+    report(ctx, "one", ["work"])
     report(ctx, "two", ["two-DONE #{ctx.tip}"])
 
     assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> flunk("shipped") end)) == []
+  end
+
+  test "a failed report opens one orchestrator item, once", ctx do
+    report(ctx, "one", ["one-FAILED gate red"])
+    opts = opts(fn -> flunk("shipped") end)
+
+    assert [{"one", "one-FAILED-SEEN"}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+    assert_received {:alert, %{key: "lane_failed:one", reason: reason}}
+    assert reason =~ "gate red"
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    refute_received {:alert, _}
   end
 
   test "a lane main already holds is marked landed without a ship", ctx do

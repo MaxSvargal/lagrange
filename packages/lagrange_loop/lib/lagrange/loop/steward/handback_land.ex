@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   resolve, push` section appended to `NAME.task`, the lane relaunched by the
   argv of `NAME.launch` (`mix lagrange.lane launch`) and `NAME-RELAUNCHED
   pass N`; a second conflict, a red or a failed relaunch opens one
-  orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`.
+  orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`. A report
+  whose last line is `NAME-FAILED REASON` opens one orchestrator item
+  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`.
   """
   @moduledoc tier: :internal
 
@@ -36,7 +38,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
           else: ship(root, dir, name, opts)
 
       {name, finish(root, dir, name, outcome, opts)}
-    end
+    end ++
+      Enum.map(failed(dir), &seen(root, dir, &1, opts))
   end
 
   defp done(dir) do
@@ -47,10 +50,34 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         do: {name, sha}
   end
 
-  defp last_done(path, name) do
-    last = path |> File.read!() |> String.split("\n", trim: true) |> List.last()
+  defp failed(dir) do
+    for path <- Path.wildcard(Path.join(dir, "*.report")),
+        name = Path.basename(path, ".report"),
+        [_, why] <- [last_match(path, ~r/^#{Regex.escape(name)}-FAILED\s+(.+)/)],
+        do: {name, why}
+  end
 
-    case last && Regex.run(~r/^#{Regex.escape(name)}-DONE\s+([0-9a-f]{7,40})\b/, last) do
+  defp last_match(path, regex) do
+    last = path |> File.read!() |> String.split("\n", trim: true) |> List.last()
+    (last && Regex.run(regex, last)) || nil
+  end
+
+  defp seen(root, dir, {name, why}, opts) do
+    alert(root, opts, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      key: "lane_failed:" <> name,
+      reason: "lane #{name} handed back failed: #{why}",
+      data: %{"lane" => name, "branch" => "lane/" <> name}
+    })
+
+    line = name <> "-FAILED-SEEN"
+    File.write!(Path.join(dir, name <> ".report"), line <> "\n", [:append])
+    {name, line}
+  end
+
+  defp last_done(path, name) do
+    case last_match(path, ~r/^#{Regex.escape(name)}-DONE\s+([0-9a-f]{7,40})\b/) do
       [_, sha] -> sha
       _ -> nil
     end

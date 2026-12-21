@@ -157,3 +157,29 @@ the person's for production. You never run them against production.
   `mix gatehouse.person queue approve NAME` when a standing grant covers
   it. The runner runs it once; read `mix gatehouse.person queue status`
   and `done/SEQ-NAME/output.log`. An agent or runner cannot approve.
+
+## One command per act
+
+The orchestrator writes no script for an act it repeats (owner
+2026-12-21): a recurring act is one platform command below, and an act
+with no command is a lane on the platform that adds it to the existing
+mechanism, never a script in a home directory. A one-off read stays a
+single command in the chat; a script that wraps `mix`, `git`, `psql` or
+`systemctl` for a recurring act is the finding to fix.
+
+| Act | Command |
+|---|---|
+| start a lane on a change | `mix gatehouse.lane.new NAME --change CHANGE [--after PRED]`: claims the change, fetches the base, clones deps and build; `--after PRED` starts a continuation at `lane/PRED`'s pushed tip while main does not hold it |
+| land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME`, a first conflict relaunches the lane once, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
+| land a single fix | `mix gatehouse.hotfix.land` |
+| land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded `handback` branches and the watch raises `handback:BRANCH` after 30 minutes |
+| tick: what needs attention | `brief --orchestrator`, `status`, `inbox --for orchestrator --wait SECONDS`; an item closes once handled, so the inbox is the memory of handled reports (`lane_land:`, `lane_failed:` for a `NAME-FAILED` report, `handback:`, `runtime-lag`) |
+| tasks closed since a commit | `mix gatehouse.openspec.closed FROM [--to REF]`, each task once by change and id |
+| the loop's output per hour or week | `status`, `vitals --week W`, `metrics --weeks N --json` |
+| move the loop's runtime to newer Lagrange | `raise lagrange` (the pin goes to green, else main, through the land queue); the watch then moves its unit to a runtime copy of the new pin and raises `runtime-lag` while they differ |
+| answer, resume, continue a run | `answer RUN TEXT --by orchestrator`, `run CHANGE --detach --from RUN` |
+| keep the loop off a lane's change | `claim --branch lane/X CHANGE`, `release --holder lane/X` |
+| approve drafts | `approve CHANGE... --by orchestrator` |
+| a person's step | `mix gatehouse.person queue add RUNBOOK` |
+| clean worktrees and branches | `gc`, `mix gatehouse.lane.done PATH`, `mix gatehouse.lanes.prune` |
+| the loop's commands outside the MCP server | `mix lagrange.loop COMMAND` in the product's checkout, the watch's environment from its unit |
