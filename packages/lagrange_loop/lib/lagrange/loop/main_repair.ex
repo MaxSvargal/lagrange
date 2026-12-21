@@ -33,6 +33,9 @@ defmodule Lagrange.Loop.MainRepair do
   @kind "main_repair"
   @tries 2
   @tail 40
+  @line 300
+  @bytes 6000
+  @window 65_536
 
   @type result ::
           :green
@@ -379,7 +382,7 @@ defmodule Lagrange.Loop.MainRepair do
       (dir <> "/.openspec.yaml") =>
         "schema: #{request[:schema] || "lagrange"}\nstatus: approved\nlevel: platform\nblast_radius: coupled\nskip_specs: true\n",
       (dir <> "/proposal.md") =>
-        "## Why\n\nThe proof of main at `#{sha}` failed (log `#{request.log}`). " <>
+        "## Why\n\nThe proof of main at `#{sha}` failed (log `#{log_path(request.log)}`). " <>
           "The loop repairs a red main forward by itself (`coding-loop/FR-2231`)." <>
           culprit_text(request) <>
           "\n\n" <>
@@ -387,7 +390,7 @@ defmodule Lagrange.Loop.MainRepair do
       (dir <> "/tasks.md") =>
         "## 1. Repair\n\n- [ ] 1.1 Make main green again: the proof of `#{sha}` failed. " <>
           "Fix forward the cause the log names; never skip, quarantine or exclude a test, " <>
-          "and never raise a timeout. Log: `#{request.log}`." <>
+          "and never raise a timeout. Log: `#{log_path(request.log)}`." <>
           culprit_text(request) <>
           "\n\n" <>
           indent(log_tail(request.log)) <> "\n"
@@ -406,17 +409,39 @@ defmodule Lagrange.Loop.MainRepair do
   defp culprit_text(_request), do: ""
 
   defp log_tail(log) do
-    path = log |> String.split() |> List.first() |> to_string()
-
-    case File.read(path) do
+    case read_tail(log_path(log)) do
       {:ok, text} ->
-        lines = String.split(text, "\n", trim: true)
-        "The log's last lines:\n\n" <> Enum.join(Enum.take(lines, -@tail), "\n")
+        lines = text |> String.split("\n", trim: true) |> Enum.take(-@tail)
+        lines = Enum.map(lines, &String.slice(&1, 0, @line))
+        "The log's last lines:\n\n" <> (lines |> Enum.join("\n") |> tail_bytes())
 
       {:error, reason} ->
         "The log cannot be read here: #{:file.format_error(reason)}; read it on the proving host."
     end
   end
+
+  defp log_path(log), do: log |> String.split() |> List.first() |> to_string()
+
+  defp read_tail(path) do
+    with {:ok, io} <- File.open(path, [:read, :binary]) do
+      try do
+        with {:ok, size} <- :file.position(io, :eof),
+             {:ok, _} <- :file.position(io, max(size - @window, 0)) do
+          case IO.binread(io, @window) do
+            data when is_binary(data) -> {:ok, String.replace_invalid(data)}
+            _ -> {:ok, ""}
+          end
+        end
+      after
+        File.close(io)
+      end
+    end
+  end
+
+  defp tail_bytes(text) when byte_size(text) <= @bytes, do: text
+
+  defp tail_bytes(text),
+    do: text |> binary_part(byte_size(text) - @bytes, @bytes) |> String.replace_invalid()
 
   defp indent(text), do: text |> String.split("\n") |> Enum.map_join("\n", &("  " <> &1))
 
