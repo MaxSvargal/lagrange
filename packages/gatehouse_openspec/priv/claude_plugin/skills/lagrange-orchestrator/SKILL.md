@@ -18,6 +18,15 @@ approval on, development runs without them. You keep it running.
 
 The runner computes who an item is for. You cannot take a person's item: the loop refuses `--by orchestrator` on it. Do not try.
 
+## Strict rules
+
+They bind you and every agent you brief; put them in each lane brief. Evidence: `references/lessons.md`, 28 to 31.
+
+1. **R1 Root, not symptom.** Before a fix, write the invariant the user needs ("a change with no takeable task is never prepared"); the fix lands with an end-to-end test of that invariant and a fault run. The same symptom fixed twice: stop and find the shared root. (advisory: the reviewer refuses a fix without its invariant test)
+2. **R2 Landed is not delivered.** A fix is done only when a live check on the host shows its number moved. The hand-back names the check, command and expected value (`Live check:` in the pushed block); you run it and record the result before you call the work done. (advisory: lane.push prints a missing live check; running it is yours)
+3. **R3 One mechanism.** Before writing a mechanism, search for one (`docs/agents/codemap.md`, `mix gatehouse.tier --points`, `git log --grep`, the specs) and extend it; review refuses a second copy. (advisory: duplication is judged in review)
+4. **R4 Platform tools, not scripts.** No personal script for a recurring act; a missing command becomes a platform command with docs. (advisory: an orchestrator practice, kept by review and not scanned)
+
 ## Read before you act
 
 This file is the map; the steps are in its references. Before an act, read its file whole with the Read tool, once per session; after a compaction, only after the brief:

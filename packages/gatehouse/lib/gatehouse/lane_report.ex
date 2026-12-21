@@ -23,7 +23,7 @@ defmodule Gatehouse.LaneReport do
 
   alias Gatehouse.{Base, Verdicts}
 
-  @kinds ~w(decision question base-finding blocker)
+  @kinds ~w(decision question base-finding blocker live-check)
   @landing ~w(status accept queue supersedes)
 
   @type report :: %{String.t() => term()}

@@ -178,6 +178,7 @@ defmodule Gatehouse.OpenSpec.LanePush do
   defp handback(report, branch, head) do
     tasks = get_in(report, ["tasks", "items"]) || []
     ids = get_in(report, ["ids", "items"]) || []
+    {checks, notes} = Enum.split_with(report["notes"] || [], &(&1["kind"] == "live-check"))
 
     [
       "## Hand-back: #{report["lane"] || branch}",
@@ -185,10 +186,16 @@ defmodule Gatehouse.OpenSpec.LanePush do
       "Tasks: " <> list(tasks, &task/1),
       "Ids taken: " <> list(ids, & &1),
       "Gates: " <> gates(report["verdicts"]),
-      "Notes: " <> list(report["notes"] || [], &"#{&1["kind"]}: #{&1["text"]}")
+      "Live check: " <> live_check(checks),
+      "Notes: " <> list(notes, &"#{&1["kind"]}: #{&1["text"]}")
     ]
     |> Enum.join("\n")
   end
+
+  defp live_check([]),
+    do: ~s(missing: for a fix, mix gatehouse.lane.note live-check "COMMAND -> EXPECTED")
+
+  defp live_check(checks), do: list(checks, & &1["text"])
 
   defp list([], _line), do: "none"
   defp list(items, line), do: Enum.map_join(items, "; ", line)

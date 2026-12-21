@@ -299,4 +299,21 @@ defmodule Lagrange.Loop.CoderPromptTest do
       assert Enum.any?(items, &(&1 =~ word)), word
     end
   end
+
+  @tag subject: "Lagrange.Loop.Prompt.system/2"
+  test "the system prompt carries the four fix rules" do
+    [_, list] =
+      String.split(
+        Lagrange.Loop.Prompt.system(),
+        "Fix rules, which the reviewer refuses when broken:\n"
+      )
+
+    items = list |> String.split("\n") |> Enum.take_while(&String.starts_with?(&1, "- R"))
+
+    assert Enum.map(items, &String.slice(&1, 0, 4)) == ["- R1", "- R2", "- R3", "- R4"]
+
+    for word <- ["invariant", "live check", "gatehouse.tier --points", "platform command"] do
+      assert Enum.any?(items, &(&1 =~ word)), word
+    end
+  end
 end
