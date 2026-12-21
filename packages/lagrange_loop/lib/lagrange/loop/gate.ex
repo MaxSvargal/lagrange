@@ -41,6 +41,7 @@ defmodule Lagrange.Loop.Gate do
   @compile_failed ~r/== Compilation error|\(CompileError\)/
   @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
   @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
+  @template_red ~r{the test template does not build[^\n]*}
   @red_line ~r/^lane-gate: red step (.+?): (.*)$/
   @red_named ~r/^red: (.+) failed after /
   @refused ~r/^\*\* \(Mix\) \S+ refused before its first step: (.+)$/
@@ -799,7 +800,9 @@ defmodule Lagrange.Loop.Gate do
   @doc """
   The check `--json` output and exit status describe. The last JSON line of
   a step is its verdict, and each finding carries the step's `owner`
-  (`gates/FR-035`). A red whose JSON lines name no failing step takes its
+  (`gates/FR-035`). A red whose test template does not build is one `migrations`
+  finding naming its migration, never a harness fault (`coding-loop/FR-10242`). A red
+  whose JSON lines name no failing step takes its
   findings from the gate's summary line, else from a compile failure, else
   ends `environment: :harness` with the output's tail (`coding-loop/FR-525`):
   `:slot` when it ends with errors on dependencies and `:seat_output` when a
@@ -889,7 +892,9 @@ defmodule Lagrange.Loop.Gate do
 
     {findings, environment} =
       cond do
-        status == 0 or environment != nil -> {findings, environment}
+        status == 0 -> {findings, environment}
+        red = Regex.run(@template_red, out) -> {[agent_finding("migrations", hd(red))], nil}
+        environment != nil -> {findings, environment}
         harness = machine(out, status) -> {[], harness}
         findings == [] -> unnamed(out)
         true -> {findings, environment}

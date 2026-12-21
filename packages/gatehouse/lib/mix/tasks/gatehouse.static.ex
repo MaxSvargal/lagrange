@@ -4,7 +4,8 @@ defmodule Mix.Tasks.Gatehouse.Static do
   @moduledoc """
   Runs `Gatehouse.StaticCheck` on the project (`gates/FR-1992`): names every
   tracked `.ex` and `.exs` file that does not parse, then runs the gate's
-  `compile`, `format` and `credo` steps. Exits 1 on any red.
+  `compile`, `format` and `credo` steps, and `migrations` when the gate
+  enables it. Exits 1 on any red.
 
       mix gatehouse.static
   """

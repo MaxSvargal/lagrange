@@ -47,6 +47,8 @@ defmodule Lagrange.Loop.Blocked do
     {"test_db",
      ~r/\bdocker (daemon|api)\b|docker\.sock|\bdocker or postgres|\btest (database|db)\b|postgres\w* test host/i}
   ]
+  @template_red ~r{the test template does not build(?: at (\S+\.exs))?}
+  @migration ~r{(?:[\w.-]+/)*priv/repo/\w*migrations/\d+_\w+\.exs}
   @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
   @task_id ~r/\d+(?:\.\d+)+/
@@ -188,7 +190,12 @@ defmodule Lagrange.Loop.Blocked do
 
   def harness_cause(b) do
     text = [b.text, b.on, b.evidence] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
-    env_fault(text) || Enum.find_value(@harness, fn {cause, re} -> if text =~ re, do: cause end)
+
+    if template_red(text),
+      do: nil,
+      else:
+        env_fault(text) ||
+          Enum.find_value(@harness, fn {cause, re} -> if text =~ re, do: cause end)
   end
 
   @doc """
@@ -199,9 +206,32 @@ defmodule Lagrange.Loop.Blocked do
   """
   @spec env_fault(String.t() | nil) :: String.t() | nil
   def env_fault(text) when is_binary(text),
-    do: Enum.find_value(@faults, fn {cause, re} -> if text =~ re, do: cause end)
+    do:
+      if(template_red(text),
+        do: nil,
+        else: Enum.find_value(@faults, fn {cause, re} -> if text =~ re, do: cause end)
+      )
 
   def env_fault(_text), do: nil
+
+  @doc """
+  The migration a test template that does not build names in `text`, by the kit's line
+  or a migration path beside the word template
+  (`coding-loop/FR-10242`), `"migrations"` when it names none, else nil: a red of the
+  tree, never an environment fault.
+  """
+  @spec template_red(String.t() | nil) :: String.t() | nil
+  def template_red(text) when is_binary(text) do
+    migration = with [file] <- Regex.run(@migration, text), do: file
+
+    case Regex.run(@template_red, text) do
+      [_, file] -> file
+      [_] -> migration || "migrations"
+      nil -> if text =~ ~r/\btemplate\b/i, do: migration
+    end
+  end
+
+  def template_red(_text), do: nil
 
   defp task_wait(on) do
     case {Regex.run(~r/^([\w.-]+)#(\d+(?:\.\d+)+)$/, on), Regex.scan(@task_id, on)} do
@@ -232,7 +262,7 @@ defmodule Lagrange.Loop.Blocked do
   `{:decide, line}` refuses a kind off the escalation list and sends the
   session back with `line`, `{:resume, line}` sends it back with `line`,
   `{:ask, line}` parks it with an ask quoting `line`, `:route` routes the
-  note. `wt` is the run's worktree on its branch, `change` its change.
+  note. A test template that does not build is gated (`coding-loop/FR-10242`). `wt` is the run's worktree on its branch, `change` its change.
   """
   @spec check(t() | nil, Path.t(), String.t()) ::
           {:resume, String.t()} | {:decide, String.t()} | {:ask, String.t()} | :gate | :route
@@ -241,6 +271,9 @@ defmodule Lagrange.Loop.Blocked do
   def check(b, wt, change) do
     cond do
       is_binary(b.evidence) and b.evidence =~ @gate ->
+        :gate
+
+      template_red(Enum.join(Enum.reject([b.text, b.on, b.evidence], &is_nil/1), " ")) ->
         :gate
 
       host = b.kind == "missing_machine" && is_binary(b.evidence) && public_source(b) ->

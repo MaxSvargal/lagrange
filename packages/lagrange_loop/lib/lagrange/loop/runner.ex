@@ -4966,11 +4966,37 @@ defmodule Lagrange.Loop.Runner do
 
   defp subject_record(_turn), do: %{}
 
+  # `coding-loop/FR-10242`: a test template that does not build alerts the orchestrator at once,
+  # one item per migration.
+  defp template_alert(st, task, check, note) do
+    b = Blocked.read(note) || %{}
+
+    text =
+      [b[:text], b[:evidence] | Enum.map(Map.get(check, :findings, []), & &1.message)]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("\n")
+
+    if migration = Blocked.template_red(text),
+      do:
+        Inbox.alert(st.root, st.config, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          change: task.change,
+          task: task.id,
+          key: "template_red:" <> migration,
+          reason:
+            "the test template does not build at #{migration}; every run on its seats is red " <>
+              "until the migration is fixed on the base",
+          data: %{"migration" => migration, "evidence" => String.slice(text, 0, 2000)}
+        })
+  end
+
   @retried [:harness, :slot, :not_ready, :build_race]
   @retries 2
 
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
+    template_alert(st, task, check, note)
     rule = Blocked.check(Blocked.read(note), st.worktree, task.change)
     # `coding-loop/FR-10017`: a kind refused once is gated the second time, never asked.
     rule = if refused_again?(rule, a), do: :gate, else: rule
