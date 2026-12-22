@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.WatchMachineParksTest do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Decide, Gate, Inbox, Worktree}
+  alias Lagrange.Loop.{Decide, Delivery, Gate, Inbox, Worktree}
   alias Lagrange.Loop.Steward.Pause
   alias Lagrange.Loop.Store.{Event, Lease, Loop, LoopMove, TaskRun}
 
@@ -289,5 +289,56 @@ defmodule Lagrange.Loop.WatchMachineParksTest do
     assert decision.start == [["c"]]
     assert %{state: :failed, ask: "withdrawn: " <> _} = Ash.get!(TaskRun, run.id)
     assert Inbox.orphans(root, later) == []
+  end
+
+  @tag scenario: "coding-loop/FR-10472/S1"
+  test "a machine park in a live loop resumes after its backoff and asks once spent", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = loop!(root, nil)
+    run = parked!(root, loop, "harness")
+    start = fn _, _, _ -> :ok end
+
+    tick(root, start: start)
+    assert Delivery.recorded(root) == []
+
+    tick(root, start: start, now: DateTime.add(DateTime.utc_now(), 16 * 60))
+    assert [{%{id: id}, item}] = Delivery.recorded(root)
+    assert id == run.id
+    assert {item.decision, item.decided_by} == {"resume", "rule:machine"}
+
+    for _try <- 1..2,
+        do:
+          Ash.create!(
+            Event,
+            %{
+              loop_id: loop.id,
+              repo_root: root,
+              change: "c",
+              task: "1.1",
+              kind: "answered",
+              data: %{"answered_by" => "rule:machine"}
+            },
+            action: :record
+          )
+
+    Ash.update!(item, %{}, action: :close)
+    tick(root, start: start, now: DateTime.add(DateTime.utc_now(), 86_400))
+    assert Delivery.recorded(root) == []
+
+    assert [%{key: "machine:harness", addressee: "orchestrator"}] =
+             Enum.filter(Inbox.items(root), &(inspect(&1) =~ "harness"))
+  end
+
+  @tag scenario: "coding-loop/FR-10472/S2"
+  test "a machine park beside an agent's ask resumes and the ask waits", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = loop!(root)
+    run = parked!(root, loop, "harness")
+    parked!(root, loop, "agent", task: "2.1", ask: "which sku?")
+
+    tick(root, start: fn _, _, _ -> :ok end, now: DateTime.add(DateTime.utc_now(), 16 * 60))
+
+    assert [{%{id: id}, _item}] = Delivery.recorded(root)
+    assert id == run.id
   end
 end

@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-1509 a run delivers a recorded answer before it holds a change on its run
+# protects: coding-loop/FR-1509 a run delivers a recorded answer before it holds a change on its run; coding-loop/FR-10473 a live loop takes its own runs' answers in the slot it holds
 defmodule Lagrange.Loop.RunDeliversAnswerTest do
   use Lagrange.Loop.Case, async: true
 
@@ -69,5 +69,31 @@ defmodule Lagrange.Loop.RunDeliversAnswerTest do
     assert held.data["run"] == run.id
     assert held.data["reason"] == "waits on #{String.slice(run.id, 0, 8)}"
     assert Ash.get!(TaskRun, run.id).state == :waiting
+  end
+
+  @tag scenario: "coding-loop/FR-10473/S4"
+  test "a live loop takes its own run's answer between tasks, in its one slot", %{dir: dir} do
+    root = root!(dir)
+    pool = %{dir: Path.join(dir, "slots"), size: 1, warm: nil}
+
+    decide = fn _req ->
+      [run] = Inbox.waiting(root)
+
+      {:ok, :decided, _} =
+        Decide.decide(root, {:run, run.id}, "go on", person: "ann", surface: "cli")
+    end
+
+    steps = [
+      %{write: %{"lib/a.ex" => "wip"}, calls: [100_000, 180_000, 181_000], soft_note: @note},
+      %{run: decide, write: %{"lib/b.ex" => "b"}},
+      %{write: %{"lib/a.ex" => "done"}}
+    ]
+
+    {{:ok, outcome, loop}, _script} = run_loop(root, ["x"], steps, slots: pool)
+
+    assert outcome == :converged
+    assert Enum.map(runs(loop), & &1.state) == [:converged, :converged]
+    assert [%{data: %{"answer" => "go on"}}] = events(loop, "answered")
+    assert events(loop, "slot_waiting") == []
   end
 end

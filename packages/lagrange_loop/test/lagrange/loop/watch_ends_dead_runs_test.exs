@@ -182,6 +182,25 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert items("run_ended") == []
     end
 
+    @tag scenario: "coding-loop/FR-10474/S1"
+    test "is left alone past the turn bound while its task waits in the land queue", %{dir: dir} do
+      root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: 3600]")
+      pool = pool(dir)
+      %{loop: loop, unit: unit} = holder!(root, pool)
+      stub = systemctl!(dir, [unit])
+      paused!(root)
+      beat = [start: :unit, path: stub.bin, slots: pool, cgroups: cgroup!(dir, [])]
+      event = &Ash.create!(Event, %{loop_id: loop.id, repo_root: root, kind: &1}, action: :record)
+
+      event.("task_land_queued")
+      tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+
+      event.("task_landed")
+      tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == :failed
+    end
+
     @tag scenario: "coding-loop/FR-1993/S2"
     test "is left alone under the load hold inside the silence bound", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: 3600]")

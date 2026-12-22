@@ -241,10 +241,20 @@ defmodule Lagrange.Loop.MainRepair do
 
         {:failed, item.key}
 
+      full = opts[:room] && opts[:room].() ->
+        note(root, item, %{"waits" => true})
+        Inbox.revise(root, item.key, "#{red_at(item.data)}; the repair waits for a slot: #{full}")
+        {:error, full}
+
       true ->
+        item = if item.data["waits"], do: note(root, item, %{"waits" => false}), else: item
         start_one(root, base, item, length(sessions) + 1, opts)
     end
   end
+
+  @doc "Whether a repair of `root` waits for a slot, which no other start may take."
+  @spec waits?(Path.t()) :: boolean()
+  def waits?(root), do: Enum.any?(items(root), &(&1.data["waits"] == true))
 
   defp start_one(root, base, item, n, opts) do
     request = %{

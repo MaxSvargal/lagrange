@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: runtime
 origin: person
+metric: harness_asks_per_day lower

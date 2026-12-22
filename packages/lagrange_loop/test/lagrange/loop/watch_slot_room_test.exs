@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
     reason:
       "sets LAGRANGE_LOOP_HOST and the turns limit, and the watch tick reads the :lagrange_loop application env other tests set"
 
-  alias Lagrange.Loop.{HostProfile, Limits, Slot, Status, Watch}
+  alias Lagrange.Loop.{Decide, HostProfile, Limits, MainRepair, Slot, Status, Watch}
   alias Lagrange.Loop.Store.{Loop, TaskRun}
 
   setup %{dir: dir} do
@@ -78,6 +78,7 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
     pool: pool
   } do
     Limits.set_turns(2)
+    pool = %{pool | size: 3}
     holder!(root, pool, "x")
     waiter = loop!(root, "y")
 
@@ -119,5 +120,77 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
     assert reason ==
              "no free slot of #{pool.dir}: 1 held by parked loops (#{short(parked.id)}), " <>
                "1 by running loops"
+  end
+
+  @tag scenario: "coding-loop/FR-10473/S1"
+  test "a free slot a live loop still waits for starts no other loop", %{root: root, pool: pool} do
+    holder!(root, pool, "x")
+    loop!(root, "y")
+
+    decision = tick(root, slots: pool)
+
+    refute_received {:started, "code", _, _}
+    assert [{"c", reason}] = decision.waiting
+    assert reason =~ "no free slot of #{pool.dir}"
+    assert reason =~ "1 due to a waiting start"
+  end
+
+  # An ended loop's run whose answer is recorded.
+  defp answered!(root, change) do
+    loop = loop!(root, change)
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{loop_id: loop.id, repo_root: root, change: change, task: "1.1", branch: "loop/a/1"},
+        action: :start
+      )
+
+    run = Ash.update!(run, %{ask: "which sku?", ref: "refs/loop/a/1.1"}, action: :park)
+    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
+    {:ok, :decided, _} = Decide.decide(root, {:run, run.id}, "a", person: "ann", surface: "cli")
+    run
+  end
+
+  @tag scenario: "coding-loop/FR-10473/S2"
+  test "an answer takes the free slot before a new loop, and none in a full pool", %{
+    root: root,
+    pool: pool
+  } do
+    holder!(root, pool, "x")
+    answered!(root, "a")
+
+    tick(root, slots: %{pool | size: 1})
+    refute_received {:started, _, _, _}
+
+    tick(root, slots: pool)
+    assert_received {:started, "deliver", ["a"], _}
+    refute_received {:started, "code", _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-10473/S3"
+  test "a repair of main waits for a full pool and gets the next free slot", %{
+    root: root,
+    pool: pool,
+    dir: dir
+  } do
+    mirror = Path.join(dir, "mirror.git")
+    git!(dir, ["init", "-b", "main", "-q", "--bare", mirror])
+    git!(root, ["remote", "add", "origin", mirror])
+    git!(root, ["push", "-q", "origin", "main"])
+    File.write!(Path.join(mirror, "lagrange-green-failed"), "abc1234def\t/srv/x.log\n")
+    holder!(root, pool, "x")
+    held = holder!(root, pool, "y")
+
+    tick(root, slots: pool)
+    refute_received {:started, _, _, _}
+    assert [%{reason: reason}] = MainRepair.items(root)
+    assert reason =~ "the repair waits for a slot: no free slot"
+
+    Slot.return(held.worktree, "main")
+    Ash.update!(held, %{outcome: :converged}, action: :finish)
+    tick(root, slots: pool)
+    assert_received {:started, "repair", ["repair-main-" <> _], _}
+    refute_received {:started, "code", _, _}
   end
 end

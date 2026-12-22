@@ -705,6 +705,7 @@ defmodule Lagrange.Loop.Runner do
       branches: branches,
       waits: Keyword.get(opts, :waits, []),
       heal: opts[:heal],
+      answers: Keyword.take(opts, [:agent, :agent_opts, :check, :profile, :waits, :slots]),
       depends: depends,
       held: MapSet.new(),
       passed_holds: Keyword.get(opts, :passed_holds, []),
@@ -751,7 +752,7 @@ defmodule Lagrange.Loop.Runner do
       )
     )
 
-    if mode != :plan, do: deliver_recorded(st, changes, opts)
+    if mode != :plan, do: deliver_recorded(st, changes)
 
     if mode != :plan, do: Inbox.withdraw_superseded(root)
 
@@ -844,17 +845,35 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-1509`: a recorded answer of a waiting run of these changes is delivered
   # here, as a watch tick does, so `hold/2` holds only on runs with no answer.
   # `coding-loop/FR-1511`: a run parked on the heavy seat is answered first.
-  defp deliver_recorded(st, changes, opts) do
-    answer_opts = Keyword.take(opts, [:agent, :agent_opts, :check, :profile, :waits, :slots])
+  defp deliver_recorded(st, changes) do
     Lagrange.Loop.SeatWait.answer(st.root, changes)
-
-    for {run, _item} = rec <- Lagrange.Loop.Delivery.recorded(st.root),
-        run.state == :waiting and run.change in changes do
-      Lagrange.Loop.Delivery.started(st.root, rec, System.pid())
-      Lagrange.Loop.Delivery.deliver(st.root, run.id, answer_opts)
-    end
-
+    deliver_each(st, &(&1.change in changes))
     :ok
+  end
+
+  defp deliver_each(st, own?) do
+    for {run, _item} = rec <- Lagrange.Loop.Delivery.recorded(st.root),
+        run.state == :waiting and own?.(run) and
+          Lagrange.Loop.Delivery.due?(st.root, rec, DateTime.utc_now()) do
+      Lagrange.Loop.Delivery.started(st.root, rec, System.pid())
+      {run, Lagrange.Loop.Delivery.deliver(st.root, run.id, st.answers)}
+    end
+  end
+
+  # `coding-loop/FR-10473`: between tasks the loop takes the recorded answers of its own
+  # parked runs in the slot it holds; the watch gives them no second one.
+  defp deliver_own(%{mode: :plan} = st, done), do: {st, done}
+
+  defp deliver_own(st, done) do
+    for {run, {:ok, outcome}} <- deliver_each(st, &(&1.loop_id == st.loop.id)),
+        outcome != :waiting,
+        reduce: {st, done} do
+      {st, done} ->
+        done = List.delete(done, {run.change, :waiting})
+        done = if outcome == :withdrawn, do: done, else: [{run.change, outcome} | done]
+        waits? = {run.change, :waiting} in done
+        {if(waits?, do: st, else: %{st | held: MapSet.delete(st.held, run.change)}), done}
+    end
   end
 
   # `coding-loop/FR-10400`: the tasks `Tasks.takeable/4` holds are recorded at
@@ -907,9 +926,14 @@ defmodule Lagrange.Loop.Runner do
     {%{st | held: Enum.into(held, st.held)}, Enum.map(held, &{&1, :waiting}) ++ done}
   end
 
-  defp run_tasks(st, [], done), do: {st, Enum.reverse(done)}
-
   defp run_tasks(st, tasks, done) do
+    {st, done} = deliver_own(st, done)
+    run_next(st, tasks, done)
+  end
+
+  defp run_next(st, [], done), do: {st, Enum.reverse(done)}
+
+  defp run_next(st, tasks, done) do
     {task, rest, ahead} = next_task(st, tasks)
     st = Map.put(st, :ahead, if(ahead != [], do: ahead))
     waits = Map.get(st, :wait_holds, %{})
@@ -5434,19 +5458,7 @@ defmodule Lagrange.Loop.Runner do
   # the turn is judged.
   defp retry_check(st, run, task, a, turn, figures, check, before) do
     tries = Map.get(a, :retries, 0) + 1
-    kind = check.environment
-
-    data = %{
-      "task" => task.id,
-      "try" => tries,
-      "environment" => to_string(kind),
-      "log" => check[:log]
-    }
-
-    record(st, run, task.change, "harness_retry", data)
-    AskStream.rule_answered(run, "harness_retry", data)
-    heal(st)
-    if kind in [:not_ready, :slot] and st[:refetch], do: st.refetch.(st.worktree)
+    retry_fault(st, run, task, check.environment, tries, check[:log])
     check = ticked_check(st, task, turn, length(a.turns))
 
     record(
@@ -5467,6 +5479,21 @@ defmodule Lagrange.Loop.Runner do
       check,
       before
     )
+  end
+
+  # One rule for a turn's check and the runner's commit (`coding-loop/FR-10471`).
+  defp retry_fault(st, run, task, kind, tries, log) do
+    data = %{
+      "task" => task.id,
+      "try" => tries,
+      "environment" => to_string(kind),
+      "log" => log
+    }
+
+    record(st, run, task.change, "harness_retry", data)
+    AskStream.rule_answered(run, "harness_retry", data)
+    heal(st)
+    if kind in [:not_ready, :slot] and st[:refetch], do: st.refetch.(st.worktree)
   end
 
   # `coding-loop/FR-1926`: a red the gate classed `harness` reaches no coder
@@ -5796,18 +5823,21 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-826`: a commit that found the index locked is made once
   # more. `coding-loop/FR-1942`: one that found nothing staged on a clean
   # worktree whose HEAD already ticks the task closes it on HEAD, its rule
-  # answer the notice.
-  defp committed(st, run, task, commit) do
+  # answer the notice. One the machine refused is made again under the turn's
+  # check's rule (`coding-loop/FR-10471`).
+  defp committed(st, run, task, commit, tries \\ 0) do
     with {:error, reason} = failed <- commit.() do
+      fault = cause(refusal(reason))
+
       cond do
         locked(refusal(reason)) ->
           Keyword.get(st[:waits] || [], :sleep, &Process.sleep/1).(@lock_wait)
           commit.()
 
-        refusal(reason) =~ @no_verdict ->
-          data = %{"task" => task.id, "try" => 1, "environment" => "harness", "log" => "commit"}
-          record(st, run, task.change, "harness_retry", data)
-          commit.()
+        match?({:machine, kind, _} when kind in @retried, fault) and tries < @retries ->
+          {:machine, kind, red} = fault
+          retry_fault(st, run, task, kind, tries + 1, red.log)
+          committed(st, run, task, commit, tries + 1)
 
         refusal(reason) =~ @unstaged and committed?(st.worktree, task) ->
           head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
@@ -5889,7 +5919,8 @@ defmodule Lagrange.Loop.Runner do
       {{:machine, env, red}, _back} ->
         {ref, data} = kept_refusal(st, run, task, ref, data)
         data = Map.put(data, "environment", to_string(env))
-        park_kept(st, run, task, machine(env, red), ref, data)
+        ask = machine(env, red) <> by_cause(env, red, %{retries: @retries})
+        park_kept(st, run, task, ask, ref, data)
 
       {_hook, _back} ->
         {ref, data} = kept_refusal(st, run, task, ref, data)

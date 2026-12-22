@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.MachineParks do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Delivery, Git, Inbox}
+  alias Lagrange.Loop.{Decide, Delivery, Git, Inbox}
   alias Lagrange.Loop.Steward.{Pause, Policy, Repository}
   alias Lagrange.Loop.Store.{Event, TaskRun}
 
@@ -25,6 +25,7 @@ defmodule Lagrange.Loop.MachineParks do
   @reason "retried on a moved base"
   @backed_off "retried after its backoff"
   @prefix "machine:"
+  @rule "rule:machine"
 
   @typedoc "One change's head: the runs it waits on, its wait line and its dependants' words."
   @type head :: %{
@@ -57,13 +58,7 @@ defmodule Lagrange.Loop.MachineParks do
     else
       taken = taken(root)
 
-      ctx = %{
-        steward: steward_retries?(root, opts),
-        load: opts[:load],
-        retries: opts[:retries] || @per_run,
-        backoff: (opts[:backoff] || @backoff_minutes) * 60,
-        now: opts[:now] || DateTime.utc_now()
-      }
+      ctx = Map.put(ctx(opts), :steward, steward_retries?(root, opts))
 
       for {change, runs} <- parked, not MapSet.member?(taken, change), into: %{} do
         {change, head(root, commit, change, runs, ctx)}
@@ -77,13 +72,44 @@ defmodule Lagrange.Loop.MachineParks do
     do: Enum.each(runs, &Inbox.withdraw_run(root, &1, Map.get(head, :reason, @reason)))
 
   @doc """
-  Keeps open one orchestrator item `machine:CAUSE` per cause of the `:spent`
-  heads of `heads` and closes the rest (`coding-loop/FR-10465`); a spent
-  run's own fold item closes into it.
+  Records `resume` by `rule:machine` on each `harness` run past its backoff that
+  no restart of its change reaches: its loop lives, or its change also waits on
+  another ask. Options as `heads/4`'s. The runs whose tries are spent.
   """
-  @spec spent(Path.t(), %{String.t() => head()}) :: :ok
-  def spent(root, heads) do
-    runs = for {_change, %{case: :spent, runs: runs}} <- heads, run <- runs, do: run
+  @spec resume(Path.t(), %{String.t() => head()}, keyword()) :: [struct()]
+  def resume(root, heads, opts) do
+    ctx = ctx(opts)
+    decided = MapSet.new(Delivery.recorded(root), fn {run, _item} -> run.id end)
+
+    for run <- Inbox.waiting(root),
+        run.kind == "harness" and run.id not in decided,
+        match?(%{case: :agent}, Map.get(heads, run.change, %{case: :agent})),
+        tried = tried(root, run.change, run.task),
+        tried >= ctx.retries or backed_off?(root, run, tried, ctx),
+        reduce: [] do
+      spent ->
+        if tried >= ctx.retries do
+          [run | spent]
+        else
+          Decide.decide(root, {:run, run.id}, "resume",
+            by: :orchestrator,
+            person: @rule,
+            surface: "watch"
+          )
+
+          spent
+        end
+    end
+  end
+
+  @doc """
+  Keeps open one orchestrator item `machine:CAUSE` per cause of the `:spent`
+  heads of `heads` and of the `spent` runs of `resume/3`, and closes the rest
+  (`coding-loop/FR-10465`); a spent run's own fold item closes into it.
+  """
+  @spec spent(Path.t(), %{String.t() => head()}, [struct()]) :: :ok
+  def spent(root, heads, spent \\ []) do
+    runs = spent ++ for {_change, %{case: :spent, runs: runs}} <- heads, run <- runs, do: run
     Enum.each(runs, &Inbox.unfold/1)
 
     wanted =
@@ -103,6 +129,15 @@ defmodule Lagrange.Loop.MachineParks do
 
     Inbox.sync(root, @prefix, wanted)
     :ok
+  end
+
+  defp ctx(opts) do
+    %{
+      load: opts[:load],
+      retries: opts[:retries] || @per_run,
+      backoff: (opts[:backoff] || @backoff_minutes) * 60,
+      now: opts[:now] || DateTime.utc_now()
+    }
   end
 
   defp machine?(run), do: run.kind in @kinds
@@ -174,8 +209,9 @@ defmodule Lagrange.Loop.MachineParks do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(
-      change == ^change and task == ^task and kind == "skipped" and
-        fragment("?->>'reason'", data) in [^@reason, ^@backed_off]
+      change == ^change and task == ^task and
+        ((kind == "skipped" and fragment("?->>'reason'", data) in [^@reason, ^@backed_off]) or
+           (kind == "answered" and fragment("?->>'answered_by'", data) == ^@rule))
     )
     |> Ash.count!()
   end

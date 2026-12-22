@@ -360,7 +360,12 @@ defmodule Lagrange.Loop.Watch do
     flight = Enum.sum(Map.values(kinds))
     cost = opts[:profile] && opts[:profile].run_memory
     slots = min(limit, Lagrange.Loop.Limits.slice_slots(host, flight, cost) || limit)
-    delivering = deliveries(root, max(slots - flight, 0), opts, config)
+
+    takers =
+      takers(live) ++ if(Lagrange.Loop.MainRepair.waits?(root), do: ["repair-main"], else: [])
+
+    {delivering, answering} =
+      deliveries(root, max(slots - flight, 0), {live, takers}, opts, config)
 
     crash = %{
       commit: commit,
@@ -401,18 +406,16 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
 
-    parks =
-      MachineParks.heads(
-        root,
-        commit,
-        newest,
-        policy: opts[:steward_policy],
-        load: opts[:host_load] && opts[:host_load].(),
-        retries: config[:health][:machine_retries],
-        backoff: config[:health][:machine_backoff_minutes],
-        now: crash.now
-      )
+    machine = [
+      policy: opts[:steward_policy],
+      load: opts[:host_load] && opts[:host_load].(),
+      retries: config[:health][:machine_retries],
+      backoff: config[:health][:machine_backoff_minutes],
+      now: crash.now
+    ]
 
+    parks = MachineParks.heads(root, commit, newest, machine)
+    MachineParks.spent(root, parks, MachineParks.resume(root, parks, machine))
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
     askless = Inbox.withdraw_askless(root, config[:askless_after], crash.now)
@@ -477,7 +480,7 @@ defmodule Lagrange.Loop.Watch do
       parked: unlanded(root, commit),
       refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
       claimed: claimed,
-      slots: slots(pool(opts)),
+      slots: slots(pool(opts), takers ++ answering),
       leased: leased(root),
       untakeable:
         untakeable(
@@ -670,7 +673,12 @@ defmodule Lagrange.Loop.Watch do
       )
 
     bump = Keyword.merge([worktrees: opts[:worktrees]], opts[:pin_bump] || [])
-    repair = Keyword.merge([now: now, start: repair_start(opts)], opts[:main_repair] || [])
+
+    repair =
+      Keyword.merge(
+        [now: now, start: repair_start(opts), room: fn -> repair_full(root, pool(opts)) end],
+        opts[:main_repair] || []
+      )
 
     decision
     |> Map.put(:times, at.times ++ [withdraw: withdraw_ms, start: (core && core.start_ms) || 0])
@@ -731,6 +739,8 @@ defmodule Lagrange.Loop.Watch do
         fn _root, _request -> {:error, "this watch starts no loop unit"} end
     end
   end
+
+  defp repair_full(root, pool), do: pool |> slots(takers(live(root, pool))) |> slot_full(0)
 
   # The stable staging deploy runs as `deploy --staging` in its own unit, one per
   # checkout, which records its outcome; the tick does not wait on it.
@@ -1859,19 +1869,23 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   The pool's room for a code loop (`coding-loop/FR-588`): `%{dir, size, free,
   parked, running}`, `parked` the short ids of ended loops still holding a
-  slot and `running` the count of the others; `nil` with no pool.
+  slot and `running` the count of the others; `nil` with no pool. A slot one of
+  `takers`, the loops about to take one, still waits for is not `free`.
   """
-  @spec slots(map() | nil) :: map() | nil
-  def slots(nil), do: nil
+  @spec slots(map() | nil, [String.t()]) :: map() | nil
+  def slots(pool, takers \\ [])
+  def slots(nil, _takers), do: nil
 
-  def slots(pool) do
+  def slots(pool, takers) do
     holders = Gc.holders(Slot.held(pool.dir))
+    waiting = length(Enum.uniq(takers) -- Enum.map(holders, & &1["loop"]))
     {running, parked} = Enum.split_with(holders, &(&1["outcome"] == "running"))
 
     %{
       dir: pool.dir,
       size: pool.size,
-      free: max(pool.size - length(holders), 0),
+      free: max(pool.size - length(holders) - waiting, 0),
+      waiting: waiting,
       parked: Enum.map(parked, &String.slice(&1["loop"], 0, 8)),
       running: length(running)
     }
@@ -1882,7 +1896,8 @@ defmodule Lagrange.Loop.Watch do
   defp slot_full(%{free: free} = s, started) when started >= free,
     do:
       "no free slot of #{s.dir}: #{length(s.parked)} held by parked loops " <>
-        "(#{Enum.join(s.parked, ", ")}), #{s.running} by running loops"
+        "(#{Enum.join(s.parked, ", ")}), #{s.running} by running loops" <>
+        if(s.waiting > 0, do: ", #{s.waiting} due to a waiting start", else: "")
 
   defp slot_full(_slots, _started), do: nil
 
@@ -1901,6 +1916,8 @@ defmodule Lagrange.Loop.Watch do
         into: %{},
         do: {change, "#{String.slice(l.id, 0, 8)} (waiting)"}
   end
+
+  defp takers(live), do: for(l <- live, not Map.get(l, :holds, true), do: l.loop.id)
 
   # The live loops that hold a worktree; those waiting for a slot do not count.
   defp holding(live), do: Enum.count(live, &Map.get(&1, :holds, true))
@@ -2296,8 +2313,6 @@ defmodule Lagrange.Loop.Watch do
   # past them leaves `ran` and starts from its newest loop's branch; its line
   # stays in `ended` for its dependants, as every other head's does.
   defp machine_parks(root, parks, acc, newest) do
-    MachineParks.spent(root, parks)
-
     for {change, head} <- parks, reduce: acc do
       {ran, resume, ended} ->
         ended = Map.put(ended, change, {:wait, head.line, head.blocker})
@@ -3072,7 +3087,7 @@ defmodule Lagrange.Loop.Watch do
       silent > bound and silenced?(silent, Config.silent_stop_after(config), events, now) and
           not agent?(unit, path, cgroups) ->
         "no record for #{silent} s, over the silence bound of " <>
-          "#{Config.silent_stop_after(config)} s under the load hold, and no agent process"
+          "#{Config.silent_stop_after(config)} s under the load hold or a wait, and no agent process"
 
       true ->
         nil
@@ -3106,10 +3121,14 @@ defmodule Lagrange.Loop.Watch do
   defp orphan_reason(@unit <> _ = unit, nil), do: "its unit #{unit} is not active"
   defp orphan_reason(owner, nil), do: "its process #{owner} is gone"
 
+  @waits ~w(task_land_queued slot_waiting slot_wait)
+
   # A turn that waits on the usage limit (a `turn_waiting` event whose `limit_until`
-  # is ahead) or on the host's load (an active `load:` hold) is silent by design.
+  # is ahead) or on the host's load (an active `load:` hold), and a loop whose newest
+  # event is its wait for the lander or a slot, is silent by design.
   defp turn_waits?(events, now) do
     Enum.any?(events, &waits_until?(&1, now)) or
+      match?(%{kind: kind} when kind in @waits, Enum.max_by(events, & &1.seq, fn -> nil end)) or
       Lagrange.Loop.Store.Hold
       |> Ash.Query.for_read(:active)
       |> Ash.Query.filter(like(target, "load:%"))
@@ -3803,8 +3822,10 @@ defmodule Lagrange.Loop.Watch do
   # `coding-loop/FR-462`: the recorded answers start their deliveries, oldest
   # decision first, while `room` less the live deliveries lasts. A started
   # delivery whose process is gone counts as a failed one, and the item of a
-  # run that left its ask closes. The deliveries live after the pass.
-  defp deliveries(root, room, opts, config) do
+  # run that left its ask closes. A live loop takes its own runs' answers, and none
+  # starts without a free slot (`coding-loop/FR-10473`). The deliveries live after the
+  # pass, and the loops they run for.
+  defp deliveries(root, room, {live_loops, takers}, opts, config) do
     opts = Keyword.put(opts, :delivery_bounds, delivery_bounds(config, opts))
 
     {live, busy, ready} =
@@ -3829,19 +3850,24 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     live = live_deliveries(root, live, path(opts))
+    own = MapSet.new(live_loops, & &1.loop.id)
+    pool = slots(pool(opts), takers ++ Enum.reject(busy, &(&1 in own)))
     # `coding-loop/FR-733`: no more at once than the profile's `answers`.
     share = min(room, Lagrange.Loop.HostProfile.answers(opts[:profile]))
+    share = if pool, do: min(share, live + pool.free), else: share
 
     # `coding-loop/FR-293`: one delivery of a loop at a time.
     started =
       ready
       |> Enum.reverse()
-      |> Enum.reject(fn {run, _} -> run.loop_id in busy end)
+      |> Enum.reject(fn {run, _} -> run.loop_id in busy or run.loop_id in own end)
       |> Enum.uniq_by(fn {run, _} -> run.loop_id end)
       |> Enum.take(max(share - live, 0))
 
     Enum.each(started, &start_delivery(root, &1, opts))
-    live + length(started)
+
+    {live + length(started),
+     Enum.reject(busy, &(&1 in own)) ++ for({run, _} <- started, do: run.loop_id)}
   end
 
   defp delivery(root, {run, item} = rec, opts, config) do

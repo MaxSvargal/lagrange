@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Store.Announce do
   (`coding-loop/FR-736`) and appends the `ask` row,
   and a waiting run that resumes on an answer or ends withdrawn appends
   its `closed` row, through `Lagrange.Loop.AskStream`; the park also folds
-  the ask into its inbox item and the close settles it (`coding-loop/FR-363`). Every way a run
+  the ask into its inbox item and the close settles it (`coding-loop/FR-363`), but a `harness`
+  park reaches the inbox only once its retries are spent (`coding-loop/FR-10472`). Every way a run
   parks goes through the action, so none is missed.
   """
   @moduledoc tier: :internal
@@ -27,7 +28,7 @@ defmodule Lagrange.Loop.Store.Announce do
   defp announce(:park, _was, run) do
     parked(run)
     AskStream.asked(run)
-    Inbox.raised(run)
+    if run.kind != "harness", do: Inbox.raised(run)
   end
 
   defp announce(:resume, :waiting, run), do: closed(run, "answered")

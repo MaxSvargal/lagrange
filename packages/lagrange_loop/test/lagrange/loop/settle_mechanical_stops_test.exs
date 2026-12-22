@@ -205,7 +205,7 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
 
     causes = Enum.filter(Causes.all(root, ["c", "d"]), &(&1.kind == :cause))
     assert [%{shape: "harness cause deps_lock", open: [_, _]}] = causes
-    assert [%{data: %{"raised" => 2}}] = Enum.filter(Inbox.items(root), &(&1.kind == "raised"))
+    assert Enum.filter(Inbox.items(root), &(&1.kind == "raised")) == []
   end
 
   @tag scenario: "coding-loop/FR-1943/S2"

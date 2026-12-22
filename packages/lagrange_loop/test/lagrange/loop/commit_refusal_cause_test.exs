@@ -299,7 +299,7 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
     assert data["checked_tree"] != data["commit_tree"]
   end
 
-  @tag scenario: "coding-loop/FR-826/S4"
+  @tag scenario: "coding-loop/FR-10471/S2"
   test "a hook in a slot with no dependencies parks as the machine", %{dir: dir} do
     line = "** (Mix) Can't continue due to errors on dependencies"
     root = root!(dir) |> hook!(dir, line, "a")
@@ -309,14 +309,17 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
 
     assert [%{ask: ask, kind: "harness"}] = runs(loop)
     assert ask =~ "a harness fault (harness)"
+    assert ask =~ "retried 2 times; cause: slot"
     refute ask =~ "subject:"
+    assert [_, _] = events(loop, "harness_retry")
+    assert inbox_holding(root, "harness fault") == []
   end
 
   @no_verdict "  pre-commit  the gate on tree 42b407f863b5 exited 0 but recorded no green verdict " <>
                 "(stopped by a signal?); the commit is refused (log x)"
 
-  # A `pre-commit` hook that refuses with the no-verdict line its first `n` runs.
-  defp no_verdict!(root, dir, n) do
+  # A `pre-commit` hook that refuses with `line` its first `n` runs.
+  defp refusing!(root, dir, n, line \\ @no_verdict) do
     hooks = Path.join(dir, "hooks")
     File.mkdir_p!(hooks)
     hook = Path.join(hooks, "pre-commit")
@@ -326,7 +329,9 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
     count="$(dirname "$0")/runs"
     echo run >> "$count"
     if [ "$(wc -l < "$count")" -le #{n} ]; then
-      echo '#{@no_verdict}' >&2
+      cat >&2 <<'EOF'
+    #{line}
+    EOF
       exit 75
     fi
     """)
@@ -338,7 +343,7 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
 
   @tag scenario: "coding-loop/FR-826/S4"
   test "a gate that exited 0 with no verdict commits on its one rerun", %{dir: dir} do
-    root = root!(dir) |> no_verdict!(dir, 1)
+    root = root!(dir) |> refusing!(dir, 1)
 
     {{:ok, :converged, loop}, _script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note()}])
@@ -347,11 +352,27 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
     assert subjects(root, hd(runs(loop)).branch) != []
   end
 
+  @tag scenario: "coding-loop/FR-10471/S1"
+  test "a slot fault at the commit is retried with no ask", %{dir: dir} do
+    line = "** (Mix) Can't continue due to errors on dependencies"
+    root = root!(dir) |> refusing!(dir, 2, line)
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note()}])
+
+    assert [%{data: %{"environment" => "slot", "try" => 1}}, %{data: %{"try" => 2}}] =
+             events(loop, "harness_retry")
+
+    assert events(loop, "parked") == []
+    assert subjects(root, hd(runs(loop)).branch) != []
+  end
+
   @tag scenario: "coding-loop/FR-826/S4"
-  test "a gate with no verdict twice parks as a harness fault, never the change's red", %{
-    dir: dir
-  } do
-    root = root!(dir) |> no_verdict!(dir, 2)
+  test "a gate with no verdict past its retries parks as a harness fault, never the change's red",
+       %{
+         dir: dir
+       } do
+    root = root!(dir) |> refusing!(dir, 3)
 
     {{:ok, :waiting, loop}, _script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note()}])
