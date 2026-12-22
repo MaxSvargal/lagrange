@@ -1,0 +1,7 @@
+dependencies do not match mix.lock after one mix deps.get:
+lagrange-lane-gate: cpu pressure 23.16 at or over the bound 20 (some avg60); the host is busy
+lagrange-mix: every seat of app on gate@check is busy; no warm checkout of app at /home/loop/.cache/lagrange-mix/warm/app, so the run waits for a seat
+Unchecked dependencies for environment test:
+* lagrange (https://git.example.org/lagrange.git - a9b8feb4bb98964c31a01c041fed9420f213b5ba)
+  lock mismatch: the dependency is out of date. To fetch locked version run "mix deps.get"
+** (Mix) Can't continue due to errors on dependencies

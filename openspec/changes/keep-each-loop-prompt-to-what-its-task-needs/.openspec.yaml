@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-22
+status: draft
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: person
+metric: start_context_tokens_p90 lower

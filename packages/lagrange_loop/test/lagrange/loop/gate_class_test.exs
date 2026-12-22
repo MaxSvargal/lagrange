@@ -141,6 +141,67 @@ defmodule Lagrange.Loop.GateClassTest do
            ]
   end
 
+  @corpus Path.expand("../../fixtures/verdict_corpus", __DIR__)
+  @every_step ~w(format compile credo source_rules tests)
+
+  @tag scenario: "coding-loop/FR-12242/S1"
+  test "a build that broke before any step is a harness red with a named cause" do
+    for log <- ~w(1222-dep-rebar.log 1222-lock-mismatch.log) do
+      text = File.read!(Path.join(@corpus, log))
+
+      assert %{class: "harness", cause: "cold-build"} =
+               Lagrange.Loop.GateClass.of(%{exit: 1, failing: @every_step, log: text})
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-12242/S2"
+  test "one broken dependency has one signature whatever file the compiler names first" do
+    text = File.read!(Path.join(@corpus, "1222-dep-rebar.log"))
+
+    other =
+      String.replace(
+        text,
+        ~r/yamerl_app.erl:33:10: .*/,
+        "yamerl_node.erl:31:10: can't find include file \"yamerl_errors.hrl\""
+      )
+
+    red = %{class: "harness", cause: "cold-build"}
+    first = Lagrange.Loop.GateClass.first_error(red, text, [], ["mix.lock"])
+
+    assert first["first_error"] =~ ~s(can't find include file "yamerl_nodes.hrl")
+    assert first["outside"]
+
+    assert Lagrange.Loop.GateClass.first_error(red, other, [], [])["signature"] ==
+             first["signature"]
+
+    lock = File.read!(Path.join(@corpus, "1222-lock-mismatch.log"))
+
+    refute Lagrange.Loop.GateClass.first_error(red, lock, [], [])["signature"] ==
+             first["signature"]
+  end
+
+  test "a refused seat has one signature whatever call it refused" do
+    red = %{class: "harness", cause: "seat-refused"}
+
+    sign = fn call ->
+      log = "fatal: unrecognized command 'lagrange-lane-gate app mix:#{call}'\n"
+      Lagrange.Loop.GateClass.first_error(red, log, [], [])["signature"]
+    end
+
+    assert sign.(String.duplicate("YzouAGg6", 9)) == sign.(String.duplicate("NWVmMGQx", 12))
+  end
+
+  @tag scenario: "coding-loop/FR-12242/S3"
+  test "a lint red lies outside only when it names no file the change touched" do
+    red = %{class: "lint", cause: "format"}
+    findings = [%{file: nil, message: "mix format failed:\n  * lib/a.ex"}]
+    outside = &Lagrange.Loop.GateClass.first_error(red, "", findings, &1)["outside"]
+
+    refute outside.(["lib/a.ex"])
+    refute outside.(["packages/p/lib/a.ex"])
+    assert outside.(["lib/b.ex"])
+  end
+
   defp first_loop(root) do
     Lagrange.Loop.Store.Loop
     |> Ash.read!()

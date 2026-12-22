@@ -54,7 +54,8 @@ defmodule Lagrange.Loop.ReviewFaultTest do
     refute prompt =~ "default.po"
     assert prompt =~ "lib/f1.ex"
     assert prompt =~ "320 files changed"
-    assert length(Regex.scan(~r/^ ?lib\/f\d+\.ex /m, prompt)) == 300
+    assert length(Regex.scan(~r/^ ?lib\/f\d+\.ex /m, prompt)) == 80
+    assert prompt =~ "240 more changed files, by directory:\n- lib: 240\n"
   end
 
   test "a prompt past the reviewer's window goes to the configured wider model" do

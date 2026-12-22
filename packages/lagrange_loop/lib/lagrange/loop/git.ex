@@ -116,38 +116,15 @@ defmodule Lagrange.Loop.Git do
   end
 
   @doc """
-  Where a loop on `base` cuts its branches (`coding-loop/FR-261`): `origin/green`
-  when each change and each change its `depends_on` names are the same there as
-  on `base`, else `base`.
+  Where a loop on `base` cuts its branches (`coding-loop/FR-261`): `base`, or
+  its upstream when the two diverged.
   """
-  @spec start_point(Path.t(), String.t(), [String.t()]) :: String.t()
-  def start_point(dir, base, changes) do
-    green = "origin/green"
-
-    base =
-      case diverged(dir, base) do
-        %{ref: upstream} -> upstream
-        nil -> base
-      end
-
-    if base in ["main", "origin/main"] and commit(dir, "refs/remotes/" <> green) != nil and
-         Enum.all?(changes, &same?(dir, green, base, change_dirs(dir, base, &1))),
-       do: green,
-       else: base
-  end
-
-  defp same?(dir, a, b, paths),
-    do: match?({:ok, _}, run(dir, ["diff", "--quiet", a, b, "--" | paths]))
-
-  defp change_dirs(dir, base, change) do
-    deps =
-      with {:ok, yaml} <- run(dir, ["show", "#{base}:openspec/changes/#{change}/.openspec.yaml"]),
-           {:ok, meta} <- Gatehouse.OpenSpec.Metadata.parse(yaml),
-           do: Gatehouse.OpenSpec.Metadata.names(meta, "depends_on"),
-           else: (_ -> [])
-
-    for name <- [change | deps],
-        do: "openspec/changes/" <> if(name =~ ~r/\A\d+\z/, do: name <> "-*", else: name)
+  @spec start_point(Path.t(), String.t()) :: String.t()
+  def start_point(dir, base) do
+    case diverged(dir, base) do
+      %{ref: upstream} -> upstream
+      nil -> base
+    end
   end
 
   @doc """

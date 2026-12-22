@@ -209,7 +209,7 @@ defmodule Lagrange.Loop.PinnedInputsTest do
   end
 
   @tag scenario: "coding-loop/FR-298/S7"
-  test "a merge of origin/green older than the pin leaves the pin", %{dir: dir} do
+  test "a stale origin/green is never merged and leaves the pin", %{dir: dir} do
     root = two_tasks(dir)
     git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
     g = land!(root, "lib/g.ex", "g")
@@ -231,9 +231,7 @@ defmodule Lagrange.Loop.PinnedInputsTest do
         check: pin_check(test)
       )
 
-    assert [%{data: %{"base" => "origin/green", "commit" => ^g}}] =
-             Enum.filter(events(loop, "base_merged"), &(&1.data["base"] == "origin/green"))
-
+    assert events(loop, "base_merged") == []
     assert Ash.get!(Loop, loop.id).commit == b
     assert moved(loop) == []
   end

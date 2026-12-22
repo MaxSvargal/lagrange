@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-261/S1
+    test: packages/lagrange_loop/test/lagrange/loop/green_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-261/S2
+    test: packages/lagrange_loop/test/lagrange/loop/green_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-261/S3
+    test: packages/lagrange_loop/test/lagrange/loop/green_start_dependency_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-033/S7
+    test: packages/lagrange_loop/test/lagrange/loop/prompt_bound_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-279/S3
+    test: packages/lagrange_loop/test/lagrange/loop/prompt_bound_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10471/S1
+    test: packages/lagrange_loop/test/lagrange/loop/prompt_bound_test.exs
+    app: lagrange_loop

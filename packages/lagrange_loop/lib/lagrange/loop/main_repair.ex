@@ -34,7 +34,9 @@ defmodule Lagrange.Loop.MainRepair do
   @tries 2
   @tail 40
   @line 300
-  @bytes 6000
+  @bytes 4000
+  @named 10
+  @ansi ~r/\e\[[0-9;?]*[ -\/]*[@-~]/
   @window 65_536
 
   @type result ::
@@ -353,7 +355,12 @@ defmodule Lagrange.Loop.MainRepair do
     branch = "repair/" <> request.change
 
     with {:ok, head} <- Git.run(root, ["rev-parse", request.base <> "^{commit}"]),
-         request = Map.put_new(request, :schema, schema(root, head)),
+         {:ok, tree} <- Git.run(root, ["ls-tree", "-r", "--name-only", head]),
+         request =
+           Map.merge(
+             %{schema: schema(root, head), tracked: MapSet.new(String.split(tree, "\n"))},
+             request
+           ),
          {:ok, _} <- branch(root, branch, head, files(request)),
          do: {:ok, branch}
   end
@@ -379,7 +386,8 @@ defmodule Lagrange.Loop.MainRepair do
   @doc """
   The files of the generated repair change of `request`, by path; its
   `.openspec.yaml` names `request`'s `:schema` (`prepare/2` reads the
-  product's `openspec/config.yaml`), else `lagrange`. It holds no
+  product's `openspec/config.yaml`), else `lagrange`, and its log text names
+  each file of `:tracked`, the base head's paths, by its repository path. It holds no
   `contract.yaml`, a path the session's `readonly` guard holds
   (`coding-loop/FR-10025`).
   """
@@ -403,7 +411,7 @@ defmodule Lagrange.Loop.MainRepair do
           "and never raise a timeout. Log: `#{log_path(request.log)}`." <>
           culprit_text(request) <>
           "\n\n" <>
-          indent(log_tail(request.log)) <> "\n"
+          indent(log_tail(request.log, request[:tracked] || MapSet.new())) <> "\n"
     }
   end
 
@@ -418,15 +426,48 @@ defmodule Lagrange.Loop.MainRepair do
 
   defp culprit_text(_request), do: ""
 
-  defp log_tail(log) do
+  defp log_tail(log, tracked) do
     case read_tail(log_path(log)) do
       {:ok, text} ->
+        text = text |> String.replace(@ansi, "") |> repository_paths(tracked)
         lines = text |> String.split("\n", trim: true) |> Enum.take(-@tail)
         lines = Enum.map(lines, &String.slice(&1, 0, @line))
-        "The log's last lines:\n\n" <> (lines |> Enum.join("\n") |> tail_bytes())
+        failing(text, tracked) <> "The log's last lines:\n\n" <> tail_bytes(lines)
 
       {:error, reason} ->
         "The log cannot be read here: #{:file.format_error(reason)}; read it on the proving host."
+    end
+  end
+
+  # The proving checkout's absolute path of a tracked file, as the repository's path of it.
+  defp repository_paths(text, tracked) do
+    Regex.replace(~r{/[\w.@+/-]+}, text, fn path ->
+      parts = path |> String.split("/") |> tl()
+
+      parts
+      |> Stream.iterate(&tl/1)
+      |> Enum.take(length(parts))
+      |> Enum.map(&Enum.join(&1, "/"))
+      |> Enum.find(path, &(&1 in tracked))
+    end)
+  end
+
+  defp failing(text, tracked) do
+    files =
+      for [file] <- Regex.scan(~r{[\w./-]+_test\.exs}, text),
+          file in tracked,
+          uniq: true,
+          do: file
+
+    case Enum.split(files, @named) do
+      {[], []} ->
+        ""
+
+      {files, []} ->
+        "Failing test files: `#{Enum.join(files, "`, `")}`.\n\n"
+
+      {files, more} ->
+        "Failing test files: `#{Enum.join(files, "`, `")}` and #{length(more)} more in the log.\n\n"
     end
   end
 
@@ -448,10 +489,17 @@ defmodule Lagrange.Loop.MainRepair do
     end
   end
 
-  defp tail_bytes(text) when byte_size(text) <= @bytes, do: text
-
-  defp tail_bytes(text),
-    do: text |> binary_part(byte_size(text) - @bytes, @bytes) |> String.replace_invalid()
+  # Whole lines only: a path cut in half names no file.
+  defp tail_bytes(lines) do
+    lines
+    |> Enum.reverse()
+    |> Enum.reduce_while({[], @bytes}, fn line, {kept, room} ->
+      room = room - byte_size(line) - 1
+      if room >= 0, do: {:cont, {[line | kept], room}}, else: {:halt, {kept, room}}
+    end)
+    |> elem(0)
+    |> Enum.join("\n")
+  end
 
   defp indent(text), do: text |> String.split("\n") |> Enum.map_join("\n", &("  " <> &1))
 

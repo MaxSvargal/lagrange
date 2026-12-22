@@ -70,24 +70,15 @@ defmodule Lagrange.Loop.SimulationTest do
   defp scenario(dir, changes, opts),
     do: stand_world(dir, changes, Keyword.put_new(opts, :parks, 1))
 
-  # Change c of three tasks whose folder holds 2000 files of long paths: each
-  # coder session's first prompt lists them, more than 224000 tokens.
+  # Change c of three tasks, its coder leaving the same note each turn.
   defp storm_of_parks(dir, note) do
-    deep = String.duplicate("d", 245)
-
-    files =
-      Map.new(1..2000, fn n ->
-        {"openspec/changes/c/#{deep}/#{String.pad_leading("#{n}", 250, "f")}", "x\n"}
-      end)
-
     scenario(
       dir,
       %{
         "c" =>
           planned("status: approved\n", %{
             spec: nil,
-            tasks: tasks(["1.1 One", "1.2 Two", "1.3 Three"]),
-            files: files
+            tasks: tasks(["1.1 One", "1.2 Two", "1.3 Three"])
           })
       },
       input_cap: 50_000,
@@ -119,13 +110,14 @@ defmodule Lagrange.Loop.SimulationTest do
         "next" => "the next task"
       })
 
-    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> steps(w, 3) end
+    w = steps(w, 3)
+    turn = %{changes: ["c"], spent: 0, prompt_bytes: 4 * 224_000}
+    Elixir.Agent.update(w.log, &[turn | &1])
+
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> step(w) end
 
     assert error.message =~
-             ~r/a prompt of (\d+) tokens to change c is over the input cap of 50000 tokens/
-
-    [_, size] = Regex.run(~r/a prompt of (\d+) tokens/, error.message)
-    assert String.to_integer(size) >= 224_000
+             "a prompt of 224000 tokens to change c is over the input cap of 50000 tokens"
   end
 
   @session_tokens 220_000

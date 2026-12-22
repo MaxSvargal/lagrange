@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Stand.World do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Watch, Worktree}
+  alias Lagrange.Loop.Watch
   alias Lagrange.Loop.Store.{Event, Lease, Loop}
   alias Lagrange.Loop.Stand.{ScriptedAgent, WorldCoder}
 
@@ -563,7 +563,7 @@ defmodule Lagrange.Loop.Stand.World do
 
     fn request ->
       head = git!(request.cwd, ["rev-parse", "HEAD"])
-      send(test, {:turn, run, change, head, git!(w.mirror, ["rev-parse", "green"])})
+      send(test, {:turn, run, change, head, git!(w.mirror, ["rev-parse", "main"])})
 
       if block? do
         send(test, {:blocked, run, self()})
@@ -671,25 +671,6 @@ defmodule Lagrange.Loop.Stand.World do
     )
 
     live = Watch.live(w.root)
-
-    for %{loop: loop} <- live,
-        change <- loop.changes,
-        branch =
-          commit(
-            o,
-            "refs/clone/loop/" <> Worktree.branch(change, String.slice(loop.id, 0, 8))
-          ),
-        branch != nil do
-      cut = git!(o, ["merge-base", branch, main])
-
-      holds!(
-        w,
-        ancestor?(o, cut, green),
-        "every live loop's branch was cut from green or an ancestor of it",
-        cut,
-        green
-      )
-    end
 
     # A loop that does not push lands on its clone's local `main`.
     for name <- ["loop", "person"],
