@@ -2,8 +2,8 @@ defmodule Lagrange.Loop.BatchPropertyTest do
   # protects: coding-loop/FR-051, coding-loop/FR-052, coding-loop/FR-349 over
   # seeded random queues: a session of several tasks never passes its
   # budget, a session ends only when the budget, the cap or the model
-  # refuses the next task, each change's dependency order holds, and no
-  # two lines the watch starts claim colliding paths.
+  # refuses the next task, each change's dependency order holds, and
+  # every ready change starts in one line whatever paths collide.
   use ExUnit.Case, async: true
 
   alias Lagrange.Loop.{Batch, Schedule, Watch}
@@ -111,7 +111,6 @@ defmodule Lagrange.Loop.BatchPropertyTest do
       dangling: [],
       priority: nil,
       locks: [],
-      claim: Enum.map(paths, &("path:" <> &1)),
       apps: paths |> Enum.flat_map(&String.split(Path.dirname(&1), "/")) |> Enum.uniq(),
       tasks: length(paths),
       specs: true
@@ -131,18 +130,12 @@ defmodule Lagrange.Loop.BatchPropertyTest do
     planning: MapSet.new()
   }
 
-  test "no two lines the watch starts claim colliding paths" do
+  test "every ready change starts in exactly one line, whatever paths collide" do
     for seed <- 1..@runs do
       random(seed, fn ->
         rows = for i <- 1..(2 + :rand.uniform(6)), do: row("c#{i}", Enum.uniq([path(), path()]))
-        claims = Map.new(rows, &{&1.id, &1.claim})
-        lines = Watch.decide(rows, @ctx).start
-
-        for {x, i} <- Enum.with_index(lines), y <- Enum.drop(lines, i + 1) do
-          ours = Enum.flat_map(x, &claims[&1])
-          theirs = Enum.flat_map(y, &claims[&1])
-          assert MapSet.disjoint?(MapSet.new(ours), MapSet.new(theirs)), inspect({seed, x, y})
-        end
+        started = rows |> Watch.decide(@ctx) |> Map.fetch!(:start) |> List.flatten()
+        assert Enum.sort(started) == Enum.sort(Enum.map(rows, & &1.id)), inspect(seed)
       end)
     end
   end

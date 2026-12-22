@@ -539,7 +539,7 @@ defmodule Lagrange.Loop.Seat do
       reason =~ "narrowed from" ->
         "load"
 
-      reason =~ ~r/^waiting (on (the|an) .+ held by |behind exclusive )|claim/ ->
+      reason =~ ~r/^waiting on (the|an) .+ held by |claim/ ->
         "claim"
 
       reason =~ ~r/the seat's target|machine's limit|waiting: share|no free slot|host's order/ ->

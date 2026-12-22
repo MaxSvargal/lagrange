@@ -1,12 +1,9 @@
-# protects: coding-loop/FR-10323 two claimants of overlapping locks, claiming at once from two
-# clones, never both hold their claims, and reading or taking claims neither reads nor writes the
+# protects: coding-loop/FR-10323 reading or taking claims neither reads nor writes the
 # shared root's FETCH_HEAD, which another fetch there may overwrite
 defmodule Lagrange.Loop.ClaimsRaceTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Claims
-
-  @locks ["path:ops/lib/shared.ex"]
 
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
@@ -27,31 +24,6 @@ defmodule Lagrange.Loop.ClaimsRaceTest do
     git!(dir, ["--git-dir", remote, "update-ref", "refs/claims/#{change}", sha])
   end
 
-  @tag scenario: "coding-loop/FR-10323/S1"
-  @tag timeout: 180_000
-  test "two claimants of overlapping locks claiming at once never both hold", %{dir: dir} do
-    root = repo!(dir, %{"a" => planned(), "b" => planned()})
-    {_remote, lane} = shared!(dir, root)
-
-    for round <- 1..8 do
-      [a, b] =
-        Task.await_many(
-          [
-            Task.async(fn -> Claims.claim(root, "a", "lane/a", locks: @locks) end),
-            Task.async(fn -> Claims.claim(lane, "b", "lane/b", locks: @locks) end)
-          ],
-          60_000
-        )
-
-      live = Claims.live(root) |> Enum.map(& &1.change) |> Enum.sort()
-      refute {a, b} == {:ok, :ok}, "round #{round}: both claims passed"
-      refute live == ["a", "b"], "round #{round}: both claims stand"
-
-      Claims.release(root, "a", "lane/a", true)
-      Claims.release(lane, "b", "lane/b", true)
-    end
-  end
-
   @tag scenario: "coding-loop/FR-10323/S2"
   test "reading and taking claims leaves the shared root's FETCH_HEAD as it was", %{dir: dir} do
     root = repo!(dir, %{"c" => planned(), "d" => planned()})
@@ -62,8 +34,8 @@ defmodule Lagrange.Loop.ClaimsRaceTest do
     File.write!(fetch_head, "another fetch\n")
 
     assert [%{change: "c"}] = Claims.live(root)
-    assert Claims.claim(root, "c", "lane/y", locks: []) == {:taken, "lane/x on laptop"}
-    assert Claims.claim(root, "d", "lane/y", locks: []) == :ok
+    assert Claims.claim(root, "c", "lane/y") == {:taken, "lane/x on laptop"}
+    assert Claims.claim(root, "d", "lane/y") == :ok
 
     assert File.read!(fetch_head) == "another fetch\n"
     assert git!(root, ["for-each-ref", "refs/gatehouse/fetched"]) == ""

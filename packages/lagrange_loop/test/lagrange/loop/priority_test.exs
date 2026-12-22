@@ -48,7 +48,7 @@ defmodule Lagrange.Loop.PriorityTest do
       planning: MapSet.new()
     }
 
-    assert Lagrange.Loop.Watch.decide(rows, ctx).start == [["c12"]]
+    assert Lagrange.Loop.Watch.decide(rows, ctx).start == [["c12"], ["c30"]]
 
     before = git!(root, ["rev-parse", "HEAD"])
 
@@ -62,10 +62,7 @@ defmodule Lagrange.Loop.PriorityTest do
     assert git!(root, ["log", "-1", "--format=%B"]) =~ "Priority-Set-By: orchestrator"
     assert meta(root, "c30") =~ "priority: 1"
 
-    decision = tick(root)
-    assert decision.start == [["c30"]]
-
-    assert {"c12", "waiting on the shape lock of App.Stock.Item held by c30's loop"} in decision.waiting
+    assert tick(root).start == [["c30"], ["c12"]]
 
     assert {:ok, _} = Priority.set(root, "c30", :none, actor: :person)
     refute meta(root, "c30") =~ "priority:"

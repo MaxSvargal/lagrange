@@ -1,14 +1,11 @@
 defmodule Lagrange.Loop.ClaimCheckTest do
   @moduledoc """
-  `coding-loop/FR-403`: the claim command, the watch and the lane start
-  command ask one claim check, which refuses a change whose claim overlaps
-  a live one and names the lock, the holder, its host and its change; a
-  lapsed claim refuses nothing.
+  `coding-loop/FR-403`: a claim is an ownership record; the claim command,
+  the watch and the lane start command take a change whose work overlaps a
+  live claim on another change, and overlapping work merges at the landing.
   """
   # protects: coding-loop/FR-403
   use Lagrange.Loop.Case, async: false
-
-  alias Lagrange.Loop.Claims
 
   @modifies """
   ## MODIFIED Requirements
@@ -46,83 +43,35 @@ defmodule Lagrange.Loop.ClaimCheckTest do
   defp claim_ref(remote, change),
     do: git!(Path.dirname(remote), ["--git-dir", remote, "for-each-ref", "refs/claims/#{change}"])
 
-  defp host, do: System.cmd("hostname", []) |> elem(0) |> String.trim()
-
   defp mix_loop(dir, args) do
     LagrangeTestKit.Shell.capture()
     File.cd!(dir, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
   end
 
   @tag scenario: "coding-loop/FR-403/S1"
-  @tag subject: "coding-loop/FR-403/S1/claim-command-refuses-an-overlap"
-  test "the claim command refuses an overlapping change and leaves no ref", %{dir: dir} do
+  test "the claim command and the lane start command take a change another claim overlaps",
+       %{dir: dir} do
     root = modifying!(dir)
     {remote, lane} = shared!(dir, root)
     plant!(dir, remote, "a", "lane/a", "laptop", "/elsewhere", 2, [@lock])
 
-    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["claim", "b"]) end
+    assert :ok = Lagrange.Loop.Config.lane_claim(lane, "b", "lane/b")
+    assert claim_ref(remote, "b") != ""
 
-    assert error.message =~ @lock
-    assert error.message =~ "lane/a on laptop"
-    assert error.message =~ "change a"
-    assert claim_ref(remote, "b") == ""
-  end
-
-  @tag scenario: "coding-loop/FR-403/S2"
-  @tag subject: "coding-loop/FR-403/S2/the-watch-waits"
-  test "the watch does not start an overlapping change and names the holder", %{dir: dir} do
-    root = modifying!(dir)
-    {remote, _lane} = shared!(dir, root)
-    plant!(dir, remote, "a", "lane/a", "laptop", "/elsewhere", 2, [@lock])
-
-    decision = tick(root)
-
-    assert decision.start == []
-    refute_received {:started, _, _, _}
-    assert {"b", reason} = List.keyfind(decision.waiting, "b", 0)
-
-    assert reason =~
-             "the requirement lock of fixture-verification/FR-005 held by lane/a on laptop"
-
-    assert claim_ref(remote, "b") == ""
-    assert Enum.any?(Lagrange.Loop.Inbox.items(root), &(&1.change == "b" and &1.reason == reason))
-  end
-
-  @tag subject: "coding-loop/FR-403/S2/two-overlapping-changes-in-one-tick"
-  test "the watch starts one of two overlapping changes in a tick", %{dir: dir} do
-    spec = planned("status: approved\n", %{spec: @modifies})
-    root = repo!(dir, %{"a" => spec, "b" => spec})
-    {remote, _lane} = shared!(dir, root)
-
-    assert tick(root).start == [["a"]]
-    assert claim_ref(remote, "a") != ""
-    assert claim_ref(remote, "b") == ""
-  end
-
-  @tag scenario: "coding-loop/FR-403/S3"
-  @tag subject: "coding-loop/FR-403/S3/a-lapsed-claim-refuses-nothing"
-  test "a lapsed claim refuses no overlapping change", %{dir: dir} do
-    root = modifying!(dir)
-    {remote, lane} = shared!(dir, root)
-    plant!(dir, remote, "a", "lane/gone", host(), lane, 2, [@lock])
-
+    git!(dir, ["--git-dir", remote, "update-ref", "-d", "refs/claims/b"])
     mix_loop(lane, ["claim", "b"])
-
     assert claim_ref(remote, "b") != ""
   end
 
-  @tag subject: "coding-loop/FR-403/S1/lane-start-command"
-  test "the loop's section refuses the lane start command's claim", %{dir: dir} do
-    root = modifying!(dir)
-    {remote, lane} = shared!(dir, root)
-    plant!(dir, remote, "a", "lane/a", "laptop", "/elsewhere", 2, [@lock])
+  @tag scenario: "coding-loop/FR-403/S2"
+  test "the watch starts both of two overlapping changes in one tick", %{dir: dir} do
+    spec = planned("status: approved\n", %{spec: @modifies})
+    root = repo!(dir, %{"a" => spec, "b" => spec})
+    {remote, _lane} = shared!(dir, root)
+    plant!(dir, remote, "c", "lane/c", "laptop", "/elsewhere", 2, [@lock])
 
-    assert {:error, text} = Lagrange.Loop.Config.lane_claim(lane, "b", "lane/b")
-    assert text =~ @lock and text =~ "lane/a on laptop"
-    assert claim_ref(remote, "b") == ""
-
-    git!(dir, ["--git-dir", remote, "update-ref", "-d", "refs/claims/a"])
-    assert :ok = Lagrange.Loop.Config.lane_claim(lane, "b", "lane/b")
-    assert [%{change: "b", locks: [@lock]}] = Claims.live(root)
+    assert tick(root).start == [["a"], ["b"]]
+    assert claim_ref(remote, "a") != ""
+    assert claim_ref(remote, "b") != ""
   end
 end

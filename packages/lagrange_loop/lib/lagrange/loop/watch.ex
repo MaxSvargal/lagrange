@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.Watch do
   `coding-loop/FR-017`, `coding-loop/FR-038`): each tick fetches the
   base, reads the change metadata at its commit through the product's
   dialect, and starts a loop for each approved, planned change whose
-  dependencies are met (`verification/FR-1293`), whose locks are free and that no one else
+  dependencies are met (`verification/FR-1293`) and that no one else
   claims (`coding-loop/FR-241`), again from its branch when its loops were
   only orphaned (`coding-loop/FR-015`), again once per base commit when every
   task is ticked (`coding-loop/FR-269`), and a plan run for each change that needs
@@ -60,7 +60,6 @@ defmodule Lagrange.Loop.Watch do
           lane_kind: String.t() | nil,
           level: String.t() | nil,
           locks: [String.t()],
-          claim: [String.t()],
           apps: [String.t()],
           tasks: non_neg_integer(),
           ticked: boolean(),
@@ -330,8 +329,7 @@ defmodule Lagrange.Loop.Watch do
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
     stopped = stopped(root)
-    kept = Map.keys(stopped) -- for(l <- live, c <- l.changes, do: c)
-    root |> Claims.tend(lapse ++ [unlock: kept]) |> Enum.each(&claim_lapsed(root, &1))
+    root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
     claimed = claimed(root, live, claims, stopped)
 
@@ -479,7 +477,6 @@ defmodule Lagrange.Loop.Watch do
       parked: unlanded(root, commit),
       refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
       claimed: claimed,
-      claims: standing_claims(claims, claimed, live),
       slots: slots(pool(opts)),
       leased: leased(root),
       untakeable:
@@ -495,10 +492,10 @@ defmodule Lagrange.Loop.Watch do
 
     decision = decide(rows, Map.put(ctx, :live, live))
 
-    {lines, lost} = Enum.split_with(decision.start, &claim_line(root, &1, rows))
+    {lines, lost} = Enum.split_with(decision.start, &Enum.all?(&1, fn c -> claim(root, c) end))
 
     {plans, lost_plans} =
-      Enum.split_with(decision.plan, &claim(root, &1, locks: [], check: false))
+      Enum.split_with(decision.plan, &claim(root, &1))
 
     decision = %{
       decision
@@ -896,7 +893,6 @@ defmodule Lagrange.Loop.Watch do
       Enum.count(rows, &(MapSet.member?(ctx.followups, &1.id) and &1.status in [nil, "draft"]))
 
     backlog = drafts > ctx.followups_max
-    held = for l <- ctx.live, l.kind == "code", do: {holder(l.changes), l.locks}
     room = room(ctx)
     share = share(ctx)
 
@@ -927,30 +923,26 @@ defmodule Lagrange.Loop.Watch do
         for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)}) ++
         for(r <- unready, do: {r.id, untakeable[r.id]})
 
-    {starts, waiting, _held} =
-      Enum.reduce(ready, {[], waiting, held}, fn r, {starts, waiting, held} ->
+    {starts, waiting} =
+      Enum.reduce(ready, {[], waiting}, fn r, {starts, waiting} ->
         cond do
           ctx.paused ->
-            {starts, [{r.id, ctx.paused} | waiting], held}
+            {starts, [{r.id, ctx.paused} | waiting]}
 
           loop = ctx[:leased][r.id] ->
-            {starts, [{r.id, "held by loop #{loop}; it starts once that loop ends"} | waiting],
-             held}
+            {starts, [{r.id, "held by loop #{loop}; it starts once that loop ends"} | waiting]}
 
           holder = ctx[:claimed][r.id] ->
-            {starts, [{r.id, "waiting on the claim held by #{holder}"} | waiting], held}
+            {starts, [{r.id, "waiting on the claim held by #{holder}"} | waiting]}
 
           reason = refused(ctx, r.id, "code") ->
-            {starts, [{r.id, reason} | waiting], held}
-
-          reason = overlapping(r, ctx) ->
-            {starts, [{r.id, reason} | waiting], held}
+            {starts, [{r.id, reason} | waiting]}
 
           reason = unprioritized(r, ctx) ->
-            {starts, [{r.id, reason} | waiting], held}
+            {starts, [{r.id, reason} | waiting]}
 
           reason = StreamCost.held(r, ctx) ->
-            {starts, [{r.id, reason} | waiting], held}
+            {starts, [{r.id, reason} | waiting]}
 
           backlog and not MapSet.member?(ctx.followups, r.id) ->
             {starts,
@@ -958,39 +950,29 @@ defmodule Lagrange.Loop.Watch do
                {r.id,
                 "the follow-up backlog of #{drafts} drafts is over followups_max #{ctx.followups_max}"}
                | waiting
-             ], held}
+             ]}
 
           ctx[:order][:ahead] not in [nil, []] ->
-            {starts, [{r.id, Lagrange.Loop.Limits.behind_wait(ctx.order.ahead)} | waiting], held}
+            {starts, [{r.id, Lagrange.Loop.Limits.behind_wait(ctx.order.ahead)} | waiting]}
 
           reason = slot_full(ctx[:slots], 0) ->
-            {starts, [{r.id, reason} | waiting], held}
+            {starts, [{r.id, reason} | waiting]}
 
           reason = target_full(ctx, length(starts)) ->
-            {starts, [{r.id, reason} | waiting], held}
+            {starts, [{r.id, reason} | waiting]}
 
           length(starts) >= room ->
-            {starts, [{r.id, limit_wait(share, length(starts), ctx)} | waiting], held}
+            {starts, [{r.id, limit_wait(share, length(starts), ctx)} | waiting]}
 
           reason = over_share(share, length(starts), ctx) ->
-            {starts, [{r.id, reason} | waiting], held}
-
-          exclusive = behind_exclusive(r, starts, waiting, by_id) ->
-            {starts, [{r.id, "waiting behind exclusive change #{exclusive}"} | waiting], held}
-
-          conflict = Locks.conflict(r.locks, held) ->
-            {lock, holder} = conflict
-
-            {starts, [{r.id, "waiting on #{Locks.describe(lock)} held by #{holder}"} | waiting],
-             held}
+            {starts, [{r.id, reason} | waiting]}
 
           true ->
-            {starts ++ [r], waiting, held ++ [{holder([r.id]), r.locks}]}
+            {starts ++ [r], waiting}
         end
       end)
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
-    {lines, waiting} = apart(lines, waiting, by_id)
     {lines, waiting} = fit_slots(lines, waiting, ctx[:slots])
 
     parked = ctx[:parked] || %{}
@@ -1318,8 +1300,6 @@ defmodule Lagrange.Loop.Watch do
     do:
       "a critical change with every task ticked; archive it after your review with mix lagrange.loop run #{change}"
 
-  defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
-
   # `coding-loop/FR-10400`: the first reason by change of which `Tasks.takeable/4`
   # gives no task; a change dependency is the roadmap's (`:line` names every change).
   defp untakeable(root, view, rows, opts) do
@@ -1515,17 +1495,6 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp behind_exclusive(r, starts, waiting, by_id) do
-    if starts == [] do
-      Enum.find_value(waiting, fn {id, _reason} ->
-        e = by_id[id]
-
-        if e && id != r.id && "exclusive" in e.locks && e.open == [] && order(e) < order(r),
-          do: id
-      end)
-    end
-  end
-
   defp plan?(r, ctx) do
     cond do
       MapSet.member?(ctx.planning, r.id) -> false
@@ -1589,25 +1558,6 @@ defmodule Lagrange.Loop.Watch do
          do: {line ++ [r], List.keydelete(waiting, r.id, 0)},
          else: {line, waiting}
     end)
-  end
-
-  # `coding-loop/FR-349`: a line whose claim overlaps an earlier line's waits for it.
-  defp apart(lines, waiting, by_id) do
-    {lines, waiting, _held} =
-      Enum.reduce(lines, {[], waiting, []}, fn line, {lines, waiting, held} ->
-        locks = Enum.flat_map(line, &(Map.get(by_id[&1], :claim) || []))
-
-        case Locks.conflict(locks, held) do
-          nil ->
-            {lines ++ [line], waiting, held ++ [{holder(line), locks}]}
-
-          {lock, holder} ->
-            reason = "waiting on #{Locks.describe(lock)} held by #{holder}"
-            {lines, Enum.map(line, &{&1, reason}) ++ waiting, held}
-        end
-      end)
-
-    {lines, waiting}
   end
 
   # Two changes share a line when the Jaccard index of their app sets
@@ -1752,7 +1702,6 @@ defmodule Lagrange.Loop.Watch do
     roadmap = roadmap || Roadmap.build(view, settings)
     tree = Tree.load(view, settings)
     by_id = Map.new(tree.changes, &{&1.id, &1})
-    claims = Locks.claims(view, for(row <- roadmap.changes, by_id[row.id], do: row.id))
     dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
 
     for row <- roadmap.changes, change = by_id[row.id] do
@@ -1773,8 +1722,7 @@ defmodule Lagrange.Loop.Watch do
         stream: Metadata.text(change.metadata, "stream"),
         lane_kind: Metadata.text(change.metadata, "lane_kind"),
         level: Metadata.text(change.metadata, "level"),
-        locks: Locks.of(keys, row.exclusive),
-        claim: claims[row.id],
+        locks: Locks.of(keys),
         apps: with([] <- apps(keys), do: written_keys(all)),
         tasks: Enum.count(all, &Tasks.runnable?/1),
         ticked: Enum.any?(all, &(&1.box == :ticked)),
@@ -1885,14 +1833,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # The changes of one line start in one loop, so they do not refuse one another.
-  defp claim_line(root, line, rows) do
-    locks = Map.new(rows, &{&1.id, &1.claim})
-    Enum.all?(line, &claim(root, &1, locks: locks[&1], except: line))
-  end
-
-  defp claim(root, change, opts),
-    do: Claims.claim(root, change, Claims.loop(root), opts) in [:ok, :error]
+  defp claim(root, change), do: Claims.claim(root, change, Claims.loop(root)) in [:ok, :error]
 
   @doc """
   The live loops of `root`: `%{loop, changes, locks, kind, holds}`, `holds`
@@ -1934,17 +1875,6 @@ defmodule Lagrange.Loop.Watch do
       parked: Enum.map(parked, &String.slice(&1["loop"], 0, 8)),
       running: length(running)
     }
-  end
-
-  # `coding-loop/FR-403`: the live claim `r`'s own overlaps.
-  defp overlapping(r, ctx) do
-    case Claims.check(ctx[:claims] || [], {r.id, Map.get(r, :claim, [])}) do
-      :ok ->
-        nil
-
-      {:conflict, c} ->
-        Claims.wait(c)
-    end
   end
 
   defp slot_full(nil, _started), do: nil
@@ -2043,12 +1973,6 @@ defmodule Lagrange.Loop.Watch do
             acc
         end
     end
-  end
-
-  # `claims` without the watch's own ones `claimed/3` has just released.
-  defp standing_claims(claims, claimed, live) do
-    running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
-    Enum.filter(claims, &(claimed[&1.change] || &1.change in running))
   end
 
   # By change, the short id of its newest code loop when that loop was stopped.

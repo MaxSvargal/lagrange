@@ -135,7 +135,7 @@ defmodule Lagrange.Loop.LineAffinityTest do
     assert tick(root).start == [["g", "h"], ["k"]]
   end
 
-  test "two lines whose paths collide never start side by side", %{dir: dir} do
+  test "two lines whose paths collide start side by side", %{dir: dir} do
     a =
       pathed([
         "1.1 Edit `lib/a/one.ex` {tokens: 1000}",
@@ -149,9 +149,7 @@ defmodule Lagrange.Loop.LineAffinityTest do
       ])
 
     root = repo!(dir, %{"a" => a, "b" => b}, config: config(", line_affinity: 1.0"))
-    tick = tick(root)
-    assert tick.start == [["a"]]
-    assert {"b", "waiting on " <> _} = List.keyfind(tick.waiting, "b", 0)
+    assert tick(root).start == [["a"], ["b"]]
   end
 
   test "config load refuses a line_affinity out of range", %{dir: dir} do

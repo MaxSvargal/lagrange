@@ -14,23 +14,14 @@ defmodule Lagrange.Loop.Claims do
   host and its holder gone (for a loop, its checkout or its watch process).
   A `freeze/` holder never lapses. A lapsed claim is replaced under a lease
   by the next taker; `tend/2` deletes the merged and idle ones for the watch.
-  `check/3` refuses a change whose locks overlap a live claim's
-  (`coding-loop/FR-403`).
+  A claim is an ownership record and holds no lock (`coding-loop/FR-403`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.{Carried, IdClaims, Tasks}
   alias Lagrange.Loop.Git
-  alias Lagrange.Loop.Locks
 
   @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
-
-  @type conflict :: %{
-          lock: Locks.lock(),
-          holder: String.t(),
-          change: String.t(),
-          ends: DateTime.t() | nil
-        }
 
   @prefix "refs/claims/"
   @gone 3600
@@ -49,8 +40,7 @@ defmodule Lagrange.Loop.Claims do
   def read(root, opts \\ []), do: for(c <- live(root, opts), into: %{}, do: {c.change, c.holder})
 
   @doc """
-  The live claims of `root`'s remote with their holders and the locks they
-  hold (`coding-loop/FR-402`), and the holder's `branch`, `host` and the
+  The live claims of `root`'s remote with their holders, and the holder's `branch`, `host` and the
   `time` of the last take or refresh (`coding-loop/FR-392`), by change,
   with `ends`, when the claim lapses unless refreshed;
   none when it does not answer. `:lapse_hours` as for `read/2`.
@@ -59,7 +49,6 @@ defmodule Lagrange.Loop.Claims do
           %{
             change: String.t(),
             holder: String.t(),
-            locks: [Locks.lock()],
             branch: String.t(),
             host: String.t(),
             time: DateTime.t() | nil,
@@ -77,7 +66,6 @@ defmodule Lagrange.Loop.Claims do
             do: %{
               change: change,
               holder: holder(info),
-              locks: info[:locks] || [],
               branch: info.branch,
               host: info.host,
               time: info[:time],
@@ -97,8 +85,6 @@ defmodule Lagrange.Loop.Claims do
   recorded on this host, else on the remote), or a process works in that
   checkout. Then deletes under its lease each claim that lapsed `merged` or
   `idle`, and returns those as `%{change, holder, host, reason, head, time}`.
-  A claim of the watch on a change of `:unlock` is refreshed without
-  its locks (`coding-loop/FR-10008`).
   """
   @spec tend(Path.t(), keyword()) :: [map()]
   def tend(root, opts \\ []) do
@@ -106,7 +92,6 @@ defmodule Lagrange.Loop.Claims do
       {:ok, remote, infos} ->
         mine = loop(root)
         merged? = merged_test(root, remote, Map.values(infos))
-        unlock = opts[:unlock] || []
 
         alive =
           if Enum.any?(infos, fn {_, info} -> beats?(info) end),
@@ -119,7 +104,6 @@ defmodule Lagrange.Loop.Claims do
 
           cond do
             info.branch == mine and info.host == host() ->
-              info = if change in unlock, do: Map.put(info, :locks, []), else: info
               refresh(root, remote, change, info)
               []
 
@@ -215,7 +199,7 @@ defmodule Lagrange.Loop.Claims do
 
   defp refresh(root, remote, change, info) do
     fields =
-      [checkout: info.root || "", locks: info[:locks] || []] ++
+      [checkout: info.root || ""] ++
         if(info[:head], do: [head: info.head, base: info[:base]], else: [])
 
     IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
@@ -226,7 +210,6 @@ defmodule Lagrange.Loop.Claims do
     fields =
       [
         checkout: info.root || "",
-        locks: info[:locks] || [],
         host: info.host,
         pid: info[:pid] || ""
       ] ++
@@ -245,48 +228,17 @@ defmodule Lagrange.Loop.Claims do
   end
 
   @doc """
-  Whether the claims of `live/1` let a lane start `change` with `locks`:
-  `:ok`, or `{:conflict, conflict}` with the `lock`, its `holder`
-  (`claimant on host`), the `change` it holds and when it `ends`. A change does not
-  conflict with its own claim, nor with those of `:except`, the changes it
-  starts with.
-  """
-  @spec check([map()], {String.t(), [Locks.lock()]}, keyword()) :: :ok | {:conflict, conflict()}
-  def check(live, {change, locks}, opts \\ []) do
-    held =
-      for c <- live, c.change != change, c.change not in (opts[:except] || []), do: {c, c.locks}
-
-    case Locks.conflict(locks, held) do
-      nil -> :ok
-      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change, ends: c[:ends]}}
-    end
-  end
-
-  @doc "The wait line of a change `check/3` refused for `conflict`, naming the holder's expected end."
-  @spec wait(conflict()) :: String.t()
-  def wait(%{lock: lock, holder: holder, change: change} = c) do
-    ends = if t = c[:ends], do: "; expected to end by #{Calendar.strftime(t, "%Y-%m-%d %H:%MZ")}"
-    "waiting on #{Locks.describe(lock)} held by #{holder} for change #{change}#{ends}"
-  end
-
-  @doc "The line a refused start prints for `conflict`."
-  @spec refusal(conflict()) :: String.t()
-  def refusal(%{lock: lock, holder: holder, change: change}),
-    do: "#{lock} is held by #{holder} for change #{change}"
-
-  @doc """
   Claims `change` for `claimant`: `:ok` (also when the claimant already
   holds it, refreshing it, or the root has no claims remote),
-  `{:taken, holder}`, `{:conflict, conflict}` when `check/3` refuses it,
-  which writes no ref, or `:error` when the remote does not answer. The
-  ref holds `:locks`, the change's claim under `root` by default;
-  `:head` is the commit the claim records, else the branch's own; `:except` is `check/3`'s, and `check: false` claims a change whose run
-  writes only its own texts. With `named: true` the claimant is a branch
-  named from any checkout (`coding-loop/FR-391`): the claim records no
-  checkout and belongs to the branch on any host.
+  `{:taken, holder}`, or `:error` when the remote does not answer. A claim
+  is an ownership record: it holds no lock, and work that overlaps another
+  claim's merges at the serial landing. `:head` is the commit the claim
+  records, else the branch's own. With `named: true` the claimant is a
+  branch named from any checkout (`coding-loop/FR-391`): the claim records
+  no checkout and belongs to the branch on any host.
   """
   @spec claim(Path.t(), String.t(), String.t(), keyword()) ::
-          :ok | {:taken, String.t()} | {:conflict, conflict()} | :error
+          :ok | {:taken, String.t()} | :error
   def claim(root, change, claimant, opts \\ []) do
     {_, [{^change, result}]} = claim_all(root, [change], claimant, opts)
     result
@@ -295,94 +247,49 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   Claims each of `changes` for `claimant` as `claim/4` does, in one call
   (`coding-loop/FR-2255`): every change is checked against one read of the
-  live claims before any ref is pushed, and a change of the batch does not
-  conflict with another of it. The claims are read again after the push: a
-  change the claimant did not hold before whose locks overlap a claim taken
-  meanwhile is dropped and refused, so two claimants of overlapping locks
-  never both pass (`coding-loop/FR-10323`). `{:refused, [{change, refusal}]}` when one
-  is held by another or conflicts, with no ref written; otherwise
+  live claims before any ref is pushed. `{:refused, [{change, {:taken,
+  holder}}]}` when one is held by another, with no ref written; otherwise
   `{:ok, [{change, result}]}` in the order given. Options as `claim/4`.
   """
   @spec claim_all(Path.t(), [String.t()], String.t(), keyword()) ::
-          {:ok | :refused,
-           [{String.t(), :ok | {:taken, String.t()} | {:conflict, conflict()} | :error}]}
+          {:ok | :refused, [{String.t(), :ok | {:taken, String.t()} | :error}]}
   def claim_all(root, changes, claimant, opts \\ []) do
     case IdClaims.remote(root) do
       nil ->
         {:ok, Enum.map(changes, &{&1, :ok})}
 
       remote ->
-        locks =
-          if l = opts[:locks], do: Map.new(changes, &{&1, l}), else: Locks.claims(root, changes)
-
-        opts = Keyword.update(opts, :except, changes, &(&1 ++ changes))
-
-        live = if Keyword.get(opts, :check, true), do: live(root, opts), else: []
-
-        case precheck(live, changes, claimant, locks, opts) do
-          [] ->
-            taken = for c <- changes, do: {c, take(root, remote, c, claimant, locks[c], opts)}
-            settle(root, taken, live, claimant, locks, opts)
-
-          refusals ->
-            {:refused, refusals}
+        case taken(root, changes, claimant, opts) do
+          [] -> {:ok, for(c <- changes, do: {c, take(root, remote, c, claimant, opts)})}
+          refusals -> {:refused, refusals}
         end
     end
   end
 
-  # One read of the live claims checks every change. A change held by
-  # another is refused here only in a batch: alone, its take answers the
-  # same, under its own lapse.
-  defp precheck(live, changes, claimant, locks, opts) do
-    named? = opts[:named] == true
+  # A change held by another is refused here only in a batch: alone, its
+  # take answers the same, under its own lapse.
+  defp taken(_root, [_], _claimant, _opts), do: []
+
+  defp taken(root, changes, claimant, opts) do
+    live = live(root, opts)
 
     for change <- changes,
-        refusal = refusal(live, change, locks[change], claimant, named?, changes, opts),
-        do: {change, refusal}
+        %{holder: holder} <- [Enum.find(live, &(&1.change == change))],
+        not owns?(holder, claimant, opts[:named] == true),
+        do: {change, {:taken, holder}}
   end
 
-  defp settle(root, taken, before, claimant, locks, opts) do
+  defp take(root, remote, change, claimant, opts) do
     named? = opts[:named] == true
-
-    new =
-      for {c, :ok} <- taken,
-          Keyword.get(opts, :check, true),
-          not Enum.any?(before, &(&1.change == c and owns?(&1.holder, claimant, named?))),
-          do: c
-
-    live = if new == [], do: [], else: live(root, opts)
-    conflicts = for c <- new, {:conflict, _} = r <- [check(live, {c, locks[c]}, opts)], do: {c, r}
-
-    if conflicts == [] do
-      {:ok, taken}
-    else
-      release_all(root, new, claimant, false, opts)
-      {:refused, conflicts}
-    end
-  end
-
-  defp refusal(live, change, locks, claimant, named?, changes, opts) do
-    with :ok <- check(live, {change, locks}, opts),
-         %{holder: holder} <- length(changes) > 1 && Enum.find(live, &(&1.change == change)),
-         false <- owns?(holder, claimant, named?) do
-      {:taken, holder}
-    else
-      {:conflict, _} = conflict -> conflict
-      _ -> nil
-    end
-  end
-
-  defp take(root, remote, change, claimant, locks, opts) do
-    named? = opts[:named] == true
-    fields = fields(root, remote, claimant, named?, nil, opts[:head]) ++ [locks: locks]
+    fields = fields(root, remote, claimant, named?, nil, opts[:head])
 
     case IdClaims.claim(root, remote, change, claimant, @prefix, fields) do
-      :taken -> held(root, remote, change, claimant, locks, opts)
+      :taken -> held(root, remote, change, claimant, opts)
       result -> result
     end
   end
 
-  defp held(root, remote, change, claimant, locks, opts) do
+  defp held(root, remote, change, claimant, opts) do
     named? = opts[:named] == true
 
     case IdClaims.info(root, remote, change, @prefix) do
@@ -394,9 +301,7 @@ defmodule Lagrange.Loop.Claims do
         mine? = owns?(holder, claimant, named?)
 
         if mine? or lapse(info, merged_test(root, remote, [info]), []) do
-          fields =
-            fields(root, remote, claimant, named?, if(mine?, do: info), opts[:head]) ++
-              [locks: locks]
+          fields = fields(root, remote, claimant, named?, if(mine?, do: info), opts[:head])
 
           case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix, fields) do
             :taken -> {:taken, holder}

@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.LaneClaimTasksTest do
   test "a running loop starts no task of a change a lane claimed", %{dir: dir} do
     root = repo!(dir, changes())
     shared!(dir, root)
-    assert :ok = Claims.claim(root, "c", "lane/x", named: true, check: false)
+    assert :ok = Claims.claim(root, "c", "lane/x", named: true)
 
     {{:ok, _outcome, loop}, script} = run_loop(root, ["c"], [])
 

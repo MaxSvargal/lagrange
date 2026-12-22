@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-016, coding-loop/FR-10154 locks from the contracts, exclusive runs, pause and priority bound what the watch starts
+# protects: coding-loop/FR-016, coding-loop/FR-10154 no contract, path or exclusive lock bounds what the watch starts; pause and priority do
 defmodule Lagrange.Loop.LocksTest do
   use Lagrange.Loop.Case, async: true
 
@@ -19,44 +19,34 @@ defmodule Lagrange.Loop.LocksTest do
     )
   end
 
-  test "coding-loop/FR-016/S1 one shape at a time: D waits on the shape lock C's loop holds",
+  test "coding-loop/FR-016/S1 two changes that modify one resource and share a path both start in one tick",
        %{dir: dir} do
-    shape = %{contract: contract_of([{"App.Stock.Item", "modified"}])}
+    shared = %{
+      contract: contract_of([{"App.Stock.Item", "modified"}]),
+      tasks: tasks(["1.1 Edit `lib/app/stock/item.ex` {tokens: 1000}"])
+    }
 
     root =
       repo!(dir, %{
-        "c" => planned("status: approved\n", shape),
-        "d" => planned("status: approved\n", shape)
+        "c" => planned("status: approved\n", shared),
+        "d" => planned("status: approved\n", shared)
       })
 
     decision = tick(root)
 
-    assert decision.start == [["c"]]
-
-    assert {"d", "waiting on the shape lock of App.Stock.Item held by c's loop"} in decision.waiting
+    assert decision.start |> List.flatten() |> Enum.sort() == ["c", "d"]
+    refute Enum.any?(decision.waiting, fn {_change, reason} -> reason =~ "lock" end)
   end
 
-  test "coding-loop/FR-016/S2 an exclusive change waits for the live loop, then runs alone",
-       %{dir: dir} do
+  test "coding-loop/FR-016/S2 an exclusive change starts beside a live loop", %{dir: dir} do
     root =
       repo!(dir, %{
         "e" => planned("status: approved\nexclusive: true\n"),
         "f" => planned()
       })
 
-    c = live!(root, ["c"], [])
-    first = tick(root)
-    assert first.start == []
-    assert {"e", "waiting on an exclusive run held by c's loop"} in first.waiting
-    assert {"f", "waiting behind exclusive change e"} in first.waiting
-
-    Ash.update!(c, %{outcome: :converged}, action: :finish)
-
-    second = tick(root)
-    assert second.start == [["e"]]
-    assert {"f", "waiting on an exclusive run held by e's loop"} in second.waiting
-
-    assert tick(root).start == []
+    live!(root, ["c"], ["shape:App.Stock.Item"])
+    assert tick(root).start == [["e"], ["f"]]
   end
 
   test "coding-loop/FR-016/S3 a paused machine starts nothing until resume", %{dir: dir} do
@@ -105,16 +95,7 @@ defmodule Lagrange.Loop.LocksTest do
     refute Enum.any?(decision.waiting, fn {_change, reason} -> reason =~ "migration" end)
   end
 
-  test "coding-loop/FR-016/S7 a landing whose diff touches a migration path takes the lock" do
-    assert Lagrange.Loop.Locks.migrates?(
-             ["priv/repo/migrations/1_add.exs", "lib/a.ex"],
-             ["priv/repo/migrations", "priv/resource_snapshots"]
-           )
-
-    refute Lagrange.Loop.Locks.migrates?(["lib/a.ex"], ["priv/repo/migrations"])
-  end
-
-  test "coding-loop/FR-016/S8 priority before number: 30 starts and 12 waits on its lock",
+  test "coding-loop/FR-016/S8 priority before number: 30 starts before 12, both in one tick",
        %{dir: dir} do
     shape = %{contract: contract_of([{"App.Stock.Item", "modified"}])}
 
@@ -124,11 +105,7 @@ defmodule Lagrange.Loop.LocksTest do
         "c30" => planned("status: approved\npriority: 1\n", shape)
       })
 
-    decision = tick(root)
-
-    assert decision.start == [["c30"]]
-
-    assert {"c12", "waiting on the shape lock of App.Stock.Item held by c30's loop"} in decision.waiting
+    assert tick(root).start == [["c30"], ["c12"]]
   end
 
   test "coding-loop/FR-016/S6 a finish for a shape change runs finish: [shape:] only when it held a shape lock",

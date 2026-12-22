@@ -34,7 +34,7 @@ defmodule Lagrange.Loop.StoppedLocksTest do
 
     remote!(dir, root)
     stopped!(root, "c")
-    assert Claims.claim(root, "c", Claims.loop(root), locks: ["path:lib"]) == :ok
+    assert Claims.claim(root, "c", Claims.loop(root)) == :ok
 
     decision = tick(root)
 
@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.StoppedLocksTest do
     refute List.keymember?(decision.waiting, "d", 0)
     assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
     assert reason =~ "release --force c"
-    assert %{locks: []} = Enum.find(Claims.live(root), &(&1.change == "c"))
+    assert Enum.find(Claims.live(root), &(&1.change == "c"))
   end
 
   @tag scenario: "coding-loop/FR-10467/S1"
@@ -68,7 +68,7 @@ defmodule Lagrange.Loop.StoppedLocksTest do
     )
     |> Ash.update!(%{ask: "blocked: which currency does it post?"}, action: :park)
 
-    assert Claims.claim(root, "c", Claims.loop(root), locks: ["path:lib"]) == :ok
+    assert Claims.claim(root, "c", Claims.loop(root)) == :ok
 
     decision = tick(root)
 

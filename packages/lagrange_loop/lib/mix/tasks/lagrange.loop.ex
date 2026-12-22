@@ -2441,9 +2441,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
           {:taken, holder} ->
             {:error, "#{change} is claimed by #{holder}"}
 
-          {:conflict, c} ->
-            {:error, "#{change} is not claimed: " <> Claims.refusal(c)}
-
           :error ->
             {:error, "no claim taken: remote did not answer"}
         end

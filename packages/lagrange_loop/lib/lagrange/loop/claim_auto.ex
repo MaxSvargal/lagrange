@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.ClaimAuto do
     commit = Git.commit(root, "HEAD")
     before = Claims.read(root)[change]
 
-    case Claims.claim(root, change, name, named: true, check: false, head: commit) do
+    case Claims.claim(root, change, name, named: true, head: commit) do
       :ok ->
         if own?(before, name), do: :refreshed, else: :taken
 

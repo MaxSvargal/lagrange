@@ -2465,7 +2465,9 @@ defmodule Lagrange.Loop.Runner do
       {:merge, base} ->
         ref = base_ref(st)
 
-        case Git.run(wt, ["merge", "-q", "--no-edit", ref], env: Git.runner_env()) do
+        merged = Git.run(wt, ["merge", "-q", "--no-edit", ref], env: Git.runner_env())
+
+        case unignored(merged, wt) do
           {:ok, _} ->
             record(
               st,
@@ -2495,6 +2497,20 @@ defmodule Lagrange.Loop.Runner do
                 base_conflict(st, change, head)
             end
         end
+    end
+  end
+
+  # A merge that conflicts only on paths the tree ignores, such as build output, drops them.
+  defp unignored({:ok, _} = merged, _wt), do: merged
+
+  defp unignored(failed, wt) do
+    with [_ | _] = paths <- unmerged(wt),
+         {:ok, out} <- Git.run(wt, ["check-ignore", "--no-index", "--" | paths]),
+         [] <- paths -- String.split(out, "\n", trim: true),
+         {:ok, _} <- Git.run(wt, ["rm", "-q", "--cached", "--" | paths]) do
+      Git.run(wt, ["commit", "-q", "--no-edit"], env: Git.runner_env())
+    else
+      _ -> failed
     end
   end
 
@@ -5567,8 +5583,9 @@ defmodule Lagrange.Loop.Runner do
 
   defp by_cause(_kind, _check, _a), do: ""
 
-  # ⚠️ A wall time can come from the diff; any other machine park ends the run.
-  defp machine_parked(st, _task, :wall_time), do: st
+  # ⚠️ A wall time can come from the diff and a harness fault ran its gate again; any other
+  # machine park ends the run.
+  defp machine_parked(st, _task, kind) when kind in [:wall_time, :harness, :slot], do: st
   defp machine_parked(st, task, kind), do: Map.put(st, :machine_park, {task, kind})
 
   defp park(st, run, task, ask, data) do
