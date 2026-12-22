@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-10471/S1
+  - id: coding-loop/FR-12243/S1
     test: packages/lagrange_loop/test/lagrange/loop/commit_refusal_cause_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-10471/S2
+  - id: coding-loop/FR-12243/S2
     test: packages/lagrange_loop/test/lagrange/loop/commit_refusal_cause_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-10472/S1

@@ -5,9 +5,9 @@
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/worktree_ready.ex -- the findings' fixes were not run
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ready_test.exs:271 -- "a native dependency without its library is compiled once and the check passes" (and :282)
 
-## 2. Environment faults and slots (`coding-loop/FR-10471` to `coding-loop/FR-10474`)
+## 2. Environment faults and slots (`coding-loop/FR-12243`, `coding-loop/FR-10472` to `coding-loop/FR-10474`)
 
-- [ ] 2.1 Write `coding-loop/FR-10471/S1` and `S2` in `commit_refusal_cause_test.exs`, then make the runner's commit share the retry of the turn's check. {tokens: 40000}
+- [ ] 2.1 Write `coding-loop/FR-12243/S1` and `S2` in `commit_refusal_cause_test.exs`, then make the runner's commit share the retry of the turn's check. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/commit_refusal_cause_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `committed/5` retried no machine fault
   Caught-by: packages/lagrange_loop/test/lagrange/loop/commit_refusal_cause_test.exs:356 -- "a slot fault at the commit is retried with no ask" (and :303, :345)

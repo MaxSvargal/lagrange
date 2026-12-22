@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-10471` - an environment fault at the commit is retried as one at the check
+### Requirement: `coding-loop/FR-12243` - an environment fault at the commit is retried as one at the check
 
 When the runner's commit is refused by the environment (`harness`, `slot`, `not_ready` or `build_race`), the runner SHALL make the commit again under the rule and the bound of the turn's check (`coding-loop/FR-1943`), recording a `harness_retry` event for each try and no ask. A refusal past the retries SHALL park the run with kind `harness` and one ask that names the retries and one cause.
 
-#### Scenario: a fault that clears {#coding-loop/FR-10471/S1}
+#### Scenario: a fault that clears {#coding-loop/FR-12243/S1}
 - **GIVEN** a `pre-commit` hook that refuses twice because the worktree's dependencies are not ready, then passes
 - **WHEN** the runner commits the task
 - **THEN** the task converges with two `harness_retry` events and no park
 
-#### Scenario: a fault that stays {#coding-loop/FR-10471/S2}
+#### Scenario: a fault that stays {#coding-loop/FR-12243/S2}
 - **GIVEN** a `pre-commit` hook that always refuses for that cause
 - **WHEN** the runner commits the task
 - **THEN** the run parks with kind `harness`, two `harness_retry` events and an ask that ends with `retried 2 times; cause: slot`

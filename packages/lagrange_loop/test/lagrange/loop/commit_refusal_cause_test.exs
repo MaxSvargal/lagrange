@@ -299,7 +299,7 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
     assert data["checked_tree"] != data["commit_tree"]
   end
 
-  @tag scenario: "coding-loop/FR-10471/S2"
+  @tag scenario: "coding-loop/FR-12243/S2"
   test "a hook in a slot with no dependencies parks as the machine", %{dir: dir} do
     line = "** (Mix) Can't continue due to errors on dependencies"
     root = root!(dir) |> hook!(dir, line, "a")
@@ -352,7 +352,7 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
     assert subjects(root, hd(runs(loop)).branch) != []
   end
 
-  @tag scenario: "coding-loop/FR-10471/S1"
+  @tag scenario: "coding-loop/FR-12243/S1"
   test "a slot fault at the commit is retried with no ask", %{dir: dir} do
     line = "** (Mix) Can't continue due to errors on dependencies"
     root = root!(dir) |> refusing!(dir, 2, line)

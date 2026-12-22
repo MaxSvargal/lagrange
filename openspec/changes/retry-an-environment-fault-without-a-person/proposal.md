@@ -6,7 +6,7 @@ On 178 that day an environment fault met at the runner's commit parked at once: 
 
 ## What Changes
 
-- **One retry rule.** The runner's commit retries an environment fault under the rule of the turn's check (`coding-loop/FR-10471`).
+- **One retry rule.** The runner's commit retries an environment fault under the rule of the turn's check (`coding-loop/FR-12243`).
 - **A machine park resumes in a live loop**, and reaches the inbox only when its tries are spent (`coding-loop/FR-10472`).
 - **A slot waited for is not free**, for a loop, an answer or a repair of main, and a live loop takes its own runs' answers in its one slot (`coding-loop/FR-10473`).
 - **A wait for the lander or a slot is no hung turn**, up to the silence bound (`coding-loop/FR-10474`).
@@ -21,7 +21,7 @@ On 178 that day an environment fault met at the runner's commit parked at once: 
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-10471` to `coding-loop/FR-10475`.
+- `coding-loop`: adds `coding-loop/FR-10472` to `coding-loop/FR-10475` and `coding-loop/FR-12243`.
 
 ## Non-Goals
 

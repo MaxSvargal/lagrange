@@ -5488,7 +5488,7 @@ defmodule Lagrange.Loop.Runner do
     )
   end
 
-  # One rule for a turn's check and the runner's commit (`coding-loop/FR-10471`).
+  # One rule for a turn's check and the runner's commit (`coding-loop/FR-12243`).
   defp retry_fault(st, run, task, kind, tries, log) do
     data = %{
       "task" => task.id,
@@ -5831,7 +5831,7 @@ defmodule Lagrange.Loop.Runner do
   # more. `coding-loop/FR-1942`: one that found nothing staged on a clean
   # worktree whose HEAD already ticks the task closes it on HEAD, its rule
   # answer the notice. One the machine refused is made again under the turn's
-  # check's rule (`coding-loop/FR-10471`).
+  # check's rule (`coding-loop/FR-12243`).
   defp committed(st, run, task, commit, tries \\ 0) do
     with {:error, reason} = failed <- commit.() do
       fault = cause(refusal(reason))
