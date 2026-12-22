@@ -28,6 +28,11 @@ None.
 - Holding new gate runs while the alert is open.
 - Classing runs recorded before this change: they hold no signature and never count.
 
+## Metric
+
+- Gate runs of one repository that failed for one reason before anyone was told: 38 on 2026-12-22. Target 3.
+- Probe: `mix lagrange.loop inbox` on the loop host lists one open `alert:gate:repeat:REPO` item while the last 3 finished reds of REPO share a signature, and none after its next green run.
+
 ## Impact
 
 - `packages/lagrange_loop`: `verdict.ex`, `gate_class.ex`, `runner.ex` (`trace/5`), `health_pass.ex` (limit `same_reds`), new `health_pass/repeated_red.ex`.
