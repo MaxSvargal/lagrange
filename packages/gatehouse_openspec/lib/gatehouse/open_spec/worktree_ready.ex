@@ -4,13 +4,14 @@ defmodule Gatehouse.OpenSpec.WorktreeReady do
   the dependencies at `mix.lock` (`mix deps.loadpaths --no-compile`, which
   compiles nothing, fetched once with `mix deps.get` when they do not match)
   and the build's links into `deps/` whole (`Gatehouse.OpenSpec.Warm`), a dangling one
-  first pointed at the worktree's own `deps/` (`Warm.relink/1`).
+  first pointed at the worktree's own `deps/` (`Warm.relink/1`), a native
+  dependency without its built library compiled once.
   A gate run (`coding-loop/FR-691`), a new lane, the lander's merge and
   rebase and a loop worktree's placement (`coding-loop/FR-832`) share it.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Warm
+  alias Gatehouse.OpenSpec.{DepsCache, Warm}
 
   @env [{"MIX_ENV", "test"}]
   @tail 12
@@ -26,7 +27,7 @@ defmodule Gatehouse.OpenSpec.WorktreeReady do
     run = opts[:cmd] || (&cmd/3)
 
     with :ok <- deps(dir, run),
-         do: if(Keyword.get(opts, :build, true), do: build(dir), else: :ok)
+         do: if(Keyword.get(opts, :build, true), do: build(dir, run), else: :ok)
   end
 
   defp deps(dir, run) do
@@ -46,12 +47,26 @@ defmodule Gatehouse.OpenSpec.WorktreeReady do
 
   defp loadpaths(dir, run), do: run.(["mix", "deps.loadpaths", "--no-compile"], dir, @env)
 
-  defp build(dir) do
+  defp build(dir, run) do
     Warm.relink(dir)
 
-    case Warm.check(dir) do
+    with [_ | _] = findings <- Warm.check(dir),
+         [_ | _] = left <- rebuilt(dir, run, findings) do
+      {:refused, :not_ready, Enum.join(Warm.describe(left), "\n")}
+    else
       [] -> :ok
-      findings -> {:refused, :not_ready, Enum.join(Warm.describe(findings), "\n")}
+    end
+  end
+
+  defp rebuilt(dir, run, findings) do
+    case for(%{kind: :no_shared_object, fix: fix} <- findings, do: String.split(fix)) do
+      [] ->
+        findings
+
+      fixes ->
+        DepsCache.own(dir)
+        Enum.each(fixes, &run.(&1, dir, @env))
+        Warm.check(dir)
     end
   end
 

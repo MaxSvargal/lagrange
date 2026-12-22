@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10471/S1
+    test: packages/lagrange_loop/test/lagrange/loop/commit_refusal_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10471/S2
+    test: packages/lagrange_loop/test/lagrange/loop/commit_refusal_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10472/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10472/S2
+    test: packages/lagrange_loop/test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10473/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_slot_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10473/S2
+    test: packages/lagrange_loop/test/lagrange/loop/watch_slot_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10473/S3
+    test: packages/lagrange_loop/test/lagrange/loop/watch_slot_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10473/S4
+    test: packages/lagrange_loop/test/lagrange/loop/run_delivers_answer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10474/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10475/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/ready_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10475/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/ready_test.exs
+    app: gatehouse_openspec

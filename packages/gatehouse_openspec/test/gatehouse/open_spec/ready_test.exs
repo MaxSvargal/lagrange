@@ -247,6 +247,49 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
       assert File.read_link!(link) == Path.join(dir, "deps/x/priv")
     end
 
+    # RESHER slots on 178 on 2026-12-22: deps fetched again left picosat_elixir/priv empty and every gate refused.
+    defp unbuilt!(dir) do
+      File.mkdir_p!(Path.join(dir, "deps/nif/c_src"))
+      File.mkdir_p!(Path.join(dir, "deps/nif/priv"))
+    end
+
+    defp compile_stub(built) do
+      test = self()
+
+      fn
+        ["mix", "deps.loadpaths" | _], _dir, _env ->
+          {"", 0}
+
+        argv, dir, env ->
+          send(test, {:compile, argv, env})
+          if built, do: File.write!(Path.join(dir, "deps/nif/priv/nif.so"), "")
+          {"", if(built, do: 0, else: 1)}
+      end
+    end
+
+    @tag scenario: "coding-loop/FR-10475/S1"
+    test "a native dependency without its library is compiled once and the check passes",
+         %{tmp_dir: dir} do
+      unbuilt!(dir)
+
+      assert :ok = Gatehouse.OpenSpec.WorktreeReady.check(dir, cmd: compile_stub(true))
+
+      assert_received {:compile, ["mix", "deps.compile", "nif", "--force"], [{"MIX_ENV", "test"}]}
+      refute_received {:compile, _, _}
+    end
+
+    @tag scenario: "coding-loop/FR-10475/S2"
+    test "a native dependency its one compile does not mend is refused", %{tmp_dir: dir} do
+      unbuilt!(dir)
+
+      assert {:refused, :not_ready, line} =
+               Gatehouse.OpenSpec.WorktreeReady.check(dir, cmd: compile_stub(false))
+
+      assert line =~ "nif has native code and no built shared object"
+      assert_received {:compile, _, _}
+      refute_received {:compile, _, _}
+    end
+
     @tag scenario: "coding-loop/FR-833/S3"
     test "coding-loop/FR-833/S3 the gate run's check is the same function" do
       source =
