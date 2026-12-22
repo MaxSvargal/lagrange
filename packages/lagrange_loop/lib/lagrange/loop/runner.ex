@@ -7023,7 +7023,8 @@ defmodule Lagrange.Loop.Runner do
   """
   def trace(st, change, task, gate, check) do
     exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
-    outcome = outcome(check, exit, if(check.passed, do: nil, else: touched(st)))
+    touched = if(check.passed, do: nil, else: touched(st))
+    outcome = outcome(check, exit, touched)
 
     data = %{
       "task" => task,
@@ -7054,11 +7055,12 @@ defmodule Lagrange.Loop.Runner do
         do: Map.put(data, "stop", Map.new(stop, fn {k, v} -> {Atom.to_string(k), v} end)),
         else: data
 
-    record(st, nil, change, "gate_run", Map.merge(data, class(check, exit)))
+    record(st, nil, change, "gate_run", Map.merge(data, class(check, exit, touched || [])))
   end
 
-  # `coding-loop/FR-1925`: the run's class and cause, from its exit, steps and log.
-  defp class(check, exit) do
+  # `coding-loop/FR-1925`: the run's class and cause, from its exit, steps and log;
+  # `coding-loop/FR-12242`: a red's first error.
+  defp class(check, exit, touched) do
     log =
       if exit == 0,
         do: "",
@@ -7074,7 +7076,11 @@ defmodule Lagrange.Loop.Runner do
         log: log
       })
 
-    %{"class" => c.class, "cause" => c.cause, "tests" => c.tests}
+    data = %{"class" => c.class, "cause" => c.cause, "tests" => c.tests}
+
+    if c.class == "green",
+      do: data,
+      else: Map.merge(data, GateClass.first_error(c, log, Map.get(check, :findings, []), touched))
   end
 
   # coding-loop/FR-824: where the check ran and why; a check that names no

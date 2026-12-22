@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Verdict do
   @stopped ~r/ran over its wall time of \d+ s; stopped/
   @ceiling ~r/over its ceiling of|FAILED \(vm ceiling/
   @killed ~r/^\s*Killed\s*$|exit status 137\b/m
-  @cold ~r/could not compile dependency|Unchecked dependencies|dependency \S+ is not available|could not find an app file/
+  @cold ~r/[Cc]ould not compile dependency(?: :\w+)?|Unchecked dependencies|dependency \S+ is not available|could not find an app file/
   @db ~r/DBConnection\.ConnectionError|connection not available|too many clients|too many connections|\b53300\b|free 0 of \d+|duplicate_table|42P07|relation "[^"]+" already exists/
   @mass_db ~r/Postgrex|DBConnection|disconnected|TimeoutError/
   @compile_error ~r/== Compilation error|\(CompileError\)|\(SyntaxError\)|\(TokenMissingError\)/
@@ -131,6 +131,10 @@ defmodule Lagrange.Loop.Verdict do
         {:harness, "unknown"}
     end
   end
+
+  @doc "The words of `log` that say its build broke before the tree's own steps, or nil."
+  @spec broken_build(String.t()) :: String.t() | nil
+  def broken_build(log), do: with([words] <- Regex.run(@cold, log), do: words)
 
   @doc "Whether the failed `check` of a gate is the harness's, read with the log file it names."
   @spec harness?(map()) :: boolean()

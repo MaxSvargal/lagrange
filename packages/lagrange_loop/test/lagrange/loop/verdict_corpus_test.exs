@@ -19,7 +19,9 @@ defmodule Lagrange.Loop.VerdictCorpusTest do
     {"1213-dep-compile.log", 1, :harness, []},
     {"1219-ceiling-137.log", 137, :harness, []},
     {"1219-wall-time.log", 124, :harness, []},
-    {"1220-git-shell-128.log", 128, :harness, []}
+    {"1220-git-shell-128.log", 128, :harness, []},
+    {"1222-dep-rebar.log", 1, :harness, []},
+    {"1222-lock-mismatch.log", 1, :harness, []}
   ]
 
   defp owners(log, exit, failures, readings) do
