@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-22
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: person
+metric: identical_gate_reds_before_an_alert lower

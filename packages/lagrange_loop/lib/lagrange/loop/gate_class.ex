@@ -18,6 +18,10 @@ defmodule Lagrange.Loop.GateClass do
   @timed_out ~r/ExUnit\.TimeoutError|timed out after/
   @compile_error ~r/== Compilation error|\(CompileError\)|\(SyntaxError\)|\(TokenMissingError\)/
   @named ~w(disk port network clock rehearsal-clone)
+  @error ~r/\berror\b|\*\* \(|can't find|could not |^fatal:|^red: |lock mismatch|not available|no space left|connection refused|permission denied/i
+  @noise ~r/^(?:route |lagrange-[\w-]+: |lane-gate: |\{"name"|error: Repository lacks|error: [0-9a-f]{40}\b)|\[(?:error|warning|notice|info|debug)\]/
+  @token ~r/[A-Za-z0-9+=:]{40,}/
+  @shown 300
 
   @doc """
   The class of one gate run. `run` holds `:exit`, `:passed`, `:environment`,
@@ -86,6 +90,49 @@ defmodule Lagrange.Loop.GateClass do
     end)
     |> Enum.uniq_by(& &1["test"])
   end
+
+  @doc """
+  The first error of a red (`coding-loop/FR-12242`): its `first_error` as text,
+  its `signature`, and whether it lies `outside` the `touched` files. A
+  harness red is read from its `log` and always lies outside; any other from
+  its first finding.
+  """
+  @spec first_error(t(), String.t(), [map()], [String.t()]) :: map()
+  def first_error(%{class: "harness", cause: cause}, log, _findings, _touched) do
+    line = error_line(log) || cause
+    signed(cause, line, Verdict.broken_build(log) || line, true)
+  end
+
+  def first_error(%{cause: cause}, log, findings, touched) do
+    text = with [%{message: message} | _] <- findings, do: message, else: (_ -> error_line(log))
+    text = String.replace(text || cause, ~r/\s+/, " ")
+
+    named =
+      if findings == [],
+        do: log,
+        else: Enum.map_join(findings, "\n", &"#{&1[:file]} #{&1[:message]}")
+
+    signed(cause, text, text, not Enum.any?(touched, &names?(named, &1)))
+  end
+
+  defp signed(cause, text, key, outside),
+    do: %{
+      "first_error" => String.slice(text, 0, @shown),
+      "signature" =>
+        Gatehouse.Events.signature(cause <> ": " <> String.replace(key, @token, "<token>")),
+      "outside" => outside
+    }
+
+  defp error_line(log) do
+    log
+    |> String.splitter("\n")
+    |> Enum.find(&(&1 =~ @error and not (&1 =~ @noise)))
+    |> then(&(&1 && String.trim(&1)))
+  end
+
+  # A package's own run names its files from the package's directory.
+  defp names?(text, path),
+    do: String.contains?(text, [path, String.replace(path, ~r{^packages/[^/]+/}, "")])
 
   @doc "The text of the log at `path`, or the empty string."
   @spec read(Path.t() | nil) :: String.t()

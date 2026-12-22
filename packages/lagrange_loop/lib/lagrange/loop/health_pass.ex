@@ -14,7 +14,8 @@ defmodule Lagrange.Loop.HealthPass do
   lag green (`coding-loop/FR-1915`), a green that stays behind main or two
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
   `main` (`coding-loop/FR-1968`), a red main whose repair is late or failed twice
-  (`coding-loop/FR-2232`) and the agent session share of each
+  (`coding-loop/FR-2232`), gate runs that keep failing for one reason
+  (`coding-loop/FR-12242`) and the agent session share of each
   workload (`coding-loop/FR-1955`), a direction open past a vitals window with no answer (`coding-loop/FR-2053`),
   the debts that end within their notice days, each with a direction to pay it (`coding-loop/FR-2240`), a reverted
   tuning (`coding-loop/FR-2192`) and a missed daily or weekly review (`coding-loop/FR-1906`, `coding-loop/FR-1907`). Each finding is one `alert` item for the orchestrator
@@ -52,6 +53,7 @@ defmodule Lagrange.Loop.HealthPass do
     LoopCheckout,
     MainRed,
     MainRepair,
+    RepeatedRed,
     SeatDisk,
     Reviews,
     Slo,
@@ -84,7 +86,8 @@ defmodule Lagrange.Loop.HealthPass do
     gate_env_day: 3,
     green_age_hours: 24,
     green_reds: 2,
-    checkhost_refusals: 3
+    checkhost_refusals: 3,
+    same_reds: 3
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -277,6 +280,9 @@ defmodule Lagrange.Loop.HealthPass do
         Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits)
       end,
       main_red: fn -> MainRed.findings(main) end,
+      repeated_red: fn ->
+        RepeatedRed.findings(Enum.uniq(watched() ++ List.wrap(main)), now, limits)
+      end,
       main_repair: fn -> MainRepair.findings(now, config) end,
       landed_draft: fn -> LandedDraft.findings(main) end,
       endings: fn -> Endings.findings(main, now, opts[:endings] || []) end,
