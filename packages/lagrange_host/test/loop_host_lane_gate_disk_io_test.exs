@@ -121,6 +121,7 @@ exec "$@"
   defp clone(dir), do: Path.join(home(dir), "lane-gate/demo")
   defp settings(dir), do: Path.join(home(dir), ".config/lagrange/lane-gate-demo.env")
   defp seat_dir, do: Path.join(@shm, "#{user()}-demo-1")
+  defp build_root(dir), do: seat_dir() <> clone(dir)
 
   defp io(dir, full_avg60) do
     File.write!(
@@ -229,10 +230,12 @@ exec "$@"
   } do
     {out, 0} = entry(dir)
     assert out =~ "lane-gate: seat 1 of demo builds in #{seat_dir()}", out
-    assert File.read_link!(Path.join(clone(dir), "_build")) == Path.join(seat_dir(), "_build")
+
+    assert File.read_link!(Path.join(clone(dir), "_build")) ==
+             Path.join(build_root(dir), "_build")
 
     assert File.read_link!(Path.join(clone(dir), "packages/p/_build")) ==
-             Path.join(seat_dir(), "packages/p/_build")
+             Path.join(build_root(dir), "packages/p/_build")
 
     assert File.read!(Path.join(clone(dir), "_build/../packages/p/mix.exs")) == "# a package\n"
     assert File.read!(Path.join(clone(dir), "packages/p/_build/../mix.exs")) == "# a package\n"
@@ -242,7 +245,7 @@ exec "$@"
     File.rm_rf!(seat_dir())
     {out, 0} = entry(dir)
     assert out =~ "precommit ran", out
-    assert File.dir?(Path.join(seat_dir(), "_build"))
+    assert File.dir?(Path.join(build_root(dir), "_build"))
   end
 
   @tag scenario: "deployment/FR-9361/S2"
