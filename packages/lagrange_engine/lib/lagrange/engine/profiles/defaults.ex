@@ -42,7 +42,7 @@ defmodule Lagrange.Engine.Profiles.Defaults do
 
   @role_turn_ceiling 200
   @run_budget_usd 40
-  @reasoning_model "claude-opus-5-5"
+  @reasoning_model "claude-opus-5-6"
 
   @escalation %{"max_steps" => 8, "max_files" => 12, "on_schema_change" => true}
   @build_tools ~w(Agent Bash Edit Glob Grep LS MultiEdit Read TodoWrite Write)

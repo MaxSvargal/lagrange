@@ -17,7 +17,7 @@ defmodule Lagrange.Hosting.AiGateway do
   alias Lagrange.ModelAccess.Api.Provider.Anthropic
   alias Lagrange.ModelAccess.Backend
 
-  @models ~w(claude-haiku-4-5 claude-sonnet-5-5)
+  @models ~w(claude-haiku-4-5 claude-sonnet-5-6 claude-sonnet-5-5)
   @default_model "claude-haiku-4-5"
   @embedding_model "text-embedding-3-small"
   @embedding_dimensions 1536

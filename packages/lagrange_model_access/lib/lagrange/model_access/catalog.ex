@@ -36,6 +36,24 @@ defmodule Lagrange.ModelAccess.Catalog do
   @adapter_model "openai-compatible"
 
   @listed %{
+    "claude-opus-5-6" => %{
+      providers: %{
+        anthropic: "claude-opus-5-6",
+        bedrock: "global.anthropic.claude-opus-5-6",
+        vertex: "claude-opus-5-6"
+      },
+      kind: :claude_cli,
+      tools?: true
+    },
+    "claude-sonnet-5-6" => %{
+      providers: %{
+        anthropic: "claude-sonnet-5-6",
+        bedrock: "global.anthropic.claude-sonnet-5-6",
+        vertex: "claude-sonnet-5-6"
+      },
+      kind: :claude_cli,
+      tools?: true
+    },
     "claude-opus-5-5" => %{
       providers: %{
         anthropic: "claude-opus-5-5",

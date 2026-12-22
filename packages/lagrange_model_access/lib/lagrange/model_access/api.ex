@@ -43,7 +43,7 @@ defmodule Lagrange.ModelAccess.Api do
   alias Lagrange.Storage.Backend, as: Files
 
   @interrupt {Cli, :interrupt}
-  @default_model "claude-sonnet-5-5"
+  @default_model "claude-sonnet-5-6"
   @max_tokens 32_000
 
   @doc """

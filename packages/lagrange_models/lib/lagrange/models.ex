@@ -18,16 +18,29 @@ defmodule Lagrange.Models do
   }
 
   @rows %{
-    "claude-opus-5-5" => %{
+    # No `fast`: the Claude API does not offer fast output on this model yet.
+    "claude-opus-5-6" => %{
       family: "opus",
       aliases: ["opus"],
+      efforts: ~w(low medium high xhigh max),
+      prices: %{input: 4, output: 20, cache_read: 0.20, cache_write_5m: 5, cache_write_1h: 8}
+    },
+    "claude-sonnet-5-6" => %{
+      family: "sonnet",
+      aliases: ["sonnet"],
+      efforts: ~w(low medium high xhigh max),
+      prices: %{input: 2, output: 10, cache_read: 0.10, cache_write_5m: 2.50, cache_write_1h: 4}
+    },
+    "claude-opus-5-5" => %{
+      family: "opus",
+      aliases: [],
       efforts: ~w(low medium high xhigh max),
       prices: %{input: 4, output: 20, cache_read: 0.20, cache_write_5m: 5, cache_write_1h: 8},
       fast: %{input: 8, output: 40}
     },
     "claude-sonnet-5-5" => %{
       family: "sonnet",
-      aliases: ["sonnet"],
+      aliases: [],
       efforts: ~w(low medium high xhigh max),
       prices: %{input: 2, output: 10, cache_read: 0.10, cache_write_5m: 2.50, cache_write_1h: 4}
     },
@@ -76,8 +89,8 @@ defmodule Lagrange.Models do
   def rows, do: @rows
 
   @doc """
-  The row of a full id, a provider id (`anthropic.<id>-v1:0`, `<name>@<date>`)
-  or a CLI alias, looked up in `rows`.
+  The row of a full id, a provider id (`anthropic.<id>-v1:0`, `global.anthropic.<id>`,
+  `<name>@<date>`) or a CLI alias, looked up in `rows`.
   """
   @spec row(String.t(), %{String.t() => row()}) :: row() | :unknown
   def row(key, rows \\ @rows) when is_binary(key) do
@@ -115,6 +128,7 @@ defmodule Lagrange.Models do
 
   defp provider_id(id) do
     id
+    |> String.replace_prefix("global.", "")
     |> String.replace_prefix("anthropic.", "")
     |> String.replace(~r/-v\d+:\d+$/, "")
     |> String.replace("@", "-")

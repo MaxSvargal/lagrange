@@ -70,7 +70,7 @@ config :lagrange_model_access, Lagrange.ModelAccess.Api,
   api_key: System.get_env("ANTHROPIC_API_KEY")
 
 config :lagrange_model_access, Lagrange.ModelAccess.Pins,
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   effort: "medium",
   fallback_model: nil
 ```

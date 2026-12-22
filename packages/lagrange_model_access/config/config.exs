@@ -27,7 +27,7 @@ if config_env() == :test do
   config :lagrange_engine, Lagrange.Engine.Runtime, stop_grace_ms: 1_000
 
   config :lagrange_model_access, Lagrange.ModelAccess.Pins,
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     effort: "medium",
     fallback_model: nil
 

@@ -5,7 +5,7 @@ defmodule Lagrange.ModelAccess.Pins do
   a backend reads, not a backend's own (`model-access/FR-021`).
 
       config :lagrange_model_access, Lagrange.ModelAccess.Pins,
-        model: "claude-sonnet-5-5",
+        model: "claude-sonnet-5-6",
         effort: "medium",
         fallback_model: nil
   """

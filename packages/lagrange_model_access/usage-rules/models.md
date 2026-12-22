@@ -4,9 +4,9 @@
 
 ```elixir
 config :lagrange_model_access, Lagrange.ModelAccess.Pins,
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   effort: "medium",
-  fallback_model: "claude-opus-5-5"
+  fallback_model: "claude-opus-5-6"
 ```
 
 - `Lagrange.ModelAccess.Pins.selection/1` raises `ArgumentError` for an alias
@@ -39,7 +39,7 @@ config :lagrange_model_access, Lagrange.ModelAccess.Pins,
   Lagrange.ModelAccess.publish_tier(
     %{
       name: :balanced,
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       provider: :anthropic,
       note: "Sonnet for balanced work",
       author_id: operator.id

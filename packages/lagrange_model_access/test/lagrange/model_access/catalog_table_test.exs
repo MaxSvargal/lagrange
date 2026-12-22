@@ -9,6 +9,10 @@ defmodule Lagrange.ModelAccess.CatalogTableTest do
   @recorded [
     {"claude-haiku-4-5-20251001", @plain, false, :ok, "0.0035"},
     {"claude-haiku-4-5-20251001", @plain, true, :ok, "0.0035"},
+    {"claude-opus-5-6", @plain, false, :ok, "0.014"},
+    {"claude-opus-5-6", @plain, true, :ok, "0.014"},
+    {"claude-sonnet-5-6", @plain, false, :ok, "0.007"},
+    {"global.anthropic.claude-opus-5-6", @cached, false, :ok, "0.0168"},
     {"claude-opus-5-5", @plain, false, :ok, "0.014"},
     {"claude-opus-5-5", @plain, true, :ok, "0.028"},
     {"claude-sonnet-5", @plain, false, :ok, "0.007"},

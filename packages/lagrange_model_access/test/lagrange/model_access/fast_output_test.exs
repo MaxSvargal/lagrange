@@ -33,6 +33,7 @@ defmodule Lagrange.ModelAccess.FastOutputTest do
     assert Args.fast_args(fast: true, model: "claude-opus-5-5") == @fast
     assert Args.fast_args(fast: true, model: "claude-opus-5-5", provider: :anthropic) == @fast
 
+    assert Args.fast_args(fast: true, model: "claude-opus-5-6") == []
     assert Args.fast_args(fast: true, model: "claude-sonnet-5-5") == []
     assert Args.fast_args(fast: true, model: "claude-opus-5-5", provider: :bedrock) == []
     assert Args.fast_args(model: "claude-opus-5-5") == []

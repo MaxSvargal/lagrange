@@ -8,7 +8,7 @@ defmodule Lagrange.ModelsTest do
   # model-access/FR-082/S1
   @tag subject: "model-access/FR-082/S1"
   test "an alias and a full id find the same row" do
-    row = Models.row("claude-opus-5-5")
+    row = Models.row("claude-opus-5-6")
 
     assert Models.row("opus") == row
     assert row.family == "opus"
@@ -19,6 +19,7 @@ defmodule Lagrange.ModelsTest do
   @tag subject: "Lagrange.Models/a-provider-id-finds-the-row-of-its-model"
   test "a provider id finds the row of its model" do
     assert Models.row("anthropic.claude-opus-5-5-v1:0") == Models.row("claude-opus-5-5")
+    assert Models.row("global.anthropic.claude-opus-5-6") == Models.row("claude-opus-5-6")
 
     assert Models.row("claude-haiku-4-5@20251001") ==
              Models.row("claude-haiku-4-5-20251001")
