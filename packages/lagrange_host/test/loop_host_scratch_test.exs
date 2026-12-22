@@ -4,7 +4,6 @@ defmodule LagrangeHost.LoopHostScratchTest do
 
   import LagrangeHost.LoopHostCase, only: [play: 5, user: 0, group: 0]
 
-  @moduletag :local_play
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
@@ -100,6 +99,7 @@ exit 0
   end
 
   describe "deployment/FR-357/S1" do
+    @describetag :local_play
     @tag scenario: "deployment/FR-357/S1"
     test "the tmpfiles rules, the timer per loop account and the journal limit are in place", %{
       tmp_dir: dir
@@ -149,6 +149,7 @@ exit 0
   end
 
   describe "deployment/FR-357/S2" do
+    @describetag :local_play
     @tag scenario: "deployment/FR-357/S2"
     test "no rule has an age of zero, so a new directory stays", %{tmp_dir: dir} do
       {_, 0} = converge(dir)
@@ -172,6 +173,7 @@ exit 0
   end
 
   describe "deployment/FR-357/S5" do
+    @describetag :local_play
     defp rules(dir),
       do:
         File.read!(tmpfiles(dir))
@@ -217,6 +219,7 @@ exit 0
   end
 
   describe "deployment/FR-357/S3" do
+    @describetag :local_play
     @tag scenario: "deployment/FR-357/S3"
     test "a second converge changes nothing", %{tmp_dir: dir} do
       File.mkdir_p!(Path.join(home(dir, "dev1"), "loops/demo/ops/ansible/.collections"))
@@ -236,7 +239,48 @@ exit 0
     end
   end
 
+  # The script itself runs, not a play, so this holds on a converged host too.
+  test "an old base tree, its staging directory and its archive go; a new and a held one stay", %{
+    tmp_dir: dir
+  } do
+    bin = Path.join(dir, "bin")
+    tmp = Path.join(dir, "tmp")
+    File.mkdir_p!(bin)
+    File.mkdir_p!(Path.join(dir, "home"))
+    File.write!(Path.join(bin, "docker"), "#!/bin/sh\n")
+    File.chmod!(Path.join(bin, "docker"), 0o755)
+
+    stem = "gatehouse-base-0123456789ab-0123456789ab"
+
+    for name <- [stem, stem <> ".7", "gatehouse-base-held", "gatehouse-base-new"],
+        do: File.mkdir_p!(Path.join([tmp, name, "lib"]))
+
+    File.write!(Path.join(tmp, stem <> ".7.tar"), "x")
+    for name <- File.ls!(tmp), name != "gatehouse-base-new", do: age_ago(Path.join(tmp, name), 2)
+
+    holder =
+      Port.open({:spawn_executable, System.find_executable("cat")}, [
+        :binary,
+        cd: Path.join(tmp, "gatehouse-base-held/lib")
+      ])
+
+    {out, status} =
+      System.cmd(Path.join(@role, "files/lagrange-scratch"), [],
+        stderr_to_stdout: true,
+        env: [
+          {"HOME", Path.join(dir, "home")},
+          {"PATH", bin <> ":" <> System.get_env("PATH")},
+          {"LAGRANGE_SCRATCH_TMP", tmp}
+        ]
+      )
+
+    Port.close(holder)
+    assert status == 0, out
+    assert Enum.sort(File.ls!(tmp)) == ["gatehouse-base-held", "gatehouse-base-new"]
+  end
+
   describe "deployment/FR-357/S4" do
+    @describetag :local_play
     defp sweep(dir, account, env \\ []) do
       System.cmd(
         Path.join(dir, "bin/lagrange-as"),
