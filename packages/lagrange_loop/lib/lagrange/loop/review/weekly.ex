@@ -7,9 +7,13 @@ defmodule Lagrange.Loop.Review.Weekly do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.{Git, Inbox, Prompt}
+  alias Lagrange.Loop.Review
   alias Lagrange.Loop.Review.Findings
   alias Lagrange.Loop.Steward.Repository
+
+  @report_bytes 2500
+  @census_bytes 4000
 
   @doc "The prompt parts of the weekly review of `root` and its context, `{parts, %{debt: lines}}`."
   @spec inputs(Path.t(), Path.t(), String.t(), DateTime.t()) :: {[String.t()], map()}
@@ -18,17 +22,18 @@ defmodule Lagrange.Loop.Review.Weekly do
 
     reports =
       for path <- Path.wildcard(Path.join(daily, "*.md")) |> Enum.sort() |> Enum.take(-7),
-          do: "### #{Path.basename(path)}\n" <> File.read!(path)
+          do: "### #{Path.basename(path)}\n" <> Prompt.text(File.read!(path), @report_bytes, path)
 
     census = Gatehouse.Tests.Census.rows(root)
-    File.write!(Path.join(dir, date <> ".census.tsv"), Gatehouse.Tests.Census.render(census))
+    written = Path.join(dir, date <> ".census.tsv")
+    File.write!(written, Gatehouse.Tests.Census.render(census))
 
     before =
       case Path.wildcard(Path.join(dir, "*.census.tsv"))
            |> Enum.sort()
            |> Enum.filter(&(Path.basename(&1) < date)) do
         [] -> "none"
-        older -> File.read!(List.last(older))
+        older -> older |> List.last() |> then(&Prompt.text(File.read!(&1), @census_bytes, &1))
       end
 
     debt = debt(root, now)
@@ -42,13 +47,15 @@ defmodule Lagrange.Loop.Review.Weekly do
           do: "- #{i.key}: #{i.reason}"
 
     {[
-       "Daily reports of the week:\n" <> lines_or_none(reports),
-       "Recurring findings:\n" <> lines_or_none(recur),
+       "Daily reports of the week:\n" <>
+         if(reports == [], do: "none", else: Enum.join(reports, "\n")),
+       "Recurring findings:\n" <> Review.lines_or_none(recur),
        "The 10 library files with the most commits in 7 days:\n" <>
-         lines_or_none(Enum.map(changed, &"- #{&1}")),
-       "Census rows of their packages:\n" <> Gatehouse.Tests.Census.render(rows),
+         Review.lines_or_none(Enum.map(changed, &"- #{&1}")),
+       "Census rows of their packages:\n" <>
+         Prompt.text(Gatehouse.Tests.Census.render(rows), @census_bytes, written),
        "Census of the week before:\n" <> before,
-       "The five nearest debt rows:\n" <> lines_or_none(debt)
+       "The five nearest debt rows:\n" <> Review.lines_or_none(debt)
      ], %{findings: [], effects: [], debt: debt}}
   end
 
@@ -110,7 +117,4 @@ defmodule Lagrange.Loop.Review.Weekly do
       _ -> nil
     end
   end
-
-  defp lines_or_none([]), do: "none"
-  defp lines_or_none(lines), do: Enum.join(lines, "\n")
 end

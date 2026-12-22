@@ -10,6 +10,10 @@ defmodule Lagrange.Loop.Handoff do
 
   alias Lagrange.Loop.{Git, Prompt, Tasks}
 
+  @listed 20
+  @subject_chars 120
+  @brief_bytes 3000
+
   @scenario ~r/[a-z0-9-]+\/FR-\d+(?:\/S\d+)?/
 
   @doc "The handoff for `change` in `worktree` graded against `base`."
@@ -23,15 +27,8 @@ defmodule Lagrange.Loop.Handoff do
       |> Path.join("**/*")
       |> Path.wildcard()
       |> Enum.filter(&File.regular?/1)
-      |> Enum.map(&Path.relative_to(&1, worktree))
+      |> Enum.map(&"`#{Path.relative_to(&1, worktree)}`")
       |> Enum.sort()
-
-    log =
-      case Git.run(worktree, ["log", "--oneline", "#{base}..HEAD"]) do
-        {:ok, ""} -> "(no commit yet)"
-        {:ok, log} -> log
-        {:error, _} -> "(no log)"
-      end
 
     tasks = Tasks.all(worktree, change)
 
@@ -39,9 +36,9 @@ defmodule Lagrange.Loop.Handoff do
     ## Handoff
 
     Change `#{change}`. Its files:
-    #{Enum.map_join(files, "", &"- `#{&1}`\n")}
+    #{Prompt.bullets(files, "`git ls-files #{dir}`")}
     Branch log since the base:
-    #{log}
+    #{log(worktree, base <> "..HEAD")}
 
     Ticked tasks: #{ids(tasks, :ticked)}
     Open tasks: #{ids(tasks, :open)}
@@ -52,10 +49,32 @@ defmodule Lagrange.Loop.Handoff do
     """
   end
 
+  # The branch's own commits: a merged base's commits and the merges are left out.
+  defp log(worktree, range) do
+    own = ["--first-parent", "--no-merges", range]
+
+    with {:ok, log} when log != "" <-
+           Git.run(worktree, ["log", "-n", "#{@listed}", "--format=%h %s" | own]),
+         {:ok, count} <- Git.run(worktree, ["rev-list", "--count" | own]) do
+      lines = log |> String.split("\n") |> Enum.map(&String.slice(&1, 0, @subject_chars))
+      more = String.to_integer(count) - length(lines)
+
+      rest =
+        if more > 0,
+          do: ["and #{more} more: `git log --oneline --first-parent #{range}`"],
+          else: []
+
+      Enum.join(lines ++ rest, "\n")
+    else
+      {:ok, ""} -> "(no commit yet)"
+      {:error, _} -> "(no log)"
+    end
+  end
+
   defp ids(tasks, box) do
     case for(%{box: ^box, id: id} when is_binary(id) <- tasks, do: id) do
       [] -> "none"
-      ids -> Enum.join(ids, ", ")
+      ids -> Prompt.joined(ids, "the change's `tasks.md`")
     end
   end
 
@@ -72,7 +91,7 @@ defmodule Lagrange.Loop.Handoff do
   end
 
   defp note(nil), do: "No closing note yet."
-  defp note(note), do: "Last closing note:\n" <> JSON.encode!(note)
+  defp note(note), do: "Last closing note:\n" <> Prompt.note(note)
 
   @doc "The spec text of each scenario `text` names, from the change's specs."
   @spec brief(Path.t(), String.t(), String.t()) :: String.t()
@@ -88,8 +107,12 @@ defmodule Lagrange.Loop.Handoff do
     ids
     |> Enum.flat_map(&section(specs, &1))
     |> case do
-      [] -> ""
-      found -> "Scenarios this task names:\n\n" <> Enum.join(found, "\n")
+      [] ->
+        ""
+
+      found ->
+        "Scenarios this task names:\n\n" <>
+          Prompt.text(Enum.join(found, "\n"), @brief_bytes, "`openspec/changes/#{change}/specs/`")
     end
   end
 

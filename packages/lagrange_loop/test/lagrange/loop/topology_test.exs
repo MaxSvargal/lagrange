@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.TopologyTest do
   end
 
   @tag scenario: "testing/FR-1189/S1"
-  test "a red base: the change starts from green and lands", %{dir: dir} do
+  test "a red base: the change starts from main and lands", %{dir: dir} do
     w = stand_world(dir, @one)
     push!(w, "lib/broken.ex", "NIGHT-FAIL\n")
     w |> steps(5) |> landed!(["lib/c.ex", "lib/broken.ex"])
@@ -85,10 +85,9 @@ defmodule Lagrange.Loop.TopologyTest do
   end
 
   @tag scenario: "testing/FR-1189/S3"
-  test "a red base and a stale origin: each change starts from green and lands proved",
+  test "a red base and a stale origin: each change starts from main and lands proved",
        %{dir: dir} do
     w = stand_world(dir, @two)
-    green = git!(w.mirror, ["rev-parse", "green"])
     red = push!(w, "lib/broken.ex", "NIGHT-FAIL\n")
     refute git!(w.root, ["rev-parse", "refs/remotes/origin/main"]) == red
 
@@ -97,7 +96,7 @@ defmodule Lagrange.Loop.TopologyTest do
     turns = turns()
     assert Enum.sort(for {:turn, _, c, _, _} <- turns, do: c) == ["a", "b"]
     for {:turn, _, _, head, at} <- turns, do: assert(head == at)
-    assert {:turn, _, _, ^green, _} = hd(turns)
+    assert {:turn, _, _, ^red, _} = hd(turns)
     refute Enum.any?(loops(w.root), &(&1.outcome == :refused))
 
     checked = checks()

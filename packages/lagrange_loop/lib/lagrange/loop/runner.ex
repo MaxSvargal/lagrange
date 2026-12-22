@@ -130,7 +130,7 @@ defmodule Lagrange.Loop.Runner do
       opts =
         Keyword.merge(opts,
           profile: profile,
-          start_at: Git.start_point(root, base, changes),
+          start_at: Git.start_point(root, base),
           diverged: Git.diverged(root, base)
         )
 
@@ -4331,12 +4331,19 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp fresh_prompt(st, task, a) do
+    handoff =
+      if a.prompt =~ "## Handoff",
+        do: [],
+        else: [
+          Handoff.brief(st.worktree, task.change, task.text),
+          Handoff.build(st.worktree, task.change, since(st, st.worktree), [], st.last_note)
+        ]
+
     Enum.join(
       [
         a.prompt,
-        "The earlier session did not run; this is a new session. It starts from the run's handoff.",
-        Handoff.brief(st.worktree, task.change, task.text),
-        Handoff.build(st.worktree, task.change, since(st, st.worktree), [], st.last_note)
+        "The earlier session did not run; this is a new session. It starts from the run's handoff."
+        | handoff
       ],
       "\n"
     )
@@ -7188,7 +7195,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, profile} <- answer_profile(root, opts),
          loop = Ash.get!(Loop, run.loop_id),
          config = HostProfile.on_host(profile, Config.load(root)),
-         brings = Git.start_point(root, loop.base, [run.change]),
+         brings = Git.start_point(root, loop.base),
          pool = opts[:slots] || HostProfile.pool(profile),
          {:ok, restored, loop} <-
            restore_worktree(

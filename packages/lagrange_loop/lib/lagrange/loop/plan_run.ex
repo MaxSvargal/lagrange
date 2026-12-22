@@ -77,7 +77,7 @@ defmodule Lagrange.Loop.PlanRun do
     root = opts[:root] || File.cwd!()
 
     fn dir, gate, base, check_opts ->
-      fork = Git.fork_point(dir, Git.start_point(dir, base, [change]))
+      fork = Git.fork_point(dir, Git.start_point(dir, base))
       _ = keep_status(%{loop: %{id: check_opts[:run]}, root: root}, dir, change, fork)
       product = check.(dir, gate, base, check_opts)
 
@@ -135,7 +135,7 @@ defmodule Lagrange.Loop.PlanRun do
     worktree = loop.worktree
     run = String.slice(loop.id, 0, 8)
     branch = "plan/#{change}/#{run}"
-    fork = Git.fork_point(worktree, Git.start_point(root, loop.base, [change]))
+    fork = Git.fork_point(worktree, Git.start_point(root, loop.base))
     Git.run!(worktree, ["reset", "-q", "--soft", fork])
     dir = "openspec/changes/#{change}"
     yaml = Path.join([worktree, dir, ".openspec.yaml"])

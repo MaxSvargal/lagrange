@@ -15,7 +15,9 @@ defmodule Lagrange.Loop.Turn.Answer do
   @impl true
   def prompt(_task, %{overflow: note, ctx: ctx, text: text, file: file}) do
     scr = if file, do: "Change request: `#{file}`\n", else: ""
-    Prompt.continue(ctx, note) <> "\nA person answered your ask.\n#{scr}Answer:\n#{text}"
+
+    Prompt.continue(ctx, note) <>
+      "\nA person answered your ask.\n#{scr}Answer:\n#{Prompt.person(text)}"
   end
 
   def prompt(_task, %{fixed: fixed, text: text, file: file}), do: Prompt.answer(fixed, text, file)

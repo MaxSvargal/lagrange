@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-261 a loop starts from green only while its dependencies are as on main
+# protects: coding-loop/FR-261 a loop reads its dependencies on main, whatever origin/green names
 defmodule Lagrange.Loop.GreenStartDependencyTest do
   use ExUnit.Case, async: true
 
@@ -38,18 +38,18 @@ defmodule Lagrange.Loop.GreenStartDependencyTest do
     for {%{id: "1.1"}, reason} <- skipped, do: reason
   end
 
-  for {name, dep, archive?, start, held} <- [
-        {"open", "12-ledger", false, "origin/green", [@held]},
-        {"archived by its full name", "12-ledger", true, "main", []},
-        {"archived by number", "12", true, "main", []},
-        {"dangling", "99-gone", false, "origin/green", []}
+  for {name, dep, archive?, held} <- [
+        {"open", "12-ledger", false, [@held]},
+        {"archived by its full name", "12-ledger", true, []},
+        {"archived by number", "12", true, []},
+        {"dangling", "99-gone", false, []}
       ] do
     @tag scenario: "coding-loop/FR-261/S3"
-    test "a dependency #{name}: starts from #{start}, holds #{inspect(held)}", %{tmp_dir: dir} do
+    test "a dependency #{name}: starts from main, holds #{inspect(held)}", %{tmp_dir: dir} do
       root = root(dir, unquote(dep), unquote(archive?))
-      start = Git.start_point(root, "main", ["c"])
+      start = Git.start_point(root, "main")
 
-      assert start == unquote(start)
+      assert start == "main"
       assert held(root, start) == unquote(held)
     end
   end

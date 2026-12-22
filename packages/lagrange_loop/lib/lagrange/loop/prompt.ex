@@ -116,6 +116,14 @@ defmodule Lagrange.Loop.Prompt do
 
   @scout_prompt "You read code for another agent and write nothing. Read at most eight files. Answer in at most 300 words, with file:line references and no code you were not asked for."
 
+  @listed 20
+  @list_chars 6000
+  @task_bytes 8000
+  @note_bytes 3000
+  @answer_bytes 8000
+  @output_bytes 2000
+  @log "`mix lagrange.loop log`"
+
   @soft """
   The session is near its context budget. Reach a stable point now: finish the edit in hand, \
   stop, and end the turn with a closing note marked partial that says what is done, what is \
@@ -270,6 +278,50 @@ defmodule Lagrange.Loop.Prompt do
       "of the tokens the rest needs. A fresh session continues from that note."
   end
 
+  @doc "`text` within `max` bytes; a cut says so and names `rest`, where the whole is read (`coding-loop/FR-279`)."
+  @spec text(String.t(), pos_integer(), String.t()) :: String.t()
+  def text(text, max, _rest) when byte_size(text) <= max, do: text
+
+  def text(text, max, rest) do
+    (text |> binary_part(0, max) |> String.replace_invalid("")) <>
+      "\n[cut at #{max} of #{byte_size(text)} bytes; the whole: #{rest}]"
+  end
+
+  @doc "One line per item, at most #{@listed} sharing #{@list_chars} characters, then the count of the others and `rest`, where they are read."
+  @spec bullets([String.t()], String.t()) :: String.t()
+  def bullets([], _rest), do: "- none\n"
+  def bullets(items, rest), do: Enum.map_join(listed(items, rest), "", &"- #{&1}\n")
+
+  @doc "As `bullets/2`, on one line."
+  @spec joined([String.t()], String.t()) :: String.t()
+  def joined(items, rest), do: items |> listed(rest) |> Enum.join(", ")
+
+  defp listed(items, rest) do
+    {shown, more} = Enum.split(items, @listed)
+    chars = div(@list_chars, max(length(shown), 1))
+    shown = Enum.map(shown, &shorten(&1, chars))
+    if more == [], do: shown, else: shown ++ ["and #{length(more)} more: #{rest}"]
+  end
+
+  @doc "A closing note's JSON: as written within #{@note_bytes} bytes, else each field cut to its share."
+  @spec note(map()) :: String.t()
+  def note(note) do
+    json = JSON.encode!(note)
+
+    if byte_size(json) <= @note_bytes do
+      json
+    else
+      share = div(@note_bytes, map_size(note))
+
+      JSON.encode!(
+        Map.new(note, fn {key, value} ->
+          value = if is_binary(value), do: value, else: JSON.encode!(value)
+          {key, text(value, share, @log)}
+        end)
+      )
+    end
+  end
+
   @doc "The stable-point message."
   @spec soft_message() :: String.t()
   def soft_message, do: @soft
@@ -371,7 +423,10 @@ defmodule Lagrange.Loop.Prompt do
   @spec blocked(RolePrompt.t(), String.t()) :: String.t()
   def blocked(fields, rule) do
     Enum.join(
-      [RolePrompt.fixed(fields), "Your blocked note is not a blocker yet: #{rule}."],
+      [
+        RolePrompt.fixed(fields),
+        "Your blocked note is not a blocker yet: #{text(rule, @output_bytes, @log)}."
+      ],
       "\n"
     )
   end
@@ -383,7 +438,7 @@ defmodule Lagrange.Loop.Prompt do
       [
         RolePrompt.fixed(fields),
         findings("The check failed. Fix these findings", findings),
-        "Your last answer:\n#{last}"
+        "Your last answer:\n#{text(last || "", @note_bytes, @log)}"
       ],
       "\n"
     )
@@ -399,8 +454,8 @@ defmodule Lagrange.Loop.Prompt do
         ctx.handoff,
         "## Failure summary\n\nAn earlier session could not pass the check on this task.",
         findings("Open findings", failure.findings),
-        "Files the diff changed:\n" <> bullets(failure.files),
-        "Failing steps of the last gate run:\n" <> bullets(failure.failing)
+        "Files the diff changed:\n" <> bullets(failure.files, "`git status --short`"),
+        "Failing steps of the last gate run:\n" <> bullets(failure.failing, @log)
       ],
       "\n"
     )
@@ -414,11 +469,15 @@ defmodule Lagrange.Loop.Prompt do
         RolePrompt.fixed(fields),
         "A person answered your ask.",
         if(file, do: "Change request: `#{file}`", else: ""),
-        "Answer:\n#{answer}"
+        "Answer:\n#{person(answer)}"
       ],
       "\n"
     )
   end
+
+  @doc "A person's answer as a prompt holds it."
+  @spec person(String.t()) :: String.t()
+  def person(answer), do: text(answer, @answer_bytes, @log)
 
   @doc "A `continue` after an overflow: the handoff and the partial note (`coding-loop/FR-053`)."
   @spec continue(map(), map()) :: String.t()
@@ -428,7 +487,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         body(ctx),
         ctx.handoff,
-        "## Partial note of the earlier session\n\n" <> JSON.encode!(note),
+        "## Partial note of the earlier session\n\n" <> note(note),
         "The worktree holds the earlier session's diff. Continue from it."
       ],
       "\n"
@@ -444,12 +503,20 @@ defmodule Lagrange.Loop.Prompt do
         body(ctx),
         ctx.handoff,
         "## Partial notes of the earlier sessions\n\n" <>
-          Enum.map_join(notes, "\n", &JSON.encode!/1),
-        "A planner or reviewer chose to rewrite this task: #{reason}",
+          partial_notes(notes),
+        "A planner or reviewer chose to rewrite this task: #{text(reason, @output_bytes, @log)}",
         "The earlier diff and the task's stable parts are not in the worktree. Start the task again."
       ],
       "\n"
     )
+  end
+
+  @partial_notes 2
+
+  defp partial_notes(notes) do
+    {older, latest} = Enum.split(notes, -@partial_notes)
+    more = if older == [], do: [], else: ["and #{length(older)} earlier notes: #{@log}"]
+    Enum.join(Enum.map(latest, &note/1) ++ more, "\n")
   end
 
   @thin "Name on every task you write the files it touches, in backticks, and the scenario ids it proves. "
@@ -463,8 +530,8 @@ defmodule Lagrange.Loop.Prompt do
     Enum.join(
       [
         RolePrompt.fixed(fields),
-        "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
-        "## Partial note of the earlier session\n\n" <> JSON.encode!(note || %{}),
+        "## Task #{task.id} of change #{task.change}\n\n#{task_text(task)}\n",
+        "## Partial note of the earlier session\n\n" <> note(note || %{}),
         "The worktree holds the earlier session's diff of task #{task.id}. Split the rest of the task into subtasks: " <>
           "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
           "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
@@ -485,7 +552,7 @@ defmodule Lagrange.Loop.Prompt do
     Enum.join(
       [
         RolePrompt.fixed(fields),
-        "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "## Task #{task.id} of change #{task.change}\n\n#{task_text(task)}\n",
         "Task #{task.id} estimates #{task.estimate} tokens, more than the #{soft} tokens one coder session " <>
           "works in before its stable point, and it has not started. Split it into subtasks one session each can finish: " <>
           "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
@@ -508,7 +575,7 @@ defmodule Lagrange.Loop.Prompt do
     Enum.join(
       [
         RolePrompt.fixed(fields),
-        "## Brief task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "## Brief task #{task.id} of change #{task.change}\n\n#{task_text(task)}\n",
         "Task #{task.id} is tiered `deep` and names no #{Enum.join(missing, " and no ")}. No coder has started it. " <>
           "Read the change's proposal, design and specs and the code (send the reads to the scout), then write into " <>
           "`openspec/changes/#{task.change}/tasks.md`, on task #{task.id}'s line or on new lines indented under it, " <>
@@ -533,12 +600,19 @@ defmodule Lagrange.Loop.Prompt do
       [
         RolePrompt.fixed(fields),
         "The base #{base} conflicts with the branch: the runner left its merge in progress " <>
-          "with conflicts in #{Enum.join(paths, ", ")}. Resolve these paths, stage them and commit " <>
+          "with conflicts in #{unmerged(paths)}. Resolve these paths, stage them and commit " <>
           "the merge with `git -C #{worktree} commit --no-edit`. Change nothing else; the task's turn follows."
       ],
       "\n"
     )
   end
+
+  @doc "The conflicted `paths` of a merge, as a prompt lists them."
+  @spec unmerged([String.t()]) :: String.t()
+  def unmerged(paths), do: joined(paths, "`git diff --name-only --diff-filter=U`")
+
+  defp task_text(task),
+    do: text(task.text, @task_bytes, "`mix gatehouse.openspec.task #{task.change} #{task.id}`")
 
   # The fields, opening with the skill's invocation when there is a skill.
   defp head(ctx), do: RolePrompt.fixed(%{ctx.fixed | skill: ctx.skill})
@@ -555,7 +629,7 @@ defmodule Lagrange.Loop.Prompt do
     """
     ## Task #{ctx.task.id} of change #{ctx.task.change}
 
-    #{ctx.task.text}
+    #{task_text(ctx.task)}
     #{ctx.brief}
     """
   end
@@ -571,7 +645,7 @@ defmodule Lagrange.Loop.Prompt do
         "The runner ran `#{red["command"]}` for this task and it exited #{red["exit"]}:",
         "",
         "```",
-        red["output"],
+        text(red["output"] || "", @output_bytes, @log),
         "```",
         "",
         "Make it pass; the task closes when it does.",
@@ -594,7 +668,7 @@ defmodule Lagrange.Loop.Prompt do
         "",
         "Loop #{short.(stall["loop"])} stalled on task #{stall["task"]} with this finding:",
         "",
-        "#{stall["finding"]}",
+        text(stall["finding"] || "", @output_bytes, @log),
         "",
         "The base moved from #{short.(stall["base"])} to #{short.(stall["head"])} since. Check whether that cause is gone before you repeat the earlier approach.",
         ""
@@ -617,8 +691,10 @@ defmodule Lagrange.Loop.Prompt do
         "Your check: the task and its contract name no test file; run `mix lagrange.where PATH` on a file you edit and `mix lagrange.focus` the covering test it prints."
 
       files ->
+        {files, more} = Enum.split(files, @listed)
         files = Enum.join(files, " ")
-        "Your check: `mix test #{files}`, run as `mix lagrange.focus #{files}`."
+        more = if more == [], do: "", else: " The task names #{length(more)} more test files."
+        "Your check: `mix test #{files}`, run as `mix lagrange.focus #{files}`.#{more}"
     end
   end
 
@@ -652,14 +728,14 @@ defmodule Lagrange.Loop.Prompt do
   defp rules(%{rules: [_ | _] = rules}),
     do:
       "Gate rules that stopped coders in recent tasks; meet them in your edit. The runner runs these gates after your turn, so never run #{Enum.map_join(@runner_gates, ", ", &"`#{&1}`")}:\n" <>
-        bullets(rules)
+        bullets(rules, @log)
 
   defp rules(_ctx), do: ""
 
   defp notes(ctx) do
     case Map.get(ctx, :notes, []) do
       [] -> ""
-      notes -> "Notes for this run:\n" <> bullets(notes)
+      notes -> "Notes for this run:\n" <> bullets(notes, @log)
     end
   end
 
@@ -667,7 +743,7 @@ defmodule Lagrange.Loop.Prompt do
 
   defp switch(%{change: change, branch: branch, files: files}) do
     "The worktree switched to change #{change}, branch `#{branch}`. Files that differ from the previous branch:\n" <>
-      bullets(files)
+      bullets(files, "`git diff --name-only @{-1} HEAD`")
   end
 
   @findings_shown 20
@@ -710,29 +786,32 @@ defmodule Lagrange.Loop.Prompt do
   end
 
   @red_chars 2000
+  @red_bytes 6000
 
   @doc """
   The red gate of task `task`'s commit `sha` for the next turn of its
   change (`coding-loop/FR-2067`): each finding's place and its failure text
-  as the gate printed it, lines kept, cut at 2000 characters.
+  as the gate printed it, lines kept, cut at 2000 characters and, when many are listed, at
+  an equal share of #{@red_bytes} bytes.
   """
   @spec red_commit(String.t(), String.t(), [map()]) :: String.t()
   def red_commit(task, sha, findings) do
     {shown, rest} = select_findings(findings)
+    chars = min(@red_chars, div(@red_bytes, max(length(shown), 1)))
 
     "The gate on the commit of task #{task} (#{String.slice(sha, 0, 12)}) is red; fix these findings first:\n" <>
       Enum.map_join(shown, "\n", fn f ->
         place = Enum.join(Enum.reject([f.file, f.line], &is_nil/1), ":")
-        fix = if f[:fix], do: " (fix: #{f.fix})", else: ""
+        fix = if f[:fix], do: " (fix: #{Progress.cut(f.fix, @finding_chars)})", else: ""
         text = f.message |> String.trim() |> String.replace("\n", "\n  ")
-        "- #{place} #{red_cut(text)}#{fix}"
+        "- #{place} #{shorten(text, chars)}#{fix}"
       end) <> "\n" <> rest(rest)
   end
 
-  defp red_cut(text) do
-    if String.length(text) <= @red_chars,
+  defp shorten(text, chars) do
+    if String.length(text) <= chars,
       do: text,
-      else: String.slice(text, 0, @red_chars - 3) <> "..."
+      else: String.slice(text, 0, chars - 3) <> "..."
   end
 
   defp rest([]), do: ""
@@ -742,7 +821,4 @@ defmodule Lagrange.Loop.Prompt do
     where = if log, do: "; the gate log `#{log}` holds them all", else: ""
     "- and #{length(rest)} more findings#{where}\n"
   end
-
-  defp bullets([]), do: "- none\n"
-  defp bullets(items), do: Enum.map_join(items, "", &"- #{&1}\n")
 end

@@ -7,10 +7,10 @@ defmodule Lagrange.Loop.Finish do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{DesignChecklist, Git}
+  alias Lagrange.Loop.{DesignChecklist, Git, Prompt}
 
-  @diff_bytes 60_000
-  @stat_files 300
+  @diff_bytes 24_000
+  @stat_files 80
   @left_out ~w(**/*.lock **/*.po **/*.pot **/package-lock.json)
   @library ~r{(^|/)lib/.+\.ex$}
 
@@ -46,8 +46,8 @@ defmodule Lagrange.Loop.Finish do
   @doc """
   The reviewer's prompt for `change` in `worktree`, with the diff and its stat against `base`:
   lock, translation and generated files left out, the diff cut at #{@diff_bytes} bytes and the
-  stat at #{@stat_files} files. The coding rules it names are CLAUDE.md and the docs the
-  product's `coder_rules` name.
+  stat at #{@stat_files} files, the others counted by directory. The coding rules it names are
+  CLAUDE.md and the docs the product's `coder_rules` name.
   """
   @spec prompt(Path.t(), String.t(), String.t(), [{String.t(), String.t()}]) :: String.t()
   def prompt(worktree, change, base, coder_rules \\ []) do
@@ -62,12 +62,9 @@ defmodule Lagrange.Loop.Finish do
     diff = Git.run!(worktree, ["diff", range | paths])
 
     stat =
-      Git.run!(worktree, ["diff", "--stat=200", "--stat-count=#{@stat_files}", range | paths])
+      Git.run!(worktree, ["diff", "--stat=100", "--stat-count=#{@stat_files}", range | paths])
 
-    diff =
-      if byte_size(diff) > @diff_bytes,
-        do: binary_part(diff, 0, @diff_bytes) <> "\n[diff cut at #{@diff_bytes} bytes]",
-        else: diff
+    names = worktree |> Git.run!(["diff", "--name-only", range | paths]) |> String.split("\n")
 
     """
     Review the finished change #{change} in #{worktree}.
@@ -81,12 +78,25 @@ defmodule Lagrange.Loop.Finish do
 
     Files changed, lock, translation and generated files left out:
 
-    #{stat}
+    #{stat}#{beyond(Enum.drop(names, @stat_files), worktree)}
 
     The diff against the base:
 
-    #{diff}
+    #{Prompt.text(diff, @diff_bytes, "the changed files in #{worktree}")}
     """
+  end
+
+  defp beyond([], _worktree), do: ""
+
+  defp beyond(files, worktree) do
+    dirs =
+      files
+      |> Enum.frequencies_by(&Path.dirname/1)
+      |> Enum.sort_by(fn {dir, n} -> {-n, dir} end)
+      |> Enum.map(fn {dir, n} -> "#{dir}: #{n}" end)
+
+    "\n#{length(files)} more changed files, by directory:\n" <>
+      Prompt.bullets(dirs, "the directories of #{worktree}")
   end
 
   defp code_quality(worktree) do
@@ -296,7 +306,10 @@ defmodule Lagrange.Loop.Finish do
   def repair_task(change, kind, findings, n) do
     text =
       "Repair change #{change} before it lands (#{kind}). Fix each finding and change nothing else:\n" <>
-        Enum.map_join(findings, "\n", &("- " <> place(&1))) <> moved(change, kind)
+        String.trim_trailing(
+          Prompt.bullets(Enum.map(findings, &place/1), "`mix lagrange.loop log`")
+        ) <>
+        moved(change, kind)
 
     recorded_repair(change, kind, "finish-#{n}", text)
   end

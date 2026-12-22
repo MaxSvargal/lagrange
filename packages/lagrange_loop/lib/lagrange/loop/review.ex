@@ -101,7 +101,8 @@ defmodule Lagrange.Loop.Review do
 
     {[
        "Figures of #{date} (24 hours):\n" <>
-         Enum.join(Figures.lines(figures, history, date) ++ details, "\n"),
+         Enum.join(Figures.lines(figures, history, date), "\n") <>
+         "\n" <> lines_or_none(details),
        "Findings, most lost first:\n" <> lines_or_none(Findings.lines(findings)),
        "Effects of landed changes:\n" <> lines_or_none(effects),
        "Open alerts:\n" <> lines_or_none(alerts)
@@ -110,8 +111,15 @@ defmodule Lagrange.Loop.Review do
 
   defp inputs(:weekly, root, dir, date, now, _opts), do: Weekly.inputs(root, dir, date, now)
 
-  defp lines_or_none([]), do: "none"
-  defp lines_or_none(lines), do: Enum.join(lines, "\n")
+  @doc "The first 40 of `lines` and the count of the others, each line cut at 300 characters; `none` for none."
+  @spec lines_or_none([String.t()]) :: String.t()
+  def lines_or_none([]), do: "none"
+
+  def lines_or_none(lines) do
+    {shown, more} = Enum.split(lines, 40)
+    more = if more == [], do: [], else: ["and #{length(more)} more: `mix lagrange.loop inbox`"]
+    Enum.join(Enum.map(shown, &String.slice(&1, 0, 300)) ++ more, "\n")
+  end
 
   defp prompt(kind, data, report) do
     rules =
