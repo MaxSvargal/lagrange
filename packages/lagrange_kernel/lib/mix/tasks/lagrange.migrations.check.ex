@@ -8,7 +8,9 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
   `deployment/FR-072`). A drop, a rename, a type change or an operation it
   cannot read fails unless the migration declares `@contraction true`; so
   does an index created without `concurrently: true` on a table the
-  migration did not create. A contraction that raises on the data it finds
+  migration did not create, a composite foreign key that comes before the
+  unique key it points at, and an index two of the migrations create. A
+  contraction that raises on the data it finds
   names its move, `@moves [Module]` (`deployment/FR-090`). Those two markers
   are read from the source, never by the module, so a migration that sets one
   registers it with `Module.register_attribute(__MODULE__, :contraction, persist: true)`
@@ -28,7 +30,7 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
 
   use Mix.Task
 
-  alias Lagrange.Platform.MigrationClassifier
+  alias Lagrange.Platform.{MigrationClassifier, MigrationOrder}
 
   @switches [base: :string, paths: :keep]
   @migration ~r/\A\d+_[^\/]+\.exs\z/
@@ -43,11 +45,15 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
         do: added(opts[:base] || merge_base(), dirs(Keyword.get_values(opts, :paths))),
         else: files
 
-    failures =
-      for path <- paths,
-          {:ok, source} <- [File.read(path)],
+    sources = for path <- paths, {:ok, source} <- [File.read(path)], do: {path, source}
+
+    findings =
+      for {path, source} <- sources,
           finding <- unregistered(source) ++ findings(source),
-          do: "  #{path}: #{finding}"
+          do: {path, finding}
+
+    order = sources |> Enum.sort_by(&Path.basename(elem(&1, 0))) |> MigrationOrder.faults()
+    failures = for {path, finding} <- findings ++ order, do: "  #{path}: #{finding}"
 
     if failures != [] do
       Mix.raise("""
