@@ -565,6 +565,39 @@ defmodule LagrangeHost.LoopHostMixTest do
     Task.await(holder)
   end
 
+  test "a mix started by a fallback run takes no second slot, and one whose run is gone waits", %{
+    tmp_dir: dir
+  } do
+    held = Path.join(dir, "held")
+
+    holder =
+      Task.async(fn ->
+        System.cmd("flock", [
+          Path.join(dir, "slots/slot-1"),
+          "sh",
+          "-c",
+          ": > \"$0\"; sleep 3",
+          held
+        ])
+      end)
+
+    wait_for(held)
+
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+      {"LAGRANGE_MIX_LOCAL_SLOTS", "1"}
+    ]
+
+    {out, 0} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "fallback:#{System.pid()}"} | env])
+    refute out =~ "fallback slots of this host are taken"
+    assert log(dir) =~ "local mix test run fallback"
+
+    {out, 0} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "fallback:99999999"} | env])
+    assert out =~ "all 1 fallback slots of this host are taken"
+    Task.await(holder)
+  end
+
   @tag scenario: "coding-loop/FR-1919/S5"
   test "disk under the floor holds the fallback: the run waits and never runs here", %{
     tmp_dir: dir

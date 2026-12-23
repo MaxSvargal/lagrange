@@ -178,8 +178,17 @@ take_slot() {
   return 1
 }
 
-# A run may start here: room first, then a slot.
-admit_here() { room_here && take_slot; }
+# A mix that a run of this shim started, while that run lives: it runs in that run's room and slot. A slot of its
+# own would never come free when every slot's run waits for its own nested mix.
+nested() {
+  case "${LAGRANGE_MIX_RUN:-}" in
+    fallback:* | local:*) kill -0 "${LAGRANGE_MIX_RUN#*:}" 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+
+# A run may start here: room first, then a slot; a nested one has both.
+admit_here() { nested || { room_here && take_slot; }; }
 
 # Says "build:fallback:HOST REASON" once and logs its row.
 fell() {
