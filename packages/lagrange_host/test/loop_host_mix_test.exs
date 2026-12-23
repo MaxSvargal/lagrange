@@ -595,7 +595,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "local mix test run fallback"
 
     {out, 75} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "fallback:99999999"} | env])
-    assert out =~ "all 1 fallback slots of this host are taken"
+    assert out =~ "waited 0 s for a seat"
     File.rm!(held)
     Task.await(holder)
   end
