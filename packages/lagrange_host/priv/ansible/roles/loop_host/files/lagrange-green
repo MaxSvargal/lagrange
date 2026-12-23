@@ -29,6 +29,7 @@
 # (`PATH_test.exs:LINE`) of its log, run by lagrange-check-probe ($LAGRANGE_CHECK_PROBE) on the first-parent commits
 # after green, by halves, never on the red tip; the first red commit, or the tip, is the culprit, written with the
 # changes its Change: trailers name to MIRROR/lagrange-green-culprit as `RED<TAB>CULPRIT<TAB>CHANGES`. Nothing reverts.
+# A main that moved past the red tip ends the bisect before its next probe: the newest tip is proved first.
 #
 # A proof that ends with 124, at a deadline or stopped as hung, is no verdict on main (deployment/FR-2217): the script
 # says "deadline, not a verdict", writes neither marker nor record, so the tip is proved again, and exits 75.
@@ -107,6 +108,10 @@ bisect() {
     return 0
   fi
   while [ "$lo" -lt "$hi" ]; do
+    if [ "$(g rev-parse -q --verify refs/heads/main 2>/dev/null)" != "$tip" ]; then
+      say "main moved past ${tip:0:8}: its bisect stops, the newest tip is proved first"
+      return 0
+    fi
     mid=$(((lo + hi) / 2))
     # shellcheck disable=SC2086 # one word per step and per test file
     if "$probe" "$mirror" "${batch[$mid]}" $steps -- $files > /dev/null 2>&1; then

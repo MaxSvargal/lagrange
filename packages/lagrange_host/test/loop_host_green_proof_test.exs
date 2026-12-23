@@ -676,6 +676,34 @@ exit 0
     end
   end
 
+  describe "deployment/FR-9181/S2 a main that moved" do
+    @describetag scenario: "deployment/FR-9181/S2"
+    setup :ready
+
+    test "the bisect of a red tip stops when main moves, and the newest tip is proved",
+         %{tmp_dir: dir, mirror: mirror} do
+      for i <- 1..4, do: commit(dir, "%{c#{i}: 1}\n")
+      red = git(~w(rev-parse HEAD), cd: work(dir))
+      {_, 0} = push(dir, ["#{red}:refs/heads/main"])
+      fixed = commit(dir, "%{fixed: 1}\n")
+      {_, 0} = push(dir, ["#{fixed}:refs/heads/next"])
+
+      hook(dir, """
+      rm -f "$0"
+      git --git-dir=#{mirror} update-ref refs/heads/main #{fixed}
+      echo "gatehouse: red test: 1 failure"
+      echo "     test/a_test.exs:12"
+      exit 1
+      """)
+
+      assert {out, 0} = prove(dir, mirror, [], probe_env(dir))
+      assert out =~ "main moved past #{String.slice(red, 0, 8)}"
+      refute File.exists?(Path.join(dir, "probe.log"))
+      refute File.exists?(culprit(mirror))
+      assert ref(mirror, "green") == fixed
+    end
+  end
+
   describe "deployment/FR-9181/S2 the probe" do
     @describetag scenario: "deployment/FR-9181/S2"
 
