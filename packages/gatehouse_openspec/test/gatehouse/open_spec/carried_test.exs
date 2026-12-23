@@ -185,6 +185,26 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     refute Enum.any?(calls, &match?([_, "merge-tree" | _], &1))
   end
 
+  # guards: coding-loop/FR-10012 a watch tick that tests every unlanded lane
+  # again although neither its tip nor main moved.
+  test "a second listing asks git nothing about a branch whose tip and main did not move", ctx do
+    for n <- 1..5,
+        do: handback(ctx.main, "lane/o#{n}", %{"lib/o#{n}.ex" => "o"}, "O#{n}\n\nChange: fix-it")
+
+    {found, first} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert length(found) == 5
+    assert length(first) > 5 * 4
+
+    {^found, quiet} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert Enum.map(quiet, &hd/1) -- ~w(symbolic-ref rev-parse for-each-ref log ls-remote) == []
+    assert length(quiet) <= 6
+
+    handback(ctx.main, "lane/o6", %{"lib/o6.ex" => "o"}, "O6\n\nChange: fix-it")
+    {six, moved} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert length(six) == 6
+    assert length(for [_, "merge-tree" | _] = c <- moved, do: c) == 1
+  end
+
   @tag scenario: "coding-loop/FR-10011/S1"
   test "landed?/4 runs no merge driver of .gitattributes", ctx do
     marker = Path.join(Path.dirname(ctx.main), "driver-ran")

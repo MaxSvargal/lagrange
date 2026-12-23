@@ -111,43 +111,60 @@ defmodule Gatehouse.OpenSpec.Carried do
   change no file, or each commit of
   `main..head` is a merge-free commit whose patch `main` holds or that a
   `Progress: SHA` line of a `tasks.md` of `changes` on `main` names. A ref
-  that cannot be read holds nothing back: the answer is false. A true answer
-  for full shas is kept for the BEAM's life.
+  that cannot be read holds nothing back: the answer is false. An
+  answer git gave for full shas is kept for the BEAM's life.
   """
   @spec landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
   def landed?(root, main, head, changes) do
     key = {Path.expand(root), main, head, changes}
 
-    cond do
-      not (sha?(main) and sha?(head)) -> landed_now?(root, main, head, changes)
-      known?(key) -> true
-      landed_now?(root, main, head, changes) -> remember(key)
-      true -> false
+    with nil <- known(key) do
+      answer = landed_now(root, main, head, changes)
+      if answer != :error and sha?(main) and sha?(head), do: remember(key, answer)
+      answer == true
     end
   end
 
-  defp landed_now?(root, main, head, changes) do
+  defp landed_now(root, main, head, changes) do
     ancestor?(root, head, main) or no_op_merge?(root, main, head) or
-      covered?(root, main, head, changes)
+      covered(root, main, head, changes)
   end
 
   defp sha?(ref), do: ref =~ ~r/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
 
-  defp known?(key) do
-    :ets.member(@landed, key)
+  defp known(key) do
+    :ets.lookup_element(@landed, key, 2, nil)
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp remember(key, answer) do
+    if :ets.whereis(@landed) == :undefined, do: create()
+
+    if :ets.info(@landed, :size) >= @landed_max, do: :ets.delete_all_objects(@landed)
+    :ets.insert(@landed, {key, answer})
   rescue
     ArgumentError -> false
   end
 
-  defp remember(key) do
-    if :ets.whereis(@landed) == :undefined,
-      do: :ets.new(@landed, [:set, :public, :named_table, read_concurrency: true])
+  # The table's owner outlives the process that asks first: each tick may be its own.
+  defp create do
+    caller = self()
+    ref = make_ref()
 
-    if :ets.info(@landed, :size) >= @landed_max, do: :ets.delete_all_objects(@landed)
-    :ets.insert(@landed, {key})
-    true
-  rescue
-    ArgumentError -> true
+    spawn(fn ->
+      made =
+        try do
+          :ets.new(@landed, [:set, :public, :named_table, read_concurrency: true])
+        rescue
+          ArgumentError -> nil
+        end
+
+      send(caller, ref)
+      if made, do: Process.sleep(:infinity)
+    end)
+
+    receive do: (^ref -> :ok)
   end
 
   defp ancestor?(root, head, main),
@@ -163,9 +180,8 @@ defmodule Gatehouse.OpenSpec.Carried do
     end
   end
 
-  defp covered?(root, main, head, changes) do
-    with {:ok, merges} <- git(root, ["rev-list", "--merges", main <> ".." <> head]),
-         "" <- String.trim(merges),
+  defp covered(root, main, head, changes) do
+    with {:ok, ""} <- git(root, ["rev-list", "--merges", main <> ".." <> head]),
          {:ok, cherry} <- git(root, ["cherry", main, head]) do
       progress = Enum.flat_map(changes, &progress_on(root, main, &1))
 
@@ -176,7 +192,8 @@ defmodule Gatehouse.OpenSpec.Carried do
 
       Enum.all?(unlanded, &progress?(progress, &1))
     else
-      _ -> false
+      {:ok, _merges} -> false
+      :error -> :error
     end
   end
 
