@@ -1,6 +1,6 @@
 # SCR-001: A hold a person wrote in a change's file asks a person again after a week
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a hold written in a change's file ends with its file line or its lift condition, never with time, and raises no `hold-expired:` item.
 
@@ -75,11 +75,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-<!-- Left empty until the person decides. `mix gatehouse.needs_person
-     --accept <this file>` sets `Status: accepted` and fills the lines;
-     otherwise set `Status:` to accepted, rejected or superseded and fill
-     them, with `Superseded-by: <SCR path or change>` for superseded. -->
-
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-12-23
+Rationale: as recommended

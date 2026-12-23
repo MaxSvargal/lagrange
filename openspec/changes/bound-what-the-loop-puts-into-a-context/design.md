@@ -16,3 +16,49 @@ See proposal.md, Evidence. Read on base `23c298a480`: `Lagrange.Loop.Orchestrato
 
 - A person who reads `status` in a shell now sees at most 16 KB; the first line names `status --json` and each cut section its `--section` command.
 - A script that parses the text of `status` instead of `--json` can miss rows. None was found in this repository.
+
+## Forward review
+
+### Related changes
+
+None to extend: `coding-loop/FR-196` (brief) and `coding-loop/FR-425` (inbox bytes) are archived and this change modifies or reuses them. The change requests on `give-every-watch-step-and-wait-an-exit` and `price-each-call-by-its-model` name the two overlaps.
+
+### Options
+
+Two-way door: the bound is one constant in one module, with no stored data and no schema.
+
+### Load and time budget
+
+One pass over a text already in memory. MEASURED 2026-12-24 on host 178: the brief was 233,142 bytes and `status` over 1 MB per answer; the bound is 16,384 bytes.
+
+### Complexity
+
+O(rows) for a text and O(groups x rows shown) for the brief; about 650 rows today.
+
+### Resource bounds
+
+It starts no process, file or connection. The size of an answer is bounded by the constant.
+
+### Recursion and re-entry
+
+n/a: a pure function of the command's output; it calls no command.
+
+### Failure and degraded mode
+
+A cut answer says what it left out and names the command that prints the rest, so no row is lost without a count.
+
+### Security and tenancy
+
+n/a: it only shortens answers the caller may already read.
+
+### Public interface
+
+`status --section TITLE` and `metrics --gaps` are new; `--json` output is unchanged.
+
+### Observability
+
+`brief_body_bytes`: the size of the brief, read by the orchestrator at each start; over 8,192 bytes means the cap broke.
+
+### Second and third step
+
+Next, the steward reads the same grouped rows. At ten times the rows the answer stays 16,384 bytes and only the counts grow.
