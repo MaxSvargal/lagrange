@@ -13,6 +13,12 @@ queued one. Each request SHALL end in one verdict row, `deployed`, `failed`
 reason), and one message on the operator's notice channel. A head with no
 recorded green prepush SHALL NOT be deployed.
 
+A product whose `.gatehouse.exs` sets `land: [deploy: [staging: "SCRIPT"]]`
+SHALL instead run SCRIPT in the clone at each landed `main` head, with no
+green prepush asked, on the host that serves its staging; a host that serves
+none SHALL end the request in a `skipped` row (owner, 2026-12-23: staging
+ships every landing without checks).
+
 #### Scenario: a green main is deployed {#deployment/FR-1496/S1}
 - **GIVEN** a product with `land: [deploy: [host: "prod"]]` and a fake `mix host.deploy` that records its argv
 - **WHEN** its mirror receives a `main` head whose tree has a recorded green prepush
@@ -22,3 +28,8 @@ recorded green prepush SHALL NOT be deployed.
 - **GIVEN** the same product
 - **WHEN** its mirror receives a `main` head whose tree has no recorded green prepush
 - **THEN** no deploy runs and the verdict stream gains one `skipped` row naming the missing prepush
+
+#### Scenario: a landing on a staging product ships with no checks {#deployment/FR-1496/S3}
+- **GIVEN** a product with `land: [deploy: [staging: "ship.sh"]]` on a host that serves staging
+- **WHEN** its mirror receives a `main` head with no recorded green prepush
+- **THEN** `ship.sh` runs once at that sha and the verdict stream gains one `deployed` row, or a `failed` row when the script fails

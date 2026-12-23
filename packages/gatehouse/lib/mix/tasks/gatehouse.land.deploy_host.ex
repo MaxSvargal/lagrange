@@ -5,7 +5,8 @@ defmodule Mix.Tasks.Gatehouse.Land.DeployHost do
   Prints `deploy-host: HOST` for `land: [deploy: [host: HOST]]` in `.gatehouse.exs`, the
   host alias the CI host's deploy after a green landing of `main` passes to
   `mix host.deploy --host` (`deployment/FR-1496`). Prints nothing when the
-  key is unset, and fails naming the key when its value is not a host alias.
+  key is unset or names a staging script (`deploy: [staging: "SCRIPT"]`, which the
+  CI host runs itself), and fails naming the key when its value is neither.
 
       mix gatehouse.land.deploy_host
   """
@@ -19,6 +20,9 @@ defmodule Mix.Tasks.Gatehouse.Land.DeployHost do
 
       {:ok, [host: host]} when is_binary(host) and host != "" ->
         Mix.shell().info("deploy-host: #{host}")
+
+      {:ok, [staging: script]} when is_binary(script) and script != "" ->
+        :ok
 
       {:ok, other} ->
         Mix.raise(

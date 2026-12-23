@@ -11,6 +11,9 @@
 # `deployed` row with the seconds, or a `failed` row naming the step and the log's last lines. Each row is followed by
 # one notice. A landing during a run leaves the request, and one more run at the newest sha follows.
 #
+# A tree whose .gatehouse.exs names `deploy: [staging: "SCRIPT"]` ships to the staging this host serves instead: every
+# landing runs `sh SCRIPT` in the clone, with no green prepush asked, and a host without lagrange-serve skips it.
+#
 # $LAGRANGE_DEPLOY_DIR is the account's clones (default ~/deploy), $LAGRANGE_DEPLOY_LOGS the run logs (default
 # ~/loops/logs) and $LAGRANGE_DEPLOY_NOTICE the command each notice is passed to as one argument (default: printed
 # to the journal).
@@ -26,6 +29,7 @@ notify="${LAGRANGE_DEPLOY_NOTICE:-}"
 stream="${LAGRANGE_VERDICTS:-/var/lib/lagrange/verdicts/stream.jsonl}"
 verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
 clone="$clones/$name"
+serve="${LAGRANGE_SERVE:-/usr/local/sbin/lagrange-serve}"
 
 row() { [ -z "$verdict" ] || "$verdict" "$@" || true; }
 
@@ -43,13 +47,25 @@ green() {
     | git --git-dir="$mirror" cat-file --batch-check='%(objectname)' 2>/dev/null | grep -xF "$1" > /dev/null
 }
 
+# The staging script that .gatehouse.exs at commit $1 names, on one line as the hook reads `deploy:`.
+staging() {
+  git --git-dir="$mirror" cat-file -p "$1:.gatehouse.exs" 2>/dev/null \
+    | sed -n 's/^[^#]*deploy: \[staging: "\([A-Za-z0-9_./-]*\)"\].*/\1/p' | tail -n 1
+}
+
 # One request at $1: its log, its verdict row and its notice.
 deploy() {
-  local sha="$1" short="${1:0:8}" run="${INVOCATION_ID:-$$}-${1:0:8}" log tree host="" step="" started
+  local sha="$1" short="${1:0:8}" run="${INVOCATION_ID:-$$}-${1:0:8}" log tree host="" step="" started script
   mkdir -p "$logs" "$clones"
   log="$logs/deploy-$short.log"
   tree="$(git --git-dir="$mirror" rev-parse -q --verify "$sha^{tree}" 2>/dev/null || true)"
-  if [ -z "$tree" ] || ! green "$tree"; then
+  script="$(staging "$sha")"
+  if [ -n "$script" ] && [ ! -x "$serve" ]; then
+    row end deploy "$sha" "$run" 0 repo="$name" status=skipped failed=serve note="this host serves no staging"
+    notice "deploy $name $short skipped: this host serves no staging"
+    return
+  fi
+  if [ -z "$script" ] && { [ -z "$tree" ] || ! green "$tree"; }; then
     row end deploy "$sha" "$run" 0 repo="$name" status=skipped failed=prepush \
       note="no recorded green prepush on tree ${tree:-of $sha}"
     notice "deploy $name $short skipped: no recorded green prepush on its tree"
@@ -60,10 +76,14 @@ deploy() {
   { [ -d "$clone/.git" ] || git clone --quiet "$mirror" "$clone"; } >> "$log" 2>&1 \
     && git -C "$clone" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' >> "$log" 2>&1 \
     && git -C "$clone" checkout --quiet --force --detach "$sha" >> "$log" 2>&1 \
-    && { (cd "$clone" && mix deps.get) >> "$log" 2>&1 || true; } \
-    && step=config && host="$(cd "$clone" && mix gatehouse.land.deploy_host 2>> "$log" | sed -n 's/^deploy-host: //p' | tail -n 1)" \
     && step=deploy
-  if [ "$step" = deploy ] && [ -z "$host" ]; then
+  if [ "$step" = deploy ] && [ -z "$script" ]; then
+    step=config
+    { (cd "$clone" && mix deps.get) >> "$log" 2>&1 || true; } \
+      && host="$(cd "$clone" && mix gatehouse.land.deploy_host 2>> "$log" | sed -n 's/^deploy-host: //p' | tail -n 1)" \
+      && step=deploy
+  fi
+  if [ "$step" = deploy ] && [ -z "$host$script" ]; then
     row end deploy "$sha" "$run" 0 repo="$name" log="$log" status=skipped failed=config \
       note="no land: [deploy: [host: ALIAS]] in .gatehouse.exs"
     notice "deploy $name $short skipped: .gatehouse.exs names no deploy host"
@@ -72,10 +92,11 @@ deploy() {
   if [ "$step" = deploy ]; then
     row started deploy "$sha" "$run" repo="$name" log="$log"
     started="$(date +%s)"
-    if (cd "$clone" && mix host.deploy --host "$host") >> "$log" 2>&1; then
+    if (cd "$clone" && if [ -n "$script" ]; then sh "$script"; else mix host.deploy --host "$host"; fi) \
+      >> "$log" 2>&1; then
       local secs=$(($(date +%s) - started))
-      row end deploy "$sha" "$run" 0 repo="$name" log="$log" status=deployed note="deployed to $host in ${secs}s"
-      notice "deploy $name $short deployed to $host in ${secs}s"
+      row end deploy "$sha" "$run" 0 repo="$name" log="$log" status=deployed note="deployed to ${host:-staging} in ${secs}s"
+      notice "deploy $name $short deployed to ${host:-staging} in ${secs}s"
       return
     fi
   fi

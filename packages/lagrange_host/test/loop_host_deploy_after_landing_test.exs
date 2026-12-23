@@ -223,6 +223,52 @@ defmodule LagrangeHost.LoopHostDeployAfterLandingTest do
     end
   end
 
+  describe "deployment/FR-1496/S3 a landing on a staging product ships with no checks" do
+    @describetag scenario: "deployment/FR-1496/S3"
+
+    @staging ~s|[land: [deploy: [staging: "ship.sh"]]]\n|
+
+    defp staged(dir, script) do
+      stubs(dir)
+      {mirror, work, _} = landed(dir, 1)
+      File.write!(Path.join(work, "ship.sh"), script)
+      git(~w(add ship.sh), cd: work)
+      sha = commit(work, "staged", @staging)
+      git(~w(push #{mirror} main), cd: work)
+      ask(mirror, sha)
+      {mirror, sha}
+    end
+
+    test "the script runs once at the sha without a prepush row", %{tmp_dir: dir} do
+      {mirror, sha} = staged(dir, ~S|echo "$(git rev-parse HEAD) ship" >> "$STUB_RECORD"|)
+
+      assert {_, 0} = run_helper(dir, mirror, [{"LAGRANGE_SERVE", "/bin/sh"}])
+
+      assert record(dir) == ["#{sha} ship"]
+      assert [%{"status" => "deployed", "commit" => ^sha, "note" => note}] = ended(dir)
+      assert note =~ "deployed to staging"
+      refute File.exists?(request(mirror))
+    end
+
+    test "a failing script ends in a failed row", %{tmp_dir: dir} do
+      {mirror, _sha} = staged(dir, "echo broken build; exit 3")
+
+      assert {_, 0} = run_helper(dir, mirror, [{"LAGRANGE_SERVE", "/bin/sh"}])
+
+      assert [%{"status" => "failed", "failed" => ["deploy"], "note" => note}] = ended(dir)
+      assert note =~ "broken build"
+    end
+
+    test "a host that serves no staging runs nothing", %{tmp_dir: dir} do
+      {mirror, _sha} = staged(dir, ~S(echo ship >> "$STUB_RECORD"))
+
+      assert {_, 0} = run_helper(dir, mirror, [{"LAGRANGE_SERVE", Path.join(dir, "none")}])
+
+      assert record(dir) == []
+      assert [%{"status" => "skipped", "failed" => ["serve"]}] = ended(dir)
+    end
+  end
+
   describe "mix gatehouse.land.deploy_host" do
     defp deploy_host(dir, config) do
       File.write!(Path.join(dir, ".gatehouse.exs"), config)
@@ -235,6 +281,7 @@ defmodule LagrangeHost.LoopHostDeployAfterLandingTest do
     test "prints the alias, nothing when unset, and refuses another value", %{tmp_dir: dir} do
       assert deploy_host(dir, @config) == "deploy-host: prod\n"
       assert deploy_host(dir, "[land: [proof: :local]]\n") == ""
+      assert deploy_host(dir, "[land: [deploy: [staging: \"ship.sh\"]]]\n") == ""
 
       assert_raise Mix.Error, ~r/land: \[deploy: \[host: :prod\]\]/, fn ->
         deploy_host(dir, "[land: [deploy: [host: :prod]]]\n")
