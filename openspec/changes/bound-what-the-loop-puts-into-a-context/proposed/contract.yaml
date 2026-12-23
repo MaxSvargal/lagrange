@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-196/S6
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S9
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12244/S1
+    test: test/lagrange/loop/bounded_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12244/S2
+    test: test/lagrange/loop/bounded_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12244/S3
+    test: test/lagrange/loop/bounded_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12244/S4
+    test: test/lagrange/loop/bounded_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12245/S1
+    test: test/lagrange/loop/tokens_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12246/S1
+    test: test/lagrange/loop/withdraw_done_on_main_test.exs
+    app: lagrange_loop
