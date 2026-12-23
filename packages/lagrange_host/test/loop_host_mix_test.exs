@@ -576,7 +576,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           Path.join(dir, "slots/slot-1"),
           "sh",
           "-c",
-          ": > \"$0\"; sleep 3",
+          ": > \"$0\"; while [ -e \"$0\" ]; do sleep 0.1; done",
           held
         ])
       end)
@@ -586,15 +586,17 @@ defmodule LagrangeHost.LoopHostMixTest do
     env = [
       {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
       {"LAGRANGE_MIX_STAT", stat(dir, 79)},
-      {"LAGRANGE_MIX_LOCAL_SLOTS", "1"}
+      {"LAGRANGE_MIX_LOCAL_SLOTS", "1"},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "0"}
     ]
 
     {out, 0} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "fallback:#{System.pid()}"} | env])
     refute out =~ "fallback slots of this host are taken"
     assert log(dir) =~ "local mix test run fallback"
 
-    {out, 0} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "fallback:99999999"} | env])
+    {out, 75} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "fallback:99999999"} | env])
     assert out =~ "all 1 fallback slots of this host are taken"
+    File.rm!(held)
     Task.await(holder)
   end
 
