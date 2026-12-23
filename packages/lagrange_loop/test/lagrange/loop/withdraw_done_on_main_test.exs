@@ -59,6 +59,39 @@ defmodule Lagrange.Loop.WithdrawDoneOnMainTest do
         &(&1.repo_root == root and &1.target == "ask:" <> run.id and !&1.closed_at)
       )
 
+  @tag scenario: "coding-loop/FR-12246/S1"
+  test "a finish item closes once its change is archived on main", %{dir: dir} do
+    root = repo!(dir, %{"155" => %{tasks: @tasks}, "55" => %{tasks: @tasks}})
+
+    for change <- ["155", "55"],
+        do:
+          Inbox.open(root, %{
+            kind: "question",
+            addressee: "person",
+            change: change,
+            reason: "every task is ticked, but the change cannot be archived: SCR undecided",
+            key: "finish:#{change}:archive_ready"
+          })
+
+    open = fn -> for i <- Inbox.items(root), do: i.change end
+    Inbox.withdraw_done(root, "main")
+    assert Enum.sort(open.()) == ["155", "55"]
+
+    land!(root, "archive 155", fn ->
+      changes = Path.join(root, "openspec/changes")
+      File.mkdir_p!(Path.join(changes, "archive"))
+      File.rename!(Path.join(changes, "155"), Path.join(changes, "archive/2026-12-19-155"))
+    end)
+
+    Inbox.withdraw_done(root, "main")
+    assert open.() == ["55"]
+
+    assert [%{closed_at: %DateTime{}} = item] =
+             Enum.filter(Ash.read!(Item), &(&1.change == "155"))
+
+    assert item.data["closed"] =~ ~r/^its change is archived on main at [0-9a-f]{7}$/
+  end
+
   @tag scenario: "coding-loop/FR-738/S1"
   test "a task ticked on main withdraws its run while the checkout still has it open", %{
     dir: dir

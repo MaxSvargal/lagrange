@@ -156,7 +156,8 @@ defmodule Gatehouse.SourceRules.DbInLoop do
 
   defp db?({{:., _, [{:__aliases__, _, parts}, fun]}, _, _}, {modules, _})
        when is_atom(fun) and fun not in @repo_reads_nothing do
-    List.last(parts) == :Repo or Enum.any?(modules, &(Enum.take(&1, -length(parts)) == parts))
+    names = Enum.map(parts, &(is_atom(&1) && Atom.to_string(&1)))
+    List.last(names) == "Repo" or Enum.any?(modules, &(Enum.take(&1, -length(names)) == names))
   end
 
   defp db?({:/, _, [{name, _, ctx}, n]}, {_, locals})
@@ -170,11 +171,8 @@ defmodule Gatehouse.SourceRules.DbInLoop do
 
   defp line({_, meta, _}) when is_list(meta), do: meta[:line]
 
-  defp parts(module) when is_atom(module),
-    do: module |> Module.split() |> Enum.map(&String.to_atom/1)
-
-  defp parts(module) when is_binary(module),
-    do: module |> String.split(".") |> Enum.map(&String.to_atom/1)
+  defp parts(module) when is_atom(module), do: Module.split(module)
+  defp parts(module) when is_binary(module), do: String.split(module, ".")
 
   defp counted(root, name, {matcher, modules}, fix, config, baseline) do
     seam = Map.new(seam(config, name))

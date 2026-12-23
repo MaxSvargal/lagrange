@@ -374,9 +374,35 @@ defmodule Lagrange.Loop.TokensTest do
 
       report = report(data(turns))
       assert %{"turns" => [%{"computed" => 0.4, "cli" => 0.5}], "share" => 0.5} = report["gaps"]
-      lines = Tokens.lines(report)
+      lines = Tokens.lines(report, gaps: true)
       assert Enum.any?(lines, &String.contains?(&1, "computed 0.4  cli 0.5"))
-      assert "cost gaps 50.0% of turns" in lines
+      assert Enum.any?(lines, &String.starts_with?(&1, "cost gaps 1, 50.0% of turns; "))
+    end
+
+    @tag scenario: "coding-loop/FR-12245/S1"
+    test "eighty gaps are one line with the three largest, the list behind --gaps" do
+      turns =
+        for n <- 1..80 do
+          cli = if n in [7, 30, 61], do: 100.0 + n, else: 0.5
+
+          turn(at(1), "A", %{
+            task: "1.#{n}",
+            cost: 0.4,
+            cost_gap: %{"computed" => 0.4, "cli" => cli}
+          })
+        end
+
+      report = report(data(turns))
+      lines = Tokens.lines(report)
+      assert [line] = Enum.filter(lines, &String.contains?(&1, "cost gap"))
+
+      assert line =~
+               ~r/^cost gaps 80, 100\.0% of turns; largest: \S+ 1\.61 computed 0\.4 cli 161\.0; \S+ 1\.30 .*; \S+ 1\.7 [^;]*; all: mix lagrange\.loop metrics --tokens --gaps$/
+
+      full = Tokens.lines(report, gaps: true)
+      assert length(Enum.filter(full, &String.starts_with?(&1, "cost gap "))) == 80
+      assert line in full
+      assert length(report["gaps"]["turns"]) == 80
     end
   end
 

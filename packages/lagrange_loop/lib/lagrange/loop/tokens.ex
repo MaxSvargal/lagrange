@@ -639,9 +639,12 @@ defmodule Lagrange.Loop.Tokens do
     end)
   end
 
-  @doc "The report as the lines `metrics --tokens` prints."
-  @spec lines(map()) :: [String.t()]
-  def lines(report) do
+  @doc """
+  The report as the lines `metrics --tokens` prints; the turns with a cost
+  gap one by one only with `gaps: true` (`coding-loop/FR-12245`).
+  """
+  @spec lines(map(), keyword()) :: [String.t()]
+  def lines(report, opts \\ []) do
     rows =
       for r <- report["rows"] do
         "#{r["day"]}  #{r["account"] || "-"}  #{r["role"]}  #{r["model"]}  turns #{r["turns"]}  calls #{r["calls"]}  " <>
@@ -689,18 +692,33 @@ defmodule Lagrange.Loop.Tokens do
             "top #{t["weighted"]}  #{t["change"] || "-"} #{t["task"] || "-"}  #{t["account"] || "-"}  #{t["role"]}  calls #{t["calls"] || "n/a"}  peak #{t["peak"]}"
 
     gaps =
-      for g <- get_in(report, ["gaps", "turns"]) || [],
+      for g <- (opts[:gaps] && get_in(report, ["gaps", "turns"])) || [],
           do:
             "cost gap #{g["at"]}  #{g["repo"]}  #{g["change"]} #{g["task"]}  computed #{g["computed"]}  cli #{g["cli"]}"
 
-    gap_share =
-      case get_in(report, ["gaps", "share"]) do
-        nil -> []
-        share -> ["cost gaps #{percent(share)} of turns"]
-      end
-
-    rows ++ days ++ tiers ++ gaps ++ gap_share ++ windows ++ affinity ++ breaks ++ top
+    rows ++
+      days ++ tiers ++ gaps ++ gap_summary(report["gaps"]) ++ windows ++ affinity ++ breaks ++ top
   end
+
+  defp gap_summary(%{"turns" => turns, "share" => share}) when share != nil do
+    largest =
+      turns
+      |> Enum.sort_by(&(-abs(&1["computed"] - &1["cli"])))
+      |> Enum.take(3)
+      |> Enum.map_join(
+        "; ",
+        &"#{&1["change"]} #{&1["task"]} computed #{&1["computed"]} cli #{&1["cli"]}"
+      )
+
+    all =
+      if turns == [],
+        do: "",
+        else: "; largest: #{largest}; all: mix lagrange.loop metrics --tokens --gaps"
+
+    ["cost gaps #{length(turns)}, #{percent(share)} of turns#{all}"]
+  end
+
+  defp gap_summary(_gaps), do: []
 
   defp now_line(%{"capacity" => nil}), do: "no capacity"
 

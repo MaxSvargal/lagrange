@@ -79,6 +79,8 @@ defmodule Lagrange.Loop.Commands do
     units: :string,
     waste: :boolean,
     tokens: :boolean,
+    gaps: :boolean,
+    section: :string,
     gate_time: :boolean,
     no_edit: :boolean,
     autonomy: :boolean,
@@ -179,10 +181,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "status",
-      takes: [:json],
+      takes: [:json, :section],
       usage: [
-        {"status [--json]",
-         "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"}
+        {"status [--json | --section TITLE]",
+         "this repository's runs, holds, inbox, figures, host profile and orchestrator presence, within 16 KB; --section prints one section and --json everything in full"}
       ]
     },
     %{
@@ -385,6 +387,7 @@ defmodule Lagrange.Loop.Commands do
         :policy,
         :waste,
         :tokens,
+        :gaps,
         :gate_time,
         :no_edit,
         :autonomy,
@@ -401,8 +404,8 @@ defmodule Lagrange.Loop.Commands do
          "turns, tools/msg, wait, refused waits and polls per change"},
         {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
          "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"},
-        {"metrics --tokens [--days N] [--json]",
-         "calls and tokens per day, account, role and model, cache-read share, context per call, tokens per closed task and landed commit, each account's limit windows with the learned run-out forecast and its error, cache affinity, prefix breaks and the heaviest turns"},
+        {"metrics --tokens [--days N] [--gaps] [--json]",
+         "calls and tokens per day, account, role and model, cache-read share, context per call, tokens per closed task and landed commit, each account's limit windows with the learned run-out forecast and its error, cache affinity, prefix breaks, the heaviest turns and the count of cost gaps, listed with --gaps"},
         {"metrics --autonomy [--days N] [--json]",
          "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",

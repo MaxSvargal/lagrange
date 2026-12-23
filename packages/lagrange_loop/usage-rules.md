@@ -17,6 +17,9 @@
   for gaming, 20 harness fault, 1 refused to start.
 - Answer a parked task with `mix lagrange.loop answer RUN TEXT`; read a run
   with `mix lagrange.loop log` and the figures with `mix lagrange.loop status`.
+- `status` and every answer of the MCP server stay within 16 KB
+  (`coding-loop/FR-12244`); a cut one names the command that prints the whole.
+  `status --section TITLE` prints one section in full, `status --json` all.
 - Each turn, repair, verdict and outcome is also a `loop_*` event in
   `gatehouse/events.jsonl` under actor `loop`, read by `mix gatehouse.events`.
 - `loop: [budget: [weights:]]` weighs five token classes: `input`,

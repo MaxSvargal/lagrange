@@ -8,14 +8,15 @@ defmodule Lagrange.Loop.Mcp do
   while its process lives.
 
   A host entry of another machine runs each tool there over SSH
-  (`coding-loop/FR-10304`). A tool's failure is a result marked `isError`, never a JSON-RPC error, as
+  (`coding-loop/FR-10304`). Every answer is within `Lagrange.Loop.Bounded`
+  (`coding-loop/FR-12244`). A tool's failure is a result marked `isError`, never a JSON-RPC error, as
   in `Lagrange.Engine.Mcp`.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Commands, Hosts, Orchestrator}
+  alias Lagrange.Loop.{Bounded, Commands, Hosts, Orchestrator}
   alias Lagrange.Loop.Store.Presence
 
   @protocol "2025-06-18"
@@ -134,10 +135,28 @@ defmodule Lagrange.Loop.Mcp do
   # it runs here as on the command line, its output captured. The
   # environment a command sets for its own process is restored after it.
   defp call(name, args, opts) do
+    line = Enum.map_join([name | args], " ", &word/1)
+
     case remote(opts[:root] || File.cwd!(), opts) do
-      nil -> here(name, args, opts)
-      host -> on_host(host, name, args, opts)
+      nil ->
+        name |> here(args, opts) |> bounded("mix lagrange.loop #{line}")
+
+      host ->
+        host
+        |> on_host(name, args, opts)
+        |> bounded("ssh #{host["ssh"]} \"#{remote_line(host, name, args)}\"")
     end
+  end
+
+  # `coding-loop/FR-12244`: `whole` is the shell command that prints it all.
+  defp bounded(%{"content" => [%{"text" => text}]} = result, whole),
+    do: %{result | "content" => [text(Bounded.text(text, whole))]}
+
+  defp word(arg), do: if(arg =~ ~r/^[\w.\/:=,-]+$/, do: arg, else: shell(arg))
+
+  defp remote_line(host, name, args) do
+    "cd #{shell(host["dir"] || ".")} && mix lagrange.loop " <>
+      Enum.map_join([name | args], " ", &shell/1)
   end
 
   defp remote(root, opts) do
@@ -159,9 +178,7 @@ defmodule Lagrange.Loop.Mcp do
         &Lagrange.Loop.Spawn.cmd(&1, &2, stderr_to_stdout: true, deadline: 60_000)
       )
 
-    line =
-      "cd #{shell(host["dir"] || ".")} && mix lagrange.loop " <>
-        Enum.map_join([name | args], " ", &shell/1)
+    line = remote_line(host, name, args)
 
     case cmd.("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host["ssh"], line]) do
       {out, 0} ->

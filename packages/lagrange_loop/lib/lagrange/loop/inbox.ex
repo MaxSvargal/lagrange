@@ -702,8 +702,9 @@ defmodule Lagrange.Loop.Inbox do
   Withdraws each waiting run of `root` whose task is ticked, or whose
   change is archived, in the tasks files as they stand at `ref`, the
   mirror's `main` (`coding-loop/FR-738`), with the reason `done on main at
-  SHA`. A `ref` that cannot be read withdraws nothing and logs why. The
-  withdrawn runs.
+  SHA`, and closes the finish items of the changes archived there
+  (`coding-loop/FR-12246`). A `ref` that cannot be read withdraws nothing
+  and logs why. The withdrawn runs.
   """
   @spec withdraw_done(Path.t(), String.t()) :: [struct()]
   def withdraw_done(root, ref) do
@@ -711,6 +712,7 @@ defmodule Lagrange.Loop.Inbox do
       {:ok, sha} ->
         runs = waiting(root)
         archived = archived(root, sha)
+        close_archived(root, archived, String.slice(sha, 0, 7))
 
         done =
           for change <- Enum.uniq(Enum.map(runs, & &1.change)),
@@ -725,6 +727,14 @@ defmodule Lagrange.Loop.Inbox do
         Logger.warning("no run withdrawn as done on main: #{ref} cannot be read: #{out}")
         []
     end
+  end
+
+  defp close_archived(root, archived, sha) do
+    names = Enum.map(archived, &String.replace(&1, ~r/^\d{4}-\d\d-\d\d-/, ""))
+
+    for %{key: "finish:" <> _} = item <- items(root),
+        item.change in names,
+        do: close_item(item, "its change is archived on main at #{sha}")
   end
 
   defp archived(root, sha) do

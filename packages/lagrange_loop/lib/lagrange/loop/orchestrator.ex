@@ -12,10 +12,11 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Decision, Git, Inbox, Runtime, Steer}
+  alias Lagrange.Loop.{Bounded, Config, Decide, Decision, Git, Inbox, Runtime, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
+  @expired "hold-expired"
 
   @doc "The person acting: `LAGRANGE_PERSON` when set, else the Unix account."
   @spec person() :: String.t()
@@ -358,12 +359,7 @@ defmodule Lagrange.Loop.Orchestrator do
         budget(config),
         Lagrange.Loop.Tokens.brief_line(opts[:now] || DateTime.utc_now())
       ]),
-      part(
-        "plan",
-        Lagrange.Loop.PlanItems.brief_lines(root, opts[:now] || DateTime.utc_now()),
-        nil,
-        Lagrange.Loop.Window.brief_lines(opts[:person] || person())
-      ),
+      plan(root, opts),
       decisions(root),
       part("writers", writers(root, opts[:now] || DateTime.utc_now()), nil)
     ]
@@ -385,6 +381,14 @@ defmodule Lagrange.Loop.Orchestrator do
       attended: attended,
       text: body <> "state-hash: #{hash}\n" <> presence <> "\n"
     }
+  end
+
+  defp plan(root, opts) do
+    rows = Lagrange.Loop.PlanItems.brief_lines(root, opts[:now] || DateTime.utc_now())
+
+    "plan"
+    |> part(rows, nil, Lagrange.Loop.Window.brief_lines(opts[:person] || person()))
+    |> grouped([group(rows, "plan", "mix lagrange.loop ledger list --kind plan")])
   end
 
   # `coding-loop/FR-1899`: each person and surface that wrote the ledger, with
@@ -413,24 +417,54 @@ defmodule Lagrange.Loop.Orchestrator do
   end
 
   # A section: its title, its rows oldest first, the command that lists
-  # them all (`nil`: its rows are never dropped), how many rows are left
-  # out, and the fixed lines after the rows.
+  # them all (`nil`: its rows are grouped, not dropped), how many rows are
+  # left out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
-  # The open critical items, kept whole before every other part.
+  # A section over the cap prints `groups` instead of its rows.
+  defp grouped(section, groups), do: Map.put(section, :groups, groups)
+
+  defp group(rows, label, command), do: %{rows: rows, more: " #{label}: #{command}"}
+
+  # One expired hold stands for all: each waits on a person's word and stops nothing.
+  defp group(rows, class, label, command) do
+    group = group(rows, label, command)
+    if class == @expired, do: Map.put(group, :most, 1), else: group
+  end
+
+  # The open critical items before every other part, the expired holds last.
   defp critical(root) do
-    case for(
-           i <- Inbox.items(root),
-           i.severity == "critical",
-           do: "#{i.key}: #{i.reason}"
-         ) do
+    case for(i <- Inbox.items(root), i.severity == "critical", do: i)
+         |> Enum.sort_by(&expired_hold?/1) do
       [] ->
         nil
 
-      rows ->
-        part("critical", rows, nil, ["mix lagrange.loop inbox --for orchestrator --critical"])
+      items ->
+        groups =
+          for {class, rows} <- grouped_by(items, &class/1) do
+            rows
+            |> Enum.map(&critical_line/1)
+            |> Enum.reverse()
+            |> group(class, class, "mix lagrange.loop inbox --critical")
+          end
+
+        "critical"
+        |> part(Enum.map(items, &critical_line/1), nil, [
+          "mix lagrange.loop inbox --for orchestrator --critical"
+        ])
+        |> grouped(groups)
     end
+  end
+
+  defp critical_line(item), do: "#{item.key}: #{item.reason}"
+  defp class(item), do: (item.key || "") |> String.split(":", parts: 2) |> hd()
+  defp expired_hold?(item), do: class(item) == @expired
+
+  # The rows by `fun`, the groups in the order of their first row.
+  defp grouped_by(rows, fun) do
+    grouped = Enum.group_by(rows, fun)
+    rows |> Enum.map(fun) |> Enum.uniq() |> Enum.map(&{&1, grouped[&1]})
   end
 
   # The open stall items, then `coding-loop/FR-2039`'s newest vitals entry not
@@ -464,23 +498,60 @@ defmodule Lagrange.Loop.Orchestrator do
     |> Map.put(:drop, :last)
   end
 
-  # Drops the oldest row of the droppable section with the most rows until
-  # the body fits. Waiting items and open plan entries stay, and a body they
-  # alone keep over the cap says so.
+  @whole "mix lagrange.loop status and mix lagrange.loop inbox"
+
+  # The body within `cap`: the sections that wait on someone are grouped into
+  # their share of it, then the others drop their oldest rows.
   defp capped(header, sections, cap) do
+    if byte_size(render(header, sections)) <= cap,
+      do: render(header, sections),
+      else: header |> share(sections, cap) |> then(&dropped(header, &1, cap))
+  end
+
+  # Half of what the titles, counts and fixed lines leave, or more when the
+  # droppable rows need less; a section under its even share stays whole.
+  defp share(header, sections, cap) do
+    bare = Enum.map(sections, &%{&1 | rows: [], hidden: length(&1.rows) + &1.hidden})
+    room = cap - byte_size(render(header, bare))
+    {kept, droppable} = Enum.split_with(sections, &is_nil(&1.more))
+    room = max(div(room, 2), room - Enum.sum_by(droppable, &size/1))
+
+    shares =
+      kept
+      |> Enum.sort_by(&size/1)
+      |> Enum.reduce({%{}, room, length(kept)}, fn section, {shares, room, n} ->
+        share = min(size(section), div(max(room, 0), n))
+        {Map.put(shares, section.title, share), room - share, n - 1}
+      end)
+      |> elem(0)
+
+    Enum.map(sections, fn section ->
+      if is_nil(section.more) and shares[section.title] < size(section),
+        do: %{section | rows: Bounded.rows(groups(section), shares[section.title], @whole)},
+        else: section
+    end)
+  end
+
+  defp groups(%{groups: groups}), do: groups
+  defp groups(section), do: [group(section.rows, section.title, @whole)]
+
+  defp size(section), do: Enum.sum_by(section.rows, &(byte_size(&1) + 3))
+
+  defp dropped(header, sections, cap) do
     body = render(header, sections)
 
     case byte_size(body) <= cap || victim(sections) do
-      true ->
-        body
-
-      nil ->
-        body <>
-          "over the cap of #{cap} bytes: waiting items and open plan entries are kept whole\n"
-
-      index ->
-        capped(header, List.update_at(sections, index, &drop_oldest/1), cap)
+      true -> body
+      nil -> cut(body, cap)
+      index -> dropped(header, List.update_at(sections, index, &drop_oldest/1), cap)
     end
+  end
+
+  # A header or fixed lines longer than the cap leave only a plain cut.
+  defp cut(body, cap) do
+    line = "\ncut at the cap of #{cap} bytes; the whole: #{@whole}\n"
+    kept = body |> binary_part(0, max(cap - byte_size(line), 0)) |> String.replace_invalid("")
+    kept <> line
   end
 
   defp victim(sections) do
@@ -655,34 +726,70 @@ defmodule Lagrange.Loop.Orchestrator do
             |> Ash.Query.filter(repo_root == ^root)
             |> Ash.Query.filter(state == :waiting and not is_nil(ask))
             |> Ash.read!(),
-          do:
-            {run.inserted_at, run.id, Decide.addressee(root, run),
-             "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})",
-             "ask"}
+          do: %{
+            time: run.inserted_at,
+            id: run.id,
+            to: Decide.addressee(root, run),
+            text:
+              "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})",
+            kind: "ask",
+            group: "ask",
+            class: nil,
+            critical: false
+          }
 
     items =
       for item <- items(root, :waiting) do
         recommended = if r = item.data["recommended"], do: "; recommended: #{r}", else: ""
 
-        {item.inserted_at, item.id, item.addressee,
-         "#{item.addressee} #{item_line(item, recommended)}#{answer_cause(item)}", item.kind}
+        %{
+          time: item.inserted_at,
+          id: item.id,
+          to: item.addressee,
+          text: "#{item.addressee} #{item_line(item, recommended)}#{answer_cause(item)}",
+          kind: item.kind,
+          group: if(item.kind == "alert", do: "alert #{class(item)}", else: item.kind),
+          class: class(item),
+          critical: item.severity == "critical"
+        }
       end
 
     # An idle host comes first, whatever its age (`coding-loop/FR-435`).
     rows =
-      Enum.sort_by(asks ++ items, fn {time, id, _, _, kind} ->
-        {kind != "host_idle", stamp(time), id}
-      end)
+      Enum.sort_by(asks ++ items, &{&1.kind != "host_idle", stamp(&1.time), &1.id})
 
     counts =
       rows
-      |> Enum.frequencies_by(&elem(&1, 2))
+      |> Enum.frequencies_by(& &1.to)
       |> Enum.sort()
       |> Enum.map_join(", ", fn {addressee, n} -> "#{addressee} #{n}" end)
 
     title = if rows == [], do: "waiting", else: "waiting (#{length(rows)}: #{counts})"
-    part(title, Enum.map(rows, &elem(&1, 3)), nil, orphans(root, now))
+
+    title
+    |> part(Enum.map(rows, & &1.text), nil, orphans(root, now))
+    |> grouped(waiting_groups(rows))
   end
+
+  # By addressee and kind, the newest row first; the groups in the order of
+  # `rank/1`, then of their newest row.
+  defp waiting_groups(rows) do
+    for {{to, label}, rows} <-
+          rows |> Enum.reverse() |> Enum.sort_by(&rank/1) |> grouped_by(&{&1.to, &1.group}) do
+      rows
+      |> Enum.map(& &1.text)
+      |> group(hd(rows).class, "#{to} #{label}", "mix lagrange.loop inbox --for #{to}")
+    end
+  end
+
+  # An idle host, what a person is asked, what stops the flow, the asks of
+  # the others, the rest, and last the holds past their time.
+  defp rank(%{kind: "host_idle"}), do: 0
+  defp rank(%{class: @expired}), do: 5
+  defp rank(%{to: "person", kind: kind}) when kind != "alert", do: 1
+  defp rank(%{critical: true}), do: 2
+  defp rank(%{kind: kind}) when kind in ["ask", "question"], do: 3
+  defp rank(_row), do: 4
 
   # `coding-loop/FR-10466`: the runs of ended loops waiting with no ask, the next tick withdraws.
   defp orphans(root, now) do
@@ -714,6 +821,7 @@ defmodule Lagrange.Loop.Orchestrator do
         else: Ash.Query.filter(query, kind not in ^kinds)
     end)
     |> Ash.Query.sort(inserted_at: :asc, id: :asc)
+    |> Ash.Query.load(:severity)
     |> Ash.read!()
   end
 

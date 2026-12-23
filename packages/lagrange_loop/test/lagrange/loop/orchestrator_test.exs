@@ -218,22 +218,92 @@ defmodule Lagrange.Loop.OrchestratorTest do
 
   @tag scenario: "coding-loop/FR-196/S6"
   test "open entries alone exceed the cap", %{dir: dir} do
-    root = fixture(dir, "[orchestrator: [brief_bytes: 1024]]")
-    plans = for n <- 1..3, do: "#{n} " <> String.duplicate("p", 270)
+    root = fixture(dir, "[orchestrator: [brief_bytes: 2560]]")
 
-    for {text, n} <- Enum.with_index(plans),
-        do: {:ok, _} = Orchestrator.put(root, "plan", "p#{n}", text)
+    for n <- 1..9,
+        do: {:ok, _} = Orchestrator.put(root, "plan", "p#{n}", String.duplicate("p", 270))
 
-    waiting = for n <- 1..3, do: "waiting #{n} " <> String.duplicate("w", 300)
-    for reason <- waiting, do: item!(root, "question", "orchestrator", reason)
-    item!(root, "notice", "person", "a notice the cap drops")
+    for n <- 1..9,
+        do: item!(root, "question", "orchestrator", "waiting #{n} #{String.duplicate("w", 300)}")
 
-    brief = Orchestrator.brief(root)
+    body = Orchestrator.brief(root).body
 
-    for text <- plans ++ waiting, do: assert(brief.body =~ text)
-    refute brief.body =~ "a notice the cap drops"
-    assert brief.body =~ "+1 more: mix lagrange.loop inbox"
-    assert brief.body =~ "over the cap of 1024 bytes"
+    assert byte_size(body) <= 2560
+    assert body =~ "waiting (9: orchestrator 9):"
+    assert body =~ "waiting 9 www"
+
+    assert shown(body, ~r/^  orchestrator question since/m) +
+             more(body, "orchestrator question: mix lagrange.loop inbox --for orchestrator") == 9
+
+    assert shown(body, ~r/^  plan p\d/m) +
+             more(body, "plan: mix lagrange.loop ledger list --kind plan") == 9
+  end
+
+  @tag scenario: "coding-loop/FR-196/S9"
+  test "hundreds of waiting items keep the cap, counted by addressee and kind", %{dir: dir} do
+    root = fixture(dir)
+
+    for n <- 1..65,
+        do:
+          alert!(
+            root,
+            "hold-expired:#{n}",
+            "hold #{n} deferred to v3 #{String.duplicate("h", 330)}"
+          )
+
+    alert!(root, "tick-step:sweep", "the sweep step fails since noon")
+
+    for n <- 1..200,
+        do: item!(root, "question", "person", "ask #{n} #{String.duplicate("q", 330)}")
+
+    for n <- 1..234,
+        do: item!(root, "review", "orchestrator", "review #{n} #{String.duplicate("r", 330)}")
+
+    body = Orchestrator.brief(root).body
+
+    assert byte_size(body) <= 8192
+    assert body == Orchestrator.brief(root).body
+    assert body =~ "waiting (500: orchestrator 234, person 266):"
+    assert body =~ "ask 200 qqq"
+    refute body =~ "ask 1 qqq"
+
+    [critical, rest] = String.split(body, ~r/^waiting \(/m, parts: 2)
+    assert critical =~ ~r/critical:\n  tick-step:sweep: the sweep step fails since noon\n/
+
+    assert shown(critical, ~r/^  hold-expired:\d/m) +
+             more(critical, "hold-expired: mix lagrange.loop inbox --critical") == 65
+
+    for {who, kind, n} <- [
+          {"person", "question", 200},
+          {"orchestrator", "review", 234},
+          {"person", "alert hold-expired", 65}
+        ] do
+      label = "#{who} #{kind}"
+
+      row =
+        if kind =~ "alert",
+          do: ~r/^  person alert since .*: hold \d/m,
+          else: ~r/^  #{label} since/m
+
+      assert shown(rest, row) + more(rest, "#{label}: mix lagrange.loop inbox --for #{who}") == n
+    end
+
+    assert :binary.match(rest, "person question") < :binary.match(rest, "orchestrator review")
+  end
+
+  defp shown(text, row), do: length(Regex.scan(row, text))
+
+  defp more(text, label) do
+    [_, n] = Regex.run(~r/^  \+(\d+) more #{Regex.escape(label)}$/m, text)
+    String.to_integer(n)
+  end
+
+  defp alert!(root, key, reason) do
+    Ash.create!(
+      Item,
+      %{repo_root: root, kind: "alert", addressee: "person", reason: reason, key: key},
+      action: :open
+    )
   end
 
   @tag scenario: "coding-loop/FR-196/S7"

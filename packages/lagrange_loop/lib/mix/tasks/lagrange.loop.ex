@@ -979,7 +979,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(report)),
-      else: for(line <- Lagrange.Loop.Tokens.lines(report), do: Mix.shell().info(line))
+      else:
+        for(
+          line <- Lagrange.Loop.Tokens.lines(report, gaps: opts[:gaps]),
+          do: Mix.shell().info(line)
+        )
   end
 
   # `coding-loop/FR-887`: the autonomy vitals against their targets.
@@ -2990,11 +2994,41 @@ defmodule Mix.Tasks.Lagrange.Loop do
         ),
       else:
         Mix.shell().info(
-          Lagrange.Loop.HealthPass.alerts(root) <>
-            (HostProfile.slots_drift(profile) || "") <>
-            revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
+          status_text(
+            Lagrange.Loop.HealthPass.alerts(root) <>
+              (HostProfile.slots_drift(profile) || "") <>
+              revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile),
+            opts[:section]
+          )
         )
   end
+
+  # `coding-loop/FR-12244`: the report within the bound, or one section whole.
+  defp status_text(text, nil) do
+    Lagrange.Loop.Bounded.text(text, "mix lagrange.loop status --json",
+      section: &"mix lagrange.loop status --section #{quoted(&1)}"
+    )
+  end
+
+  defp status_text(text, wanted) do
+    sections = Lagrange.Loop.Bounded.sections(text)
+    named = &(&1 |> Lagrange.Loop.Bounded.name() |> String.downcase())
+
+    case Enum.filter(sections, fn {title, _} -> named.(title) == named.(wanted) end) do
+      [] ->
+        Mix.raise(
+          "mix lagrange.loop status: no section #{inspect(wanted)}; the sections: " <>
+            Enum.map_join(sections, ", ", fn {title, _} -> Lagrange.Loop.Bounded.name(title) end)
+        )
+
+      found ->
+        Enum.map_join(found, "\n", fn {title, rows} -> Enum.join(["#{title}:" | rows], "\n") end)
+    end
+  end
+
+  defp quoted(name),
+    do:
+      if(name =~ ~r/^[\w.-]+$/, do: name, else: "'" <> String.replace(name, "'", "'\\''") <> "'")
 
   # `coding-loop/FR-207`: the rev a steering command carries.
   defp revs(root) do
