@@ -151,7 +151,7 @@ defmodule Lagrange.Loop.CliBuildLockTest do
 
   # The command's own compile, made to run again so it meets the lock.
   defp recompile! do
-    for task <- ~w(app.config compile compile.all), do: Mix.Task.reenable(task)
+    for task <- ~w(compile compile.all), do: Mix.Task.reenable(task)
   end
 
   @tag scenario: "coding-loop/FR-509/S1"
@@ -215,6 +215,7 @@ defmodule Lagrange.Loop.CliBuildLockTest do
         version: "0.1.0",
         compilers: [:fixture_probe],
         build_path: Path.join(dir, "_build"),
+        config_path: Path.join(dir, "config/config.exs"),
         prune_code_paths: false
       ]
     end
@@ -264,6 +265,26 @@ defmodule Lagrange.Loop.CliBuildLockTest do
 
     assert command(root, ["status"]) == 0
     assert Enum.find([absent], &(&1.name() == :custom_eq)) == nil
+  end
+
+  # guards: coding-loop/FR-509 a checkout moved ahead of its build, whose
+  # runtime.exs calls a function the build lacks, still runs every command.
+  @tag timeout: 120_000
+  test "a runtime.exs that calls a function the build lacks stops no command", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    product!(dir)
+    File.mkdir_p!(Path.join(dir, "config"))
+
+    File.write!(Path.join(dir, "config/runtime.exs"), """
+    import Config
+    for {k, v} <- Mix.Tasks.Lagrange.Loop.from_env(System.get_env()), do: config(:product, k, v)
+    """)
+
+    recompile!()
+    assert command(root, ["status"]) == 0
+
+    LagrangeTestKit.Shell.capture()
+    File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.command(["status"], read_only: true) end)
   end
 
   @tag scenario: "coding-loop/FR-509/S3"
