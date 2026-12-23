@@ -5,7 +5,8 @@ defmodule LagrangeTestKit.Database do
   With no server named, one tuned PostgreSQL per machine runs as the
   `lagrange-test-pg` container: data on tmpfs, durability off, and it stops
   itself after `LAGRANGE_TEST_PG_IDLE_MINUTES` minutes with no client, 30 when
-  unset and never at `0` (`testing/FR-1498`). A template, named by
+  unset and never at `0` (`testing/FR-1498`). A run that finds it refusing connections
+  for lack of space with no client connected starts a new one (`testing/FR-12196`). A template, named by
   `template_name/1` over the files that define it, is built once under an
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
   clone at the end. Every run first drops the databases of runs whose OS
@@ -597,10 +598,12 @@ defmodule LagrangeTestKit.Database do
   rescue
     error in [DBConnection.ConnectionError, Postgrex.Error] ->
       if is_nil(restart), do: reraise(error, __STACKTRACE__)
+      stop_conn(server)
       clone_again(Exception.message(error), template, build, name, restart, roles)
   catch
     :exit, reason ->
       if is_nil(restart), do: exit(reason)
+      stop_conn(server)
       clone_again(Exception.format_exit(reason), template, build, name, restart, roles)
   end
 
@@ -620,6 +623,7 @@ defmodule LagrangeTestKit.Database do
 
     if template do
       ensure_template(server, template, build)
+      make_room(&query!(server, &1, &2).rows, free_bytes(server), template)
 
       %{rows: [[owner]]} =
         query!(server, "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = $1", [
@@ -642,23 +646,75 @@ defmodule LagrangeTestKit.Database do
     database
   end
 
-  defp shared_server(env) do
-    case server_state(@shared_name) do
+  @doc false
+  def shared_server(env, name \\ @shared_name, sizes \\ nil) do
+    shared_server(env, name, sizes, System.monotonic_time(:millisecond) + 60_000)
+  end
+
+  defp shared_server(env, name, sizes, deadline) do
+    id = container_id(name)
+
+    case id && server_state(id) do
       :running ->
-        await_server(@shared_name)
+        with :error <- ready(name) do
+          if System.monotonic_time(:millisecond) >= deadline, do: not_accepting!(name)
+          if full?(id) and clients(id) == 0, do: replace(id, name), else: pause()
+          shared_server(env, name, sizes, deadline)
+        end
 
       {:exited, _} ->
-        docker(["rm", "-f", "-v", @shared_name], &System.cmd/3)
-        start_shared(env)
+        remove_server(id)
+        start_shared(env, name, sizes)
 
-      :unknown ->
-        start_shared(env)
+      _ ->
+        start_shared(env, name, sizes)
     end
   end
 
-  defp start_shared(env) do
-    sizes = sizes(false, docker_memory())
-    start_server_container(@shared_name, [{@server_label, "1"}], sizes, env)
+  defp ready(name) do
+    case probe(name, &System.cmd/3) do
+      {:ok, server} -> server
+      _ -> :error
+    end
+  end
+
+  defp replace(id, name) do
+    Mix.shell().info(
+      "==> the test server #{name} is full and no run is connected; starting a new one"
+    )
+
+    remove_server(id)
+  end
+
+  defp start_shared(env, name, sizes) do
+    sizes = sizes || sizes(false, docker_memory())
+    start_server_container(name, [{@server_label, "1"}], sizes, env)
+  end
+
+  defp container_id(name) do
+    case docker(["inspect", "--type", "container", "--format", "{{.Id}}", name], &System.cmd/3) do
+      {:ok, id} -> String.trim(id)
+      :error -> nil
+    end
+  end
+
+  defp full?(id) do
+    query = ["exec", id, "psql", "-U", "postgres", "-tAc", "SELECT 1"]
+    {out, status} = System.cmd("docker", query, stderr_to_stdout: true)
+    status != 0 and out =~ "No space left on device"
+  end
+
+  # Read from the process titles: a full server refuses the query that would count them.
+  @clients ~S"grep -lE '^postgres: .*(\[local\]|\([0-9]+\))' /proc/[0-9]*/cmdline 2>/dev/null | wc -l"
+
+  @doc false
+  def clients(id) do
+    with {:ok, out} <- docker(["exec", id, "sh", "-c", @clients], &System.cmd/3),
+         {count, ""} <- Integer.parse(String.trim(out)) do
+      count
+    else
+      _ -> nil
+    end
   end
 
   defp own_server(env) do
@@ -810,7 +866,7 @@ defmodule LagrangeTestKit.Database do
   defp idle_watch(minutes) do
     """
     (idle=0; while sleep 60; do
-      n=$(psql -U postgres -tAc "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()" 2>/dev/null) || continue
+      n=$(#{@clients})
       if [ "$n" = 0 ]; then idle=$((idle + 1)); else idle=0; fi
       if [ "$idle" -ge #{minutes} ]; then kill -INT 1; fi
     done) &
@@ -842,17 +898,23 @@ defmodule LagrangeTestKit.Database do
 
       _ ->
         if System.monotonic_time(:millisecond) < deadline and server_state(name) == :running do
-          receive do
-          after
-            200 -> :ok
-          end
-
+          pause()
           await_server(name, deadline)
         else
-          Mix.raise("the test server #{name} did not accept connections within 60 s")
+          not_accepting!(name)
         end
     end
   end
+
+  defp pause do
+    receive do
+    after
+      200 -> :ok
+    end
+  end
+
+  defp not_accepting!(name),
+    do: Mix.raise("the test server #{name} did not accept connections within 60 s")
 
   # ⚠️ The entrypoint's init server listens on no TCP address, so only the
   # final server answers `pg_isready -h 127.0.0.1`.
@@ -1207,7 +1269,7 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc false
-  def make_room(sql, free) do
+  def make_room(sql, free, keep \\ nil) do
     sized =
       for [name, size, used] <-
             sql.(
@@ -1218,13 +1280,13 @@ defmodule LagrangeTestKit.Database do
           String.starts_with?(name, [@template_prefix, @old_template_prefix]),
           do: {name, size, used}
 
-    for name <- evict(sized, free), do: drop_template(sql, name)
+    for name <- evict(sized, free), name != keep, do: drop_template(sql, name)
     :ok
   end
 
   @doc """
   The templates to drop, least recently used first, until `free` bytes of the server's
-  tmpfs hold twice the largest template: the new one and a clone of it. `free` of
+  tmpfs hold twice the largest template: a new one, or a clone, and the clone's writes. `free` of
   `nil` drops none.
   """
   def evict(_templates, nil), do: []

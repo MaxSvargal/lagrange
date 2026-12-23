@@ -107,5 +107,8 @@ defmodule LagrangeTestKit.DatabaseReapTest do
     refute_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_busy") <> _, _}
     refute_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_new") <> _, _}
     refute_received {:sql, ~s(DROP DATABASE IF EXISTS "template1") <> _, _}
+
+    assert Database.make_room(sql, 0, "lagrange_tpl_older") == :ok
+    refute_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_older") <> _, _}
   end
 end

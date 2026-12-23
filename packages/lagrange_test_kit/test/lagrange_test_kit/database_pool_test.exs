@@ -16,7 +16,7 @@ defmodule LagrangeTestKit.DatabasePoolTest do
       args =
         Database.server_args("pg", shared, 5432, @sizes, %{"LAGRANGE_TEST_PG_IDLE_MINUTES" => "0"})
 
-      refute entrypoint(args) =~ "pg_stat_activity"
+      refute entrypoint(args) =~ "postgres: "
       refute entrypoint(args) =~ "kill -INT 1"
 
       assert entrypoint(
@@ -39,6 +39,15 @@ defmodule LagrangeTestKit.DatabasePoolTest do
         })
 
       assert entrypoint(args) =~ "-ge 30"
+    end
+
+    @tag scenario: "testing/FR-12196/S4"
+    test "counts the runs without asking the server, which refuses when it is full" do
+      watch =
+        entrypoint(Database.server_args("pg", [{"lagrange.test.server", "pool"}], 5432, @sizes))
+
+      refute watch =~ "psql"
+      assert watch =~ "/proc/[0-9]*/cmdline"
     end
   end
 
