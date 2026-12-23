@@ -237,39 +237,31 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
   end
 
   defp bounded(command, payload, cwd, env, bound) do
-    input =
-      Path.join(
-        System.tmp_dir!(),
-        "hooks-check-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("hooks-check", fn input ->
+      File.write!(input, payload)
 
-    File.write!(input, payload)
+      port =
+        Port.open({:spawn_executable, System.find_executable("bash")}, [
+          :binary,
+          :exit_status,
+          :stderr_to_stdout,
+          args: ["-c", ~s(exec bash -c "$0" < "$1"), command, input],
+          cd: cwd,
+          env: Enum.map(env, fn {key, value} -> {~c"#{key}", ~c"#{value}"} end)
+        ])
 
-    port =
-      Port.open({:spawn_executable, System.find_executable("bash")}, [
-        :binary,
-        :exit_status,
-        :stderr_to_stdout,
-        args: ["-c", ~s(exec bash -c "$0" < "$1"), command, input],
-        cd: cwd,
-        env: Enum.map(env, fn {key, value} -> {~c"#{key}", ~c"#{value}"} end)
-      ])
+      # ⚠️ A hook that exits at once can close the port before it is asked for its pid; its
+      # exit status is then already in the mailbox and there is no tree left to kill.
+      pid =
+        case Port.info(port, :os_pid) do
+          {:os_pid, pid} -> pid
+          nil -> nil
+        end
 
-    # ⚠️ A hook that exits at once can close the port before it is asked for its pid; its
-    # exit status is then already in the mailbox and there is no tree left to kill.
-    pid =
-      case Port.info(port, :os_pid) do
-        {:os_pid, pid} -> pid
-        nil -> nil
-      end
+      deadline = System.monotonic_time(:millisecond) + bound
 
-    deadline = System.monotonic_time(:millisecond) + bound
-
-    try do
       collect(port, pid, deadline, [])
-    after
-      File.rm(input)
-    end
+    end)
   end
 
   defp collect(port, pid, deadline, acc) do

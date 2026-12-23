@@ -144,16 +144,16 @@ defmodule Lagrange.Loop.Invariants do
   end
 
   defp command(cmd, message) do
-    file = Path.join(System.tmp_dir!(), "loop-person-#{System.unique_integer([:positive])}.txt")
-    File.write!(file, message <> "\n")
+    Gatehouse.TempPath.with_path("loop-person", ".txt", fn file ->
+      File.write!(file, message <> "\n")
 
-    Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_PERSON_INPUT\""],
-      deadline: 300_000,
-      env: [{"LOOP_PERSON_INPUT", file}],
-      stderr_to_stdout: true
-    )
+      Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_PERSON_INPUT\""],
+        deadline: 300_000,
+        env: [{"LOOP_PERSON_INPUT", file}],
+        stderr_to_stdout: true
+      )
+    end)
 
-    File.rm(file)
     :ok
   end
 

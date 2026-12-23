@@ -16,20 +16,12 @@ defmodule Gatehouse.FailFast do
   @doc "Runs `fun` with the stop of `gate`'s run at `root` open."
   @spec with_open(Path.t(), atom(), (-> result)) :: result when result: term()
   def with_open(root, gate, fun) do
-    path =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-red-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("gatehouse-red", fn path ->
+      keep_going? = Gatehouse.Reds.keep_going?()
+      run = %{path: path, root: root, gate: gate, keep_going?: keep_going?}
 
-    keep_going? = Gatehouse.Reds.keep_going?()
-    run = %{path: path, root: root, gate: gate, keep_going?: keep_going?}
-
-    try do
       Config.with_scoped(:fail_fast, run, fun)
-    after
-      File.rm_rf(path)
-    end
+    end)
   end
 
   @doc "Stops the heavy work that has not started, until `clear/1`, naming `source`."

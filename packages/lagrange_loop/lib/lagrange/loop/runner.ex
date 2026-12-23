@@ -1968,7 +1968,7 @@ defmodule Lagrange.Loop.Runner do
   # A base with no recorded verdict is graded once in a throwaway worktree; its
   # `gate_run` is the cache `InheritedRed.recorded/4` reads next.
   defp base_run(st, change, base, tree) do
-    dir = Path.join(System.tmp_dir!(), "loop-base-#{System.unique_integer([:positive])}")
+    dir = Gatehouse.TempPath.path("loop-base")
     Git.run!(st.root, ["worktree", "add", "-q", "--detach", dir, base])
 
     try do
@@ -8108,14 +8108,13 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp unapply(worktree, sha, tasks) do
-    patch = Path.join(System.tmp_dir!(), "loop-revert-#{System.unique_integer([:positive])}")
-
     diff =
       Git.run!(worktree, ["diff", "--binary", "#{sha}~1", sha, "--", ".", ":(exclude)#{tasks}"])
 
-    File.write!(patch, diff <> "\n")
-    Git.run!(worktree, ["apply", "-R", "--index", patch])
-    File.rm!(patch)
+    Gatehouse.TempPath.with_path("loop-revert", fn patch ->
+      File.write!(patch, diff <> "\n")
+      Git.run!(worktree, ["apply", "-R", "--index", patch])
+    end)
   end
 
   defp remove_subtasks(worktree, task) do

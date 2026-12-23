@@ -75,10 +75,9 @@ defmodule Gatehouse.MergeDrivers.Po do
   end
 
   defp text_merge(base, ours, theirs, marker) do
-    dir = Path.join(System.tmp_dir!(), "po-merge-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(dir)
+    Gatehouse.TempPath.with_path("po-merge", fn dir ->
+      File.mkdir_p!(dir)
 
-    try do
       files =
         for {name, text} <- [ours: ours, base: base, theirs: theirs] do
           path = Path.join(dir, Atom.to_string(name))
@@ -93,9 +92,7 @@ defmodule Gatehouse.MergeDrivers.Po do
         {text, 0} -> {:ok, text}
         {text, _} -> {:conflict, text}
       end
-    after
-      File.rm_rf(dir)
-    end
+    end)
   end
 
   @doc """

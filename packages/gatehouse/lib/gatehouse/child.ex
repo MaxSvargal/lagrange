@@ -239,7 +239,7 @@ defmodule Gatehouse.Child do
 
   defp record(nil, true) do
     path =
-      Path.join(System.tmp_dir!(), "gatehouse-child-#{System.unique_integer([:positive])}.signal")
+      Gatehouse.TempPath.path("gatehouse-child", ".signal")
 
     {path, path}
   end

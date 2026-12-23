@@ -50,7 +50,9 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
         not (package =~ @package),
         do: Mix.raise("Not a package name: #{inspect(package)}")
 
-    resolved = Path.join(System.tmp_dir!(), "prewarm-lock-#{System.unique_integer([:positive])}")
+    resolved =
+      Path.join(System.tmp_dir!(), "prewarm-lock-#{System.pid()}-#{:rand.uniform(1_000_000_000)}")
+
     File.write!(resolved, "")
     File.chmod!(resolved, 0o666)
 

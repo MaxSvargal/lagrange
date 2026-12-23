@@ -10,7 +10,7 @@ defmodule Gatehouse.AtomicFile do
   @spec write(Path.t(), iodata()) :: :ok | {:error, File.posix()}
   def write(path, bytes) do
     dir = Path.dirname(path)
-    tmp = Path.join(dir, ".#{Path.basename(path)}.#{System.unique_integer([:positive])}.tmp")
+    tmp = Path.join(dir, ".#{Path.basename(path)}.#{Gatehouse.TempPath.unique()}.tmp")
 
     with :ok <- File.mkdir_p(dir),
          :ok <- File.write(tmp, bytes),

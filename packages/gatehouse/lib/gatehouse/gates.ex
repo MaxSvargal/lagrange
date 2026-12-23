@@ -1950,10 +1950,7 @@ defmodule Gatehouse.Gates do
     with {index, 0} <-
            System.cmd("git", ~w(rev-parse --path-format=absolute --git-path index), cd: root) do
       copy =
-        Path.join(
-          System.tmp_dir!(),
-          "gates-index-#{System.pid()}-#{System.unique_integer([:positive])}"
-        )
+        Gatehouse.TempPath.path("gates-index")
 
       try do
         if File.exists?(String.trim(index)), do: File.cp!(String.trim(index), copy)

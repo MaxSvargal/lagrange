@@ -358,6 +358,11 @@ fun Gatehouse.Steps.defaults/1
 fun Gatehouse.Steps.step/1
 fun Gatehouse.Steps.task/1
 fun Gatehouse.Steps.task/2
+fun Gatehouse.TempPath.path/1
+fun Gatehouse.TempPath.path/2
+fun Gatehouse.TempPath.unique/0
+fun Gatehouse.TempPath.with_path/2
+fun Gatehouse.TempPath.with_path/3
 fun Gatehouse.Tests.Affected.around/3
 fun Gatehouse.Tests.Affected.async_weighted/4
 fun Gatehouse.Tests.Affected.balanced/3
@@ -627,6 +632,7 @@ module Gatehouse.StaleDependents
 module Gatehouse.StaticCheck
 module Gatehouse.Step
 module Gatehouse.Steps
+module Gatehouse.TempPath
 module Gatehouse.Tests.Affected
 module Gatehouse.Tests.ChildEnv
 module Gatehouse.Tests.Closure

@@ -642,21 +642,13 @@ defmodule Lagrange.Loop.Worktree do
 
   # Runs `fun` with the environment of a scratch copy of the worktree's index.
   defp scratch(path, fun) do
-    index =
-      Path.join(
-        System.tmp_dir!(),
-        "loop-index-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("loop-index", fn index ->
+      real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
+      copy(real, index)
+      env = [{"GIT_INDEX_FILE", index}]
 
-    real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
-    copy(real, index)
-    env = [{"GIT_INDEX_FILE", index}]
-
-    try do
       fun.(env)
-    after
-      File.rm(index)
-    end
+    end)
   end
 
   # The copy keeps the index's time: git reads a file written in the same

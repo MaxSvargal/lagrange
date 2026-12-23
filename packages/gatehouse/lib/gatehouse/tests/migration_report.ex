@@ -103,7 +103,7 @@ defmodule Gatehouse.Tests.MigrationReport do
 
   # The base tree is a worktree of the fork point; the tip is the checkout itself.
   defp with_trees(root, base, fun) do
-    dir = Path.join(System.tmp_dir!(), "migration-base-#{System.unique_integer([:positive])}")
+    dir = Gatehouse.TempPath.path("migration-base")
     {fork, 0} = System.cmd("git", ["merge-base", base, "HEAD"], cd: root)
     {_, 0} = System.cmd("git", ["worktree", "add", "--detach", dir, String.trim(fork)], cd: root)
 
@@ -117,10 +117,9 @@ defmodule Gatehouse.Tests.MigrationReport do
   # One file on one tree: three recorder-on runs, the seconds and the test count read from the
   # durations store after each, and the mutants of the modules the file covers.
   defp measure(dir, root, path, opts) do
-    store = Path.join(System.tmp_dir!(), "migration-store-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(store)
+    Gatehouse.TempPath.with_path("migration-store", fn store ->
+      File.mkdir_p!(store)
 
-    try do
       graph = Affected.graph(dir, store)
       run_file = Affected.selection(graph, store, [path]).run
       runner = if opts[:runner], do: [runner: opts[:runner]], else: []
@@ -151,9 +150,7 @@ defmodule Gatehouse.Tests.MigrationReport do
         tests: taken |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end),
         mutants: mutants(dir, graph, path, opts)
       }
-    after
-      File.rm_rf!(store)
-    end
+    end)
   end
 
   defp drain(taken) do

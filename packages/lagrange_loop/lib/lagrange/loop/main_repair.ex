@@ -505,10 +505,9 @@ defmodule Lagrange.Loop.MainRepair do
 
   # Commits `files` over `head` to `branch` through a private index, running no hook.
   defp branch(root, branch, head, files) do
-    index = Path.join(System.tmp_dir!(), "main-repair-#{System.unique_integer([:positive])}")
-    env = [{"GIT_INDEX_FILE", index}]
+    Gatehouse.TempPath.with_path("main-repair", fn index ->
+      env = [{"GIT_INDEX_FILE", index}]
 
-    try do
       with {:ok, _} <- Git.run(root, ["read-tree", head], env: env),
            :ok <- add(root, files, env),
            {:ok, tree} <- Git.run(root, ["write-tree"], env: env),
@@ -520,14 +519,12 @@ defmodule Lagrange.Loop.MainRepair do
              ) do
         Git.run(root, ["update-ref", "refs/heads/" <> branch, String.trim(commit)])
       end
-    after
-      File.rm(index)
-    end
+    end)
   end
 
   defp add(root, files, env) do
     Enum.reduce_while(files, :ok, fn {path, body}, :ok ->
-      tmp = Path.join(System.tmp_dir!(), "main-repair-blob-#{System.unique_integer([:positive])}")
+      tmp = Gatehouse.TempPath.path("main-repair-blob")
       File.write!(tmp, body)
 
       result =

@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.BaseRule do
 
   # The base's `.gitattributes` as a file git reads beside the branch's own.
   defp attributes(wt, base) do
-    file = Path.join(System.tmp_dir!(), "loop-rule-attrs-#{System.unique_integer([:positive])}")
+    file = Gatehouse.TempPath.path("loop-rule-attrs")
 
     body =
       case Git.run(wt, ["show", base <> ":.gitattributes"]) do
@@ -95,7 +95,7 @@ defmodule Lagrange.Loop.BaseRule do
   defp attr(attrs), do: ["-c", "core.attributesFile=#{attrs}"]
 
   defp merge(wt, base, attrs, rules, opts) do
-    tmp = Path.join(System.tmp_dir!(), "loop-rule-#{System.unique_integer([:positive])}")
+    tmp = Gatehouse.TempPath.path("loop-rule")
     _ = Git.run(wt, ["worktree", "prune"])
     Git.run!(wt, ["worktree", "add", "-q", "--detach", tmp, "HEAD"])
 

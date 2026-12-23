@@ -129,10 +129,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
          end)
 
   defp rerun_alone(app_dir, pairs, ctx) do
-    reports =
-      Path.join(System.tmp_dir!(), "solo-#{System.pid()}-#{System.unique_integer([:positive])}")
-
-    try do
+    Gatehouse.TempPath.with_path("solo", fn reports ->
       ctx.runner.(
         [ctx.solo_task, Path.expand(app_dir), reports | Enum.map(pairs, &Solo.arg/1)],
         cd: app_dir,
@@ -152,9 +149,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
             {id, run_tests(app_dir, [file], [id], ctx, &judge_run/2)}
         end
       end)
-    after
-      File.rm_rf(reports)
-    end
+    end)
   end
 
   defp locate(dir, scenario, ctx) do
@@ -211,15 +206,9 @@ defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
   end
 
   defp run_tests(app_dir, files, ids, ctx, judge) do
-    report =
-      Path.join(
-        System.tmp_dir!(),
-        "scenario-#{System.pid()}-#{System.unique_integer([:positive])}.tsv"
-      )
+    Gatehouse.TempPath.with_path("scenario", ".tsv", fn report ->
+      only = Enum.flat_map(ids, &["--only", "scenario:#{&1}"])
 
-    only = Enum.flat_map(ids, &["--only", "scenario:#{&1}"])
-
-    try do
       {_output, status} =
         ctx.runner.(
           ["test" | files] ++ ["--formatter", Solo.formatter() | only],
@@ -229,9 +218,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Scenarios do
         )
 
       judge.(report, status)
-    after
-      File.rm(report)
-    end
+    end)
   end
 
   defp clean_rows(report, status) do

@@ -174,10 +174,7 @@ defmodule Gatehouse.Handback.Host do
 
       {text, 0} ->
         file =
-          Path.join(
-            System.tmp_dir!(),
-            "gatehouse-handback-#{System.unique_integer([:positive])}.records.patch"
-          )
+          Gatehouse.TempPath.path("gatehouse-handback", ".records.patch")
 
         File.write!(file, text)
         {:ok, file}

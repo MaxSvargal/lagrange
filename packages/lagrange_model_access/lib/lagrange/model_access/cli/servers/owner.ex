@@ -105,7 +105,9 @@ defmodule Lagrange.ModelAccess.Cli.Servers.Owner do
   end
 
   defp stderr_dir(name) do
-    dir = Path.join(System.tmp_dir!(), "mcp-#{name}-#{System.unique_integer([:positive])}")
+    dir =
+      Path.join(System.tmp_dir!(), "mcp-#{name}-#{System.pid()}-#{:rand.uniform(1_000_000_000)}")
+
     File.mkdir_p!(dir)
     dir
   end

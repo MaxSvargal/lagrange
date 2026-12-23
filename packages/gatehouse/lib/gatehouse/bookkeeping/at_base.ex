@@ -44,7 +44,7 @@ defmodule Gatehouse.Bookkeeping.AtBase do
     if File.dir?(dir) do
       {:ok, dir}
     else
-      staging = "#{dir}.#{System.unique_integer([:positive])}"
+      staging = "#{dir}.#{Gatehouse.TempPath.unique()}"
       archive = staging <> ".tar"
       File.mkdir_p!(staging)
 

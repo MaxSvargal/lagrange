@@ -324,15 +324,9 @@ defmodule Ops.Gates.Runs do
     DepBuilds.mark_stale(dir, env)
     catalogue = Path.join(dir, "priv/gettext")
 
-    copy =
-      Path.join(
-        System.tmp_dir!(),
-        "gettext-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("gettext", fn copy ->
+      File.cp_r!(catalogue, copy)
 
-    File.cp_r!(catalogue, copy)
-
-    try do
       case System.cmd(
              mix,
              ["do", "gettext.extract", "--check-up-to-date", "+", "gettext.merge", copy],
@@ -343,9 +337,7 @@ defmodule Ops.Gates.Runs do
         {_output, 0} -> unmerged(project, dir, copy)
         {output, _status} -> ["#{project}: a fresh extract differs\n" <> tail(output)]
       end
-    after
-      File.rm_rf!(copy)
-    end
+    end)
   end
 
   defp unmerged(project, dir, copy) do

@@ -176,18 +176,10 @@ defmodule Gatehouse.DepsAudit do
   defp base_lock(root, fork, lockfile) do
     case System.cmd("git", ["show", "#{fork}:./#{lockfile}"], cd: root, stderr_to_stdout: true) do
       {text, 0} ->
-        path =
-          Path.join(
-            System.tmp_dir!(),
-            "gatehouse-base-lock-#{System.unique_integer([:positive])}"
-          )
-
-        try do
+        Gatehouse.TempPath.with_path("gatehouse-base-lock", fn path ->
           File.write!(path, text)
           lock_rows(path)
-        after
-          File.rm(path)
-        end
+        end)
 
       _no_lock_at_fork ->
         %{}
@@ -291,19 +283,13 @@ defmodule Gatehouse.DepsAudit do
   # ⚠️ `mix deps.audit --path` reads only `mix.lock` and `apps/**/mix.lock`, so every other
   # lock goes under `apps/` in the scope, and the scope's prefix comes off the report's paths.
   defp advisory_audit(root, lockfiles, env) do
-    scope =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-deps-audit-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("gatehouse-deps-audit", fn scope ->
+      for lockfile <- lockfiles do
+        copy = if lockfile == "mix.lock", do: lockfile, else: Path.join("apps", lockfile)
+        File.mkdir_p!(Path.join(scope, Path.dirname(copy)))
+        File.cp!(Path.join(root, lockfile), Path.join(scope, copy))
+      end
 
-    for lockfile <- lockfiles do
-      copy = if lockfile == "mix.lock", do: lockfile, else: Path.join("apps", lockfile)
-      File.mkdir_p!(Path.join(scope, Path.dirname(copy)))
-      File.cp!(Path.join(root, lockfile), Path.join(scope, copy))
-    end
-
-    try do
       {output, status} =
         System.cmd("mix", @audit_command ++ ["--path", scope],
           cd: root,
@@ -313,9 +299,7 @@ defmodule Gatehouse.DepsAudit do
 
       {output |> String.replace(scope <> "/apps/", "") |> String.replace(scope <> "/", ""),
        status}
-    after
-      File.rm_rf(scope)
-    end
+    end)
   end
 
   defp erl_options,

@@ -204,17 +204,12 @@ defmodule Gatehouse.Person.Runbook do
   defp exec(%{kind: "commit", args: args}, dir, opts) do
     {:ok, message, paths} = commit_message(args)
 
-    file =
-      Path.join(System.tmp_dir!(), "gatehouse-person-#{System.unique_integer([:positive])}.msg")
+    Gatehouse.TempPath.with_path("gatehouse-person", ".msg", fn file ->
+      File.write!(file, message)
 
-    File.write!(file, message)
-
-    try do
       paths = if paths == [], do: [], else: ["--" | paths]
       cmd("git", ["commit", "-F", file | paths], dir, opts)
-    after
-      File.rm(file)
-    end
+    end)
   end
 
   @doc false

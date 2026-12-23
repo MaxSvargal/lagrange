@@ -186,7 +186,7 @@ defmodule Lagrange.Loop.Priority do
   end
 
   defp commit_at(root, tip, files, message) do
-    dir = Path.join(System.tmp_dir!(), "lagrange-priority-#{System.unique_integer([:positive])}")
+    dir = Gatehouse.TempPath.path("lagrange-priority")
 
     case Git.run(root, ["worktree", "add", "-q", "--detach", dir, tip]) do
       {:ok, _} ->

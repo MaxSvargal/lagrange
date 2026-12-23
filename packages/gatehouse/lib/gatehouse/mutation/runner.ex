@@ -17,15 +17,9 @@ defmodule Gatehouse.Mutation.Runner do
   def run([], _root, _opts), do: []
 
   def run(mutants, root, opts) do
-    work =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-mutate-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("gatehouse-mutate", fn work ->
+      File.mkdir_p!(work)
 
-    File.mkdir_p!(work)
-
-    try do
       graph = Gatehouse.Tests.Closure.build(root, Keyword.take(opts, [:ports]))
 
       mutants
@@ -47,9 +41,7 @@ defmodule Gatehouse.Mutation.Runner do
       )
       |> Enum.map(fn {:ok, mutant} -> mutant end)
       |> Enum.sort_by(&{&1.file, &1.line, &1.id})
-    after
-      File.rm_rf(work)
-    end
+    end)
   end
 
   defp jobs(opts), do: opts[:jobs] || max(div(System.schedulers_online(), 2), 2)

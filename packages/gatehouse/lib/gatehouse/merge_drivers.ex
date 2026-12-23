@@ -91,10 +91,9 @@ defmodule Gatehouse.MergeDrivers do
   # `[base, ours, theirs]` lines: `{:ok, lines}` replaces the hunk, `:conflict` leaves it marked.
   @doc false
   def merge_file(base, ours, theirs, marker, pick) do
-    dir = Path.join(System.tmp_dir!(), "tasks-merge-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(dir)
+    Gatehouse.TempPath.with_path("tasks-merge", fn dir ->
+      File.mkdir_p!(dir)
 
-    try do
       files =
         for {name, text} <- [ours: ours, base: base, theirs: theirs], do: write(dir, name, text)
 
@@ -106,9 +105,7 @@ defmodule Gatehouse.MergeDrivers do
         {text, status} when status in 1..127 -> resolve(text, marker, pick)
         {_, status} -> raise "git merge-file exited #{status}"
       end
-    after
-      File.rm_rf(dir)
-    end
+    end)
   end
 
   @doc "Runs the `tasks` driver on git's `%O %A %B %P %L` and returns its exit status."

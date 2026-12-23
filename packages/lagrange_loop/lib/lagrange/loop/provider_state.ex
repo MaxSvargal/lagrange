@@ -75,7 +75,7 @@ defmodule Lagrange.Loop.ProviderState do
   defp write(root, name, state) do
     file = path(root, name)
     File.mkdir_p!(Path.dirname(file))
-    tmp = file <> ".#{System.unique_integer([:positive])}"
+    tmp = file <> ".#{Gatehouse.TempPath.unique()}"
     File.write!(tmp, JSON.encode!(state))
     File.rename!(tmp, file)
   end

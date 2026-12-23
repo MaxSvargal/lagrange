@@ -45,7 +45,10 @@ defmodule LagrangeHost.Remote do
 
       {input, opts} ->
         path =
-          Path.join(System.tmp_dir!(), "lagrange-stdin-#{System.unique_integer([:positive])}")
+          Path.join(
+            System.tmp_dir!(),
+            "lagrange-stdin-#{System.pid()}-#{:rand.uniform(1_000_000_000)}"
+          )
 
         File.write!(path, "", [:exclusive])
         File.chmod!(path, 0o600)

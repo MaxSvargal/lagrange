@@ -110,8 +110,7 @@ defmodule Gatehouse.Tests.ReachReplay do
   end
 
   defp work_dir! do
-    name = "gatehouse-replay-#{System.pid()}-#{System.unique_integer([:positive])}"
-    work = Path.join(System.tmp_dir!(), name)
+    work = Gatehouse.TempPath.path("gatehouse-replay")
     File.mkdir_p!(work)
     work
   end

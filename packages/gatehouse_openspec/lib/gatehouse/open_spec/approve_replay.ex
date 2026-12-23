@@ -51,7 +51,7 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
   defp clean?(root, path), do: git(root, ["status", "--porcelain", "--", path]) == {:ok, ""}
 
   defp replayed(root, changes, sha) do
-    tmp = Path.join(System.tmp_dir!(), "gatehouse-approve-#{System.unique_integer([:positive])}")
+    tmp = Gatehouse.TempPath.path("gatehouse-approve")
 
     try do
       with {:ok, out} <-

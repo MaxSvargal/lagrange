@@ -478,7 +478,10 @@ defmodule Mix.Tasks.Host.Converge do
     with {:ok, name} <- fleet_host(inventory, config, limit),
          {:ok, vars} <- LagrangeHost.Fleet.vars(config, root, inventory, name) do
       file =
-        Path.join(System.tmp_dir!(), "lagrange-fleet-#{System.unique_integer([:positive])}.json")
+        Path.join(
+          System.tmp_dir!(),
+          "lagrange-fleet-#{System.pid()}-#{:rand.uniform(1_000_000_000)}.json"
+        )
 
       File.write!(file, JSON.encode!(vars))
       ["-e", "@" <> file]

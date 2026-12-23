@@ -141,15 +141,9 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
   defp read_tree(root, tree, settings) do
     changes = Path.join(settings[:root], "changes")
 
-    dir =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-person-#{tree}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("gatehouse-person-#{tree}", fn dir ->
+      File.mkdir_p!(dir)
 
-    File.mkdir_p!(dir)
-
-    try do
       {:ok, listing} = git(root, ["ls-tree", "-r", "--name-only", tree, "--", changes])
 
       files =
@@ -164,9 +158,7 @@ defmodule Gatehouse.OpenSpec.PersonBranches do
         items: PersonQueue.items(dir, scope: :changes, settings: settings, applied?: applied?),
         files: MapSet.new(files)
       }
-    after
-      File.rm_rf!(dir)
-    end
+    end)
   end
 
   defp applied_in(root, tree, dir) do

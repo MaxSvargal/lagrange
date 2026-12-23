@@ -181,7 +181,7 @@ defmodule Gatehouse.Review.Benchmark do
 
   @doc false
   def prepare(root, row) do
-    dir = Path.join(System.tmp_dir!(), "gatehouse-bench-#{System.unique_integer([:positive])}")
+    dir = Gatehouse.TempPath.path("gatehouse-bench")
     cleanup = fn -> File.rm_rf!(dir) end
 
     with :ok <- git(root, ["clone", "-q", "--shared", "--no-checkout", root, dir]),

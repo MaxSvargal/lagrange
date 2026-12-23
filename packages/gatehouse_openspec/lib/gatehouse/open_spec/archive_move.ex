@@ -118,7 +118,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   end
 
   defp replayed(root, parent, spec_root, changes, archived, paths, read) do
-    tmp = Path.join(System.tmp_dir!(), "gatehouse-archive-#{System.unique_integer([:positive])}")
+    tmp = Gatehouse.TempPath.path("gatehouse-archive")
 
     try do
       with :ok <- base_tree(root, parent, spec_root, tmp),
@@ -196,7 +196,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   defp synced(_root, _fork, _spec_root, _moves, []), do: []
 
   defp synced(root, fork, spec_root, moves, paths) do
-    tmp = Path.join(System.tmp_dir!(), "gatehouse-archive-#{System.unique_integer([:positive])}")
+    tmp = Gatehouse.TempPath.path("gatehouse-archive")
 
     try do
       with :ok <- base_tree(root, fork, spec_root, tmp),

@@ -70,7 +70,7 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   end
 
   defp after_archive(root, id, openspec_root) do
-    dir = Path.join(System.tmp_dir!(), "archive-ready-#{System.unique_integer([:positive])}")
+    dir = Gatehouse.TempPath.path("archive-ready")
     worktree? = worktree?(root)
 
     try do

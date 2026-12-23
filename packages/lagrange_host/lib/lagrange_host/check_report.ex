@@ -20,10 +20,7 @@ defmodule LagrangeHost.CheckReport do
   @doc "A path for one run's report; the callback creates the file."
   @spec path() :: Path.t()
   def path do
-    Path.join(
-      System.tmp_dir!(),
-      "lagrange-check-#{System.pid()}-#{System.unique_integer([:positive])}"
-    )
+    Path.join(System.tmp_dir!(), "lagrange-check-#{System.pid()}-#{:rand.uniform(1_000_000_000)}")
   end
 
   @doc "The items of the report at `path`, which it removes. A run that wrote none has none."

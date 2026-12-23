@@ -347,7 +347,12 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp follow_lock(ref) do
     with {:ok, source} <- git(["show", "#{ref}:mix.lock"]) do
-      path = Path.join(System.tmp_dir!(), "lagrange-#{ref}.lock")
+      path =
+        Path.join(
+          System.tmp_dir!(),
+          "lagrange-lock-#{System.pid()}-#{:rand.uniform(1_000_000_000)}"
+        )
+
       File.write!(path, source)
       framework = Mix.Dep.Lock.read(path)
       File.rm(path)
@@ -487,7 +492,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp temporary_index,
     do:
-      Path.join(System.tmp_dir!(), "lagrange_upgrade_#{System.unique_integer([:positive])}.index")
+      Path.join(
+        System.tmp_dir!(),
+        "lagrange_upgrade-#{System.pid()}-#{:rand.uniform(1_000_000_000)}.index"
+      )
 
   defp tree_git(args, index \\ nil) do
     identity = [
@@ -761,7 +769,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp shell(command, quiet?, env, limit) do
     pidfile =
-      Path.join(System.tmp_dir!(), "lagrange_step_#{System.unique_integer([:positive])}.pid")
+      Path.join(
+        System.tmp_dir!(),
+        "lagrange_step-#{System.pid()}-#{:rand.uniform(1_000_000_000)}.pid"
+      )
 
     port =
       Port.open({:spawn_executable, executable("sh")}, [
