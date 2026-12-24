@@ -160,7 +160,7 @@ defmodule Lagrange.Loop.RuntimeTest do
     assert File.ls!(h.share) == ["product-aaaaaaaaaa"]
   end
 
-  @tag scenario: "coding-loop/FR-10319/S4"
+  @tag scenario: "coding-loop/FR-10319"
   test "a switch keeps the older copy a live process runs from, until it ends", %{dir: dir} do
     {url, _a, b} = lagrange(dir)
     h = host(dir)

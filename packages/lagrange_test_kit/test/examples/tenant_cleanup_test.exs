@@ -75,7 +75,7 @@ defmodule KitTest.Examples.TenantCleanupTest do
         do: Postgrex.query!(conn, "SELECT 1 FROM #{table}", []).num_rows
   end
 
-  @tag scenario: "testing/FR-2190/S3"
+  @tag scenario: "testing/FR-2190"
   test "a tenant goes with its rows without a tenant column and its append-only log", %{
     conn: conn
   } do
@@ -86,7 +86,7 @@ defmodule KitTest.Examples.TenantCleanupTest do
   end
 
   @tag :capture_log
-  @tag scenario: "testing/FR-2190/S4"
+  @tag scenario: "testing/FR-2190"
   test "a killed run's tenants are swept, but not while a run that swept is alive", %{conn: conn} do
     for _ <- 1..2, do: tenant!(conn)
     test = self()
@@ -115,7 +115,7 @@ defmodule KitTest.Examples.TenantCleanupTest do
     end
   end
 
-  @tag scenario: "testing/FR-2190/S4"
+  @tag scenario: "testing/FR-2190"
   test "a database that is no test's is not swept" do
     assert_raise ArgumentError, ~r/shop_dev is no test database/, fn ->
       Database.sweep_tenants!(Dev)

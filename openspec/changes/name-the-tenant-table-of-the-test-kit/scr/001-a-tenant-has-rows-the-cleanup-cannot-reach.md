@@ -56,7 +56,7 @@ Capabilities affected: testing
 
 - [ ] contract.yaml
 - [ ] specs/testing/spec.md
-- [ ] tests for `testing/FR-2190/S3` and S4
+- [ ] tag the tests in `tenant_cleanup_test.exs` with `testing/FR-2190/S3` and S4 (they key the requirement until then)
 
 ## Alternatives considered
 

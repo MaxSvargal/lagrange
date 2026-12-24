@@ -56,7 +56,7 @@ Capabilities affected: coding-loop
 
 - [ ] contract.yaml
 - [ ] specs/coding-loop/spec.md
-- [ ] tests for `coding-loop/FR-10319/S4`
+- [ ] tag the test in `runtime_test.exs` with `coding-loop/FR-10319/S4` (it keys the requirement until then)
 
 ## Alternatives considered
 
