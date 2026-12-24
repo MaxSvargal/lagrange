@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-24
-status: draft
+status: approved
 metric: brief_body_bytes lower
 level: process
 depends_on: []
