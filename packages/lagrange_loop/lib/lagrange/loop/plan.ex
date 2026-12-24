@@ -97,7 +97,7 @@ defmodule Lagrange.Loop.Plan do
       model_of: &Config.model(config, :coder, Tasks.radius(root, &1.change))[:model],
       rule: config[:batch_rule],
       cap: config[:batch_tasks],
-      budget: config[:session_tokens]
+      budget: round(config[:session_tokens] * config[:soft_share])
     )
     |> Enum.map(&{&1.model, &1.tasks})
   end

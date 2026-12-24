@@ -15,9 +15,9 @@ defmodule Lagrange.Loop.BatchSizeTest do
   @sizes [
     {60_000, 0, 140_000, 80_000, nil},
     {30_000, 0, 150_000, 120_000,
-     "peak 150000 plus the estimate 120000 exceeds session_tokens 220000"},
+     "peak 150000 plus the estimate 120000 exceeds the soft share 220000"},
     {60_000, 140_000, 190_000, 50_000,
-     "peak 190000 plus the estimate 50000 exceeds session_tokens 220000"},
+     "peak 190000 plus the estimate 50000 exceeds the soft share 220000"},
     {nil, 0, 100_000, 100_000, nil},
     {41_000, 0, 41_000, 0, nil}
   ]

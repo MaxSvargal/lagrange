@@ -120,7 +120,7 @@ Apply the loop's numbers yourself, from the settings or these defaults:
 
 - `session_tokens` 220000: the most context one lane's session holds at
   its peak. Size each lane's work to fit with room for review.
-- `soft_share` 0.8: at this share of the budget a lane reaches a stable
+- `soft_share` 0.55, about 120 thousand tokens: at this share of the budget a lane reaches a stable
   point, commits and writes a partial note; you then continue in a fresh
   lane, split the rest, or, for a wrong approach, rewrite.
 - `batch_tasks` 6: at most this many tasks per lane session; tasks join a

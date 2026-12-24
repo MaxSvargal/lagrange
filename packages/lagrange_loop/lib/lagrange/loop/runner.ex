@@ -3892,7 +3892,7 @@ defmodule Lagrange.Loop.Runner do
             Batch.over_budget(
               session.peak,
               estimate(st, session, task),
-              st.config[:session_tokens]
+              round(st.config[:session_tokens] * st.config[:soft_share])
             )
       end
 

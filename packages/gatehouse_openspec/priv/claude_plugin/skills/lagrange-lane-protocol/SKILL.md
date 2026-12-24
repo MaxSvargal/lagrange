@@ -59,6 +59,7 @@ You are working in a worktree for one change, for an orchestrator or for the loo
 - **A Monitor only in a lane, for state no command can block on** (an exit file another host writes): one Monitor whose loop exits on every terminal state, with a timeout that covers the wait; then no TaskStop. A loop turn has no Monitor.
 - **A waiter's pause blocks without spinning** (`coding-loop/FR-10148`): `read -t 5 <> <(:)` waits its 5 s on an empty pipe at no CPU. Never `read -t 5 < /dev/zero`: it reads NUL bytes for the whole timeout and holds a core at 100%. Good: `until grep -q '^exit ' F; do read -t 5 <> <(:); done`. Bad: `until grep -q '^exit ' F; do read -t 5 < /dev/zero; done`. (advisory: a waiter's shell is not scanned)
 - **Send independent read-only calls (reads, greps, `git show`) in one message.**
+- **Make all of a task's edits first, then run its tests once.** (advisory: the order of an agent's calls is not scanned)
 - **Read a file once.** When you need more than two slices of one file, read it whole or in one wider range.
 - **Do not re-read a file to check your own Edit**: the tool reports a failed edit. Re-read only after a formatter, hook, merge or checkout changed it.
 - **Never skip a gate, a verify step, or a read needed for a correct edit to save calls.** (advisory: skipping a gate or a read is not scanned)
@@ -111,7 +112,7 @@ The reviewer refuses a hand-back that breaks one (skill `lagrange-reviewer`).
 
 ## Budget
 
-- Your prompt gives `session_tokens` and the soft share point. At the soft share, finish the step you are in, leave the tree at a stable point (gate green, or the task's diff kept and named), and hand back with a partial note. Never start a task you cannot finish inside the budget. (advisory: a session's budget is read by the runner, not by a gate step)
+- Your prompt gives `session_tokens` and the soft share point. At the soft share, or near 120 thousand tokens of context when your prompt names none, finish the step you are in, leave the tree at a stable point (gate green, or the task's diff kept and named), and hand over to a fresh session with a partial note: two short lists, done and open. Never start a task you cannot finish inside the budget. (advisory: a session's budget is read by the runner, not by a gate step)
 - **Never do a task the loop runs.** Tasks your brief lists under "the loop runs these; do not do them", or the `loop_tasks` field of your lane report (`mix gatehouse.lane.report`), are the loop's: leave them open and name them in the hand-back. The landing reports a task both did as `doubled` (`coding-loop/FR-241`). (advisory: the landing flags a doubled task; no gate refuses one)
 - Do not explore beyond your tasks. Read what the change and your brief name first; `mix gatehouse.brief --change <id>` prints the brief when your prompt carries none.
 - Before writing product code that bridges a platform seam, run `mix gatehouse.tier --points` (with `--search <word>`) and contribute to the point it lists instead of copying the platform module.
@@ -135,6 +136,7 @@ End with one message in this format (see `references/handback.md`):
 Head: <full sha> on <branch>
 Tasks: <id> - <verify step> - Fault-injection: <...> / Caught-by: <...>
 Ids taken: <requirement and scenario ids, or none>
+Lines: <the `lines:` line of `mix gatehouse.lane.report`>
 Gates: <each command and its result>
 Live check: <for a fix, the host command and its expected value (R2), else none>
 Decisions: <one line each, where recorded>
