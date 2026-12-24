@@ -85,11 +85,9 @@ defmodule Lagrange.Loop.PushedClaims do
   end
 
   # `coding-loop/FR-613/S4`: a branch whose commits `main` holds already,
-  # by patch or by a `Progress:` line, holds nothing; read once per tip and main.
+  # by patch or by a `Progress:` line, holds nothing; `Carried` keeps the answer.
   defp landed?(_root, nil, _sha, _changes), do: false
-
-  defp landed?(root, main, sha, changes),
-    do: cached(root, {:landed, sha, main}, fn -> Carried.landed?(root, main, sha, changes) end)
+  defp landed?(root, main, sha, changes), do: Carried.landed?(root, main, sha, changes)
 
   defp cached(root, sha, fun) do
     key = {__MODULE__, Path.expand(root), sha}

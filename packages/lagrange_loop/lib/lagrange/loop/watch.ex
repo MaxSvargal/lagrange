@@ -1889,7 +1889,8 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   The pool's room for a code loop (`coding-loop/FR-588`): `%{dir, size, free,
   parked, running}`, `parked` the short ids of ended loops still holding a
-  slot and `running` the count of the others; `nil` with no pool. A slot one of
+  slot and `running` the count of the others; `nil` with no pool. A slot the next
+  take returns (`Gc.reclaimable?/2`) is free; one a loop of
   `takers`, the loops about to take one, still waits for is not `free`.
   """
   @spec slots(map() | nil, [String.t()]) :: map() | nil
@@ -1897,7 +1898,8 @@ defmodule Lagrange.Loop.Watch do
   def slots(nil, _takers), do: nil
 
   def slots(pool, takers) do
-    holders = Gc.holders(Slot.held(pool.dir))
+    held = Enum.reject(Slot.held(pool.dir), fn {path, owner} -> Gc.reclaimable?(path, owner) end)
+    holders = Gc.holders(held)
     waiting = length(Enum.uniq(takers) -- Enum.map(holders, & &1["loop"]))
     {running, parked} = Enum.split_with(holders, &(&1["outcome"] == "running"))
 

@@ -205,6 +205,42 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     assert length(for [_, "merge-tree" | _] = c <- moved, do: c) == 1
   end
 
+  # guards: coding-loop/FR-10012 a watch tick that asks git about every
+  # unlanded lane again after each commit on main.
+  test "a move of main asks git again only about the branches it touches", ctx do
+    for n <- 1..5,
+        do: handback(ctx.main, "lane/o#{n}", %{"lib/o#{n}.ex" => "o"}, "O#{n}\n\nChange: fix-it")
+
+    assert length(Carried.handbacks(ctx.main)) == 5
+
+    main_moves(ctx.main, %{"lib/else.ex" => "e"})
+    {found, calls} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert length(found) == 5
+    assert trials(calls) == 0
+
+    main_moves(ctx.main, %{"lib/o3.ex" => "o"})
+    {found, calls} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert Enum.map(found, & &1.branch) |> Enum.sort() == ~w(lane/o1 lane/o2 lane/o4 lane/o5)
+    assert trials(calls) == 1
+
+    # A `Progress:` line in the change's tasks.md may cover any of its branches.
+    sha = rev(ctx.main, "origin/lane/o1")
+    tasks = "## 1. Fix\n\n- [ ] 1.1 Fix it\n  Progress: #{sha}\n"
+    main_moves(ctx.main, %{"openspec/changes/fix-it/tasks.md" => tasks})
+
+    assert Enum.map(Carried.handbacks(ctx.main), & &1.branch) |> Enum.sort() ==
+             ~w(lane/o2 lane/o4 lane/o5)
+  end
+
+  defp trials(calls), do: length(for [_, "merge-tree" | _] <- calls, do: 1)
+
+  defp main_moves(main, files) do
+    for {path, body} <- files, do: put(main, path, body)
+    git(main, ~w(add -A))
+    git(main, ~w(commit -q --no-verify -m main-moves))
+    git(main, ~w(push -q origin main))
+  end
+
   @tag scenario: "coding-loop/FR-10011/S1"
   test "landed?/4 runs no merge driver of .gitattributes", ctx do
     marker = Path.join(Path.dirname(ctx.main), "driver-ran")

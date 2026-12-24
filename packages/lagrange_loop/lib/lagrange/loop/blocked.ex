@@ -532,6 +532,7 @@ defmodule Lagrange.Loop.Blocked do
   def unmet(root, dir, base, tasks) do
     changes = tasks |> Enum.map(& &1.change) |> Enum.uniq()
     ids = tasks |> Enum.map(& &1.id) |> Enum.uniq()
+    refs = Enum.uniq([base, "HEAD"])
 
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -546,10 +547,9 @@ defmodule Lagrange.Loop.Blocked do
     |> Enum.flat_map(fn %{change: change, task: id, data: data} ->
       hold = data["hold"]
 
-      if waits?(hold) and not lifted?(dir, base, change, hold) and
-           not lifted?(dir, "HEAD", change, hold),
-         do: [{{change, id}, hold}],
-         else: []
+      if waits?(hold) and not Enum.any?(refs, &lifted?(dir, &1, change, hold)),
+        do: [{{change, id}, hold}],
+        else: []
     end)
     |> Map.new()
   end
