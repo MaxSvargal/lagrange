@@ -75,4 +75,3 @@
   when:
     - lagrange_repo_runtime_built is not skipped
     - lagrange_repo_runtime_built.rc == 0
-

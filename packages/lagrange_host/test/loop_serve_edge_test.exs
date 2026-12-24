@@ -230,29 +230,45 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       "home" => "/_app/"
     }
     @serving [%{"name" => "shop", "serve" => %{"domain" => "shop.example.test"}}]
+    @gate %{"row" => "shop", "check" => %{"port" => 4970, "path" => "/auth"}}
 
-    test "a proxied row asks for every gate account and passes the login on", %{tmp_dir: dir} do
+    test "a proxied row asks the sign-in check and passes its login on", %{tmp_dir: dir} do
       text =
         render(template("serve-gate.caddy.j2"), dir, %{
           "lagrange_serve_static" => @proxy,
-          "lagrange_serve_gate_owner" => ["shop", "h1"],
-          "lagrange_serve_gate_accounts" => [["vlad", "h2"]]
+          "lagrange_serve_gate" => @gate
         })
 
-      assert text =~ "basic_auth {\n\t\tshop h1\n\t\tvlad h2\n\t}"
+      assert text =~
+               "forward_auth 127.0.0.1:4970 {\n\t\turi /auth\n\t\tcopy_headers X-Remote-User\n\t}"
+
       assert text =~ "redir / /_app/ 302"
       assert text =~ "rewrite * /screens{uri}"
-      assert text =~ "reverse_proxy 127.0.0.1:4970"
-      assert text =~ "header_up X-Remote-User {http.auth.user.id}"
+      assert text =~ "header_up -Authorization"
+      refute text =~ "basic_auth"
     end
 
-    test "a proxied row without a gate, or a gate naming no serving row, is refused" do
-      gate = %{"row" => "shop", "users" => ["vlad"]}
-      assert ServeEdge.check_gate(gate, [@proxy], @serving) == :ok
+    # forward_auth fails closed: an unreachable check answers 502 unless a handle_errors lets it on.
+    test "the sign-in check stands before the proxy and nothing catches its failure", %{
+      tmp_dir: dir
+    } do
+      text =
+        render(template("serve-gate.caddy.j2"), dir, %{
+          "lagrange_serve_static" => @proxy,
+          "lagrange_serve_gate" => @gate
+        })
+
+      [before, _] = String.split(text, "reverse_proxy", parts: 2)
+      assert before =~ "forward_auth"
+      refute text =~ "handle_errors"
+    end
+
+    test "a proxied row without a gate, or a gate without a serving row or a check, is refused" do
+      assert ServeEdge.check_gate(@gate, [@proxy], @serving) == :ok
       assert {:error, message} = ServeEdge.check_gate(nil, [@proxy], @serving)
       assert message =~ "needs lagrange_serve_gate"
-      assert {:error, _} = ServeEdge.check_gate(%{"row" => "none"}, [@proxy], @serving)
-      assert {:error, _} = ServeEdge.check_gate(%{gate | "users" => ["shop"]}, [], @serving)
+      assert {:error, _} = ServeEdge.check_gate(%{@gate | "row" => "none"}, [@proxy], @serving)
+      assert {:error, _} = ServeEdge.check_gate(Map.delete(@gate, "check"), [], @serving)
     end
   end
 
