@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The lane gate runs a test file the `test_paths` of the tree's `mix.exs` name, and when a files run stops on a compile error it rebuilds the seat's own applications once and runs the files again (`deployment/FR-1623`).
 - `lagrange_loop_volume` defaults to `auto` (`deployment/FR-9354`): the converge probes the loop root with `lagrange-loop-volume probe` (`cp --reflink=always` of a scratch file) and makes and fills the XFS loop volume only where the probe finds full copies (ext4); `true` and `false` keep their meaning. An ext4 loop host gets the volume on its next converge; set `lagrange_loop_volume: false` to keep it off, and `lagrange_loop_volume_gb` to size it.
 - A loop row's env reaches its run units (`coding-loop/FR-10173`): the drop-in `20-row-env.conf` also sets `LAGRANGE_LOOP_ROW_ENV` to the row's env file, and each unit the watch starts reads that file after `loop.env`. Converge the loop hosts to apply it; the converge restarts each watch whose drop-in changed.
 - The `loop_host` role no longer runs the nightly whole proof or the weekly lock refresh: `lagrange_loop_green_full_schedule` defaults to empty, which writes `lagrange-green-full.service` without its timer and removes a timer a converge wrote before (set a calendar to restore it, `deployment/FR-295`); the role installs neither `lagrange-deps-refresh` nor its units, `lagrange_loop_deps_refresh_schedule` is gone, and a converge removes the installed helper and stops and removes the units. The probe's `proof` row is ok without the timer. Converge the loop host to apply it.

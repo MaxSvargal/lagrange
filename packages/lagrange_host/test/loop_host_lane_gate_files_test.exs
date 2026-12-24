@@ -27,6 +27,11 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     echo "warning: a compile warning"
     case "$*" in
       *ok_test.exs) sleep 1 ;;
+      *stale_test.exs*)
+        if [ -e _build/test/lib/demo/stale ]; then
+          printf '== Compilation error in file lib/auth_event.ex ==\n** (UndefinedFunctionError) boom\n'; exit 1
+        fi ;;
+      *red_test.exs*) printf '== Compilation error in file lib/red.ex ==\n** (CompileError) boom\n'; exit 1 ;;
       *boom_test.exs*) echo "** (CompileError) test/boom_test.exs:1: boom"; exit 1 ;;
       *dropped_test.exs*) echo "FATAL 3D000 (invalid_catalog_name) database \"lagrange_test_1_ab_x\" does not exist"; exit 0 ;;
       *none_test.exs*) printf "\nFinished in 0.0 seconds\n0 tests, 0 failures\n"; exit 0 ;;
@@ -128,6 +133,12 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     )
   end
 
+  # A further run of a test: a gate nested in a seat books that seat's CPU as the cost of its first run.
+  defp again(dir, gate) do
+    File.rm(Path.join(cost_dir(dir), "runs"))
+    gate(dir, gate)
+  end
+
   @tag scenario: ["deployment/FR-1623/S1", "testing/FR-1593/S1"]
   test "the named files run in the directories that hold their test/, a line where given", %{
     tmp_dir: dir
@@ -162,7 +173,7 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     refute out =~ "Resolving Hex dependencies", out
     refute out =~ "Finished in", out
 
-    {green, 0} = gate(dir, "files:packages/a/test/ok_test.exs")
+    {green, 0} = again(dir, "files:packages/a/test/ok_test.exs")
     refute green =~ "warning: a compile warning", green
     assert green =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, green
   end
@@ -173,19 +184,19 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     assert out =~ "does not exist\nfiles: . printed no test summary\n", out
     assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
 
-    {out, 1} = gate(dir, "files:test/none_test.exs")
+    {out, 1} = again(dir, "files:test/none_test.exs")
     assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
 
-    {out, 1} = gate(dir, "files:test/excluded_test.exs:9")
+    {out, 1} = again(dir, "files:test/excluded_test.exs:9")
     assert out =~ ~r/\nfiles: 2 tests, 0 failures in 1 directories, exit 1\n/, out
 
-    {out, 0} = gate(dir, "files:packages/a/test/ok_test.exs,test/excluded_test.exs")
+    {out, 0} = again(dir, "files:packages/a/test/ok_test.exs,test/excluded_test.exs")
     assert out =~ ~r/\nfiles: 5 tests, 0 failures in 2 directories, exit 0\n/, out
 
-    {out, 1} = gate(dir, "files:test/modern_empty_test.exs")
+    {out, 1} = again(dir, "files:test/modern_empty_test.exs")
     assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
 
-    {out, 0} = gate(dir, "files:test/modern_test.exs")
+    {out, 0} = again(dir, "files:test/modern_test.exs")
     refute out =~ "printed no test summary", out
     assert out =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, out
   end
@@ -210,6 +221,64 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     end
 
     assert File.read!(Path.join(dir, "stub.log")) == ""
+  end
+
+  # guards: deployment/FR-1623 a contract test the consumer's own mix.exs names is refused by the seat.
+  test "a file in the test_paths of mix.exs runs, one outside them is refused", %{tmp_dir: dir} do
+    project(
+      dir,
+      ~s|[app: :demo, version: "0.1.0", test_paths: ["test", "openspec/changes/a/contract"]]|
+    )
+
+    {out, 0} = gate(dir, "files:openspec/changes/a/contract/a_test.exs:3")
+    assert out =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, out
+
+    assert File.read!(Path.join(dir, "stub.log")) =~
+             "mix test openspec/changes/a/contract/a_test.exs:3 in clone "
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    {out, 2} = again(dir, "files:openspec/changes/b/contract/b_test.exs")
+    assert out =~ "openspec/changes/b/contract/b_test.exs is not under a test/ directory", out
+    refute File.read!(Path.join(dir, "stub.log")) =~ "mix test"
+  end
+
+  # guards: deployment/FR-1623 a beam another tree left in the seat's build is told as a red of the lane.
+  test "a compile error on a stale build is rebuilt and run once more", %{tmp_dir: dir} do
+    project(dir, ~s|[app: :demo, version: "0.1.0"]|)
+    build = Path.join(dir, "clone/_build/test/lib")
+    for app <- ~w(demo ash), do: File.mkdir_p!(Path.join(build, app))
+    for app <- ~w(demo ash), do: File.write!(Path.join([build, app, "stale"]), "")
+
+    {out, 0} = gate(dir, "files:test/stale_test.exs")
+    assert out =~ "files: . met a stale build of the seat; the seat rebuilt it", out
+    assert out =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, out
+    refute out =~ "Compilation error", out
+    assert File.exists?(Path.join(build, "ash/stale"))
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    {out, 1} = again(dir, "files:test/red_test.exs")
+    assert out =~ "files: . does not compile on a clean build either", out
+    assert out =~ "== Compilation error in file lib/red.ex ==", out
+    assert [_, _] = Regex.scan(~r/^mix test /m, File.read!(Path.join(dir, "stub.log")))
+  end
+
+  defp project(dir, config) do
+    work = Path.join(dir, "work")
+
+    File.write!(Path.join(work, "mix.exs"), """
+    defmodule Demo.MixProject do
+      use Mix.Project
+
+      def project do
+        #{config}
+      end
+    end
+    """)
+
+    File.write!(Path.join(work, ".gitignore"), "_build\ndeps\n")
+    git(dir, ["-C", work, "add", "-A"])
+    git(dir, ["-C", work, "commit", "-q", "-m", "a project"])
+    git(dir, ["-C", work, "bundle", "create", "-q", Path.join(dir, "b.bundle"), "main~2..main"])
   end
 
   defp cost_dir(dir), do: Path.join(dir, "logs/lane-gate-demo-cost")

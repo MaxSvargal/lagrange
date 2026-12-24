@@ -1,8 +1,8 @@
 defmodule Lagrange.Loop.FocusedTests do
   @moduledoc """
   A coder's focused test run, `mix lagrange.focus` (`coding-loop/FR-1660`).
-  Each path names a `*_test.exs` file under a `test/` directory, relative to
-  the checkout, with an optional `:LINE`. The precommit route
+  Each path names a `*_test.exs` file under a `test/` directory or one of the
+  project's `test_paths`, relative to the checkout, with an optional `:LINE`. The precommit route
   (`Lagrange.Loop.Gate.Route`, kind `mix precommit`) decides where they run:
   a remote seat gets the worktree's tree as a bundle on its
   `lagrange-lane-gate REPO files:PATH,...` entry (`deployment/FR-1623`,
@@ -111,18 +111,20 @@ defmodule Lagrange.Loop.FocusedTests do
 
   @doc """
   `{:ok, paths}` relative to `dir`, or `{:error, reason}`: each a relative
-  path of a `*_test.exs` file under a `test/` directory, with an optional
-  `:LINE`, as the entry's `files:` gate takes it. An absolute path inside
+  path of a `*_test.exs` file under a `test/` directory or `test_paths` (those
+  of the running Mix project), with an optional `:LINE`, as the entry's
+  `files:` gate takes it. An absolute path inside
   `dir` is made relative.
   """
-  @spec gate(Path.t(), [String.t()]) :: {:ok, [String.t()]} | {:error, String.t()}
-  def gate(_dir, []), do: {:error, "name at least one test file"}
+  @spec gate(Path.t(), [String.t()], [String.t()]) :: {:ok, [String.t()]} | {:error, String.t()}
+  def gate(dir, paths, test_paths \\ Mix.Project.config()[:test_paths] || [])
+  def gate(_dir, [], _test_paths), do: {:error, "name at least one test file"}
 
-  def gate(dir, paths) do
+  def gate(dir, paths, test_paths) do
     Enum.reduce_while(paths, {:ok, []}, fn path, {:ok, acc} ->
       relative = relative(dir, path)
 
-      case refusal(relative) do
+      case refusal(relative, test_paths) do
         nil -> {:cont, {:ok, acc ++ [relative]}}
         why -> {:halt, {:error, "#{path} #{why}"}}
       end
@@ -132,7 +134,7 @@ defmodule Lagrange.Loop.FocusedTests do
   defp relative(dir, "/" <> _ = path), do: Path.relative_to(path, Path.expand(dir))
   defp relative(_dir, path), do: path
 
-  defp refusal(path) do
+  defp refusal(path, test_paths) do
     file = path |> String.split(":", parts: 2) |> hd()
 
     cond do
@@ -143,8 +145,9 @@ defmodule Lagrange.Loop.FocusedTests do
       not String.ends_with?(file, "_test.exs") ->
         "is not a test file (*_test.exs)"
 
-      not (String.starts_with?(file, "test/") or String.contains?(file, "/test/")) ->
-        "is not under a test/ directory"
+      not (String.contains?("/" <> file, "/test/") or
+               String.starts_with?(file, Enum.map(test_paths, &(&1 <> "/")))) ->
+        "is not under a test/ directory, nor in the test_paths of mix.exs"
 
       true ->
         nil
@@ -172,7 +175,13 @@ defmodule Lagrange.Loop.FocusedTests do
   end
 
   defp app_dir("test/" <> _), do: "."
-  defp app_dir(path), do: path |> String.split("/test/", parts: 2) |> hd()
+
+  defp app_dir(path) do
+    case String.split(path, "/test/", parts: 2) do
+      [app, _file] -> app
+      [_path] -> "."
+    end
+  end
 
   defp env(dir, app) do
     deps = Path.join(Path.expand(dir), "deps")
