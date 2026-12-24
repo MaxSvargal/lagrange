@@ -1,8 +1,11 @@
 # protects: coding-loop/FR-1948 a running loop keeps the code it started with when its checkout is rebuilt under it
 defmodule Lagrange.Loop.LiveCodeTest do
-  use ExUnit.Case, async: true
+  use Lagrange.Loop.Case, async: false
+
+  import ExUnit.CaptureIO
 
   alias Lagrange.Loop.LiveCode
+  alias Mix.Tasks.Lagrange.Loop, as: LoopTask
 
   @moduletag tmp_dir: true
 
@@ -62,6 +65,52 @@ defmodule Lagrange.Loop.LiveCodeTest do
 
     assert step.run() == :started
     refute :code.is_loaded(added)
+  end
+
+  for {name, args} <- [
+        {"the MCP server", ["mcp"]},
+        {"a delivery", ["deliver", "00000000"]}
+      ] do
+    @tag scenario: "coding-loop/FR-1948/S1"
+    test "#{name} loads a module its start did not need, before its beam goes", %{dir: root} do
+      lazy = lazy_beam!()
+      {:ok, log} = :logger.get_handler_config(:default)
+
+      on_exit(fn ->
+        _ = :logger.remove_handler(:default)
+        :logger.add_handler(:default, log.module, Map.drop(log, [:id, :module]))
+      end)
+
+      capture_io("", fn ->
+        try do
+          LoopTask.command(unquote(args), root: root)
+        rescue
+          Mix.Error -> :ok
+        end
+      end)
+
+      File.rm!(lazy.beam)
+      assert apply(lazy.module, :run, []) == :started
+    end
+  end
+
+  defp lazy_beam! do
+    n = System.unique_integer([:positive])
+    lib = Path.join(Mix.Project.build_path(), "lib/live_code_fixture_#{n}")
+    ebin = Path.join(lib, "ebin")
+    module = Module.concat([LiveCodeFixture, "Lazy#{n}"])
+    File.mkdir_p!(ebin)
+    write(ebin, beams("defmodule #{inspect(module)}, do: (def run, do: :started)"))
+    :code.add_path(String.to_charlist(ebin))
+
+    on_exit(fn ->
+      :code.del_path(String.to_charlist(ebin))
+      unload(module)
+      File.rm_rf!(lib)
+    end)
+
+    refute :code.is_loaded(module)
+    %{module: module, beam: Path.join(ebin, "#{module}.beam")}
   end
 
   test "a module outside the directory is not loaded", %{tmp_dir: dir} do

@@ -787,6 +787,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-009`: standard output carries the protocol, so the
   # log goes to standard error.
   defp mcp do
+    preload()
     _ = :logger.remove_handler(:default)
 
     :ok =
@@ -2826,6 +2827,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # variable is restored as they return, raise or exit: a test that runs the task in the same
   # node never leaves the actor set for the tests after it.
   defp as_runner(fun) do
+    preload()
     before = System.get_env("GATEHOUSE_ACTOR")
     System.put_env("GATEHOUSE_ACTOR", "runner")
 
@@ -2836,6 +2838,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
         do: System.put_env("GATEHOUSE_ACTOR", before),
         else: System.delete_env("GATEHOUSE_ACTOR")
     end
+  end
+
+  # `coding-loop/FR-1948`: a process that lives through a switch of the runtime keeps its code.
+  defp preload do
+    :ok = Lagrange.Loop.Runtime.hold(cwd())
+    Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())
   end
 
   defp with_repo(fun, schema \\ :checked) do
@@ -3065,7 +3073,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp checked(_name, {:warning, reasons}), do: "warning: " <> Enum.join(reasons, "; ")
 
   defp loop(changes, opts, profile) do
-    Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())
+    preload()
 
     with_repo(fn ->
       passed = file_holds(changes, opts)
