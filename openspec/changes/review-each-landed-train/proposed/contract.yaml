@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12247/S1
+    test: test/lagrange/loop/train_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12247/S2
+    test: test/lagrange/loop/train_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12247/S3
+    test: test/lagrange/loop/train_review_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12247/S4
+    test: test/lagrange/loop/train_review_test.exs
+    app: lagrange_loop

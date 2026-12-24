@@ -41,12 +41,19 @@ defmodule Lagrange.Loop.Turn.Review do
             "line" => %{"type" => "integer"},
             "message" => %{"type" => "string"},
             "fix" => %{"type" => "string"},
-            "blocking" => %{"type" => "boolean"}
+            "blocking" => %{"type" => "boolean"},
+            "severity" => %{"type" => "string", "enum" => ["high", "medium", "low"]},
+            "input" => %{"type" => "string"},
+            "area" => %{
+              "type" => "string",
+              "enum" => ["money", "stock", "access", "tenant", "other"]
+            }
           },
           "required" => ["message"]
         }
       },
       "summary" => %{"type" => "string"},
+      "unread" => %{"type" => "array", "items" => %{"type" => "string"}},
       "checklist" => %{
         "type" => "array",
         "items" => %{
@@ -252,6 +259,7 @@ defmodule Lagrange.Loop.Turn.Review do
       verdict: String.to_existing_atom(v),
       findings: Enum.map(findings, &finding/1),
       checklist: List.wrap(note["checklist"]),
+      unread: List.wrap(note["unread"]),
       session: session,
       model: model
     }
@@ -302,7 +310,10 @@ defmodule Lagrange.Loop.Turn.Review do
       line: f["line"],
       message: f["message"] || "",
       fix: f["fix"],
-      blocking: Map.get(f, "blocking", true)
+      blocking: Map.get(f, "blocking", true),
+      severity: f["severity"],
+      input: f["input"],
+      area: f["area"]
     }
   end
 end

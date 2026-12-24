@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-24
+status: draft
+level: platform
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent
+metric: landed_code_ranges_without_review lower

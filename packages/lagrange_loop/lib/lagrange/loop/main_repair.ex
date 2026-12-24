@@ -328,12 +328,12 @@ defmodule Lagrange.Loop.MainRepair do
   @doc """
   Starts the repair session of `request` (`:sha`, `:log`, `:base`, `:change`)
   in `root`: the branch `repair/CHANGE` from the base head with the generated
-  change committed, run by `Lagrange.Loop.Watch.run_unit/3`.
+  change of `files` committed, run by `Lagrange.Loop.Watch.run_unit/3`.
   """
-  @spec start(Path.t(), map()) :: {:ok, String.t()} | {:error, String.t()}
-  def start(root, request) do
+  @spec start(Path.t(), map(), (map() -> map())) :: {:ok, String.t()} | {:error, String.t()}
+  def start(root, request, files \\ &files/1) do
     with :ok <- units(),
-         {:ok, branch} <- prepare(root, request),
+         {:ok, branch} <- prepare(root, request, files),
          {:ok, _unit} <-
            Lagrange.Loop.Watch.run_unit(root, [request.change],
              base: request.base,
@@ -348,10 +348,11 @@ defmodule Lagrange.Loop.MainRepair do
 
   @doc """
   Writes the branch `repair/CHANGE` of `request`: the base head and one
-  commit holding `files/1`, made through a private index so no hook runs.
+  commit holding `files` of it, made through a private index so no hook runs. The commit's
+  subject and approval rule are the request's `:why` and `:rule`, a red main's by default.
   """
-  @spec prepare(Path.t(), map()) :: {:ok, String.t()} | {:error, term()}
-  def prepare(root, request) do
+  @spec prepare(Path.t(), map(), (map() -> map())) :: {:ok, String.t()} | {:error, term()}
+  def prepare(root, request, files \\ &files/1) do
     branch = "repair/" <> request.change
 
     with {:ok, head} <- Git.run(root, ["rev-parse", request.base <> "^{commit}"]),
@@ -361,7 +362,7 @@ defmodule Lagrange.Loop.MainRepair do
              %{schema: schema(root, head), tracked: MapSet.new(String.split(tree, "\n"))},
              request
            ),
-         {:ok, _} <- branch(root, branch, head, files(request)),
+         {:ok, _} <- branch(root, branch, head, files.(request), message(request)),
          do: {:ok, branch}
   end
 
@@ -397,8 +398,7 @@ defmodule Lagrange.Loop.MainRepair do
     sha = request.sha
 
     %{
-      (dir <> "/.openspec.yaml") =>
-        "schema: #{request[:schema] || "lagrange"}\nstatus: approved\nlevel: platform\nblast_radius: coupled\nskip_specs: true\n",
+      (dir <> "/.openspec.yaml") => metadata(request, "coupled"),
       (dir <> "/proposal.md") =>
         "## Why\n\nThe proof of main at `#{sha}` failed (log `#{log_path(request.log)}`). " <>
           "The loop repairs a red main forward by itself (`coding-loop/FR-2231`)." <>
@@ -413,6 +413,13 @@ defmodule Lagrange.Loop.MainRepair do
           "\n\n" <>
           indent(log_tail(request.log, request[:tracked] || MapSet.new())) <> "\n"
     }
+  end
+
+  @doc "The `.openspec.yaml` of a generated repair change of blast radius `radius`."
+  @spec metadata(map(), String.t()) :: String.t()
+  def metadata(request, radius) do
+    "schema: #{request[:schema] || "lagrange"}\nstatus: approved\nlevel: platform\n" <>
+      "blast_radius: #{radius}\nskip_specs: true\n"
   end
 
   # coding-loop/FR-10023: the culprit the check's bisect named, never reverted.
@@ -504,7 +511,7 @@ defmodule Lagrange.Loop.MainRepair do
   defp indent(text), do: text |> String.split("\n") |> Enum.map_join("\n", &("  " <> &1))
 
   # Commits `files` over `head` to `branch` through a private index, running no hook.
-  defp branch(root, branch, head, files) do
+  defp branch(root, branch, head, files, message) do
     Gatehouse.TempPath.with_path("main-repair", fn index ->
       env = [{"GIT_INDEX_FILE", index}]
 
@@ -514,7 +521,7 @@ defmodule Lagrange.Loop.MainRepair do
            {:ok, commit} <-
              Git.run(
                root,
-               ["commit-tree", String.trim(tree), "-p", head, "-m", message(files)],
+               ["commit-tree", String.trim(tree), "-p", head, "-m", message],
                env: env
              ) do
         Git.run(root, ["update-ref", "refs/heads/" <> branch, String.trim(commit)])
@@ -547,10 +554,8 @@ defmodule Lagrange.Loop.MainRepair do
     end)
   end
 
-  defp message(files) do
-    change = files |> Map.keys() |> hd() |> Path.dirname() |> Path.basename()
-
-    "Open #{change} to repair a red main\n\n" <>
-      "Approved-By: runner\nApproval-Rule: coding-loop/FR-2231\n"
+  defp message(request) do
+    "Open #{request.change} to #{request[:why] || "repair a red main"}\n\n" <>
+      "Approved-By: runner\nApproval-Rule: #{request[:rule] || "coding-loop/FR-2231"}\n"
   end
 end
