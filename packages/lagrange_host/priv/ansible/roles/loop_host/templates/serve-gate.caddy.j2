@@ -1,0 +1,22 @@
+# Written by the loop_host role (deployment/FR-401); a hand edit is restored.
+{{ lagrange_serve_static.domains | join(', ') }} {
+	header X-Robots-Tag noindex
+{% if lagrange_serve_static.home is defined %}
+	redir / {{ lagrange_serve_static.home }} 302
+{% endif %}
+{% if lagrange_serve_static.prefix is defined %}
+	rewrite * {{ lagrange_serve_static.prefix }}{uri}
+{% endif %}
+	basic_auth {
+{% for account in [lagrange_serve_gate_owner] + lagrange_serve_gate_accounts | default([]) %}
+		{{ account[0] }} {{ account[1] }}
+{% endfor %}
+	}
+{% if lagrange_serve_static.encode | default([]) | length > 0 %}
+	encode {{ lagrange_serve_static.encode | join(' ') }}
+{% endif %}
+	reverse_proxy 127.0.0.1:{{ lagrange_serve_static.port }} {
+		header_up X-Remote-User {http.auth.user.id}
+		header_up -Authorization
+	}
+}
