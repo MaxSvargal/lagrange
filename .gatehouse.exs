@@ -288,6 +288,7 @@
       Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.ClaimFetch,
+      Ops.Gates.SourceRules.TempNames,
       Gatehouse.SourceRules.NewExports,
       Gatehouse.DebtMarkers,
       Ops.Gates.SourceRules.CommentBudget,

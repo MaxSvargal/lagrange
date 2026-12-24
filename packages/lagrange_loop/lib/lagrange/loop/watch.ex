@@ -3395,7 +3395,8 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   Whether the loop owner `owner` still runs: a run or delivery unit the
   user manager reports active (its `systemctl` found on `path`), else a
-  live process id.
+  live process id. A `systemctl` that fails or runs past its deadline says
+  nothing of the unit, which then counts as running.
   """
   @spec alive?(String.t(), String.t()) :: boolean()
   def alive?(@unit <> _ = unit, path), do: active?(unit, path)
@@ -3415,7 +3416,7 @@ defmodule Lagrange.Loop.Watch do
   defp active?(unit, path) do
     case systemd(path, "systemctl", ["--user", "show", "-p", "ActiveState", "--value", unit]) do
       {:ok, state} -> String.trim(state) in ~w(active activating reloading deactivating)
-      {:error, _} -> false
+      {:error, _} -> find("systemctl", path) != nil
     end
   end
 

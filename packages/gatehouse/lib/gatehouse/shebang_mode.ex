@@ -39,10 +39,9 @@ defmodule Gatehouse.ShebangMode do
   defp scripts([], _root), do: []
 
   defp scripts(files, root) do
-    list = Path.join(System.tmp_dir!(), "shebang-#{System.unique_integer([:positive])}")
-    File.write!(list, Enum.map(files, fn {object, _path} -> [object, "\n"] end))
+    Gatehouse.TempPath.with_path("shebang", fn list ->
+      File.write!(list, Enum.map(files, fn {object, _path} -> [object, "\n"] end))
 
-    try do
       {out, 0} =
         System.cmd("sh", ["-c", ~s(git cat-file --batch < "$1"), "sh", list],
           cd: root,
@@ -53,9 +52,7 @@ defmodule Gatehouse.ShebangMode do
       |> Enum.zip(starts(out, []))
       |> Enum.filter(&match?({_, "#!"}, &1))
       |> Enum.map(&(&1 |> elem(0) |> elem(1)))
-    after
-      File.rm(list)
-    end
+    end)
   end
 
   # The first two bytes of each blob in `git cat-file --batch` output:

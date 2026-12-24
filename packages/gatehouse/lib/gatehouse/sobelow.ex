@@ -164,22 +164,14 @@ defmodule Gatehouse.Sobelow do
   end
 
   defp sobelow(dir, root, argv) do
-    out =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-sobelow-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("gatehouse-sobelow", fn out ->
+      args = ["sobelow", "--format", "json", "--out", out, "--root", dir, "--threshold", "medium"]
 
-    args = ["sobelow", "--format", "json", "--out", out, "--root", dir, "--threshold", "medium"]
-
-    try do
       case System.cmd("mix", args ++ argv, cd: root, stderr_to_stdout: true) do
         {_output, 0} -> review(dir, File.read!(out), root)
         {output, status} -> ["mix sobelow exited #{status}:\n#{output}"]
       end
-    after
-      File.rm(out)
-    end
+    end)
   end
 
   # The problems of sobelow's JSON report `json` for the project `dir`: rows

@@ -673,10 +673,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   defp prepare(dir, env) do
     script = Application.app_dir(:gatehouse_openspec, @script)
-    input = Path.join(System.tmp_dir!(), "lane-new-#{System.unique_integer([:positive])}.json")
-    File.write!(input, JSON.encode!(%{hook_event_name: "SessionStart", cwd: dir}))
 
-    try do
+    Gatehouse.TempPath.with_path("lane-new", ".json", fn input ->
+      File.write!(input, JSON.encode!(%{hook_event_name: "SessionStart", cwd: dir}))
+
       {out, status} =
         System.shell("#{script} < #{input}",
           env: Enum.map(@unset, &{&1, nil}) ++ [{"GATEHOUSE_PREPARE_WAIT", "86400"}] ++ env,
@@ -687,9 +687,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         nil when status == 0 -> {:ok, dir}
         text -> {:error, "#{dir} was created but not prepared:\n" <> (text || out)}
       end
-    after
-      File.rm(input)
-    end
+    end)
   end
 
   defp context(out) do

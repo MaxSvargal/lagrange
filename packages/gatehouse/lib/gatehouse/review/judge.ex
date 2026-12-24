@@ -49,24 +49,21 @@ defmodule Gatehouse.Review.Judge do
   end
 
   defp call(cmd, names, input, root) do
-    path = Path.join(System.tmp_dir!(), "gatehouse-judge-#{System.unique_integer([:positive])}")
-    File.write!(path, input)
+    Gatehouse.TempPath.with_path("gatehouse-judge", fn path ->
+      File.write!(path, input)
 
-    env =
-      for name <- ["PATH" | names], value = System.get_env(name), uniq: true do
-        "#{name}=#{value}"
-      end
+      env =
+        for name <- ["PATH" | names], value = System.get_env(name), uniq: true do
+          "#{name}=#{value}"
+        end
 
-    try do
       case System.cmd("env", ["-i" | env] ++ ["sh", "-c", cmd <> ~s( < "$1"), "sh", path],
              cd: root
            ) do
         {out, 0} -> parse(out)
         {_, code} -> {:not_run, "the judge exited #{code}"}
       end
-    after
-      File.rm(path)
-    end
+    end)
   end
 
   defp parse(out) do

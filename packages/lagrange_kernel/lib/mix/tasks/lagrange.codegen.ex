@@ -8,7 +8,8 @@ defmodule Mix.Tasks.Lagrange.Codegen do
   `priv/repo/migrations` (`platform/FR-330`). The product layer also takes the
   domains of each running extension with no `migrations_path/0`. A layer
   fetched under `deps/` is checked, and its drift is reported by package name,
-  never written.
+  never written. What a run writes has a table's columns and keys before the
+  foreign keys that point at them.
 
       mix lagrange.codegen [NAME] [ARGS]
   """
@@ -53,12 +54,18 @@ defmodule Mix.Tasks.Lagrange.Codegen do
     Enum.each(layers, &run_layer(&1, args, codegen))
   end
 
-  defp run_layer(%{check?: false} = layer, args, codegen),
-    do: codegen.(args ++ argv(layer, layer.source))
+  defp run_layer(%{check?: false} = layer, args, codegen) do
+    before = migrations(layer.source)
+    codegen.(args ++ argv(layer, layer.source))
+    Lagrange.Platform.MigrationOrder.fix(migrations(layer.source) -- before)
+  end
 
   defp run_layer(%{app: app, source: source} = layer, args, codegen) do
     scratch =
-      Path.join(System.tmp_dir!(), "lagrange_codegen_#{System.unique_integer([:positive])}")
+      Path.join(
+        System.tmp_dir!(),
+        "lagrange_codegen-#{System.pid()}-#{:rand.uniform(1_000_000_000)}"
+      )
 
     priv = Path.join(source, "priv")
     File.mkdir_p!(scratch)
@@ -77,6 +84,8 @@ defmodule Mix.Tasks.Lagrange.Codegen do
       File.rm_rf!(scratch)
     end
   end
+
+  defp migrations(source), do: Path.wildcard(Path.join(source, "priv/repo/migrations/*.exs"))
 
   defp argv(layer, root),
     do: [

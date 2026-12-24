@@ -72,7 +72,11 @@ defmodule Mix.Tasks.Host.Rehearse do
   end
 
   defp fixture(name, opts) do
-    work = Path.join(System.tmp_dir!(), "host-rehearse-#{System.unique_integer([:positive])}")
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "host-rehearse-#{System.pid()}-#{:rand.uniform(1_000_000_000)}"
+      )
 
     try do
       case LagrangeHost.Rehearse.run(LagrangeHost.Rehearse.fixture(name), work) do

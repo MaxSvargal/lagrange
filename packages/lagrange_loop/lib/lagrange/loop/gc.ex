@@ -329,10 +329,10 @@ defmodule Lagrange.Loop.Gc do
 
   defp write_attic(path, name) do
     index = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
-    tmp = Path.join(System.tmp_dir!(), "gc-attic-#{System.unique_integer([:positive])}")
-    env = [{"GIT_INDEX_FILE", tmp}]
 
-    try do
+    Gatehouse.TempPath.with_path("gc-attic", fn tmp ->
+      env = [{"GIT_INDEX_FILE", tmp}]
+
       File.cp!(index, tmp)
 
       with {:ok, _} <- Git.run(path, ["add", "-A"], env: env),
@@ -346,9 +346,7 @@ defmodule Lagrange.Loop.Gc do
       else
         _ -> {:error, "attic not written"}
       end
-    after
-      File.rm(tmp)
-    end
+    end)
   end
 
   defp identity do

@@ -12,10 +12,7 @@ defmodule Gatehouse.Handback.Checks do
   @spec run([String.t()], Path.t(), [{String.t(), String.t() | nil}]) ::
           {String.t(), non_neg_integer()}
   def run(argv, dir, env) do
-    log =
-      Path.join(System.tmp_dir!(), "gatehouse-handback-#{System.unique_integer([:positive])}.log")
-
-    try do
+    Gatehouse.TempPath.with_path("gatehouse-handback", ".log", fn log ->
       {_, status} =
         System.cmd("/bin/sh", ["-c", ~S(exec "$@" >"$0" 2>&1), log | argv], cd: dir, env: env)
 
@@ -23,8 +20,6 @@ defmodule Gatehouse.Handback.Checks do
         {:ok, out} -> {out, status}
         {:error, reason} -> {"hand-back: no output from the checks: #{reason}", status}
       end
-    after
-      File.rm(log)
-    end
+    end)
   end
 end

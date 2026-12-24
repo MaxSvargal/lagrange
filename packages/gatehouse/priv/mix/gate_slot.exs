@@ -1032,7 +1032,7 @@ defmodule Gatehouse.GateSlot.Offload do
       copy =
         Path.join(
           System.tmp_dir!(),
-          "gate-slot-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+          "gate-slot-index-#{System.pid()}-#{:rand.uniform(1_000_000_000)}"
         )
 
       try do
@@ -1404,11 +1404,7 @@ defmodule Gatehouse.GateSlot.Offload do
   defp number(value), do: Float.to_string(Float.round(value * 1.0, 2))
 
   defp temp(name),
-    do:
-      Path.join(
-        System.tmp_dir!(),
-        "#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    do: Path.join(System.tmp_dir!(), "#{name}-#{System.pid()}-#{:rand.uniform(1_000_000_000)}")
 
   defp git(args, env \\ [], cd \\ ".") do
     case System.cmd("git", args, env: env, stderr_to_stdout: true, cd: cd) do

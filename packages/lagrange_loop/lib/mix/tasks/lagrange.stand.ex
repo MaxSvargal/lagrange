@@ -42,7 +42,7 @@ defmodule Mix.Tasks.Lagrange.Stand do
 
     scratch =
       opts[:scratch] ||
-        Path.join(System.tmp_dir!(), "lagrange-stand-#{System.unique_integer([:positive])}")
+        Gatehouse.TempPath.path("lagrange-stand")
 
     results = with_repo(fn -> Enum.map(scenarios, &run_one(&1, scratch, live)) end)
     if opts[:scratch] == nil, do: File.rm_rf!(scratch)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Gatehouse.TempPath` names every temporary path by OS pid and a random part, and `with_path/3` removes it after use, so two processes or accounts never meet at one name.
 - `Gatehouse.MergeDrivers.ash_sections/2`, run by every landing (loop lander, `mix gatehouse.hotfix.land`, `mix lagrange.ship`), also runs `mix gatehouse.api --write` when the tree tracks a snapshot and commits what it rewrote as `api: regenerate package snapshots`, so a package's `api.snapshot` never lags the source a landing merged.
 
 - `Gatehouse.SourceRules.DbInLoop` (`testing/FR-12194`, change `flag-database-calls-in-loops`): `db_in_loop` names a database call (an `Ash` read or write, a `Repo` call, a module of `source_rules: [db_in_loop: [modules:]]`, or a function of the same file that makes one) inside an `Enum` callback or a `for` body; `filter_after_read` names an `Enum` filter, count, sum or reduce over a variable bound from such a call in the same function. Seams rows permit a file with its reason; `db_in_loop: [baseline:]` counts existing hits per file, so only new ones fail.

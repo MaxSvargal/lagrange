@@ -76,7 +76,7 @@ defmodule Gatehouse.Environment do
   @spec write_probe(Path.t()) :: :ok | {:error, atom()}
   def write_probe(root) do
     Enum.find_value(Disk.paths(root), :ok, fn dir ->
-      file = Path.join(dir, ".gatehouse-probe-#{System.unique_integer([:positive])}")
+      file = Path.join(dir, ".gatehouse-probe-#{Gatehouse.TempPath.unique()}")
 
       with :ok <- File.mkdir_p(dir),
            :ok <- File.write(file, "x") do

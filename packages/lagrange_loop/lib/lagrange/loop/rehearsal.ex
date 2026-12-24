@@ -110,7 +110,7 @@ defmodule Lagrange.Loop.Rehearsal do
 
     scratch =
       opts[:scratch] ||
-        Path.join(System.tmp_dir!(), "lagrange-rehearsal-#{System.unique_integer([:positive])}")
+        Gatehouse.TempPath.path("lagrange-rehearsal")
 
     migrations = opts[:migrations] || migrations()
     agent = Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli)

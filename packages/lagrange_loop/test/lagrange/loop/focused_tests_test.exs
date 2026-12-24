@@ -138,6 +138,17 @@ defmodule Lagrange.Loop.FocusedTestsTest do
              {:ok, ["test/a_test.exs:4"]}
   end
 
+  # guards: deployment/FR-1623 a contract test the consumer's own mix.exs names is refused by its focused run.
+  test "a file the project's test_paths hold runs in the checkout itself", %{tmp_dir: dir} do
+    file = "openspec/changes/a/contract/a_test.exs:3"
+
+    assert FocusedTests.gate(dir, [file], ["test", "openspec/changes/a/contract"]) ==
+             {:ok, [file]}
+
+    assert {:error, _} = FocusedTests.gate(dir, [file], ["test", "openspec/changes/b/contract"])
+    assert FocusedTests.groups(dir, [file]) == [{".", [file], [{"MIX_ENV", "test"}]}]
+  end
+
   # 171 of 1,349 focus calls in the week to 2026-12-19 failed on the database,
   # 51 of them "the docker daemon is not responding".
   @tag scenario: "coding-loop/FR-10458/S1"

@@ -95,7 +95,7 @@ defmodule Gatehouse.OpenSpec.Land.Seed do
   end
 
   defp steal(path) do
-    case File.rename(path, "#{path}.stale-#{System.unique_integer([:positive])}") do
+    case File.rename(path, "#{path}.stale-#{Gatehouse.TempPath.unique()}") do
       :ok -> take_lock(path, false)
       _ -> :busy
     end

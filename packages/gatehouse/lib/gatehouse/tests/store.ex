@@ -61,7 +61,7 @@ defmodule Gatehouse.Tests.Store do
     dir = beside(store, "environments")
     File.mkdir_p!(dir)
     name = environment_name(path)
-    tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
+    tmp = Path.join(dir, ".#{name}.#{Gatehouse.TempPath.unique()}")
     File.write!(tmp, :erlang.term_to_binary(env))
     File.rename!(tmp, Path.join(dir, name))
   end

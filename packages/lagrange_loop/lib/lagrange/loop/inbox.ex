@@ -1047,20 +1047,17 @@ defmodule Lagrange.Loop.Inbox do
         {:error, :missing}
 
       cmd ->
-        file =
-          Path.join(System.tmp_dir!(), "loop-on-wait-#{System.unique_integer([:positive])}.json")
-
-        File.write!(file, JSON.encode!(input))
-
         result =
-          Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
-            deadline: 300_000,
-            cd: root,
-            env: [{"LOOP_ON_WAIT_INPUT", file}],
-            stderr_to_stdout: true
-          )
+          Gatehouse.TempPath.with_path("loop-on-wait", ".json", fn file ->
+            File.write!(file, JSON.encode!(input))
 
-        File.rm(file)
+            Lagrange.Loop.Spawn.cmd("sh", ["-c", "( #{cmd} ) < \"$LOOP_ON_WAIT_INPUT\""],
+              deadline: 300_000,
+              cd: root,
+              env: [{"LOOP_ON_WAIT_INPUT", file}],
+              stderr_to_stdout: true
+            )
+          end)
 
         case result do
           {_, 0} ->

@@ -1045,9 +1045,5 @@ defmodule Gatehouse.HeavyRun.Remote do
   end
 
   defp temp(name),
-    do:
-      Path.join(
-        System.tmp_dir!(),
-        "#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    do: Gatehouse.TempPath.path(name)
 end

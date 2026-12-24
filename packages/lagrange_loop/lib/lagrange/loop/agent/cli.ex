@@ -319,16 +319,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp home(opts), do: Keyword.get_lazy(opts, :home, &System.user_home/0)
 
   defp start(request, session, command, opts) do
-    prompt_file =
-      Path.join(
-        System.tmp_dir!(),
-        "loop-prompt-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("loop-prompt", fn prompt_file ->
+      File.write!(prompt_file, request.prompt)
+      started = System.monotonic_time(:millisecond)
 
-    File.write!(prompt_file, request.prompt)
-    started = System.monotonic_time(:millisecond)
-
-    try do
       port =
         Lagrange.Loop.Spawn.open(
           "sh",
@@ -369,9 +363,7 @@ defmodule Lagrange.Loop.Agent.Cli do
         halted or result != %{} or Stream.active?(events) -> {:ok, turn}
         true -> {:error, {:agent_exit, status, tail(events)}}
       end
-    after
-      File.rm(prompt_file)
-    end
+    end)
   end
 
   @doc """

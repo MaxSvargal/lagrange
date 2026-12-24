@@ -286,10 +286,7 @@ defmodule Lagrange.Loop.Preflight do
 
   defp extracted(root, ref, fun) do
     dir =
-      Path.join(
-        System.tmp_dir!(),
-        "loop-preflight-#{System.pid()}-#{:erlang.phash2(root)}-#{System.unique_integer([:positive])}"
-      )
+      Gatehouse.TempPath.path("loop-preflight-#{:erlang.phash2(root)}")
 
     File.mkdir_p!(dir)
     tar = dir <> ".tar"

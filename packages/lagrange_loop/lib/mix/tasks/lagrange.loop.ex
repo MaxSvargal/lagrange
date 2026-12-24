@@ -169,9 +169,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # `coding-loop/FR-509`: configures the apps without compiling the
   # project's own sources, and without its consolidated protocols, which
-  # may predate the dependencies Mix compiled to find this task.
+  # may predate the dependencies Mix compiled to find this task. The
+  # project's `runtime.exs` stays unread: it may call a function its last
+  # build lacks, and the loop takes no setting from it.
   defp configure do
-    case Mix.Task.run("app.config", ["--no-compile", "--no-validate-compile-env"]) do
+    case Mix.Task.run("compile", ["--no-compile", "--no-validate-compile-env"]) do
       :noop -> :ok
       _ -> unconsolidate(Mix.Project.consolidation_path())
     end
@@ -186,13 +188,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
         not Code.ensure_loaded?(module) do
       Module.create(module, quote(do: def(name, do: nil)), Macro.Env.location(__ENV__))
     end
-  end
-
-  # A read-only command `Lagrange.Loop.MixAlias` started on a current build:
-  # the paths are loaded, so only the runtime config is left to read.
-  defp runtime_config do
-    runtime = Path.join(Path.dirname(Mix.Project.config()[:config_path]), "runtime.exs")
-    if File.exists?(runtime), do: Mix.Tasks.Loadconfig.load_runtime(runtime)
   end
 
   defp unconsolidate(consolidated) do
@@ -223,9 +218,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     event!(opts)
     orchestrator_lift!(rest, opts)
 
-    if context[:read_only],
-      do: runtime_config(),
-      else: Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+    if !context[:read_only],
+      do: Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
 
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
@@ -3459,10 +3453,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Git.run!(root, ["fetch", "-q", remote])
 
     work =
-      Path.join(
-        System.tmp_dir!(),
-        "lagrange-approve-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+      Gatehouse.TempPath.path("lagrange-approve")
 
     base = Gatehouse.Base.ref(root)
     tip = if String.starts_with?(base, remote <> "/"), do: base, else: "#{remote}/#{base}"

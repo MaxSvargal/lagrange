@@ -158,7 +158,7 @@ defmodule Lagrange.Loop.Steward do
       with {:ok, io} <- File.open(path, [:append]), do: File.close(io)
     else
       dir = existing_dir(Path.dirname(path))
-      probe = Path.join(dir, ".steward-write-check-#{System.unique_integer([:positive])}")
+      probe = Path.join(dir, ".steward-write-check-#{Gatehouse.TempPath.unique()}")
 
       with :ok <- File.write(probe, ""), do: File.rm(probe)
     end

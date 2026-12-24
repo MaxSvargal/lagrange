@@ -125,6 +125,33 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert %{free: 1, running: 0} = Watch.slots(pool)
       refute Enum.any?(decision.waiting, fn {_, why} -> why =~ "no free slot" end)
     end
+
+    @tag scenario: "coding-loop/FR-1992/S1"
+    test "is not told from a systemctl that gives no answer", %{dir: dir} do
+      root = repo!(dir, @one)
+      pool = pool(dir)
+      %{loop: loop, slot: slot} = holder!(root, pool)
+      stub = systemctl!(dir, [])
+      answering = File.read!(Path.join(stub.bin, "systemctl"))
+
+      File.write!(
+        Path.join(stub.bin, "systemctl"),
+        "#!/bin/sh\necho 'Failed to connect to bus: Connection timed out' >&2\nexit 1\n"
+      )
+
+      paused!(root)
+      tick(root, path: stub.bin, slots: pool)
+
+      assert Ash.get!(Loop, loop.id).outcome == nil
+      assert events(loop, "orphaned") == []
+      assert items("run_ended") == []
+      assert Slot.owner(slot)
+
+      File.write!(Path.join(stub.bin, "systemctl"), answering)
+      tick(root, path: stub.bin, slots: pool)
+
+      assert Ash.get!(Loop, loop.id).outcome == :failed
+    end
   end
 
   describe "a live run with no progress" do

@@ -187,10 +187,7 @@ defmodule Gatehouse.Tests.Repeat do
 
   defp at_base(root, dir, entries, ctx) do
     path =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-base-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+      Gatehouse.TempPath.path("gatehouse-base")
 
     try do
       case System.cmd("git", ["worktree", "add", "-q", "--detach", path, ctx.sha],

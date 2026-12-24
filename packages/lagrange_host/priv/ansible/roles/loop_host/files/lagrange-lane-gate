@@ -296,8 +296,8 @@ stamp_file="${LAGRANGE_GATE_STAMP:-$(dirname "$0")/lagrange-gate.stamp}"
 stamp_sha="$(sed -n 's/^commit \([0-9a-f]\{7,40\}\)$/\1/p' "$stamp_file" 2>/dev/null | head -n 1 || true)"
 if [ -n "$stamp_sha" ]; then stamp="scripts of lagrange $stamp_sha ($stamp_file)"; else stamp="no stamp at $stamp_file"; fi
 
-# The test files of a files gate (deployment/FR-1623), one per line: each a relative path of a `*_test.exs` file under a
-# `test/` directory, with an optional :LINE.
+# The test files of a files gate (deployment/FR-1623), one per line: each a relative path of a `*_test.exs` file, with an
+# optional :LINE. One outside every `test/` directory is judged by the tree's own `test_paths` (configured_only).
 files_of() {
   local p file
   case "$1" in '' | ,* | *, | *,,* | *[!A-Za-z0-9._/:,-]*) die "files:$1 names no list of test files" ;; esac
@@ -306,13 +306,24 @@ files_of() {
     case "$p" in *:*) case "${p#*:}" in '' | *[!0-9]*) die "$p: the line of a test file is a number" ;; esac ;; esac
     case "$file" in /* | *..* | '') die "$p is not a path inside the tree" ;; esac
     case "$file" in *_test.exs) ;; *) die "$p is not a test file (*_test.exs)" ;; esac
-    case "$file" in test/* | */test/*) ;; *) die "$p is not under a test/ directory" ;; esac
     printf '%s\n' "$p"
   done
 }
 
-# The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
-app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
+# The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own and for a file
+# outside every `test/`.
+app_of() { case "$1" in */test/*) case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac ;; *) printf . ;; esac; }
+
+# The files of the list outside every `test/` directory. They run when the `test_paths` of the tree's mix.exs hold them:
+# a tree that sets none is refused before a seat, any other is asked in the seat, where its mix.exs may run.
+outside_test() { local p; for p in ${focus:-}; do case "${p%%:*}" in test/* | */test/*) ;; *) printf '%s\n' "${p%%:*}" ;; esac; done; }
+# shellcheck disable=SC2016
+configured_only='Mix.start(); Mix.env(:test); Code.compile_file("mix.exs")
+paths = Enum.map(Mix.Project.config()[:test_paths] || ["test"], &(Path.expand(&1) <> "/"))
+for file <- System.argv(), not String.starts_with?(Path.expand(file) <> "/", paths) do
+  IO.puts("lane-gate: #{file} is not under a test/ directory, nor in the test_paths of mix.exs")
+  System.halt(2)
+end'
 
 usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME [--files PATH[,PATH...]]|precommit-step:NAME [--files PATH[,PATH...]]|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--keep-going] [--fallback] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|seat-health|admission GATE|stats [--since TIME], or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
@@ -2273,6 +2284,9 @@ tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
 commit="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
 probed=""
+outside="$(outside_test | head -n 1)"
+[ -z "$outside" ] || git -C "$LANE_GATE_CLONE" show "$tree:mix.exs" 2>/dev/null | grep -q 'test_paths:' ||
+  die "$outside is not under a test/ directory"
 key="$tree $gate${step_files:+ --files $step_files}"
 # A mix gate's run is its own: another of the same tree and command needs its own result (deployment/FR-1677).
 case "$gate" in mix:*) key="$tree $gate $$" ;; esac
@@ -2775,6 +2789,7 @@ function result(  s, f, n, i, p) {
   if (2 in p) { tests += p[2]; failures += p[2] - p[1] } else tests += p[1]
   for (i = 3; i < n; i++) if (f[i + 1] == "invalid") failures += f[i]
 }
+/^lane-gate-files: note / { sub(/^lane-gate-files: note /, "files: "); print; next }
 /^lane-gate-files: dir / { flush(); dir = $3; c = 0; summed = 0; block = 0; dirs++; next }
 { tail[c % 20] = $0; c++ }
 block && /^[^ \t]/ { block = 0 }
@@ -2791,7 +2806,8 @@ END {
 
 # The shell of a files gate: one `mix test` per directory of its files, in their order, its output in one log the
 # filter reads; it exits with the filter's status: the last non-zero status of those runs, else 1 when the filter finds no
-# summary or no test run, else 0.
+# summary or no test run, else 0. A run that ends in a compile error of a source file may have met a beam of another tree
+# in the seat: the builds of the tree's own apps go and the directory runs once more, its second run alone in the log.
 files_run() {
   local dirs="" d p args cmd
   for p in $focus; do
@@ -2799,7 +2815,27 @@ files_run() {
     case " $dirs " in *" $d "*) ;; *) dirs="$dirs $d" ;; esac
   done
   # shellcheck disable=SC2016
-  cmd='root="$PWD" status=0 log="$PWD/.lane-gate-files.log"; : > "$log"'
+  cmd='root="$PWD" status=0 log="$PWD/.lane-gate-files.log" part="$PWD/.lane-gate-files.part"; : > "$log"
+fault() { grep -q "^== Compilation error in file " "$part"; }
+own_builds() {
+  for a in $(sed -nE "s/^(.*[^a-z_])?app: :([a-z0-9_]+).*/\2/p" $(git ls-files -- mix.exs "*/mix.exs") < /dev/null 2> /dev/null); do
+    rm -rf "_build/test/lib/$a" packages/*/_build/test/lib/"$a"
+  done
+}
+run_dir() {
+  files_of_dir > "$part" 2>&1 < /dev/null && return 0
+  code=$?
+  fault || return "$code"
+  own_builds
+  code=0
+  files_of_dir > "$part" 2>&1 < /dev/null || code=$?
+  if fault; then echo "lane-gate-files: note $1 does not compile on a clean build either" >> "$log"
+  else echo "lane-gate-files: note $1 met a stale build of the seat; the seat rebuilt it and ran the files again" >> "$log"; fi
+  return "$code"
+}'
+  args="$(outside_test | paste -sd ' ' -)"
+  # shellcheck disable=SC2016
+  [ -z "$args" ] || cmd="$cmd; elixir -e '$configured_only' $args < /dev/null || exit \$?"
   for d in $dirs; do
     args=""
     for p in $focus; do
@@ -2809,8 +2845,8 @@ files_run() {
     # shellcheck disable=SC2016
     cmd="$cmd; printf 'lane-gate-files: dir %s\\n' $d >> \"\$log\""
     # shellcheck disable=SC2016
-    cmd="$cmd; ( cd $d && { [ -d deps ] || [ ! -d \"\$root/deps\" ] || export MIX_DEPS_PATH=\"\$root/deps\"; } &&"
-    cmd="$cmd MIX_ENV=test exec mix test$args ) >> \"\$log\" 2>&1 < /dev/null || status=\$?"
+    cmd="$cmd; files_of_dir() ( cd $d && { [ -d deps ] || [ ! -d \"\$root/deps\" ] || export MIX_DEPS_PATH=\"\$root/deps\"; } &&"
+    cmd="$cmd MIX_ENV=test exec mix test$args ); run_dir $d || status=\$?; cat \"\$part\" >> \"\$log\""
   done
   printf '%s; awk -v status="$status" %s "$log"; exit $?' "$cmd" "'$files_filter'"
 }

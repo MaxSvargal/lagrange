@@ -599,15 +599,9 @@ defmodule Gatehouse.Bookkeeping do
   end
 
   defp union(base, ours, theirs) do
-    dir =
-      Path.join(
-        System.tmp_dir!(),
-        "bookkeeping-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("bookkeeping", fn dir ->
+      File.mkdir_p!(dir)
 
-    File.mkdir_p!(dir)
-
-    try do
       paths =
         for {name, lines} <- [ours: ours, base: base, theirs: theirs] do
           path = Path.join(dir, Atom.to_string(name))
@@ -617,8 +611,6 @@ defmodule Gatehouse.Bookkeeping do
 
       {text, _} = System.cmd("git", ["merge-file", "-p", "--union" | paths])
       text |> String.replace_suffix("\n", "") |> String.split("\n")
-    after
-      File.rm_rf!(dir)
-    end
+    end)
   end
 end

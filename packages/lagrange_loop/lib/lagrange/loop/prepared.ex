@@ -53,15 +53,9 @@ defmodule Lagrange.Loop.Prepared do
   @spec run_mix([String.t()], Path.t(), [{String.t(), String.t()}]) ::
           {String.t(), non_neg_integer()}
   def run_mix([exe | args], dir, env) do
-    file =
-      Path.join(
-        System.tmp_dir!(),
-        "loop-times-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    Gatehouse.TempPath.with_path("loop-times", fn file ->
+      script = ~s("$@"; s=$?; times > "$0"; exit $s)
 
-    script = ~s("$@"; s=$?; times > "$0"; exit $s)
-
-    try do
       result =
         Lagrange.Loop.Spawn.cmd("sh", ["-c", script, file, exe | args],
           deadline: 3_600_000,
@@ -72,9 +66,7 @@ defmodule Lagrange.Loop.Prepared do
 
       add_cpu(times_ms(File.read(file)))
       result
-    after
-      File.rm(file)
-    end
+    end)
   end
 
   @doc "The CPU milliseconds `run_mix/3` counted in this process."

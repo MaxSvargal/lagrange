@@ -191,12 +191,9 @@ defmodule Gatehouse.PassImport do
   end
 
   defp patched_tree(root, sha, patch) do
-    index =
-      Path.join(System.tmp_dir!(), "gatehouse-records-#{System.unique_integer([:positive])}")
+    Gatehouse.TempPath.with_path("gatehouse-records", fn index ->
+      env = [{"GIT_INDEX_FILE", index}]
 
-    env = [{"GIT_INDEX_FILE", index}]
-
-    try do
       with {:ok, _} <- git(root, ["read-tree", sha], env),
            {:ok, _} <- git(root, ["apply", "--cached", "--binary", Path.expand(patch)], env),
            {:ok, tree} <- git(root, ["write-tree"], env) do
@@ -204,9 +201,7 @@ defmodule Gatehouse.PassImport do
       else
         {:error, out} -> {:error, "the records patch does not apply on #{sha}: #{out}"}
       end
-    after
-      File.rm(index)
-    end
+    end)
   end
 
   defp commit_records(root, sha, patch, proved) do

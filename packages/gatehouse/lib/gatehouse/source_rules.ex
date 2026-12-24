@@ -323,12 +323,9 @@ defmodule Gatehouse.SourceRules do
 
   # ⚠️ The paths go through a file: an argument cannot hold the NUL that ends each.
   defp ignored(dir, true, tracked) do
-    input =
-      Path.join(System.tmp_dir!(), "gatehouse-ignored-#{System.unique_integer([:positive])}")
+    Gatehouse.TempPath.with_path("gatehouse-ignored", fn input ->
+      File.write!(input, Enum.map_join(["." | dirs(tracked)], &(&1 <> <<0>>)))
 
-    File.write!(input, Enum.map_join(["." | dirs(tracked)], &(&1 <> <<0>>)))
-
-    try do
       case System.cmd("sh", ["-c", "exec git check-ignore --stdin -z < \"$1\"", "sh", input],
              cd: dir,
              stderr_to_stdout: true,
@@ -337,9 +334,7 @@ defmodule Gatehouse.SourceRules do
         {out, 0} -> String.split(out, <<0>>, trim: true)
         _none -> []
       end
-    after
-      File.rm(input)
-    end
+    end)
   end
 
   # `ls-files -t` tags an index entry `H` (or `S`, `M`, `R`, `K`), a modified one `C` and

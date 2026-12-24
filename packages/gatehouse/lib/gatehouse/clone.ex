@@ -66,7 +66,7 @@ defmodule Gatehouse.Clone do
 
   defp probe(root, cp) do
     flag = if match?({:unix, :darwin}, :os.type()), do: "-c", else: "--reflink=always"
-    file = Path.join(root, ".gatehouse-clone-probe-#{System.unique_integer([:positive])}")
+    file = Path.join(root, ".gatehouse-clone-probe-#{Gatehouse.TempPath.unique()}")
 
     try do
       with :ok <- File.write(file, "probe\n"),

@@ -99,7 +99,7 @@ defmodule Gatehouse.Generated do
   # over, and `deps` linked, removed after `fun` returns.
   defp in_scratch(root, fun) do
     scratch =
-      Path.join(System.tmp_dir!(), "gatehouse-generated-#{System.unique_integer([:positive])}")
+      Gatehouse.TempPath.path("gatehouse-generated")
 
     git!(root, ["worktree", "add", "-q", "--detach", scratch, "HEAD"])
 

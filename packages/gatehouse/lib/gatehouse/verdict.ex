@@ -42,16 +42,13 @@ defmodule Gatehouse.Verdict do
   @doc "Pushes `verdict` to `remote` under `ref/1` of its tree; `:ok` or `{:error, text}`."
   @spec publish(Path.t(), String.t(), t()) :: :ok | {:error, String.t()}
   def publish(root, remote, %{"tree" => tree} = verdict) do
-    file = Path.join(System.tmp_dir!(), "verdict-#{System.unique_integer([:positive])}.json")
-    File.write!(file, JSON.encode!(verdict))
+    Gatehouse.TempPath.with_path("verdict", ".json", fn file ->
+      File.write!(file, JSON.encode!(verdict))
 
-    try do
       with {:ok, blob} <- git(root, ["hash-object", "-w", file]),
            {:ok, _} <- git(root, ["push", "-q", remote, "+#{blob}:#{ref(tree)}"]),
            do: :ok
-    after
-      File.rm(file)
-    end
+    end)
   end
 
   @doc """

@@ -132,10 +132,7 @@ defmodule Gatehouse.Handback.Slot do
   end
 
   defp throwaway do
-    Path.join(
-      System.tmp_dir!(),
-      "gatehouse-handback-#{System.pid()}-#{System.unique_integer([:positive])}"
-    )
+    Gatehouse.TempPath.path("gatehouse-handback")
   end
 
   defp ignored?(root, path) do
@@ -153,7 +150,7 @@ defmodule Gatehouse.Handback.Slot do
         # only the one whose rename lands retries.
         with {:ok, pid} <- File.read(path),
              false <- alive?(pid),
-             :ok <- File.rename(path, "#{path}.stale-#{System.unique_integer([:positive])}") do
+             :ok <- File.rename(path, "#{path}.stale-#{Gatehouse.TempPath.unique()}") do
           lock(path, false)
         else
           _ -> :busy

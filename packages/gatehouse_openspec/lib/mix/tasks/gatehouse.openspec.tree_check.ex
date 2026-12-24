@@ -21,16 +21,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
     {opts, []} = OptionParser.parse!(argv, strict: [base: :string, all: :boolean])
     root = Gatehouse.Config.root()
     settings = Gatehouse.OpenSpec.settings(root)
-    tmp = Path.join(System.tmp_dir!(), "tree_check-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(tmp)
-    touched = if !opts[:all], do: touched(root, opts[:base] || Gatehouse.Base.ref(root), sha)
 
-    try do
+    Gatehouse.TempPath.with_path("tree_check", fn tmp ->
+      File.mkdir_p!(tmp)
+      touched = if !opts[:all], do: touched(root, opts[:base] || Gatehouse.Base.ref(root), sha)
+
       extract!(root, sha, settings[:root], tmp)
       report(sha, findings(Tree.load(tmp, settings), settings, touched))
-    after
-      File.rm_rf(tmp)
-    end
+    end)
   end
 
   def run(_argv), do: Mix.raise("usage: mix gatehouse.openspec.tree_check SHA")

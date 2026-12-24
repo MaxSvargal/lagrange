@@ -465,7 +465,7 @@ defmodule Lagrange.Loop.CodeIndex do
 
   defp store(root, index) do
     File.mkdir_p!(Path.dirname(path(root)))
-    tmp = path(root) <> ".tmp#{System.unique_integer([:positive])}"
+    tmp = path(root) <> ".tmp#{Gatehouse.TempPath.unique()}"
     File.write!(tmp, encode(index))
     File.rename!(tmp, path(root))
   end
