@@ -1,6 +1,6 @@
 # SCR-001: an answered restart does not count toward the daily ceiling of coding-loop/FR-570
 
-Status: proposed
+Status: rejected
 
 Recommended: accept; an answer is new input a person or the orchestrator gave, so the starts before it say nothing about the change after it.
 
@@ -29,3 +29,9 @@ In `coding-loop/FR-570`: the ceiling SHALL count only the starts after the newes
 ## Interim
 
 The ceiling is unchanged, since it is a guard on spend. S2 holds for a change answered before its last retry; past that the ceiling still delays the retry and names its end in the wait line and in one `ceiling:` item.
+
+## Decision
+
+By: orchestrator, under grant 13 of 2026-11-14
+Date: 2026-12-24
+Rationale: the ceiling is a guard on spend, and an answer the steward gives by itself would reset it without a person. The interim behaviour stays: an answered change past its last retry waits at most 24 hours, its wait line and one item name the end, and `run CHANGE` starts it at once.
