@@ -310,11 +310,16 @@ defmodule LagrangeTestKit.Database do
         Ecto.Adapters.SQL.query!(repo, sql, [])
 
       owner ->
-        repo.config()
-        |> Keyword.take([:hostname, :port, :database, :socket_dir, :socket, :ssl])
-        |> Keyword.merge(owner)
-        |> with_conn(&Postgrex.query!(&1, sql, [], timeout: :infinity))
+        repo |> login_to(owner) |> with_conn(&Postgrex.query!(&1, sql, [], timeout: :infinity))
     end
+  end
+
+  # ⚠️ The pool's default queue bounds drop a cleanup behind a slow connect of a loaded host.
+  defp login_to(repo, role) do
+    repo.config()
+    |> Keyword.take([:hostname, :port, :database, :socket_dir, :socket, :ssl])
+    |> Keyword.merge(Keyword.take(role, [:username, :password]))
+    |> Keyword.merge(queue_target: 60_000, queue_interval: 60_000)
   end
 
   defp two_roles(build, nil, _grants), do: build
@@ -487,6 +492,12 @@ defmodule LagrangeTestKit.Database do
   `tenant_id`, then its row of `tenant_table/0` and the rows recorded with
   `committed/3`, retrying a delete a
   foreign key holds until the rows referring to it are gone.
+
+  With `cleanup: [username: u, password: p, rows: [sql]]` in
+  `config :lagrange_test_kit, LagrangeTestKit.Database` the delete runs as that
+  superuser past triggers and foreign keys, in one transaction, after each
+  statement of `rows:`, whose `$1` is the `text[]` of tenant ids: the rows
+  without a tenant column (`testing/FR-2190`).
   """
   def delete_tenant!(repo, tenant_id) do
     recorded =
@@ -495,16 +506,107 @@ defmodule LagrangeTestKit.Database do
         holder -> Agent.get(holder, & &1) |> tap(fn _ -> Agent.stop(holder) end)
       end
 
+    case config()[:cleanup] do
+      nil ->
+        delete_as_repo!(repo, tenant_id, recorded)
+
+      role ->
+        repo |> login_to(role) |> with_conn(&purge!(&1, [tenant_id], recorded))
+        :ok
+    end
+  end
+
+  @sweep_lock "lagrange_test_sweep"
+
+  @doc """
+  Deletes every tenant a killed run left in the database of `repo`, as
+  `delete_tenant!/2` does with `cleanup:`: the count of rows, or `:busy` while
+  another run that swept is alive (`testing/FR-2190`). Call it once, before the
+  first test: the run lock is held by a connection linked to the caller, and a
+  run that starts meanwhile waits until the sweep has ended.
+  """
+  @spec sweep_tenants!(module()) :: non_neg_integer() | :busy
+  def sweep_tenants!(repo) do
+    database = repo.config()[:database]
+
+    if !String.contains?(database, "test"),
+      do: raise(ArgumentError, "#{database} is no test database: its tenants are not swept")
+
+    {:ok, _} = Application.ensure_all_started(:postgrex)
+
+    {:ok, conn} =
+      repo
+      |> login_to(Keyword.fetch!(config(), :cleanup))
+      |> Keyword.put(:pool_size, 1)
+      |> Postgrex.start_link()
+
+    lock = &Postgrex.query!(conn, "SELECT #{&1}(hashtext($1))", [&2], timeout: 120_000).rows
+    lock.("pg_advisory_lock", @sweep_lock <> "_gate")
+
+    swept =
+      if lock.("pg_try_advisory_lock", @sweep_lock) == [[true]],
+        do: purge!(conn, left(conn), []),
+        else: :busy
+
+    lock.("pg_advisory_unlock", @sweep_lock <> "_gate")
+    swept
+  end
+
+  defp left(conn) do
+    ids =
+      Enum.map_join(
+        [{tenant_table(), "id"} | tenant_tables(conn)],
+        " UNION ",
+        fn {table, column} -> ~s|SELECT "#{column}"::text AS id FROM "#{table}"| end
+      )
+
+    sql = "SELECT coalesce(array_agg(id), '{}') FROM (#{ids}) t WHERE id IS NOT NULL"
+    [[ids]] = Postgrex.query!(conn, sql, [], timeout: :infinity).rows
+    ids
+  end
+
+  # A purge another connection's writer deadlocks with is rolled back whole and runs once more.
+  defp purge!(conn, ids, recorded, tries \\ 2) do
+    {:ok, count} =
+      Postgrex.transaction(
+        conn,
+        fn tx ->
+          Postgrex.query!(tx, "SET LOCAL session_replication_role = replica", [])
+          tables = tenant_tables(tx) ++ [{tenant_table(), "id"}]
+
+          statements =
+            for(sql <- config()[:cleanup][:rows] || [], do: {sql, ids}) ++
+              for({table, column} <- tables, do: {delete(table, column), ids}) ++
+              for {table, id} <- recorded, do: {delete(table, "id"), [id]}
+
+          Enum.sum_by(statements, fn {sql, ids} ->
+            Postgrex.query!(tx, sql, [ids], timeout: :infinity).num_rows
+          end)
+        end,
+        timeout: :infinity
+      )
+
+    count
+  rescue
+    error in Postgrex.Error ->
+      if tries > 1 and error.postgres[:code] == :deadlock_detected,
+        do: purge!(conn, ids, recorded, tries - 1),
+        else: reraise(error, __STACKTRACE__)
+  end
+
+  defp delete(table, column), do: ~s|DELETE FROM "#{table}" WHERE "#{column}"::text = ANY($1)|
+
+  defp delete_as_repo!(repo, tenant_id, recorded) do
     fn ->
       :ok = Ecto.Adapters.SQL.Sandbox.checkout(repo, sandbox: false)
 
       tenant_rows =
         for {table, column} <- tenant_tables(repo),
-            do: {~s|DELETE FROM "#{table}" WHERE "#{column}"::text = $1|, [tenant_id]}
+            do: {delete(table, column), [[tenant_id]]}
 
       keyed =
         for {table, id} <- [{tenant_table(), tenant_id} | recorded],
-            do: {~s|DELETE FROM "#{table}" WHERE id::text = $1|, [id]}
+            do: {delete(table, "id"), [[id]]}
 
       delete_in_order!(repo, tenant_rows ++ keyed)
     end
@@ -521,11 +623,10 @@ defmodule LagrangeTestKit.Database do
   def tenant_table, do: config()[:tenant_table] || "tenants"
 
   @doc false
-  @spec tenant_tables(module()) :: [{String.t(), String.t()}]
+  @spec tenant_tables(module() | Postgrex.conn()) :: [{String.t(), String.t()}]
   def tenant_tables(repo) do
-    for [table, column] <-
-          repo.query!(@tenant_tables, [@tenant_columns]).rows,
-        do: {table, column}
+    query = if is_atom(repo), do: &repo.query!/2, else: &Postgrex.query!(repo, &1, &2)
+    for [table, column] <- query.(@tenant_tables, [@tenant_columns]).rows, do: {table, column}
   end
 
   defp delete_in_order!(_repo, []), do: :ok
