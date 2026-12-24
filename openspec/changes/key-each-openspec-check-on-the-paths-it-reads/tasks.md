@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate key-each-openspec-check-on-the-paths-it-reads --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
+- [x] 3.1 Run `openspec validate key-each-openspec-check-on-the-paths-it-reads --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
