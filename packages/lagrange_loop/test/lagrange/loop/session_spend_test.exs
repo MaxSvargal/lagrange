@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-285 a session's total spend is bounded
 # protects: coding-loop/FR-376 the spend cap counts each call once, by its call key
+# protects: coding-loop/FR-296 a session resumed with an answer goes on from its recorded peak and spend
 defmodule Lagrange.Loop.SessionSpendTest do
   use Lagrange.Loop.Case, async: true
 
@@ -166,5 +167,54 @@ defmodule Lagrange.Loop.SessionSpendTest do
     assert events(loop, "overflow") == []
     assert [run] = runs(loop)
     assert run.state == :converged
+  end
+
+  @tag scenario: "coding-loop/FR-296/S3"
+  test "a session resumed with an answer keeps its peak and its spend", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}})
+    scr = "openspec/changes/c/scr/001-why.md"
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip", scr => "evidence"},
+          calls: for(n <- [120_000, 120_000, 60_000], do: %{input: n, output: 0})
+        },
+        %{write: %{"lib/a.ex" => "a"}, calls: [%{input: 125_000, output: 0}]}
+      ])
+
+    assert [%{data: %{"peak" => 120_000, "spent" => 300_000}}] = events(loop, "turn")
+    assert {:ok, :converged} = answer(root, loop, script)
+
+    assert [_, %{data: %{"new_session" => false, "peak" => 125_000, "spent" => 425_000}}] =
+             events(loop, "turn")
+  end
+
+  test "an answer to a session at its total goes on in a new session from 0", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}},
+        config: "[session_tokens: 100_000, session_spend: 2, repairs: 0]"
+      )
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip"}, calls: List.duplicate(%{input: 90_000, output: 0}, 5)},
+        %{write: %{"lib/a.ex" => "a"}, calls: [%{input: 50_000, output: 0}]}
+      ])
+
+    assert {:ok, :converged} = answer(root, loop, script)
+
+    assert [_, %{data: %{"new_session" => true, "peak" => 50_000, "spent" => 50_000}}] =
+             events(loop, "turn")
+  end
+
+  defp answer(root, loop, script) do
+    [run] = runs(loop)
+
+    Lagrange.Loop.Runner.answer(root, String.slice(run.id, 0, 8), "take a narrower step",
+      agent: ScriptedAgent,
+      agent_opts: [script: script],
+      check: fn d, _, _, _ -> check(d) end
+    )
   end
 end

@@ -61,6 +61,27 @@ defmodule Lagrange.Loop.HoldExpiryTest do
     assert items(root) == []
   end
 
+  @tag scenario: "coding-loop/FR-10327/S2"
+  test "a hold of a change's file has no bound to pass, and its open item closes", %{dir: dir} do
+    root = Path.join(dir, "repo")
+    past = DateTime.add(DateTime.utc_now(), -60)
+    lifts = "commit removing `hold:`"
+    file = %{repo_root: root, target: "change:c", reason: "to v3", lifts: lifts, until: past}
+    hold = place!(Map.put(file, :by, "file"))
+
+    Lagrange.Loop.Inbox.open(root, %{
+      kind: "alert",
+      addressee: "person",
+      key: "hold-expired:" <> hold.id,
+      reason: "opened before"
+    })
+
+    assert [_] = items(root)
+    HoldExpiry.tick(root, DateTime.utc_now())
+    assert items(root) == []
+    assert Ash.get!(Hold, hold.id).lifted_at == nil
+  end
+
   @tag scenario: "coding-loop/FR-10326/S2"
   test "a limit hold whose lifts names no time never raises in a turn" do
     place!(%{

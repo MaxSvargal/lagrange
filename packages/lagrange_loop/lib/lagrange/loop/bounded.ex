@@ -15,14 +15,16 @@ defmodule Lagrange.Loop.Bounded do
   @typedoc """
   Rows under one count: `more` is what follows `+N more` when rows are left
   out, `heading` a line printed before them, and `ends: :both` keeps rows
-  from both ends instead of the first ones, and `most` caps the rows shown.
+  from both ends instead of the first ones, `most` caps the rows shown, and
+  `names` holds one name per row, printed for the rows left out.
   """
   @type group :: %{
           required(:rows) => [String.t()],
           required(:more) => String.t(),
           optional(:heading) => String.t(),
           optional(:ends) => :first | :both,
-          optional(:most) => pos_integer()
+          optional(:most) => pos_integer(),
+          optional(:names) => [String.t()]
         }
 
   @doc "The bound in bytes."
@@ -41,7 +43,7 @@ defmodule Lagrange.Loop.Bounded do
   def rows(groups, budget, rest) do
     groups = Enum.reject(groups, &(&1.rows == []))
     {groups, folded, left} = fold(groups, budget, rest)
-    width = max(@row, div(max(left, 0), max(Enum.sum_by(groups, &length(&1.rows)), 1)) - 3)
+    width = max(@row, div(max(left, 0), max(Enum.sum_by(groups, &shown/1), 1)) - 3)
 
     groups
     |> Enum.map(&%{group: &1, queue: queue(&1, width), taken: 0})
@@ -76,7 +78,15 @@ defmodule Lagrange.Loop.Bounded do
       if(heading = group[:heading], do: cost(heading), else: 0)
   end
 
-  defp more(group, n), do: "+#{n} more#{group.more}"
+  defp shown(group), do: min(length(group.rows), group[:most] || length(group.rows))
+
+  defp more(group, n) do
+    names =
+      if names = group[:names], do: "; #{names |> Enum.take(-n) |> Enum.join(" ")}", else: ""
+
+    "+#{n} more#{group.more}#{names}"
+  end
+
   defp cost(line), do: byte_size(line) + 3
 
   defp queue(group, width) do
@@ -87,7 +97,7 @@ defmodule Lagrange.Loop.Bounded do
         do: alternate(costs, Enum.reverse(costs), length(costs)),
         else: costs
 
-    Enum.take(costs, group[:most] || length(costs))
+    Enum.take(costs, shown(group))
   end
 
   defp alternate(_, _, 0), do: []

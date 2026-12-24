@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.HoldExpiry do
   hold past its `until` that lifts itself is lifted, and one a person or a
   command lifts is one critical `hold-expired:` item of its repository for a
   person, closed once the hold is lifted or placed again with a later `until`.
+  A hold of a change's file ends with its line and raises none.
   """
   @moduledoc tier: :internal
 
@@ -30,7 +31,7 @@ defmodule Lagrange.Loop.HoldExpiry do
     expired =
       Hold
       |> Ash.Query.for_read(:active)
-      |> Ash.Query.filter(repo_root == ^root and until < ^now)
+      |> Ash.Query.filter(repo_root == ^root and until < ^now and by != "file")
       |> Ash.read!()
 
     Inbox.sync(root, @prefix, Enum.map(expired, &item/1))

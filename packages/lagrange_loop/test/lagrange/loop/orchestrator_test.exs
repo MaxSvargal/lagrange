@@ -275,26 +275,76 @@ defmodule Lagrange.Loop.OrchestratorTest do
 
     for {who, kind, n} <- [
           {"person", "question", 200},
-          {"orchestrator", "review", 234},
-          {"person", "alert hold-expired", 65}
+          {"orchestrator", "review", 234}
         ] do
       label = "#{who} #{kind}"
-
-      row =
-        if kind =~ "alert",
-          do: ~r/^  person alert since .*: hold \d/m,
-          else: ~r/^  #{label} since/m
-
-      assert shown(rest, row) + more(rest, "#{label}: mix lagrange.loop inbox --for #{who}") == n
+      rows = shown(rest, ~r/^  #{label} since/m)
+      assert rows in 1..3
+      assert rows + more(rest, "#{label}: mix lagrange.loop inbox --for #{who}") == n
     end
 
+    assert rest =~ "66 of them critical, listed above"
+    refute rest =~ "deferred to v3"
+
     assert :binary.match(rest, "person question") < :binary.match(rest, "orchestrator review")
+  end
+
+  @tag scenario: "coding-loop/FR-196/S9"
+  test "five hundred waiting items name every person's ask once", %{dir: dir} do
+    root = fixture(dir)
+    long = String.duplicate("q", 330)
+
+    for n <- 1..165, do: item!(root, "wait", "orchestrator", "wait #{n} #{long}")
+    for n <- 1..134, do: item!(root, "run_ended", "orchestrator", "ended #{n} #{long}")
+    for n <- 1..66, do: alert!(root, "hold-expired:#{n}", "hold #{n} #{long}")
+
+    items = for n <- 1..100, do: item!(root, "question", "person", "ask #{n} #{long}")
+    names = Enum.map(items, &String.slice(&1.id, 0, 8))
+
+    keyed =
+      for n <- 1..35 do
+        Ash.create!(
+          Item,
+          %{
+            repo_root: root,
+            kind: "scr",
+            addressee: "person",
+            reason: "decide #{n} #{long}",
+            key: "scr:c#{n}"
+          },
+          action: :open
+        ).key
+      end
+
+    body = Orchestrator.brief(root).body
+
+    assert byte_size(body) <= 8192
+    assert body =~ "waiting (500: orchestrator 299, person 201):"
+
+    for name <- names ++ keyed,
+        do: assert(length(Regex.scan(~r/(?<![\w:])#{name}(?!\w)/, body)) == 1, name)
+
+    for reason <- ["wait", "ended", "hold", "ask", "decide"],
+        do: assert(shown(body, ~r/: #{reason} \d+ q/) in 1..3, reason)
+  end
+
+  @tag scenario: "coding-loop/FR-196/S9"
+  test "a short brief prints three examples of a kind and nothing twice", %{dir: dir} do
+    root = fixture(dir)
+    for n <- 1..5, do: item!(root, "wait", "orchestrator", "wait #{n}")
+    alert!(root, "tick-step:sweep", "the sweep step fails")
+
+    body = Orchestrator.brief(root).body
+
+    assert shown(body, ~r/: wait \d$/m) == 3
+    assert more(body, "orchestrator wait: mix lagrange.loop inbox --for orchestrator") == 2
+    assert shown(body, ~r/the sweep step fails/) == 1
   end
 
   defp shown(text, row), do: length(Regex.scan(row, text))
 
   defp more(text, label) do
-    [_, n] = Regex.run(~r/^  \+(\d+) more #{Regex.escape(label)}$/m, text)
+    [_, n] = Regex.run(~r/^  \+(\d+) more #{Regex.escape(label)}(?:;.*)?$/m, text)
     String.to_integer(n)
   end
 

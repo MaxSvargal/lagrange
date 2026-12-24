@@ -1,8 +1,9 @@
 # protects: coding-loop/FR-286 runs waiting on the same ask alert once and a repeated limit fault keeps one item
+# protects: coding-loop/FR-297 a same-ask hold a person lifted comes back when another run parks on the ask
 defmodule Lagrange.Loop.SameAskTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Inbox, Spend}
   alias Lagrange.Loop.Store.{Hold, TaskRun}
 
   require Ash.Query
@@ -21,6 +22,13 @@ defmodule Lagrange.Loop.SameAskTest do
     Ash.update!(run, %{ask: ask, ref: "refs/loop/x/1.1"}, action: :park)
   end
 
+  defp active(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(target == "change:c" and repo_root == ^root)
+    |> Ash.read!()
+  end
+
   @tag scenario: "coding-loop/FR-286/S1"
   test "three runs on one ask alert once and hold the change", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
@@ -36,11 +44,25 @@ defmodule Lagrange.Loop.SameAskTest do
     assert alert.reason =~ "harness fault: session"
     for run <- runs, do: assert(alert.reason =~ String.slice(run.id, 0, 8))
 
-    assert [_] =
-             Hold
-             |> Ash.Query.for_read(:active)
-             |> Ash.Query.filter(target == "change:c" and repo_root == ^root)
-             |> Ash.read!()
+    assert [_] = active(root)
+  end
+
+  @tag scenario: "coding-loop/FR-297/S1"
+  test "a lifted hold comes back when a fourth run parks on the ask", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    ask = &"harness fault: session #{&1} ended after 12 calls"
+    for id <- ~w(1a2b3c4d 5e6f7a8b 9c0d1e2f), do: parked!(root, "c", ask.(id))
+    tick(root)
+
+    assert {:ok, 1} = Spend.resume(root, "c", "ann")
+    tick(root)
+    assert active(root) == []
+
+    parked!(root, "c", ask.("3a4b5c6d"))
+    tick(root)
+    assert [hold] = active(root)
+    assert hold.reason =~ "4 runs of change c wait on the same ask"
+    assert [_] = Enum.filter(Inbox.items(root), &(&1.kind == "same_ask"))
   end
 
   @tag scenario: "coding-loop/FR-286/S2"

@@ -3840,7 +3840,7 @@ defmodule Lagrange.Loop.Watch do
   # delivery whose process is gone counts as a failed one, and the item of a
   # run that left its ask closes. A live loop takes its own runs' answers, and none
   # starts without a free slot (`coding-loop/FR-10473`). The deliveries live after the
-  # pass, the answers up to `answers` still due, and the loops of both: no new loop
+  # pass, the answers still due (`coding-loop/FR-2150`), and the loops of both: no new loop
   # takes their room.
   defp deliveries(root, room, {live_loops, takers}, opts, config) do
     opts = Keyword.put(opts, :delivery_bounds, delivery_bounds(config, opts))
@@ -3894,7 +3894,6 @@ defmodule Lagrange.Loop.Watch do
         uniq: true,
         do: run.loop_id
       )
-      |> Enum.take(share - length(started))
 
     {live + length(started), length(due), Enum.reject(busy, &(&1 in own)) ++ started ++ due}
   end

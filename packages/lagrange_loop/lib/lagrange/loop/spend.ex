@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Spend do
   event and the last lift of its hold gets the hold `change:<id>` and one
   alert. Three or more runs of a change waiting on the same ask, ids and
   numbers aside, place the same hold and one alert (`coding-loop/FR-286`);
-  the watch lifts it once fewer than 3 still wait (`coding-loop/FR-717`).
+  the watch lifts it once fewer than 3 still wait (`coding-loop/FR-717`), and
+  places it again when another run parks after a person's lift (`coding-loop/FR-297`).
   `mix lagrange.loop resume --change NAME` lifts either.
   """
   @moduledoc tier: :internal
@@ -157,8 +158,32 @@ defmodule Lagrange.Loop.Spend do
 
     renewed? = until != nil and DateTime.after?(until, DateTime.utc_now())
 
-    if (alert == :new or renewed?) and not Map.has_key?(holds(root), change),
-      do: hold(root, change, reason, until)
+    if not Map.has_key?(holds(root), change) and
+         (alert == :new or renewed? or again?(root, change, runs)),
+       do: hold(root, change, reason, until)
+  end
+
+  # `coding-loop/FR-297`: one of `runs` parked after a person lifted the change's same-ask hold.
+  defp again?(root, change, runs) do
+    ids = Enum.map(runs, & &1.id)
+
+    Hold
+    |> Ash.Query.filter(
+      repo_root == ^root and target == ^"change:#{change}" and by == "loop" and
+        not is_nil(lifted_at) and contains(reason, "wait on the same ask")
+    )
+    |> Ash.Query.sort(lifted_at: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> case do
+      %{lifted_by: by, lifted_at: at} when by not in ["watch", "window"] ->
+        Event
+        |> Ash.Query.filter(kind == "parked" and task_run_id in ^ids and inserted_at > ^at)
+        |> Ash.exists?()
+
+      _ ->
+        false
+    end
   end
 
   @doc """

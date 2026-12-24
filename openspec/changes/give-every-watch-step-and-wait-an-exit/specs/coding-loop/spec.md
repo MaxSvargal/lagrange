@@ -58,7 +58,10 @@ the code places SHALL pass an `until` or a `lifts` form a lifter reads.
 Each tick SHALL lift every hold that lifts itself and is past its `until`,
 and SHALL keep open one critical `hold-expired:` item for a person for each
 other hold of the repository past its `until`, closed once the hold is
-lifted or placed again with a later `until`.
+lifted or placed again with a later `until`. A hold mirrored from the
+`hold:` line of a change's file SHALL raise no such item: it ends when the
+line is removed or its lift condition is met, and `status` lists it with
+its age. The items open for such holds SHALL close on the next tick.
 
 #### Scenario: expired holds are lifted or escalated {#coding-loop/FR-10327/S1}
 - **GIVEN** an expired limit hold, an expired pause and a pause within its bound
@@ -69,7 +72,7 @@ lifted or placed again with a later `until`.
 #### Scenario: random sequences end or wait on a person {#coding-loop/FR-10327/S2}
 - **GIVEN** a random sequence of limit hits, holds, answers on this host, another host, an old boot or a dead process, crashes and clock moves, each followed by a tick
 - **WHEN** the clock passes the largest bound and the watch ticks
-- **THEN** every run ended, runs under a live owner or waits on its ask, and every hold is lifted or waits on an open critical person item
+- **THEN** every run ended, runs under a live owner or waits on its ask, and every hold is lifted, waits on an open critical person item or is written in a change's file
 
 ### Requirement: `coding-loop/FR-10328` - a limit refusal during a delivery is a wait
 

@@ -16,7 +16,9 @@ defmodule Lagrange.Loop.Orchestrator do
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
+  @whole "mix lagrange.loop status and mix lagrange.loop inbox"
   @expired "hold-expired"
+  @examples 3
 
   @doc "The person acting: `LAGRANGE_PERSON` when set, else the Unix account."
   @spec person() :: String.t()
@@ -422,6 +424,13 @@ defmodule Lagrange.Loop.Orchestrator do
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
+  # Groups of items that wait: each prints its newest rows and counts the others.
+  defp waits(title, groups, tail) do
+    title
+    |> part(Bounded.rows(groups, Bounded.bytes(), @whole), nil, tail)
+    |> grouped(groups)
+  end
+
   # A section over the cap prints `groups` instead of its rows.
   defp grouped(section, groups), do: Map.put(section, :groups, groups)
 
@@ -429,8 +438,9 @@ defmodule Lagrange.Loop.Orchestrator do
 
   # One expired hold stands for all: each waits on a person's word and stops nothing.
   defp group(rows, class, label, command) do
-    group = group(rows, label, command)
-    if class == @expired, do: Map.put(group, :most, 1), else: group
+    rows
+    |> group(label, command)
+    |> Map.put(:most, if(class == @expired, do: 1, else: @examples))
   end
 
   # The open critical items before every other part, the expired holds last.
@@ -449,11 +459,7 @@ defmodule Lagrange.Loop.Orchestrator do
             |> group(class, class, "mix lagrange.loop inbox --critical")
           end
 
-        "critical"
-        |> part(Enum.map(items, &critical_line/1), nil, [
-          "mix lagrange.loop inbox --for orchestrator --critical"
-        ])
-        |> grouped(groups)
+        waits("critical", groups, ["mix lagrange.loop inbox --for orchestrator --critical"])
     end
   end
 
@@ -498,8 +504,6 @@ defmodule Lagrange.Loop.Orchestrator do
     |> Map.put(:drop, :last)
   end
 
-  @whole "mix lagrange.loop status and mix lagrange.loop inbox"
-
   # The body within `cap`: the sections that wait on someone are grouped into
   # their share of it, then the others drop their oldest rows.
   defp capped(header, sections, cap) do
@@ -509,19 +513,22 @@ defmodule Lagrange.Loop.Orchestrator do
   end
 
   # Half of what the titles, counts and fixed lines leave, or more when the
-  # droppable rows need less; a section under its even share stays whole.
+  # droppable rows need less; a section under its even share stays whole, and
+  # the names of a group come before any row.
   defp share(header, sections, cap) do
     bare = Enum.map(sections, &%{&1 | rows: [], hidden: length(&1.rows) + &1.hidden})
     room = cap - byte_size(render(header, bare))
     {kept, droppable} = Enum.split_with(sections, &is_nil(&1.more))
-    room = max(div(room, 2), room - Enum.sum_by(droppable, &size/1))
+    named = kept |> Enum.sum_by(&named/1) |> min(room)
+    room = max(max(div(room, 2), room - Enum.sum_by(droppable, &size/1)) - named, 0)
 
     shares =
       kept
       |> Enum.sort_by(&size/1)
       |> Enum.reduce({%{}, room, length(kept)}, fn section, {shares, room, n} ->
-        share = min(size(section), div(max(room, 0), n))
-        {Map.put(shares, section.title, share), room - share, n - 1}
+        own = min(named(section), named)
+        share = min(size(section) - own, div(room, n))
+        {Map.put(shares, section.title, own + share), room - share, n - 1}
       end)
       |> elem(0)
 
@@ -534,6 +541,12 @@ defmodule Lagrange.Loop.Orchestrator do
 
   defp groups(%{groups: groups}), do: groups
   defp groups(section), do: [group(section.rows, section.title, @whole)]
+
+  defp named(section) do
+    for %{names: names} = group <- groups(section), reduce: 0 do
+      sum -> sum + Enum.sum_by(names, &(byte_size(&1) + 1)) + byte_size(group.more) + 20
+    end
+  end
 
   defp size(section), do: Enum.sum_by(section.rows, &(byte_size(&1) + 3))
 
@@ -729,9 +742,10 @@ defmodule Lagrange.Loop.Orchestrator do
           do: %{
             time: run.inserted_at,
             id: run.id,
+            name: short(run.id),
             to: Decide.addressee(root, run),
             text:
-              "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)}: #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})",
+              "#{Decide.addressee(root, run)} ask #{run.change} #{run.task} since #{at(run.inserted_at)} (#{short(run.id)}): #{run.ask} (mix lagrange.loop log #{short(run.loop_id)})",
             kind: "ask",
             group: "ask",
             class: nil,
@@ -745,8 +759,10 @@ defmodule Lagrange.Loop.Orchestrator do
         %{
           time: item.inserted_at,
           id: item.id,
+          name: item.key || short(item.id),
           to: item.addressee,
-          text: "#{item.addressee} #{item_line(item, recommended)}#{answer_cause(item)}",
+          text:
+            "#{item.addressee} #{item_line(item, recommended, " (#{item.key || short(item.id)})")}#{answer_cause(item)}",
           kind: item.kind,
           group: if(item.kind == "alert", do: "alert #{class(item)}", else: item.kind),
           class: class(item),
@@ -766,9 +782,12 @@ defmodule Lagrange.Loop.Orchestrator do
 
     title = if rows == [], do: "waiting", else: "waiting (#{length(rows)}: #{counts})"
 
-    title
-    |> part(Enum.map(rows, & &1.text), nil, orphans(root, now))
-    |> grouped(waiting_groups(rows))
+    {critical, rows} = Enum.split_with(rows, & &1.critical)
+
+    above =
+      if critical == [], do: [], else: ["#{length(critical)} of them critical, listed above"]
+
+    waits(title, waiting_groups(rows), above ++ orphans(root, now))
   end
 
   # By addressee and kind, the newest row first; the groups in the order of
@@ -779,17 +798,21 @@ defmodule Lagrange.Loop.Orchestrator do
       rows
       |> Enum.map(& &1.text)
       |> group(hd(rows).class, "#{to} #{label}", "mix lagrange.loop inbox --for #{to}")
+      |> named(to, hd(rows).kind, rows)
     end
   end
 
-  # An idle host, what a person is asked, what stops the flow, the asks of
-  # the others, the rest, and last the holds past their time.
+  # What a person is asked keeps its name when its row is left out.
+  defp named(group, "person", kind, rows) when kind != "alert",
+    do: Map.put(group, :names, Enum.map(rows, & &1.name))
+
+  defp named(group, _to, _kind, _rows), do: group
+
+  # An idle host, what a person is asked, the asks of the others, the rest.
   defp rank(%{kind: "host_idle"}), do: 0
-  defp rank(%{class: @expired}), do: 5
   defp rank(%{to: "person", kind: kind}) when kind != "alert", do: 1
-  defp rank(%{critical: true}), do: 2
-  defp rank(%{kind: kind}) when kind in ["ask", "question"], do: 3
-  defp rank(_row), do: 4
+  defp rank(%{kind: kind}) when kind in ["ask", "question"], do: 2
+  defp rank(_row), do: 3
 
   # `coding-loop/FR-10466`: the runs of ended loops waiting with no ask, the next tick withdraws.
   defp orphans(root, now) do
@@ -825,10 +848,10 @@ defmodule Lagrange.Loop.Orchestrator do
     |> Ash.read!()
   end
 
-  defp item_line(item, recommended) do
+  defp item_line(item, recommended, name \\ "") do
     head = Enum.join(Enum.reject([item.kind, item.change, item.task], &is_nil/1), " ")
     evidence = if item.evidence, do: " (#{item.evidence})", else: ""
-    "#{head} since #{at(item.inserted_at)}: #{item.reason}#{recommended}#{evidence}"
+    "#{head} since #{at(item.inserted_at)}#{name}: #{item.reason}#{recommended}#{evidence}"
   end
 
   defp stamp(time), do: DateTime.to_unix(time, :microsecond)

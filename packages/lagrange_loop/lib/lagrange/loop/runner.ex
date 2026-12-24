@@ -5028,6 +5028,7 @@ defmodule Lagrange.Loop.Runner do
         "turn_peak" => figures.peak,
         "start_context" => figures.start_context,
         "peak" => st.session.peak,
+        "spent" => st.session[:spent],
         "budget" => st.config[:session_tokens],
         "cost_usd" => figures.cost_usd,
         "cost" => figures.cost,
@@ -7253,6 +7254,21 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-296`: the peak and the spend the run's session has reached.
+  defp session_use(run) do
+    Event
+    |> Ash.Query.filter(
+      task_run_id == ^run.id and kind == "turn" and data[:session] == ^run.session_id
+    )
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> case do
+      nil -> {0, 0}
+      %{data: turn} -> {turn["peak"] || 0, turn["spent"] || turn["weighted"] || 0}
+    end
+  end
+
   defp resume(root, {loop, run, brings}, {restored, rewrite, profile, config}, {text, opts}) do
     worktree = loop.worktree
 
@@ -7264,6 +7280,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, task} <- task_of(worktree, run) do
       radius = run.radius || :coupled
       entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
+      {peak, spent} = session_use(run)
 
       st = %{
         loop: loop,
@@ -7292,7 +7309,8 @@ defmodule Lagrange.Loop.Runner do
           id: run.session_id,
           model: entry,
           batch: Batch.new(task, entry[:model], :line),
-          peak: 0,
+          peak: peak,
+          spent: spent,
           sizes: [],
           ended: "answered"
         },
@@ -7844,7 +7862,7 @@ defmodule Lagrange.Loop.Runner do
         continues: 0,
         from_tree: Worktree.snapshot_tree(worktree),
         failures: %{},
-        start_peak: 0,
+        start_peak: st.session.peak,
         first_pass: nil,
         turns: [],
         scrs: Enum.uniq(scrs(worktree, run.change) ++ kept_scrs(worktree, run)),
@@ -8020,7 +8038,27 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp answer_prompt(st, %{ask: "overflow:" <> _} = run, task, nil, fixed, text, file) do
+  # A session at its `session_spend` takes no further call (`coding-loop/FR-285`), so its answer
+  # opens a new one, as an overflow's does.
+  defp answer_prompt(st, run, task, nil, fixed, text, file) do
+    if match?("overflow:" <> _, run.ask) or st.session.spent >= session_total(st.config) do
+      new_session_prompt(st, run, task, fixed, text, file)
+    else
+      prompt = Turn.Answer.prompt(task, %{fixed: fixed, text: text, file: file})
+      {st, {Turn.Answer, prompt}, run.session_id}
+    end
+  end
+
+  # `coding-loop/FR-606`: a refused revert commit parks the run on the ref
+  # that still holds the overflow's kept tree.
+  defp answer_prompt(st, run, task, reason, fixed, _text, _file) do
+    case revert_stable(st.worktree, since(st, st.worktree), task) do
+      {:refused, output} -> {:parked, refused(st, run, task, {"revert", output, run.ref}, %{})}
+      reverted -> rewrite_prompt(st, run, task, {reason, reverted}, fixed)
+    end
+  end
+
+  defp new_session_prompt(st, run, task, fixed, text, file) do
     note = List.last(overflow_notes(run)) || %{}
 
     ctx = %{
@@ -8032,21 +8070,7 @@ defmodule Lagrange.Loop.Runner do
     }
 
     prompt = Turn.Answer.prompt(task, %{overflow: note, ctx: ctx, text: text, file: file})
-    {%{st | session: %{st.session | id: nil}}, {Turn.Answer, prompt}, nil}
-  end
-
-  defp answer_prompt(st, run, task, nil, fixed, text, file) do
-    prompt = Turn.Answer.prompt(task, %{fixed: fixed, text: text, file: file})
-    {st, {Turn.Answer, prompt}, run.session_id}
-  end
-
-  # `coding-loop/FR-606`: a refused revert commit parks the run on the ref
-  # that still holds the overflow's kept tree.
-  defp answer_prompt(st, run, task, reason, fixed, _text, _file) do
-    case revert_stable(st.worktree, since(st, st.worktree), task) do
-      {:refused, output} -> {:parked, refused(st, run, task, {"revert", output, run.ref}, %{})}
-      reverted -> rewrite_prompt(st, run, task, {reason, reverted}, fixed)
-    end
+    {%{st | session: %{st.session | id: nil, peak: 0}}, {Turn.Answer, prompt}, nil}
   end
 
   defp rewrite_prompt(st, run, task, {reason, reverted}, fixed) do
@@ -8071,7 +8095,7 @@ defmodule Lagrange.Loop.Runner do
     }
 
     prompt = Turn.Rewrite.prompt(task, %{ctx: ctx, notes: notes, reason: reason})
-    {%{st | session: %{st.session | id: nil}}, {Turn.Rewrite, prompt}, nil}
+    {%{st | session: %{st.session | id: nil, peak: 0}}, {Turn.Rewrite, prompt}, nil}
   end
 
   defp overflow_notes(run) do
