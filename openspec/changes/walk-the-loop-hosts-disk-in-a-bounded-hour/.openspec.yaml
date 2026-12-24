@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-25
-status: draft
+status: approved
 metric: loop_host_walk_seconds_per_hour lower
 level: process
 depends_on: []
