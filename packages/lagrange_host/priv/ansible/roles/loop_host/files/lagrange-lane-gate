@@ -227,7 +227,8 @@ die() {
 hex_partial() {
   local file
   while read -r file; do
-    [ -e "$1/deps/$2/$file" ] || return 0
+    # A missing name of small letters alone is a directory the package lists empty: Hex unpacks none (playwright_ex's priv).
+    [ -e "$1/deps/$2/$file" ] || [[ "${file##*/}" =~ ^[a-z_]+$ ]] || return 0
   done < <(sed -n '/^{<<"files">>/,/\]}\./p' "$1/deps/$2/hex_metadata.config" 2>/dev/null | tail -n +2 |
     grep -o '<<"[^"]*">>' | sed -e 's/^<<"//' -e 's/">>$//')
   return 1
