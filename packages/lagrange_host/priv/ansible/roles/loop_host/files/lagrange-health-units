@@ -253,9 +253,10 @@ barecheckouts() {
 
 # The loop checkouts of ACCOUNT off their base (deployment/FR-2767): each ~/loops/NAME whose HEAD is not the branch
 # LAGRANGE_LOOP_BRANCHES gives NAME ("NAME=BRANCH ..."), `off PATH HEAD BRANCH`, HEAD `detached` or the branch it is
-# on, and each whose HEAD holds commits no ref of its mirror's remote holds, `ahead PATH COUNT`.
+# on, and each whose HEAD holds commits no ref of its mirror's remote holds, `ahead PATH COUNT`. The count is kept in
+# DIR/.ahead-ACCOUNT-NAME under the hash of HEAD and those refs, and walked again only when one of them moved.
 loopcheckouts() {
-  local home d name want on count
+  local home d name want on count kept key
   home="$(getent passwd "$1" | cut -d : -f 6)"
   [ -n "$home" ] || return 0
   for d in "$home/loops"/*/; do
@@ -265,7 +266,14 @@ loopcheckouts() {
     want="$(tr ' ' '\n' <<< "${LAGRANGE_LOOP_BRANCHES:-}" | awk -F = -v n="$name" '$1 == n { print $2; exit }')"
     on="$(git -c safe.directory='*' -C "$d" symbolic-ref -q --short HEAD 2>/dev/null || echo detached)"
     [ -z "$want" ] || [ "$on" = "$want" ] || printf 'off %s %s %s\n' "$d" "$on" "$want"
-    count="$(git -c safe.directory='*' -C "$d" rev-list --count HEAD --not --remotes=origin 2>/dev/null)"
+    kept="$dir/.ahead-$1-$name"
+    key="$({ git -c safe.directory='*' -C "$d" rev-parse HEAD &&
+      git -c safe.directory='*' -C "$d" for-each-ref --format='%(objectname)' refs/remotes/origin; } 2>/dev/null | cksum)"
+    count="$(awk -F '\t' -v k="$key" '$1 == k { print $2 }' "$kept" 2>/dev/null)"
+    if [ -z "$count" ]; then
+      count="$(git -c safe.directory='*' -C "$d" rev-list --count HEAD --not --remotes=origin 2>/dev/null)"
+      [ -z "$count" ] || printf '%s\t%s\n' "$key" "$count" > "$kept"
+    fi
     [ -z "$count" ] || [ "$count" = 0 ] || printf 'ahead %s %s\n' "$d" "$count"
   done
   return 0
@@ -402,6 +410,7 @@ slow() {
   [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
 }
 
+export dir
 export -f timers failed userctl agents builds barecheckouts loopcheckouts fallbacks lasterr slow forwards
 
 stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }

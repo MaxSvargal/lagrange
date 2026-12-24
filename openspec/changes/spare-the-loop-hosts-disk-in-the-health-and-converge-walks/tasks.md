@@ -20,7 +20,7 @@
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_agent_share_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-agent-share-access -- the stamp is never read, so every pass grants the whole tree
   Caught-by: packages/lagrange_host/test/loop_host_agent_share_test.exs -- `deployment/FR-9365/S1` (six `setfacl` calls with nothing changed)
-- [ ] 2.2 Write `deployment/FR-9365/S3` in `packages/lagrange_host/test/loop_host_health_loop_checkout_test.exs` and `S4` in `packages/lagrange_host/test/loop_host_mix_test.exs`, red on the base. Then keep the ahead count under the hash of `HEAD` and the mirror's refs, and read `LAGRANGE_MIX_COMMITTED` in `lagrange-mix`. {tokens: 25000} {tier: standard}
+- [x] 2.2 Write `deployment/FR-9365/S3` in `packages/lagrange_host/test/loop_host_health_loop_checkout_test.exs` and `S4` in `packages/lagrange_host/test/loop_host_mix_test.exs`, red on the base. Then keep the ahead count under the hash of `HEAD` and the mirror's refs, and read `LAGRANGE_MIX_COMMITTED` in `lagrange-mix`. {tokens: 25000} {tier: standard}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_health_loop_checkout_test.exs test/loop_host_mix_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- `LAGRANGE_MIX_COMMITTED` is ignored, so the work tree is added
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `deployment/FR-9365/S4`
