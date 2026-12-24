@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Inbox do
 
   alias Gatehouse.OpenSpec.Tasks, as: TaskLines
   alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
-  alias Lagrange.Loop.Store.{Event, InboxCursor, Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, InboxCursor, Item, Loop, TaskRun}
 
   @fields ~w(kind addressee change task reason evidence key data)a
 
@@ -79,15 +79,56 @@ defmodule Lagrange.Loop.Inbox do
   def expire(now \\ DateTime.utc_now()) do
     since = DateTime.add(now, -@retention_s)
 
-    query =
-      Ash.Query.filter(Item, kind in ^@retained and is_nil(closed_at) and inserted_at < ^since)
+    Item
+    |> Ash.Query.filter(kind in ^@retained and is_nil(closed_at) and inserted_at < ^since)
+    |> close_all(:expire)
+  end
 
+  @doc """
+  Closes as `cleared` (`closed_as`) every open, undecided item not addressed to
+  the person whose condition is over, in one update; how many. A `hold:overdue`
+  item whose hold was lifted; a `raised` item no run waits on; a `failed` item
+  of a checkout of the repository of `root` whose change is archived at the
+  `HEAD` of `root`.
+  """
+  @spec clear(Path.t()) :: non_neg_integer()
+  def clear(root) do
+    holds = Hold |> Ash.Query.for_read(:active) |> Ash.read!() |> Enum.map(& &1.id)
+
+    asked =
+      TaskRun
+      |> Ash.Query.filter(state == :waiting and not is_nil(ask))
+      |> Ash.read!()
+      |> Enum.map(&fold_key/1)
+
+    archived = root |> archived("HEAD") |> Enum.map(&change_name/1)
+    repository = Steward.Repository.name(root)
+
+    checkouts =
+      Item
+      |> Ash.Query.filter(kind == "failed" and is_nil(closed_at) and change in ^archived)
+      |> Ash.Query.distinct(:repo_root)
+      |> Ash.read!()
+      |> Enum.map(& &1.repo_root)
+      |> Enum.filter(&(Steward.Repository.name(&1) == repository))
+
+    Item
+    |> Ash.Query.filter(
+      is_nil(closed_at) and is_nil(decision) and addressee != "person" and
+        ((kind == "hold:overdue" and fragment("?->>'hold'", data) not in ^holds) or
+           (kind == "raised" and key not in ^asked) or
+           (kind == "failed" and change in ^archived and repo_root in ^checkouts))
+    )
+    |> close_all(:clear)
+  end
+
+  defp close_all(query, action) do
     case Ash.count!(query) do
       0 ->
         0
 
       n ->
-        Ash.bulk_update!(query, :expire, %{}, strategy: :atomic, return_errors?: true)
+        Ash.bulk_update!(query, action, %{}, strategy: :atomic, return_errors?: true)
         n
     end
   end
@@ -734,12 +775,14 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   defp close_archived(root, archived, sha) do
-    names = Enum.map(archived, &String.replace(&1, ~r/^\d{4}-\d\d-\d\d-/, ""))
+    names = Enum.map(archived, &change_name/1)
 
     for %{key: "finish:" <> _} = item <- items(root),
         item.change in names,
         do: close_item(item, "its change is archived on main at #{sha}")
   end
+
+  defp change_name(dir), do: String.replace(dir, ~r/^\d{4}-\d\d-\d\d-/, "")
 
   defp archived(root, sha) do
     case Git.run(root, ["ls-tree", "--name-only", sha, "openspec/changes/archive/"]) do

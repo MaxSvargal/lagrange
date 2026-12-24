@@ -12,7 +12,8 @@ defmodule Lagrange.Loop.CarryTheSignalInTheOrchestratorInboxTest do
   require Ash.Query
 
   alias Lagrange.Loop.{Decide, HealthPass, Inbox, Mcp, Orchestrator, Repo}
-  alias Lagrange.Loop.Store.Item
+  alias Lagrange.Loop.HealthPass.Units
+  alias Lagrange.Loop.Store.{Hold, Item, Loop, TaskRun}
 
   @t0 ~U[2026-12-19 03:00:00Z]
 
@@ -220,6 +221,86 @@ defmodule Lagrange.Loop.CarryTheSignalInTheOrchestratorInboxTest do
            |> Enum.all?(&(&1.closed_as == "expired"))
 
     assert Inbox.expire() == 0
+  end
+
+  test "a build is no finding where this machine is a check host; else it names the host",
+       %{dir: dir} do
+    root = repo!(dir, %{})
+    units = Path.join(dir, "units")
+    File.mkdir_p!(units)
+    File.write!(Path.join(units, "builds-host.txt"), "build 101 300 dev1 /w\n")
+    File.write!(Path.join(units, "seats-host.txt"), "free lagrange 3 16\n")
+    probe = &File.write!(Path.join(units, "checkhost-#{&1}.txt"), "t 0 ok - 0 3\n")
+
+    findings = fn ->
+      for f <- HealthPass.run(root, units: units, config: []).findings,
+          f.key in ["build:130", "agents-host:build"],
+          into: %{},
+          do: {f.key, f.act}
+    end
+
+    probe.("gate@check.invalid")
+
+    assert %{"build:130" => _, "agents-host:build" => act} = findings.()
+    assert act == "route it to the check host gate@check.invalid and stop it here"
+
+    probe.("gate@127.0.0.1")
+    assert {_, true} = Units.check_hosts(units)
+    assert findings.() == %{}
+  end
+
+  test "an item whose condition is over is cleared by the health pass, the person's never",
+       %{dir: dir} do
+    root = repo!(dir, %{}, files: %{"openspec/changes/archive/2026-12-01-gone/tasks.md" => ""})
+
+    held =
+      Ash.create!(Hold, %{repo_root: root, target: "change:a", reason: "r", by: "machine"},
+        action: :place
+      )
+
+    lifted =
+      Ash.create!(Hold, %{repo_root: root, target: "change:b", reason: "r", by: "machine"},
+        action: :place
+      )
+
+    Ash.update!(lifted, %{lifted_by: "test"}, action: :lift)
+
+    overdue = fn hold, to ->
+      item!(root, %{kind: "hold:overdue", addressee: to, data: %{"hold" => hold.id}})
+    end
+
+    loop = Ash.create!(Loop, %{repo_root: root, changes: ["a"]}, action: :start)
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{loop_id: loop.id, repo_root: root, change: "a", task: "1.1", branch: "b"},
+        action: :start
+      )
+
+    Ash.update!(run, %{ask: "which one?"}, action: :park)
+    [asked] = for i <- Inbox.rows(root), i.kind == "raised", do: i
+
+    kept = [
+      asked,
+      overdue.(held, "orchestrator"),
+      overdue.(lifted, "person"),
+      item!(root, %{kind: "failed", change: "open"}),
+      item!(root, %{kind: "failed", change: "gone", addressee: "person"}),
+      item!(root, %{kind: "question", change: "gone"})
+    ]
+
+    over = [
+      overdue.(lifted, "orchestrator"),
+      item!(root, %{kind: "raised", key: "raised:x:1.1:1"}),
+      item!(root, %{kind: "failed", change: "gone"})
+    ]
+
+    HealthPass.run(root, units: nil, config: [])
+
+    open = for i <- Inbox.rows(root), i.kind != "alert", do: i.id
+    assert Enum.sort(open) == Enum.sort(Enum.map(kept, & &1.id))
+    assert Enum.all?(over, &(Ash.get!(Item, &1.id).closed_as == "cleared"))
   end
 
   defp rpc(opts, tool, args) do

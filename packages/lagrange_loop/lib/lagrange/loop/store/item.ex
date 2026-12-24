@@ -75,6 +75,12 @@ defmodule Lagrange.Loop.Store.Item do
       change(set_attribute(:closed_as, "expired"))
     end
 
+    update :clear do
+      description("Closes an item whose condition is over as `cleared`.")
+      change(set_attribute(:closed_at, &DateTime.utc_now/0))
+      change(set_attribute(:closed_as, "cleared"))
+    end
+
     update :seen do
       description("Counts one more raise of an open item in `seen` and `last_seen_at`.")
       accept([:reason])
