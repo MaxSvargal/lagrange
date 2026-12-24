@@ -262,18 +262,69 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     assert [_, _] = Regex.scan(~r/^mix test /m, File.read!(Path.join(dir, "stub.log")))
   end
 
-  defp project(dir, config) do
-    work = Path.join(dir, "work")
+  # guards: deployment/FR-1623 a compile cut short writes beams and no manifest; `use` then loads the old beam.
+  test "a build with beams and no compile manifest starts from empty", %{tmp_dir: dir} do
+    File.rm!(Path.join(dir, "bin/mix"))
+    old = Path.join(dir, "old")
+    write(old, "mix.exs", mix_exs())
+    write(old, "lib/section.ex", section("[]"))
+    {_, 0} = System.cmd("mix", ["compile"], cd: old, env: [{"MIX_ENV", "test"}])
+    build = Path.join(dir, "clone/_build/test/lib/demo")
+    File.mkdir_p!(Path.dirname(build))
+    File.cp_r!(Path.join(old, "_build/test/lib/demo"), build)
+    File.rm!(Path.join(build, ".mix/compile.elixir"))
 
-    File.write!(Path.join(work, "mix.exs"), """
+    work = Path.join(dir, "work")
+    write(work, "lib/section.ex", section("[:organizations]"))
+
+    write(
+      work,
+      "lib/a_user.ex",
+      "defmodule Demo.User do\n  use Demo.Section, organizations: true\nend\n"
+    )
+
+    project(dir, nil)
+
+    {out, status} = gate(dir, "precommit")
+    assert status == 0, out
+    assert out =~ "_build/test/lib/demo holds beams and no compile manifest", out
+    assert File.regular?(Path.join(build, ".mix/compile.elixir"))
+  end
+
+  defp section(options) do
+    """
+    defmodule Demo.Section do
+      defmacro __using__(opts) do
+        Keyword.validate!(opts, #{options})
+        nil
+      end
+    end
+    """
+  end
+
+  defp write(root, path, text) do
+    File.mkdir_p!(Path.dirname(Path.join(root, path)))
+    File.write!(Path.join(root, path), text)
+  end
+
+  defp mix_exs(config \\ ~s|[app: :demo, version: "0.1.0", aliases: [precommit: ["compile"]]]|) do
+    """
     defmodule Demo.MixProject do
       use Mix.Project
 
       def project do
         #{config}
       end
+
+      def cli, do: [preferred_envs: [precommit: :test]]
     end
-    """)
+    """
+  end
+
+  defp project(dir, config) do
+    work = Path.join(dir, "work")
+
+    File.write!(Path.join(work, "mix.exs"), if(config, do: mix_exs(config), else: mix_exs()))
 
     File.write!(Path.join(work, ".gitignore"), "_build\ndeps\n")
     git(dir, ["-C", work, "add", "-A"])

@@ -5,7 +5,9 @@ defmodule Lagrange.Loop.Spawn do
   `MIX_LOCKFILE`, `LAGRANGE_PATH` and the git variables that name a repository
   are unset unless the caller names one; the child runs in its own process
   group under a required deadline, and that group is killed when the deadline
-  passes, when the caller exits or when the port closes; output is capped.
+  passes, when the caller exits or when the port closes; output is capped. The
+  deadline's timer waits in steps of one second, so no waiting process outlives
+  the command or a killed starter by more than one.
   """
   @moduledoc tier: :internal
 
@@ -23,7 +25,7 @@ defmodule Lagrange.Loop.Spawn do
   stop() { kill -TERM -$c; (sleep 5; kill -KILL -$c) > /dev/null & }
   trap 'to=1; stop' USR1
   trap stop TERM
-  (sleep "$d"; kill -USR1 $$) > /dev/null &
+  (i=${d%.*}; while [ $i -gt 0 ]; do sleep 1; kill -0 $$ || exit; i=$((i-1)); done; sleep 0.${d#*.}; kill -USR1 $$) > /dev/null &
   t=$!
   (while read -r _ <&3; do :; done; kill -TERM -$c; sleep 5; kill -KILL -$c) > /dev/null &
   e=$!

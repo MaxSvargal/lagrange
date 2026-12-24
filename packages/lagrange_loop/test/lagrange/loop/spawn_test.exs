@@ -31,6 +31,36 @@ defmodule Lagrange.Loop.SpawnTest do
     end)
   end
 
+  defp waiting?(mark) do
+    {out, 0} = System.cmd("ps", ["-ax", "-o", "command="])
+    out =~ mark
+  end
+
+  defp none_within?(mark, ms) do
+    Enum.any?(1..div(ms, 100), fn _ ->
+      Process.sleep(100)
+      not waiting?(mark)
+    end)
+  end
+
+  test "no deadline timer outlives a command that ends at once" do
+    for _ <- 1..100, do: assert({_, 0} = Spawn.cmd("true", [], deadline: 86_400_419))
+
+    assert none_within?("86400.419", 3_000)
+  end
+
+  test "the waiting processes end when the process that started them is killed" do
+    port = Spawn.open("sleep", ["29.3"], deadline: 86_400_417, port: [:exit_status])
+    {:os_pid, wrapper} = Port.info(port, :os_pid)
+    Process.sleep(300)
+    assert waiting?("86400.417")
+
+    {_, 0} = System.cmd("kill", ["-KILL", Integer.to_string(wrapper)])
+    Port.close(port)
+
+    assert none_within?("86400.417", 10_000)
+  end
+
   @tag scenario: "coding-loop/FR-10330/S1"
   test "env/1 unsets the runtime and git variables the caller does not name" do
     env = Spawn.env([{"MIX_DEPS_PATH", "/slot/deps"}, {"MIX_ENV", "test"}])

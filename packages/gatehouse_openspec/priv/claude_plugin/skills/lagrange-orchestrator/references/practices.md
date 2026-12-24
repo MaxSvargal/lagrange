@@ -142,13 +142,13 @@ orphaned waiters. Never raise the seat count without the person.
 Reason: an orphaned waiter holds the seat with no work behind it.
 Evidence: decision, admit-gate-waiters-in-arrival-order (archived 2026-11-17).
 
-### 14. Land in batches
+### 14. Land at once
 
-Queue ready branches, merge them on one integration branch, run one
-prepush there, and fast-forward `main` only after green on that exact
-tree.
-Reason: one prepush per branch serializes the queue behind the gate seat.
-Evidence: decision, the land queue (`Gatehouse.OpenSpec.Land`) and the owner's corrections of 2026-11-05 to 2026-11-14.
+Land each ready branch that merges and compiles, one by one, with
+`mix lagrange.ship BRANCH...`; queue the prepush of the last head after it
+and never wait on it.
+Reason: a finished branch that waits for a batch or a prepush blocks the work behind it.
+Evidence: decision, `coding-loop/FR-256` and the owner's correction that prepush blocks no task (2026-12-10).
 
 ### 15. React to every verdict
 

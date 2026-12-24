@@ -164,8 +164,8 @@ The orchestrator writes no script for an act it repeats (owner
 2026-12-21): a recurring act is one platform command below, and an act
 with no command is a lane on the platform that adds it to the existing
 mechanism, never a script in a home directory. A one-off read stays a
-single command in the chat; a script that wraps `mix`, `git`, `psql` or
-`systemctl` for a recurring act is the finding to fix.
+single command in the chat; a script that wraps mix, git, psql or
+systemctl for a recurring act is the finding to fix.
 
 | Act | Command |
 |---|---|
@@ -173,11 +173,11 @@ single command in the chat; a script that wraps `mix`, `git`, `psql` or
 | land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME`, a first conflict relaunches the lane once, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
 | land a single fix | `mix gatehouse.hotfix.land` |
 | land a batch of finished lane branches, conflicts skipped and named | `mix gatehouse.hotfix.land BRANCH...` from a clean clone |
-| land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded `handback` branches and the watch raises `handback:BRANCH` after 30 minutes |
+| land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded hand-back branches and the watch raises `handback:BRANCH` after 30 minutes |
 | tick: what needs attention | `brief --orchestrator`, `status`, `inbox --for orchestrator --wait SECONDS`; an item closes once handled, so the inbox is the memory of handled reports (`lane_land:`, `lane_failed:` for a `NAME-FAILED` report, `handback:`, `runtime-lag`) |
 | tasks closed since a commit | `mix gatehouse.openspec.closed FROM [--to REF]`, each task once by change and id |
 | the loop's output per hour or week | `status`, `vitals --week W`, `metrics --weeks N --json` |
-| move the loop's runtime to newer Lagrange | `raise lagrange` (the pin goes to green, else main, through the land queue); the watch then moves its unit to a runtime copy of the new pin and raises `runtime-lag` while they differ |
+| move the loop's runtime to newer Lagrange | the watch's pin raise for lagrange, `platform/FR-317` (the pin goes to green, else main, through the land queue); the watch then moves its unit to a runtime copy of the new pin and raises `runtime-lag` while they differ |
 | answer, resume, continue a run | `answer RUN TEXT --by orchestrator`, `run CHANGE --detach --from RUN` |
 | keep the loop off a lane's change | `claim --branch lane/X CHANGE`, `release --holder lane/X` |
 | approve drafts | `approve CHANGE... --by orchestrator` |
