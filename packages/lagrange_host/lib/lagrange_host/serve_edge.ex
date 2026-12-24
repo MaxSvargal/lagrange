@@ -64,7 +64,7 @@ defmodule LagrangeHost.ServeEdge do
     do: {:error, "#{@var}: http_port is the same as https_port"}
 
   defp ports(_global), do: :ok
-  @static_keys ~w(name domains root encode header_remove adopt)
+  @static_keys ~w(name domains root port prefix home encode header_remove adopt)
   @encodings ~w(gzip zstd)
   # A static row names a site file, not an account: `NAME.caddy`, so a hand-made file named after
   # its domain can be adopted (`scr/001` of serve-the-edge-without-owning-the-host).
@@ -72,6 +72,43 @@ defmodule LagrangeHost.ServeEdge do
   @header_name ~r/\A[A-Za-z0-9][A-Za-z0-9-]*\z/
   @root ~r{\A/[A-Za-z0-9_./+@-]*\z}
   @static_var "lagrange_serve_static_sites"
+  @gate_var "lagrange_serve_gate"
+  @login ~r/\A[a-z][a-z0-9-]{0,31}\z/
+
+  @doc """
+  `:ok` for an unset or empty `lagrange_serve_gate` with no proxied static row, or a gate whose `row`
+  is a serving row's serve name and whose `users` are further logins (`deployment/FR-401`).
+  """
+  @spec check_gate(term(), term(), [map()]) :: :ok | {:error, String.t()}
+  def check_gate(gate, static, serving) when gate in [nil, %{}] do
+    case Enum.find(List.wrap(static), &match?(%{"port" => _}, &1)) do
+      nil -> check_static(static, serving)
+      row -> refuse(row["name"], "port", "needs #{@gate_var}")
+    end
+  end
+
+  def check_gate(%{"row" => row} = gate, static, serving) do
+    users = Map.get(gate, "users", [])
+    names = for %{"name" => name, "serve" => serve} <- serving, do: serve["name"] || name
+
+    cond do
+      Map.keys(gate) -- ~w(row users) != [] ->
+        {:error, "#{@gate_var} holds row and users only"}
+
+      row not in names ->
+        {:error, "#{@gate_var}: row is the serve name of a serving row"}
+
+      not (is_list(users) and Enum.all?(users, &(is_binary(&1) and &1 =~ @login)) and
+               Enum.uniq([row | users]) == [row | users]) ->
+        {:error, "#{@gate_var}: users is a list of distinct logins other than the row's"}
+
+      true ->
+        check_static(static, serving)
+    end
+  end
+
+  def check_gate(_gate, _static, _serving),
+    do: {:error, "#{@gate_var} is a mapping of row and users"}
 
   @doc """
   `:ok` for an unset, empty or valid `lagrange_serve_static_sites`, else the first refusal, which
@@ -96,7 +133,9 @@ defmodule LagrangeHost.ServeEdge do
     with :ok <- unknown(row, label),
          :ok <- field(row, label, "name", is_binary(name) and Regex.match?(@stem, name)),
          :ok <- field(row, label, "domains", domains?(row["domains"])),
-         :ok <- field(row, label, "root", root?(row["root"])),
+         :ok <- target(row, label),
+         :ok <- optional(row, label, "prefix", &root?/1),
+         :ok <- optional(row, label, "home", &root?/1),
          :ok <- optional(row, label, "encode", &encode?/1),
          :ok <- optional(row, label, "header_remove", &headers?/1),
          :ok <- optional(row, label, "adopt", &is_boolean/1) do
@@ -105,6 +144,14 @@ defmodule LagrangeHost.ServeEdge do
   end
 
   defp row_error(_other), do: {:error, "#{@static_var}: a row is a mapping"}
+
+  # A row serves a directory or is proxied to a port, never both.
+  defp target(%{"port" => _, "root" => _}, label), do: refuse(label, "port", "excludes root")
+
+  defp target(%{"port" => port}, label),
+    do: field(nil, label, "port", is_integer(port) and port in 1..65_535)
+
+  defp target(row, label), do: field(row, label, "root", root?(row["root"]))
 
   defp unknown(row, label) do
     case Enum.find(Map.keys(row), &(&1 not in @static_keys)) do
@@ -128,6 +175,9 @@ defmodule LagrangeHost.ServeEdge do
   defp hint("name"), do: "is a site file name (a-z, 0-9, - and . between them)"
   defp hint("domains"), do: "is a non-empty list of host names"
   defp hint("root"), do: "is an absolute directory without spaces"
+  defp hint("port"), do: "is a port from 1 to 65535"
+  defp hint("prefix"), do: "is an absolute path without spaces"
+  defp hint("home"), do: "is an absolute path without spaces"
   defp hint("encode"), do: "is a list of #{Enum.join(@encodings, ", ")}"
   defp hint("header_remove"), do: "is a list of header names"
   defp hint("adopt"), do: "is true or false"

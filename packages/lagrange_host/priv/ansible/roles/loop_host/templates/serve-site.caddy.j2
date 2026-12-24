@@ -13,6 +13,11 @@
 	handle {
 		basic_auth {
 			{{ lagrange_serve_name }} {{ lagrange_serve_values['basic_auth.hash'] }}
+{% if lagrange_serve_name == (lagrange_serve_gate | default({})).row | default('') %}
+{% for account in lagrange_serve_gate_accounts | default([]) %}
+			{{ account[0] }} {{ account[1] }}
+{% endfor %}
+{% endif %}
 		}
 		reverse_proxy 127.0.0.1:{{ lagrange_serve.port }}
 	}

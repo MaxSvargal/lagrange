@@ -49,16 +49,18 @@ defmodule Lagrange.Loop.Tasks do
   alone (`coding-loop/FR-430`). `:defined` is the checkout's Mix tasks as
   `Gatehouse.OpenSpec.Ready.defined/1` read them; without it the checkout is
   read (`coding-loop/FR-417`). `:roadmap` is `root`'s roadmap, built when
-  absent.
+  absent. `:settings` is `root`'s `Gatehouse.OpenSpec.settings/1`, read when absent.
   """
   @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change, opts \\ []) do
     all = all(root, change)
-    markers = Gatehouse.OpenSpec.settings(root)[:person_markers]
+    settings = opts[:settings] || Gatehouse.OpenSpec.settings(root)
+    markers = settings[:person_markers]
+    ready = [settings: settings] ++ Keyword.take(opts, [:defined])
 
     unready =
       for %{level: :error, kind: kind} = f <-
-            Ready.tasks(root, change, all, Keyword.take(opts, [:defined])),
+            Ready.tasks(root, change, all, ready),
           kind in [:mix_task, :waits, :scr],
           reduce: %{},
           do: (acc -> Map.put_new(acc, f.task, f.message))
@@ -104,7 +106,13 @@ defmodule Lagrange.Loop.Tasks do
   @spec takeable(Path.t(), Path.t(), [String.t()], keyword()) ::
           {[map()], [{map(), String.t(), term()}]}
   def takeable(root, tree, changes, opts \\ []) do
-    opts = Keyword.put_new(opts, :line, changes)
+    opts =
+      opts
+      |> Keyword.put_new(:line, changes)
+      |> Keyword.put_new_lazy(:settings, fn -> Gatehouse.OpenSpec.settings(tree) end)
+      |> Keyword.put_new_lazy(:roadmap, fn -> Gatehouse.OpenSpec.Roadmap.build(tree) end)
+      |> Keyword.put_new_lazy(:defined, fn -> Ready.defined(tree) end)
+
     picks = Enum.map(changes, &pick(tree, &1, opts))
     open = Enum.flat_map(picks, &elem(&1, 0))
     runs = for run <- Lagrange.Loop.Inbox.waiting(root), run.change in changes, do: run

@@ -52,7 +52,7 @@ defmodule Gatehouse.GatesDepsCompileTest do
     """
 
     paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
-    env = [{"MIX_ENV", "dev"}, {"GATEHOUSE_BASE", ""}]
+    env = Gatehouse.Tests.ChildEnv.env([{"MIX_ENV", "dev"}, {"GATEHOUSE_BASE", ""}])
 
     {output, code} =
       System.cmd("elixir", paths ++ ["-e", script], cd: repo, env: env, stderr_to_stdout: true)

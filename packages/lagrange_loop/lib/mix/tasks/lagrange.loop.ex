@@ -231,6 +231,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     runs = opts[:runs]
     wait = opts[:wait]
     change = opts[:change]
+    train = opts[:train] == true
     held_target = held_target(opts)
     provider = opts[:provider]
     holder = opts[:holder]
@@ -454,6 +455,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["steward"] ->
         with_repo(fn -> steward(opts) end)
+
+      ["review"] when train ->
+        with_repo(fn -> review_train(opts, profile) end)
 
       ["review"] ->
         with_repo(fn -> review(opts, profile) end)
@@ -1758,12 +1762,45 @@ defmodule Mix.Tasks.Lagrange.Loop do
           )
   end
 
+  # `coding-loop/FR-12247`
+  defp review_train(opts, profile) do
+    runner = Keyword.get(Process.get(@context, []), :runner) || []
+    root = cwd()
+    config = HostProfile.on_host(profile, Lagrange.Loop.Config.load(root))
+
+    result =
+      Lagrange.Loop.TrainReview.run(root,
+        base: opts[:base] || "main",
+        dir: opts[:dir] || Path.join(profile.root, "reviews"),
+        config: config,
+        pool: Lagrange.Loop.Accounts.pool(profile, config),
+        machine: {HostProfile.turns_dir(profile), config[:lanes]},
+        seats: HostProfile.seats_dir(profile),
+        agent: runner[:agent] || Lagrange.Loop.Agent.Cli,
+        agent_opts: runner[:agent_opts] || []
+      )
+
+    case result do
+      {:reviewed, data} ->
+        Mix.shell().info("#{data["verdict"]}\t#{data["from"]}..#{data["to"]}")
+        for f <- data["findings"], do: Mix.shell().info("#{f["became"]}\t#{f["text"]}")
+        for path <- data["unread"], do: Mix.shell().info("unread\t#{path}")
+
+      {:failed, reason} ->
+        Mix.shell().error("no verdict: #{reason}")
+        exit({:shutdown, 1})
+
+      other ->
+        Mix.shell().info(to_string(other))
+    end
+  end
+
   defp review(opts, profile) do
     kind =
       case {opts[:daily], opts[:weekly]} do
         {true, nil} -> :daily
         {nil, true} -> :weekly
-        _ -> Mix.raise("review takes one of --daily and --weekly")
+        _ -> Mix.raise("review takes one of --daily, --weekly and --train")
       end
 
     runner = Keyword.get(Process.get(@context, []), :runner) || []
@@ -3275,8 +3312,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     run = String.slice(found.id, 0, 8)
 
     case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
-      {:ok, :decided, _} ->
-        Mix.shell().info("run #{run}: answer recorded; the watch resumes it")
+      {:ok, :decided, result} ->
+        Mix.shell().info("run #{run}: #{said(result)}")
         if match?({0, _}, room), do: say("queued: " <> elem(room, 1))
 
         if !Watch.watching?(root),
@@ -3325,8 +3362,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     taken =
       for run <- runs do
         case Lagrange.Loop.Decide.decide(root, {:run, run}, text, actor(opts)) do
-          {:ok, :decided, _} ->
-            Mix.shell().info("run #{run}: #{said(:recorded)}")
+          {:ok, :decided, result} ->
+            Mix.shell().info("run #{run}: #{said(result)}")
             :recorded
 
           {:ok, :already_applied} ->
@@ -3349,6 +3386,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp said(:recorded), do: "answer recorded; the watch resumes it"
+  defp said(:restart), do: "restart queued"
   defp said(:gone), do: "no longer waiting"
   defp said(:person), do: "left for the person"
   defp said({:refused, reason}), do: reason

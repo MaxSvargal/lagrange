@@ -35,6 +35,7 @@ defmodule Lagrange.Loop.Verdict do
   @timeout ~r/ExUnit\.TimeoutError|\btimed out after\b/
   @checkout ~r/DBConnection\.ConnectionError|could not checkout|connection not available/
   @seat_refused ~r/fatal: unrecognized command 'lagrange-lane-gate|Permission denied \(publickey|ssh: connect to host \S+ port \d+: Connection refused|refuses this host's key/
+  @deps_fetch ~r/reference is not a tree|not our ref/
   @template_red ~r{the test template does not build(?: at (\S+\.exs))?}
   @named [
     disk: ~r/No space left on device|\benospc\b/i,
@@ -78,6 +79,9 @@ defmodule Lagrange.Loop.Verdict do
 
       tests == [] and log =~ @seat_refused ->
         {:harness, "seat-refused"}
+
+      tests == [] and log =~ @deps_fetch ->
+        {:harness, "deps_fetch"}
 
       run[:exit] == 75 or env == :heavy_run or log =~ ~r/waited \d+ min for/ ->
         {:harness, "admission"}

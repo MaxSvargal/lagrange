@@ -92,6 +92,20 @@ defmodule Lagrange.Loop.GateClassTest do
              })
   end
 
+  @tag scenario: "coding-loop/FR-2256/S1"
+  test "a pinned commit missing on the fetch route is its own cause" do
+    for line <- [
+          "fatal: reference is not a tree: 39113bdf38",
+          "fatal: remote error: upload-pack: not our ref 39113bdf38"
+        ] do
+      log =
+        "* Updating lagrange\n#{line}\n** (Mix) Command \"git --git-dir=.git checkout\" failed\n"
+
+      assert %{class: "harness", cause: "deps_fetch"} =
+               Lagrange.Loop.GateClass.of(%{exit: 1, failing: [], log: log})
+    end
+  end
+
   test "a network error a passing test logged is not the cause of a failed test" do
     log = """
     [warning] webhook delivery failed: econnrefused

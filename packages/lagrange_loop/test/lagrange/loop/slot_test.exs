@@ -409,6 +409,17 @@ defmodule Lagrange.Loop.SlotTest do
     assert git!(root, ["show", ref <> ":lib/app.ex"]) == "changed"
   end
 
+  test "a slot whose last run was killed inside a git write is handed out, its work saved",
+       %{root: root, pool: pool, a: a, b: b} do
+    slot = abandoned!(root, pool, a)
+    lock = git!(slot, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"])
+    File.write!(lock, "")
+
+    assert {:ok, ^slot} = take(root, pool, "loop/c/2", b)
+    refute File.exists?(lock)
+    assert [%{"branch" => "loop/old/1"}] = salvaged(root)
+  end
+
   test "a slot whose work cannot be saved is skipped, its files kept, and the run goes on",
        %{dir: dir, root: root, a: a, b: b} do
     pool = %{dir: Path.join(dir, "slots2"), size: 2, warm: nil}

@@ -22,7 +22,9 @@
 # gitdir is gone and that holds no other checkout, quiet --dead-days N (default 7); the _build and deps beside a
 # mix.exs, out of _loop/warm, with nothing in them or in their project's top entries changed for --quiet-days N
 # (default 2); git's aborted tmp_pack_*, tmp_obj_* and tmp_idx_* under objects/, as old; each DIR/.cache/lagrange-mix
-# deps-* as old, under its lock, but one a _build link under DIR points into; and /tmp/lagrange-mix.* as quiet. Still
+# deps-* as old, under its lock, but one a _build link under DIR points into; and /tmp/lagrange-mix.* as quiet. It
+# never walks a git checkout, a bare repository, a database cluster (PG_VERSION) or another file system: of a checkout
+# it looks at the _build and deps of its top and of two levels below, and at .claude/worktrees. Still
 # under PCT after the pass, it writes `<3>lagrange-disk-keeper: free F% of P, under the floor of PCT%` and exits 1, so
 # the failed unit reaches the health pass.
 set -uo pipefail
@@ -168,21 +170,54 @@ drop() {
   freed=$(( freed + ${size:-0} ))
 }
 
-# One walk of HOME: NUL-terminated "KIND<TAB>PATH" records, KIND cache (_build or deps beside a mix.exs), wt (a .git
-# file) or git (an aborted git write older than the quiet days), never in a top dot directory of HOME.
+# One walk of HOME: NUL-terminated "KIND<TAB>PATH" records, KIND cache (_build or deps), wt (a .git file) or git (an
+# aborted git write older than the quiet days), never in a top dot directory of HOME.
 home_walk() {
-  local home="$1"
-  find "$home" -xdev -ignore_readdir_race \( -path "$home/.*" -prune \) -o \
-    \( -type d \( -name _build -o -name deps \) -printf 'cache\t%p\0' -prune \) -o \
-    \( -type d -name node_modules -prune \) -o \
-    \( -type f -name .git -printf 'wt\t%p\0' \) -o \
-    \( -type f -path '*/objects/*' \( -name 'tmp_pack_*' -o -name 'tmp_obj_*' -o -name 'tmp_idx_*' \) \
-    -mtime "+$quiet_days" -printf 'git\t%p\0' \) 2>/dev/null
-  return 0
+  local level=("$1") next d sub mounts
+  mounts="$(awk '{ print $5 }' /proc/self/mountinfo 2>/dev/null)"
+  shopt -s nullglob dotglob
+  while [ "${#level[@]}" -gt 0 ]; do
+    next=()
+    for d in "${level[@]}"; do
+      for sub in "$d"/*/; do
+        sub="${sub%/}"
+        [ ! -L "$sub" ] && [[ $'\n'"$mounts"$'\n' != *$'\n'"$sub"$'\n'* ]] || continue
+        case "$sub" in
+          "$1"/.* | */node_modules) ;;
+          */_build | */deps) printf 'cache\t%s\0' "$sub" ;;
+          *.git) git_temps "$sub" ;;
+          *)
+            if [ -e "$sub/.git" ]; then
+              checkout "$sub"
+              next+=("$sub"/.claude/worktrees*/)
+            elif [ ! -e "$sub/PG_VERSION" ]; then
+              next+=("$sub")
+            fi
+            ;;
+        esac
+      done
+    done
+    level=("${next[@]%/}")
+  done
+}
+
+git_temps() {
+  find "$1/objects" -maxdepth 2 -type f \( -name 'tmp_pack_*' -o -name 'tmp_obj_*' -o -name 'tmp_idx_*' \) \
+    -mtime "+$quiet_days" -printf 'git\t%p\0' 2>/dev/null
+}
+
+# The records of the checkout at $1.
+checkout() {
+  local p
+  if [ -f "$1/.git" ]; then printf 'wt\t%s\0' "$1/.git"; else git_temps "$1/.git"; fi
+  for p in "$1"/_build "$1"/deps "$1"/*/_build "$1"/*/deps "$1"/*/*/_build "$1"/*/*/deps; do
+    case "${p%/*}/" in */_build/* | */deps/* | */node_modules/* | */.git/*) continue ;; esac
+    [ ! -d "$p" ] || [ -L "$p" ] || printf 'cache\t%s\0' "$p"
+  done
 }
 
 reclaim_home() {
-  local home="$1" kind p d gitdir rc=0
+  local kind p d gitdir rc=0
   while IFS=$'\t' read -r -d '' kind p; do
     case "$kind" in
       cache)
@@ -190,7 +225,7 @@ reclaim_home() {
         case "$d/" in */_loop/warm/*) continue ;; esac
         [ -f "$d/mix.exs" ] && [ ! -L "$p" ] || continue
         held_dir "$d" && continue
-        quiet "$p" "$quiet_days" && quiet "$d" "$quiet_days" -mindepth 1 -maxdepth 1 ! -name _build ! -name deps || continue
+        quiet "$d" "$quiet_days" -mindepth 1 -maxdepth 1 ! -name _build ! -name deps && quiet "$p" "$quiet_days" || continue
         drop "$p" || rc=1
         ;;
       wt)
@@ -210,22 +245,27 @@ reclaim_home() {
         drop "$p" || rc=1
         ;;
     esac
-  done < <(home_walk "$home")
+  done < <([ "${#records[@]}" = 0 ] || printf '%s\0' "${records[@]}")
   return "$rc"
 }
 
 # The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock; one a link of a _build
 # under HOME points into is kept (coding-loop/FR-10191).
 reclaim_mix_cache() {
-  local d size rc=0 linked
-  linked="$(find "$1" -xdev -ignore_readdir_race \( -path "$1/.*" -o -name deps -o -name node_modules -o -name .git \) -prune -o \
-    -path "*/_build/*" -type l -lname "$1/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)"
+  local d size rc=0 linked="" builds=() read="" r
+  for r in "${records[@]}"; do
+    case "$r" in cache*/_build) [ ! -d "${r#*$'\t'}" ] || builds+=("${r#*$'\t'}") ;; esac
+  done
   for d in "$1"/.cache/lagrange-mix/*/deps-*/; do
     d="${d%/}"
     [ -d "$d" ] && [ ! -L "$d" ] || continue
     held_dir "$d" && continue
-    grep -qF -e "$d/" <<<"$linked" && continue
     quiet "$d" "$quiet_days" || continue
+    if [ -z "$read" ] && [ "${#builds[@]}" -gt 0 ]; then
+      linked="$(find "${builds[@]}" -ignore_readdir_race -type l -lname "$1/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)"
+    fi
+    read=1
+    grep -qF -e "$d/" <<<"$linked" && continue
     size="$(du -sxb -- "$d" 2>/dev/null | cut -f1)"
     if [ -e "$d.lock" ]; then flock -n -x "$d.lock" rm -rf -- "$d" || continue; else rm -rf -- "$d" || { rc=1; continue; }; fi
     printf 'removed %s\n' "$d"
@@ -274,7 +314,8 @@ if [ "$floor" -gt 0 ] && [ "$(free_percent)" -lt "$floor" ]; then
   for home in "${homes[@]}"; do
     case "$home" in /srv | /srv/*) printf 'skipped: %s is under /srv\n' "$home"; continue ;; esac
     [ -d "$home" ] || continue
-    step "reclaim in $home" reclaim_home "$home"
+    mapfile -d '' records < <(home_walk "$home")
+    step "reclaim in $home" reclaim_home
     step "mix deps caches in $home" reclaim_mix_cache "$home"
   done
   step "mix scratch in $tmp" reclaim_tmp

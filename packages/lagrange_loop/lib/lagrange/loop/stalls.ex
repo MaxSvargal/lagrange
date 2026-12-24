@@ -8,14 +8,19 @@ defmodule Lagrange.Loop.Stalls do
   it again), `:cooling`, `:unmoved` or `:final`, with the wait line and
   the dependants' blocker text. A head past its retries is `:final` until
   its base moves (`coding-loop/FR-570`). `alert/3` keeps the person item
-  of each final head.
+  of each final head. A head whose stall was answered is `:answered` ahead of
+  every other case: the tick starts it again with the answer first
+  (`coding-loop/FR-2152`), and `close_answered/3` closes the answers that
+  start nothing.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Lagrange.Loop.{Git, Inbox, Spend}
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+
+  @restart "restart:"
 
   @typedoc "One stalled change's head."
   @type head :: %{
@@ -29,7 +34,7 @@ defmodule Lagrange.Loop.Stalls do
           count: pos_integer(),
           retry: pos_integer(),
           of: non_neg_integer(),
-          case: :moved | :cooling | :unmoved | :final,
+          case: :moved | :cooling | :unmoved | :final | :answered,
           line: String.t(),
           blocker: String.t()
         }
@@ -45,7 +50,8 @@ defmodule Lagrange.Loop.Stalls do
           health: keyword()
         }) :: %{String.t() => head()}
   def held(root, {base, commit}, approved, %{now: now, health: health}) do
-    {loops, orphaned, stalls} = read(root)
+    {loops, orphaned, stalls, restarted} = read(root)
+    answers = answers(root)
     parked = MapSet.new(Inbox.waiting(root), & &1.change)
 
     settings = %{
@@ -62,14 +68,104 @@ defmodule Lagrange.Loop.Stalls do
         stall = stalls[newest.id],
         stall != nil,
         into: %{} do
-      count = ls |> identical(stalls, stall) |> length()
+      count = ls |> identical(stalls, stall, restarted) |> length()
       head = head(root, change, newest, stall, count, settings)
-      {change, decide(head, tick, moved?(head, root, commit), MapSet.member?(parked, change))}
+
+      case answers[newest.id] do
+        nil ->
+          moved? = moved?(head, root, commit)
+          {change, decide(head, tick, moved?, MapSet.member?(parked, change))}
+
+        item ->
+          {change, answered(head, item)}
+      end
     end
   end
 
+  # `coding-loop/FR-2152`: ahead of every other case, and outside the retries.
+  defp answered(head, item) do
+    said = "#{String.slice(head.loop.id, 0, 8)} stalled and was answered; starts again with room"
+
+    Map.merge(head, %{
+      case: :answered,
+      retry: 0,
+      answer: item.decision,
+      item: item,
+      line: "its loop " <> said,
+      blocker: "whose loop " <> said
+    })
+  end
+
+  @doc "The key of the item that asks about the stall of `loop_id` on `change`."
+  @spec key(String.t(), String.t()) :: String.t()
+  def key(change, loop_id), do: "stalled:#{change}:#{loop_id}"
+
+  @doc "The target of the item that holds the answer to a stalled `run` no item asks about."
+  @spec target(struct()) :: String.t()
+  def target(run), do: @restart <> run.id
+
+  @doc "The newest code loop of `change` in `root`, refused and orphaned loops aside, or nil."
+  @spec newest(Path.t(), String.t()) :: struct() | nil
+  def newest(root, change) do
+    {loops, orphaned, _stalls, _restarted} = read(root)
+    Enum.find(loops, &(change in &1.changes and not MapSet.member?(orphaned, &1.id)))
+  end
+
+  # The open decided items of the stalls of `root`, by the id of the loop that stalled.
+  defp answers(root) do
+    items =
+      Item
+      |> Ash.Query.filter(
+        repo_root == ^root and is_nil(closed_at) and not is_nil(decision) and
+          (fragment("? LIKE 'stalled:%'", key) or fragment("? LIKE 'restart:%'", target))
+      )
+      |> Ash.read!()
+
+    ids = for %{target: @restart <> id} <- items, do: id
+
+    loops =
+      TaskRun |> Ash.Query.filter(id in ^ids) |> Ash.read!() |> Map.new(&{&1.id, &1.loop_id})
+
+    Map.new(items, fn
+      %{target: @restart <> id} = item -> {loops[id], item}
+      %{key: key} = item -> {key |> String.split(":") |> List.last(), item}
+    end)
+  end
+
+  @doc """
+  Closes, with its reason, each answer to a stall of `root` that starts
+  nothing (`coding-loop/FR-2152`): its change is not approved in `statuses`
+  (by change), has a newer loop, or its loop ended otherwise.
+  """
+  @spec close_answered(Path.t(), %{String.t() => String.t()}, %{String.t() => head()}) :: :ok
+  def close_answered(root, statuses, heads) do
+    for {loop, item} <- answers(root), not match?(%{case: :answered}, heads[item.change]) do
+      newest = newest(root, item.change)
+
+      reason =
+        cond do
+          statuses[item.change] != "approved" ->
+            "#{item.change} is #{statuses[item.change] || "not an open change"}, not approved"
+
+          newest == nil or newest.id != loop ->
+            "#{item.change} has a newer loop #{newest && String.slice(newest.id, 0, 8)}"
+
+          newest.outcome not in [nil, :stalled] ->
+            "loop #{String.slice(loop, 0, 8)} ended #{newest.outcome}"
+
+          true ->
+            nil
+        end
+
+      if reason, do: Inbox.close_item(item, reason)
+    end
+
+    :ok
+  end
+
   # The code loops of `root` newest first, refused ones aside, the orphaned
-  # loop ids and the stall verdict of each stalled loop.
+  # loop ids, the stall verdict of each stalled loop and the ids of the loops
+  # an answer started.
   defp read(root) do
     loops =
       Loop
@@ -82,7 +178,10 @@ defmodule Lagrange.Loop.Stalls do
     events =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ["orphaned", "verdict"])
+      |> Ash.Query.filter(
+        kind in ["orphaned", "verdict"] or
+          (kind == "watch_started" and not is_nil(fragment("?->>'answers'", data)))
+      )
       |> Ash.read!()
 
     orphaned = for e <- events, e.kind == "orphaned", into: MapSet.new(), do: e.loop_id
@@ -94,18 +193,24 @@ defmodule Lagrange.Loop.Stalls do
           into: %{},
           do: {e.loop_id, e}
 
-    {loops, orphaned, stalls}
+    restarted = for e <- events, e.kind == "watch_started", into: MapSet.new(), do: e.loop_id
+
+    {loops, orphaned, stalls, restarted}
   end
 
   # `coding-loop/FR-478`: the newest loops that stalled on the stall's task
-  # with its finding's shape, up to the first other loop.
-  defp identical(loops, stalls, stall) do
-    key = key(stall)
-    Enum.take_while(loops, &(&1.outcome == :stalled and key(stalls[&1.id]) == key))
+  # with its finding's shape, up to the first other loop, or to the one an
+  # answer started (`coding-loop/FR-2152`).
+  defp identical(loops, stalls, stall, restarted) do
+    shape = shape(stall)
+    {since, before} = Enum.split_while(loops, &(&1.id not in restarted))
+
+    (since ++ Enum.take(before, 1))
+    |> Enum.take_while(&(&1.outcome == :stalled and shape(stalls[&1.id]) == shape))
   end
 
-  defp key(nil), do: nil
-  defp key(stall), do: {stall.data["task"], Spend.shape(stall.data["reason"] || "")}
+  defp shape(nil), do: nil
+  defp shape(stall), do: {stall.data["task"], Spend.shape(stall.data["reason"] || "")}
 
   defp head(root, change, loop, stall, count, settings) do
     base = stall.data["base"] || loop.commit
@@ -177,14 +282,14 @@ defmodule Lagrange.Loop.Stalls do
 
   @doc """
   Keeps one person item for each final head of `heads` and closes the
-  other `stalled:` items (`coding-loop/FR-478`).
+  other undecided `stalled:` items (`coding-loop/FR-478`).
   """
   @spec alert(Path.t(), keyword() | nil, %{String.t() => head()}) :: :ok
   def alert(root, config, heads) do
     keys =
       for {change, %{case: :final} = head} <- heads do
         run = String.slice(head.loop.id, 0, 8)
-        key = "stalled:#{change}:#{head.loop.id}"
+        key = key(change, head.loop.id)
         first = head.finding |> String.split("\n", trim: true) |> List.first("")
 
         Inbox.alert(root, config, %{
@@ -202,6 +307,7 @@ defmodule Lagrange.Loop.Stalls do
         key
       end
 
-    Inbox.close(root, "stalled:", keys)
+    answered = for {_loop, %{key: key}} when is_binary(key) <- answers(root), do: key
+    Inbox.close(root, "stalled:", keys ++ answered)
   end
 end

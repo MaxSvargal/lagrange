@@ -2,7 +2,8 @@ defmodule Gatehouse.StaticCheck do
   @moduledoc """
   The static steps every landing runs on its merged tree and the main watch
   runs on each new tip (`gates/FR-1992`): every tracked `.ex` and `.exs`
-  file parses (`gates/FR-1993`), then the project's `compile`, `format` and
+  file parses (`gates/FR-1993`) and no two migrations of one directory carry
+  one version, which each lane alone cannot see, then the project's `compile`, `format` and
   `credo` steps, as its gate defines them, run whole, and its `migrations` step
   when its gate enables it (`Gatehouse.Migrations`). Seconds, no test.
   """
@@ -17,8 +18,8 @@ defmodule Gatehouse.StaticCheck do
   def steps(names), do: Enum.filter(@steps, &(&1 in names))
 
   @doc """
-  Each tracked `.ex` and `.exs` file under `root` that does not parse, with
-  the parser's message, read with bounded concurrency and no per-file timeout;
+  Each tracked `.ex` and `.exs` file under `root` that does not parse, or is a
+  migration whose version another one of its directory carries, with the reason, read with bounded concurrency and no per-file timeout;
   `cmd` (as `System.cmd/3`) runs `git ls-files`.
   """
   @spec unparsed(Path.t(), (String.t(), [String.t()], keyword() -> tuple())) ::
@@ -26,13 +27,27 @@ defmodule Gatehouse.StaticCheck do
   def unparsed(root, cmd \\ &System.cmd/3) do
     {out, 0} = cmd.("git", ["ls-files", "-z", "--", "*.ex", "*.exs"], cd: root)
 
-    out
-    |> String.split(<<0>>, trim: true)
+    paths = String.split(out, <<0>>, trim: true)
+
+    paths
     |> Task.async_stream(&parse(root, &1),
       max_concurrency: System.schedulers_online(),
       timeout: :infinity
     )
     |> Enum.flat_map(fn {:ok, found} -> found end)
+    |> Kernel.++(same_version(paths))
+  end
+
+  # `Ecto.Migrator` refuses to run a directory that holds one version twice.
+  defp same_version(paths) do
+    versions =
+      for path <- paths,
+          [_, version] <- [Regex.run(~r{(.*migrations/\d+)_[^/]+\.exs$}, path)],
+          do: {version, path}
+
+    for {_version, [_, _ | _] = same} <- Enum.group_by(versions, &elem(&1, 0), &elem(&1, 1)),
+        path <- same,
+        do: {path, "its migration version is also of #{Enum.join(same -- [path], ", ")}"}
   end
 
   defp parse(root, path) do
@@ -58,7 +73,7 @@ defmodule Gatehouse.StaticCheck do
   def parse!(root \\ Config.root()) do
     case unparsed(root) do
       [] -> :ok
-      found -> Mix.raise("these tracked files do not parse:\n" <> format(found))
+      found -> Mix.raise("these tracked files do not load:\n" <> format(found))
     end
   end
 

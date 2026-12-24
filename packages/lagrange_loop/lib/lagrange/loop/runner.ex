@@ -710,7 +710,7 @@ defmodule Lagrange.Loop.Runner do
       held: MapSet.new(),
       passed_holds: Keyword.get(opts, :passed_holds, []),
       change: first,
-      radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
+      radius: Map.new(changes, &{&1, Tasks.radius(holder(root, worktree, &1), &1)}),
       streams: Map.new(changes, &{&1, Tasks.stream(root, &1)}),
       levels: Map.new(changes, &{&1, Tasks.level(root, &1)}),
       session: nil,
@@ -1566,6 +1566,12 @@ defmodule Lagrange.Loop.Runner do
       Enum.all?(tiers, &(&1 in ["gate", "mechanical", "standard"])) -> :standard_reviewer
       true -> :reviewer
     end
+  end
+
+  # A generated repair change is on its own branch alone, which only the run's worktree holds.
+  defp holder(root, worktree, change) do
+    held = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
+    if File.exists?(held), do: root, else: worktree
   end
 
   defp light_review?(config, tiers, radius),
@@ -2512,19 +2518,20 @@ defmodule Lagrange.Loop.Runner do
             pin_lock(st, wt, change)
             restore_kept(st, change, kept, head)
 
-          {:error, _} ->
+          {:error, reason} ->
             case {on, unmerged(wt)} do
               {{:answer, run, task}, [_ | _] = paths} ->
                 answer_merge(st, {change, run, task, kept}, paths, head)
 
               _ ->
-                base_conflict(st, change, head)
+                base_conflict(st, change, head, reason)
             end
         end
     end
   end
 
-  # A merge that conflicts only on paths the tree ignores, such as build output, drops them.
+  # A merge that conflicts only on paths the tree ignores, such as build output, drops them. The commit
+  # that ends it runs no pre-commit hook, as the merge itself runs none: the staged tree is the base's.
   defp unignored({:ok, _} = merged, _wt), do: merged
 
   defp unignored(failed, wt) do
@@ -2532,7 +2539,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, out} <- Git.run(wt, ["check-ignore", "--no-index", "--" | paths]),
          [] <- paths -- String.split(out, "\n", trim: true),
          {:ok, _} <- Git.run(wt, ["rm", "-q", "--cached", "--" | paths]) do
-      Git.run(wt, ["commit", "-q", "--no-edit"], env: Git.runner_env())
+      Git.run(wt, ["commit", "-q", "--no-edit", "--no-verify"], env: Git.runner_env())
     else
       _ -> failed
     end
@@ -2725,18 +2732,25 @@ defmodule Lagrange.Loop.Runner do
 
   defp one_line(reason), do: inspect(reason, limit: 5)
 
-  defp base_conflict(st, change, head) do
+  defp base_conflict(st, change, head, reason) do
     wt = st.worktree
     paths = unmerged(wt)
+
+    said =
+      if paths == [], do: reason |> one_line() |> String.replace(";", ",") |> String.slice(0, 400)
+
     Git.run!(wt, ["reset", "-q", "--hard", head])
     Git.run!(wt, ["clean", "-q", "-fd"])
-    record(st, nil, change, "base_conflict", %{"base" => base_ref(st), "paths" => paths})
-    {:conflict, conflict_ask(st, change, paths), paths}
+    data = %{"base" => base_ref(st), "paths" => paths}
+    record(st, nil, change, "base_conflict", if(said, do: Map.put(data, "git", said), else: data))
+
+    {:conflict, conflict_ask(st, change, if(said, do: "no path, git said: #{said}", else: paths)),
+     paths}
   end
 
   defp conflict_ask(st, change, paths) do
     "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
-      Enum.join(paths, ", ") <>
+      Enum.join(List.wrap(paths), ", ") <>
       "; merge #{st.brings} into the branch resolving these paths, then answer"
   end
 
@@ -7100,26 +7114,25 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-1925`: the run's class and cause, from its exit, steps and log;
   # `coding-loop/FR-12242`: a red's first error.
   defp class(check, exit, touched) do
-    log =
-      if exit == 0,
-        do: "",
-        else: Verdict.log(check)
-
-    c =
-      GateClass.of(%{
-        exit: exit,
-        passed: check.passed,
-        environment: Map.get(check, :environment),
-        failing: Map.get(check, :failing, []),
-        findings: Map.get(check, :findings, []),
-        log: log
-      })
+    log = if exit == 0, do: "", else: Verdict.log(check)
+    c = gate_class(check, exit, log)
 
     data = %{"class" => c.class, "cause" => c.cause, "tests" => c.tests}
 
     if c.class == "green",
       do: data,
       else: Map.merge(data, GateClass.first_error(c, log, Map.get(check, :findings, []), touched))
+  end
+
+  defp gate_class(check, exit, log) do
+    GateClass.of(%{
+      exit: exit,
+      passed: check.passed,
+      environment: Map.get(check, :environment),
+      failing: Map.get(check, :failing, []),
+      findings: Map.get(check, :findings, []),
+      log: log
+    })
   end
 
   # coding-loop/FR-824: where the check ran and why; a check that names no
@@ -7136,7 +7149,8 @@ defmodule Lagrange.Loop.Runner do
 
   @doc """
   The `coding-loop/FR-527` outcome of `check`, whose gate exited `exit`: a red
-  whose findings all lie outside `touched`, the task's diff, is `red_main`
+  whose `coding-loop/FR-1925` class is `harness` is `harness`, and one whose
+  findings all lie outside `touched`, the task's diff, is `red_main`
   (`coding-loop/FR-10187`).
   """
   @spec outcome(map(), integer() | nil, [String.t()] | nil) :: String.t()
@@ -7148,7 +7162,8 @@ defmodule Lagrange.Loop.Runner do
       exit == 75 ->
         "capped"
 
-      Map.get(check, :environment) in [:harness, :slot] ->
+      Map.get(check, :environment) in [:harness, :slot] or
+          gate_class(check, exit, Verdict.log(check)).class == "harness" ->
         "harness"
 
       person_red(check) != nil ->

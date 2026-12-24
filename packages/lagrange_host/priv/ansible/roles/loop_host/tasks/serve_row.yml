@@ -108,6 +108,12 @@
     lagrange_serve_values: "{{ dict(lagrange_serve_read.results | map(attribute='item') | zip(lagrange_serve_read.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
   no_log: true
 
+- name: The shared sign-in's own account is this row's
+  ansible.builtin.set_fact:
+    lagrange_serve_gate_owner: ["{{ lagrange_serve_name }}", "{{ lagrange_serve_values['basic_auth.hash'] }}"]
+  when: lagrange_serve_name == (lagrange_serve_gate | default({})).row | default('')
+  no_log: true
+
 - name: The owner role, which migrations run as, and the app role the release runs as
   community.postgresql.postgresql_user:
     name: "{{ lagrange_serve_db }}_{{ item }}"

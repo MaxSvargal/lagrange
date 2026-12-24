@@ -569,6 +569,8 @@
       "walks a worktree directory that is no git checkout of the repository it is removed from",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex" =>
       "walks the specs directory of one change",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/deps_cache.ex" =>
+      "links one dependency's directory from the build cache, which git never lists",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install.ex" =>
       "walks the plugin's shipped skills directory, outside any checkout",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install/store.ex" =>

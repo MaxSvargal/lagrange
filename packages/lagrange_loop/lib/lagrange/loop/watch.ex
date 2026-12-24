@@ -98,7 +98,8 @@ defmodule Lagrange.Loop.Watch do
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
   options of `Lagrange.Loop.DepsRefresh.tick/3`), `:main_repair` (the options of
   `Lagrange.Loop.MainRepair.tick/3`, `coding-loop/FR-2230`), `:main_static` (`[check: fn root, tip -> :ok | {:error, log} end]`,
-  `coding-loop/FR-10188`; default the host check under `start: :unit`), `:tick_clock` (`fn -> ms end`,
+  `coding-loop/FR-10188`; default the host check under `start: :unit`), `:train_review` (the
+  options of `Lagrange.Loop.TrainReview.tick/3`, `coding-loop/FR-12247`), `:tick_clock` (`fn -> ms end`,
   the clock of the phase times, `coding-loop/FR-418`; default the monotonic
   clock), and the runner
   options passed through. Returns the decision with the commit read. A base
@@ -386,7 +387,11 @@ defmodule Lagrange.Loop.Watch do
         health: config[:health]
       })
 
-    step(root, "stall_alerts", fn -> Stalls.alert(root, config, heads) end)
+    step(root, "stall_alerts", fn ->
+      Stalls.close_answered(root, Map.new(rows, &{&1.id, &1.status}), heads)
+      Stalls.alert(root, config, heads)
+    end)
+
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
 
     failures =
@@ -696,6 +701,12 @@ defmodule Lagrange.Loop.Watch do
         opts[:main_repair] || []
       )
 
+    train_review =
+      Keyword.merge(
+        [start: train_review_start(base, opts), now: now] ++ Keyword.take(opts, [:load_reader]),
+        opts[:train_review] || []
+      )
+
     decision
     |> Map.put(:times, at.times ++ [withdraw: withdraw_ms, start: (core && core.start_ms) || 0])
     |> Map.put(
@@ -730,6 +741,23 @@ defmodule Lagrange.Loop.Watch do
       :main_repair,
       step(root, "main_repair", nil, fn -> Lagrange.Loop.MainRepair.watch(root, base, repair) end)
     )
+    |> Map.put(
+      :train_review,
+      step(root, "train_review", nil, fn ->
+        Lagrange.Loop.TrainReview.tick(root, commit, train_review)
+      end)
+    )
+  end
+
+  # `coding-loop/FR-12247`: the review runs in a unit of its own, which a restart of the watch
+  # leaves alone.
+  defp train_review_start(base, opts) do
+    if opts[:start] == :unit do
+      fn root ->
+        name = "lagrange-train-review-" <> unit_key(root)
+        own_unit(root, name, ["lagrange.loop", "review", "--train", "--base", base], opts)
+      end
+    end
   end
 
   # `coding-loop/FR-10188`: the host watch of a Mix project with its deps judges each tip.
@@ -1885,7 +1913,8 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   The pool's room for a code loop (`coding-loop/FR-588`): `%{dir, size, free,
   parked, running}`, `parked` the short ids of ended loops still holding a
-  slot and `running` the count of the others; `nil` with no pool. A slot one of
+  slot and `running` the count of the others; `nil` with no pool. A slot the next
+  take returns (`Gc.reclaimable?/2`) is free; one a loop of
   `takers`, the loops about to take one, still waits for is not `free`.
   """
   @spec slots(map() | nil, [String.t()]) :: map() | nil
@@ -1893,7 +1922,8 @@ defmodule Lagrange.Loop.Watch do
   def slots(nil, _takers), do: nil
 
   def slots(pool, takers) do
-    holders = Gc.holders(Slot.held(pool.dir))
+    held = Enum.reject(Slot.held(pool.dir), fn {path, owner} -> Gc.reclaimable?(path, owner) end)
+    holders = Gc.holders(held)
     waiting = length(Enum.uniq(takers) -- Enum.map(holders, & &1["loop"]))
     {running, parked} = Enum.split_with(holders, &(&1["outcome"] == "running"))
 
@@ -2234,13 +2264,14 @@ defmodule Lagrange.Loop.Watch do
     |> Map.new(&{&1.loop_id, &1})
   end
 
-  # `coding-loop/FR-476`: a stalled change whose base moved past its stall
-  # leaves `ran` and resumes from the stalled loop's branch; every other
+  # `coding-loop/FR-476`: a stalled change whose base moved past its stall, or
+  # whose stall was answered (`coding-loop/FR-2152`), leaves `ran` and resumes from the stalled loop's branch; every other
   # stalled change keeps its head's wait line. `stalled` holds the moved
   # heads by change for the launch.
   defp stalled(root, heads, {ran, resume, ended}) do
     Enum.reduce(heads, {ran, resume, ended, %{}}, fn
-      {change, %{case: :moved} = head}, {ran, resume, ended, stalled} ->
+      {change, %{case: kind} = head}, {ran, resume, ended, stalled}
+      when kind in [:moved, :answered] ->
         {MapSet.delete(ran, change), resume_from(root, resume, change, [head.loop]),
          Map.delete(ended, change), Map.put(stalled, change, head)}
 
@@ -3523,10 +3554,18 @@ defmodule Lagrange.Loop.Watch do
       |> Map.merge(if finding == %{}, do: %{}, else: %{"stalled" => finding})
 
     case LoopMove.start(params) do
-      {:ok, loop} -> started(root, kind, loop, base, depends, data, opts)
+      {:ok, loop} -> root |> started(kind, loop, base, depends, data, opts) |> restarted(stalled)
       {:refused, _} -> start_refused(root, changes)
       {:error, error} -> raise Ash.Error.to_error_class(error)
     end
+  end
+
+  # `coding-loop/FR-2152`: the answer that started `loop` closes with it.
+  defp restarted(loop, stalled) do
+    for {_change, %{item: item}} <- stalled,
+        do: Inbox.close_item(item, "restarted as loop #{String.slice(loop.id, 0, 8)}")
+
+    loop
   end
 
   # `coding-loop/FR-293`: a start that another loop's key refuses is recorded
@@ -3589,6 +3628,12 @@ defmodule Lagrange.Loop.Watch do
       "retry" => Map.new(stalled, fn {c, h} -> {c, h.retry} end),
       "retries" => Map.new(stalled, fn {c, h} -> {c, h.of} end)
     }
+    |> Map.merge(
+      case for {c, %{item: item}} <- stalled, into: %{}, do: {c, item.id} do
+        answers when answers == %{} -> %{}
+        answers -> %{"answers" => answers}
+      end
+    )
   end
 
   # `coding-loop/FR-477`: what the retry's first turn on the stalled task
@@ -3602,7 +3647,8 @@ defmodule Lagrange.Loop.Watch do
          "finding" => h.finding,
          "base" => h.base,
          "head" => commit
-       }}
+       }
+       |> then(&if(h[:answer], do: Map.put(&1, "answer", h.answer), else: &1))}
     end)
   end
 

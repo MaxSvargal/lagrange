@@ -63,7 +63,7 @@ defmodule Gatehouse.OpenSpec.Ready do
     open = Enum.filter(tasks, &(&1.box == :open and is_binary(&1.id)))
     defined = Keyword.get_lazy(opts, :defined, fn -> defined(root) end)
     outside = Enum.map_join(tasks, "\n", &without_verify(&1.text))
-    scrs = scrs(root, change, tasks)
+    scrs = scrs(root, change, tasks, opts[:settings] || Gatehouse.OpenSpec.settings(root))
 
     Enum.flat_map(open, fn task ->
       waits(root, change, task) ++
@@ -166,8 +166,7 @@ defmodule Gatehouse.OpenSpec.Ready do
   end
 
   # Each SCR file of the change that is open: its task ids and whether it names any.
-  defp scrs(root, change, tasks) do
-    settings = Gatehouse.OpenSpec.settings(root)
+  defp scrs(root, change, tasks, settings) do
     headers = List.wrap(Keyword.get(settings[:scr] || [], :task_headers, []))
     statuses = settings[:scr_statuses] || %{}
     ids = for t <- tasks, is_binary(t.id), do: t.id

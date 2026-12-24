@@ -698,6 +698,26 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "seat mix"
   end
 
+  @tag scenario: "deployment/FR-9365/S4"
+  test "with LAGRANGE_MIX_COMMITTED the loop VM runs the tree of HEAD and never reads the work tree",
+       %{
+         tmp_dir: dir,
+         work: work
+       } do
+    git = Path.join(dir, "bin/git")
+    real = System.find_executable("git")
+    File.write!(git, "#!/bin/sh\necho \"git $*\" >> \"$STUB_LOG.git\"\nexec #{real} \"$@\"\n")
+    File.chmod!(git, 0o755)
+
+    {out, 0} = mix(dir, ["lagrange.loop", "health"], [{"LAGRANGE_MIX_COMMITTED", "1"}])
+
+    calls = File.read!(Path.join(dir, "stub.log.git"))
+    refute calls =~ "-C #{work} add", out
+    tree = git(dir, ["-C", work, "rev-parse", "HEAD^{tree}"])
+    build = Path.join(dir, "cache/demo/build-#{tree}-dev")
+    assert log(dir) =~ "lagrange.loop health run local-vm build #{build}/_build/dev only 1\n", out
+  end
+
   @tag scenario: "deployment/FR-1677/S1"
   test "a repeated compile of the same tree and main runs on the seat again and brings its build back",
        %{
