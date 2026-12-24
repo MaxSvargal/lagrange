@@ -15,3 +15,29 @@
 - [A first tree longer than the budget never finishes] -> it is `unread` as before; the 600 s timeout is unchanged.
 - [A keeper entry larger than the wall overruns it] -> a pass stops between records of an entry too, so the overrun is one record.
 - [The rolling hour can hold two budgets across the window's edge] -> at most 18 min in the worst hour, and the mean stays under 10.
+
+## Forward review
+
+### Related changes
+
+`keep-the-agents-host-disk-free`, `keep-the-disk-keeper-out-of-worktrees` and `reclaim-the-loop-hosts-disk-below-its-floor` wrote the keeper and what it may remove. This change keeps their rules and bounds only the time and the disk reads of a pass.
+
+### Options
+
+Two-way door: the lock, the wall and the cursor live in two scripts and two state files; removing the state returns the full pass.
+
+### Load and time budget
+
+MEASURED 2026-12-24 on the loop host: a keeper pass took 27 minutes and the hourly `du` kept the disk at 100 % busy. The wall ends each at 540 s, and the two never walk together. MEASURED 2026-12-24: the snapshot of 1512 processes took 26.6 s with a fork per process and 0.2 s with one `find`.
+
+### Complexity
+
+O(entries of the home directory) over the passes of one cycle; one pass walks what fits its wall.
+
+### Resource bounds
+
+One `find` or `du` at a time under the walk lock. State is one cursor and one records file per home. A crash leaves the last cursor, so the next pass redoes at most one entry; the kernel frees the lock.
+
+### Recursion and re-entry
+
+A second pass waits for the lock and exits 75 when it stays held. A pass starts no other pass.
