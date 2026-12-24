@@ -8,7 +8,18 @@ defmodule Lagrange.Loop.ScratchNamesTest do
 
   test "the snapshot's scratch index names this OS process", %{dir: dir} do
     root = repo!(dir, %{})
+    File.write!(Path.join(root, "new.txt"), "new\n")
     assert_own_scratch(fn -> Worktree.snapshot_tree(root) end)
+  end
+
+  test "the snapshot of a clean worktree is HEAD's tree and copies no index", %{dir: dir} do
+    root = repo!(dir, %{})
+    assert scratch_of(fn -> send(self(), {:tree, Worktree.snapshot_tree(root)}) end) == []
+    assert_received {:tree, tree}
+    assert tree == Lagrange.Loop.Git.run!(root, ["rev-parse", "HEAD^{tree}"])
+
+    File.write!(Path.join(root, "new.txt"), "new\n")
+    refute Worktree.snapshot_tree(root) == tree
   end
 
   test "the preflight extract names this OS process", %{dir: dir} do
@@ -28,17 +39,19 @@ defmodule Lagrange.Loop.ScratchNamesTest do
   end
 
   defp assert_own_scratch(fun) do
+    scratch = scratch_of(fun)
+    assert scratch != []
+    assert Enum.reject(scratch, &(&1 =~ "-#{System.pid()}-")) == []
+  end
+
+  defp scratch_of(fun) do
     tmp = System.tmp_dir!()
     prefix = Path.join(tmp, "loop-")
 
-    scratch =
-      for path <- file_paths(fun),
-          String.starts_with?(path, prefix),
-          uniq: true,
-          do: path |> Path.relative_to(tmp) |> Path.split() |> hd()
-
-    assert scratch != []
-    assert Enum.reject(scratch, &(&1 =~ "-#{System.pid()}-")) == []
+    for path <- file_paths(fun),
+        String.starts_with?(path, prefix),
+        uniq: true,
+        do: path |> Path.relative_to(tmp) |> Path.split() |> hd()
   end
 
   defp file_paths(fun) do

@@ -19,11 +19,11 @@ defmodule KitTest.ChildSuite do
   {options, _rest, _other} = OptionParser.parse(System.argv(), strict: [max_cases: :integer])
   {:ok, _} = Application.ensure_all_started(:ex_unit)
   if cases = options[:max_cases], do: ExUnit.configure(max_cases: cases)
+  ExUnit.configure(autorun: false)
   Code.require_file("test/test_helper.exs")
   for file <- Path.wildcard("test/**/*_test.exs"), do: Code.require_file(file)
-  ExUnit.configure(autorun: false)
   result = ExUnit.run()
-  System.halt(if result.failures > 0, do: 2, else: 0)
+  exit({:shutdown, if(result.failures > 0, do: 2, else: 0)})
   """
 
   @doc """

@@ -4,6 +4,8 @@ defmodule Gatehouse.Githooks do
   at them wherever the dependency resolved to.
   """
 
+  @source Path.expand("../..", __DIR__)
+
   @doc "The hooks directory of the `gatehouse` the current Mix project resolved."
   def dir do
     package = Mix.Project.deps_paths()[:gatehouse] || Path.dirname(Mix.Project.project_file())
@@ -71,11 +73,10 @@ defmodule Gatehouse.Githooks do
   again, so checkouts made side by side do not contend for the config lock.
   """
   @spec merge_driver(Path.t(), Path.t() | nil) :: String.t() | :no_checkout
-  def merge_driver(root, package \\ Mix.Project.deps_paths()[:gatehouse]) do
+  def merge_driver(root, package \\ package()) do
     case git(root, ["rev-parse", "--show-toplevel"]) do
       {top, 0} ->
-        script = Path.relative_to(Path.join(package, "priv/bookkeeping_merge.exs"), top)
-        driver = "elixir #{script} %O %A %B %P %L"
+        driver = "elixir #{script(package, top, "bookkeeping")} %O %A %B %P %L"
 
         bookkeeping = [
           {"merge.bookkeeping.name", "Bookkeeping rows"},
@@ -83,14 +84,37 @@ defmodule Gatehouse.Githooks do
         ]
 
         :ok = Gatehouse.MergeDrivers.set(root, bookkeeping)
-        tasks = Path.relative_to(Path.join(package, "priv/tasks_merge.exs"), top)
-        :ok = Gatehouse.MergeDrivers.register(root, tasks)
+        :ok = Gatehouse.MergeDrivers.register(root, script(package, top, "tasks"))
         driver
 
       _not_a_checkout ->
         :no_checkout
     end
   end
+
+  @doc """
+  Registers every merge driver in the clone at `root`, as a landing does after
+  each fetch, and checks them: `:ok`, or the names of the drivers a merge there
+  would miss, a clone whose config takes no write among them (`coding-loop/FR-1574`).
+  """
+  @spec merge_drivers(Path.t(), Path.t()) :: :ok | {:error, [String.t()]}
+  def merge_drivers(root, package \\ package()) do
+    try do
+      merge_driver(root, package)
+    rescue
+      # The check below names what the refused write left missing.
+      RuntimeError -> :ok
+    end
+
+    {top, 0} = git(root, ["rev-parse", "--show-toplevel"])
+    Gatehouse.MergeDrivers.check(root, script(package, top, "tasks"))
+  end
+
+  defp script(package, top, name),
+    do: Path.relative_to(Path.join(package, "priv/#{name}_merge.exs"), top)
+
+  # Outside a project that depends on gatehouse, its own source.
+  defp package, do: (Mix.Project.get() && Mix.Project.deps_paths()[:gatehouse]) || @source
 
   defp gatehouse_hooks?(path) do
     parts = Path.split(path)

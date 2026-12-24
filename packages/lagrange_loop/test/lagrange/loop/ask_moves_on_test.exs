@@ -51,6 +51,12 @@ defmodule Lagrange.Loop.AskMovesOnTest do
     git!(root, ["add", "-f", ".gitignore", build])
     git!(root, ["commit", "-q", "-m", "track build output"])
 
+    # The hook judges a merge's staged tree, the whole base, as the task's own edits.
+    hook = Path.join(root, ".git/hooks/pre-commit")
+    File.mkdir_p!(Path.dirname(hook))
+    File.write!(hook, "#!/bin/sh\n! git rev-parse -q --verify MERGE_HEAD >/dev/null\n")
+    File.chmod!(hook, 0o755)
+
     untrack = fn _ ->
       git!(root, ["rm", "-q", "--cached", build])
       git!(root, ["commit", "-q", "-m", "untrack build output"])

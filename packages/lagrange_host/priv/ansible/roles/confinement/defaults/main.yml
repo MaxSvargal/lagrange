@@ -26,6 +26,9 @@ lagrange_swap_size_mb: 8192
 lagrange_proc_meminfo: /proc/meminfo
 lagrange_zswap_compressor: zstd
 lagrange_zswap_max_pool_percent: 20
+lagrange_zswap_tmpfiles: /etc/tmpfiles.d/{{ lagrange_product }}-zswap.conf
+lagrange_zswap_owner: root
+lagrange_zswap_group: root
 lagrange_sandbox_slice_memory_current: "/sys/fs/cgroup/user.slice/user-{{ lagrange_uid }}.slice/user@{{ lagrange_uid }}.service/{{ lagrange_product }}.slice/{{ lagrange_product }}-sandbox.slice/memory.current"
 lagrange_confinement_dropin_dirs:
   - "{{ lagrange_product }}@.service.d"

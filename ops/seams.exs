@@ -569,6 +569,8 @@
       "walks a worktree directory that is no git checkout of the repository it is removed from",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex" =>
       "walks the specs directory of one change",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/deps_cache.ex" =>
+      "links one dependency's directory from the build cache, which git never lists",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install.ex" =>
       "walks the plugin's shipped skills directory, outside any checkout",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install/store.ex" =>
@@ -669,6 +671,8 @@
       "links a timer unit to a sibling unit file in its own tmp dir, never an ancestor",
     "packages/lagrange_host/test/loop_host_health_test.exs" =>
       "links a fake `/proc` entry's `cwd` to a sibling directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_host/test/loop_host_lane_gate_disk_io_test.exs" =>
+      "links a seat's `_build` to a sibling directory in its own tmp dir, never an ancestor; the script under test removes it",
     "packages/lagrange_host/test/loop_host_lane_gate_stray_test.exs" =>
       "links a fake `/proc` entry's `cwd` to a sibling directory in its own tmp dir, never an ancestor",
     "packages/lagrange_host/test/toolchain_account_hex_test.exs" =>

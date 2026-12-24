@@ -5,9 +5,10 @@
 # lagrange-scratch@ACCOUNT.service:
 #   lagrange-scratch [--age-minutes N] [--image-age DURATION]
 #
-# It removes the account's own /tmp/gl-*, /tmp/loop-base-* and /tmp/gatehouse-base-* entries (the last a check's base
-# tree, made again when missing, or a killed run's staging directory or archive) and ~/loops/_wt/* entries last changed
-# more than N minutes ago (default 1440) and its /tmp/lagrange-mix.* entries (a killed mix shim's) older than 12 hours,
+# It removes the account's own /tmp/gl-*, /tmp/loop-base-*, /tmp/gatehouse-base-* (a check's base tree, made again when
+# missing, or a killed run's staging directory) and /tmp/lagrange-test-config-* entries (a killed test run's) and
+# ~/loops/_wt/* entries last changed more than N minutes ago (default 1440) and its /tmp/lagrange-mix.* entries (a
+# killed mix shim's) older than 12 hours,
 # runs `mix lagrange.loop gc` in each checkout under ~/loops (the base-held worktrees, the age rule and the attic refs
 # of coding-loop/FR-352 and FR-353), and prunes the account's container
 # build cache and images older than DURATION (default 48h). Each path it could not remove is written to the journal
@@ -71,7 +72,7 @@ kept() {
   grep -qF -- "$1/" <<<"$held" || grep -qxF -- "$1" <<<"$held"
 }
 
-for pattern in 'gl-*' 'loop-base-*' 'gatehouse-base-*'; do
+for pattern in 'gl-*' 'loop-base-*' 'gatehouse-base-*' 'lagrange-test-config-*'; do
   while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$tmp" "$pattern")
 done
 while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$tmp" 'lagrange-mix.*' 720)

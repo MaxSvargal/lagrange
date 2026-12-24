@@ -9,14 +9,15 @@ place of any atime, lazytime or commit option, the writeback settings
 `vm.dirty_expire_centisecs=12000`, `vm.dirty_writeback_centisecs=1500`,
 `vm.dirty_ratio=40` and `vm.dirty_background_ratio=10` in
 `/etc/sysctl.d/60-lagrange-io.conf`, and `core.fsync=committed` in each
-mirror's config, applying a changed mount or sysctl file at once; a second
+mirror's config, and compressed swap in memory (zswap, the compressor and
+pool share of role `confinement`) ahead of its swap file, applying a changed mount or sysctl file at once; a second
 converge SHALL change nothing. On any disk a root timer SHALL remove each
 `gl-*` directory at the top of `/tmp` unchanged for 720 minutes, hourly.
 
 #### Scenario: a rotational root disk takes the settings once {#deployment/FR-9360/S1}
 - **GIVEN** a root disk whose `queue/rotational` is 1 and an fstab root line with `errors=remount-ro,relatime`
 - **WHEN** the role converges twice
-- **THEN** the root line holds `errors=remount-ro,noatime,lazytime,commit=60`, the sysctl file the four settings, each mirror `core.fsync=committed`, the root is remounted and the sysctl file loaded once, and the second converge changes nothing
+- **THEN** the root line holds `errors=remount-ro,noatime,lazytime,commit=60`, the sysctl file the four settings, each mirror `core.fsync=committed`, zswap is on, the root is remounted and the sysctl file loaded once, and the second converge changes nothing
 
 #### Scenario: another disk takes none of them {#deployment/FR-9360/S2}
 - **GIVEN** a root disk whose `queue/rotational` is 0
@@ -28,35 +29,25 @@ converge SHALL change nothing. On any disk a root timer SHALL remove each
 - **WHEN** the sweep's service runs
 - **THEN** `gl-old` is gone and the other two stay
 
-### Requirement: `deployment/FR-9361` - a lane-gate seat builds in memory on a rotational disk
+### Requirement: `deployment/FR-9361` - a gate run writes no copy twice and leaves none behind
 
-On a rotational root disk the role SHALL mount a tmpfs at `/srv/lane-build`
-of `size=40%` by default, in the fstab, and name it to the lane-gate seats.
-A seat run SHALL then make its clone's `_build` and each `packages/*/_build`
-of a Mix package links into its own directory ACCOUNT-REPO-SEAT there, the
-directory naming its seat's lock, while the tmpfs's free space and that
-directory's size hold the seat's last measured build plus
-`LANE_GATE_BUILD_MARGIN_MB` (2048); short of that it SHALL first remove the
-least recently placed directory of its account whose seat lock names no
-live process. Still short, or with no tmpfs there, the builds SHALL be
-directories on disk. A link whose directory is gone SHALL get a new empty
-one, a cold build, never a failed gate. Each run SHALL record its build's
-size.
+A step that reads the base tree of a checkout SHALL export it at most once
+per base commit and account on a host, whichever seat, worktree or run asks,
+SHALL write no archive file beside the extracted tree, and SHALL reuse a
+tree another run is exporting instead of exporting it again. A test run
+SHALL remove the configuration folder it made for itself when its VM ends,
+and the daily scratch sweep (`deployment/FR-357`) SHALL remove one a killed
+run left.
 
-#### Scenario: a seat builds in its own tmpfs directory {#deployment/FR-9361/S1}
-- **GIVEN** a rotational host's settings and a tree with `packages/p/mix.exs`
-- **WHEN** a lane run takes seat 1, and runs again after its directory is gone
-- **THEN** `_build` and `packages/p/_build` link into `ACCOUNT-demo-1`, the size is recorded, and the second run passes with the directory made again
+#### Scenario: two checkouts at one base export it once {#deployment/FR-9361/S1}
+- **GIVEN** two worktrees of one repository whose HEADs left the base at the same commit
+- **WHEN** both ask for the base tree at once, and one asks again
+- **THEN** all three answers name one directory, git exported the commit once, and no `.tar` file is left
 
-#### Scenario: no room for the last build {#deployment/FR-9361/S2}
-- **GIVEN** a recorded last build larger than the tmpfs
-- **WHEN** a lane run takes the seat
-- **THEN** it says `builds on disk:`, `_build` is no link and the seat's tmpfs directory is gone
-
-#### Scenario: the least recently placed idle build goes first {#deployment/FR-9361/S3}
-- **GIVEN** a full tmpfs holding another seat's build whose lock is gone, then one whose lock names a live process
-- **WHEN** a lane run takes seat 1
-- **THEN** the idle build is removed and the seat builds in memory; the held build stays and the seat builds on disk
+#### Scenario: a test run leaves no configuration folder {#deployment/FR-9361/S2}
+- **GIVEN** a test run that made its `lagrange-test-config-*` folder
+- **WHEN** its VM ends
+- **THEN** the folder is gone, and the sweep removes a day-old one of a killed run
 
 ### Requirement: `deployment/FR-9362` - a lane seat claim waits on IO pressure on a rotational disk
 

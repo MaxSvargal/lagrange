@@ -1,10 +1,11 @@
 defmodule LagrangeHost.LoopHostDiskIoTest do
   # protects: deployment/FR-9360 on a rotational root disk the loop_host role keeps the root mount's options, the
-  # writeback settings, each mirror's core.fsync and the seats' build tmpfs, applies them once and a second converge
-  # changes nothing; on another disk it writes none of them; on any disk a root timer sweeps /tmp/gl-* left 12 hours.
+  # writeback settings, each mirror's core.fsync and zswap, applies them once and a second converge changes nothing, and
+  # takes away the build tmpfs of an earlier role once no live seat builds in it; on another disk it writes none of
+  # them; on any disk a root timer sweeps /tmp/gl-* left 12 hours.
   use ExUnit.Case, async: true
 
-  import LagrangeHost.LoopHostCase, only: [play: 4, write_bins: 2, user: 0, git: 1]
+  import LagrangeHost.LoopHostCase, only: [play: 4, write_bins: 2, user: 0, group: 0, git: 1]
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -14,10 +15,13 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     "findmnt" => "#!/bin/sh\necho /dev/sda1\n",
     "lsblk" => "#!/bin/sh\necho \"lsblk $*\" >> \"$STUB_LOG\"\necho \"  $STUB_ROTA\"\n",
     "sysctl" => "#!/bin/sh\necho \"sysctl $*\" >> \"$STUB_LOG\"\n",
-    "mount" => "#!/bin/sh\necho \"mount $*\" >> \"$STUB_LOG\"\ntouch \"$STUB_LOG.mounted\"\n",
-    "mountpoint" => "#!/bin/sh\n[ -e \"$STUB_LOG.mounted\" ]\n",
+    "mount" => "#!/bin/sh\necho \"mount $*\" >> \"$STUB_LOG\"\n",
+    "mountpoint" => "#!/bin/sh\n[ -e \"$2/.mounted\" ]\n",
+    "umount" => "#!/bin/sh\necho \"umount $*\" >> \"$STUB_LOG\"\nrm \"$1/.mounted\"\n",
+    "systemd-tmpfiles" => "#!/bin/sh\necho \"systemd-tmpfiles $*\" >> \"$STUB_LOG\"\n",
     "systemctl" =>
-      "#!/bin/sh\necho \"systemctl $*\" >> \"$STUB_LOG\"\n[ \"$1\" != is-enabled ] || exit 1\n"
+      "#!/bin/sh\necho \"systemctl $*\" >> \"$STUB_LOG\"\non=\"$(dirname \"$0\")/enabled\"\n" <>
+        "case \"$1\" in enable) touch \"$on\" ;; is-enabled) [ -e \"$on\" ] ;; esac\n"
   }
 
   defp converge(dir, rota) do
@@ -32,6 +36,10 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
       "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
       "lagrange_loop_repos" => [%{"name" => "demo"}],
       "lagrange_lane_build_tmpfs" => Path.join(dir, "srv/lane-build"),
+      "lagrange_product" => "lagrange-loop",
+      "lagrange_zswap_tmpfiles" => zswap(dir),
+      "lagrange_zswap_owner" => user(),
+      "lagrange_zswap_group" => group(),
       "lagrange_gl_sweep_units" => Path.join(dir, "units")
     }
 
@@ -44,8 +52,11 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     File.write!(Path.join(dir, "fstab"), @fstab)
     File.mkdir_p!(Path.join(dir, "sysctl.d"))
     File.mkdir_p!(Path.join(dir, "units"))
+    File.mkdir_p!(Path.join(dir, "tmpfiles.d"))
     git(~w(init -q --bare #{Path.join(dir, "srv/git/demo.git")}))
   end
+
+  defp zswap(dir), do: Path.join(dir, "tmpfiles.d/lagrange-loop-zswap.conf")
 
   defp fsync(dir),
     do: System.cmd("git", ~w(config --file #{dir}/srv/git/demo.git/config core.fsync)) |> elem(0)
@@ -67,22 +78,43 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     assert fstab =~ "UUID=abc / ext4 errors=remount-ro,noatime,lazytime,commit=60 0 1\n"
     assert fstab =~ "UUID=def /boot ext4 defaults 0 2\n"
 
-    assert fstab =~
-             "tmpfs #{dir}/srv/lane-build tmpfs size=40%,mode=1777,nosuid,nodev,noatime 0 0\n"
-
     assert fsync(dir) == "committed\n"
+    assert File.read!(zswap(dir)) =~ "/sys/module/zswap/parameters/enabled - - - - Y\n"
 
     assert log =~ "lsblk -ndo ROTA /dev/sda1\n"
     assert log =~ "sysctl -p #{dir}/sysctl.d/60-lagrange-io.conf\n"
     assert log =~ "mount -o remount,noatime,lazytime,commit=60 /\n"
-    assert log =~ "mount #{dir}/srv/lane-build\n"
+    assert log =~ "systemd-tmpfiles --create #{zswap(dir)}\n"
     assert log =~ "systemctl enable --now lagrange-gl-sweep.timer\n"
 
     {out, log} = converge(dir, "1")
     assert out =~ ~r/changed=0 /, out
     refute log =~ "sysctl -p"
     refute log =~ "remount,noatime"
+    refute log =~ "systemd-tmpfiles"
     assert File.read!(Path.join(dir, "fstab")) == fstab
+  end
+
+  @tag :local_play
+  @tag timeout: 300_000
+  test "the build tmpfs of an earlier role goes, and waits for the seat that still builds in it",
+       %{tmp_dir: dir} do
+    setup_host(dir)
+    build = Path.join(dir, "srv/lane-build")
+    lock = Path.join(dir, "seat.lock")
+    for made <- [Path.join(build, "gate-demo-1"), lock], do: File.mkdir_p!(made)
+    File.write!(Path.join(build, ".mounted"), "")
+    File.write!(Path.join(build, "gate-demo-1/.holder"), lock <> "\n")
+    File.write!(Path.join(lock, "pid"), System.pid() <> "\n")
+    File.write!(Path.join(dir, "fstab"), @fstab <> "tmpfs #{build} tmpfs size=40% 0 0\n")
+
+    {_, log} = converge(dir, "1")
+    refute File.read!(Path.join(dir, "fstab")) =~ "tmpfs"
+    refute log =~ "umount"
+
+    File.rm_rf!(lock)
+    {_, log} = converge(dir, "1")
+    assert log =~ "umount #{build}\n"
   end
 
   @tag scenario: "deployment/FR-9360/S2"
@@ -95,6 +127,7 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     refute File.exists?(Path.join(dir, "sysctl.d/60-lagrange-io.conf"))
     assert File.read!(Path.join(dir, "fstab")) == @fstab
     assert fsync(dir) == ""
+    refute File.exists?(zswap(dir))
     refute log =~ "mount"
     assert log =~ "systemctl enable --now lagrange-gl-sweep.timer\n"
   end
@@ -115,7 +148,7 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     end
 
     for name <- ~w(gl-old loop-base-old),
-        do: {_, 0} = System.cmd("touch", ["-d", "13 hours ago", Path.join(tmp, name)])
+        do: File.touch!(Path.join(tmp, name), System.os_time(:second) - 13 * 3600)
 
     [_, exec] =
       Regex.run(

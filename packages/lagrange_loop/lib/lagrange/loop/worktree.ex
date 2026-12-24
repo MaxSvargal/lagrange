@@ -141,6 +141,8 @@ defmodule Lagrange.Loop.Worktree do
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
+        Git.unlock(slot)
+
         with :ok <- salvage(repo, slot, opts[:owner]),
              {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
           Slot.broken(slot, status)
@@ -628,16 +630,22 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   @doc """
-  The tree of the worktree as it stands, untracked files included, the index untouched. The
-  scratch index in the host's temp dir carries the OS process id, so loops on one host never
-  share it.
+  The tree of the worktree as it stands, untracked files included, the index untouched. A
+  clean worktree's is HEAD's, with no copy of the index written. The scratch index in the
+  host's temp dir carries the OS process id, so loops on one host never share it.
   """
   @spec snapshot_tree(Path.t()) :: String.t()
   def snapshot_tree(path) do
-    scratch(path, fn env ->
-      Git.run!(path, ["add", "-A"], env: env)
-      Git.run!(path, ["write-tree"], env: env)
-    end)
+    case Git.run(path, ~w(--no-optional-locks status --porcelain --untracked-files=normal)) do
+      {:ok, ""} ->
+        Git.run!(path, ["rev-parse", "HEAD^{tree}"])
+
+      _changed ->
+        scratch(path, fn env ->
+          Git.run!(path, ["add", "-A"], env: env)
+          Git.run!(path, ["write-tree"], env: env)
+        end)
+    end
   end
 
   # Runs `fun` with the environment of a scratch copy of the worktree's index.

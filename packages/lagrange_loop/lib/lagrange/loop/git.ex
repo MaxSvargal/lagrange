@@ -66,6 +66,20 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
+  @doc """
+  Removes the `index.lock` a killed git left in the checkout `dir`. Only for a
+  caller that holds `dir` under a lock of its own, where no other git runs.
+  """
+  @spec unlock(Path.t()) :: :ok
+  def unlock(dir) do
+    with true <- File.exists?(Path.join(dir, ".git")),
+         {:ok, lock} <-
+           run(dir, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]),
+         do: File.rm(lock)
+
+    :ok
+  end
+
   @doc "Names `run` as the run whose commits this process makes (`coding-loop/FR-1645`)."
   @spec put_run(String.t()) :: :ok
   def put_run(run) do

@@ -230,6 +230,7 @@ fun Gatehouse.Lessons.scrub/2
 fun Gatehouse.Lessons.write/2
 fun Gatehouse.MergeDrivers.ash_sections/1
 fun Gatehouse.MergeDrivers.ash_sections/2
+fun Gatehouse.MergeDrivers.check/2
 fun Gatehouse.MergeDrivers.config/1
 fun Gatehouse.MergeDrivers.main/1
 fun Gatehouse.MergeDrivers.regenerate/2

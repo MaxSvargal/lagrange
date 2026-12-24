@@ -581,7 +581,7 @@ lagrange_io_bfq_rule: /etc/udev/rules.d/60-lagrange-bfq.rules
 lagrange_io_bfq_modules: /etc/modules-load.d/bfq.conf
 lagrange_io_bfq_file_owner: root
 # On a rotational root disk (deployment/FR-9360): the root mount's options, the writeback settings, the mirrors' fsync
-# and the lane-gate seats' build tmpfs (deployment/FR-9361) and IO bound (deployment/FR-9362).
+# and the lane-gate seats' IO bound (deployment/FR-9362).
 lagrange_io_fstab: /etc/fstab
 lagrange_io_root_options: [noatime, lazytime, commit=60]
 lagrange_io_sysctl: /etc/sysctl.d/60-lagrange-io.conf
@@ -591,9 +591,8 @@ lagrange_io_writeback:
   vm.dirty_ratio: 40
   vm.dirty_background_ratio: 10
 lagrange_io_mirror_fsync: committed
+# The seats' build tmpfs of an earlier role, which the converge takes away.
 lagrange_lane_build_tmpfs: /srv/lane-build
-lagrange_lane_build_size: 40%
-lagrange_lane_build_margin_mb: 2048
 lagrange_lane_gate_io_full: 30
 # The lane-gate run directories at the top of /tmp, removed by a root timer once unchanged this many minutes.
 lagrange_gl_sweep_dir: /tmp

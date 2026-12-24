@@ -1,5 +1,5 @@
 # A loop host on a rotational root disk (deployment/FR-9360): the root mount's options, the writeback settings and the
-# mirrors' fsync, applied now and kept by fstab and sysctl.d; the tmpfs the lane-gate seats build in (deployment/FR-9361).
+# mirrors' fsync, applied now and kept by fstab and sysctl.d, and zswap ahead of the swap file.
 # On any disk, a root timer removes the lane-gate run directories at the top of /tmp once they are 12 hours unchanged.
 # Applying now is best effort: a container has no root mount or sysctl to change, and the files hold from the next boot.
 - name: Whether the root disk is rotational, its queue/rotational in sysfs as lsblk reads it
@@ -47,7 +47,7 @@
       ansible.builtin.set_fact:
         lagrange_io_root_fields: "{{ lagrange_io_root_line.split() }}"
         lagrange_io_root_now: "{{ lagrange_io_root_line.split()[3] | default('defaults') }}"
-        lagrange_io_root_want: "{{ ((lagrange_io_root_line.split()[3] | default('defaults')).split(',') | reject('match', '^(atime|noatime|relatime|strictatime|lazytime|nolazytime|commit=.*)$') | list + lagrange_io_root_options) | join(',') }}"
+        lagrange_io_root_want: "{{ [(lagrange_io_root_line.split()[3] | default('defaults')).split(',') | reject('match', '^(atime|noatime|relatime|strictatime|lazytime|nolazytime|commit=.*)$') | list, lagrange_io_root_options] | flatten | join(',') }}"
       vars:
         lagrange_io_root_line: "{{ (lagrange_io_fstab_text.content | b64decode).splitlines() | select('match', '^\\s*[^#\\s]+\\s+/\\s') | first | default('') }}"
 
@@ -81,33 +81,34 @@
       register: lagrange_io_mirror_fsync_set
       changed_when: "'set' in lagrange_io_mirror_fsync_set.stdout"
 
-    - name: The seats' build tmpfs mount point
-      ansible.builtin.file:
-        path: "{{ lagrange_lane_build_tmpfs }}"
-        state: directory
-        owner: "{{ lagrange_io_bfq_file_owner }}"
-        mode: "0755"
+    - name: Compressed swap in memory, ahead of the swap file on the same disk
+      ansible.builtin.include_role:
+        name: confinement
+        tasks_from: zswap
+        apply:
+          tags: [loop_host]
 
-    - name: The seats' build tmpfs in the fstab, so a reboot mounts it again, empty
+    - name: The seats' build tmpfs of an earlier role leaves the fstab
       ansible.builtin.lineinfile:
         path: "{{ lagrange_io_fstab }}"
-        regexp: '^\S+\s+{{ lagrange_lane_build_tmpfs | regex_escape }}\s'
-        line: "tmpfs {{ lagrange_lane_build_tmpfs }} tmpfs size={{ lagrange_lane_build_size }},mode=1777,nosuid,nodev,noatime 0 0"
-      register: lagrange_io_build_line
+        regexp: '^tmpfs\s+{{ lagrange_lane_build_tmpfs | regex_escape }}\s'
+        state: absent
 
-    - name: Whether the seats' build tmpfs is mounted
+    - name: That tmpfs is unmounted, by a later converge while a live seat still builds in it
       ansible.builtin.command:
-        argv: [mountpoint, -q, "{{ lagrange_lane_build_tmpfs }}"]
-      register: lagrange_io_build_mounted
-      changed_when: false
-      failed_when: false
-      check_mode: false
-
-    - name: The seats' build tmpfs is mounted with the fstab's size
-      ansible.builtin.command:
-        argv: "{{ ['mount'] + (['-o', 'remount'] if lagrange_io_build_mounted.rc == 0 else []) + [lagrange_lane_build_tmpfs] }}"
-      when: lagrange_io_build_mounted.rc != 0 or lagrange_io_build_line is changed
-      changed_when: true
+        argv:
+          - sh
+          - -c
+          - |
+            mountpoint -q "$1" || exit 0
+            for h in "$1"/*/.holder; do
+              pid="$(cat "$(cat "$h" 2>/dev/null)/pid" 2>/dev/null)" && kill -0 "$pid" 2>/dev/null && exit 0
+            done
+            umount "$1" && echo unmounted
+          - sh
+          - "{{ lagrange_lane_build_tmpfs }}"
+      register: lagrange_io_build_unmounted
+      changed_when: "'unmounted' in lagrange_io_build_unmounted.stdout"
       failed_when: false
 
 - name: The lane-gate run directories' sweep, its service and timer
