@@ -28,6 +28,22 @@ defmodule Ops.SkillNamesTest do
   end
 
   @tag scenario: "verification/FR-1060/S1"
+  test "a reference in another skill, named in prose, is looked up in that skill",
+       %{tmp_dir: dir} do
+    skills = copy(dir)
+
+    edit(
+      skills,
+      "lagrange-lane-protocol/SKILL.md",
+      &(&1 <> "\nSee skill `lagrange-reviewer`, `references/merge.md`.\n")
+    )
+
+    assert failures(skills) == [
+             "lagrange-lane-protocol: lagrange-reviewer/references/merge.md named in SKILL.md does not exist"
+           ]
+  end
+
+  @tag scenario: "verification/FR-1060/S1"
   test "a reference the skill names that does not exist fails naming it and the skill",
        %{tmp_dir: dir} do
     skills = copy(dir)

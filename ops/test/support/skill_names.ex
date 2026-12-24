@@ -5,7 +5,7 @@ defmodule Ops.SkillNames do
   skill's files name exists, each `lagrange-NAME` and `openspec-NAME` skill
   name is a skill directory of the plugin, and each `references/NAME.md` a
   file names exists beside the skill that names it, or beside the skill a
-  `SKILL/references/NAME.md` path names.
+  `SKILL/references/NAME.md` path or a "skill `SKILL`, " prefix names.
 
   A failure names the skill, the name and the file that names it.
   """
@@ -13,7 +13,7 @@ defmodule Ops.SkillNames do
   alias Gatehouse.RawFile
 
   @skill_name ~r/(?<![\w\/.-])((?:lagrange|openspec)-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)/
-  @reference ~r/(?<![\w.-])(?:((?:lagrange|openspec)-[a-z0-9-]+)\/)?references\/([\w-]+\.md)/
+  @reference ~r/(?<![\w.-])(?:skill `((?:lagrange|openspec)-[a-z0-9-]+)`,?\s+`)?(?:((?:lagrange|openspec)-[a-z0-9-]+)\/)?references\/([\w-]+\.md)/
 
   @doc """
   The failures of every `lagrange-*` skill under the first of
@@ -90,8 +90,8 @@ defmodule Ops.SkillNames do
     end
   end
 
-  defp owner(["", name], skill, _skills), do: {skill, name}
-  defp owner([other, name], _skill, skills), do: {Path.join(skills, other), name}
+  defp owner(["", "", name], skill, _skills), do: {skill, name}
+  defp owner([prose, path, name], _skill, skills), do: {Path.join(skills, prose <> path), name}
 
   defp tool_list(root, loop) do
     cond do
