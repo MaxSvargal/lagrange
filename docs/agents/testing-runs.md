@@ -169,8 +169,9 @@ durability off, idle-stopped after `LAGRANGE_TEST_PG_IDLE_MINUTES` (30 when
 unset; a loop account sets `0`, which keeps it up, `testing/FR-1498`), run for every suite by
 `LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
-`LAGRANGE_TEST_DB_NAME` and drops it; stale databases and templates
-idle for three days are reaped, and the least recently used templates go
+`LAGRANGE_TEST_DB_NAME` and drops it; stale databases, what a
+killed template build left and templates idle for three hours, but the three
+last used, are reaped, and the least recently used templates go
 before a clone when space is short. A full server that refuses connections
 and has no run connected is replaced by the next run (`testing/FR-12196`).
 

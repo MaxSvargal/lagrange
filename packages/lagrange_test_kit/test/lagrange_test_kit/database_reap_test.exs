@@ -66,6 +66,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
 
   defp templates_server(rows) do
     test = self()
+    used = for row <- rows, into: %{}, do: {hd(row), List.last(row)}
 
     fn sql, params ->
       send(test, {:sql, sql, params})
@@ -76,6 +77,9 @@ defmodule LagrangeTestKit.DatabaseReapTest do
 
         "SELECT pg_try_advisory_lock" <> _ ->
           if hd(params) == "lagrange_tpl_busy", do: [[false]], else: [[true]]
+
+        "SELECT shobj_description" <> _ ->
+          [[used[hd(params)]]]
 
         _ ->
           []
@@ -110,5 +114,51 @@ defmodule LagrangeTestKit.DatabaseReapTest do
 
     assert Database.make_room(sql, 0, "lagrange_tpl_older") == :ok
     refute_received {:sql, ~s(DROP DATABASE IF EXISTS "lagrange_tpl_older") <> _, _}
+  end
+
+  defp dropped(acc \\ []) do
+    receive do
+      {:sql, "DROP DATABASE IF EXISTS " <> name, _} ->
+        dropped([name |> String.split(~s(")) |> Enum.at(1) | acc])
+
+      {:sql, _, _} ->
+        dropped(acc)
+    after
+      0 -> Enum.sort(acc)
+    end
+  end
+
+  # protects: the test server's memory holds the templates in use, not every one built in days
+  @tag subject: "LagrangeTestKit.Database.drop_stale_templates/4/idle"
+  test "drops templates idle for hours and a killed build's copy, and keeps the last used" do
+    now = 1_000_000
+    hours = &Integer.to_string(now - &1 * 3600)
+
+    rows = [
+      ["lagrange_tpl_fresh", true, hours.(1)],
+      ["lagrange_tpl_second", true, hours.(4)],
+      ["lagrange_tpl_third", true, hours.(5)],
+      ["lagrange_tpl_idle", true, hours.(6)],
+      ["lagrange_tpl_live", true, hours.(70)],
+      ["lagrange_tpl_dead_building", false, nil],
+      ["lagrange_tpl_busy_building", false, nil],
+      ["lagrange_test_1_aa", false, nil],
+      ["template1", true, nil]
+    ]
+
+    live = fn -> MapSet.new(["lagrange_tpl_live"]) end
+    Database.drop_stale_templates(rows, live, now, templates_server(rows))
+
+    assert dropped() == ["lagrange_tpl_dead_building", "lagrange_tpl_idle"]
+  end
+
+  # protects: a run that took a template after the reaper listed it still clones it
+  @tag subject: "LagrangeTestKit.Database.drop_stale_templates/4/taken-since"
+  test "keeps an idle template a run has used since it was listed" do
+    listed = for n <- 1..4, do: ["lagrange_tpl_#{n}", true, "#{n}"]
+    now_used = for [name, flag, _] <- listed, do: [name, flag, "999999"]
+
+    Database.drop_stale_templates(listed, &MapSet.new/0, 1_000_000, templates_server(now_used))
+    assert dropped() == []
   end
 end

@@ -11,7 +11,8 @@ defmodule LagrangeTestKit.Database do
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
   clone at the end. Every run first drops the databases of runs whose OS
   process is gone, whose run lock is free and to which no backend is
-  connected, and templates unused for three days. The run lock, `hashtext` of
+  connected, templates unused for three hours but the three last used, and what a
+  killed template build left. The run lock, `hashtext` of
   `lagrange_test_<pid>_<suffix>`, is held on the run's server connection from
   before its `CREATE DATABASE` to its end: a pid from another account or PID
   namespace reads as gone while its run lives.
@@ -50,7 +51,8 @@ defmodule LagrangeTestKit.Database do
   @template_prefix "lagrange_tpl_"
   @old_template_prefix "axonn_tpl_"
   @role_lock "lagrange_test_roles"
-  @template_idle_seconds 3 * 24 * 3600
+  @template_idle_seconds 3 * 3600
+  @templates_kept 3
   @template_red "the test template does not build"
   @migration ~r{[\w./-]*priv/repo/\w*migrations/\d+_\w+\.exs}
   @idle_minutes 30
@@ -1287,16 +1289,21 @@ defmodule LagrangeTestKit.Database do
 
     sql = &query!(server, &1, &2).rows
     drop_dead_runs(names, &os_pid_alive?/1, sql)
+    drop_stale_templates(rows, live, System.os_time(:second), sql)
+  end
 
-    case stale_templates(templates(rows), live, System.os_time(:second)) do
-      [] -> :ok
-      stale -> Enum.each(stale, &drop_template(sql, &1))
-    end
+  @doc false
+  def drop_stale_templates(rows, live, now, sql) do
+    templates = templates(rows)
+    stale = stale_templates(templates, live, now)
+    for {name, used} <- templates, name in stale, do: drop_template(sql, name, used)
+    :ok
   end
 
   @doc false
   def templates(rows) do
-    for [name, true, used] <- rows,
+    for [name, template?, used] <- rows,
+        template? or String.ends_with?(name, "_building"),
         String.starts_with?(name, [@template_prefix, @old_template_prefix]),
         do: {name, used}
   end
@@ -1336,12 +1343,22 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc """
-  The templates to drop: unused for over three days by their `COMMENT`, a Unix
-  time, and not among `live.()`. `live` is called only when some template is
-  old enough.
+  The templates to drop: unused for over three hours by their `COMMENT`, a Unix
+  time, neither one of the three last used nor among `live.()`. One without a
+  time is of a build that is running, whose lock keeps it, or was killed. `live`
+  is called only when some template is old enough.
   """
   def stale_templates(templates, live, now) do
-    case for {name, used} <- templates, old?(used, now), do: name do
+    kept =
+      templates
+      |> Enum.filter(fn {_name, used} -> used_at(used) > 0 end)
+      |> Enum.sort_by(fn {_name, used} -> used_at(used) end, :desc)
+      |> Enum.take(@templates_kept)
+
+    case for {name, used} = template <- templates,
+             now - used_at(used) > @template_idle_seconds,
+             template not in kept,
+             do: name do
       [] ->
         []
 
@@ -1351,20 +1368,20 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  defp old?(used, now) do
-    case Integer.parse(used || "") do
-      {at, ""} -> now - at > @template_idle_seconds
-      _ -> true
-    end
-  end
+  defp drop_template(sql, template, used) do
+    lock = String.replace_suffix(template, "_building", "")
 
-  defp drop_template(sql, template) do
-    if sql.("SELECT pg_try_advisory_lock(hashtext($1))", [template]) == [[true]] do
+    if sql.("SELECT pg_try_advisory_lock(hashtext($1))", [lock]) == [[true]] do
       try do
-        sql.(~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE false), [])
-        sql.(~s(DROP DATABASE IF EXISTS "#{template}" WITH \(FORCE\)), [])
+        if sql.(
+             "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = $1",
+             [template]
+           ) == [[used]] do
+          sql.(~s(ALTER DATABASE "#{template}" WITH IS_TEMPLATE false), [])
+          sql.(~s(DROP DATABASE IF EXISTS "#{template}" WITH \(FORCE\)), [])
+        end
       after
-        sql.("SELECT pg_advisory_unlock(hashtext($1))", [template])
+        sql.("SELECT pg_advisory_unlock(hashtext($1))", [lock])
       end
     end
   end
@@ -1381,7 +1398,8 @@ defmodule LagrangeTestKit.Database do
           String.starts_with?(name, [@template_prefix, @old_template_prefix]),
           do: {name, size, used}
 
-    for name <- evict(sized, free), name != keep, do: drop_template(sql, name)
+    drop = evict(sized, free) -- [keep]
+    for {name, _size, used} <- sized, name in drop, do: drop_template(sql, name, used)
     :ok
   end
 
