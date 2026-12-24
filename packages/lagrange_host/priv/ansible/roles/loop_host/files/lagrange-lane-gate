@@ -2647,6 +2647,20 @@ make_writable "$clone"
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
 clean_clone
 drop_build_links "$clone"
+# Mix writes .mix/compile.elixir only when a whole compile ends, so a compile cut short on an empty build (a killed or
+# stopped run, after a heal or a wiped seat) leaves beams and no manifest: the next compile's `use M` loads M's old beam
+# instead of waiting for the new one. Such an app build starts from empty (deployment/FR-1623).
+# shellcheck disable=SC2016
+"$LANE_GATE_AS" -e -s sh -c 'cd "$1" || exit 0
+for app in _build/*/lib/* packages/*/_build/*/lib/*; do
+  [ ! -L "$app" ] && [ ! -f "$app/.mix/compile.elixir" ] || continue
+  for beam in "$app"/ebin/Elixir.*.beam; do
+    [ -f "$beam" ] || break
+    rm -rf "$app/ebin" "$app/.mix"
+    printf "lane-gate: %s holds beams and no compile manifest, so it is built from empty\n" "$app"
+    break
+  done
+done' sh "$clone" < /dev/null || true
 dirs="$(asset_dirs | paste -sd' ' -)"
 browser_dir="$assets"
 if [ -z "$browser_dir" ]; then
