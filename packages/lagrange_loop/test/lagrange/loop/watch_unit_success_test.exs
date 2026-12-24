@@ -122,4 +122,27 @@ defmodule Lagrange.Loop.WatchUnitSuccessTest do
     assert call =~ "-p SuccessExitStatus=10 12 16 "
     assert call =~ " lagrange.loop reap --loop #{String.slice(run.loop_id, 0, 8)}"
   end
+
+  # coding-loop/FR-12247
+  test "the watch starts the review of a moved main in a unit of its own", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = fakes(dir)
+    opts = [start: :unit, path: bin <> ":" <> System.get_env("PATH", "")]
+    tick(root, opts)
+    write!(root, "lib/hand.ex", "by hand")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "By hand"])
+
+    assert {:started, _range} = tick(root, opts).train_review
+    assert [call] = calls(bin)
+    assert call =~ "--unit lagrange-train-review-"
+    assert call =~ " lagrange.loop review --train --base main"
+
+    File.write!(
+      Path.join([root, ".git", "lagrange", "train-reviewed"]),
+      git!(root, ["rev-parse", "main"])
+    )
+
+    assert cli(root, ["review", "--train", "--base", "main", "--dir", dir]) =~ "current"
+  end
 end

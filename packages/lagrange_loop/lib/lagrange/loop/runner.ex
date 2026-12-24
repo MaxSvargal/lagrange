@@ -710,7 +710,7 @@ defmodule Lagrange.Loop.Runner do
       held: MapSet.new(),
       passed_holds: Keyword.get(opts, :passed_holds, []),
       change: first,
-      radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
+      radius: Map.new(changes, &{&1, Tasks.radius(holder(root, worktree, &1), &1)}),
       streams: Map.new(changes, &{&1, Tasks.stream(root, &1)}),
       levels: Map.new(changes, &{&1, Tasks.level(root, &1)}),
       session: nil,
@@ -1566,6 +1566,12 @@ defmodule Lagrange.Loop.Runner do
       Enum.all?(tiers, &(&1 in ["gate", "mechanical", "standard"])) -> :standard_reviewer
       true -> :reviewer
     end
+  end
+
+  # A generated repair change is on its own branch alone, which only the run's worktree holds.
+  defp holder(root, worktree, change) do
+    held = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
+    if File.exists?(held), do: root, else: worktree
   end
 
   defp light_review?(config, tiers, radius),
