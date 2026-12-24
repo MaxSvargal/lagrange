@@ -1,6 +1,6 @@
 # SCR-001: a file the consumer's own test_paths name is refused
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; replace the two sentences below in `deployment/FR-1623` and add the two scenarios.
 
@@ -65,4 +65,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-Open.
+- By: orchestrator, under the owner's standing grant 12 of 2026-11-13 (contained Lagrange SCRs that change behaviour)
+- Date: 2026-12-24
+- Rationale: a consumer's own test paths are real tests, and refusing them sends a coder back to a slow full run. The blast radius is contained; the two sentences of `deployment/FR-1623` and the two scenarios change as this request says.
