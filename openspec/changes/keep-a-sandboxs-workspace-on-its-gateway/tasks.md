@@ -59,7 +59,7 @@
   - Lane 2026-12-08: a new home claimed on the platform gateway logs a warning naming the workspace and why (no remote gateway has room, or no link routes). No per-gateway home flag here: `Gateway.takes_homes` belongs to the draft `move-tenant-data-to-its-sandbox-gateway` (task 2.2), so until it lands `axonn-gw1` is kept from taking homes by a host step (drained, or not admitted). Verify: `MIX_DEPS_PATH=$PWD/../../deps mix test test/lagrange/hosting/beam/pressure_eviction_test.exs` in `packages/lagrange_hosting`, 2026-12-08, 30 passed.
   Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex -- the fallback logged at info level instead of warning
   Caught-by: packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs -- "a new home on the platform gateway is a fallback, warned with its reason", `assert fallback_log =~ "[warning]"` with left ""
-- [ ] 4.5 Confirm the `workspace_io` allowlist is empty in Lagrange and in Axonn, and delete the allowlist option. Verify `mix precommit` in both. {no-behavior: gate step}
+- [ ] 4.5 Confirm the `workspace_io` allowlist is empty in Lagrange and in Axonn, and delete the allowlist option. Verify `mix precommit` in both. {no-behavior: gate step} {tier: standard}
   - Lane 2026-12-07: the Lagrange allowlist is empty (the `allowed:` key is gone from `.gatehouse.exs`; the rule scan flags only the exempt seam file `filesystem.ex`). The option stays in `LagrangeTestKit.SourceRules.WorkspaceIo` while Axonn's `.gatehouse.exs` may still use it.
   - Axonn side open: empty Axonn's `workspace_io` allowlist (Axonn group 3), then delete the `allowed:` option from the rule and run `mix precommit` in both.
   - Orchestrator decision 2026-12-03 (design D11): the seam's own files `backend/local.ex`, `filesystem.ex` and `repository.ex` stay permitted for good; this task deletes only the `allowed:` option.
@@ -111,4 +111,4 @@
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-sandboxs-workspace-on-its-gateway --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-sandboxs-workspace-on-its-gateway --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

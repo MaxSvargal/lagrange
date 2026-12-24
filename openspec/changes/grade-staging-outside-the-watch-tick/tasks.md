@@ -22,4 +22,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Update the watch staging scenario that expects the verdict on the same tick to expect it on the tick after the unit ends, then run `mix precommit` and `openspec validate grade-staging-outside-the-watch-tick --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Update the watch staging scenario that expects the verdict on the same tick to expect it on the tick after the unit ends, then run `mix precommit` and `openspec validate grade-staging-outside-the-watch-tick --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

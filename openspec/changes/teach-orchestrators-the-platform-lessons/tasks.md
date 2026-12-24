@@ -17,4 +17,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate teach-orchestrators-the-platform-lessons --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate teach-orchestrators-the-platform-lessons --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}

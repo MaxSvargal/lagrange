@@ -1,6 +1,6 @@
 ## 1. Measure
 
-- [ ] 1.1 List every product reference to the four modules with `mix gatehouse.tier --consumers` in Axonn and Reelsberry. Verify: the table of files and call shapes is in this change. {no-behavior: a recorded list}
+- [ ] 1.1 List every product reference to the four modules with `mix gatehouse.tier --consumers` in Axonn and Reelsberry. Verify: the table of files and call shapes is in this change. {no-behavior: a recorded list} {tier: standard}
 
 ## 2. Public entry points
 
@@ -33,4 +33,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate name-public-replacements-for-the-internals-products-use --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit` and `openspec validate name-public-replacements-for-the-internals-products-use --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

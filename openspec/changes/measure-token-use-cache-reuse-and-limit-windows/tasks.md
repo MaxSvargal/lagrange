@@ -37,4 +37,4 @@
 
 ## 5. On the host
 
-- [ ] 5.1 {needs: person} {no-behavior: a measurement on a running loop host} After landing and converging 178: run `mix lagrange.loop metrics --tokens --days 1` on the RESHER loop a day later and compare with the 2026-12-06 hand figures of design.md (2462 calls, 98.0% cache read, 90 k context per call); check the `tokens_day` row and the brief's token line. Verify the turns with no usage are 0 and every account has a `five_hour` line. {tokens: 5000}
+- [ ] 5.1 {needs: person} {no-behavior: a measurement on a running loop host} After landing and converging 178: run `mix lagrange.loop metrics --tokens --days 1` on the RESHER loop a day later and compare with the 2026-12-06 hand figures of design.md (2462 calls, 98.0% cache read, 90 k context per call); check the `tokens_day` row and the brief's token line. Verify the turns with no usage are 0 and every account has a `five_hour` line. {tokens: 5000} {tier: standard}

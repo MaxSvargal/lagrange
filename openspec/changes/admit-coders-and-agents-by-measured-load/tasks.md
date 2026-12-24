@@ -15,4 +15,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-coders-and-agents-by-measured-load --strict`. Verify each exits 0, or names only findings the base holds on its own. {tokens: 10000}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-coders-and-agents-by-measured-load --strict`. Verify each exits 0, or names only findings the base holds on its own. {tokens: 10000} {tier: standard}

@@ -1,6 +1,6 @@
 ## 1. Decision (a person)
 
-- [ ] 1.1 Pick D1, D2 or D3 of design.md; with D1 or D3, read `## Evidence` item 1 first. Record the pick in design.md and drop the options not taken. {no-behavior: a person's decision}
+- [ ] 1.1 Pick D1, D2 or D3 of design.md; with D1 or D3, read `## Evidence` item 1 first. Record the pick in design.md and drop the options not taken. {no-behavior: a person's decision} {tier: standard}
 
 ## 2. The encrypted volume (D2; target: no object byte readable from the host disk without the escrowed key)
 
@@ -20,4 +20,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate encrypt-object-store-data-at-rest --strict` and 178 `precommit`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate encrypt-object-store-data-at-rest --strict` and 178 `precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

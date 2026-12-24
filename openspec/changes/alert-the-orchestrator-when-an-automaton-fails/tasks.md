@@ -35,12 +35,12 @@
   Caught-by: packages/lagrange_host/test/loop_host_health_test.exs:137 -- "a scope whose systemctl fails is named, and the others are still written"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- the collector leaves the host's time zone, so times are local
   Caught-by: packages/lagrange_host/test/loop_host_health_test.exs:92 -- "the collector writes each scope's failed units and timers, in UTC"
-- [ ] 3.2 After the lane lands, the orchestrator converges the `loop_host` role on 130 and records under this task the first `alert:steward:failing` item and its `resolved` event once the steward is fixed. {no-behavior: host converge and one observed alert}
+- [ ] 3.2 After the lane lands, the orchestrator converges the `loop_host` role on 130 and records under this task the first `alert:steward:failing` item and its `resolved` event once the steward is fixed. {no-behavior: host converge and one observed alert} {tier: standard}
 
 ## 4. The check host (deployment/FR-1617, reserved)
 
-- [ ] 4.1 After the orchestrator decides design D6, write `deployment/FR-1617` (a read-only `units` verb of `lagrange-lane-gate` printing the collector's output for the gate account) and its scenarios, then `--check-host` of the pass. {no-behavior: decision first}
+- [ ] 4.1 After the orchestrator decides design D6, write `deployment/FR-1617` (a read-only `units` verb of `lagrange-lane-gate` printing the collector's output for the gate account) and its scenarios, then `--check-host` of the pass. {no-behavior: decision first} {tier: standard}
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate alert-the-orchestrator-when-an-automaton-fails --strict`, one 178 `precommit` per task group and `precommit-step:affected` before the last push. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate alert-the-orchestrator-when-an-automaton-fails --strict`, one 178 `precommit` per task group and `precommit-step:affected` before the last push. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

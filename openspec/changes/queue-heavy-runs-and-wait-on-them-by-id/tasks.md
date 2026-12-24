@@ -12,7 +12,7 @@
 
 ## 2. The host
 
-- [ ] 2.1 {person: person/001-check-the-queue-wiring-on-the-loop-host.md} After 1.3, make `lagrange-prepush` enqueue when every seat is busy and make `--wait` call `wait`, and install the boot unit and `heavy.slice` in the `loop_host` role. Verify `loop_host_prepush_test.exs`, the role's Molecule scenario and `mix host.converge --check` on staging. {no-behavior: host wiring graded by its existing script tests and scenario}
+- [ ] 2.1 {person: person/001-check-the-queue-wiring-on-the-loop-host.md} After 1.3, make `lagrange-prepush` enqueue when every seat is busy and make `--wait` call `wait`, and install the boot unit and `heavy.slice` in the `loop_host` role. Verify `loop_host_prepush_test.exs`, the role's Molecule scenario and `mix host.converge --check` on staging. {no-behavior: host wiring graded by its existing script tests and scenario} {tier: standard}
 
 ## 3. Gates
 

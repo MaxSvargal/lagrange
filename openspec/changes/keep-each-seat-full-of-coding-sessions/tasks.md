@@ -21,5 +21,5 @@
 
 ## 4. Figures and gates
 
-- [ ] 4.1 Before 1.1 lands, count the coding share and idle minutes by cause of the 7 days before from the loop's events on the loop host and the Mac, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the command are written here. {no-behavior: a measurement}
-- [ ] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-each-seat-full-of-coding-sessions --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Before 1.1 lands, count the coding share and idle minutes by cause of the 7 days before from the loop's events on the loop host and the Mac, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the command are written here. {no-behavior: a measurement} {tier: standard}
+- [ ] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-each-seat-full-of-coding-sessions --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

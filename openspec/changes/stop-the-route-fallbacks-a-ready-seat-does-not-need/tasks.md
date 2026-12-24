@@ -7,7 +7,7 @@
 
 ## 2. Answer the seat report from current code (target: 0 "no executable named seat")
 
-- [ ] 2.1 Write `coding-loop/FR-771/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs`, with a first clone left at a commit older than the `seat` subcommand. S1 is red on the base. Then fast-forward an idle first clone before the answer (design D2). Verify S1 and S2. Oracle: an answer from the stale checkout fails S1. {tokens: 25000}
+- [ ] 2.1 Write `coding-loop/FR-771/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs`, with a first clone left at a commit older than the `seat` subcommand. S1 is red on the base. Then fast-forward an idle first clone before the answer (design D2). Verify S1 and S2. Oracle: an answer from the stale checkout fails S1. {tokens: 25000} {tier: standard}
 
 ## 3. One kind name and no borrowed tie (target: 0 unnamed borrowed estimates)
 

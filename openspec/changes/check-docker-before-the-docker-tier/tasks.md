@@ -8,8 +8,8 @@
   Verify: `mix test test/gatehouse/docker_health_test.exs test/gatehouse/environment_test.exs` in `packages/gatehouse` (not run in this lane: operator mode). The confirmation itself landed with 1.1, which its S1 needs; this task adds S4 and its two companions.
   Fault-injection: packages/gatehouse/lib/gatehouse/environment.ex -- confirm kind docker on the signature alone
   Caught-by: packages/gatehouse/test/gatehouse/docker_health_test.exs -- the same output stays FAILED while the volume probe passes
-- [ ] 1.3 {person: person/001-on-a-machine-with-docker-desktop.md} On a machine with Docker Desktop running, run the gate with a due Docker lane and record the check's wall as `MEASURED` in the design. Verify it is under 1 s. {no-behavior: a recorded run on a real machine; the logic is graded by 1.1}
+- [ ] 1.3 {person: person/001-on-a-machine-with-docker-desktop.md} On a machine with Docker Desktop running, run the gate with a due Docker lane and record the check's wall as `MEASURED` in the design. Verify it is under 1 s. {no-behavior: a recorded run on a real machine; the logic is graded by 1.1} {tier: standard}
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-docker-before-the-docker-tier --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-docker-before-the-docker-tier --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

@@ -12,4 +12,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate check-the-archived-tree-before-an-archive --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix precommit` and `openspec validate check-the-archived-tree-before-an-archive --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

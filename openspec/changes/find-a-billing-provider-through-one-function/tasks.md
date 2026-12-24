@@ -27,4 +27,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.task_commit find-a-billing-provider-through-one-function --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 3.1 Run `mix gatehouse.openspec.task_commit find-a-billing-provider-through-one-function --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

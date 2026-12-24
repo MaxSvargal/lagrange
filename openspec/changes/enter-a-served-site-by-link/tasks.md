@@ -34,4 +34,4 @@
   Caught-by: packages/lagrange_host/priv/ansible/molecule/loop_host/verify.yml -- "The entry link opens the staging without credentials" (run by test/host_loop_molecule_test.exs, 0/1 passed)
 - [x] 3.2 `packages/lagrange_host/usage-rules/hosts.md`: the entry link, `mix host.serve_link`, and rotation by removing `basic_auth`. {no-behavior: documentation}
 - [x] 3.3 Run `mix precommit`, `openspec validate enter-a-served-site-by-link --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify that each exits 0. {no-behavior: gate runs}
-- [ ] 3.4 Person task `person/001-open-the-staging-by-link.md`: converge the loop host from `dev-server-host`, run `mix host.serve_link resher`, open the link in the Claude desktop browser pane and confirm the staging opens. {no-behavior: a check on a real host}
+- [ ] 3.4 Person task `person/001-open-the-staging-by-link.md`: converge the loop host from `dev-server-host`, run `mix host.serve_link resher`, open the link in the Claude desktop browser pane and confirm the staging opens. {no-behavior: a check on a real host} {tier: standard}

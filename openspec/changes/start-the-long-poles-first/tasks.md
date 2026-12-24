@@ -26,8 +26,8 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.2 reaches the dev1 seat, read two full `affected` steps before (`prepush-7ae68a9f`, `prepush-939c62e1`) and two after: the start offset of the three longest items from the progress ticks, the step's wall time and the most items at once. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the rows are there and compare with proposal.md, Metric. {tokens: 15000}
+- [ ] 3.1 {no-behavior: measurement} After 2.2 reaches the dev1 seat, read two full `affected` steps before (`prepush-7ae68a9f`, `prepush-939c62e1`) and two after: the start offset of the three longest items from the progress ticks, the step's wall time and the most items at once. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the rows are there and compare with proposal.md, Metric. {tokens: 15000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate start-the-long-poles-first --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate start-the-long-poles-first --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

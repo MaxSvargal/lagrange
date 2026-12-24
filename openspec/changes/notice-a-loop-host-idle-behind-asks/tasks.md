@@ -42,4 +42,4 @@ Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/orchestrator_ski
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate notice-a-loop-host-idle-behind-asks --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate notice-a-loop-host-idle-behind-asks --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

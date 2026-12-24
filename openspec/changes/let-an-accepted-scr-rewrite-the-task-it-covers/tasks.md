@@ -7,5 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` on `lane/wave-risks` and verify `task_ledger` no longer reports tasks 8.2, 2.3 and 4.3 of the three accepted SCRs there; run `openspec validate let-an-accepted-scr-rewrite-the-task-it-covers --strict` and `mix gatehouse.openspec.ids`. Verify each exits 0.
+- [ ] 2.1 Run `mix precommit` on `lane/wave-risks` and verify `task_ledger` no longer reports tasks 8.2, 2.3 and 4.3 of the three accepted SCRs there; run `openspec validate let-an-accepted-scr-rewrite-the-task-it-covers --strict` and `mix gatehouse.openspec.ids`. Verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

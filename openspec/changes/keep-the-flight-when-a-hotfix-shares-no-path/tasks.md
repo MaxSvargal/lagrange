@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate keep-the-flight-when-a-hotfix-shares-no-path --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate keep-the-flight-when-a-hotfix-shares-no-path --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}

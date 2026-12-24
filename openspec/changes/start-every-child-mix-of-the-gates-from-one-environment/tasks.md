@@ -1,6 +1,6 @@
 ## 1. The module
 
-- [ ] 1.1 Create `packages/gatehouse/test/gatehouse/child_mix_test.exs` with a `# protects:` header for `gates/FR-078`, and write `S1` and `S2` first (`S1` starts `elixir -e` as the child and reads `System.get_env/0`), red while no `Gatehouse.ChildMix` exists. Then add `packages/gatehouse/lib/gatehouse/child_mix.ex` with `env/2`, `cmd/3` and `executable/1` as design D1 states, tier `:public`, and record it with `mix gatehouse.api --write gatehouse`. Verify `S1`, `S2`, an `:inherit` case and `mix gatehouse.api`. Oracle: an `env/2` that puts `extra:` before `deps:` gives `/r/deps` in `S2`. {tokens: 30000}
+- [ ] 1.1 Create `packages/gatehouse/test/gatehouse/child_mix_test.exs` with a `# protects:` header for `gates/FR-078`, and write `S1` and `S2` first (`S1` starts `elixir -e` as the child and reads `System.get_env/0`), red while no `Gatehouse.ChildMix` exists. Then add `packages/gatehouse/lib/gatehouse/child_mix.ex` with `env/2`, `cmd/3` and `executable/1` as design D1 states, tier `:public`, and record it with `mix gatehouse.api --write gatehouse`. Verify `S1`, `S2`, an `:inherit` case and `mix gatehouse.api`. Oracle: an `env/2` that puts `extra:` before `deps:` gives `/r/deps` in `S2`. {tokens: 30000} {tier: standard}
   Fault-injection: `:own_build` leaving `MIX_EXS` set.
   Caught-by: `gates/FR-078/S1` with `MIX_EXS` in the caller's environment.
 
@@ -18,10 +18,10 @@
 
 ## 3. The rule
 
-- [ ] 3.1 After 2.3, write `gates/FR-078/S3` first in `packages/gatehouse/test/gatehouse/source_rules/project_rules_test.exs`, red while no rule exists. Then add `mix_through_one_module` beside `req_through_http` (design D2) and its `ops/seams.exs` row with the three files D2 names, each with its reason. Verify `S3`, `project_rules_test.exs` and `mix gatehouse.step source_rules` green. Oracle: a rule over `packages/gatehouse/lib` only misses `S3`'s `gatehouse_openspec` fixture. {tokens: 25000}
+- [ ] 3.1 After 2.3, write `gates/FR-078/S3` first in `packages/gatehouse/test/gatehouse/source_rules/project_rules_test.exs`, red while no rule exists. Then add `mix_through_one_module` beside `req_through_http` (design D2) and its `ops/seams.exs` row with the three files D2 names, each with its reason. Verify `S3`, `project_rules_test.exs` and `mix gatehouse.step source_rules` green. Oracle: a rule over `packages/gatehouse/lib` only misses `S3`'s `gatehouse_openspec` fixture. {tokens: 25000} {tier: standard}
   Fault-injection: the matcher ignoring `System.cmd/2`.
   Caught-by: `gates/FR-078/S3`'s two-argument fixture.
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `gatehouse_openspec` suites, `mix gatehouse.openspec.check` and `openspec validate start-every-child-mix-of-the-gates-from-one-environment --strict`; verify each exits 0, and once `prove-a-refactor-keeps-behaviour` has landed, `mix gatehouse.behaviour --base main` names no changed function outside `Gatehouse.ChildMix`. {no-behavior: gate runs} {tokens: 10000}
+- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `gatehouse_openspec` suites, `mix gatehouse.openspec.check` and `openspec validate start-every-child-mix-of-the-gates-from-one-environment --strict`; verify each exits 0, and once `prove-a-refactor-keeps-behaviour` has landed, `mix gatehouse.behaviour --base main` names no changed function outside `Gatehouse.ChildMix`. {no-behavior: gate runs} {tokens: 10000} {tier: standard}

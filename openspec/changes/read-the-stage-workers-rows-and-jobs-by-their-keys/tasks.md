@@ -6,8 +6,8 @@
 
 ## 2. Job reads by containment
 
-- [ ] 2.1 Make `StageWorker.queued?/2`, `Teardown.release_jobs/3` and the job read of `Runs.stages/2` filter `args` by containment. Verify `cd packages/lagrange_engine && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/engine/workers/stage_worker_queued_test.exs test/lagrange/engine/run_stages_test.exs` and the `lagrange_engine` suite. {no-behavior: `packages/lagrange_engine/test/lagrange/engine/workers/stage_worker_queued_test.exs` and `packages/lagrange_engine/test/lagrange/engine/run_stages_test.exs`, from `publish-the-run-stage-and-job-reads`, pin which jobs each read finds} {tokens: 20000}
+- [ ] 2.1 Make `StageWorker.queued?/2`, `Teardown.release_jobs/3` and the job read of `Runs.stages/2` filter `args` by containment. Verify `cd packages/lagrange_engine && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/engine/workers/stage_worker_queued_test.exs test/lagrange/engine/run_stages_test.exs` and the `lagrange_engine` suite. {no-behavior: `packages/lagrange_engine/test/lagrange/engine/workers/stage_worker_queued_test.exs` and `packages/lagrange_engine/test/lagrange/engine/run_stages_test.exs`, from `publish-the-run-stage-and-job-reads`, pin which jobs each read finds} {tokens: 20000} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.task_commit read-the-stage-workers-rows-and-jobs-by-their-keys --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 3.1 Run `mix gatehouse.openspec.task_commit read-the-stage-workers-rows-and-jobs-by-their-keys --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

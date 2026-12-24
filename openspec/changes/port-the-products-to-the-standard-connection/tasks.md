@@ -8,14 +8,14 @@
 - [x] 2.1 Upgrade Reelsberry with `mix lagrange.upgrade`, remove `axonn_app` from its dev and test config, and stub or tag each test the guard refuses; verify `mix prepush`, `mix lagrange.host.playbook --check` and `mix lagrange.doctor --env prod`.
 - [x] 2.2 Replace its telemetry and export controller with the platform's, and mount health; verify its suite and `curl -f` on the health path in dev.
 - [x] 2.3 Set Reelsberry's ceiling file to its final count; verify the count report; oracle: it holds at most the connection design's target, or a recorded reason for each key above it.
-- [ ] 2.4 After the first deploy on both names, move `ops/caddy` `health_uri` to `/_lagrange/serving`; verify `curl -f` on that path through Caddy on the host. Then deploy with the old variables gone; verify `deployment/FR-123/S2` on the host and `mix lagrange.doctor --env prod`.
+- [ ] 2.4 After the first deploy on both names, move `ops/caddy` `health_uri` to `/_lagrange/serving`; verify `curl -f` on that path through Caddy on the host. Then deploy with the old variables gone; verify `deployment/FR-123/S2` on the host and `mix lagrange.doctor --env prod`. {tier: standard}
 
 ## 3. Axonn connection
 
 - [ ] 3.1 Run `mix lagrange.upgrade` from its pin, and fix its `mix openspec.ash.sync` finding; verify `mix precommit` and `mix lagrange.host.playbook --check`; oracle: the upgrader exits 0.
 - [ ] 3.2 Confirm none of its children needs the repo or PubSub at start, move `Axonn.Application` to the platform child, delete its Hosting domain filter, and point `oban_queues` and `oban_config` callers at the public read; verify `a_release_holds_one_product_test` and `application_jobs_test`.
-- [ ] 3.3 Replace the platform half of `config/runtime.exs` with the runtime call, and rename its variables per the connection's sort in config, `.env.example` and `ops/host/axonn.env.example`; verify `deployment/FR-122/S3` against its real inventory and the playbook check.
-- [ ] 3.4 Move its three test helpers to `start_platform/1`, delete its four moved hooks, and shrink `config/test.exs` to product facts; verify the full suite; oracle: run time is within 10% of the run before this task.
+- [ ] 3.3 Replace the platform half of `config/runtime.exs` with the runtime call, and rename its variables per the connection's sort in config, `.env.example` and `ops/host/axonn.env.example`; verify `deployment/FR-122/S3` against its real inventory and the playbook check. {tier: standard}
+- [ ] 3.4 Move its three test helpers to `start_platform/1`, delete its four moved hooks, and shrink `config/test.exs` to product facts; verify the full suite; oracle: run time is within 10% of the run before this task. {tier: standard}
 - [ ] 3.5 Remove default-equal keys, move pipelines, sinks and participants to the definition, and record a reason for each key that stays; verify `mix prepush`.
 - [ ] 3.6 Rename `Axonn.Builder` to `Axonn.Product`, and settle contexts path, agent doc, `Repo` `pool_size` and `Application` extras as moved or reasoned; verify `Wiring.findings/1` is empty.
 - [ ] 3.7 Replace its telemetry, health and export controller with the platform's; verify its suite, including `tenancy/FR-031`.

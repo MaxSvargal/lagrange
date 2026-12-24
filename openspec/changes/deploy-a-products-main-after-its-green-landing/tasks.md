@@ -9,7 +9,7 @@
 
 ## 2. Person step
 
-- [ ] 2.1 {no-behavior: a person step} Put a deploy key for the product's production host on the CI host for the loop account, then set Axonn's `land: [deploy: [host: "axonn-prod"]]` and converge 217. {tokens: 2000}
+- [ ] 2.1 {no-behavior: a person step} Put a deploy key for the product's production host on the CI host for the loop account, then set Axonn's `land: [deploy: [host: "axonn-prod"]]` and converge 217. {tokens: 2000} {tier: standard}
 
 ## 3. Gates
 

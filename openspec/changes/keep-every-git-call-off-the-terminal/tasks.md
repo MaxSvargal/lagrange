@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.task_commit keep-every-git-call-off-the-terminal --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 2.1 Run `mix gatehouse.openspec.task_commit keep-every-git-call-off-the-terminal --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

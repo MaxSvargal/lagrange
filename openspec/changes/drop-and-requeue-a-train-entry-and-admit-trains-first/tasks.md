@@ -5,8 +5,8 @@
   Fault-injection: STOPPED logged as RED; requeue leaves the flight entry; twin_of skipped; queued_runs by arrival; aged precommit not ranked first; capacity_ok on the old vm ceiling.
   Caught-by: 1591/S1; 1591/S2; 1591/S3; 1592/S1; 1592/S2; 1593/S1 and S2.
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH=../../deps mix test test/lagrange/loop/train_queue_verbs_test.exs` green (on the check host).
-- [ ] 1.2 {no-behavior: measurement} Count false `HELD-RED` lines and duplicate entries in the queue records of the last 7 days before the change and after it. Verify the report lists both numbers with the host and the dates. {tokens: 8000}
+- [ ] 1.2 {no-behavior: measurement} Count false `HELD-RED` lines and duplicate entries in the queue records of the last 7 days before the change and after it. Verify the report lists both numbers with the host and the dates. {tokens: 8000} {tier: standard}
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate drop-and-requeue-a-train-entry-and-admit-trains-first --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate drop-and-requeue-a-train-entry-and-admit-trains-first --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}

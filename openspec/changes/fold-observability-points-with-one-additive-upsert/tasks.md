@@ -18,8 +18,8 @@
 - [ ] 3.1 Write `packages/lagrange_observability/test/lagrange/observability/fold_lock_test.exs` first, `async: false` with a `reason:`, with connections checked out `sandbox: false` as `packages/lagrange_kernel/test/lagrange/tenancy/fair_engine_locking_test.exs` does: while another connection holds the fold's advisory lock in an open transaction, `Fold.run/1` answers 0 within a second and leaves every batch unfolded; after that transaction ends, it folds them. It is red on `main` (the run folds). Then take `pg_try_advisory_xact_lock` with the fold's key first in `run/1`'s transaction and fold nothing without it. Verify the new test, the test from 1.1 and `fold_test.exs`. {tokens: 30000}
   Fault-injection plan: take `pg_advisory_xact_lock` (waiting) instead; the run waits past a second and the test fails.
   Caught-by: `packages/lagrange_observability/test/lagrange/observability/fold_lock_test.exs`.
-- [ ] 3.2 Update `Fold`'s moduledoc to name the additive upsert and the one-run lock in a sentence each. Verify `mix gatehouse.step text` and `mix gatehouse.step source_rules` exit 0. {no-behavior: documentation} {tokens: 5000}
+- [ ] 3.2 Update `Fold`'s moduledoc to name the additive upsert and the one-run lock in a sentence each. Verify `mix gatehouse.step text` and `mix gatehouse.step source_rules` exit 0. {no-behavior: documentation} {tokens: 5000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix gatehouse.openspec.task_commit fold-observability-points-with-one-additive-upsert --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 4.1 Run `mix gatehouse.openspec.task_commit fold-observability-points-with-one-additive-upsert --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

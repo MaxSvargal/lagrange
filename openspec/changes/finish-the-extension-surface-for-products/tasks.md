@@ -10,7 +10,7 @@
 
 ## 3. Gates
 
-- [ ] 3.1 `mix precommit`, the `lagrange_kernel` suite and `mix openspec.check` are green. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 3.1 `mix precommit`, the `lagrange_kernel` suite and `mix openspec.check` are green. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
 
 ## 4. Products (after the pin, and with `let-extensions-contribute-routes-and-setup` task 7.1)
 

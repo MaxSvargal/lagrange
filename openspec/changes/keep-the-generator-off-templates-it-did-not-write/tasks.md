@@ -1,6 +1,6 @@
 ## 1. The account bar as a component
 
-- [ ] 1.1 Turn `Sources.nav/1` into the `AccountBar` component by design D3 and add the base layout's marker. Verify `platform/FR-232/S3` in `packages/lagrange_gen/test/lagrange_gen/accounts_test.exs` and the regenerated goldens. Oracle: the rendered layout of a signed-in person shows the same links as the current golden.
+- [ ] 1.1 Turn `Sources.nav/1` into the `AccountBar` component by design D3 and add the base layout's marker. Verify `platform/FR-232/S3` in `packages/lagrange_gen/test/lagrange_gen/accounts_test.exs` and the regenerated goldens. Oracle: the rendered layout of a signed-in person shows the same links as the current golden. {tier: standard}
   Fault-injection: the component drops the organization switch, and then the organizations golden differs.
   Caught-by: `packages/lagrange_gen/test/lagrange_gen/accounts_test.exs`.
 
@@ -12,5 +12,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-232` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-the-generator-off-templates-it-did-not-write --strict`. Verify each exits 0.
+- [ ] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-232` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-the-generator-off-templates-it-did-not-write --strict`. Verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

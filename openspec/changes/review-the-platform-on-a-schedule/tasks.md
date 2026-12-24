@@ -42,5 +42,5 @@
 
 ## 4. Gates and the probe
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate review-the-platform-on-a-schedule --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 3.2} {tokens: 10000}
-- [ ] 4.2 {probe} {no-behavior: a measurement} After the converge that installs the timers, run the probe of the proposal's `## Metric` on the loops host on two days and write the `Probe-result:` note here. Verify: dated after the newest commit of this change, `exit 0`. {after: 4.1} {tokens: 3000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate review-the-platform-on-a-schedule --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 3.2} {tokens: 10000} {tier: standard}
+- [ ] 4.2 {probe} {no-behavior: a measurement} After the converge that installs the timers, run the probe of the proposal's `## Metric` on the loops host on two days and write the `Probe-result:` note here. Verify: dated after the newest commit of this change, `exit 0`. {after: 4.1} {tokens: 3000} {tier: standard}

@@ -29,6 +29,6 @@
 
 ## 4. Figures and gates
 
-- [ ] 4.1 After 1.1, render the role on dev1's rows with `--check` and record the old figure (48, override 160) and the new one in `docs/agents/measurements.md` as `MEASURED <date>`, with the count of live run and answer units read the same hour. Verify: the figures and the command are written under this task. {tokens: 10000} {no-behavior: a measurement}
+- [ ] 4.1 After 1.1, render the role on dev1's rows with `--check` and record the old figure (48, override 160) and the new one in `docs/agents/measurements.md` as `MEASURED <date>`, with the count of live run and answer units read the same hour. Verify: the figures and the command are written under this task. {tokens: 10000} {no-behavior: a measurement} {tier: standard}
   Measured 2026-11-25 11:00 UTC by lane livefix-1125, box left open: old 64 (48 when written), override 160, new 80; 6 run units and 0 answer units live, 21 sessions. Command: `priv/bin/render.sh` of `lagrange_loop_db_conn_limit` over the databases defaults and dev1's live rows. The `--check` converge of the inventory's own rows is the orchestrator's; a lane runs no converge.
-- [ ] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate size-the-loop-database-by-its-run-units --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate size-the-loop-database-by-its-run-units --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

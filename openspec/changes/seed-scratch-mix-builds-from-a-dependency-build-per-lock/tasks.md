@@ -1,6 +1,6 @@
 ## 1. Seeded scratch builds (target: each of the two tests under 300 s)
 
-- [ ] 1.1 Write `testing/FR-1527/S1` and `S2` first in `ops/test/scratch_product_seed_test.exs`, counting the `==>` dependency headers in the build output. S1 is red on the base, which compiles every hex dependency. Then seed the build path as design D1 says. Verify S1 and S2, and re-measure the two `test_kit_*` tests on an idle host. Oracle: a build that prints a `==> ash` header fails S1. {tokens: 30000}
+- [ ] 1.1 Write `testing/FR-1527/S1` and `S2` first in `ops/test/scratch_product_seed_test.exs`, counting the `==>` dependency headers in the build output. S1 is red on the base, which compiles every hex dependency. Then seed the build path as design D1 says. Verify S1 and S2, and re-measure the two `test_kit_*` tests on an idle host. Oracle: a build that prints a `==> ash` header fails S1. {tokens: 30000} {tier: standard}
 
 ## 2. Cold builds on request
 

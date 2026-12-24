@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate settle-the-two-access-cells-the-matrix-flagged --strict`. Verify each exits 0. {no-behavior: gate runs}
+- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate settle-the-two-access-cells-the-matrix-flagged --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}

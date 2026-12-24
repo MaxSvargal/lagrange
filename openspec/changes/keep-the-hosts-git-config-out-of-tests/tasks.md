@@ -17,4 +17,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate keep-the-hosts-git-config-out-of-tests --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}
+- [ ] 3.1 Run `openspec validate keep-the-hosts-git-config-out-of-tests --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}

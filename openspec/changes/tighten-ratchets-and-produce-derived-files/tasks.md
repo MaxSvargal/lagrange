@@ -12,7 +12,7 @@
 
 ## 2. Writers at commit
 
-- [ ] 2.1 Write `packages/gatehouse_openspec/test/claude_plugin/commit_writers_test.exs` first for `testing/FR-1037/S1` to `S3`. Verify red: S1's background verdict fails `package_surface`.
+- [ ] 2.1 Write `packages/gatehouse_openspec/test/claude_plugin/commit_writers_test.exs` first for `testing/FR-1037/S1` to `S3`. Verify red: S1's background verdict fails `package_surface`. {tier: standard}
   Blocked: the hook and background-run wiring land in `hand-back-a-lane-after-a-trial-merge`, which is not done on `main` (checked 2026-11-06); writing S1 to S3 against it now would pin a hook it replaces.
 - [ ] 2.2 Add `--staged` and `--cap` to `mix gatehouse.fix`, call it from the commit hook, and run the compile-needing writers first in the background gate run, by D1. Record the cap and a typical staged `format` run's time as `MEASURED`. Verify 2.1. Oracle: running every writer regardless of the diff passes S1 and S2, so S1 also asserts no other package's snapshot changed; running the snapshot writer in the hook passes S1 and fails S3's time bound.
   Blocked: depends on 2.1 and on `hand-back-a-lane-after-a-trial-merge`.

@@ -6,5 +6,5 @@
 
 ## 2. Gates and the real host
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate decode-the-events-once-per-seat-report --strict`. Verify each exits 0. {after: 1.1} {tokens: 8000} {no-behavior: gate runs; no logic}
-- [ ] 2.2 After it lands on dev1, record in `docs/agents/measurements.md` as MEASURED: the wall time of `mix gatehouse.heavy seat` on dev1 against the baseline of design.md, Evidence, and the spacing of route lines in one waiting ticket's queue log. Verify the row names the host, the date and both figures. {after: 2.1} {tokens: 5000} {no-behavior: a measurement; the logic is graded by 1.1}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate decode-the-events-once-per-seat-report --strict`. Verify each exits 0. {after: 1.1} {tokens: 8000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.2 After it lands on dev1, record in `docs/agents/measurements.md` as MEASURED: the wall time of `mix gatehouse.heavy seat` on dev1 against the baseline of design.md, Evidence, and the spacing of route lines in one waiting ticket's queue log. Verify the row names the host, the date and both figures. {after: 2.1} {tokens: 5000} {no-behavior: a measurement; the logic is graded by 1.1} {tier: standard}

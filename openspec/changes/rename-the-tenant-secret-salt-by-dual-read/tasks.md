@@ -7,4 +7,4 @@
 ## 2. Baseline and gates
 
 - [ ] 2.1 Narrow the `ops/baselines/old_names.tsv` row for the label to the migration and the legacy attribute. Verify `mix precommit` reports no `old_names` finding. {after: 1.1} {no-behavior: baseline data} {tokens: 5000}
-- [ ] 2.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 5000}
+- [ ] 2.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 5000} {tier: standard}

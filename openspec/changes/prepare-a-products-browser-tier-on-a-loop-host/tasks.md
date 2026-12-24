@@ -15,7 +15,7 @@
 
 ## 3. Host
 
-- [ ] 3.1 {person: person/001-converge-the-browser-tier-on-the-dev-server.md} Add `assets: assets` to the RESHER row, converge the dev server, run RESHER's `mix prepush` browser tier as `dev1`, and record the result as `MEASURED`. {no-behavior: a reading on the real host; the logic is graded by 1.1 to 2.2}
+- [ ] 3.1 {person: person/001-converge-the-browser-tier-on-the-dev-server.md} Add `assets: assets` to the RESHER row, converge the dev server, run RESHER's `mix prepush` browser tier as `dev1`, and record the result as `MEASURED`. {no-behavior: a reading on the real host; the logic is graded by 1.1 to 2.2} {tier: standard}
 
 ## 4. Gates
 

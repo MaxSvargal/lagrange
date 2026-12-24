@@ -44,4 +44,4 @@
 
 ## 3. Proof
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate connect-every-console-run-to-its-source --strict`, and on the loop host read one `gate.run`, one `agent.run` and one `land.entry` outcome in the console after a loop turn. Verify: both exit 0; the three records are named in design.md `## Evidence` as MEASURED. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 3.1 Run `mix precommit` and `openspec validate connect-every-console-run-to-its-source --strict`, and on the loop host read one `gate.run`, one `agent.run` and one `land.entry` outcome in the console after a loop turn. Verify: both exit 0; the three records are named in design.md `## Evidence` as MEASURED. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

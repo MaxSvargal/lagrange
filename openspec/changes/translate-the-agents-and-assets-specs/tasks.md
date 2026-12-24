@@ -1,6 +1,6 @@
 ## 1. Before the archive
 
-- [ ] 1.1 Run `perl check/back-translate.pl specs/agents/spec.md ../../specs/agents/spec.md` and `perl check/back-translate.pl specs/assets/spec.md ../../specs/assets/spec.md` from this change's directory; each modified requirement reports `back-translation identical=yes` and `no Cyrillic=yes`. Verify `agents/FR-489/S1` and `S2` still pass in lagrange_engine (`test/lagrange/deliverables_test.exs`). Oracle: a gloss that changes a letter of a name, or a dropped scenario, reports `NO`.
+- [ ] 1.1 Run `perl check/back-translate.pl specs/agents/spec.md ../../specs/agents/spec.md` and `perl check/back-translate.pl specs/assets/spec.md ../../specs/assets/spec.md` from this change's directory; each modified requirement reports `back-translation identical=yes` and `no Cyrillic=yes`. Verify `agents/FR-489/S1` and `S2` still pass in lagrange_engine (`test/lagrange/deliverables_test.exs`). Oracle: a gloss that changes a letter of a name, or a dropped scenario, reports `NO`. {tier: standard}
 
 ## 2. In the archive commit
 

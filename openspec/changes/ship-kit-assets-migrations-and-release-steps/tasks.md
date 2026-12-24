@@ -66,8 +66,8 @@
 
 ## 5. Products (after the pin moves past groups 1 to 4)
 
-- [ ] 5.1 Reelsberry: replace the three `LAGRANGE_PATH` reads in `config/config.exs` with `Mix.Project.deps_paths()` lookups, and take its release steps from the kernel, deleting `write_commit/1`. Run `mix lagrange_web_kit.upgrade` and `mix lagrange_web_kit.sources`. Verify that `Lagrange.Product.Wiring.findings/1` names nothing in `config/` or `assets/`, that `mix assets.build` exits 0, that `mix release` writes `COMMIT`, and that `mix precommit` exits 0. {no-behavior: product adoption graded by FR-321, FR-331 and FR-517} {tokens: 25000}
-- [ ] 5.2 After 5.1, Axonn, in two parts.
+- [ ] 5.1 Reelsberry: replace the three `LAGRANGE_PATH` reads in `config/config.exs` with `Mix.Project.deps_paths()` lookups, and take its release steps from the kernel, deleting `write_commit/1`. Run `mix lagrange_web_kit.upgrade` and `mix lagrange_web_kit.sources`. Verify that `Lagrange.Product.Wiring.findings/1` names nothing in `config/` or `assets/`, that `mix assets.build` exits 0, that `mix release` writes `COMMIT`, and that `mix precommit` exits 0. {no-behavior: product adoption graded by FR-321, FR-331 and FR-517} {tokens: 25000} {tier: standard}
+- [ ] 5.2 After 5.1, Axonn, in two parts. {tier: standard}
   - Delete:
     - the `lagrange` binding and its uses in `config/config.exs` and `config/dev.exs`;
     - the two `@source` lines;
@@ -85,7 +85,7 @@
   - `mix precommit` exits 0.
 
   {no-behavior: product adoption graded by FR-321, FR-329, FR-330, FR-517, FR-009 and FR-1463} {tokens: 40000}
-- [ ] 5.3 After 5.2, Axonn: build a release with `LAGRANGE_RELEASE_COMMIT` set to a sha other than HEAD (design D4). Verify the release holds no `LAGRANGE_COMMIT` file, its `COMMIT` holds the variable's sha, `git grep -n 'LAGRANGE_COMMIT\b\|lagrange_commit' -- mix.exs` prints nothing, and with the variable unset `COMMIT` holds HEAD. {no-behavior: product adoption graded by FR-517} {tokens: 8000}
+- [ ] 5.3 After 5.2, Axonn: build a release with `LAGRANGE_RELEASE_COMMIT` set to a sha other than HEAD (design D4). Verify the release holds no `LAGRANGE_COMMIT` file, its `COMMIT` holds the variable's sha, `git grep -n 'LAGRANGE_COMMIT\b\|lagrange_commit' -- mix.exs` prints nothing, and with the variable unset `COMMIT` holds HEAD. {no-behavior: product adoption graded by FR-517} {tokens: 8000} {tier: standard}
 
 ## 6. Gates
 

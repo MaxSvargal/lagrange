@@ -22,4 +22,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate derive-every-generated-module-name-in-one-place --strict`. Verify all green; with `prove-a-refactor-keeps-behaviour` landed, `mix gatehouse.behaviour --base main` names no changed function. {no-behavior: gate runs}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate derive-every-generated-module-name-in-one-place --strict`. Verify all green; with `prove-a-refactor-keeps-behaviour` landed, `mix gatehouse.behaviour --base main` names no changed function. {no-behavior: gate runs} {tier: standard}

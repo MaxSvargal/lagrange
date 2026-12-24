@@ -9,11 +9,11 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate} Run `mix precommit`, `mix openspec.ids.check`, `mix openspec.check` and `openspec validate run-the-read-only-gate-steps-side-by-side --strict`; oracle: all report no finding.
+- [ ] 2.1 {no-behavior: gate} Run `mix precommit`, `mix openspec.ids.check`, `mix openspec.check` and `openspec validate run-the-read-only-gate-steps-side-by-side --strict`; oracle: all report no finding. {tier: standard}
 
 ## 3. Measurement
 
 - [x] 3.1 {no-behavior: measurement} Time `mix precommit --all` before and after on one machine; oracle: the after time is below the before time with the same step results.
   Measured on the author's Mac, 2026-11-08: before 261 s with the package builds cold (`boundary.packages` 235 s) and 68 s with them warm; after 50 to 52 s in three warm runs, the same steps passing.
-- [ ] 3.2 {no-behavior: measurement} Run `mix prepush` on the loop host at a commit that carries this change and record the wall time against 1663 s; oracle: the total falls and the step order, exit code and `_build/prepush.passed` row are unchanged.
+- [ ] 3.2 {no-behavior: measurement} Run `mix prepush` on the loop host at a commit that carries this change and record the wall time against 1663 s; oracle: the total falls and the step order, exit code and `_build/prepush.passed` row are unchanged. {tier: standard}
   Open: UNMEASURED. A local `mix prepush` is not run.

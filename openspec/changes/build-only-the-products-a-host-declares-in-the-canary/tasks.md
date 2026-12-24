@@ -12,4 +12,4 @@
 
 ## 3. dev1
 
-- [ ] 3.1 {person: person/001-declare-the-canary-products-of-dev1.md} In `dev-server-host`'s `loop.yml` add `lagrange_loop_canary_products` for dev1, converge, and read one prepush: Axonn prints `not on this host`, no `Host key verification failed` appears, and each declared product prints its own line. Verify: the prepush log. {no-behavior: a recorded run on the real host; the logic is graded by 1.1 to 2.2}
+- [ ] 3.1 {person: person/001-declare-the-canary-products-of-dev1.md} In `dev-server-host`'s `loop.yml` add `lagrange_loop_canary_products` for dev1, converge, and read one prepush: Axonn prints `not on this host`, no `Host key verification failed` appears, and each declared product prints its own line. Verify: the prepush log. {no-behavior: a recorded run on the real host; the logic is graded by 1.1 to 2.2} {tier: standard}

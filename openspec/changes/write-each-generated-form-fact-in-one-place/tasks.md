@@ -14,5 +14,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-243` and `FR-244` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate write-each-generated-form-fact-in-one-place --strict`. Verify each exits 0.
+- [ ] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-243` and `FR-244` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate write-each-generated-form-fact-in-one-place --strict`. Verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

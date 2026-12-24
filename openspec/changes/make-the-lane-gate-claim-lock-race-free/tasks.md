@@ -8,4 +8,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate make-the-lane-gate-claim-lock-race-free --strict`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 2.1 Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate make-the-lane-gate-claim-lock-race-free --strict`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

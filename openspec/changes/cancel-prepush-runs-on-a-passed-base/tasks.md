@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate cancel-prepush-runs-on-a-passed-base --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix precommit` and `openspec validate cancel-prepush-runs-on-a-passed-base --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

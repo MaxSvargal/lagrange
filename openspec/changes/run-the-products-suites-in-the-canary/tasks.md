@@ -22,5 +22,5 @@
 
 ## 4. Every precommit step (added 2026-11-08)
 
-- [ ] 4.1 Find why the canary did not report Axonn's `graph` failures on 2026-11-08, by running the canary and Axonn's `mix precommit --all` at the same commit and diffing the step lists. Verify: the cause, with file and line, is recorded in this change. {no-behavior: a recorded finding}
+- [ ] 4.1 Find why the canary did not report Axonn's `graph` failures on 2026-11-08, by running the canary and Axonn's `mix precommit --all` at the same commit and diffing the step lists. Verify: the cause, with file and line, is recorded in this change. {no-behavior: a recorded finding} {tier: standard}
 - [ ] 4.2 Make `Ops.Canary` run the step list the product's own `precommit --all` prints, not a list kept in the canary. Verify: a fixture product whose only failing step is `graph` is reported with `graph` named; oracle: the canary's step set equals the product's.

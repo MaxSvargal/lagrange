@@ -1,11 +1,11 @@
 ## 1. The budget at converge (`deployment/FR-378`)
 
-- [ ] 1.1 Read the dev loop host's memory, cores, `max_connections`,
+- [ ] 1.1 Read the dev loop host's memory, cores, `max_connections`, {tier: standard}
   `shared_buffers`, heavy seats and serve rows read-only, and record them
   as MEASURED in design D2. Verify: D2 names each figure and the command
   that read it.
   {no-behavior: a measurement}
-- [ ] 1.2 Write `deployment/FR-378/S1` to `S3` first in
+- [ ] 1.2 Write `deployment/FR-378/S1` to `S3` first in {tier: standard}
   `packages/lagrange_host/test/loop_budget_test.exs`; red on `main`, where
   nothing refuses. Then add `LagrangeHost.LoopBudget` and the role
   defaults, call it from the inventory's loop rows check and from the
@@ -17,7 +17,7 @@
 
 ## 2. Admission by need (`testing/FR-1252`)
 
-- [ ] 2.1 Write `testing/FR-1252/S1` and `S2` first in
+- [ ] 2.1 Write `testing/FR-1252/S1` and `S2` first in {tier: standard}
   `packages/gatehouse/test/gatehouse/heavy_run_need_test.exs` with a stub
   probe, then add `--need`, the budget file read and the admission
   predicate to `Gatehouse.HeavyRun`, by design D4. Verify: the file
@@ -36,12 +36,12 @@
 
 ## 4. Close
 
-- [ ] 4.1 Run `mix precommit`, `openspec validate
+- [ ] 4.1 Run `mix precommit`, `openspec validate {tier: standard}
   budget-host-resources-at-converge --strict`, `mix
   gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Done when
   all are green.
   {no-behavior: a gate run}
-- [ ] 4.2 A week after the host converges on this change, count host
+- [ ] 4.2 A week after the host converges on this change, count host {tier: standard}
   prepush reds whose cause is a short resource, and runs that waited for
   one and then passed. Record them as MEASURED in
   `docs/agents/measurements.md`. Done when both are recorded against the

@@ -1,6 +1,6 @@
 ## 1. The finding
 
-- [ ] 1.1 Write `coding-loop/FR-2134/S1`, `S2` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/health_pass_delivery_test.exs` with a fixture Lagrange checkout, a fixture host repository and a stamp file; S1 is red on the base, where no stamp is read. Then read the stamp and the pin in `packages/lagrange_loop/lib/lagrange/loop/health_pass/delivery.ex` and add `host_repo:` and `stamp_lag_hours` to the health settings in `health_pass.ex`. Fault-injection plan: time the lag from the stamp's commit instead of the pin's move (caught by S2); skip the source-record fallback (caught by S4). {tokens: 50000}
+- [ ] 1.1 Write `coding-loop/FR-2134/S1`, `S2` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/health_pass_delivery_test.exs` with a fixture Lagrange checkout, a fixture host repository and a stamp file; S1 is red on the base, where no stamp is read. Then read the stamp and the pin in `packages/lagrange_loop/lib/lagrange/loop/health_pass/delivery.ex` and add `host_repo:` and `stamp_lag_hours` to the health settings in `health_pass.ex`. Fault-injection plan: time the lag from the stamp's commit instead of the pin's move (caught by S2); skip the source-record fallback (caught by S4). {tokens: 50000} {tier: standard}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/health_pass_delivery_test.exs` green.
 
 ## 2. Check hosts
@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-a-hosts-gate-scripts-that-lag-its-pin --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-a-hosts-gate-scripts-that-lag-its-pin --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

@@ -21,5 +21,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate admit-check-host-gate-runs-by-their-measured-cost --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000}
-- [ ] 3.2 {needs: host 178} One week after the check host converges with 2.1, record per day `peak_load_ratio` and `wall_cut_with_alone_pending` from the seat logs in design.md `## Evidence` as MEASURED against 1.6 and 1. {after: 3.1} {no-behavior: a measurement} {tokens: 4000}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate admit-check-host-gate-runs-by-their-measured-cost --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.2 {needs: host 178} One week after the check host converges with 2.1, record per day `peak_load_ratio` and `wall_cut_with_alone_pending` from the seat logs in design.md `## Evidence` as MEASURED against 1.6 and 1. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

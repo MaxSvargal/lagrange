@@ -10,4 +10,4 @@
 
 ## 3. Measure
 
-- [ ] 3.1 Measure a `check` warm against cold on one product and record it in `docs/agents/measurements.md`; verify the expected 8 to 10 s gain or record why not.
+- [ ] 3.1 Measure a `check` warm against cold on one product and record it in `docs/agents/measurements.md`; verify the expected 8 to 10 s gain or record why not. {tier: standard}

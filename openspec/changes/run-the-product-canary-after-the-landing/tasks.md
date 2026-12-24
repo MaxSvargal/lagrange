@@ -30,7 +30,7 @@
 
 ## 4. The real host
 
-- [ ] 4.1 With the orchestrator's go-ahead, converge dev1 through its host role, land a harmless commit and record `MEASURED <date>`: the wall time from the landing to the canary row, the products' lines and the host load. Done when `docs/agents/measurements.md` holds the line and `lagrange-verdicts` shows the row. Axonn source must not be put on dev1. {no-behavior: a measurement and a converge}
+- [ ] 4.1 With the orchestrator's go-ahead, converge dev1 through its host role, land a harmless commit and record `MEASURED <date>`: the wall time from the landing to the canary row, the products' lines and the host load. Done when `docs/agents/measurements.md` holds the line and `lagrange-verdicts` shows the row. Axonn source must not be put on dev1. {no-behavior: a measurement and a converge} {tier: standard}
 - [x] 4.2 Update `docs/agents/gates.md` for the landing canary and the verdict row. Done when `mix docs.rules` passes. {no-behavior: documentation}
 
 ## 5. Gates

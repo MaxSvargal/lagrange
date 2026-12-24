@@ -1,6 +1,6 @@
 ## 1. Measure
 
-- [ ] 1.1 With the orchestrator's go-ahead, read the durations store after one full `mix prepush` and record in design.md Context, as `MEASURED <date>` with host and load: the twenty test files with the largest total run time and their medians; the count of files over two seconds per package; the count of `async: false` modules with no `reason:` per package; and, for the twenty, which of sleep, per-test setup and serial run explains the time (read from the file). Add one line to `docs/agents/measurements.md`. Done when design.md holds the four tables and the list that seeds `fixture_builders:`. Needs a heavy run.
+- [ ] 1.1 With the orchestrator's go-ahead, read the durations store after one full `mix prepush` and record in design.md Context, as `MEASURED <date>` with host and load: the twenty test files with the largest total run time and their medians; the count of files over two seconds per package; the count of `async: false` modules with no `reason:` per package; and, for the twenty, which of sleep, per-test setup and serial run explains the time (read from the file). Add one line to `docs/agents/measurements.md`. Done when design.md holds the four tables and the list that seeds `fixture_builders:`. Needs a heavy run. {tier: standard}
   {no-behavior: a measurement; no logic}
 
 ## 2. Async by default (`testing/FR-1098`)
@@ -88,7 +88,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/time_ceiling_test.exs:78 -- "a file with no row has the two-second budget, a file with a row has its row"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/speed.ex -- `budget/2` ignored the tier and read `wall:default`
   Caught-by: packages/gatehouse/test/gatehouse/tests/time_ceiling_test.exs:147 -- "a tier's total is compared with its wall row and a fifth over it is allowed"
-- [ ] 5.2 With the orchestrator's go-ahead, run `mix gatehouse.time --seed` from the durations store of task 1.1 and commit the rows. Done when every package has a `time.ceiling`, each row ends with `# change: make-tests-fast-by-construction`, and the files over two seconds each have a `median:` row. Needs the store from a full run.
+- [ ] 5.2 With the orchestrator's go-ahead, run `mix gatehouse.time --seed` from the durations store of task 1.1 and commit the rows. Done when every package has a `time.ceiling`, each row ends with `# change: make-tests-fast-by-construction`, and the files over two seconds each have a `median:` row. Needs the store from a full run. {tier: standard}
   {no-behavior: a data seed}
 - [x] 5.3 Write `testing/FR-1103/S1` to `S7` first over fixture durations and a fake rerun, then add the `time_budget` gate step with `GATEHOUSE_TIME_BUDGET=report` as its first mode, the `time_budget.slower` row of `priv/refusal_fixes.tsv`, and the entry in the `env` list of `Gatehouse.Handback`'s private `check/4` that sets `GATEHOUSE_HANDBACK=1`. Done when `time_budget_test.exs` grades S1 to S7 green, `mix gates.check` finds the step and the fix row, and `handback_test.exs` still passes. Oracle: a step that refuses without the rerun passes S1 and fails S2; one that refuses outside a hand-back passes S1 and fails S7.
   Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/time_budget_test.exs test/gatehouse/handback_test.exs` (19 tests); `mix gates.check` passes and its table lists `time_budget`; `rg time_budget.slower packages/gatehouse/priv/refusal_fixes.tsv` finds the row; `mix gatehouse.step time_budget` passes on this tree.
@@ -125,13 +125,13 @@ Needs `report-cost-speed-and-quality-each-week` (`mix gatehouse.metrics`) and `l
 
 ## 7. Measure, then land
 
-- [ ] 7.1 With the orchestrator's go-ahead, let the `time_budget` step run in report mode for one week of hand-backs and record in design.md Decision 6, as `MEASURED <date>`: the files it would have refused, the files it flagged as load, and the hand-backs it would have refused out of the total. Add one line to `docs/agents/measurements.md`. Done when design.md holds the three figures and a decision: switch to enforcing, or widen the margin with a reason.
+- [ ] 7.1 With the orchestrator's go-ahead, let the `time_budget` step run in report mode for one week of hand-backs and record in design.md Decision 6, as `MEASURED <date>`: the files it would have refused, the files it flagged as load, and the hand-backs it would have refused out of the total. Add one line to `docs/agents/measurements.md`. Done when design.md holds the three figures and a decision: switch to enforcing, or widen the margin with a reason. {tier: standard}
   {no-behavior: a measurement; no logic}
 - [ ] 7.2 Switch `GATEHOUSE_TIME_BUDGET` to enforcing. Done when a fixture hand-back that slows a file by half is refused with the `fix:` line, through the real gate and not a unit test.
-- [ ] 7.3 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and every `time.ceiling` row is at or under its seeded value.
+- [ ] 7.3 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and every `time.ceiling` row is at or under its seeded value. {tier: standard}
   {no-behavior: a landing}
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-tests-fast-by-construction --strict`; verify each exits 0.
+- [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-tests-fast-by-construction --strict`; verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

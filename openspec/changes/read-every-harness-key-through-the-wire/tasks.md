@@ -20,4 +20,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Record the count of vendor-key reads outside `Wire` (target 0) as a `MEASURED` row in this change's design.md. Run `mix gatehouse.openspec.task_commit read-every-harness-key-through-the-wire --ticked` and `openspec validate read-every-harness-key-through-the-wire --strict`. Verify both exit 0. {no-behavior: a measurement and gate runs}
+- [ ] 4.1 Record the count of vendor-key reads outside `Wire` (target 0) as a `MEASURED` row in this change's design.md. Run `mix gatehouse.openspec.task_commit read-every-harness-key-through-the-wire --ticked` and `openspec validate read-every-harness-key-through-the-wire --strict`. Verify both exit 0. {no-behavior: a measurement and gate runs} {tier: standard}

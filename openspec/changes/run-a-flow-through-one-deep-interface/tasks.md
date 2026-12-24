@@ -10,13 +10,13 @@
 ## 2. Three domains
 
 - [ ] 2.1 Print the D2 split (threads, runs, decisions, tuning) and read list from `Gatehouse.Graph.References` over Axonn and Reelsberry, saved in this change as `domains.tsv`. Verify every `define` Axonn calls is on a list.
-- [ ] 2.2 Write `test/lagrange/engine/domain_surface_test.exs` for `engine/FR-575/S1` and `S2` first, with fixture products. Verify S1 red on `main`.
+- [ ] 2.2 Write `test/lagrange/engine/domain_surface_test.exs` for `engine/FR-575/S1` and `S2` first, with fixture products. Verify S1 red on `main`. {tier: standard}
 - [ ] 2.3 Split `engine.ex` into the four domains of D2, tag the internal `define`s with their facades, and regenerate the snapshot. Verify 2.2, `mix test` in the engine and its dependents, and that the public function count is 40 or fewer, recorded as `MEASURED`.
 
 ## 3. Reactor step
 
-- [ ] 3.1 Spike: in a scratch branch, run one Axonn flow step as a reactor and measure `Flow.Runner` lines that become dead. Record the result in `design.md` D3; if the 900-line target fails, write an SCR for the metric before 3.2.
-- [ ] 3.2 Write `test/lagrange/engine/flow/reactor_step_test.exs` for `engine/FR-576/S1` and `S2` first. Verify red on the unknown `reactor:` option.
+- [ ] 3.1 Spike: in a scratch branch, run one Axonn flow step as a reactor and measure `Flow.Runner` lines that become dead. Record the result in `design.md` D3; if the 900-line target fails, write an SCR for the metric before 3.2. {tier: standard}
+- [ ] 3.2 Write `test/lagrange/engine/flow/reactor_step_test.exs` for `engine/FR-576/S1` and `S2` first. Verify red on the unknown `reactor:` option. {tier: standard}
 - [ ] 3.3 Add `reactor:` to the step entity by D3 and the refusal of `reactor:` with `transaction: true`. Verify 3.2. Oracle: running the reactor without `Reactor.run`'s undo passes S1 and fails S2 on the leftover row.
 
 ## 4. Products and gates

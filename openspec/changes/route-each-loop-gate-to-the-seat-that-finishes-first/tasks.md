@@ -11,8 +11,8 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate route-each-loop-gate-to-the-seat-that-finishes-first --strict`, then a prepush on the check host on the current main. Verify each exits 0. {tokens: 15000} {no-behavior: gate runs; no logic}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate route-each-loop-gate-to-the-seat-that-finishes-first --strict`, then a prepush on the check host on the current main. Verify each exits 0. {tokens: 15000} {no-behavior: gate runs; no logic} {tier: standard}
 
 ## 3. Real hosts
 
-- [ ] 3.1 {person: person/001-raise-the-resher-pin-and-restart-its-loop.md} After 2.1 lands, raise a product's pin of Lagrange past this change, restart its loop on dev1, and record MEASURED in `docs/agents/measurements.md`: one task gate's route line, its seat, and its wall time. Verify the row names the seat the route line chose. {no-behavior: a measurement; the logic is graded by 1.1 and 1.2} {tokens: 10000}
+- [ ] 3.1 {person: person/001-raise-the-resher-pin-and-restart-its-loop.md} After 2.1 lands, raise a product's pin of Lagrange past this change, restart its loop on dev1, and record MEASURED in `docs/agents/measurements.md`: one task gate's route line, its seat, and its wall time. Verify the row names the seat the route line chose. {no-behavior: a measurement; the logic is graded by 1.1 and 1.2} {tokens: 10000} {tier: standard}

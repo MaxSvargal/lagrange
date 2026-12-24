@@ -30,14 +30,14 @@
 
 Each is its own change, drafted after the decisions it names.
 
-- [ ] 3.1 Draft `declare-metrics-as-data`: the `metric` entity of D3 beside `funnel`, the kinds and bounded dimensions. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.2 Draft `derive-revenue-from-billing` (after 1.4 and 2.2). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.3 Draft `count-active-members-pseudonymously` (after 1.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.4 Draft `show-business-panels-to-operators`, beside `observability/FR-009`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.5 Draft `count-page-views-at-the-seam` (after 1.1 and 2.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 3.1 Draft `declare-metrics-as-data`: the `metric` entity of D3 beside `funnel`, the kinds and bounded dimensions. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.2 Draft `derive-revenue-from-billing` (after 1.4 and 2.2). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.3 Draft `count-active-members-pseudonymously` (after 1.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.4 Draft `show-business-panels-to-operators`, beside `observability/FR-009`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.5 Draft `count-page-views-at-the-seam` (after 1.1 and 2.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
 - [ ] 3.6 Draft `keep-tenant-figures-in-the-project-database` with the handle scoped to one tenant (after 1.2 and 2.1). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.7 In Axonn, add to `run-simple-projects-on-the-platform`: site funnels derived from the manifest, OpenTelemetry from generated applications, and the owner's screens in Studio. Verify that change's tasks name each. {no-behavior: a decision to draft}
+- [ ] 3.7 In Axonn, add to `run-simple-projects-on-the-platform`: site funnels derived from the manifest, OpenTelemetry from generated applications, and the owner's screens in Studio. Verify that change's tasks name each. {no-behavior: a decision to draft} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs}
+- [ ] 4.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs} {tier: standard}

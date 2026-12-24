@@ -1,6 +1,6 @@
 ## 1. Reproduce and give a stale decision back
 
-- [ ] 1.1 On dev1, read the events of the 29 deliveries that failed on 2026-11-21 (`delivery_started`, `delivery_failed`, `parked`, the runs' states and the units' journal) and class each by its path: killed while `running`, parked again after the decision, or run ended. Record the counts and the query under this task and in `docs/agents/measurements.md` as `MEASURED <date>`; count the waiting runs whose task is ticked on `main` the same hour. A path that `coding-loop/FR-736` does not name becomes an SCR before 1.2. Verify: the classes, counts and query are written here. {tokens: 25000} {no-behavior: a measurement}
+- [ ] 1.1 On dev1, read the events of the 29 deliveries that failed on 2026-11-21 (`delivery_started`, `delivery_failed`, `parked`, the runs' states and the units' journal) and class each by its path: killed while `running`, parked again after the decision, or run ended. Record the counts and the query under this task and in `docs/agents/measurements.md` as `MEASURED <date>`; count the waiting runs whose task is ticked on `main` the same hour. A path that `coding-loop/FR-736` does not name becomes an SCR before 1.2. Verify: the classes, counts and query are written here. {tokens: 25000} {no-behavior: a measurement} {tier: standard}
 - [x] 1.2 After 1.1, write `coding-loop/FR-736/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stale_decision_test.exs` over runs, items and delivery and park events built in the store, with stubbed unit liveness; S1 and S2 are red on the base, which refuses the second decision and records nothing. Then add the read to `Watch.deliveries/3` and `Lagrange.Loop.Delivery`. Oracle: a staleness check that compares ask text keeps the item of S1 decided when the coder asked the same words again. {tokens: 70000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stale_decision_test.exs test/lagrange/loop/watch_deliver_test.exs` green, S1 and S2 red on the base.
   Built ahead of 1.1 (a dev1 measurement this lane cannot take). A park records a `parked` event; a decision older than the run's newest park and last delivery event is given back. Not run here (operator mode): the orchestrator's end-of-batch gate runs it.
@@ -19,7 +19,7 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/withdraw_done_on_main_test.exs` green.
   Not run here (operator mode): the orchestrator's end-of-batch gate runs it.
   Fault-injection: read the checkout's tasks files instead of `main`. / Caught-by: `coding-loop/FR-738/S1`.
-- [ ] 3.2 After 2.1, write `coding-loop/FR-739/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/withdraw_command_test.exs`; S1 is red on the base, which has no `withdraw` command. Then add `withdraw RUN [--reason]` to `mix lagrange.loop` over `Inbox.withdraw_run/3` and withdraw a stopped loop's waiting runs in `Lagrange.Loop.Stop`. Oracle: a command that matches the prefix among all runs withdraws the failed run of S2. {tokens: 50000}
+- [ ] 3.2 After 2.1, write `coding-loop/FR-739/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/withdraw_command_test.exs`; S1 is red on the base, which has no `withdraw` command. Then add `withdraw RUN [--reason]` to `mix lagrange.loop` over `Inbox.withdraw_run/3` and withdraw a stopped loop's waiting runs in `Lagrange.Loop.Stop`. Oracle: a command that matches the prefix among all runs withdraws the failed run of S2. {tokens: 50000} {tier: standard}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/withdraw_command_test.exs` green.
   Partial: `withdraw RUN [--reason]` and `coding-loop/FR-739/S1`, `S2` are built. The stop half (`S3`) is open: withdrawing a stopped loop's runs contradicts `coding-loop/FR-395/S1`, whose test asserts the stopped run stays `waiting` with the `--from` ask; it needs an SCR on FR-395 first.
 
@@ -32,4 +32,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate close-every-ask-its-run-can-no-longer-take --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 5.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate close-every-ask-its-run-can-no-longer-take --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

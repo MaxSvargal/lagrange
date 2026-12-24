@@ -12,4 +12,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate lapse-claims-without-a-heartbeat --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 3.1 Run `mix precommit` and `openspec validate lapse-claims-without-a-heartbeat --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

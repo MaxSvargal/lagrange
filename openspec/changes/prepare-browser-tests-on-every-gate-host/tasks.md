@@ -18,7 +18,7 @@
 
 ## 4. On the hosts
 
-- [ ] 4.1 {person: person/001-converge-the-browser-hosts.md} {no-behavior: a converge of real hosts; the logic is graded by 1.1 to 3.1} Converge the check host 178 and the loop hosts from their host repositories (`mix host.converge`, a dry run first), then RESHER prepush through the lane gate passes its browser tests.
+- [ ] 4.1 {person: person/001-converge-the-browser-hosts.md} {no-behavior: a converge of real hosts; the logic is graded by 1.1 to 3.1} Converge the check host 178 and the loop hosts from their host repositories (`mix host.converge`, a dry run first), then RESHER prepush through the lane gate passes its browser tests. {tier: standard}
 
 ## 5. Gates
 

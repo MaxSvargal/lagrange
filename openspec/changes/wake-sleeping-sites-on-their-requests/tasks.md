@@ -20,7 +20,7 @@
   Fault-injection: the wake event emitted before the application answers; the 7-day window dropped from `Wakes.summary/1`.
   Caught-by: `sandbox/FR-333/S1` in `wake_telemetry_test.exs` (0 of 2 passed); `sandbox/FR-349/S1` in `host_wake_bound_test.exs` (count 5 for 4).
 - [ ] 3.2 Measure 20 wakes on the Axonn production host, record p50, p95 and the slowest step under this task, then shorten that step. {tokens: 60000}
-- [ ] 3.3 Show `Wakes.line/1` in `lagrange-status` through a `wakes` case in `host-health.sh`; oracle `sandbox/FR-333/S2`. {tokens: 20000}
+- [ ] 3.3 Show `Wakes.line/1` in `lagrange-status` through a `wakes` case in `host-health.sh`; oracle `sandbox/FR-333/S2`. {tokens: 20000} {tier: standard}
 
 ## 4. Gates
 

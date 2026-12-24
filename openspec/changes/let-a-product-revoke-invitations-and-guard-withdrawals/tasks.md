@@ -4,7 +4,7 @@
 
 ## 2. The grant's invitation
 
-- [ ] 2.1 Pass the invitation id in `GrantMembership`'s context and add `Authority.invitation_id/1` (D3); verify `accounts/FR-076/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/accounts/grant_invitation_test.exs`; oracle: a reader that falls back to looking the invitation up by address answers for S2's creation grant and S2 fails.
+- [ ] 2.1 Pass the invitation id in `GrantMembership`'s context and add `Authority.invitation_id/1` (D3); verify `accounts/FR-076/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/accounts/grant_invitation_test.exs`; oracle: a reader that falls back to looking the invitation up by address answers for S2's creation grant and S2 fails. {tier: standard}
 
 ## 3. Withdrawal guard
 

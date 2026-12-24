@@ -14,8 +14,8 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. {no-behavior: gate runs} {tokens: 10000}
+- [ ] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. {no-behavior: gate runs} {tokens: 10000} {tier: standard}
 
 ## 4. Adoption
 
-- [ ] 4.1 Converge the CI host and run a product prepush through its lane gate. {no-behavior: a person step} Verify: the preflight no longer reports a missing `node_modules`. {tokens: 5000}
+- [ ] 4.1 Converge the CI host and run a product prepush through its lane gate. {no-behavior: a person step} Verify: the preflight no longer reports a missing `node_modules`. {tokens: 5000} {tier: standard}

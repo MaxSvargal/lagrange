@@ -25,7 +25,7 @@
 
 ## 3. Pull requests and yield
 
-- [ ] 3.1 {person: person/001-on-a-test-pull-request-push-twice.md} Add the workflow step keeping one updated comment; verify on a test pull request that two pushes leave one comment. A person's task: a loop turn has no forge account and cannot open or push a pull request. {no-behavior: a recorded run on a real pull request}
+- [ ] 3.1 {person: person/001-on-a-test-pull-request-push-twice.md} Add the workflow step keeping one updated comment; verify on a test pull request that two pushes leave one comment. A person's task: a loop turn has no forge account and cannot open or push a pull request. {no-behavior: a recorded run on a real pull request} {tier: standard}
 - [x] 3.2 Add fingerprints, yield rows and the listing, and keep rows across CI runs; verify `verification/FR-908/S1` and `S2`; oracle: moving a flagged line down by ten lines keeps the same fingerprint.
   Verified: FR-908 S1, S2 and the moved-line oracle green, and a scratch clone gave 2 firings then 2 acted on after the fix was reverted. Open: keeping rows across CI runs needs a review job in CI (task 3.1, needs a push).
   Fault-injection: lib/gatehouse/review/yield.ex -- a later run counts as acted on even when the source did not run

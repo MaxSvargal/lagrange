@@ -22,5 +22,5 @@
 
 ## 4. Prove
 
-- [ ] 4.1 {no-behavior: measurement} After 3.2, converge the dev server and connect the developer Mac's orchestrator, run the agent on both for an hour, and record batches per source, bytes per batch and dropped counts as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
-- [ ] 4.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate report-every-machine-in-one-shape --strict`. Verify each exits 0. {tokens: 15000}
+- [ ] 4.1 {no-behavior: measurement} After 3.2, converge the dev server and connect the developer Mac's orchestrator, run the agent on both for an hour, and record batches per source, bytes per batch and dropped counts as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
+- [ ] 4.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate report-every-machine-in-one-shape --strict`. Verify each exits 0. {tokens: 15000} {tier: standard}

@@ -21,8 +21,8 @@
 
 ## 4. Measure
 
-- [ ] 4.1 {no-behavior: measurement} After 1.1, 2.1 and 3.1 reach the Mac, read the next red or warned `affected` step: the admission wait of its `not_started` lanes, its second setup and its first setup; oracle: each held-back lane under 1 s, second setup 0 s of compile, first setup below its serial floor; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+- [ ] 4.1 {no-behavior: measurement} After 1.1, 2.1 and 3.1 reach the Mac, read the next red or warned `affected` step: the admission wait of its `not_started` lanes, its second setup and its first setup; oracle: each held-back lane under 1 s, second setup 0 s of compile, first setup below its serial floor; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-unstartable-test-lanes-and-compile-each-directory-once --strict`. Verify each exits 0. {tokens: 15000}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-unstartable-test-lanes-and-compile-each-directory-once --strict`. Verify each exits 0. {tokens: 15000} {tier: standard}

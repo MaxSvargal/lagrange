@@ -1,6 +1,6 @@
 ## 1. The dated plan (`monitoring-console/FR-036`)
 
-- [ ] 1.1 Write `monitoring-console/FR-036/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/roadmap_test.exs`, ingesting `openspec.change` states with `forecast` maps and a `forecast.repo/lagrange` subject; red on the base, where `c` is drawn at now. Then make `LagrangeConsole.Schedule` take placement from the reported forecast (design D4), and draw lanes, late-end marks, baselines and slips in the road chart, with labels in both catalogues. {tokens: 70000}
+- [ ] 1.1 Write `monitoring-console/FR-036/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/roadmap_test.exs`, ingesting `openspec.change` states with `forecast` maps and a `forecast.repo/lagrange` subject; red on the base, where `c` is drawn at now. Then make `LagrangeConsole.Schedule` take placement from the reported forecast (design D4), and draw lanes, late-end marks, baselines and slips in the road chart, with labels in both catalogues. {tokens: 70000} {tier: standard}
   Verify: `cd apps/lagrange_console && MIX_ENV=test nice -n 10 mix test test/lagrange_console_web/roadmap_test.exs test/lagrange_console_web/changes_test.exs test/lagrange_console_web/chart_test.exs --max-cases 2` green.
   Fault-injection plan: fall back to placing a row at now when its forecast start is later; S1 must fail. Show the slip without the threshold mark; S2 must fail.
 
@@ -18,4 +18,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate draw-the-roadmap-as-a-dated-plan-with-its-ladder --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate draw-the-roadmap-as-a-dated-plan-with-its-ladder --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

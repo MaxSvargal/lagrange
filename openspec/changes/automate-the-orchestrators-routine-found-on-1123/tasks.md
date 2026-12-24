@@ -15,19 +15,19 @@
 
 ## 2. Base conflicts resolved by a session (target: base-moved asks only for failed resolutions, from 20 open)
 
-- [ ] 2.1 Write `coding-loop/FR-765/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/base_conflict_session_test.exs`, with a fixture repository whose base and branch both change `lib/a.ex` and a scripted coder session. S1 is red on the base, which opens the ask. Then make the FR-470 resolution the default and start it as its own session (design D2). Verify S1 to S3. Oracle: a resolution run inside the task's session fails S1's own-session check. {tokens: 40000}
+- [ ] 2.1 Write `coding-loop/FR-765/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/base_conflict_session_test.exs`, with a fixture repository whose base and branch both change `lib/a.ex` and a scripted coder session. S1 is red on the base, which opens the ask. Then make the FR-470 resolution the default and start it as its own session (design D2). Verify S1 to S3. Oracle: a resolution run inside the task's session fails S1's own-session check. {tokens: 40000} {tier: standard}
 
 ## 3. Waits that are not asks (target: 0 open asks that are waits, from 29)
 
-- [ ] 3.1 Write `coding-loop/FR-766/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/self_wait_test.exs`, with two fixture runs of one change and a stubbed seat report. S1 to S3 are red on the base, which asks or exits 75. Then add the `after:` and `gate:` holds and their lift checks (design D3). Verify S1 to S3. Oracle: a hold that lifts on convergence alone, not on the branch holding the commit, fails S1. {tokens: 40000}
+- [ ] 3.1 Write `coding-loop/FR-766/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/self_wait_test.exs`, with two fixture runs of one change and a stubbed seat report. S1 to S3 are red on the base, which asks or exits 75. Then add the `after:` and `gate:` holds and their lift checks (design D3). Verify S1 to S3. Oracle: a hold that lifts on convergence alone, not on the branch holding the commit, fails S1. {tokens: 40000} {tier: standard}
 
 ## 4. Disk watermark (target: 0 hand clean-ups; every gc reported)
 
-- [ ] 4.1 Write `coding-loop/FR-767/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/disk_watermark_test.exs`, with a stubbed free-share reader and fixture worktrees, one finished and one parked. S1 and S3 are red on the base, which starts the run. Then add the pre-start check, the build removal and the `disk_gc` event (design D4). Verify S1 to S3. Oracle: a gc that removes the `_build` of the parked run fails S2, and a watch that starts the run while still under the floor fails S3. {tokens: 30000}
+- [ ] 4.1 Write `coding-loop/FR-767/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/disk_watermark_test.exs`, with a stubbed free-share reader and fixture worktrees, one finished and one parked. S1 and S3 are red on the base, which starts the run. Then add the pre-start check, the build removal and the `disk_gc` event (design D4). Verify S1 to S3. Oracle: a gc that removes the `_build` of the parked run fails S2, and a watch that starts the run while still under the floor fails S3. {tokens: 30000} {tier: standard}
 
 ## 5. Delegation (target: 0 orchestrator polls per delegated brief)
 
-- [ ] 5.1 Write `coding-loop/FR-768/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/delegate_brief_test.exs`, with a stub agent CLI and `systemd-run` stubbed to a local process. All are red on the base, which has no command. Then add `mix lagrange.loop delegate` and the exit-driven inbox item (design D5). Verify S1 to S3. Oracle: a command that reads the log's last line to decide the end fails S1. {tokens: 40000}
+- [ ] 5.1 Write `coding-loop/FR-768/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/delegate_brief_test.exs`, with a stub agent CLI and `systemd-run` stubbed to a local process. All are red on the base, which has no command. Then add `mix lagrange.loop delegate` and the exit-driven inbox item (design D5). Verify S1 to S3. Oracle: a command that reads the log's last line to decide the end fails S1. {tokens: 40000} {tier: standard}
 
 ## 6. Approved text stays approved (target: 0 approved changes edited by a pushed draft, from 2)
 
@@ -40,4 +40,4 @@
 
 ## 7. Load-driven turn limit (target: one recorded step per change of limit; seats under their floor at the limit)
 
-- [ ] 7.1 Write `coding-loop/FR-769/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/turn_limit_step_test.exs`, with a stubbed load reader per seat and a fake clock. All are red on the base, which never changes the limit. Then add the step to the watch tick, the `turn_limit_step` event and its rows in `metrics` (design D7). Verify S1 to S4. Oracle: a step that raises with free slots fails S1's precondition variant; one that ignores `turn_max` fails S3. {tokens: 30000}
+- [ ] 7.1 Write `coding-loop/FR-769/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/turn_limit_step_test.exs`, with a stubbed load reader per seat and a fake clock. All are red on the base, which never changes the limit. Then add the step to the watch tick, the `turn_limit_step` event and its rows in `metrics` (design D7). Verify S1 to S4. Oracle: a step that raises with free slots fails S1's precondition variant; one that ignores `turn_max` fails S3. {tokens: 30000} {tier: standard}

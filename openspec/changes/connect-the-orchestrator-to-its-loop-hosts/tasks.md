@@ -12,7 +12,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/hosts.ex -- accept an ssh target holding a password
   Caught-by: packages/lagrange_loop/test/lagrange/loop/hosts_test.exs:96 -- "no secret reaches the file" (coding-loop/FR-404/S4)
 - [ ] 1.2 Install Codex on a scratch account and record where it loads repository skills and how it reads user-scope MCP servers; correct design D3 if they differ, then add the `codex` target to `Gatehouse.OpenSpec.SkillsInstall`. Verify: a `MEASURED` line with the Codex version, and the scratch Codex session lists `lagrange-orchestrator`.
-- [ ] 1.3 Write `coding-loop/FR-405/S1` to `S3` first, then make `mix lagrange_gen.install` compose the skills install with detection and `--agents`, and keep the per-host MCP entries from `hosts add` and `hosts remove`; verify S1 to S3; oracle: writing the entries into `.mcp.json` of the product fails S2.
+- [ ] 1.3 Write `coding-loop/FR-405/S1` to `S3` first, then make `mix lagrange_gen.install` compose the skills install with detection and `--agents`, and keep the per-host MCP entries from `hosts add` and `hosts remove`; verify S1 to S3; oracle: writing the entries into `.mcp.json` of the product fails S2. {tier: standard}
 
 ## 2. The picture
 
@@ -38,7 +38,7 @@
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:196 -- "a practice without its evidence fails naming it" (coding-loop/FR-411/S1)
 - [ ] 3.3 Add evals to `evals/evals.json` for FR-406/S1, FR-408/S1, FR-409/S1 and FR-416/S1, and run them in the live tier of `ship-the-orchestrator-skill`.
   The FR-408/S1 eval is dropped by the amendment of 2026-11-22; FR-694 carries the opening.
-- [ ] 3.4 Write `coding-loop/FR-416/S1` to `S3` first as live-tier tests over a fixture host, then add the question batch of design D9 to the skill's report cycle and practices 1 and 2 to `references/practices.md`; verify S1 to S3; oracle: a skill that asks only in the opening fails S2, and one that repeats an unanswered question every turn fails S3.
+- [ ] 3.4 Write `coding-loop/FR-416/S1` to `S3` first as live-tier tests over a fixture host, then add the question batch of design D9 to the skill's report cycle and practices 1 and 2 to `references/practices.md`; verify S1 to S3; oracle: a skill that asks only in the opening fails S2, and one that repeats an unanswered question every turn fails S3. {tier: standard}
 
 ## 4. Live tier and measurement
 

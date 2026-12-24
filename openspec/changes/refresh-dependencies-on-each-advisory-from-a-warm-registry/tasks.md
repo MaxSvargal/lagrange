@@ -16,5 +16,5 @@
 
 ## 3. Figures and gates
 
-- [ ] 3.1 Before 2.1 lands, count the host `mix deps.get` failures on the network over the 7 days before from the lane gate and setup logs, and record the figure under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figure and the command are written here. {tokens: 15000} {no-behavior: a measurement}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate refresh-dependencies-on-each-advisory-from-a-warm-registry --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 3.1 Before 2.1 lands, count the host `mix deps.get` failures on the network over the 7 days before from the lane gate and setup logs, and record the figure under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figure and the command are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate refresh-dependencies-on-each-advisory-from-a-warm-registry --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

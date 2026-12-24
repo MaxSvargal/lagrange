@@ -5,7 +5,7 @@
 
 ## 2. Rule
 
-- [ ] 2.1 Report a rule whose paths match `mutation: [sources:]` without the `behaviour` check, and run the task in `mix gatehouse.openspec.rule check` for a rule with it; verify `verification/FR-1023/S1` and `S2`; oracle: reading production paths from `source_dirs` reports S1's `test/**` rule.
+- [ ] 2.1 Report a rule whose paths match `mutation: [sources:]` without the `behaviour` check, and run the task in `mix gatehouse.openspec.rule check` for a rule with it; verify `verification/FR-1023/S1` and `S2`; oracle: reading production paths from `source_dirs` reports S1's `test/**` rule. {tier: standard}
 
 ## 3. Gates
 

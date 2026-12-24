@@ -7,14 +7,14 @@
 
 ## 2. The read-only query
 
-- [ ] 2.1 Write `coding-loop/FR-2120/S2` first in `packages/lagrange_host/test/mix/tasks/host_query_test.exs` against a fixture database in read-only mode; red while no task exists. Then add `mix host.query` by D2. Verify the file. {tokens: 40000}
+- [ ] 2.1 Write `coding-loop/FR-2120/S2` first in `packages/lagrange_host/test/mix/tasks/host_query_test.exs` against a fixture database in read-only mode; red while no task exists. Then add `mix host.query` by D2. Verify the file. {tokens: 40000} {tier: standard}
   Verify: `mix test packages/lagrange_host/test/mix/tasks/host_query_test.exs` passes; it holds `coding-loop/FR-2120/S2`.
   Fault-injection plan: host.query omits the read-only setting: S2 fails because the insert lands
   Caught-by plan: `host_query_test.exs` S2
 
 ## 3. The job
 
-- [ ] 3.1 Write `coding-loop/FR-2120/S1`, `S3` and `coding-loop/FR-2121/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/live_checks_test.exs` with a stub host; red while no job exists. Then add `Lagrange.Loop.LiveChecks.tick/2`, the `live_checks` command and `live-checks.tsv` by D3 and D4. Verify the file. {after: 1.1, 2.1} {tokens: 70000}
+- [ ] 3.1 Write `coding-loop/FR-2120/S1`, `S3` and `coding-loop/FR-2121/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/live_checks_test.exs` with a stub host; red while no job exists. Then add `Lagrange.Loop.LiveChecks.tick/2`, the `live_checks` command and `live-checks.tsv` by D3 and D4. Verify the file. {after: 1.1, 2.1} {tokens: 70000} {tier: standard}
   Verify: `mix test packages/lagrange_loop/test/lagrange/loop/live_checks_test.exs` passes; it holds `coding-loop/FR-2120/S1`, `coding-loop/FR-2120/S3`, `coding-loop/FR-2121/S1`, `S2` and `S3`.
   Fault-injection plan: the job ticks the task on a pass: `coding-loop/FR-2121/S1` fails
   Caught-by plan: `live_checks_test.exs` `coding-loop/FR-2121/S1`
@@ -28,4 +28,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {after: 3.2} {no-behavior: gate runs} {tokens: 8000}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {after: 3.2} {no-behavior: gate runs} {tokens: 8000} {tier: standard}

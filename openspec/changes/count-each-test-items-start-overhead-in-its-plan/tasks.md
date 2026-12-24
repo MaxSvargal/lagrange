@@ -8,8 +8,8 @@
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1 is on main, read the `affected` lines of three train prepush logs: the overhead sum, each phase's sum, the wall time and its bound. Record them with `MEASURED <date>` in `docs/agents/measurements.md` beside design.md, Evidence, and name the largest phase for the follow-up. Verify each train of 25 or more `lagrange_loop` files has an overhead sum of at most 800 s (proposal.md, Metric). {tokens: 10000}
+- [ ] 3.1 {no-behavior: measurement} After 2.1 is on main, read the `affected` lines of three train prepush logs: the overhead sum, each phase's sum, the wall time and its bound. Record them with `MEASURED <date>` in `docs/agents/measurements.md` beside design.md, Evidence, and name the largest phase for the follow-up. Verify each train of 25 or more `lagrange_loop` files has an overhead sum of at most 800 s (proposal.md, Metric). {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate count-each-test-items-start-overhead-in-its-plan --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate count-each-test-items-start-overhead-in-its-plan --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

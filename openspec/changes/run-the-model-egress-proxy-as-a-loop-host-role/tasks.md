@@ -5,20 +5,20 @@
 
 ## 2. The second path (`deployment/FR-2209`)
 
-- [ ] 2.1 Write `deployment/FR-2209/S1` to `S3` in `packages/lagrange_host/test/egress_proxy_role_test.exs`, then `templates/exit.yaml.j2`, `tasks/tunnel.yml`, `tasks/exit.yml`, the tunnel unit and the exit account in the access role's `AllowUsers` (design D3, D5). Fault-injection plan: `use: [exit, upstream]` fails S1; dropping `from=` fails S3. {tokens: 50000}
+- [ ] 2.1 Write `deployment/FR-2209/S1` to `S3` in `packages/lagrange_host/test/egress_proxy_role_test.exs`, then `templates/exit.yaml.j2`, `tasks/tunnel.yml`, `tasks/exit.yml`, the tunnel unit and the exit account in the access role's `AllowUsers` (design D3, D5). Fault-injection plan: `use: [exit, upstream]` fails S1; dropping `from=` fails S3. {tokens: 50000} {tier: standard}
   Verify: the role test where local plays run.
 
 ## 3. The probe and its alert (`deployment/FR-2210`)
 
-- [ ] 3.1 Write `deployment/FR-2210/S1` to `S3` in `packages/lagrange_host/test/egress_proxy_probe_test.exs` with a stub curl, and S4 in the role test, then `files/lagrange-egress-probe`, its service and timer, and the probe's pair in `LAGRANGE_UNIT_LOGS` of `roles/loop_host/templates/lagrange-health.service.j2` (design D4, D6). Fault-injection plan: counting 403 as alive fails S3. {tokens: 40000}
+- [ ] 3.1 Write `deployment/FR-2210/S1` to `S3` in `packages/lagrange_host/test/egress_proxy_probe_test.exs` with a stub curl, and S4 in the role test, then `files/lagrange-egress-probe`, its service and timer, and the probe's pair in `LAGRANGE_UNIT_LOGS` of `roles/loop_host/templates/lagrange-health.service.j2` (design D4, D6). Fault-injection plan: counting 403 as alive fails S3. {tokens: 40000} {tier: standard}
   Verify: `mix test test/egress_proxy_probe_test.exs` green.
 
 ## 4. The launchers (`deployment/FR-2211`)
 
-- [ ] 4.1 Write `deployment/FR-2211/S1` in the role test and S2 in `packages/lagrange_host/test/lagrange_as_test.exs`, then the env file, the profile script, the steward drop-in and the env lines of `roles/toolchain/templates/lagrange-as.j2` (design D7). Fault-injection plan: passing every line of the env file lets `LD_PRELOAD` through and fails S2. {tokens: 30000}
+- [ ] 4.1 Write `deployment/FR-2211/S1` in the role test and S2 in `packages/lagrange_host/test/lagrange_as_test.exs`, then the env file, the profile script, the steward drop-in and the env lines of `roles/toolchain/templates/lagrange-as.j2` (design D7). Fault-injection plan: passing every line of the env file lets `LD_PRELOAD` through and fails S2. {tokens: 30000} {tier: standard}
   Verify: `mix test test/lagrange_as_test.exs --include local_play` green.
 
 ## 5. Gates and the converge
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate run-the-model-egress-proxy-as-a-loop-host-role --strict` and the precommit gate. Verify each exits 0. {tokens: 10000}
-- [ ] 5.2 {no-behavior: a converge and a measurement} After landing, converge 178, add the printed key to 130's `lagrange_egress_exit_clients`, converge 130, and read `/run/lagrange-egress-probe/status` on 178 for a week against the proposal's Metric, recorded with `MEASURED <date>`. {tokens: 10000}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate run-the-model-egress-proxy-as-a-loop-host-role --strict` and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 5.2 {no-behavior: a converge and a measurement} After landing, converge 178, add the printed key to 130's `lagrange_egress_exit_clients`, converge 130, and read `/run/lagrange-egress-probe/status` on 178 for a week against the proposal's Metric, recorded with `MEASURED <date>`. {tokens: 10000} {tier: standard}

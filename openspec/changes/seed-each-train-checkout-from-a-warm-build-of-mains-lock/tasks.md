@@ -12,12 +12,12 @@
 
 ## 2. The bridge
 
-- [ ] 2.1 {no-behavior: orchestrator note} Name in the hand-back the two lines of the bridge script that copy from the fixed clone, and the warm clone to use instead, for the orchestrator to change; no repository file changes. Verify the hand-back names them. {tokens: 5000}
+- [ ] 2.1 {no-behavior: orchestrator note} Name in the hand-back the two lines of the bridge script that copy from the fixed clone, and the warm clone to use instead, for the orchestrator to change; no repository file changes. Verify the hand-back names them. {tokens: 5000} {tier: standard}
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 1.3 is on main and trains run through it, read the event lines of three trains: compile seconds and files of the cheap check and the first approval. Record them with `MEASURED <date>` in `docs/agents/measurements.md` against design.md, Evidence. Verify each train with an unchanged lock compiled at most 300 files in its cheap check (proposal.md, Metric). {tokens: 10000}
+- [ ] 3.1 {no-behavior: measurement} After 1.3 is on main and trains run through it, read the event lines of three trains: compile seconds and files of the cheap check and the first approval. Record them with `MEASURED <date>` in `docs/agents/measurements.md` against design.md, Evidence. Verify each train with an unchanged lock compiled at most 300 files in its cheap check (proposal.md, Metric). {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate seed-each-train-checkout-from-a-warm-build-of-mains-lock --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate seed-each-train-checkout-from-a-warm-build-of-mains-lock --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

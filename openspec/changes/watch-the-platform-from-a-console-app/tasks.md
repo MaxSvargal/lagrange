@@ -54,5 +54,5 @@
 
 ## 5. Prove
 
-- [ ] 5.1 {no-behavior: measurement} After 4.1, with the dev server and the developer Mac reporting, record the Machines first paint, a 30-day chart read and the gate verdict to row lag as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
-- [ ] 5.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate watch-the-platform-from-a-console-app --strict`. Verify each exits 0. {tokens: 15000}
+- [ ] 5.1 {no-behavior: measurement} After 4.1, with the dev server and the developer Mac reporting, record the Machines first paint, a 30-day chart read and the gate verdict to row lag as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
+- [ ] 5.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate watch-the-platform-from-a-console-app --strict`. Verify each exits 0. {tokens: 15000} {tier: standard}

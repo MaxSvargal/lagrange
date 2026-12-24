@@ -5,5 +5,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Rewrite `packages/lagrange_kernel/test/access.matrix` with `mix lagrange.examples.write`, then run `mix precommit` and `openspec validate derive-read-visibility-cells-in-the-access-matrix --strict`. {no-behavior: gate runs and a regenerated pin}
+- [ ] 2.1 Rewrite `packages/lagrange_kernel/test/access.matrix` with `mix lagrange.examples.write`, then run `mix precommit` and `openspec validate derive-read-visibility-cells-in-the-access-matrix --strict`. {no-behavior: gate runs and a regenerated pin} {tier: standard}
   Verify: each passes.

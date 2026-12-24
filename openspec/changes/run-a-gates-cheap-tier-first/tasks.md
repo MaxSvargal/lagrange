@@ -25,7 +25,7 @@
   Verified: run_memo_test.exs S1 and S2 green (S1 red before the memo: each listed file read 2 times); source_rules, text, dead_paths, prompt_names, source_cache and every gates_* test green, 148 tests. The step's capped process joins the memo too, since `Gatehouse.Capped.run/3` runs the step outside its `Task`. The oracle on the Lagrange tree is not run here; S1 compares each step's findings in the gate with the same scanner run alone.
   Fault-injection: only the gate's first step joins the run's memo in its capped process.
   Caught-by: `packages/gatehouse/test/gatehouse/run_memo_test.exs` (S1: each listed file read 2 times; S2: the changed file read 2 times).
-- [ ] 2.2 Measure on the loop host, as in the design's Measurements: the seven always-run steps' summed seconds over a day of passed precommit runs, and the gate VM's peak memory of one `--all` run before and after. Record both as `MEASURED <date>` with the load. Verify the sum is compared with the 901.5 s baseline and the target. {no-behavior: a measurement}
+- [ ] 2.2 Measure on the loop host, as in the design's Measurements: the seven always-run steps' summed seconds over a day of passed precommit runs, and the gate VM's peak memory of one `--all` run before and after. Record both as `MEASURED <date>` with the load. Verify the sum is compared with the 901.5 s baseline and the target. {no-behavior: a measurement} {tier: standard}
 
 ## 3. The loop formats before its gate
 
@@ -36,7 +36,7 @@
 
 ## 4. Thresholds
 
-- [ ] 4.1 A week after 1.5 and 3.1 are on the loop host, rerun the design's queries and log scan over that week and record, as `MEASURED <date>`: failed and passed runs with median, p90 and hours; the wall of runs whose first red is cheap; the cheap tier's wall; format reds at the gate. Verify each row of the design's Thresholds has a measured value beside its target. {no-behavior: a measurement}
+- [ ] 4.1 A week after 1.5 and 3.1 are on the loop host, rerun the design's queries and log scan over that week and record, as `MEASURED <date>`: failed and passed runs with median, p90 and hours; the wall of runs whose first red is cheap; the cheap tier's wall; format reds at the gate. Verify each row of the design's Thresholds has a measured value beside its target. {no-behavior: a measurement} {tier: standard}
 
 ## 5. Gates
 
