@@ -149,18 +149,13 @@ held_entries() {
     mv -f -- "$held.new" "$held"
 }
 
-# The cwd, root and open files of every live process, one per line.
+# The cwd, root and open files of every live process, one per line: one find, since a fork per process took most of
+# a pass on a host with thousands of them.
 proc_paths() {
-  local p
   {
-    if [ ! -d /proc/self ]; then lsof -Fn 2>/dev/null | sed -n 's/^n//p'; fi
-    for p in /proc/[0-9]*; do
-      [ -d "$p" ] || continue
-      readlink "$p/cwd"
-      [ "$(readlink "$p/root")" = / ] || readlink "$p/root"
-      ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
-      :
-    done
+    if [ ! -d /proc/self ]; then lsof -Fn | sed -n 's/^n//p'; fi
+    find /proc/[0-9]*/cwd /proc/[0-9]*/root /proc/[0-9]*/fd -maxdepth 1 -type l ! \( -name root -lname / \) -printf '%l\n'
+    :
   } 2>/dev/null
 }
 
