@@ -73,11 +73,10 @@ defmodule LagrangeHost.ServeEdge do
   @root ~r{\A/[A-Za-z0-9_./+@-]*\z}
   @static_var "lagrange_serve_static_sites"
   @gate_var "lagrange_serve_gate"
-  @login ~r/\A[a-z][a-z0-9-]{0,31}\z/
 
   @doc """
   `:ok` for an unset or empty `lagrange_serve_gate` with no proxied static row, or a gate whose `row`
-  is a serving row's serve name and whose `users` are further logins (`deployment/FR-401`).
+  is a serving row's serve name and whose `check` is a local `port` and `path` (`deployment/FR-401`).
   """
   @spec check_gate(term(), term(), [map()]) :: :ok | {:error, String.t()}
   def check_gate(gate, static, serving) when gate in [nil, %{}] do
@@ -88,19 +87,18 @@ defmodule LagrangeHost.ServeEdge do
   end
 
   def check_gate(%{"row" => row} = gate, static, serving) do
-    users = Map.get(gate, "users", [])
+    check = Map.get(gate, "check")
     names = for %{"name" => name, "serve" => serve} <- serving, do: serve["name"] || name
 
     cond do
-      Map.keys(gate) -- ~w(row users) != [] ->
-        {:error, "#{@gate_var} holds row and users only"}
+      Map.keys(gate) -- ~w(row check) != [] ->
+        {:error, "#{@gate_var} holds row and check only"}
 
       row not in names ->
         {:error, "#{@gate_var}: row is the serve name of a serving row"}
 
-      not (is_list(users) and Enum.all?(users, &(is_binary(&1) and &1 =~ @login)) and
-               Enum.uniq([row | users]) == [row | users]) ->
-        {:error, "#{@gate_var}: users is a list of distinct logins other than the row's"}
+      not check?(check) ->
+        {:error, "#{@gate_var}: check holds the port and the path of the sign-in check"}
 
       true ->
         check_static(static, serving)
@@ -108,7 +106,12 @@ defmodule LagrangeHost.ServeEdge do
   end
 
   def check_gate(_gate, _static, _serving),
-    do: {:error, "#{@gate_var} is a mapping of row and users"}
+    do: {:error, "#{@gate_var} is a mapping of row and check"}
+
+  defp check?(%{"port" => port, "path" => "/" <> _} = check),
+    do: is_integer(port) and port > 0 and map_size(check) == 2
+
+  defp check?(_check), do: false
 
   @doc """
   `:ok` for an unset, empty or valid `lagrange_serve_static_sites`, else the first refusal, which

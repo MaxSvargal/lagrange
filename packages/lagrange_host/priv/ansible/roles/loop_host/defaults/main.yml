@@ -381,9 +381,9 @@ lagrange_serve_caddy_global: {}
 # Hand-made file_server sites kept in the inventory (`deployment/FR-401`): name, domains, root, optional encode, header_remove, adopt.
 lagrange_serve_static_sites: []
 
-# One sign-in for several sites of the host (`deployment/FR-401`): `row`, a serving row whose login and password open
-# them, and `users`, further logins whose passwords the role generates in `lagrange_serve_etc`/_gate. A static site
-# row with `port` in place of `root` is proxied behind these accounts and gets the login in X-Remote-User.
+# One sign-in for several sites, checked by a service on the host (`deployment/FR-401`): `row`, the serve
+# name of the gated serving row, and `check`, the `port` and `path` that answers 2xx with X-Remote-User
+# to a signed-in request. A static row with `port` is proxied behind the same check.
 lagrange_serve_gate: {}
 
 # The first-line prefix of every file the role writes into the site directory; pruning and adoption read it (`deployment/FR-400`, `deployment/FR-401`).

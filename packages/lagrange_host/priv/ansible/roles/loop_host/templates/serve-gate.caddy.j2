@@ -7,16 +7,16 @@
 {% if lagrange_serve_static.prefix is defined %}
 	rewrite * {{ lagrange_serve_static.prefix }}{uri}
 {% endif %}
-	basic_auth {
-{% for account in [lagrange_serve_gate_owner] + lagrange_serve_gate_accounts | default([]) %}
-		{{ account[0] }} {{ account[1] }}
-{% endfor %}
+{# no default check: a gated site without one must stop the converge, never serve open #}
+{% set sign_in = lagrange_serve_gate.check | mandatory %}
+	forward_auth 127.0.0.1:{{ sign_in.port }} {
+		uri {{ sign_in.path }}
+		copy_headers X-Remote-User
 	}
 {% if lagrange_serve_static.encode | default([]) | length > 0 %}
 	encode {{ lagrange_serve_static.encode | join(' ') }}
 {% endif %}
 	reverse_proxy 127.0.0.1:{{ lagrange_serve_static.port }} {
-		header_up X-Remote-User {http.auth.user.id}
 		header_up -Authorization
 	}
 }

@@ -74,13 +74,6 @@
   ansible.builtin.set_fact:
     lagrange_serve_edge_changed: false
 
-- name: The shared sign-in's accounts
-  ansible.builtin.include_tasks:
-    file: serve_gate.yml
-    apply:
-      tags: [loop_host]
-  when: lagrange_serve_gate | default({}) | length > 0
-
 - name: Each serving row
   ansible.builtin.include_tasks:
     file: serve_row.yml

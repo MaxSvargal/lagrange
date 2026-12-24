@@ -11,14 +11,19 @@
 		reverse_proxy 127.0.0.1:{{ lagrange_serve.port }}
 	}
 	handle {
+{% if lagrange_serve_name == (lagrange_serve_gate | default({})).row | default('') %}
+		forward_auth 127.0.0.1:{{ lagrange_serve_gate.check.port }} {
+			uri {{ lagrange_serve_gate.check.path }}
+			copy_headers X-Remote-User
+		}
+		reverse_proxy 127.0.0.1:{{ lagrange_serve.port }} {
+			header_up -Authorization
+		}
+{% else %}
 		basic_auth {
 			{{ lagrange_serve_name }} {{ lagrange_serve_values['basic_auth.hash'] }}
-{% if lagrange_serve_name == (lagrange_serve_gate | default({})).row | default('') %}
-{% for account in lagrange_serve_gate_accounts | default([]) %}
-			{{ account[0] }} {{ account[1] }}
-{% endfor %}
-{% endif %}
 		}
 		reverse_proxy 127.0.0.1:{{ lagrange_serve.port }}
+{% endif %}
 	}
 }
