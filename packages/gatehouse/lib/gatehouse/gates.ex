@@ -1677,6 +1677,7 @@ defmodule Gatehouse.Gates do
   # (`testing/FR-1215`).
   defp say_base(root) do
     Mix.shell().info(Gatehouse.Base.describe(root))
+    if lines = Gatehouse.LinesPerTask.describe(root), do: Mix.shell().info("lines: " <> lines)
 
     if warning = Gatehouse.Base.override_warning(root),
       do: Mix.shell().error(warning)

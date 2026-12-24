@@ -147,11 +147,13 @@ defmodule Gatehouse.OpenSpec.LanePushTest do
       Caught-by: `test/b_test.exs`.
     """)
 
+    put(ctx.lane, "lib/b.ex", "defmodule B, do: nil\n")
     commit(ctx.lane, "tick")
     green(ctx.lane)
     head = rev(ctx.lane)
 
     assert {:ok, first} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert first =~ "Lines: lib +1 -0, test +0 -0, ticked tasks 1, 1 lib lines per task"
     assert first =~ "Live check: missing: for a fix, mix gatehouse.lane.note live-check"
     {:ok, _} = Gatehouse.LaneReport.note(ctx.lane, "live-check", "mix x.status -> held 0")
     assert {:ok, second} = LanePush.push(ctx.lane, git: ctx.shim.bin)

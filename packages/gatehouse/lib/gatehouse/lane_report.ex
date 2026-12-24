@@ -12,7 +12,7 @@ defmodule Gatehouse.LaneReport do
 
   Every write recomputes the fields git and the verdict record
   (`Gatehouse.Verdicts`) give: the lane and its branch, the head, the base
-  ref and its sha, the commits over the base, the modified and untracked
+  ref and its sha, the commits over the base, the lines per ticked task, the modified and untracked
   paths, and the verdicts recorded for the head (its tree, or a hand-back's
   merged tree of it). It keeps the notes and every other field, such as
   the task and id fields `gatehouse_openspec` adds with the head they were
@@ -188,6 +188,7 @@ defmodule Gatehouse.LaneReport do
       "head" => head,
       "base" => %{"ref" => ref, "sha" => base_sha},
       "commits" => commits(root, base_sha, head),
+      "lines" => Gatehouse.LinesPerTask.describe(root),
       "paths" => paths(root),
       "verdicts" => verdicts(root, head)
     }
@@ -203,6 +204,7 @@ defmodule Gatehouse.LaneReport do
       "head: #{report["head"] || "none"}",
       "base: #{base["ref"]} #{base["sha"] || "missing"}",
       list("commits", report["commits"], &"#{&1["sha"]} #{&1["subject"]}"),
+      "lines: #{report["lines"] || "none"}",
       list("modified", get_in(report, ["paths", "modified"]), & &1),
       list("untracked", get_in(report, ["paths", "untracked"]), & &1),
       stamped("tasks", report["tasks"], &task_line/1),

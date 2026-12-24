@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-24
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+metric: lib_lines_per_ticked_task lower

@@ -190,13 +190,11 @@ defmodule Lagrange.Loop.Batch do
 
   @doc """
   Why the session rotates before a task estimated at `estimate`, or `nil`:
-  its peak context plus the estimate exceeds `budget`.
+  its peak context plus the estimate exceeds the `soft` share.
   """
-  @spec over_budget(non_neg_integer(), non_neg_integer() | nil, pos_integer()) :: String.t() | nil
-  def over_budget(_peak, nil, _budget), do: nil
-
-  def over_budget(peak, estimate, budget) do
-    if peak + estimate > budget,
-      do: "peak #{peak} plus the estimate #{estimate} exceeds session_tokens #{budget}"
+  @spec over_budget(non_neg_integer(), non_neg_integer(), pos_integer()) :: String.t() | nil
+  def over_budget(peak, estimate, soft) do
+    if peak + estimate > soft,
+      do: "peak #{peak} plus the estimate #{estimate} exceeds the soft share #{soft}"
   end
 end

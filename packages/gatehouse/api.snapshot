@@ -622,6 +622,7 @@ module Gatehouse.SourceRules.BespokeDate
 module Gatehouse.SourceRules.ClaimFetch
 module Gatehouse.SourceRules.DbInLoop
 module Gatehouse.SourceRules.Declared
+module Gatehouse.SourceRules.Families
 module Gatehouse.SourceRules.OutsideCalls
 module Gatehouse.SourceRules.OwnerLookup
 module Gatehouse.SourceRules.Shell
