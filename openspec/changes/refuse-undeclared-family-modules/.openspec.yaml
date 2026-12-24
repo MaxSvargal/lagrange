@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: gates
 origin: agent
+metric: lib_lines_per_ticked_task lower

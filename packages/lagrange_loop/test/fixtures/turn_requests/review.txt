@@ -20,11 +20,17 @@
       "findings" => %{
         "items" => %{
           "properties" => %{
+            "area" => %{
+              "enum" => ["money", "stock", "access", "tenant", "other"],
+              "type" => "string"
+            },
             "blocking" => %{"type" => "boolean"},
             "file" => %{"type" => "string"},
             "fix" => %{"type" => "string"},
+            "input" => %{"type" => "string"},
             "line" => %{"type" => "integer"},
-            "message" => %{"type" => "string"}
+            "message" => %{"type" => "string"},
+            "severity" => %{"enum" => ["high", "medium", "low"], "type" => "string"}
           },
           "required" => ["message"],
           "type" => "object"
@@ -32,6 +38,7 @@
         "type" => "array"
       },
       "summary" => %{"type" => "string"},
+      "unread" => %{"items" => %{"type" => "string"}, "type" => "array"},
       "verdict" => %{"enum" => ["pass", "block", "unknown"], "type" => "string"}
     },
     "required" => ["verdict", "findings"],

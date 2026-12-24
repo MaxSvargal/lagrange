@@ -61,7 +61,7 @@ defmodule Lagrange.Loop.BatchTest do
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [
-        %{write: %{"lib/a.ex" => "a"}, calls: [40_000, 90_000]},
+        %{write: %{"lib/a.ex" => "a"}, calls: [40_000, 50_000]},
         %{write: %{"lib/b.ex" => "b"}}
       ])
 
@@ -143,8 +143,8 @@ defmodule Lagrange.Loop.BatchTest do
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [
-        %{write: %{"lib/shop/orders/place.ex" => "a"}, calls: [40_000, 100_000]},
-        %{write: %{"lib/shop/orders/cancel.ex" => "c"}, calls: [150_000, 170_000]},
+        %{write: %{"lib/shop/orders/place.ex" => "a"}, calls: [40_000, 50_000]},
+        %{write: %{"lib/shop/orders/cancel.ex" => "c"}, calls: [90_000, 110_000]},
         %{write: %{"lib/billing/invoice.ex" => "b"}}
       ])
 
