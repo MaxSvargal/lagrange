@@ -165,6 +165,14 @@
   hits that exist today as `<rule>\t<path>\t<count>` rows, so only new code
   is refused: a file over its row, or with none, fails, and a row above its
   count, or with no hit, asks to be lowered or dropped. A row only falls.
+- A product with a declared form for a kind of module lists
+  `Gatehouse.SourceRules.Families` and its `families:`: a new module of a
+  family fails unless it carries
+  `@moduledoc manual_exit: [family: NAME, reason: "..."]`, a module the base
+  holds passes, and a family's `ceiling:` file is raised by a person's commit
+  alone. The module's doc shows the row. `lines:` in `mix gatehouse.lane.report`
+  and at the start of a gate run gives the `lib` and `test` lines per ticked
+  task and refuses nothing.
 - An Ash and Phoenix product lists `Gatehouse.SourceRules.UiReachability`
   with `source_rules: [ui_reachability: [routers: [MyAppWeb.Router]]]`:
   each action is called from a screen or listed, each LiveView route is

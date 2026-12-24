@@ -185,6 +185,7 @@ defmodule Gatehouse.OpenSpec.LanePush do
       "Head: #{head} on #{branch}",
       "Tasks: " <> list(tasks, &task/1),
       "Ids taken: " <> list(ids, & &1),
+      "Lines: #{report["lines"] || "none"}",
       "Gates: " <> gates(report["verdicts"]),
       "Live check: " <> live_check(checks),
       "Notes: " <> list(notes, &"#{&1["kind"]}: #{&1["text"]}")
