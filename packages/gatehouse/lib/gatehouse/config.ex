@@ -213,7 +213,7 @@ defmodule Gatehouse.Config do
   # `:unset`), `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
   # `:env` (a map), `:host_seats`, `:docker`, `:git`, `:mix` and `:shellcheck` (executables), `:ps_command`
   # (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`), `:land_proof`
-  # (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock) and `:ready_cmd` (the command runner
+  # (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock), `:vm_started_at` (Unix seconds) and `:ready_cmd` (the command runner
   # of `Gatehouse.OpenSpec.WorktreeReady`). A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`):
   # a scoped value lives in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
   # and those it lends it to with `lend/1`, ends with it, and wins over the node-wide one.

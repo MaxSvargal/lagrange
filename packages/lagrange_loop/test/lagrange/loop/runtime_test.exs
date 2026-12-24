@@ -160,6 +160,26 @@ defmodule Lagrange.Loop.RuntimeTest do
     assert File.ls!(h.share) == ["product-aaaaaaaaaa"]
   end
 
+  @tag scenario: "coding-loop/FR-10319"
+  test "a switch keeps the older copy a live process runs from, until it ends", %{dir: dir} do
+    {url, _a, b} = lagrange(dir)
+    h = host(dir)
+    lock(h.root, url, b)
+    older = ["product-1111111111", "product-1111111111.build"]
+    marks = Path.join([h.share, hd(older), ".git"])
+    File.mkdir_p!(marks)
+
+    assert :ok =
+             Runtime.hold(h.root, %{"LAGRANGE_PATH" => Path.join(h.share, hd(older))})
+
+    assert :ok = Runtime.switch(h.root, [env: h.env] ++ toolchain(dir, "none"))
+    assert older -- File.ls!(h.share) == []
+
+    File.rename!(Path.join(marks, "live-#{System.pid()}"), Path.join(marks, "live-99999999"))
+    assert :ok = Runtime.switch(h.root, [env: h.env] ++ toolchain(dir, "none"))
+    assert older -- File.ls!(h.share) == older
+  end
+
   @tag scenario: "coding-loop/FR-10244/S3"
   @tag scenario: "coding-loop/FR-10316/S1"
   test "the watch runs the commit its code was compiled from, not the lock's", %{dir: dir} do

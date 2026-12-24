@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Runtime do
   (`LAGRANGE_PATH`) moves, when its checkout's `mix.lock` pins other Lagrange
   code, to a copy of the pinned commit beside it with its own build root
   seeded from the running one by reflink, compiles it, points its unit's
-  drop-in at both and keeps no copies but the new and the running one. Each
+  drop-in at both and keeps no copies but the new one, the running one and
+  those a live process holds (`hold/2`). Each
   tick records one `runtime` event when the running commit, the base's pin or
   the loop's settings change; while the running commit and the pin stay apart
   over 30 minutes one `runtime-lag` item asks the orchestrator.
@@ -57,8 +58,8 @@ defmodule Lagrange.Loop.Runtime do
   can fetch and find a ref in it (`coding-loop/FR-10315`). After `deps.get`,
   `compile` and `lagrange.loop migrate` with the copy, the drop-in of the
   unit the watch runs in is rewritten and its effective environment read
-  back (`coding-loop/FR-10317`); every copy but the new and the running one is
-  removed whether the switch succeeds or not (`coding-loop/FR-10319`). Options:
+  back (`coding-loop/FR-10317`); every copy but the new one, the running one and
+  those a live process holds is removed whether the switch succeeds or not (`coding-loop/FR-10319`). Options:
   `:env` (default the system's), `:elixir_lib` (the toolchain,
   `ServiceUnit.mix/1`), `:path` (where `systemctl` is found, default `PATH`)
   and `:unit` (default the unit in `/proc/self/cgroup`, else the checkout's).
@@ -80,6 +81,25 @@ defmodule Lagrange.Loop.Runtime do
         prune(share, slug, if(result == :ok, do: [copy, running], else: [running]))
         result
     end
+  end
+
+  @doc "Keeps the copy this process runs from through every `switch/2` until the process ends."
+  @spec hold(Path.t(), map()) :: :ok
+  def hold(root, env \\ Lagrange.Env.all()) do
+    with dir when is_binary(dir) <- copy(root, env),
+         do: File.touch(Path.join([dir, ".git", "live-" <> System.pid()]))
+
+    :ok
+  end
+
+  defp held?(copy) do
+    [copy, ".git", "live-*"]
+    |> Path.join()
+    |> Path.wildcard()
+    |> Enum.any?(fn mark ->
+      "live-" <> pid = Path.basename(mark)
+      Gatehouse.Quiet.alive?(pid)
+    end)
   end
 
   defp switched(root, {url, sha, copy}, env, opts) do
@@ -241,7 +261,8 @@ defmodule Lagrange.Loop.Runtime do
         name <- names,
         Regex.match?(shape, name),
         path = Path.join(dir, name),
-        String.ends_with?(name, ".tmp") or String.replace(path, ~r/\.build$/, "") not in keep,
+        copy = String.replace(path, ~r/\.build$/, ""),
+        String.ends_with?(name, ".tmp") or not (copy in keep or held?(copy)),
         do: File.rm_rf!(path)
 
     :ok

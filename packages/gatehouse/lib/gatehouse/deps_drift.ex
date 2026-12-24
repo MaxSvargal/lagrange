@@ -61,7 +61,7 @@ defmodule Gatehouse.DepsDrift do
   `t:Gatehouse.DepsAudit.audits/0`, default `Gatehouse.DepsAudit.audits/1`),
   `:outdated` (`t:outdated/0`, default runs `mix hex.outdated`) and
   `:projects` (the project directories relative to the root, default each
-  directory of a lock `Gatehouse.DepsAudit.lockfiles/1` lists).
+  directory of a lock `Gatehouse.DepsAudit.lockfiles/1` lists, but a test's fixture).
   """
   @spec candidates(Path.t(), keyword()) :: {:ok, [candidate()]} | {:error, [String.t()]}
   def candidates(root, opts \\ []) do
@@ -70,7 +70,10 @@ defmodule Gatehouse.DepsDrift do
 
     projects =
       Keyword.get_lazy(opts, :projects, fn ->
-        root |> DepsAudit.lockfiles() |> Enum.map(&Path.dirname/1) |> Enum.uniq()
+        for lock <- DepsAudit.lockfiles(root),
+            not String.contains?(lock, "test/fixtures/"),
+            uniq: true,
+            do: Path.dirname(lock)
       end)
 
     findings = DepsAudit.findings(audits)
@@ -266,8 +269,17 @@ defmodule Gatehouse.DepsDrift do
     end
   end
 
-  defp hex_outdated(args, dir),
-    do: System.cmd("mix", ["hex.outdated" | args], cd: dir, stderr_to_stdout: true)
+  @doc false
+  @spec hex_outdated([String.t()], Path.t(), outdated()) :: DepsAudit.output()
+  def hex_outdated(args, dir, mix \\ &mix/2) do
+    # `mix hex.outdated` stops in a project whose dependencies were never fetched.
+    case args == [] and mix.(["deps.get", "--check-locked"], dir) do
+      {_, status} = failed when status != 0 -> failed
+      _ -> mix.(["hex.outdated" | args], dir)
+    end
+  end
+
+  defp mix(args, dir), do: System.cmd("mix", args, cd: dir, stderr_to_stdout: true)
 
   defp excerpt(text) do
     text = text |> String.replace_invalid() |> String.trim()

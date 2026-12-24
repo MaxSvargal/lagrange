@@ -9,7 +9,7 @@ defmodule Gatehouse.Gates do
   @moduledoc tier: :public
 
   alias Gatehouse.{Config, FailFast, Result, SourceCache, Step}
-  alias Gatehouse.Gates.{Cheap, Overload, Yield}
+  alias Gatehouse.Gates.{Cheap, DepsCompile, Overload, Yield}
 
   @compile_step "compile"
   @note_width 120
@@ -1255,6 +1255,7 @@ defmodule Gatehouse.Gates do
 
   defp early_stage(steps, early, config, root, opts) do
     started = System.monotonic_time(:millisecond)
+    compile = DepsCompile.row(root)
     tree = tree_hash(root)
     on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
     tag = make_ref()
@@ -1293,7 +1294,7 @@ defmodule Gatehouse.Gates do
           end)
         end)
 
-      close(:prepush, root, results, {started, tree}, on_result, opts[:publish])
+      close(:prepush, root, results, {started, tree, compile}, on_result, opts[:publish])
     end
   end
 
@@ -1359,6 +1360,7 @@ defmodule Gatehouse.Gates do
   defp run_recorded(gate, config, opts) do
     started = System.monotonic_time(:millisecond)
     root = Config.root()
+    compile = DepsCompile.row(root)
     free = Keyword.take(opts, [:free])
     steps = steps(gate, config)
 
@@ -1441,7 +1443,7 @@ defmodule Gatehouse.Gates do
         gate,
         root,
         results,
-        {started, tree},
+        {started, tree, compile},
         Keyword.get(opts, :on_result, fn _result -> :ok end),
         opts[:publish]
       )
@@ -1482,7 +1484,7 @@ defmodule Gatehouse.Gates do
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
-  defp close(gate, root, results, {started, tree}, on_result, publish) do
+  defp close(gate, root, results, {started, tree, compile}, on_result, publish) do
     Gatehouse.Memory.record(root, results)
     held = held(results, Gatehouse.Memory.accepted(root), &alone/1)
     for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
@@ -1491,7 +1493,7 @@ defmodule Gatehouse.Gates do
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     selected = if gate == :precommit, do: Gatehouse.Tests.Affected.selected(root)
 
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results,
+    Gatehouse.Catches.record(root, Atom.to_string(gate), [compile | results],
       seconds: seconds,
       tree: tree,
       selected: selected
@@ -1499,7 +1501,7 @@ defmodule Gatehouse.Gates do
 
     Gatehouse.Lessons.record(root, results)
     publish_verdict(publish, root, results, tree)
-    report(Atom.to_string(gate), results)
+    report(Atom.to_string(gate), [compile | results])
     results
   end
 

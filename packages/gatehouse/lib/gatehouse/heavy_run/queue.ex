@@ -819,7 +819,7 @@ defmodule Gatehouse.HeavyRun.Queue do
           queue,
           mine,
           "admitted over the ceiling as a #{mine["gate_class"]} run: " <>
-            "load #{Seat.number(loads.five)}, ceiling #{Seat.number(ceiling)}"
+            "load #{Seat.number(loads.five)}, ceiling #{Seat.number(ceiling)}; kept back by #{over}"
         )
 
       over != nil ->
@@ -831,7 +831,7 @@ defmodule Gatehouse.HeavyRun.Queue do
               queue,
               mine,
               "admitted over the ceiling after #{kept} s: " <>
-                "load #{Seat.number(loads.five)}, ceiling #{Seat.number(ceiling)}"
+                "load #{Seat.number(loads.five)}, ceiling #{Seat.number(ceiling)}; kept back by #{over}"
             )
 
           :wait ->

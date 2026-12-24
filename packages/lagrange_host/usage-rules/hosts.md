@@ -217,6 +217,9 @@ A host that other processes share keeps the loop role from owning the edge outri
   `domains`, `root`, optional `encode` (`gzip`, `zstd`) and `header_remove`. A hand-made
   file already at `<name>.caddy` stops the converge unless the row sets `adopt: true`; then
   the old text is kept once as `<name>.caddy.pre-adopt`.
+- `lagrange_serve_gate` (`row`, `users`) is one sign-in for several sites: a static row with `port`
+  (and optional `prefix`, `home`) is proxied behind the serving row's login and the users', and gets
+  the login in `X-Remote-User`. A user's generated password is `/etc/lagrange/serve/_gate/<login>`.
 
 ## Molecule
 

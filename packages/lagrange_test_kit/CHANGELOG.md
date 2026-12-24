@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `cleanup:` of `config :lagrange_test_kit, LagrangeTestKit.Database` names a superuser login and the statements for rows without a tenant column; `Database.delete_tenant!/2` then deletes past triggers, and `Database.sweep_tenants!/1` deletes a killed run's tenants once per shared test database (`testing/FR-2190`).
 - `tenant_table:` of `config :lagrange_test_kit, LagrangeTestKit.Database` names the table of a product's tenant rows (default `"tenants"`); `Database.delete_tenant!/2` and the world sweep use it (`testing/FR-2190`).
 
 - `use LagrangeTestKit.Laws` defines, for each resource no kit's law covers, one test skipped with a reason naming the resource and the extensions no kit lists, and one failing test instead when no resource of the domains has a law; `LagrangeTestKit.Kit.uncovered/2` is the set the kits check and the skip reason share (`testing/FR-1641`).

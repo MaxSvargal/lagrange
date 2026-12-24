@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Decide, Delivery, Inbox, Runner}
-  alias Lagrange.Loop.Store.{Event, Item}
+  alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @scr "openspec/changes/c/scr/001-why.md"
 
@@ -14,7 +14,9 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
     root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`"])}})
 
     {{:ok, :waiting, loop}, script} =
-      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "wip", @scr => "evidence"}}, next])
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip", @scr => "evidence"}} | List.wrap(next)
+      ])
 
     [run] = runs(loop)
 
@@ -51,6 +53,32 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
     assert [failed] = failures(root, run)
     assert failed.data["reason"] =~ "the agent CLI crashed"
     assert item(run).decision == "go on"
+  end
+
+  test "a delivery that dies of a missing platform module leaves the run waiting and is delivered again",
+       %{dir: dir} do
+    gone = fn _ -> apply(Lagrange.Loop.NotInThisBuild, :check, []) end
+    {root, run, script} = parked!(dir, [%{run: gone}, %{write: %{"lib/a.ex" => "a"}}])
+
+    deliver = fn ->
+      Delivery.deliver(root, String.slice(run.id, 0, 8),
+        agent: ScriptedAgent,
+        agent_opts: [script: script],
+        check: fn d, _, _, _ -> check(d) end,
+        prepare: false
+      )
+    end
+
+    assert {:error, reason} = deliver.()
+    assert reason =~ "module Lagrange.Loop.NotInThisBuild is not available"
+
+    left = Ash.get!(TaskRun, run.id)
+    assert {left.state, left.ask, left.ref} == {:waiting, run.ask, run.ref}
+    assert [{_, %{decision: "go on"}} = rec] = Delivery.recorded(root)
+    assert Delivery.due?(root, rec, DateTime.utc_now())
+
+    assert {:ok, :converged} = deliver.()
+    assert item(run) == nil
   end
 
   @tag scenario: "coding-loop/FR-462/S3"

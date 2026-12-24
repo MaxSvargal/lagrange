@@ -4,6 +4,7 @@ defmodule Gatehouse.DepsDriftTest do
 
   import ExUnit.CaptureIO
 
+  alias Gatehouse.DepsDrift
   alias Mix.Tasks.Gatehouse.DepsDrift, as: DriftTask
 
   # Canned outputs only: nothing here runs an audit or reaches hex.
@@ -167,6 +168,41 @@ defmodule Gatehouse.DepsDriftTest do
 
     assert error.message =~ "mix hex.outdated could not run in .: "
     assert error.message =~ "Could not reach the hex registry"
+  end
+
+  @tag scenario: "testing/FR-1385/S4"
+  test "a project is fetched before it is asked, and a failed fetch is its answer" do
+    mix = fn status ->
+      fn args, dir ->
+        send(self(), {:mix, args, dir})
+        {hd(args), if(hd(args) == "deps.get", do: status, else: 0)}
+      end
+    end
+
+    assert DepsDrift.hex_outdated([], "/p", mix.(0)) == {"hex.outdated", 0}
+    assert_received {:mix, ["deps.get", "--check-locked"], "/p"}
+    assert DepsDrift.hex_outdated([], "/p", mix.(1)) == {"deps.get", 1}
+  end
+
+  @tag scenario: "testing/FR-1385/S3"
+  @tag :tmp_dir
+  test "a test's fixture project is asked for no bump", %{tmp_dir: root} do
+    for dir <- [".", "packages/a", "packages/a/test/fixtures/host"],
+        file <- ~w(mix.exs mix.lock) do
+      File.mkdir_p!(Path.join(root, dir))
+      File.write!(Path.join([root, dir, file]), "%{}\n")
+    end
+
+    for args <- [~w(init -q), ~w(add .)], do: {_, 0} = System.cmd("git", args, cd: root)
+
+    ask = fn [], dir ->
+      send(self(), {:asked, Path.relative_to(Path.expand(dir), Path.expand(root))})
+      @up_to_date
+    end
+
+    assert DepsDrift.candidates(root, audits: audits(audit([])), outdated: ask) == {:ok, []}
+    assert_received {:asked, "packages/a"}
+    refute_received {:asked, "packages/a/test/fixtures/host"}
   end
 
   @tag subject: "Gatehouse.DepsDrift.candidates/2/retired"

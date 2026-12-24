@@ -45,9 +45,9 @@
     - lagrange_serve_static_foreign | bool
     - lagrange_serve_static.adopt | default(false)
 
-- name: The static site, served from its directory with no login
+- name: The static site, served from its directory with no login, or proxied behind the shared sign-in
   ansible.builtin.template:
-    src: serve-static.caddy.j2
+    src: "{{ 'serve-gate.caddy.j2' if lagrange_serve_static.port is defined else 'serve-static.caddy.j2' }}"
     dest: "{{ lagrange_serve_static_file }}"
     owner: root
     group: caddy

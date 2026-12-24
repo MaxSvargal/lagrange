@@ -656,8 +656,24 @@ defmodule Lagrange.Loop.Prompt do
   end
 
   # `coding-loop/FR-477`: an earlier loop stalled on this task; its finding
-  # and the base move since.
+  # and the base move since, or the answer it was given (`coding-loop/FR-2152`).
   defp stall(nil), do: ""
+
+  defp stall(%{"answer" => answer} = stall) do
+    Enum.join(
+      [
+        "## Answer to the stall",
+        "",
+        text(answer, @output_bytes, @log),
+        "",
+        "It answers loop #{String.slice(stall["loop"], 0, 8)}, which stalled on task #{stall["task"]} with this finding:",
+        "",
+        text(stall["finding"] || "", @output_bytes, @log),
+        ""
+      ],
+      "\n"
+    )
+  end
 
   defp stall(stall) do
     short = &String.slice(&1 || "", 0, 8)

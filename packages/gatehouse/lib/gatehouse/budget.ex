@@ -212,9 +212,47 @@ defmodule Gatehouse.Budget do
   @doc false
   @spec available(Path.t()) :: non_neg_integer() | nil
   def available(root) do
-    [meminfo(root, "MemAvailable") | Enum.map(cgroup_chain(root), &room(root, &1))]
+    group = group(root)
+
+    [meminfo(root, "MemAvailable"), group && group.room]
     |> Enum.filter(& &1)
     |> Enum.min(fn -> nil end)
+  end
+
+  # The memory of the group work runs in (`testing/FR-9330`), read under `root`: of `slice`, a slice
+  # of the account's user manager, and its ancestors, or of the caller's own group and its ancestors
+  # when `slice` is nil, holds the caller, or no user manager runs. `name`, `room` and `limit` are the
+  # level with the least room, nil when no level has a numeric limit; `swap` and `pressure`, the text of
+  # `memory.pressure`, are the work's own group.
+  @doc false
+  @spec group(Path.t(), String.t() | nil) ::
+          %{
+            name: String.t(),
+            room: non_neg_integer(),
+            limit: non_neg_integer(),
+            swap: non_neg_integer(),
+            pressure: String.t() | nil
+          }
+          | nil
+  def group(root, slice \\ nil) do
+    [own | _] = chain = cgroup_chain(root, slice)
+
+    dir = cgroup_dir(root, own)
+
+    chain
+    |> Enum.flat_map(&level(root, &1))
+    |> Enum.min_by(& &1.room, fn -> nil end)
+    |> then(&(&1 && Map.merge(&1, group_use(dir))))
+  end
+
+  defp group_use(dir) do
+    pressure =
+      case File.read(Path.join(dir, "memory.pressure")) do
+        {:ok, text} -> text
+        _ -> nil
+      end
+
+    %{swap: List.first(bytes(dir, "memory.swap.current"), 0), pressure: pressure}
   end
 
   @doc """
@@ -358,27 +396,49 @@ defmodule Gatehouse.Budget do
 
   defp fill(cores, weight, total, _busy), do: cores * weight / total
 
-  defp cgroup_chain(root) do
+  defp cgroup_chain(root, slice \\ nil) do
     group =
       with {:ok, text} <- File.read(Path.join(root, "proc/self/cgroup")),
            [_, path] <- Regex.run(~r/^0::(\S+)$/m, text),
            do: path,
            else: (_ -> "/")
 
-    group
+    (slice_group(root, group, slice) || group)
     |> Path.split()
     |> Enum.scan(&Path.join(&2, &1))
     |> Enum.reverse()
   end
 
-  defp room(root, group) do
-    dir = Path.join([root, "sys/fs/cgroup", group])
+  # ⚠️ The process that decides may run outside the slice, in a session or a system unit, so the
+  # account's user manager is found by the uid. systemd nests `a-b.slice` in `a.slice`.
+  defp slice_group(_root, _own, nil), do: nil
+
+  defp slice_group(root, own, slice) do
+    with false <- slice in Path.split(own),
+         {:ok, text} <- File.read(Path.join(root, "proc/self/status")),
+         [_, uid] <- Regex.run(~r/^Uid:\s+(\d+)/m, text),
+         manager = "/user.slice/user-#{uid}.slice/user@#{uid}.service",
+         true <- File.dir?(cgroup_dir(root, manager)) do
+      [name | _] = String.split(slice, ".slice")
+      nested = name |> String.split("-") |> Enum.scan(&(&2 <> "-" <> &1))
+      Path.join([manager | Enum.map(nested, &(&1 <> ".slice"))])
+    else
+      _ -> nil
+    end
+  end
+
+  defp level(root, group) do
+    dir = cgroup_dir(root, group)
     limits = Enum.flat_map(["memory.high", "memory.max"], &bytes(dir, &1))
 
     with [_ | _] <- limits,
-         [current] <- bytes(dir, "memory.current"),
-         do: max(Enum.min(limits) - max(current - inactive_file(dir), 0), 0),
-         else: (_ -> nil)
+         [current] <- bytes(dir, "memory.current") do
+      limit = Enum.min(limits)
+      room = max(limit - max(current - inactive_file(dir), 0), 0)
+      [%{name: Path.basename(group), limit: limit, room: room}]
+    else
+      _ -> []
+    end
   end
 
   defp inactive_file(dir) do

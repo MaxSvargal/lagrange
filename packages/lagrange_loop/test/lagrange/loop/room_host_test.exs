@@ -7,7 +7,15 @@ defmodule Lagrange.Loop.RoomHostTest do
 
   @moduletag :tmp_dir
 
-  @quiet %{cpu_some: 2.0, io_full: 0.5, idle: 0.6, avail_mb: 40_000, swap_mb: 100}
+  @quiet %{
+    cpu_some: 2.0,
+    io_full: 0.5,
+    idle: 0.6,
+    avail_mb: 40_000,
+    swap_mb: 100,
+    mem_some: 0.57
+  }
+
   defp calm_swap, do: [load_reader: fn -> %{swapped: 0} end]
 
   setup %{tmp_dir: dir} do

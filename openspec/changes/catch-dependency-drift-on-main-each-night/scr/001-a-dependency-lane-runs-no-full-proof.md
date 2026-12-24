@@ -1,6 +1,6 @@
 # SCR-001: A dependency lane runs no full proof
 
-Status: proposed
+Status: accepted
 
 Recommended: replace "run the lane's precommit and prepush" with "run the lane's precommit" in `coding-loop/FR-804`.
 
@@ -33,3 +33,9 @@ a) `coding-loop/FR-804`: "commit it and run the lane's precommit". The host's ch
 b) Keep the prepush step and run `mix check` in the lane: contradicts the owner's rule.
 
 Recommendation: a).
+
+## Decision
+
+By: orchestrator, under grant 13 of 2026-11-14
+Date: 2026-12-24
+Rationale: Option a). The owner ruled on 2026-12-10 that prepush is asynchronous and holds nothing.

@@ -60,6 +60,23 @@ defmodule Gatehouse.HeavyAgingTest do
       assert log(context, id) =~ ~r/admitted over the ceiling after 2\d s: load 30, ceiling 24/
       refute File.exists?(aged_path(context))
     end
+
+    test "a head the disk kept back under the ceiling says so", %{tmp_dir: dir} do
+      context = aging(dir, 1)
+      proc = Path.join(dir, "proc")
+      File.mkdir_p!(Path.join(proc, "pressure"))
+
+      File.write!(
+        Path.join(proc, "pressure/io"),
+        "full avg10=8.34 avg60=11.76 avg300=9 total=1\n"
+      )
+
+      context = %{context | env: context.env ++ [{"GATEHOUSE_PROC", proc}]}
+      id = enqueue(context, "A")
+
+      release(assert_started("A"))
+      assert log(context, id) =~ "ceiling 24; kept back by io pressure 11.76 at or over 10.0"
+    end
   end
 
   describe "testing/FR-1408/S2" do

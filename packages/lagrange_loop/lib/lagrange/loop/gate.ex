@@ -486,11 +486,13 @@ defmodule Lagrange.Loop.Gate do
 
   # coding-loop/FR-1503: a seat's refusal while this host is the busier per
   # core waits for the seat, asking its report every minute, up to
-  # `:route_wait` seconds.
+  # `:route_wait` seconds. Where this host's mix is lagrange-mix the run here
+  # builds nothing here and asks every check host itself, so nothing waits.
   defp waited({:refused, _said, "refused the run" <> _} = sent, seat, dir, send, opts) do
     bound = Keyword.get(opts, :route_wait, @route_wait)
 
-    with true <- is_number(bound) and bound > 0,
+    with nil <- shim(opts),
+         true <- is_number(bound) and bound > 0,
          {here, there} <- Route.busier_here(dir, seat) do
       note =
         "route: #{seat.name} refused; load per core #{number(here)} here over " <>

@@ -92,6 +92,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     n=$(ls "#{dir}" | grep -c '^sent-.*\\.bundle$')
     bundle="#{dir}/sent-$((n + 1)).bundle"
     cat > "$bundle"
+    [ "$SEAT_MODE" != refuse ] || { echo "all 8 lane-gate seats of product are busy"; exit 75; }
     commit=$(git -C "#{root}" bundle list-heads "$bundle" | cut -d' ' -f1)
     tree=$(git -C "#{root}" rev-parse "$commit^{tree}")
     echo "lane-gate: seat 1 of product runs tree $tree"
@@ -254,6 +255,30 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     assert %{passed: true, seat: "check-178", tree: ^tree} = check
     [first | _] = check.log |> File.read!() |> String.split("\n")
     assert first =~ "compile on check-178 (this host's mix is lagrange-mix)", first
+  end
+
+  @tag scenario: "coding-loop/FR-764/S4"
+  test "a refused gate on a shim host goes to the shim at once", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seat!(dir, root, 100, "refuse")
+    test = self()
+
+    opts =
+      Keyword.merge(opts(dir, 100.0),
+        remote_command: [shim!(dir), "gatehouse.remote"],
+        route_wait: 120,
+        route_sleep: fn ms -> send(test, {:slept, ms}) end
+      )
+
+    check = Gate.check(root, "precommit", "main", opts)
+
+    refute_received {:slept, _}
+    assert length(bundles(dir)) == 1
+    assert read(dir, "bin/mix.log") =~ "gatehouse.run precommit"
+    assert %{passed: true, route: %{"place" => "local"}} = check
+    log = File.read!(check.log)
+    assert log =~ "route: check-178 refused the run (exit 75); running here", log
+    refute log =~ "waiting up to", log
   end
 
   @tag scenario: "coding-loop/FR-764/S5"

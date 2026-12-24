@@ -11,9 +11,10 @@ defmodule Lagrange.Loop.Limits do
 
   require Ash.Query
 
+  alias Gatehouse.HeavyRun
   alias Lagrange.Loop.Store.{Event, Item, Loop, Setting}
 
-  @slice "lagrange-runs.slice"
+  @slice HeavyRun.Room.slice("turn")
   @run_memory 2 * 1024 * 1024 * 1024
   @limit_wait "the machine's limit of "
   @share_wait "waiting: share "
@@ -52,11 +53,21 @@ defmodule Lagrange.Loop.Limits do
   @doc """
   Why the host's memory holds every new turn back (`coding-loop/FR-10147`), or `nil`: MemAvailable
   under `:floor_mb` (8192), or swap in use over `:swap_pct` (50) of SwapTotal
-  while MemAvailable is under twice the floor. `:meminfo` is the file read;
-  one that cannot be read holds nothing.
+  while MemAvailable is under twice the floor, or the room the run slice's own memory limit leaves
+  is under a turn's (`Gatehouse.HeavyRun.Room.group_held/2`). `:meminfo` is the file read;
+  one that cannot be read holds nothing. `:group` stands for `Gatehouse.HeavyRun.Room.group/1`.
   """
   @spec memory_hold(keyword()) :: String.t() | nil
-  def memory_hold(opts \\ []) do
+  def memory_hold(opts \\ []),
+    do: host_hold(opts) || HeavyRun.Room.group_held("turn", run_group(opts))
+
+  defp run_group(opts) do
+    Keyword.get_lazy(opts, :group, fn ->
+      if Lagrange.Loop.Config.room() == :on, do: HeavyRun.Room.group("turn")
+    end)
+  end
+
+  defp host_hold(opts) do
     floor = Keyword.get(opts, :floor_mb, 8192)
     bound = Keyword.get(opts, :swap_pct, 50)
 
@@ -82,10 +93,15 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
-  @doc "The limit `limit` while `memory_hold/1` holds: no slot beyond the `flight` already running."
+  @doc """
+  The limit `limit` while `memory_hold/1` holds: no slot beyond the `flight` already running, else no
+  more than the turns the run slice's free memory pays for beside them.
+  """
   @spec under_memory(non_neg_integer(), non_neg_integer(), keyword()) :: non_neg_integer()
   def under_memory(limit, flight, opts \\ []),
-    do: if(memory_hold(opts), do: min(limit, flight), else: limit)
+    do: min(limit, flight + if(memory_hold(opts), do: 0, else: run_fits(opts) || limit))
+
+  defp run_fits(opts), do: HeavyRun.Room.fits("turn", run_group(opts))
 
   defp meminfo(text) do
     for [_, key, kb] <- Regex.scan(~r/^(\w+):\s+(\d+) kB$/m, text),
