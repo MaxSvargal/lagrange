@@ -190,6 +190,26 @@ defmodule Lagrange.Loop.SessionSpendTest do
              events(loop, "turn")
   end
 
+  @tag scenario: "coding-loop/FR-296/S3"
+  test "a resumed session whose calls stay under its old peak keeps that peak", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}})
+    scr = "openspec/changes/c/scr/001-why.md"
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{
+          write: %{"lib/a.ex" => "wip", scr => "evidence"},
+          calls: for(n <- [120_000, 120_000, 60_000], do: %{input: n, output: 0})
+        },
+        %{write: %{"lib/a.ex" => "a"}, calls: [%{input: 50_000, output: 0}]}
+      ])
+
+    assert {:ok, :converged} = answer(root, loop, script)
+
+    assert [_, %{data: %{"new_session" => false, "peak" => 120_000, "spent" => 350_000}}] =
+             events(loop, "turn")
+  end
+
   test "an answer to a session at its total goes on in a new session from 0", %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}},

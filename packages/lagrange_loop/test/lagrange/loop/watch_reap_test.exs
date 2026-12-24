@@ -1,8 +1,8 @@
-# protects: coding-loop/FR-381 the watch returns a task run left running with no process behind it to waiting with its ask, or to failed without one, and leaves a live answer alone; coding-loop/FR-10329 an answer process counts as live only on its host and boot, or while its host holds a live key of the loop
+# protects: coding-loop/FR-381 the watch returns a task run left running with no process behind it to waiting with its ask, or to failed without one, and leaves a live answer alone; coding-loop/FR-10329 an answer process counts as live only on its host and boot, or while its host holds a live key of the loop; coding-loop/FR-296 a person's answer whose process died is delivered once more
 defmodule Lagrange.Loop.WatchReapTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Runner
+  alias Lagrange.Loop.{Decide, Delivery, Runner}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @scr "openspec/changes/c/scr/001-why.md"
@@ -18,7 +18,7 @@ defmodule Lagrange.Loop.WatchReapTest do
     %{"pid" => pid, "started" => String.trim(started), "host" => to_string(host)}
   end
 
-  defp ghost!(dir, mark) do
+  defp ghost!(dir, mark, opts \\ []) do
     root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`"])}})
 
     {{:ok, :waiting, loop}, script} =
@@ -29,22 +29,32 @@ defmodule Lagrange.Loop.WatchReapTest do
 
     [parked] = runs(loop)
 
+    if by = opts[:decided_by],
+      do:
+        {:ok, :decided, _} =
+          Decide.decide(root, {:run, parked.id}, "go on", person: by, surface: "cli")
+
+    left_running!(root, parked, mark)
+    {root, loop, script, parked}
+  end
+
+  # The answer process of `mark` resumed `run` and is what runs it.
+  defp left_running!(root, run, mark) do
     Ash.create!(
       Event,
       %{
-        loop_id: loop.id,
-        task_run_id: parked.id,
+        loop_id: run.loop_id,
+        task_run_id: run.id,
         repo_root: root,
         change: "c",
-        task: parked.task,
+        task: run.task,
         kind: "answered",
-        data: Map.merge(%{"task" => parked.task, "answer" => "go on"}, mark)
+        data: Map.merge(%{"task" => run.task, "answer" => "go on"}, mark)
       },
       action: :record
     )
 
-    Ash.update!(parked, %{}, action: :resume)
-    {root, loop, script, parked}
+    Ash.update!(Ash.get!(TaskRun, run.id), %{}, action: :resume)
   end
 
   @tag scenario: "coding-loop/FR-381/S1"
@@ -67,6 +77,25 @@ defmodule Lagrange.Loop.WatchReapTest do
              )
 
     assert length(ScriptedAgent.requests(script)) == 2
+  end
+
+  test "an answer whose process died is delivered once more, then asked again", %{dir: dir} do
+    {root, loop, _script, parked} = ghost!(dir, mark(dead_pid()), decided_by: "ann")
+
+    tick(root)
+
+    assert_received {:started, "deliver", ["c"], _}
+    assert [{%{id: id, state: :waiting}, %{decision: "go on"}}] = Delivery.recorded(root)
+    assert id == parked.id
+
+    left_running!(root, parked, mark(dead_pid()))
+    tick(root)
+
+    refute_received {:started, "deliver", _, _}
+    assert Delivery.recorded(root) == []
+    run = Ash.get!(TaskRun, parked.id)
+    assert {run.state, run.ask} == {:waiting, parked.ask}
+    assert length(events(loop, "reaped")) == 2
   end
 
   @tag scenario: "coding-loop/FR-381/S2"

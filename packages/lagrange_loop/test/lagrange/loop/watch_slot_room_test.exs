@@ -168,6 +168,21 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
     refute_received {:started, "code", _, _}
   end
 
+  test "a due answer past the share of deliveries keeps its room from a new loop", %{
+    root: root,
+    profile: profile,
+    pool: pool
+  } do
+    Limits.set_turns(2)
+    answered!(root, "a")
+    answered!(root, "b")
+
+    tick(root, profile: %{profile | answers: 1}, slots: %{pool | size: 4})
+
+    assert_received {:started, "deliver", ["a"], _}
+    refute_received {:started, _, _, _}
+  end
+
   @tag scenario: "coding-loop/FR-10473/S3"
   test "a repair of main waits for a full pool and gets the next free slot", %{
     root: root,

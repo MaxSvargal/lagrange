@@ -10,7 +10,8 @@ defmodule Lagrange.Loop.Reap do
   (`coding-loop/FR-10329`).
   A run whose newest `delivery_started` of an open decision follows its last
   `answered` and `loop_ended` events is left to the delivery pass
-  (`coding-loop/FR-736`).
+  (`coding-loop/FR-736`). A reaped run keeps the decision of a person or the
+  orchestrator for one more delivery (`coding-loop/FR-296`).
 
   A run with no ask whose loop has an `orphaned` event and whose worktree
   still exists is not failed: its working tree is kept under
@@ -27,7 +28,7 @@ defmodule Lagrange.Loop.Reap do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Inbox, Worktree}
+  alias Lagrange.Loop.{Delivery, Git, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Item, Lease, Loop, TaskRun}
 
   @rule "rule:orphaned"
@@ -140,12 +141,15 @@ defmodule Lagrange.Loop.Reap do
     {to, run, extra} =
       cond do
         run.ask not in [nil, ""] ->
-          spent(root, run)
+          again = spent(root, run)
 
-          {"waiting",
-           Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id},
-             action: :park
-           ), %{}}
+          run =
+            Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id},
+              action: :park
+            )
+
+          Enum.each(again, &Delivery.failed(root, {run, &1}, reason))
+          {"waiting", run, %{}}
 
         orphan = orphan(run) ->
           orphaned(run, orphan)
@@ -171,17 +175,30 @@ defmodule Lagrange.Loop.Reap do
     run
   end
 
-  # The decision whose answer process is gone was spent: its item closes, so
-  # the ask waits on a new answer rather than report the old one decided.
+  # `coding-loop/FR-296`: a decision whose first answer process is gone stays
+  # recorded, so the delivery pass delivers it once more; one spent twice, or a
+  # rule's, closes its item, so the ask waits on a new answer. The items kept.
   defp spent(root, run) do
     target = "ask:" <> run.id
 
-    Item
-    |> Ash.Query.filter(
-      repo_root == ^root and target == ^target and is_nil(closed_at) and not is_nil(decision)
-    )
-    |> Ash.read!()
-    |> Enum.each(&Ash.update!(&1, %{}, action: :close))
+    {again, spent} =
+      Item
+      |> Ash.Query.filter(
+        repo_root == ^root and target == ^target and is_nil(closed_at) and not is_nil(decision)
+      )
+      |> Ash.read!()
+      |> Enum.split_with(&deliver_again?(run, &1))
+
+    Enum.each(spent, &Ash.update!(&1, %{}, action: :close))
+    again
+  end
+
+  defp deliver_again?(_run, %{decided_by: "rule:" <> _}), do: false
+
+  defp deliver_again?(run, %{decided_at: at}) do
+    Event
+    |> Ash.Query.filter(task_run_id == ^run.id and kind == "answered" and inserted_at >= ^at)
+    |> Ash.count!() == 1
   end
 
   @doc """
