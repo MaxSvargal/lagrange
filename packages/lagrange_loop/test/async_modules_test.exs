@@ -37,7 +37,12 @@ defmodule Lagrange.Loop.AsyncModulesTest do
 
   test "a module that changes the working directory, the node's config or stderr runs alone",
        %{tmp_dir: dir} do
-    for call <- ["File." <> "cd!(dir)", "Gatehouse.Config." <> "put_override(:a, 1)"] do
+    for call <- [
+          "File." <> "cd!(dir)",
+          "Gatehouse.Config." <> "put_override(:a, 1)",
+          ":code." <> "add_path(dir)",
+          ":logger." <> "remove_handler(:default)"
+        ] do
       assert found(dir, :async_modules_shared, module("true", "  test \"a\", do: #{call}")) ==
                [{@rel, 2}]
 

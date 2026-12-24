@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.StewardDelegateTest do
   # protects: coding-loop/FR-10468 an open `delegate` ledger entry answers the asks
   # of its shape as a policy answer entry, and a closed one answers nothing.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import Lagrange.Loop.Test.StewardCase
 

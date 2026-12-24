@@ -200,14 +200,15 @@ defmodule Gatehouse.OpenSpec.DepsCacheTest do
              System.cmd("mix", ["compile"],
                cd: slot,
                stderr_to_stdout: true,
-               env: [
-                 {"MIX_ENV", "test"},
-                 {"MIX_DEPS_PATH", nil},
-                 {"MIX_BUILD_PATH", nil},
-                 {"MIX_BUILD_ROOT", nil},
-                 {"MIX_EXS", nil},
-                 {"MIX_LOCKFILE", nil}
-               ]
+               env:
+                 Gatehouse.Tests.ChildEnv.env([
+                   {"MIX_ENV", "test"},
+                   {"MIX_DEPS_PATH", nil},
+                   {"MIX_BUILD_PATH", nil},
+                   {"MIX_BUILD_ROOT", nil},
+                   {"MIX_EXS", nil},
+                   {"MIX_LOCKFILE", nil}
+                 ])
              )
 
     refute out =~ "differs from"

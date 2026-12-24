@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-446 the seed of the base serves a slot after a main move, the scratch build follows the base and is lent to a lane, a killed git's index.lock does not stop a seed build, and a slot's writes never damage a seed
 defmodule Lagrange.Loop.WarmPoolHitTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Warm
 
