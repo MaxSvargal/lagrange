@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-10147 no new turn starts while MemAvailable is under the floor, or swap is over its
 # bound with MemAvailable under twice the floor
+# protects: coding-loop/FR-10147 a full run slice holds new turns however much memory the host has available
 # protects: coding-loop/FR-10184 the run slice's measured headroom bounds the turns at once
 defmodule Lagrange.Loop.MemoryHoldTest do
   use ExUnit.Case, async: true
@@ -56,6 +57,43 @@ defmodule Lagrange.Loop.MemoryHoldTest do
 
     assert Limits.memory_hold(meminfo: meminfo(dir, 4000, 0, 0)) ==
              "MemAvailable 4000 MB under the floor 8192 MB"
+  end
+
+  # The run slice under a fake `/sys/fs/cgroup`, the asking process outside it; {memory.high MB, memory.current MB, turns at once}.
+  @runs [{50_586, 50_688, 2}, {50_586, 44_000, 3}, {50_586, 10_000, 6}]
+
+  test "a tick starts no more turns than the run slice's own limit has memory for", %{
+    tmp_dir: dir
+  } do
+    Gatehouse.Config.put_scoped(:proc, Path.join(dir, "proc"))
+    manager = Path.join(dir, "sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service")
+    slice = Path.join(manager, "lagrange.slice/lagrange-runs.slice")
+    Enum.each([slice, Path.join(dir, "proc/self")], &File.mkdir_p!/1)
+    File.write!(Path.join(dir, "proc/self/status"), "Uid:\t1000\t1000\t1000\t1000\n")
+
+    File.write!(
+      Path.join(dir, "proc/self/cgroup"),
+      "0::/system.slice/lagrange-loop-watch.service\n"
+    )
+
+    for {high, current, turns} <- @runs do
+      File.write!(Path.join(slice, "memory.high"), "#{high * 1024 * 1024}\n")
+      File.write!(Path.join(slice, "memory.current"), "#{current * 1024 * 1024}\n")
+      group = Gatehouse.HeavyRun.Room.group("turn")
+      opts = [meminfo: meminfo(dir, 100_000, 0, 0), group: group]
+
+      assert Limits.under_memory(6, 2, opts) == turns, inspect({high, current})
+      assert Limits.memory_hold(opts) != nil == (turns == 2)
+
+      # a turn that asks for itself gets the same answer
+      asked =
+        Lagrange.Loop.Room.check(
+          load_reader: fn -> %{swapped: 0} end,
+          reading: Gatehouse.HeavyRun.Room.reading()
+        )
+
+      assert match?({:wait, "waiting: lagrange-runs.slice has 0 MB" <> _}, asked) == (turns == 2)
+    end
   end
 
   @gib 1024 * 1024 * 1024

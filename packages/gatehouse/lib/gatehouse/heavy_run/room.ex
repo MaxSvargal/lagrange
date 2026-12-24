@@ -7,7 +7,9 @@ defmodule Gatehouse.HeavyRun.Room do
   `held/3` reads CPU pressure `some avg60`, the idle cores of the `cpu` line of
   `stat` between two readings (steal and IO wait busy), IO pressure `full
   avg60` (for a lane, a gate run and a heavy run, not a turn) and `MemAvailable` against the kind's
-  cost, less the swap in use while memory pressure `some avg60` shows the host pages now.
+  cost, less the swap in use while memory pressure `some avg60` shows the host pages now,
+  then the same of the group the work runs in: the room `Gatehouse.Budget.group/2` finds under the
+  `memory.high` and `memory.max` of the kind's slice, whichever group this process is in.
   `GATEHOUSE_PROC` (or the `:proc` override) names the directory read in
   place of `/proc`; a reading that is missing holds nothing.
   `GATEHOUSE_ROOM` names the waiting room in place of `/tmp/gatehouse-room`.
@@ -37,10 +39,14 @@ defmodule Gatehouse.HeavyRun.Room do
     "gate" => %{cores: 4, mb: 6144},
     "heavy" => %{cores: 8, mb: 8192}
   }
+  # Where a kind's work runs, the slices of the loop_host role; a lane is prepared by the one who asks.
+  @slices %{"turn" => "lagrange-runs.slice", "gate" => "heavy.slice", "heavy" => "heavy.slice"}
+  @mb 1024 * 1024
   @stat_key {__MODULE__, :stat}
 
   @type rank :: {0..3, non_neg_integer()} | nil
   @type reading :: %{
+          optional(:group) => group() | nil,
           cpu_some: float() | nil,
           io_full: float() | nil,
           idle: float() | nil,
@@ -48,19 +54,33 @@ defmodule Gatehouse.HeavyRun.Room do
           swap_mb: integer() | nil,
           mem_some: float() | nil
         }
+  @type group :: %{
+          name: String.t(),
+          room_mb: integer(),
+          limit_mb: integer(),
+          swap_mb: integer(),
+          mem_some: float() | nil
+        }
 
   @doc "The kinds a start names and their cost in cores and MB."
   @spec costs() :: %{String.t() => %{cores: pos_integer(), mb: pos_integer()}}
   def costs, do: @costs
 
+  @doc "The user slice the work of `kind` runs in, nil for the group of the one who asks."
+  @spec slice(String.t()) :: String.t() | nil
+  def slice(kind), do: @slices[kind]
+
   @doc """
   Why a start of `kind` does not fit `reading` on `cpus`, else nil.
   """
-  @spec held(String.t(), reading(), pos_integer()) :: String.t() | nil
-  def held(kind, reading \\ reading(), cpus \\ Seat.cpus()) do
+  @spec held(String.t(), reading() | nil, pos_integer()) :: String.t() | nil
+  def held(kind, reading \\ nil, cpus \\ Seat.cpus())
+  def held(kind, nil, cpus), do: held(kind, reading(kind), cpus)
+
+  def held(kind, reading, cpus) do
     %{cores: cores, mb: mb} = Map.fetch!(@costs, kind)
     idle = reading.idle && Float.round(reading.idle * cpus, 1)
-    swap = if at_or_over(reading.mem_some, @paging_bound), do: reading.swap_mb || 0, else: 0
+    swap = paging(reading.mem_some, reading.swap_mb)
     free = reading.avail_mb && reading.avail_mb - swap - @reserve_mb
 
     cond do
@@ -78,7 +98,52 @@ defmodule Gatehouse.HeavyRun.Room do
           "the reserve #{@reserve_mb} MB, under the #{mb} MB of a #{kind}"
 
       true ->
-        nil
+        group_held(kind, reading[:group])
+    end
+  end
+
+  @doc """
+  Why the memory limit of the group a start of `kind` runs in holds it, else nil: its free room less
+  its own swap while it pages, and a reserve of a tenth of the limit up to #{@reserve_mb} MB, is under
+  the kind's MB, or under half the limit of a group too small for the kind.
+  """
+  @spec group_held(String.t(), group() | nil) :: String.t() | nil
+  def group_held(_kind, nil), do: nil
+
+  def group_held(kind, group) do
+    if fits(kind, group) == 0 do
+      "#{group.name} has #{group.room_mb} MB of its #{group.limit_mb} MB memory limit free " <>
+        "less #{paged(paging(group), group.mem_some)}the reserve #{reserve(group)} MB, " <>
+        "under the #{need(kind, group)} MB of a #{kind}"
+    end
+  end
+
+  @doc "How many starts of `kind` the free memory of the group they run in pays for, nil without a limit."
+  @spec fits(String.t(), group() | nil) :: non_neg_integer() | nil
+  def fits(_kind, nil), do: nil
+
+  def fits(kind, group),
+    do: div(max(group.room_mb - paging(group) - reserve(group), 0), need(kind, group))
+
+  defp need(kind, group),
+    do: @costs |> Map.fetch!(kind) |> Map.fetch!(:mb) |> min(div(group.limit_mb, 2)) |> max(1)
+
+  defp reserve(group), do: min(@reserve_mb, div(group.limit_mb, 10))
+
+  defp paging(group), do: paging(group.mem_some, group.swap_mb)
+  defp paging(some, swap), do: if(at_or_over(some, @paging_bound), do: swap || 0, else: 0)
+
+  @doc "The memory of the group a start of `kind` runs in, nil without a numeric limit."
+  @spec group(String.t()) :: group() | nil
+  def group(kind) do
+    with %{} = group <- Gatehouse.Budget.group(Path.dirname(proc()), slice(kind)) do
+      %{
+        name: group.name,
+        room_mb: div(group.room, @mb),
+        limit_mb: div(group.limit, @mb),
+        swap_mb: div(group.swap, @mb),
+        mem_some: pressure(group.pressure, "some")
+      }
     end
   end
 
@@ -90,11 +155,11 @@ defmodule Gatehouse.HeavyRun.Room do
   defp at_or_over(value, bound), do: is_number(value) and value >= bound
 
   @doc """
-  The host's reading; the idle share is taken since this process's previous
-  reading, else over one second.
+  The host's reading for a start of `kind`, with its `group/1`; the idle
+  share is taken since this process's previous reading, else over one second.
   """
-  @spec reading() :: reading()
-  def reading do
+  @spec reading(String.t()) :: reading()
+  def reading(kind \\ "turn") do
     proc = proc()
     {avail, swap} = memory(read(proc, "meminfo"))
 
@@ -104,7 +169,8 @@ defmodule Gatehouse.HeavyRun.Room do
       idle: idle(proc),
       avail_mb: avail,
       swap_mb: swap,
-      mem_some: pressure(read(proc, "pressure/memory"), "some")
+      mem_some: pressure(read(proc, "pressure/memory"), "some"),
+      group: group(kind)
     }
   end
 
@@ -221,7 +287,7 @@ defmodule Gatehouse.HeavyRun.Room do
   defp look(kind, name, opts, said) do
     reason =
       case live(dir()) do
-        [^name | _] -> held(kind, Keyword.get_lazy(opts, :reading, &reading/0))
+        [^name | _] -> held(kind, opts[:reading])
         [first | _] -> "behind #{first}"
       end
 
@@ -248,7 +314,7 @@ defmodule Gatehouse.HeavyRun.Room do
     mine = rank_line(rank)
 
     case Enum.find(live(dir()), &(binary_part(&1, 0, byte_size(mine)) < mine)) do
-      nil -> held(kind, Keyword.get_lazy(opts, :reading, &reading/0))
+      nil -> held(kind, opts[:reading])
       better -> "behind #{better}"
     end
   end
