@@ -610,6 +610,9 @@ gate=prepush
 [ -z "$nightly" ] || gate=green-full
 # A drift run records no verdict row and writes no gate verdict file: it proves nothing (deployment/FR-431).
 wrap="${queue:+1}"
+# An admitted run came from a queue, whatever the ticket's environment says of one, and a run the default queue could
+# not take is the same proof: both keep the wrapper, so every step runs and the failed one is named.
+[ -z "$admitted$default_queue" ] || wrap=1
 if [ -n "$drift" ]; then gate=deps-drift verdict="" wrap=""; fi
 
 # An admitted run already holds the queue's heavy seat: its token (and the seat port, when moved) goes into the unit,
@@ -654,8 +657,19 @@ unit_env+=(--setenv=PREPUSH_START_LOAD="${PREPUSH_START_LOAD:-}" --setenv=PREPUS
 [ -z "${LAGRANGE_PREPUSH_LOADAVG:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_LOADAVG="$LAGRANGE_PREPUSH_LOADAVG")
 [ -z "${LAGRANGE_PREPUSH_POLL:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_POLL="$LAGRANGE_PREPUSH_POLL")
 
+# One check of main at a time runs in check.slice, whose memory and CPU share no lane or seat takes; a second one
+# shares prepush.slice with the other proofs.
+slice=prepush.slice
+if [ "$branch" = main ] && [ -z "$drift" ]; then
+  slice=check.slice
+  for u in $(active_units); do
+    [ "$(cat "$PREPUSH_LOGS/prepush-${u#lagrange-prepush-}.slice" 2>/dev/null)" != check.slice ] || slice=prepush.slice
+  done
+fi
+echo "$slice" > "$stem.slice"
+
 # --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
-systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
+systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice="$slice" \
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
@@ -718,7 +732,9 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     { [ -z "$route_line" ] || printf "%s\n" "$route_line"
     start_wait
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
-      && run_gate \
+      && { run_gate; ran=$?
+           # A run the host stopped (no room: 75, killed: 137) runs once more; its green steps are cached.
+           case $ran in 75 | 137) echo "host: the run stopped with exit $ran; running it once more"; run_gate ;; *) (exit $ran) ;; esac; } \
       && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } )
     rc=$?
     end_load="$(load_now)"
@@ -742,13 +758,16 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
         || echo "refresh: $branch moved past $(printf %.8s "$sha"), $(printf %.8s "$proved_commit") not published" >> "$log"
     fi
     # The row of the run (deployment/FR-361): the gate wrapper records the pass, this is the verdict a reader of the stream sees.
+    step="$(grep "\"status\":\"failed\"" "$log" | sed -n "s/.*\"name\":\"\([^\"]*\)\".*/\1/p" | head -n 1)"
+    first="$step"
+    # A run the host stopped with no step failed says nothing about the code: it is `lost`, never red.
+    lost=""
+    case $code in 75 | 137) [ -n "$step" ] || lost=1 ;; esac
     if [ -n "$wrap" ]; then
-      step=""
-      if [ "$code" -ne 0 ]; then
-        step="$(grep "\"status\":\"failed\"" "$log" | sed -n "s/.*\"name\":\"\([^\"]*\)\".*/\1/p" | head -n 1)"
-        [ -n "$step" ] || step="prepush"
-      fi
-      if [ "$code" -eq 0 ]; then st=ok; failed="[]"; else st=failed; failed="[{\"step\":\"$step\",\"finding\":\"failed\"}]"; fi
+      [ -n "$step" ] || step="prepush"
+      if [ "$code" -eq 0 ]; then st=ok; failed="[]"
+      elif [ -n "$lost" ]; then st=lost; failed="[]"
+      else st=failed; failed="[{\"step\":\"$step\",\"finding\":\"failed\"}]"; fi
       printf "{\"gate\":\"prepush\",\"repo\":\"%s\",\"commit\":\"%s\",\"branch\":\"%s\",\"status\":\"%s\",\"failed\":%s,\"at\":\"%s\"}\n" \
         "$repo" "$sha" "$branch" "$st" "$failed" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$vfile.tmp" && mv "$vfile.tmp" "$vfile"
     fi
@@ -756,6 +775,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # The base a run proved: the newest main commit its proved commit contains, however main moved since (deployment/FR-408).
     base="$(git merge-base refs/heads/main "$proved_commit" 2>/dev/null || git rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
     set -- repo="$repo" log="$log" steps_from="$log" started_at="$started_at"
+    # A run killed before its summary names the step its JSON line did.
+    [ -z "$first" ] || grep -q "^  [^ ]*  *FAILED" "$log" || set -- "$@" failed="$first"
     # A merge with main that conflicted ends the run as a stale base, naming that main and the paths (deployment/FR-416).
     if [ -s "$stem.stale" ]; then
       read -r base paths < "$stem.stale"
@@ -764,6 +785,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # A refreshed run names the merge it proved, and the commit it started on as refreshed_from (deployment/FR-417).
     [ "$proved_commit" = "$sha" ] || set -- "$@" refreshed_from="$sha"
     [ -z "$note" ] || set -- "$@" note="$note"
+    [ -z "$lost" ] || set -- "$@" status=lost
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "$wrap" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
   "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line" "$drift" || started=$?

@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-294); a hand edit is restored.
+[Unit]
+Description=The check of main, with memory and CPU no lane or seat takes
+
+[Slice]
+CPUWeight={{ lagrange_loop_check_cpu_weight }}
+IOWeight=100
+MemoryMin={{ lagrange_loop_check_memory_min_pct }}%
+MemoryHigh={{ lagrange_loop_proof_memory_high }}
+MemoryMax={{ lagrange_loop_proof_memory_max }}
+ManagedOOMPreference=avoid

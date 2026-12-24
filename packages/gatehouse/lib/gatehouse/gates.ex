@@ -693,7 +693,8 @@ defmodule Gatehouse.Gates do
     if step.budget_s, do: over_budget(step.name, step.budget_s, started)
 
     kind =
-      if status == :failed and message, do: tool_kind(message, step) || ctx.classify.(message)
+      if status == :failed and message,
+        do: tool_kind(message, step) || host_kind(message) || ctx.classify.(message)
 
     message = if kind == :tool, do: tool_message(message, step), else: message
     status = if kind, do: :environment, else: status
@@ -759,9 +760,9 @@ defmodule Gatehouse.Gates do
           {outcome, stats} = attempt(step, argv)
           {outcome, Map.put(stats, "build_race", path)}
 
-        controller_timeout?(message) ->
+        call = rerun_call(message) ->
           {outcome, stats} = attempt(step, argv)
-          {outcome, Map.put(stats, "rerun", ":application_controller")}
+          {outcome, Map.put(stats, "rerun", call)}
 
         true ->
           first
@@ -771,12 +772,22 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  # gates/FR-033: an exit on a timed-out call to `:application_controller`
-  # (a slow VM, not a defect in the tree) runs the step once more too, and
+  # gates/FR-033: an exit on a timed-out call to `:application_controller`, or
+  # to any process while the host stalls, runs the step once more, and
   # `stats["rerun"]` names the call so the step's ledger row records it.
-  @controller_timeout ~r/\Aexited: \{:timeout, \{:gen_server, :call, \[:application_controller\b/
+  @timed_out ~r/\Aexited: \{:timeout, \{(?:GenServer|:gen_server), :call, \[([^,\]]+)/
 
-  defp controller_timeout?(message), do: Regex.match?(@controller_timeout, message)
+  defp rerun_call(message) do
+    case Regex.run(@timed_out, message, capture: :all_but_first) do
+      [":application_controller" = call] -> call
+      [call] -> if Gatehouse.HeavyRun.Room.stalled?(), do: call
+      nil -> nil
+    end
+  end
+
+  # testing/FR-1059: a step still timed out on a call while the host stalls is the host's, not the code's.
+  defp host_kind(message),
+    do: if(Regex.match?(@timed_out, message) and Gatehouse.HeavyRun.Room.stalled?(), do: :host)
 
   defp attempt(step, argv) do
     outcome = outcome(step, argv)
@@ -924,7 +935,8 @@ defmodule Gatehouse.Gates do
 
         String.trim_trailing(
           "  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{note(result)}"
-        ) <> error_lines(result, logs, "    ", opts[:errors] == true)
+        ) <>
+          error_lines(result, logs, "    ", opts[:errors] == true)
       end)
 
     "#{rows}\n"

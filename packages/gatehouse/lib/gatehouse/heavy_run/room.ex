@@ -174,6 +174,17 @@ defmodule Gatehouse.HeavyRun.Room do
     }
   end
 
+  @doc "Whether the host, or the caller's own memory group, stalls on CPU or memory now."
+  @spec stalled?() :: boolean()
+  def stalled? do
+    proc = proc()
+    group = Gatehouse.Budget.group(Path.dirname(proc))
+
+    at_or_over(pressure(read(proc, "pressure/cpu"), "some"), @cpu_bound) or
+      at_or_over(pressure(read(proc, "pressure/memory"), "some"), @paging_bound) or
+      at_or_over(group && pressure(group.pressure, "some"), @paging_bound)
+  end
+
   defp proc,
     do: Gatehouse.Config.override(:proc) || Gatehouse.Config.env("GATEHOUSE_PROC") || "/proc"
 

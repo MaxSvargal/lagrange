@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The proof of main keeps every step running and names the failed one when its queue ticket says local only. One check of main at a time runs in the new `check.slice` (CPU weight `lagrange_loop_check_cpu_weight` 1000, memory floor `lagrange_loop_check_memory_min_pct` 20 percent, also held on the slices above it). A run the host stops (exit 75 or 137) runs once more, and with no failed step its verdict is `lost`, not red. Converge the loop and check hosts to apply it.
+
 - The lane gate runs a test file the `test_paths` of the tree's `mix.exs` name, and when a files run stops on a compile error it rebuilds the seat's own applications once and runs the files again (`deployment/FR-1623`).
 - `lagrange_loop_volume` defaults to `auto` (`deployment/FR-9354`): the converge probes the loop root with `lagrange-loop-volume probe` (`cp --reflink=always` of a scratch file) and makes and fills the XFS loop volume only where the probe finds full copies (ext4); `true` and `false` keep their meaning. An ext4 loop host gets the volume on its next converge; set `lagrange_loop_volume: false` to keep it off, and `lagrange_loop_volume_gb` to size it.
 - A loop row's env reaches its run units (`coding-loop/FR-10173`): the drop-in `20-row-env.conf` also sets `LAGRANGE_LOOP_ROW_ENV` to the row's env file, and each unit the watch starts reads that file after `loop.env`. Converge the loop hosts to apply it; the converge restarts each watch whose drop-in changed.

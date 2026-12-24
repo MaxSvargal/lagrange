@@ -29,6 +29,7 @@ esac
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 echo "mix seat=${GATEHOUSE_HEAVY_RUN:-none} seats=${GATEHOUSE_HEAVY_RUNS:-unset}" >> "$STUB_LOG"
 if [ "$1 $2" = "gatehouse.run prepush" ]; then
+  if [ -e "$STUB_MIX_FAIL.host" ]; then exit 75; fi
   if [ -e "$STUB_MIX_FAIL" ]; then echo '{"name":"browser_tier","status":"failed","findings":[]}'; exit 1; fi
   echo "recorded pass for $(git rev-parse HEAD)" >> "$STUB_LOG"
 fi
@@ -130,13 +131,13 @@ esac
 
   # What the queue does once a seat of its own is free: it runs the stored command with the seat's token,
   # as `Gatehouse.HeavyRun.Queue.Runner.execute/2` does.
-  defp admit(dir) do
+  defp admit(dir, extra \\ []) do
     [cmd | args] =
       dir |> Path.join("queue/q1.cmd") |> File.read!() |> String.split("\n", trim: true)
 
     System.cmd(cmd, args,
       stderr_to_stdout: true,
-      env: [{"GATEHOUSE_HEAVY_RUN", "queue-seat-token"} | env(dir)]
+      env: [{"GATEHOUSE_HEAVY_RUN", "queue-seat-token"} | env(dir)] ++ extra
     )
   end
 
@@ -222,6 +223,36 @@ esac
 
       assert "mix seat=queue-seat-token seats=2" in lines,
              "the gate inside the unit takes a second seat: " <> done <> Enum.join(lines, "\n")
+    end
+  end
+
+  describe "the check of main" do
+    setup %{tmp_dir: dir, sha: sha} do
+      git(~w(push -q . #{sha}:refs/heads/main), cd: Path.join(dir, "srv/git/other.git"))
+      :ok
+    end
+
+    test "runs in check.slice through the wrapper though its ticket says local only",
+         %{tmp_dir: dir, sha: sha, short: short} do
+      {_, 0} = helper(dir, ["other", "main", sha])
+      conf = Path.join(home(dir), ".config/lagrange/prepush-other.env")
+      File.write!(conf, File.read!(conf) <> "\nPREPUSH_QUEUE=\n")
+      {done, 0} = admit(dir, [{"GATEHOUSE_LOCAL_ONLY", "1"}])
+
+      lines = log_lines(dir)
+      assert Enum.any?(lines, &(&1 =~ ~r/unit=lagrange-prepush-#{short} .* slice=check\.slice$/))
+      assert "recorded pass for #{sha}" in lines, done
+    end
+
+    test "a run the host stops runs once more and is lost, not red",
+         %{tmp_dir: dir, sha: sha, short: short} do
+      File.write!(Path.join(dir, "mix_fails.host"), "")
+      {_, 0} = helper(dir, ["other", "main", sha])
+      {done, 75} = admit(dir)
+
+      runs = Enum.count(log_lines(dir), &(&1 =~ ~r/^mix gatehouse\.run prepush/))
+      assert runs == 2, done
+      assert %{"status" => "lost", "failed" => []} = verdict(dir, short)
     end
   end
 

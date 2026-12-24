@@ -142,6 +142,10 @@ defmodule Gatehouse.Environment do
   def fix(:heavy_run),
     do: "wait for the run holding the machine, or raise GATEHOUSE_HEAVY_WAIT_MS, then run again"
 
+  def fix(:host),
+    do:
+      "run again once the host's memory and CPU pressure fall; the step ran out of time, not the code"
+
   def fix(:load_red_again),
     do: "run again once the host's load is under its budget; timeouts alone failed twice"
 
