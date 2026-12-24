@@ -122,6 +122,26 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
                "1 by running loops"
   end
 
+  # guards: coding-loop/FR-1505 a tick that starts nothing because a loop that
+  # ended while the tick ran still counts as a holder of its slot.
+  test "a slot whose loop ends during the tick starts a change in that tick", %{
+    root: root,
+    pool: pool
+  } do
+    ended = holder!(root, pool, "x")
+
+    # The tick returned the slots of ended loops before this reading.
+    ends = fn ->
+      Ash.update!(ended, %{outcome: :failed}, action: :finish)
+      File.write!(ended.worktree <> ".hold", "999999 gone")
+      0.0
+    end
+
+    tick(root, slots: %{pool | size: 1}, host_load: ends)
+
+    assert_received {:started, "code", ["c"], _}
+  end
+
   @tag scenario: "coding-loop/FR-10473/S1"
   test "a free slot a live loop still waits for starts no other loop", %{root: root, pool: pool} do
     holder!(root, pool, "x")

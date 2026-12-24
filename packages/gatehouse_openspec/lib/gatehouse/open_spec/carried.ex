@@ -112,16 +112,66 @@ defmodule Gatehouse.OpenSpec.Carried do
   `main..head` is a merge-free commit whose patch `main` holds or that a
   `Progress: SHA` line of a `tasks.md` of `changes` on `main` names. A ref
   that cannot be read holds nothing back: the answer is false. An
-  answer git gave for full shas is kept for the BEAM's life.
+  answer git gave for full shas is kept for the BEAM's life, and stands at a
+  later `main` whose new commits touch no path of `head`'s work and no
+  `tasks.md` of `changes`.
   """
   @spec landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
   def landed?(root, main, head, changes) do
-    key = {Path.expand(root), main, head, changes}
+    root = Path.expand(root)
+    key = {root, head, changes}
 
-    with nil <- known(key) do
-      answer = landed_now(root, main, head, changes)
-      if answer != :error and sha?(main) and sha?(head), do: remember(key, answer)
-      answer == true
+    case sha?(main) && known(key) do
+      {^main, answer, _paths} ->
+        answer
+
+      {old, answer, paths} ->
+        if stands?(root, old, main, paths) do
+          remember(key, {main, answer, paths})
+          answer
+        else
+          ask(root, main, key)
+        end
+
+      _ ->
+        ask(root, main, key)
+    end
+  end
+
+  defp ask(root, main, {_root, head, changes} = key) do
+    answer = landed_now(root, main, head, changes)
+
+    if answer != :error and sha?(main) and sha?(head) do
+      paths = touched(root, main, head)
+      tasks = for c <- changes, do: "openspec/changes/#{c}/tasks.md"
+      remember(key, {main, answer, paths && MapSet.union(paths, MapSet.new(tasks))})
+    end
+
+    answer == true
+  end
+
+  defp stands?(_root, _old, _main, nil), do: false
+
+  defp stands?(root, old, main, paths) do
+    moved =
+      with nil <- known({root, :moved, old, main}) do
+        moved = if ancestor?(root, old, main), do: touched(root, old, main)
+        remember({root, :moved, old, main}, moved || :unknown)
+        moved || :unknown
+      end
+
+    moved != :unknown and MapSet.disjoint?(moved, paths)
+  end
+
+  # Every path a commit of `from..to` changes, a merge's own edits included
+  # and a rename as both its names; `nil` when git cannot say.
+  defp touched(root, from, to) do
+    with {:ok, commits} <-
+           git(root, ["log", "--format=", "--name-only", "--no-renames", from <> ".." <> to]),
+         {:ok, whole} <- git(root, ["diff", "--name-only", "--no-renames", from <> "..." <> to]) do
+      MapSet.new(String.split(commits <> "\n" <> whole, "\n", trim: true))
+    else
+      _ -> nil
     end
   end
 
