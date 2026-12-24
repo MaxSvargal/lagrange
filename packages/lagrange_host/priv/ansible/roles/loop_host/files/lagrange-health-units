@@ -242,7 +242,9 @@ seatdisk() {
   done < <(for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
     d="${d%/}"
     [ -e "$d/.git" ] || continue
-    printf '%s\t%s\n' "$(awk -F '\t' -v seat="$d" '$2 == seat && NF == 4 && $1 > last { last = $1 } END { print last + 0 }' "$cache" 2>/dev/null)" "$d"
+    # mawk prints nothing for a missing cache, and `read` would take the path of a line with no first field as that field.
+    last="$(awk -F '\t' -v seat="$d" '$2 == seat && NF == 4 && $1 > last { last = $1 } END { print last + 0 }' "$cache" 2>/dev/null)"
+    printf '%s\t%s\n' "${last:-0}" "$d"
   done | sort -n -s -k1,1)
   mv -f "$cache.$$" "$cache"
 }

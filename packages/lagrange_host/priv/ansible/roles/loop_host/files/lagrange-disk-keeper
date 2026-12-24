@@ -267,8 +267,6 @@ reclaim_home() {
   return "$rc"
 }
 
-# The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock; one a link of a _build
-# under HOME points into is kept (coding-loop/FR-10191).
 # The top entries of HOME, from the one the last pass stopped at, each walked and reclaimed on its own while the wall
 # lasts. The records of all the entries it walked stay in `records` for the mix deps caches.
 reclaim_entries() {
@@ -304,6 +302,8 @@ reclaim_entries() {
   return "$rc"
 }
 
+# The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock; one a link of a _build
+# under HOME points into is kept (coding-loop/FR-10191).
 reclaim_mix_cache() {
   local d size rc=0 linked="" builds=() read="" r
   for r in "${records[@]}"; do
