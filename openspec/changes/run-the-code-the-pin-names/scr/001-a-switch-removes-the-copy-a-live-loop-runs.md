@@ -1,6 +1,6 @@
 # SCR-001: A second switch removes the copy a live loop still runs from
 
-Status: proposed
+Status: accepted
 
 Recommended: a) a switch keeps each copy that a live process holds.
 
@@ -65,6 +65,6 @@ from, and an MCP server records nothing.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 12 of 2026-11-13 (contained)
+Date: 2026-12-24
+Rationale: Option a). A run keeps the code it started with; the copies go when their last process ends.

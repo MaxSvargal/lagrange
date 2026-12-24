@@ -1,6 +1,6 @@
 # SCR-002: Swap nobody pages holds every start on a host with free memory
 
-Status: proposed
+Status: accepted
 
 Recommended: a) subtract the swap in use only while memory pressure `some avg60` is at or over 5.
 
@@ -67,6 +67,6 @@ would depend on the disk. Memory pressure measures the time lost to it.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 13 of 2026-11-14
+Date: 2026-12-24
+Rationale: Option a). Swap that nobody pages is no shortage; while memory pressure is at 5 or more it still counts, so a real shortage holds starts as before.

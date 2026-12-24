@@ -1,6 +1,6 @@
 # SCR-002: A test's fixture project has no bump to take
 
-Status: proposed
+Status: accepted
 
 Recommended: a) ask `mix hex.outdated` in each audited project but a test's fixture.
 
@@ -57,6 +57,6 @@ None.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 13 of 2026-11-14
+Date: 2026-12-24
+Rationale: Option a). A fixture is raised for no product; its advisories stay audited.

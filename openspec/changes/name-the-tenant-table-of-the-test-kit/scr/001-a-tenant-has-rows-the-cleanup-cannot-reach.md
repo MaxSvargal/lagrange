@@ -1,6 +1,6 @@
 # SCR-001: A tenant has rows the cleanup cannot reach
 
-Status: proposed
+Status: accepted
 
 Recommended: a) one `cleanup:` login with the product's own statements, and a sweep of a killed run.
 
@@ -65,6 +65,6 @@ version's source id need a statement anyway, so statements cover both.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 12 of 2026-11-13 (contained)
+Date: 2026-12-24
+Rationale: Option a). The login serves a test database only and deletes only tenants the test made; a product that names no login keeps the present behaviour.

@@ -1,6 +1,6 @@
 # SCR-001: A turn waiting in load admission logs its reason and holds no slot
 
-Status: proposed
+Status: accepted
 
 Recommended: a) extend `coding-loop/FR-9333` with the text and scenarios S2 to S4 below.
 
@@ -58,3 +58,9 @@ b) Leave FR-9333 as it is; the tests stay untagged.
 The runner logs a load-admission wait each 5 minutes. Already in lane
 lgadmit-1220 (`Lagrange.Loop.Accounts`), along with its tests; the IO
 exemption and the slot order were already on main.
+
+## Decision
+
+By: orchestrator, under grant 13 of 2026-11-14
+Date: 2026-12-24
+Rationale: Option a). A turn that waits says why at once and keeps no slot; the product work it blocks for no reason goes on.
