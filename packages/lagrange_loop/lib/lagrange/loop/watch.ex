@@ -193,7 +193,11 @@ defmodule Lagrange.Loop.Watch do
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
       step(root, "train", fn -> train(root, config, opts) end)
       push = config[:push] == true and base == "main"
-      step(root, "land_follow", fn -> Lagrange.Loop.Land.follow(root, base, push) end)
+
+      # A base that waits for its next build is not moved before it (`coding-loop/FR-741`).
+      if fetched != :waits,
+        do: step(root, "land_follow", fn -> Lagrange.Loop.Land.follow(root, base, push) end)
+
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
 
       step(root, "after_landing", fn -> Lagrange.Loop.AfterLanding.start(root, config, commit) end)
@@ -3833,11 +3837,19 @@ defmodule Lagrange.Loop.Watch do
   defp systemd_run(root, {name, run}, props, command, opts, mix) do
     path = path(opts)
 
+    # `coding-loop/FR-741`: beside another lock or commit a command runs on the build there is.
+    unchecked =
+      if Lagrange.Loop.NextBuild.behind?(root),
+        do: ~w(do deps.loadpaths --no-deps-check +),
+        else: []
+
     {reap, env} =
       if run,
         do:
-          {["ExecStopPost=-" <> Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")],
-           ["LAGRANGE_LOOP_RUN=" <> run]},
+          {[
+             "ExecStopPost=-" <>
+               Enum.join([mix | unchecked] ++ ["lagrange.loop", "reap", "--loop", run], " ")
+           ], ["LAGRANGE_LOOP_RUN=" <> run]},
         else: {[], []}
 
     args =
@@ -3848,7 +3860,7 @@ defmodule Lagrange.Loop.Watch do
           &["-p", &1]
         ) ++
         Enum.flat_map(@passed ++ env, &["--setenv", &1]) ++
-        ["--", mix, "lagrange.loop" | command]
+        ["--", mix | unchecked] ++ ["lagrange.loop" | command]
 
     Lagrange.Loop.Spawn.cmd(find("systemd-run", path), args,
       inherit: @passed,

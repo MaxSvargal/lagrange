@@ -242,6 +242,76 @@ defmodule Lagrange.Loop.Case do
     )
   end
 
+  @doc """
+  A product with `changes` and `files` in one commit and the watch's clone of
+  it: `{product, clone}`.
+  """
+  def cloned!(dir, changes, files) do
+    seed = repo!(dir, changes, files: files)
+    clone = Path.join(dir, "clone")
+    git!(dir, ["clone", "-q", seed, clone])
+    git!(clone, ["config", "user.email", "loop@example.com"])
+    git!(clone, ["config", "user.name", "Loop"])
+    git!(clone, ["config", "commit.gpgsign", "false"])
+    {seed, clone}
+  end
+
+  @doc "Commits `files` (`{path, body}`) on `root`'s branch: the new commit."
+  def lands!(root, files) do
+    for {path, body} <- files, do: write!(root, path, body)
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "land"])
+    Git.commit(root, "HEAD")
+  end
+
+  @doc "A run of `change` in `root` whose ask a person answered: its delivery is due."
+  def answered!(root, change) do
+    alias Lagrange.Loop.Store.{Loop, TaskRun}
+    loop = Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main"}, action: :start)
+    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
+
+    run =
+      TaskRun
+      |> Ash.create!(
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: change,
+          task: "1.1",
+          branch: "loop/" <> change
+        },
+        action: :start
+      )
+      |> Ash.update!(%{ask: "which table holds the rows of #{change}?"}, action: :park)
+
+    {:ok, :decided, _} =
+      Lagrange.Loop.Decide.decide(root, {:run, run.id}, "go on", person: "ann", surface: "cli")
+
+    run
+  end
+
+  @doc """
+  Ticks `root` until its next build, made beside the ticks
+  (`Lagrange.Loop.NextBuild`), is no longer under way: the decision of the last
+  tick, or `:restart` when the watch exited 75. `opts` as `tick/2`; its
+  `mix compile` is green unless `:cmd` says otherwise.
+  """
+  def ticked(root, opts, left \\ 400) do
+    opts = Keyword.put_new(opts, :cmd, fn _args, _dir -> {"", 0} end)
+    decision = tick(root, opts)
+
+    case Process.get({Lagrange.Loop.NextBuild, root}) do
+      {:running, _target, _pid, _ref} when left > 0 ->
+        Process.sleep(25)
+        ticked(root, opts, left - 1)
+
+      _ ->
+        decision
+    end
+  catch
+    :exit, {:shutdown, 75} -> :restart
+  end
+
   @doc "The worktree of `loop`."
   def worktree(loop), do: hd(events(loop, "loop_started")).data["worktree"]
 

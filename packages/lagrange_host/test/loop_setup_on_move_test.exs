@@ -1,6 +1,7 @@
 # protects: deployment/FR-264, the loop checkout's setup is due again when the converge moved the checkout onto another
 # commit under the same lock file and profile (a new migration would otherwise stay unapplied), and a failed setup,
-# which writes no stamp, is due again
+# which writes no stamp, is due again; a setup that succeeded stamps the checkout's deps with the lock they were
+# fetched for, as the watch reads it (coding-loop/FR-741)
 defmodule LagrangeHost.LoopSetupOnMoveTest do
   use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -69,6 +70,10 @@ defmodule LagrangeHost.LoopSetupOnMoveTest do
     # a setup that succeeded writes the stamp, and the state then matches it
     sh(stamp_script, args, dir)
     assert [^now, ^now] = sh(state, args, dir)
+
+    # the deps are stamped with the sha256 of the lock they were fetched for
+    fetched = :crypto.hash(:sha256, "lock\n") |> Base.encode16(case: :lower)
+    assert File.read!(Path.join(repo, "deps/.lagrange-lock")) == fetched <> "\n"
 
     # the checkout moves onto a commit that adds a migration but keeps the lock file
     File.write!(Path.join(repo, "migration.exs"), "m\n")

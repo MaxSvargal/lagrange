@@ -15,16 +15,22 @@ defmodule Lagrange.Loop.ProductBuild do
   as its first `_` segment, or starting with it and `_`) is force-compiled
   once and built again, and the reason names it and the command. A held tree
   builds again when its build root's compile manifests or `mix.lock` change.
+  This is the build of a checkout with no build stamp, a first boot: a green one
+  is stamped, and later trees are built beside the running watch
+  (`Lagrange.Loop.NextBuild`, `coding-loop/FR-742`), which holds no tick.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Inbox, Pin, PrivateBuild, ServiceUnit}
+  alias Lagrange.Loop.{Config, Git, Inbox, NextBuild, Pin, PrivateBuild, ServiceUnit}
 
   @compiler ~r/== Compilation error|\((CompileError|SyntaxError|TokenMissingError|MismatchedDelimiterError)\)|^\s*error: /m
+  @unfetched "Can't continue due to errors on dependencies"
   @transport ~r/lacks these prerequisite commits|does not hold|waits for a seat|^ssh: |Connection (refused|closed|reset|timed out)|Permission denied \(publickey|Could not resolve hostname|Host key verification failed|kex_exchange_identification/mi
 
   @doc """
-  `:ok` once the tree of `root`'s `HEAD` built, `:held` while it does not.
+  `:ok` once the tree of `root`'s `HEAD` built, `:held` while it does not; a
+  checkout whose build is stamped, or whose deps are not those of its
+  `mix.lock`, is `:ok`: the tick makes its next build.
   `opts[:cmd]` runs the build (`fn argv, dir -> {output, status} end`),
   default the watch's mix (`ServiceUnit.mix/1` of `opts[:elixir_lib]`,
   `coding-loop/FR-2358`), never a `mix` found on `PATH`. `opts[:base]` is the
@@ -32,12 +38,13 @@ defmodule Lagrange.Loop.ProductBuild do
   """
   @spec ensure(Path.t(), keyword()) :: :ok | :held
   def ensure(root, opts \\ []) do
-    tree = tree(root)
+    if NextBuild.built(root) || NextBuild.refetch?(root),
+      do: :ok,
+      else: first(root, tree(root), opts)
+  end
 
+  defp first(root, tree, opts) do
     case Process.get({__MODULE__, root}) do
-      {^tree, :ok} ->
-        :ok
-
       {^tree, {:held, reason, stamp}} ->
         case advanced(root, tree, opts) do
           ^tree -> if stamp(root) == stamp, do: held(reason, true), else: build(root, tree, opts)
@@ -62,9 +69,8 @@ defmodule Lagrange.Loop.ProductBuild do
   end
 
   defp stamp(root) do
-    paths = [
-      Path.join(root, "mix.lock") | Path.wildcard(Path.join(root, "_build/*/lib/*/.mix/*"))
-    ]
+    manifests = Path.wildcard(Path.join(root, "_build/*/lib/*/.mix/*"), match_dot: true)
+    paths = [Path.join(root, "mix.lock") | manifests]
 
     for path <- paths,
         {:ok, %File.Stat{mtime: mtime}} <- [File.stat(path, time: :posix)],
@@ -73,39 +79,62 @@ defmodule Lagrange.Loop.ProductBuild do
   end
 
   defp build(root, tree, opts) do
-    cmd = opts[:cmd] || (&mix_compile(&1, &2, opts[:elixir_lib]))
-
-    case compile(root, cmd) do
+    case compile(root, cmd(opts)) do
       {_out, 0} ->
+        NextBuild.stamp(root)
         safely(fn -> Inbox.close(root, "build:") end)
-        Process.put({__MODULE__, root}, {tree, :ok})
+        :ok
+
+      {out, status, note} ->
+        if out =~ @unfetched and File.regular?(Path.join(root, "mix.lock")),
+          do: NextBuild.fetched(root, false),
+          else: red(root, tree, {out, status, note})
+    end
+  end
+
+  defp red(root, tree, {out, status, note}) do
+    compiler? = compiler?(out, status)
+    line = last_error(out, compiler?) <> note
+    short = String.slice(tree, 0, 12)
+    config = Config.load(root)
+
+    reason =
+      "the watch holds: mix compile of tree #{short} in #{root} exited #{status}: #{line}"
+
+    if compiler?, do: Process.put({__MODULE__, root}, {tree, {:held, reason, stamp(root)}})
+
+    safely(fn ->
+      Inbox.alert(root, config, %{
+        kind: "build",
+        addressee: "orchestrator",
+        key: "build:" <> tree,
+        reason: reason,
+        evidence: "mix compile in #{root}",
+        data: %{"tree" => tree, "status" => status, "line" => line}
+      })
+    end)
+
+    held(reason, compiler?)
+  end
+
+  @doc """
+  Builds the checkout `dir` as `ensure/2` does, for the next build beside the
+  running one: `:ok`, or `{:error, reason, compiler?}`, `compiler?` when a
+  compiler error stopped it, which only another tree mends.
+  """
+  @spec compiled(Path.t(), keyword()) :: :ok | {:error, String.t(), boolean()}
+  def compiled(dir, opts) do
+    case compile(dir, cmd(opts)) do
+      {_out, 0} ->
         :ok
 
       {out, status, note} ->
         compiler? = compiler?(out, status)
-        line = last_error(out, compiler?) <> note
-        short = String.slice(tree, 0, 12)
-        config = Config.load(root)
-
-        reason =
-          "the watch holds: mix compile of tree #{short} in #{root} exited #{status}: #{line}"
-
-        if compiler?, do: Process.put({__MODULE__, root}, {tree, {:held, reason, stamp(root)}})
-
-        safely(fn ->
-          Inbox.alert(root, config, %{
-            kind: "build",
-            addressee: "orchestrator",
-            key: "build:" <> tree,
-            reason: reason,
-            evidence: "mix compile in #{root}",
-            data: %{"tree" => tree, "status" => status, "line" => line}
-          })
-        end)
-
-        held(reason, compiler?)
+        {:error, "mix compile exited #{status}: #{last_error(out, compiler?)}#{note}", compiler?}
     end
   end
+
+  defp cmd(opts), do: opts[:cmd] || (&mix_compile(&1, &2, opts[:elixir_lib]))
 
   defp compiler?(out, status), do: status == 1 and out =~ @compiler and not (out =~ @transport)
 
