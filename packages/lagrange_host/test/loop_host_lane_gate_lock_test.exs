@@ -227,6 +227,28 @@ exit 0
     refute File.exists?(Path.join(mdex, "stale.txt"))
   end
 
+  test "a whole Hex dep whose metadata lists an empty directory is kept, and the gate runs", %{
+    tmp_dir: dir
+  } do
+    reset_log(dir)
+    File.write!(Path.join(dir, "repair"), "")
+    assert {_, 0} = entry(dir, bundle(dir, "a", @lock))
+    seed_dep(dir, "0.13.5")
+    mdex = Path.join([home(dir), "lane-gate", "demo", "deps", "mdex"])
+
+    File.write!(
+      Path.join(mdex, "hex_metadata.config"),
+      ~s|{<<"version">>,<<"0.13.5">>}.\n{<<"files">>,\n [<<"mix.exs">>,<<"priv">>]}.\n|
+    )
+
+    File.write!(Path.join(mdex, "mix.exs"), "")
+
+    reset_log(dir)
+    assert {out, 0} = entry(dir, bundle(dir, "b", @lock))
+    refute out =~ "deps/mdex", out
+    assert log(dir) == ["mix precommit"], out
+  end
+
   test "a seat whose deps still differ from the lock after one fetch is not ready", %{
     tmp_dir: dir
   } do
