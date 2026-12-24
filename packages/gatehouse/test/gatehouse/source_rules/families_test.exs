@@ -53,8 +53,14 @@ defmodule Gatehouse.SourceRules.FamiliesTest do
     put(dir, "lib/app/b.ex", validation("App.B", "@manual_exit #{exit}"))
     assert findings(dir) == []
 
-    put(dir, "lib/app/b.ex", validation("App.B", ~s(@manual_exit family: :small_validation, reason: " ")))
-    assert [%{file: "lib/app/b.ex", message: "App.B leaves small_validation with no reason" <> _}] = findings(dir)
+    put(
+      dir,
+      "lib/app/b.ex",
+      validation("App.B", ~s(@manual_exit family: :small_validation, reason: " "))
+    )
+
+    assert [%{file: "lib/app/b.ex", message: "App.B leaves small_validation with no reason" <> _}] =
+             findings(dir)
   end
 
   test "a module the base holds, moved or edited, and one over max_lines pass", %{tmp_dir: dir} do
@@ -69,7 +75,13 @@ defmodule Gatehouse.SourceRules.FamiliesTest do
     put(dir, "lib/bespoke.ex", "defmodule AppWeb.Bespoke do\n  use AppWeb, :live_view\nend\n")
     put(dir, "lib/component.ex", "defmodule AppWeb.C do\n  use AppWeb, :component\nend\n")
     put(dir, "lib/kind.ex", "defmodule App.K do\n  @behaviour App.Kind\nend\n")
-    put(dir, "lib/app/day_total.ex", "defmodule App.DayTotal do\n  defmodule Row do\n  end\nend\n")
+
+    put(
+      dir,
+      "lib/app/day_total.ex",
+      "defmodule App.DayTotal do\n  defmodule Row do\n  end\nend\n"
+    )
+
     put(dir, "lib/open.ex", "defmodule App.Open do\n  policies do\n    x()\n  end\nend\n")
 
     put(
