@@ -7,6 +7,18 @@ defmodule Lagrange.Loop.UnitManager do
     File.chmod!(path, 0o755)
   end
 
+  # The command after `--` of each unit started through `bin`, first first.
+  def commands(bin) do
+    case File.read(Path.join(bin, "calls")) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            do: line |> String.split(" -- ") |> List.last()
+
+      _ ->
+        []
+    end
+  end
+
   # A user manager that lists each file of `units/` as an active unit (twice when
   # `twice/` holds its name) and shows its `Slice` and `ExecStart` from the file.
   def manager!(dir, units, memory \\ "infinity") do
@@ -18,6 +30,7 @@ defmodule Lagrange.Loop.UnitManager do
         do: File.write!(Path.join([bin, "units", unit]), "Slice=#{slice}\n#{exec}\n")
 
     script!(bin, "systemd-run", """
+    printf '%s\\n' "$*" >> #{bin}/calls
     while [ "$1" != "--" ]; do
       case "$1" in --unit) unit=$2; shift ;; --slice) slice=$2; shift ;; esac
       shift

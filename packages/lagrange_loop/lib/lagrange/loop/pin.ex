@@ -1,24 +1,26 @@
 defmodule Lagrange.Loop.Pin do
   @moduledoc """
-  Settings and code from one commit (`coding-loop/FR-319`, `FR-569`).
-  Before the watch moves its checkout onto a commit whose `mix.lock` pins
-  other Lagrange code than its BEAM runs, it keeps one `pin:<branch>` item,
-  moves the checkout, runs `mix deps.get` and exits 75 so its service
-  starts it on the new pin; a commit whose `mix.lock` differs otherwise does
-  the same without the item. A failed `deps.get` moves the checkout back,
-  holds the tick and keeps the item. Settings the running code rejects are
-  one reason and the same item. A checkout whose `mix.lock` pins other
-  Lagrange code than the BEAM runs, whoever moved it, keeps the item, runs
-  `mix deps.get` and exits 75 at the next tick (`coding-loop/FR-1940`). A
-  checkout off its local base branch is first checked out on it when clean,
-  else the tick holds with the item; a restart onto the same two pins as the
-  last one holds with the item instead of exiting (`coding-loop/FR-2258`).
-  A watch on a runtime copy (`Lagrange.Loop.Runtime.copy/2`) switches it
-  (`Lagrange.Loop.Runtime.switch/2`) where another runs `mix deps.get`.
+  Settings and code from one commit (`coding-loop/FR-319`, `FR-569`). A base
+  commit whose `mix.lock` pins other Lagrange code than the watch's BEAM runs,
+  or differs otherwise, is not taken before its build is made beside the
+  running one (`Lagrange.Loop.NextBuild`, `coding-loop/FR-741`): the watch
+  ticks on its old commit meanwhile, then moves the checkout, swaps the build
+  in and exits 75 so its service starts it on the new code, keeping one
+  `pin:<branch>` item for another pin. A checkout whose `mix.lock` pins other
+  code than the BEAM runs, whoever moved it, does the same without the move
+  (`coding-loop/FR-1940`), and one whose commit alone is not built swaps the
+  build in with no restart (`coding-loop/FR-742`). A build that fails leaves
+  everything as it was with one `deps:<checkout>` item. Settings the running
+  code rejects are one reason and the pin's item. A checkout off its local
+  base branch is first checked out on it when clean, else the tick holds with
+  the item; a restart onto the same two pins as the last one holds with the
+  item instead of exiting (`coding-loop/FR-2258`).
+  A watch on a runtime copy (`Lagrange.Loop.Runtime.copy/2`) switches it too
+  (`Lagrange.Loop.Runtime.switch/2`) before it exits.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Inbox, Runtime, ServiceUnit}
+  alias Lagrange.Loop.{Config, Git, Inbox, NextBuild, Runtime, ServiceUnit}
 
   @doc "The git ref of `dep` the `mix.lock` text `lock` pins; `nil` when it pins none."
   @spec of(String.t() | nil, String.t()) :: String.t() | nil
@@ -60,25 +62,113 @@ defmodule Lagrange.Loop.Pin do
   @doc """
   Moves `root`'s base `base` by `pending` (`Git.pending/2`): `{:ok,
   result}` with `Git.advance/3`'s result when the commit it moves to has
-  the base's `mix.lock`. A commit with another pin keeps the item; it, or
-  one with another `mix.lock`, moves the checkout, runs `:deps_get` (`fn
-  root -> :ok | {:error, output} end`, default `mix deps.get`, or
-  `Runtime.switch/2` on a runtime copy) and exits
-  `{:shutdown, 75}`; a failed one moves the checkout back, keeps the item
-  and returns `{:held, {"mix.lock", reason}}`. A checkout left at another
-  pin than the running one does the same without the move and the rewind.
+  the base's `mix.lock`. A commit with another one waits for its build
+  (`NextBuild.want/3`, which takes `opts`): `{:ok, :waits}`, with the
+  `deps:` item when it could not be made. Once it is made
+  the base moves to it, the build is swapped in, a runtime copy switched
+  (`Runtime.switch/2`), and the watch exits `{:shutdown, 75}`; a failed switch
+  puts all three back. A checkout at another pin, lock or commit than the one
+  built is brought to its own build likewise, without the move, and exits only
+  for another pin or lock.
   """
   @spec advance(Path.t(), String.t(), term(), keyword()) :: {:ok, term()} | {:held, tuple()}
   def advance(root, base, pending, opts) do
-    with :ok <- on_base(root, base),
-         {:behind, _upstream, up} <- pending,
-         text = lock(Git.run(root, ["show", up <> ":mix.lock"])),
-         {kind, reason} <- why(root, base, up, text, running(root, opts)) do
-      move(root, base, pending, {up, kind, reason}, opts)
-    else
-      {:held, _} = held -> held
-      _ -> checkout(root, base, Git.advance(root, base, pending), opts)
+    with :ok <- on_base(root, base) do
+      case moves_lock(root, base, pending) do
+        nil ->
+          result = Git.advance(root, base, pending)
+          head = Git.commit(root, "HEAD")
+
+          if NextBuild.behind?(root) or apart?(root, head, opts),
+            do: bring(root, base, nil, head, result, opts),
+            else: made(root, result)
+
+        up ->
+          bring(root, base, pending, up, :waits, opts)
+      end
     end
+  end
+
+  # The commit `pending` moves the base to when its mix.lock is not the base's.
+  defp moves_lock(root, base, {:behind, _upstream, up}) do
+    if lock_at(root, up) != lock_at(root, "refs/heads/" <> base), do: up
+  end
+
+  defp moves_lock(_root, _base, _pending), do: nil
+
+  defp lock_at(root, commit), do: lock(Git.run(root, ["show", commit <> ":mix.lock"]))
+
+  defp apart?(root, commit, opts),
+    do: of(lock_at(root, commit)) not in [nil, running(root, opts)]
+
+  # coding-loop/FR-741: `target`'s build, made beside the running watch, then switched to.
+  defp bring(root, base, pending, target, result, opts) do
+    pins = %{"checkout" => of(lock_at(root, target)), "running" => running(root, opts)}
+
+    if apart?(root, target, opts) and restarted?(root, base, pins) do
+      stood(root, base, target, pins)
+    else
+      case NextBuild.want(root, target, opts) do
+        {:ready, commit} -> switch(root, base, pending, commit, result, opts)
+        :preparing -> {:ok, result}
+        {:error, out} -> failed(root, target, out, result)
+      end
+    end
+  end
+
+  defp switch(root, base, pending, commit, result, opts) do
+    old = Git.commit(root, "refs/heads/" <> base)
+    restart? = pending != nil or NextBuild.refetch?(root) or apart?(root, commit, opts)
+    if pending, do: Git.advance(root, base, put_elem(pending, 2, commit))
+    NextBuild.swap(root)
+
+    switched =
+      cond do
+        pending && Git.commit(root, "HEAD") != commit ->
+          {:error, "the checkout did not move to #{short(commit)}"}
+
+        restart? and Runtime.runs_copy?(root, opts[:runtime] || []) ->
+          Runtime.switch(root, opts[:runtime] || [])
+
+        true ->
+          :ok
+      end
+
+    case switched do
+      :ok when restart? ->
+        restart(root, base, commit, opts)
+
+      :ok ->
+        made(root, result)
+
+      {:error, out} ->
+        NextBuild.swap(root)
+        if pending, do: Git.rewind(root, base, old)
+        failed(root, commit, out, result)
+    end
+  end
+
+  defp made(root, result) do
+    Inbox.close(root, NextBuild.key(root))
+    {:ok, result}
+  end
+
+  # One item names why the next build is not there; the watch goes on with the one it runs.
+  defp failed(root, commit, out, result) do
+    reason =
+      "the build of #{short(commit)} for the checkout #{root} failed; the watch runs on its " <>
+        "old build and tries again:\n" <> tail(out)
+
+    Inbox.alert(root, config(root), %{
+      kind: "pin",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "mix deps.get and mix compile in #{NextBuild.dir(root)}",
+      key: NextBuild.key(root)
+    })
+
+    Inbox.revise(root, NextBuild.key(root), reason)
+    {:ok, result}
   end
 
   # coding-loop/FR-2258: a checkout off its local base branch goes back on it when clean, else holds.
@@ -111,81 +201,6 @@ defmodule Lagrange.Loop.Pin do
 
   defp short(nil), do: "none"
   defp short(sha), do: String.slice(sha, 0, 12)
-
-  defp checkout(root, base, result, opts) do
-    pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
-    running = running(root, opts)
-
-    if pin in [nil, running] do
-      {:ok, result}
-    else
-      reason =
-        "the checkout of #{base} pins Lagrange #{pin || "none"} and the watch runs " <>
-          "#{running || "none"}: it runs mix deps.get and restarts on the new pin"
-
-      item(root, base, reason, config(root))
-
-      case Keyword.get(opts, :deps_get, &prepare/1).(root) do
-        :ok ->
-          restart(root, base, reason, opts)
-
-        {:error, out} ->
-          failed = reason <> "; mix deps.get failed, the next tick tries again:\n" <> tail(out)
-          item(root, base, failed, config(root))
-          {:held, {"mix.lock", failed}}
-      end
-    end
-  end
-
-  defp why(root, base, up, text, running) do
-    new = of(text)
-    at = "#{String.slice(up, 0, 12)} on #{base}"
-
-    cond do
-      new not in [nil, running] ->
-        {:pin,
-         "#{at} pins Lagrange #{new || "none"} and the watch runs #{running || "none"}: it " <>
-           "moves the checkout, runs mix deps.get and restarts on the new pin"}
-
-      text != lock(Git.run(root, ["show", "refs/heads/#{base}:mix.lock"])) ->
-        {:lock,
-         "#{at} changes mix.lock: it moves the checkout, runs mix deps.get and restarts on " <>
-           "the new dependencies"}
-
-      true ->
-        :same
-    end
-  end
-
-  defp move(root, base, pending, {up, kind, reason}, opts) do
-    old = Git.commit(root, "refs/heads/" <> base)
-    if kind == :pin, do: item(root, base, reason, config(root))
-    Git.advance(root, base, pending)
-
-    result =
-      if Git.commit(root, "HEAD") == up,
-        do: Keyword.get(opts, :deps_get, &prepare/1).(root),
-        else: {:error, "the checkout did not move to #{String.slice(up, 0, 12)}"}
-
-    case result do
-      :ok when kind == :pin ->
-        restart(root, base, reason, opts)
-
-      :ok ->
-        exit({:shutdown, 75})
-
-      {:error, out} ->
-        Git.rewind(root, base, old)
-
-        failed =
-          reason <>
-            "; mix deps.get failed, the checkout stays at #{String.slice(old, 0, 12)} and the " <>
-            "next tick tries again:\n" <> tail(out)
-
-        item(root, base, failed, config(root))
-        {:held, {"mix.lock", failed}}
-    end
-  end
 
   @doc """
   Runs `fun`, a read of the product's settings: `{:ok, value}`, or, when
@@ -251,23 +266,35 @@ defmodule Lagrange.Loop.Pin do
   end
 
   # coding-loop/FR-2258: a restart onto the pins of the last one, still apart, holds instead.
-  defp restart(root, base, reason, opts) do
-    pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
-    restart = %{"restart" => %{"checkout" => pin, "running" => running(root, opts)}}
+  defp restarted?(root, base, pins),
+    do: Enum.any?(Inbox.rows(root), &(&1.key == key(base) and &1.data == %{"restart" => pins}))
 
-    if Enum.any?(Inbox.rows(root), &(&1.key == key(base) and &1.data == restart)) do
-      stood =
-        reason <>
-          "; the last restart was onto the same pins and the watch still runs " <>
-          "#{running(root, opts) || "none"}: it holds without restarting until the pins meet"
+  defp stood(root, base, target, pins) do
+    reason =
+      "the last restart was onto the same pins (#{named(target, base, pins)}): it holds without " <>
+        "restarting until the pins meet"
 
-      Inbox.revise(root, key(base), stood, restart)
-      {:held, {"mix.lock", stood}}
-    else
-      Inbox.revise(root, key(base), reason, restart)
-      exit({:shutdown, 75})
-    end
+    Inbox.revise(root, key(base), reason, %{"restart" => pins})
+    {:held, {"mix.lock", reason}}
   end
+
+  defp restart(root, base, commit, opts) do
+    pins = %{"checkout" => of(lock_at(root, commit)), "running" => running(root, opts)}
+    Inbox.close(root, NextBuild.key(root))
+
+    if apart?(root, commit, opts) do
+      reason = named(commit, base, pins) <> ": its build is made and it restarts on the new pin"
+      item(root, base, reason, config(root))
+      Inbox.revise(root, key(base), reason, %{"restart" => pins})
+    end
+
+    exit({:shutdown, 75})
+  end
+
+  defp named(commit, base, %{"checkout" => pin, "running" => running}),
+    do:
+      "#{short(commit)} on #{base} pins Lagrange #{pin || "none"} and the watch runs " <>
+        "#{running || "none"}"
 
   defp key(base), do: "pin:" <> base
 
@@ -308,11 +335,6 @@ defmodule Lagrange.Loop.Pin do
     end
   rescue
     e in ErlangError -> {:error, Exception.message(e)}
-  end
-
-  # coding-loop/FR-10244: a watch on a runtime copy moves to a copy of the new pin.
-  defp prepare(root) do
-    if Runtime.runs_copy?(root), do: Runtime.switch(root), else: deps_get(root)
   end
 
   @doc "The last ten lines of a command's output."

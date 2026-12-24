@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Status do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Chains, Roadmap}
-  alias Lagrange.Loop.{Config, HostProfile, Runtime, Slot}
+  alias Lagrange.Loop.{Config, HostProfile, Inbox, NextBuild, Runtime, Slot}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
@@ -57,6 +57,7 @@ defmodule Lagrange.Loop.Status do
         answers_waiting(root, profile) <>
         checkout_line(root) <>
         platform_line(root) <>
+        next_line(root) <>
         Lagrange.Loop.PinWatch.lines(root) <>
         approved(root) <> text
 
@@ -114,6 +115,14 @@ defmodule Lagrange.Loop.Status do
       last.data
       |> Map.take(["running", "pinned"])
       |> Map.put("since", DateTime.to_iso8601(last.inserted_at))
+    end
+  end
+
+  # `coding-loop/FR-741`: why the checkout's next build is not made.
+  defp next_line(root) do
+    case Inbox.keyed(root, NextBuild.key(root)) do
+      nil -> ""
+      item -> "next build: #{item.reason}\n\n"
     end
   end
 

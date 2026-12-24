@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.Runtime do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, HostProfile, Inbox, Pin, PrivateBuild, ServiceUnit}
+  alias Lagrange.Loop.{Config, Git, HostProfile, Inbox, NextBuild, Pin, PrivateBuild, ServiceUnit}
   alias Lagrange.Loop.Store.Event
 
   @lag_s 1800
@@ -68,18 +68,47 @@ defmodule Lagrange.Loop.Runtime do
   def switch(root, opts \\ []) do
     env = opts[:env] || Lagrange.Env.all()
     running = copy(root, env)
-    slug = slug(root)
 
-    case Pin.git(text(File.read(Path.join(root, "mix.lock"))), "lagrange") do
+    with {:ok, {_url, _sha, copy} = to} <- pinned(root, root, env) do
+      result = switched(root, to, env, opts)
+      keep = if result == :ok, do: [copy, running], else: [running]
+      prune(Path.dirname(copy), slug(root), keep)
+      result
+    end
+  end
+
+  @doc """
+  Builds the runtime copy `switch/2` would move the watch in `root` to, for
+  the `mix.lock` of `at`, the next checkout of `root`, whose paths in the build
+  root then name `root`. `:ok` at once for a watch on no copy, and for the copy
+  that runs now, whose build the switch brings up to date. Options as `switch/2`.
+  """
+  @spec prepare(Path.t(), Path.t(), keyword()) :: :ok | {:error, String.t()}
+  def prepare(root, at, opts \\ []) do
+    env = opts[:env] || Lagrange.Env.all()
+
+    with true <- runs_copy?(root, opts),
+         {:ok, {_url, _sha, copy} = to} <- pinned(root, at, env),
+         true <- copy != copy(root, env),
+         {:ok, _mix, _run_env} <- built(root, at, to, env, opts) do
+      PrivateBuild.repoint(copy <> ".build", copy <> ".build")
+      NextBuild.relocate(copy <> ".build", [at], root)
+    else
+      false -> :ok
+      error -> error
+    end
+  end
+
+  # The url, commit and path of the copy `root` runs for the lock of `at`.
+  defp pinned(root, at, env) do
+    case Pin.git(text(File.read(Path.join(at, "mix.lock"))), "lagrange") do
       nil ->
         {:error, "mix.lock pins no git lagrange"}
 
       {url, sha} ->
+        running = copy(root, env)
         share = if running, do: Path.dirname(running), else: share(env)
-        copy = Path.join(share, "#{slug}-#{String.slice(sha, 0, 10)}")
-        result = switched(root, {url, sha, copy}, env, opts)
-        prune(share, slug, if(result == :ok, do: [copy, running], else: [running]))
-        result
+        {:ok, {url, sha, Path.join(share, "#{slug(root)}-#{String.slice(sha, 0, 10)}")}}
     end
   end
 
@@ -102,19 +131,24 @@ defmodule Lagrange.Loop.Runtime do
     end)
   end
 
-  defp switched(root, {url, sha, copy}, env, opts) do
+  defp switched(root, to, env, opts) do
+    with {:ok, mix, run_env} <- built(root, root, to, env, opts),
+         :ok <- cmd(mix, ["lagrange.loop", "migrate"], cd: root, env: run_env),
+         do: pointed(root, env, run_env, opts)
+  end
+
+  # The copy and its build root, compiled for the checkout `at`.
+  defp built(root, at, {url, sha, copy}, env, opts) do
     build = copy <> ".build"
 
     with :ok <- copied(copy, url, sha),
          :ok <- seeded(env["MIX_BUILD_ROOT"] || Path.join(root, "_build"), build),
          {:ok, mix} <- ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))),
          run_env = [{"LAGRANGE_PATH", copy}, {"MIX_BUILD_ROOT", build}],
-         :ok <- cmd(mix, ["deps.get"], cd: root, env: run_env),
-         :ok <- intact(build, env["MIX_DEPS_PATH"] || Path.join(root, "deps")),
-         :ok <- cmd(mix, ["compile"], cd: root, env: run_env),
-         :ok <- cmd(mix, ["lagrange.loop", "migrate"], cd: root, env: run_env) do
-      pointed(root, env, run_env, opts)
-    end
+         :ok <- cmd(mix, ["deps.get"], cd: at, env: run_env),
+         :ok <- intact(build, env["MIX_DEPS_PATH"] || Path.join(at, "deps")),
+         :ok <- cmd(mix, ["compile"], cd: at, env: run_env),
+         do: {:ok, mix, run_env}
   end
 
   defp share(env),
@@ -155,8 +189,10 @@ defmodule Lagrange.Loop.Runtime do
   end
 
   defp seed(from, build) do
-    with :ok <- cmd("cp", ["-a", "--reflink=auto", from, build], []),
-         do: PrivateBuild.repoint(from, build)
+    case Gatehouse.Clone.copy(from, build) do
+      {_, 0} -> PrivateBuild.repoint(from, build)
+      {out, status} -> {:error, "cp exited #{status}: " <> out}
+    end
   end
 
   defp intact(build, deps) do
