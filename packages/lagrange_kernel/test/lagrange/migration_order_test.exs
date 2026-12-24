@@ -180,7 +180,9 @@ defmodule Lagrange.Platform.MigrationOrderTest do
         module,
         :forward,
         direction,
-        direction, log: false)
+        direction,
+        log: false
+      )
     end
   end
 
