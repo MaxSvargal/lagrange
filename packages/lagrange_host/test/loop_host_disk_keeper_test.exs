@@ -9,8 +9,8 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # checkouts and build trees; coding-loop/FR-1908 the health service passes the
   # role's disk floor; deployment/FR-9183 under the floor a pass reclaims dead
   # worktrees, quiet build caches, aborted git writes and stale mix scratch, and
-  # fails while still under it; coding-loop/FR-10191 it keeps a deps cache a build link
-  # points into.
+  # fails while still under it, and walks no checkout, seat or database cluster;
+  # coding-loop/FR-10191 it keeps a deps cache a build link points into.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -408,6 +408,42 @@ echo "/dev/x 1000 900 100 90% /"
 
     assert File.exists?(Path.join(link, "x")), out
     refute File.exists?(loose), out
+  end
+
+  @tag scenario: "deployment/FR-9183/S3"
+  test "the reclaim walks no checkout, seat, worktree or database cluster, only their build caches",
+       %{tmp_dir: dir} do
+    home = Path.join(dir, "home/u")
+    tmp = Path.join(dir, "t")
+    File.mkdir_p!(tmp)
+    checkouts = ["loops/repo", "lane-gate/demo-1", "lanes/live"]
+    for c <- ["loops/repo", "lane-gate/demo-1"], do: file!(home, "#{c}/.git/HEAD", 0)
+    file!(home, "lanes/live/.git", 0)
+    File.write!(Path.join(home, "lanes/live/.git"), "gitdir: #{home}/loops/repo/.git\n")
+    file!(home, "pg/PG_VERSION", 0)
+    dead = Path.dirname(file!(home, "loops/repo/.claude/worktrees/w/.git", 0))
+    File.write!(Path.join(dead, ".git"), "gitdir: #{home}/gone\n")
+
+    deep = for d <- ["pg/base" | Enum.map(checkouts, &"#{&1}/a/b/c")], do: Path.join(home, d)
+    near = for c <- checkouts, p <- ["", "packages/p"], do: Path.join([home, c, p])
+
+    for d <- deep ++ near do
+      file!(d, "mix.exs", 0)
+      file!(d, "_build/dev/x", 0)
+    end
+
+    age!(Path.join(dir, "home"), 10)
+
+    {out, _} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--floor", "25", "--home", home])
+
+    for d <- deep,
+        do: assert(File.exists?(Path.join(d, "_build/dev/x")), "#{d} was walked\n#{out}")
+
+    for d <- near,
+        do: refute(File.exists?(Path.join(d, "_build")), "#{d} keeps its cache\n#{out}")
+
+    refute File.exists?(dead), out
+    assert File.exists?(Path.join(home, "lanes/live/mix.exs")), out
   end
 
   @tag scenario: "deployment/FR-9183/S2"

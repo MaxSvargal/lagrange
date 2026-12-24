@@ -10,3 +10,6 @@ scenarios:
   - id: deployment/FR-9183/S2
     test: test/loop_host_disk_keeper_test.exs
     app: lagrange_host
+  - id: deployment/FR-9183/S3
+    test: test/loop_host_disk_keeper_test.exs
+    app: lagrange_host

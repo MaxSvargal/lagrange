@@ -4,6 +4,10 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_disk_keeper_test.exs` green.
 - [ ] 1.2 Pass the floor, the ages and each loop account's home from `templates/lagrange-disk-keeper.service.j2` with `lagrange_disk_keeper_floor`, `lagrange_disk_keeper_quiet_days`, `lagrange_disk_keeper_dead_days` and `lagrange_disk_keeper_homes` in the role's defaults; extend `deployment/FR-1682/S3`'s ExecStart line. {after: 1.1} {tokens: 5000} {tier: standard}
   Verify: the same test file green with local plays.
+- [x] 1.3 Write `deployment/FR-9183/S3` in `packages/lagrange_host/test/loop_host_disk_keeper_test.exs`, red on the base, which walks into checkouts and clusters. Then walk level by level in `home_walk` and look at a checkout's near caches only. {after: 1.2} {tokens: 20000} {tier: standard}
+  Verify: the same test file green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-disk-keeper -- `home_walk` is one `find` of the whole home
+  Caught-by: packages/lagrange_host/test/loop_host_disk_keeper_test.exs -- `deployment/FR-9183/S3` (the deep cache of a repository goes)
 
 ## 2. Gates
 
