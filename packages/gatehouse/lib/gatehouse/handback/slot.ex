@@ -35,7 +35,7 @@ defmodule Gatehouse.Handback.Slot do
 
     with true <- ignored?(root, slot),
          :ok <- File.mkdir_p(slot),
-         :ok <- lock(Path.join(slot, "lock"), _retry = true) do
+         :ok <- lock(Path.join(slot, "lock")) do
       {Path.join(slot, "trial"), slot}
     else
       _ -> {throwaway(), nil}
@@ -139,7 +139,9 @@ defmodule Gatehouse.Handback.Slot do
     match?({_, 0}, System.cmd("git", ["check-ignore", "-q", path], cd: root))
   end
 
-  defp lock(path, retry?) do
+  @doc "Takes the lock file `path` for this OS process, or `:busy` while a live one holds it."
+  @spec lock(Path.t(), boolean()) :: :ok | :busy
+  def lock(path, retry? \\ true) do
     case File.open(path, [:write, :exclusive]) do
       {:ok, io} ->
         IO.write(io, System.pid())
