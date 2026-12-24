@@ -20,6 +20,8 @@ The gap: none of the three walks is bounded by what changed since the last one (
 - **The share walk does not enter a directory that is already shared, three or more levels down (`deployment/FR-2635`).** Every entry up to three levels below the shared directory is still tested as `deployment/FR-414` says. A directory deeper than two levels that is in the loop group, set-group-ID and has every group bit its owner has is not entered: what is created below it inherits the group. A converge on a settled host reads the top three levels and little else.
 - **A claim-lock waiter backs off (`deployment/FR-2636`).** The nap between tries doubles from 0.1 s to 2 s, each with up to half again of random jitter, and the bound is 360 s of wall time, as the 3600 naps of 0.1 s were.
 
+- **The health jobs read only what changed (`deployment/FR-9365`).** On 2026-12-24 the jobs made 3644 of the 6735 reads a second of 178. `lagrange-agent-share-access` ran `setfacl` on every session directory each minute; the `mix` shim ran `git add -A` over the steward checkout before each pass (176 s of one pass); the pass's timer counted from its start, so it never rested. Each is now bounded by a stamp, by `HEAD` and the mirror's refs, or by the end of the last run, and `--tags health` converges these jobs alone.
+
 ## Non-Goals
 
 - `deployment/FR-524`, `FR-564` and `FR-577` (cache prune, one walk, time bound) stay their own drafts.
@@ -35,7 +37,7 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: `coding-loop/FR-2633` (added), beside `coding-loop/FR-2242`.
-- `deployment`: `deployment/FR-2635` and `deployment/FR-2636` (added), beside `deployment/FR-414` and `deployment/FR-1939`.
+- `deployment`: `deployment/FR-2635`, `deployment/FR-2636` and `deployment/FR-9365` (added), beside `deployment/FR-414` and `deployment/FR-1939`.
 
 ## Metric
 

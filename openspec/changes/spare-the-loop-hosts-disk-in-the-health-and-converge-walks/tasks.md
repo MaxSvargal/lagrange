@@ -13,3 +13,18 @@
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_lane_gate_claim_lock_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the nap stays at 0.1 s
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_claim_lock_test.exs -- `deployment/FR-2636/S1` (over 10 naps)
+
+## 2. The health jobs (`deployment/FR-9365`)
+
+- [x] 2.1 Write `deployment/FR-9365/S1` and `S2` in `packages/lagrange_host/test/loop_host_agent_share_test.exs`; S1 is red on the base, which grants the whole tree each pass. Then stamp each tree in `lagrange-agent-share-access`. {tokens: 20000} {tier: standard}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_agent_share_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-agent-share-access -- the stamp is never read, so every pass grants the whole tree
+  Caught-by: packages/lagrange_host/test/loop_host_agent_share_test.exs -- `deployment/FR-9365/S1` (six `setfacl` calls with nothing changed)
+- [ ] 2.2 Write `deployment/FR-9365/S3` in `packages/lagrange_host/test/loop_host_health_loop_checkout_test.exs` and `S4` in `packages/lagrange_host/test/loop_host_mix_test.exs`, red on the base. Then keep the ahead count under the hash of `HEAD` and the mirror's refs, and read `LAGRANGE_MIX_COMMITTED` in `lagrange-mix`. {tokens: 25000} {tier: standard}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_health_loop_checkout_test.exs test/loop_host_mix_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- `LAGRANGE_MIX_COMMITTED` is ignored, so the work tree is added
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `deployment/FR-9365/S4`
+- [x] 2.3 Write `deployment/FR-9365/S5` in `packages/lagrange_host/test/loop_host_health_test.exs` and `S6` in `packages/lagrange_host/test/host_converge_tags_test.exs`, red on the base. Then pace the timer from the end, run the pass at idle I/O and tag the health tasks. {tokens: 15000} {tier: standard}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test --include local_play test/loop_host_health_test.exs test/host_converge_tags_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-health.timer.j2 and packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml -- `OnUnitActiveSec` and no `health` tag
+  Caught-by: packages/lagrange_host/test/loop_host_health_test.exs -- `deployment/FR-9365/S5`; packages/lagrange_host/test/host_converge_tags_test.exs -- `deployment/FR-9365/S6`

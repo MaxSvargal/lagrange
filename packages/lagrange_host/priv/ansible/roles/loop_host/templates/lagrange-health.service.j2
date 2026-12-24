@@ -10,6 +10,7 @@ EnvironmentFile={{ lagrange_steward_etc }}/steward.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
+Environment="LAGRANGE_MIX_COMMITTED=1"
 Environment="LAGRANGE_HEALTH_STEP_SECONDS={{ lagrange_health_step_seconds }}"
 Environment="LAGRANGE_HEALTH_PROBE_BOUND={{ lagrange_health_probe_bound_s }}"
 Environment="LAGRANGE_HEALTH_DISK_BOUND={{ lagrange_health_disk_bound_s }}"
@@ -33,3 +34,4 @@ ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_
 ExecStopPost=/bin/sh -c 'echo "$$SERVICE_RESULT" > {{ lagrange_health_units_dir }}/.pass-result'
 TimeoutStartSec={{ lagrange_health_wall }}
 Nice=10
+IOSchedulingClass=idle

@@ -302,6 +302,16 @@ defmodule LagrangeHost.LoopHostHealthTest do
              "free lagrange 3 16\nunreachable resher\n"
   end
 
+  @tag scenario: "deployment/FR-9365/S5"
+  test "the pass is paced from its end, at idle I/O, on the committed tree" do
+    timer = File.read!(Path.join(@role, "templates/lagrange-health.timer.j2"))
+    assert timer =~ "OnUnitInactiveSec={{ lagrange_health_every }}\n"
+    refute timer =~ "OnUnitActiveSec"
+    service = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
+    assert service =~ "IOSchedulingClass=idle\n"
+    assert service =~ "Environment=\"LAGRANGE_MIX_COMMITTED=1\"\n"
+  end
+
   @tag :local_play
   @tag timeout: 300_000
   @tag scenario: "deployment/FR-1616/S2"
@@ -343,7 +353,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert service =~ "exec mix lagrange.loop health --units /run/lagrange-health"
     assert service =~ "--slo'\n"
     assert service =~ "User=lagrange-steward\n"
-    assert File.read!(Path.join(units, "lagrange-health.timer")) =~ "OnUnitActiveSec=2min\n"
+    assert File.read!(Path.join(units, "lagrange-health.timer")) =~ "OnUnitInactiveSec=2min\n"
   end
 
   @tag :local_play

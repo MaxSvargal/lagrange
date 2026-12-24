@@ -16,6 +16,7 @@
     dest: "{{ lagrange_loop_mix }}"
     owner: root
     mode: "0755"
+  tags: [health]
 
 - name: The seat runner beside it, for a light gate it runs in a warm checkout here (deployment/FR-2022)
   ansible.builtin.copy:

@@ -14,6 +14,10 @@ See proposal.md, Why. Read on base `3e5c412258`: `seatdisk()` of `lagrange-healt
 - D2. The prune rests on set-group-ID inheritance: an entry created in a set-group-ID directory of the loop group is born in that group, and the loop's units write with `UMask=0002` (`deployment/FR-565`). The top three levels are always tested, so the drift `deployment/FR-414/S3` and the pool tests place at the checkout's top and one level below it is still repaired. Options: (a) walk only what the role creates (the shared directory and each checkout): misses a hand-made `0755` directory one level down; (b) prune at any depth: a `0644` file at a checkout's top would never be repaired; (c) this. Chosen (c).
 - D3. The claim lock stays a directory: `claim_pid`, the stale test and `deployment/FR-1939`'s removal lock read it. The backoff is capped at 2 s so a freed lock waits at most 3 s for its next taker; claims last milliseconds.
 
+- D4. The stamps of the session grant live in the health run directory, so a reboot costs one whole walk. The whole walk once a day repairs a grant something else took away.
+- D5. The steward runs the health pass on the tree of `HEAD`, not on its work tree: its checkout is a mirror nobody edits (`deployment/FR-2767` alerts when it moves off), and only the snapshot of the work tree needs the walk. Every other caller of the shim keeps the snapshot.
+- D6. The tag `health` holds the disk keeper and the shim's copy, since both carry a part of the same load.
+
 ## Risks
 
 - A file written with umask `0022` below a settled directory three or more levels down stays unshared; a pool user can read it but not write it. The slot share of `deployment/FR-525` and the loop's `UMask=0002` cover the paths a pool user writes.
