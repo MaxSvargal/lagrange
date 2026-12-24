@@ -27,7 +27,22 @@
 # it looks at the _build and deps of its top and of two levels below, and at .claude/worktrees. Still
 # under PCT after the pass, it writes `<3>lagrange-disk-keeper: free F% of P, under the floor of PCT%` and exits 1, so
 # the failed unit reaches the health pass.
+#
+# The pass takes the host's walk lock (LAGRANGE_WALK_LOCK, /run/lagrange-walk.lock) and waits up to
+# LAGRANGE_WALK_LOCK_WAIT (900) s for it, so it never walks beside the health pass's disk walk; past the wait it exits 75.
+# The reclaim walk goes one top entry of a home at a time, from where the last pass stopped (the entry named in
+# LAGRANGE_DISK_KEEPER_STATE/cursor-HOME, /var/lib/lagrange/disk-keeper), and stops after LAGRANGE_DISK_KEEPER_WALL
+# (540) s of it, the entry it stops in being the next pass's first; a pass always finishes one entry or removes one
+# record. The mix deps caches of a home go once a pass has finished the round of its entries: the build links they must
+# keep are known only then (deployment/FR-9393).
 set -uo pipefail
+
+lock="${LAGRANGE_WALK_LOCK:-/run/lagrange-walk.lock}"
+if { exec 9>>"$lock"; } 2>/dev/null && ! flock -w "${LAGRANGE_WALK_LOCK_WAIT:-900}" 9; then
+  printf '<4>lagrange-disk-keeper: another walk held %s for %s s, pass skipped\n' "$lock" "${LAGRANGE_WALK_LOCK_WAIT:-900}" >&2
+  exit 75
+fi
+state="${LAGRANGE_DISK_KEEPER_STATE:-/var/lib/lagrange/disk-keeper}"
 
 path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held=
 while [ $# -gt 0 ]; do
@@ -134,18 +149,13 @@ held_entries() {
     mv -f -- "$held.new" "$held"
 }
 
-# The cwd, root and open files of every live process, one per line.
+# The cwd, root and open files of every live process, one per line: one find, since a fork per process took most of
+# a pass on a host with thousands of them.
 proc_paths() {
-  local p
   {
-    if [ ! -d /proc/self ]; then lsof -Fn 2>/dev/null | sed -n 's/^n//p'; fi
-    for p in /proc/[0-9]*; do
-      [ -d "$p" ] || continue
-      readlink "$p/cwd"
-      [ "$(readlink "$p/root")" = / ] || readlink "$p/root"
-      ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
-      :
-    done
+    if [ ! -d /proc/self ]; then lsof -Fn | sed -n 's/^n//p'; fi
+    find /proc/[0-9]*/cwd /proc/[0-9]*/root /proc/[0-9]*/fd -maxdepth 1 -type l ! \( -name root -lname / \) -printf '%l\n'
+    :
   } 2>/dev/null
 }
 
@@ -168,18 +178,20 @@ drop() {
   rm -rf --one-file-system -- "$1" || return 1
   printf 'removed %s\n' "$1"
   freed=$(( freed + ${size:-0} ))
+  progressed=1
 }
 
 # One walk of HOME: NUL-terminated "KIND<TAB>PATH" records, KIND cache (_build or deps), wt (a .git file) or git (an
 # aborted git write older than the quiet days), never in a top dot directory of HOME.
 home_walk() {
-  local level=("$1") next d sub mounts
+  local level=("$1") next d sub mounts subs first="${2:-}"
   mounts="$(awk '{ print $5 }' /proc/self/mountinfo 2>/dev/null)"
   shopt -s nullglob dotglob
   while [ "${#level[@]}" -gt 0 ]; do
     next=()
     for d in "${level[@]}"; do
-      for sub in "$d"/*/; do
+      if [ -n "$first" ]; then subs=("$first/"); else subs=("$d"/*/); fi
+      for sub in "${subs[@]}"; do
         sub="${sub%/}"
         [ ! -L "$sub" ] && [[ $'\n'"$mounts"$'\n' != *$'\n'"$sub"$'\n'* ]] || continue
         case "$sub" in
@@ -198,6 +210,7 @@ home_walk() {
       done
     done
     level=("${next[@]%/}")
+    first=
   done
 }
 
@@ -216,9 +229,12 @@ checkout() {
   done
 }
 
+# Reclaims the records of one entry; past the wall it stops only when the pass has removed something or finished an
+# entry: a record it keeps comes first again in every pass, so stopping at one would never reach the rest.
 reclaim_home() {
   local kind p d gitdir rc=0
   while IFS=$'\t' read -r -d '' kind p; do
+    if [ -n "$progressed" ] && [ "$(date +%s)" -ge "$deadline" ]; then stopped_in=1; break; fi
     case "$kind" in
       cache)
         d="${p%/*}"
@@ -246,6 +262,41 @@ reclaim_home() {
         ;;
     esac
   done < <([ "${#records[@]}" = 0 ] || printf '%s\0' "${records[@]}")
+  return "$rc"
+}
+
+# The top entries of HOME, from the one the last pass stopped at, each walked and reclaimed on its own while the wall
+# lasts. A cycle is done when a pass reaches the last entry, however many passes it took: `records` then holds the
+# records of every entry of the cycle for the mix deps caches.
+reclaim_entries() {
+  local home="$1" cursor_file records_file entries=() e i start=0 all=() rc=0 cursor
+  cursor_file="$state/cursor-${home//\//_}"
+  records_file="$state/records-${home//\//_}"
+  shopt -s nullglob
+  for e in "$home"/*/; do entries+=("${e%/}"); done
+  read -r cursor <"$cursor_file" 2>/dev/null || cursor=
+  for i in "${!entries[@]}"; do [ "${entries[$i]}" != "$cursor" ] || start="$i"; done
+  [ "$start" = 0 ] || mapfile -d '' all <"$records_file" 2>/dev/null
+  cursor= cycle_done=1
+  for e in "${entries[@]:start}"; do
+    if [ -n "$progressed" ] && [ "$(date +%s)" -ge "$deadline" ]; then cursor="$e" cycle_done=; break; fi
+    stopped_in=
+    case "${e##*/}" in .*) continue ;; esac
+    mapfile -d '' records < <(home_walk "$home" "$e")
+    reclaim_home || rc=1
+    all+=("${records[@]}")
+    progressed=1
+    if [ -n "$stopped_in" ]; then cursor="$e" cycle_done=; break; fi
+  done
+  records=("${all[@]}")
+  if mkdir -p -- "$state" 2>/dev/null; then
+    if [ -n "$cycle_done" ]; then
+      rm -f -- "$records_file"
+    else
+      { [ "${#all[@]}" = 0 ] || printf '%s\0' "${all[@]}"; } >"$records_file.new" && mv -f -- "$records_file.new" "$records_file"
+    fi
+    printf '%s\n' "$cursor" >"$cursor_file.new" && mv -f -- "$cursor_file.new" "$cursor_file"
+  fi
   return "$rc"
 }
 
@@ -311,12 +362,14 @@ done
 
 if [ "$floor" -gt 0 ] && [ "$(free_percent)" -lt "$floor" ]; then
   procs="$(proc_paths)"
+  deadline=$(( $(date +%s) + ${LAGRANGE_DISK_KEEPER_WALL:-540} ))
+  progressed=
   for home in "${homes[@]}"; do
     case "$home" in /srv | /srv/*) printf 'skipped: %s is under /srv\n' "$home"; continue ;; esac
     [ -d "$home" ] || continue
-    mapfile -d '' records < <(home_walk "$home")
-    step "reclaim in $home" reclaim_home
-    step "mix deps caches in $home" reclaim_mix_cache "$home"
+    records=() cycle_done=
+    step "reclaim in $home" reclaim_entries "$home"
+    [ -z "$cycle_done" ] || step "mix deps caches in $home" reclaim_mix_cache "$home"
   done
   step "mix scratch in $tmp" reclaim_tmp
 fi

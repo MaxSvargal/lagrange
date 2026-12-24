@@ -1,6 +1,8 @@
 # protects: coding-loop/FR-2633, the disk walk skips a seat whose top dir, .git and pack dir are unchanged since its
 # kept line, up to a day, walks a changed one again, and a walk stopped midway keeps the seats it measured;
-# deployment/FR-2637, the disk walk's unit stops it within the hour.
+# deployment/FR-2637, the disk walk's unit stops it within the hour; deployment/FR-9393, the disk walk skips its pass
+# while another walk holds the host's lock, stops measuring at its deadline or the hour's budget, reprints the last
+# line of a seat it did not measure and starts the next pass with the seat measured longest ago.
 defmodule LagrangeHost.LoopHostHealthSeatDiskIncrementalTest do
   use ExUnit.Case, async: true
 
@@ -59,6 +61,7 @@ exit 127
             {"STUB_HOMES", Path.join(dir, "homes")},
             {"STUB_DU", Path.join(dir, "du.log")},
             {"STUB_STOP_AT", "/nowhere"},
+            {"LAGRANGE_WALK_LOCK", Path.join(dir, "walk.lock")},
             {"LAGRANGE_ID", Path.join(bin, "id")},
             {"LAGRANGE_MIX_CONF", Path.join(dir, "no-mix.env")}
           ] ++ extra,
@@ -120,6 +123,72 @@ exit 127
     assert Enum.count(walked(dir), &String.ends_with?(&1, clone)) == 1, out
     assert Enum.count(walked(dir), &String.ends_with?(&1, late)) == 2, out
     assert lines(dir) =~ "seat "
+  end
+
+  defp second_clone(dir) do
+    late = Path.join(dir, "homes/gate/lane-gate/zz")
+    {_, 0} = System.cmd("git", ["init", "-q", "--initial-branch=main", late], env: @git_env)
+    late
+  end
+
+  @tag scenario: "deployment/FR-9393/S1"
+  test "a pass skips while another walk holds the host's lock", %{tmp_dir: dir, bin: bin} do
+    port =
+      Port.open({:spawn_executable, System.find_executable("flock")}, [
+        :binary,
+        args: [Path.join(dir, "walk.lock"), "sleep", "300"]
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", [to_string(pid)]) end)
+    Process.sleep(500)
+
+    {out, 0} = run(dir, bin, [])
+
+    assert out =~ "skipped: another walk holds", out
+    assert walked(dir) == []
+    refute File.exists?(Path.join(dir, "units/seatdisk-gate.txt"))
+  end
+
+  @tag scenario: "deployment/FR-9393/S2"
+  test "a pass past its deadline measures one seat and the next pass starts with the one left", %{
+    tmp_dir: dir,
+    bin: bin,
+    clone: clone
+  } do
+    late = second_clone(dir)
+    spent = [{"LAGRANGE_WALK_SECONDS", "0"}]
+
+    {out, 0} = run(dir, bin, spent)
+    assert Enum.map(walked(dir), &Path.basename/1) == ["demo"], out
+    assert lines(dir) =~ clone
+
+    {out, 0} = run(dir, bin, spent)
+    assert Enum.map(walked(dir), &Path.basename/1) == ["demo", "zz"], out
+    assert lines(dir) =~ clone and lines(dir) =~ late
+  end
+
+  @tag scenario: "deployment/FR-9393/S3"
+  test "a seat past its hour that the pass did not reach keeps its last line", %{
+    tmp_dir: dir,
+    bin: bin,
+    clone: clone
+  } do
+    late = second_clone(dir)
+    {_, 0} = run(dir, bin, [{"LAGRANGE_WALK_SECONDS", "0"}])
+    {_, 0} = run(dir, bin, [{"LAGRANGE_WALK_SECONDS", "0"}])
+    before = walked(dir)
+
+    {out, 0} =
+      run(
+        dir,
+        bin,
+        @expired ++ [{"LAGRANGE_SEATDISK_MAX_SECONDS", "0"}, {"LAGRANGE_WALK_HOUR_SECONDS", "0"}]
+      )
+
+    assert walked(dir) == before, out
+    assert lines(dir) =~ "seat ", out
+    assert lines(dir) =~ clone and lines(dir) =~ late
   end
 
   test "the disk walk's unit stops it within the hour" do

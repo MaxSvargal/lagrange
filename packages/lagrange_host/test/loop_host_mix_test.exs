@@ -503,6 +503,24 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.dir?(deps)
   end
 
+  # protects: the disk keeper calls a cache a run took up during its round fresh (deployment/FR-9393)
+  test "a run marks the deps cache it takes as used now", %{tmp_dir: dir, work: work} do
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_STAT", stat(dir, 79)}
+    ]
+
+    File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 1}\n")
+    cache = Path.join(dir, "cache/demo/deps-#{git(dir, ["-C", work, "hash-object", "mix.lock"])}")
+    {_, 0} = mix(dir, ["test"], env)
+
+    now = System.os_time(:second)
+    File.touch!(cache, now - 10 * 86_400)
+    {_, 0} = mix(dir, ["test"], env)
+
+    assert File.stat!(cache, time: :posix).mtime >= now
+  end
+
   @tag scenario: "coding-loop/FR-1919/S8"
   test "the shim reclaims its own stale and part directories older than an hour before the disk test",
        %{

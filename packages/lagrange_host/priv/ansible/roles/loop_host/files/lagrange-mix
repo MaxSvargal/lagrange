@@ -234,6 +234,8 @@ run_here() {
     mkdir -p "$d/deps"
     exec 6>> "$d.lock"
     flock 6
+    # The use marks the cache fresh for the disk keeper, whose round over a home takes several passes.
+    touch "$d"
     if [ ! -e "$mark" ]; then
       if MIX_DEPS_PATH="$d/deps" "${run[@]}" deps.get > /dev/null 2>&1; then
         : > "$mark"
@@ -538,6 +540,7 @@ if [ -n "$vm" ]; then
   elif [ -f "$top/mix.lock" ]; then lock="$(git hash-object "$top/mix.lock")"; fi
   build="$cache/$repo/build-$wc_tree-$menv"
   deps="$cache/$repo/deps-$lock"
+  [ ! -e "$deps/.done" ] || touch "$deps"
   if [ ! -e "$build/.done" ]; then
     extra=("b:build")
     [ -e "$deps/.done" ] || extra+=("d:deps")

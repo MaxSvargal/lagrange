@@ -194,17 +194,19 @@ killed() {
 # reprinted from DIR/.seatdisk-ACCOUNT.cache, "EPOCH<TAB>PATH<TAB>MTIMES<TAB>LINE", in between; an unread line is not
 # kept (coding-loop/FR-2633). Past that, a seat whose top dir, .git and pack dir mtimes (MTIMES) are unchanged keeps its
 # line up to LAGRANGE_SEATDISK_MAX_SECONDS (86400). Each measured line is appended to the cache at once, so a walk
-# its unit's timeout stops keeps what it measured.
+# its unit's timeout stops keeps what it measured. The --disk mode (deployment/FR-9393) holds the host's walk lock
+# (LAGRANGE_WALK_LOCK, /run/lagrange-walk.lock; a held lock skips the pass), measures the seat last measured longest ago
+# first, and stops measuring at the pass's deadline (LAGRANGE_WALK_SECONDS, 300) or the hour's budget
+# (LAGRANGE_WALK_HOUR_SECONDS, 540, in DIR/.walk-budget-disk); a seat not measured keeps its last line, and the first
+# tree of a pass runs to its 600 s timeout or the budget left, so the walk always advances.
 seatdisk() {
-  local home d bytes kib line cache now kept mtimes
+  local home d bytes kib line cache now kept mtimes left carried
   home="$(getent passwd "$1" | cut -d : -f 6)"
   [ -n "$home" ] || return 0
   cache="$dir/.seatdisk-$1.cache"
   now="$(date +%s)"
   : > "$cache.$$" || return 1
-  for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
-    d="${d%/}"
-    [ -e "$d/.git" ] || continue
+  while IFS=$'\t' read -r _ d; do
     mtimes="$(stat -c %.9Y -- "$d" "$d/.git" "$d/.git/objects/pack" 2>/dev/null | paste -sd , -)"
     kept="$(seat="$d" mtimes="$mtimes" since="$((now - ${LAGRANGE_SEATDISK_SECONDS:-3600}))" \
       until="$((now - ${LAGRANGE_SEATDISK_MAX_SECONDS:-86400}))" \
@@ -216,7 +218,17 @@ seatdisk() {
       printf '%s\n' "${kept##*$'\t'}"
       continue
     fi
-    bytes="$(timeout 600 du -sxb -- "$d" 2>/dev/null | awk 'NR == 1 { print $1 }')"
+    left=$((walk_deadline - $(date +%s)))
+    if [ "$left" -le 0 ] && [ -z "$walk_first" ]; then
+      carried="$(seat="$d" awk -F '\t' '$2 == ENVIRON["seat"] && NF == 4 { kept = $0 } END { if (kept != "") print kept }' "$cache" 2>/dev/null)"
+      if [ -n "$carried" ]; then
+        printf '%s\n' "$carried" >> "$cache.$$"
+        printf '%s\n' "${carried##*$'\t'}"
+      fi
+      continue
+    fi
+    if [ -n "$walk_first" ]; then left="$walk_first"; walk_first=; fi
+    bytes="$(timeout "$left" du -sxb -- "$d" 2>/dev/null | awk 'NR == 1 { print $1 }')"
     kib="$(git -c safe.directory='*' -C "$d" count-objects -v 2>/dev/null | awk '$1 == "size-garbage:" { print $2 }')"
     if [ -z "$bytes" ]; then
       printf 'unread %s du gave no total\n' "$d"
@@ -227,7 +239,13 @@ seatdisk() {
       printf '%s\t%s\t%s\t%s\n' "$now" "$d" "$mtimes" "$line" | tee -a "$cache" >> "$cache.$$"
       printf '%s\n' "$line"
     fi
-  done
+  done < <(for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
+    d="${d%/}"
+    [ -e "$d/.git" ] || continue
+    # mawk prints nothing for a missing cache, and `read` would take the path of a line with no first field as that field.
+    last="$(awk -F '\t' -v seat="$d" '$2 == seat && NF == 4 && $1 > last { last = $1 } END { print last + 0 }' "$cache" 2>/dev/null)"
+    printf '%s\t%s\n' "${last:-0}" "$d"
+  done | sort -n -s -k1,1)
   mv -f "$cache.$$" "$cache"
 }
 
@@ -424,7 +442,22 @@ read -r LAGRANGE_MIX_HOST _ <<< "${LAGRANGE_MIX_HOST:-}"
 
 case "$mode" in
   disk)
+    lock="${LAGRANGE_WALK_LOCK:-/run/lagrange-walk.lock}"
+    { exec 9>>"$lock"; } 2>/dev/null && { flock -n 9 || { printf 'skipped: another walk holds %s\n' "$lock"; exit 0; }; }
+    budget="$dir/.walk-budget-disk"
+    now="$(date +%s)"
+    read -r started spent <"$budget" 2>/dev/null || started=0
+    case "$started:${spent:-}" in *[!0-9:]* | :* | *:) started=0 spent=0 ;; esac
+    [ $((now - started)) -lt 3600 ] || { started="$now"; spent=0; }
+    hour_left=$(( ${LAGRANGE_WALK_HOUR_SECONDS:-540} - spent ))
+    [ "$hour_left" -gt 0 ] || hour_left=0
+    pass_wall="${LAGRANGE_WALK_SECONDS:-300}"
+    [ "$pass_wall" -le "$hour_left" ] || pass_wall="$hour_left"
+    walk_deadline=$((now + pass_wall))
+    walk_first=$(( hour_left < 600 ? hour_left : 600 ))
+    [ "$walk_first" -gt 0 ] || walk_first=
     for account in "$@"; do write "$account" seatdisk seatdisk "$account" || true; done
+    printf '%s %s\n' "$started" "$((spent + $(date +%s) - now))" >"$budget.$$" && mv -f "$budget.$$" "$budget"
     stamp disk
     exit 0
     ;;

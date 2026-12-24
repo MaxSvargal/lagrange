@@ -457,6 +457,54 @@ echo "/dev/x 1000 900 100 90% /"
     refute out =~ "<3>", out
   end
 
+  @tag scenario: "deployment/FR-9393/S4"
+  test "a pass waits for the host's walk lock and exits 75 when another walk still holds it", %{
+    tmp_dir: dir
+  } do
+    lock = Path.join(dir, "walk.lock")
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("flock")}, [
+        :binary,
+        args: [lock, "sleep", "300"]
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", [to_string(pid)]) end)
+    Process.sleep(500)
+
+    {out, 75} =
+      keep!(dir, [{"LAGRANGE_WALK_LOCK", lock}, {"LAGRANGE_WALK_LOCK_WAIT", "1"}])
+
+    assert out =~ "pass skipped", out
+    refute out =~ "freed", out
+  end
+
+  @tag scenario: "deployment/FR-9393/S5"
+  test "a reclaim past its wall stops after one entry and the next pass starts where it stopped",
+       %{
+         tmp_dir: dir
+       } do
+    {home, tmp, gone, kept} = reclaim_tree!(dir)
+
+    env = [
+      {"LAGRANGE_DISK_KEEPER_TMP", tmp},
+      {"LAGRANGE_DISK_KEEPER_WALL", "0"},
+      {"LAGRANGE_DISK_KEEPER_STATE", Path.join(dir, "state")},
+      {"LAGRANGE_WALK_LOCK", Path.join(dir, "walk.lock")}
+    ]
+
+    {out, 1} = keep!(dir, env, ["--floor", "25", "--home", home])
+    assert File.exists?(Path.join(home, "proj/_build")), out
+    assert File.exists?(Path.join(home, "lanes/dead")), out
+    assert Enum.any?(File.ls!(Path.join(dir, "state")), &String.starts_with?(&1, "cursor-")), out
+
+    for _ <- 1..12, do: keep!(dir, env, ["--floor", "25", "--home", home])
+
+    for f <- gone, do: refute(File.exists?(f), "#{f} remains")
+    for f <- kept, do: assert(File.exists?(f), "#{f} is gone")
+  end
+
   @tag :local_play
   @tag timeout: 300_000
   @tag scenario: "deployment/FR-1682/S3"
