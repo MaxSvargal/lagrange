@@ -4,6 +4,7 @@ defmodule Lagrange.Env do
   for `:test`, a variable the calling test declared with the test kit's
   `with_env/1` is read first, through `LagrangeTestKit.Env`, along the owner
   chain as `Lagrange.Config` reads a value, and one declared `nil` reads as unset;
+  an empty value reads as unset (`coding-loop/FR-12292`);
   compiled for any other environment, or when the test kit is not loadable
   at the call (`testing/FR-2073`), these are `System.get_env/2` and
   `System.get_env/0`.
@@ -17,14 +18,13 @@ defmodule Lagrange.Env do
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
     def get(name, default \\ nil) when is_binary(name) do
       case if(kit?(), do: LagrangeTestKit.Env.override(name), else: :error) do
-        {:ok, nil} -> default
-        {:ok, value} -> value
+        {:ok, value} -> set(value, default)
         :unset -> default
-        :error -> System.get_env(name, default)
+        :error -> set(System.get_env(name), default)
       end
     end
 
-    @doc "Every variable, the declared ones over the node's, without those declared unset."
+    @doc "Every variable with a value, the declared ones over the node's, without those declared unset."
     @spec all() :: %{String.t() => String.t()}
     def all do
       overrides()
@@ -32,6 +32,7 @@ defmodule Lagrange.Env do
         {name, value}, env when is_binary(value) -> Map.put(env, name, value)
         {name, _unset}, env -> Map.delete(env, name)
       end)
+      |> filled()
     end
 
     @doc "The `env:` a child process is started with so that it sees what `get/1` reads."
@@ -47,14 +48,19 @@ defmodule Lagrange.Env do
   else
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
-    def get(name, default \\ nil) when is_binary(name), do: System.get_env(name, default)
+    def get(name, default \\ nil) when is_binary(name),
+      do: set(System.get_env(name), default)
 
-    @doc "Every variable."
+    @doc "Every variable with a value."
     @spec all() :: %{String.t() => String.t()}
-    def all, do: System.get_env()
+    def all, do: filled(System.get_env())
 
     @doc "The `env:` a child process is started with so that it sees what `get/1` reads."
     @spec child() :: [{String.t(), String.t() | nil}]
     def child, do: []
   end
+
+  defp set(value, default), do: if(value in [nil, ""], do: default, else: value)
+
+  defp filled(env), do: Map.reject(env, fn {_name, value} -> value == "" end)
 end

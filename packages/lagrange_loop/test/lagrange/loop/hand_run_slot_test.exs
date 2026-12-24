@@ -29,9 +29,9 @@ defmodule Lagrange.Loop.HandRunSlotTest do
 
     script!(bin, "systemd-run", """
     printf '%s\\n' "$*" >> #{bin}/systemd-run.calls
-    printf '%s %s\\n' "${LAGRANGE_PATH:-none}" "${MIX_BUILD_ROOT:-none}" >> #{bin}/systemd-run.env
     ext=service
     while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+    #{Lagrange.Loop.UnitManager.setenv_sh(Path.join(bin, "systemd-run.env"))}
       case "$1" in --unit) unit=$2; shift ;; --slice) slice=$2; shift ;; --scope) ext=scope ;; esac
       shift
     done
@@ -232,7 +232,31 @@ defmodule Lagrange.Loop.HandRunSlotTest do
 
     assert [call] = deliveries(bin)
     assert call =~ "--setenv LAGRANGE_PATH --setenv MIX_BUILD_ROOT "
-    assert File.read!(Path.join(bin, "systemd-run.env")) =~ "#{runtime} #{runtime}.build\n"
+    env = File.read!(Path.join(bin, "systemd-run.env"))
+    assert env =~ "LAGRANGE_PATH=#{runtime}\nMIX_BUILD_ROOT=#{runtime}.build\n"
+  end
+
+  for value <- [nil, ""] do
+    @tag scenario: "coding-loop/FR-12292/S1"
+    test "a unit gets no variable the watch holds as #{inspect(value)}", %{dir: dir} do
+      root = repo!(dir, %{})
+      bin = manager!(dir, [])
+      run = waiting_run!(root, "c")
+
+      LagrangeTestKit.Env.with_env(%{
+        "LAGRANGE_PATH" => unquote(value),
+        "MIX_BUILD_ROOT" => unquote(value)
+      })
+
+      loop!(root, ["answer", short(run), "use the sku"], bin)
+      unit_tick(root, bin)
+
+      assert [_] = deliveries(bin)
+      env = bin |> Path.join("systemd-run.env") |> File.read!() |> String.split("\n", trim: true)
+      assert Enum.any?(env, &String.starts_with?(&1, "PATH=/"))
+      refute Enum.any?(env, &String.starts_with?(&1, ["LAGRANGE_PATH", "MIX_BUILD_ROOT"]))
+      assert Enum.filter(env, &String.ends_with?(&1, "=")) == []
+    end
   end
 
   # Three live loops in the three slots of a pool, the first in its gate, and
