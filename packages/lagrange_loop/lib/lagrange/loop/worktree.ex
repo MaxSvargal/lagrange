@@ -141,6 +141,8 @@ defmodule Lagrange.Loop.Worktree do
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
+        Git.unlock(slot)
+
         with :ok <- salvage(repo, slot, opts[:owner]),
              {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
           Slot.broken(slot, status)

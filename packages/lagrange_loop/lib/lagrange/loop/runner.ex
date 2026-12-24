@@ -2518,19 +2518,20 @@ defmodule Lagrange.Loop.Runner do
             pin_lock(st, wt, change)
             restore_kept(st, change, kept, head)
 
-          {:error, _} ->
+          {:error, reason} ->
             case {on, unmerged(wt)} do
               {{:answer, run, task}, [_ | _] = paths} ->
                 answer_merge(st, {change, run, task, kept}, paths, head)
 
               _ ->
-                base_conflict(st, change, head)
+                base_conflict(st, change, head, reason)
             end
         end
     end
   end
 
-  # A merge that conflicts only on paths the tree ignores, such as build output, drops them.
+  # A merge that conflicts only on paths the tree ignores, such as build output, drops them. The commit
+  # that ends it runs no pre-commit hook, as the merge itself runs none: the staged tree is the base's.
   defp unignored({:ok, _} = merged, _wt), do: merged
 
   defp unignored(failed, wt) do
@@ -2538,7 +2539,7 @@ defmodule Lagrange.Loop.Runner do
          {:ok, out} <- Git.run(wt, ["check-ignore", "--no-index", "--" | paths]),
          [] <- paths -- String.split(out, "\n", trim: true),
          {:ok, _} <- Git.run(wt, ["rm", "-q", "--cached", "--" | paths]) do
-      Git.run(wt, ["commit", "-q", "--no-edit"], env: Git.runner_env())
+      Git.run(wt, ["commit", "-q", "--no-edit", "--no-verify"], env: Git.runner_env())
     else
       _ -> failed
     end
@@ -2731,18 +2732,25 @@ defmodule Lagrange.Loop.Runner do
 
   defp one_line(reason), do: inspect(reason, limit: 5)
 
-  defp base_conflict(st, change, head) do
+  defp base_conflict(st, change, head, reason) do
     wt = st.worktree
     paths = unmerged(wt)
+
+    said =
+      if paths == [], do: reason |> one_line() |> String.replace(";", ",") |> String.slice(0, 400)
+
     Git.run!(wt, ["reset", "-q", "--hard", head])
     Git.run!(wt, ["clean", "-q", "-fd"])
-    record(st, nil, change, "base_conflict", %{"base" => base_ref(st), "paths" => paths})
-    {:conflict, conflict_ask(st, change, paths), paths}
+    data = %{"base" => base_ref(st), "paths" => paths}
+    record(st, nil, change, "base_conflict", if(said, do: Map.put(data, "git", said), else: data))
+
+    {:conflict, conflict_ask(st, change, if(said, do: "no path, git said: #{said}", else: paths)),
+     paths}
   end
 
   defp conflict_ask(st, change, paths) do
     "the base #{st.brings} moved and conflicts with branch #{st.branches[change]} in: " <>
-      Enum.join(paths, ", ") <>
+      Enum.join(List.wrap(paths), ", ") <>
       "; merge #{st.brings} into the branch resolving these paths, then answer"
   end
 
