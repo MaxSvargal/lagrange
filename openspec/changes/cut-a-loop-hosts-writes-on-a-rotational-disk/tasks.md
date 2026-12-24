@@ -4,11 +4,10 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/disk_io.yml -- without the rotational `when`, another disk takes the settings
   Caught-by: packages/lagrange_host/test/loop_host_disk_io_test.exs -- another disk takes none of them
 
-## 2. Seat builds in memory (`deployment/FR-9361`)
+## 2. One base export, no folder left (`deployment/FR-9361`)
 
-- [ ] 2.1 Write `deployment/FR-9361/S1` to `S3` first in `packages/lagrange_host/test/loop_host_lane_gate_disk_io_test.exs`, red on the base, where `_build` stays on disk. Then add the tmpfs mount to `disk_io.yml`, `LANE_GATE_BUILD_TMPFS` and `LANE_GATE_BUILD_MARGIN_MB` to the settings, `place_build` and `mend_build` to `lagrange-lane-gate`, and the dangling-link cleanup to the first seat's setup (design D2, D5). Verify the file on a host that is not converged. {tier: standard}
-  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- build_lru without the live-lock skip removes a held build
-  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_disk_io_test.exs -- S3 a held one stays
+- [ ] 2.1 Write `deployment/FR-9361/S1` first in `packages/gatehouse/test/gatehouse/bookkeeping/at_base_test.exs`, red on the base. Then key the export of `Gatehouse.Bookkeeping.AtBase` by the commit, not the checkout, and stream it without an archive file. {tier: standard}
+- [ ] 2.2 Write `deployment/FR-9361/S2` first in `packages/lagrange_test_kit/test/lagrange_test_kit/config_folder_test.exs`, red on the base. Then remove the folder at the end of the VM and name it to `lagrange-scratch`. {tier: standard}
 
 ## 3. Seat admission on IO (`deployment/FR-9362`)
 

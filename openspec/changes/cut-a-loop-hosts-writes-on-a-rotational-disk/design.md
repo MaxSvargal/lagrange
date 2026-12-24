@@ -4,7 +4,7 @@
   the value of its `queue/rotational` in sysfs; a container or a source lsblk
   does not know reads as not rotational, so nothing is changed there.
 - D2 The role hands the fact to the seats through the lane-gate settings
-  (`LANE_GATE_IO_FULL`, `LANE_GATE_BUILD_TMPFS`), empty on another disk; the
+  (`LANE_GATE_IO_FULL`), empty on another disk; the
   script reads no sysfs itself.
 - D3 The seat IO bound is 30, not the heavy queue's 10 (`testing/FR-9330`):
   on 178 the turns and postgres alone keep `full avg60` above 10, so a bound
@@ -12,9 +12,10 @@
   lane is not held at a pressure where its seats still run.
 - D4 Landings and a main prove are not held on IO, as for the memory floor
   (`deployment/FR-9337`): few, and every lane waits on them.
-- D5 The build directory is keyed ACCOUNT-REPO-SEAT and names its seat's
-  lock in `.holder`; eviction skips a build whose lock names a live process,
-  so no two seats share a directory and no running build is removed.
+- D5 Builds stay on disk. A tmpfs for them (the first draft of FR-9361) is
+  charged to the group of the run that writes it, and on 2026-12-24 that
+  group, not the disk, was the first limit: 47.5 GB of 49.4 with swap-out and
+  14.3 MB/s of page-cache refaults, which are disk IO of their own.
 - D6 The `/tmp/gl-*` sweep is a root timer running `find`, hourly, not a
   script copy; the daily per-account sweep (`deployment/FR-357`) stays.
 
@@ -26,6 +27,9 @@
   root mount `noatime,lazytime,commit=60`, `sda` rotational 1. Owner's
   reading of the same day: `full avg60` 25-65% for hours; jbd2 5.3 MB/s,
   seat beams 1.5 MB/s, postgres 0.16 MB/s.
+- MEASURED 2026-12-24 10:37-10:41 (178): disk busy 100%, read 29 MB/s, write
+  19 MB/s; swap-out 5.6 MB/s, page-cache refaults 14.3 MB/s; one seat's base
+  export 4.15 MB/s of the 7 MB/s its account wrote.
 - After: a later task, a day of 178 after the landing and a converge.
 
 ## Forward review
@@ -43,47 +47,41 @@ write pressure.
 ### Options
 
 Two-way door: every setting is a role variable or a settings line; removing
-the task file and the two settings lines puts the host back, and the tmpfs
-holds only rebuildable builds.
+the task file and the settings line puts the host back.
 
 ### Load and time budget
 
-A claim reads one more pressure file (microseconds). Placing a build runs
-`du -sk` on the seat's tmpfs directory and `df` once per run, in memory. A
-cold build after a reboot or an eviction costs one full compile of the seat.
+A claim reads one more pressure file (microseconds). The first run at a new
+base commit exports it, the others wait for that export and reuse it.
 
 ### Complexity
 
-Eviction is O(builds in the tmpfs), at most accounts x repositories x seats
-(today 2 x 2 x 4).
+One base tree per commit and account; the older ones go with the daily sweep.
 
 ### Resource bounds
 
-The tmpfs is capped by its `size` (40% of RAM); a seat uses it only while its
-last build plus the margin fits, and memory pressure still holds claims
-(`deployment/FR-2638`). Nothing new runs between seat runs but the hourly
-`find`.
+zswap takes at most its pool share of RAM (20%) and holds pages that would
+otherwise be written to the swap file. Nothing new runs between seat runs
+but the hourly `find`.
 
 ### Recursion and re-entry
 
-Two claims of one account place builds under their own seat locks; a claim
-never removes a build whose seat lock is live, its own excluded.
+Two runs that ask for one base at once: the first exports, the other takes
+its tree; a killed export leaves a staging folder nobody reads.
 
 ### Failure and degraded mode
 
-No tmpfs mounted, no room, or a gone directory: the seat builds on disk or
-cold, and the gate runs. A missing pressure file holds nothing.
+A failed export compares with no base, as today. A kernel without zswap
+keeps the plain swap file. A missing pressure file holds nothing.
 
 ### Security and tenancy
 
-The tmpfs is mode 1777 like `/tmp`; each account removes only directories it
-owns. No secret is read or written.
+The base tree is readable by its account only. No secret is read or written.
 
 ### Public interface
 
-New settings lines `LANE_GATE_IO_FULL`, `LANE_GATE_BUILD_TMPFS`,
-`LANE_GATE_BUILD_MARGIN_MB`; new role variables in `defaults/main.yml`
-(`lagrange_io_*`, `lagrange_lane_build_*`, `lagrange_lane_gate_io_full`,
+New settings line `LANE_GATE_IO_FULL`; new role variables in
+`defaults/main.yml` (`lagrange_io_*`, `lagrange_lane_gate_io_full`,
 `lagrange_gl_sweep_*`). Unset settings keep the old behaviour.
 
 ### Observability

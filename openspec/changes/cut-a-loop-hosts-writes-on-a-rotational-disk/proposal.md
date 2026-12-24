@@ -17,16 +17,14 @@ not keep.
 - `deployment/FR-9360`: role `loop_host` reads whether the root disk is
   rotational and, only then, keeps the root mount at
   `noatime,lazytime,commit=60` in the fstab and now, the writeback settings
-  in `/etc/sysctl.d/60-lagrange-io.conf`, and `core.fsync=committed` in each
-  mirror. On any disk a root timer removes the lane-gate run directories
+  in `/etc/sysctl.d/60-lagrange-io.conf`, `core.fsync=committed` in each
+  mirror, and zswap ahead of the swap file on the same disk (178 swapped out
+  5.6 MB/s on 2026-12-24). On any disk a root timer removes the lane-gate run directories
   `/tmp/gl-*` once 12 hours unchanged.
-- `deployment/FR-9361`: on a rotational root disk the role mounts a tmpfs at
-  `/srv/lane-build` (40% of RAM by default, in the fstab so a reboot mounts
-  it again) and `lagrange-lane-gate` puts a seat's `_build` and each
-  `packages/*/_build` there while it has room for the seat's last measured
-  build plus a margin, removing the least recently placed build no live seat
-  holds first; else the build stays on disk. A gone directory is a cold
-  build, never a failed gate.
+- `deployment/FR-9361`: the base tree a gate step compares with is exported
+  once per base commit and account, with no archive file (178 on 2026-12-24:
+  a 97 MB tar per run, the same commit exported twice within a minute, 89
+  left in `/tmp`), and a test run removes its configuration folder (1955 left).
 - `deployment/FR-9362`: on a rotational root disk a lane seat claim waits
   while IO pressure `full avg60` is at or over 30; landings, main proves and
   running seats are untouched, turns stay exempt. Lane prep keeps its own
