@@ -2818,7 +2818,7 @@ files_run() {
   cmd='root="$PWD" status=0 log="$PWD/.lane-gate-files.log" part="$PWD/.lane-gate-files.part"; : > "$log"
 fault() { grep -q "^== Compilation error in file " "$part"; }
 own_builds() {
-  for a in $(sed -nE "s/^(.*[^a-z_])?app: :([a-z0-9_]+).*/\2/p" mix.exs packages/*/mix.exs apps/*/mix.exs 2> /dev/null); do
+  for a in $(sed -nE "s/^(.*[^a-z_])?app: :([a-z0-9_]+).*/\2/p" $(git ls-files -- mix.exs "*/mix.exs") < /dev/null 2> /dev/null); do
     rm -rf "_build/test/lib/$a" packages/*/_build/test/lib/"$a"
   done
 }
