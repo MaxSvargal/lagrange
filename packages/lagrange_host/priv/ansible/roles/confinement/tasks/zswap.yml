@@ -1,0 +1,11 @@
+# Role loop_host includes this file alone on a rotational root disk (deployment/FR-9360).
+- name: The zswap parameters, written at each boot
+  ansible.builtin.template:
+    src: product-zswap.conf.j2
+    dest: "{{ lagrange_zswap_tmpfiles }}"
+    owner: "{{ lagrange_zswap_owner }}"
+    group: "{{ lagrange_zswap_group }}"
+    mode: "0644"
+  notify: Apply zswap parameters
+  when: >-
+    ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-zswap.conf.j2') | hash('sha1')) ~ '  ' ~ lagrange_zswap_tmpfiles) not in lagrange_oom_files_now.stdout_lines | default([])

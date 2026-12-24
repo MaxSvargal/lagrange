@@ -19,10 +19,11 @@ defmodule Gatehouse.Bookkeeping.AtBase do
   @prefix "gatehouse-base-"
 
   @doc """
-  `{:ok, dir}`: the base tree of the project at `root`, extracted under
-  the system's temporary directory once per base commit and reused while
-  that commit is the base, so a scan cache keyed by path stays warm; or
-  `:none` with no base to compare.
+  `{:ok, dir}`: the base tree of the project at `root`, or `:none` with no
+  base to compare. An account exports a tree once, under the system's
+  temporary directory and named by the tree's id, so every checkout and run
+  at that base reads one path and a scan cache keyed by path stays warm
+  (`deployment/FR-9361`). The daily sweep removes one no run asked for.
   """
   @spec tree(Path.t()) :: {:ok, Path.t()} | :none
   def tree(root) do
@@ -30,38 +31,37 @@ defmodule Gatehouse.Bookkeeping.AtBase do
 
     with nil <- Base.skip(root, ref),
          {:ok, fork} <- Base.fork(root, ref),
-         {:ok, prefix} <- git(root, ["rev-parse", "--show-prefix"]) do
-      extract(root, fork, String.trim_trailing(prefix, "/"))
+         {:ok, prefix} <- git(root, ["rev-parse", "--show-prefix"]),
+         {:ok, id} <- git(root, ["rev-parse", "#{fork}:#{prefix}"]) do
+      dir = Path.join(System.tmp_dir!(), "#{@prefix}#{account()}-#{id}")
+      Mix.Sync.Lock.with_lock(dir, fn -> reuse(dir) || export(root, id, dir) end)
     else
       _no_base -> :none
     end
   end
 
-  defp extract(root, fork, prefix) do
-    stem = Path.join(System.tmp_dir!(), @prefix <> digest(Path.expand(root)))
-    dir = stem <> "-" <> String.slice(fork, 0, 12)
+  # The touch keeps a tree in use from the sweep, which goes by age.
+  defp reuse(dir), do: if(File.dir?(dir) and File.touch(dir) == :ok, do: {:ok, dir})
 
-    if File.dir?(dir) do
-      {:ok, dir}
-    else
-      staging = "#{dir}.#{Gatehouse.TempPath.unique()}"
-      archive = staging <> ".tar"
-      File.mkdir_p!(staging)
+  defp export(root, id, dir) do
+    staging = "#{dir}.#{Gatehouse.TempPath.unique()}"
+    File.mkdir_p!(staging)
+    File.chmod!(staging, 0o700)
+    script = ~S(cd "$1" && git archive --format=tar "$2" | tar -xf - -C "$3")
 
-      try do
-        with {:ok, _} <-
-               git(root, ["archive", "--format=tar", "-o", archive, "#{fork}:#{prefix}"]),
-             :ok <- :erl_tar.extract(String.to_charlist(archive), [{:cwd, staging}]) do
-          for old <- Path.wildcard(stem <> "-*"), old != staging, do: File.rm_rf(old)
-          File.rename(staging, dir)
-          if File.dir?(dir), do: {:ok, dir}, else: :none
-        else
-          _failed -> :none
-        end
-      after
-        File.rm(archive)
-        File.rm_rf(staging)
+    try do
+      with {:ok, top} <- git(root, ["rev-parse", "--show-toplevel"]),
+           {_, 0} <-
+             System.cmd("bash", ["-o", "pipefail", "-c", script, "bash", top, id, staging],
+               stderr_to_stdout: true
+             ),
+           :ok <- File.rename(staging, dir) do
+        {:ok, dir}
+      else
+        _failed -> :none
       end
+    after
+      File.rm_rf(staging)
     end
   end
 
@@ -91,8 +91,12 @@ defmodule Gatehouse.Bookkeeping.AtBase do
     """
   end
 
-  defp digest(term),
-    do: :md5 |> :crypto.hash(term) |> Elixir.Base.encode16(case: :lower) |> String.slice(0, 12)
+  defp account,
+    do:
+      :md5
+      |> :crypto.hash(System.user_home!())
+      |> Elixir.Base.encode16(case: :lower)
+      |> String.slice(0, 12)
 
   defp git(root, args) do
     case System.cmd("git", args, cd: root, stderr_to_stdout: true) do

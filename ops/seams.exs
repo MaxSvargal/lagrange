@@ -669,6 +669,8 @@
       "links a timer unit to a sibling unit file in its own tmp dir, never an ancestor",
     "packages/lagrange_host/test/loop_host_health_test.exs" =>
       "links a fake `/proc` entry's `cwd` to a sibling directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_host/test/loop_host_lane_gate_disk_io_test.exs" =>
+      "links a seat's `_build` to a sibling directory in its own tmp dir, never an ancestor; the script under test removes it",
     "packages/lagrange_host/test/loop_host_lane_gate_stray_test.exs" =>
       "links a fake `/proc` entry's `cwd` to a sibling directory in its own tmp dir, never an ancestor",
     "packages/lagrange_host/test/toolchain_account_hex_test.exs" =>

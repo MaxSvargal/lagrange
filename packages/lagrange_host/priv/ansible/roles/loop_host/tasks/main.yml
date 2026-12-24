@@ -35,7 +35,7 @@
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
-- name: A rotational root disk's write settings and the seats' build tmpfs, and the run directories' sweep (deployment/FR-9360)
+- name: A rotational root disk's write settings, and the run directories' sweep (deployment/FR-9360)
   ansible.builtin.import_tasks: disk_io.yml
 
 - name: The hourly canary seeded on its empty mirror, with the timer that reopens it (deployment/FR-1673)

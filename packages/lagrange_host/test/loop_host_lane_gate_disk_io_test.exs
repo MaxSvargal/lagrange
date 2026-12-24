@@ -1,9 +1,6 @@
 # protects: deployment/FR-9362 on a rotational root disk a lane claim is refused with 75, starting nothing, while IO
 # pressure `full avg60` is at or over LANE_GATE_IO_FULL (30, rendered by the role) and admitted under it; with no bound
-# (another disk) and for a landing it is admitted as before; deployment/FR-9361 a seat's _build and packages/*/_build
-# are links into its own directory on the build tmpfs while it has room for the last measured build plus the margin,
-# else directories on disk, the least recently placed build no live seat holds is removed first, and a gone
-# directory is a cold build
+# (another disk) and for a landing it is admitted as before; a _build link in a seat's clone is never followed
 defmodule LagrangeHost.LoopHostLaneGateDiskIoTest do
   use ExUnit.Case, async: true
 
@@ -12,8 +9,6 @@ defmodule LagrangeHost.LoopHostLaneGateDiskIoTest do
   @moduletag timeout: 300_000
 
   import LagrangeHost.LoopHostCase
-
-  @shm "/dev/shm/lagrange-lane-build-test-#{System.pid()}"
 
   @bins %{
     "getent" => ~S|#!/bin/sh
@@ -33,11 +28,6 @@ exec "$@"
     "nproc" => ~S|#!/bin/sh
 echo 64
 |,
-    "df" => ~S"""
-    #!/bin/sh
-    if [ -n "$STUB_EVICTEE" ] && [ -d "$STUB_EVICTEE" ]; then free=1; else free=999999999; fi
-    printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\ntmpfs 999999999 0 %s 0%% /x\n' "$free"
-    """,
     "systemd-run" => ~S|#!/bin/sh
 while [ "${1#--}" != "$1" ]; do
   case "$1" in
@@ -78,8 +68,7 @@ exec "$@"
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [%{"name" => "demo", "branch" => "develop", "prepush" => true}],
         "lagrange_loop_owner" => %{"name" => "dev1"},
-        "lagrange_io_rotational_root" => true,
-        "lagrange_lane_build_tmpfs" => @shm
+        "lagrange_io_rotational_root" => true
       },
       ~w(accounts_exist.yml mirrors.yml checkouts.yml),
       [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}]
@@ -87,8 +76,6 @@ exec "$@"
   end
 
   setup_all do
-    on_exit(fn -> File.rm_rf!(@shm) end)
-
     once(__MODULE__, fn dir ->
       seed_mirror(dir)
       {_, 0} = converge(dir)
@@ -98,8 +85,6 @@ exec "$@"
 
   setup context do
     %{tmp_dir: dir} = copy(context)
-    File.rm_rf!(@shm)
-    File.mkdir_p!(@shm)
     File.write!(Path.join(dir, "log"), "")
     File.write!(Path.join(dir, "loadavg"), "5.00 5.00 5.00 3/900 1234\n")
 
@@ -120,8 +105,6 @@ exec "$@"
   defp home(dir), do: Path.join([dir, "homes", "dev1"])
   defp clone(dir), do: Path.join(home(dir), "lane-gate/demo")
   defp settings(dir), do: Path.join(home(dir), ".config/lagrange/lane-gate-demo.env")
-  defp seat_dir, do: Path.join(@shm, "#{user()}-demo-1")
-  defp build_root(dir), do: seat_dir() <> clone(dir)
 
   defp io(dir, full_avg60) do
     File.write!(
@@ -200,6 +183,9 @@ exec "$@"
     assert out =~ "io pressure 44.03 at or over the bound 30 (full avg60); the host is busy", out
     refute started?(dir), out
 
+    io(dir, "30.00")
+    assert {_, 75} = entry(dir)
+
     io(dir, "29.50")
     {out, 0} = entry(dir)
     assert out =~ "precommit ran", out
@@ -208,7 +194,7 @@ exec "$@"
   @tag scenario: "deployment/FR-9362/S2"
   test "S2 with no bound, and for a landing, IO pressure holds nothing", %{tmp_dir: dir} do
     io(dir, "44.03")
-    {out, 0} = entry(dir, [], ["--class", "land"])
+    {out, 0} = entry(dir, [], ["precommit", "--class", "land"])
     assert out =~ "precommit ran", out
 
     File.write!(
@@ -224,63 +210,16 @@ exec "$@"
     assert out =~ "precommit ran", out
   end
 
-  @tag scenario: "deployment/FR-9361/S1"
-  test "S1 a seat builds in its own tmpfs directory, again after the directory is gone", %{
-    tmp_dir: dir
-  } do
-    {out, 0} = entry(dir)
-    assert out =~ "lane-gate: seat 1 of demo builds in #{seat_dir()}", out
+  test "a _build link into another build is removed, and that build stays", %{tmp_dir: dir} do
+    other = Path.join(dir, "other/_build")
+    File.mkdir_p!(other)
+    File.write!(Path.join(other, "kept"), "")
+    File.rm_rf!(Path.join(clone(dir), "_build"))
+    File.ln_s!(other, Path.join(clone(dir), "_build"))
 
-    assert File.read_link!(Path.join(clone(dir), "_build")) ==
-             Path.join(build_root(dir), "_build")
-
-    assert File.read_link!(Path.join(clone(dir), "packages/p/_build")) ==
-             Path.join(build_root(dir), "packages/p/_build")
-
-    assert File.read!(Path.join(clone(dir), "_build/../packages/p/mix.exs")) == "# a package\n"
-    assert File.read!(Path.join(clone(dir), "packages/p/_build/../mix.exs")) == "# a package\n"
-
-    assert File.read!(Path.join(home(dir), "loops/logs/lane-gate-demo-1.build-kb")) =~ ~r/^\d+\n$/
-
-    File.rm_rf!(seat_dir())
     {out, 0} = entry(dir)
     assert out =~ "precommit ran", out
-    assert File.dir?(Path.join(build_root(dir), "_build"))
-  end
-
-  @tag scenario: "deployment/FR-9361/S2"
-  test "S2 with no room for the last build a seat builds on disk", %{tmp_dir: dir} do
-    {_, 0} = entry(dir)
-    File.write!(Path.join(home(dir), "loops/logs/lane-gate-demo-1.build-kb"), "999999999999\n")
-
-    {out, 0} = entry(dir)
-    assert out =~ "lane-gate: seat 1 of demo builds on disk:", out
     assert {:error, _} = File.read_link(Path.join(clone(dir), "_build"))
-    refute File.exists?(seat_dir())
-  end
-
-  @tag scenario: "deployment/FR-9361/S3"
-  test "S3 the least recently placed build no live seat holds goes first; a held one stays", %{
-    tmp_dir: dir
-  } do
-    stale = Path.join(@shm, "#{user()}-other-1")
-    File.mkdir_p!(Path.join(stale, "_build"))
-    File.write!(Path.join(stale, ".holder"), Path.join(dir, "gone.lock") <> "\n")
-
-    {out, 0} = entry(dir, [{"STUB_EVICTEE", stale}])
-    assert out =~ "lane-gate: seat 1 of demo removes the build #{user()}-other-1", out
-    refute File.exists?(stale)
-    assert out =~ "builds in #{seat_dir()}", out
-
-    held = Path.join(@shm, "#{user()}-other-2")
-    lock = Path.join(dir, "held.lock")
-    File.mkdir_p!(Path.join(held, "_build"))
-    File.mkdir_p!(lock)
-    File.write!(Path.join(lock, "pid"), System.pid() <> "\n")
-    File.write!(Path.join(held, ".holder"), lock <> "\n")
-
-    {out, 0} = entry(dir, [{"STUB_EVICTEE", held}])
-    assert File.exists?(held)
-    assert out =~ "builds on disk", out
+    assert File.ls!(other) == ["kept"]
   end
 end

@@ -18,6 +18,12 @@
   14.3 MB/s of page-cache refaults, which are disk IO of their own.
 - D6 The `/tmp/gl-*` sweep is a root timer running `find`, hourly, not a
   script copy; the daily per-account sweep (`deployment/FR-357`) stays.
+- D7 The base export is named by the account and the git tree id of the fork,
+  not its commit id: `Gatehouse.Base.fork/2` makes a merge commit of its own
+  on each run when the base and its upstream diverge, so one base has many
+  commit ids and one tree id. The checkout's path is not in the name.
+- D8 The snapshot of a clean worktree is HEAD's tree, read with no copy of
+  the index (`Lagrange.Loop.Worktree.snapshot_tree/1`).
 
 ## Measurements
 
@@ -86,15 +92,14 @@ New settings line `LANE_GATE_IO_FULL`; new role variables in
 
 ### Observability
 
-A seat's first lines say `builds in DIR`, `builds on disk: ...` or `removes
-the build NAME`; a held claim says `io pressure P at or over the bound B
-(full avg60)`. The record `lane-gate-REPO-SEAT.build-kb` holds each build's
-size. IO pressure `full avg60` on the health pass is the number to watch.
+A held claim says `io pressure P at or over the bound B (full avg60)`. IO
+pressure `full avg60` on the health pass is the number to watch.
 
 ### Second and third step
 
-With seats in memory the next writer is the agents' worktrees; a lane's
-`_build` could move the same way.
+The next writers are the seats' and the agents' builds, which stay on disk
+(D5), and git's own files. The IO weights of the units need the `io`
+controller delegated to user units, which 178 does not do.
 
 ### Grounding
 
