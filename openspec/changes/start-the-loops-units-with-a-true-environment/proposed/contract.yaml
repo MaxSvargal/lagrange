@@ -1,0 +1,9 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-12292/S1
+    test: test/lagrange/loop/hand_run_slot_test.exs
+    app: lagrange_loop
