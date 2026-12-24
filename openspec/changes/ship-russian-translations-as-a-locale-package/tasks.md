@@ -5,12 +5,12 @@
 - [ ] 1.3 Add the locale check task to gatehouse (design D3); verify `platform/FR-211/S1` and `S2`; oracle: comparing against the current tree instead of the dependency's templates passes S2.
   SCR-001: the task runs in each product's gate against the `.pot` templates of the Lagrange packages in that product's deps (design D3); S1 and S2 read for the product's catalogues.
 
-- [ ] 1.4 Offer only served languages in `LagrangeWeb.LocaleHook` and label them through D1's fallback (design D6); verify `platform/FR-210/S4` and `S5` in `packages/lagrange_web_kit/test/lagrange_web/locale_package_test.exs` with a fixture locale backend and no `ru` catalogue in the kernel; oracle: keeping `Locale.values/0` in the picker fails S5, and a label read from the kernel's own backend only renders "Russian" and fails S4.
+- [ ] 1.4 Offer only served languages in `LagrangeWeb.LocaleHook` and label them through D1's fallback (design D6); verify `platform/FR-210/S4` and `S5` in `packages/lagrange_web_kit/test/lagrange_web/locale_package_test.exs` with a fixture locale backend and no `ru` catalogue in the kernel; oracle: keeping `Locale.values/0` in the picker fails S5, and a label read from the kernel's own backend only renders "Russian" and fails S4. {tier: standard}
   SCR-001: the fixture locale backend stands for a product's own backend, and the test lives at `packages/lagrange_web_kit/test/lagrange_web/product_locale_test.exs` (`proposed/contract.yaml`); S1 and S4 read "the product's own catalogues".
 
 ## 2. The locale package (superseded by SCR-001)
 
-- [ ] 2.1 {person: person/001-create-the-lagrange-locale-ru-repository.md} Create the `lagrange_locale_ru` repository from the current `ru` catalogues of web kit, kernel, billing and hosting and the Russian examples of `reader.progress.md`; run the locale check.
+- [ ] 2.1 {person: person/001-create-the-lagrange-locale-ru-repository.md} Create the `lagrange_locale_ru` repository from the current `ru` catalogues of web kit, kernel, billing and hosting and the Russian examples of `reader.progress.md`; run the locale check. {tier: standard}
   Deferred until 1.1 to 1.3 land: it is a new repository a person creates.
   Recommended: create the lagrange_locale_ru repository now, from the current catalogues, before task 3.1 deletes them here.
   Superseded by SCR-001 ("in each product", owner, 2026-11-05): no `lagrange_locale_ru` repository is created, and this is no Lagrange task. Each product copies the catalogues itself; see "Handoff to the products". A person may delete this line.

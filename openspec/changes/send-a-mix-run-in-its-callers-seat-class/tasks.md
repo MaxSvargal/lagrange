@@ -12,4 +12,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate send-a-mix-run-in-its-callers-seat-class --strict`. Verify each exits 0. {no-behavior: gate runs}
+- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate send-a-mix-run-in-its-callers-seat-class --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}

@@ -7,7 +7,7 @@
 
 ## 2. Split without changing
 
-- [ ] 2.1 Record the baseline: run the upgrade tests of `lagrange_kernel`, `lagrange_web_kit`, `lagrange_storage`, `lagrange_billing` and `lagrange_model_access` (`git ls-files 'packages/*/test/**/*upgrade*'`) and keep the counts. Verify: the counts are in the commit message. {no-behavior: a recorded baseline}
+- [ ] 2.1 Record the baseline: run the upgrade tests of `lagrange_kernel`, `lagrange_web_kit`, `lagrange_storage`, `lagrange_billing` and `lagrange_model_access` (`git ls-files 'packages/*/test/**/*upgrade*'`) and keep the counts. Verify: the counts are in the commit message. {no-behavior: a recorded baseline} {tier: standard}
 - [ ] 2.2 Move the kernel's dated steps of design "Target interface" (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:460-1105` and the helpers only they use) verbatim into `packages/lagrange_kernel/lib/lagrange/product/upgrade/kernel.ex` as `Lagrange.Product.Upgrade.Kernel`, and point `lagrange_kernel.upgrade.ex` and `upgrade/connection.ex` at it. Verify the counts of 2.1 and `git diff --stat main -- 'packages/*/test'` showing only task 1's files. {tokens: 50000}
   Fault-injection plan: drop `declare_locales/1` from the kernel task's step list; `upgrade/declare_locales_test.exs` fails.
 - [ ] 2.3 Tag `Lagrange.Product.Upgrade` `@moduledoc tier: :extension`, add the `step()` type and the `@spec`s by design "Target interface", copied from the code's arities. Verify `mix compile --warnings-as-errors` in `packages/lagrange_kernel`, `git grep -n -E "Lagrange\.(Accounts|Platform|Product\b)|Gettext" packages/lagrange_kernel/lib/lagrange/product/upgrade.ex` prints nothing, and the counts of 2.1. {tokens: 20000}
@@ -17,4 +17,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix xref graph --source lib/lagrange/product/upgrade.ex --sink lib/lagrange/product/upgrade/kernel.ex` in `packages/lagrange_kernel` (no path), then `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate split-the-upgrade-step-interface-from-the-kernels-steps --strict`. Verify all green. {no-behavior: gate runs}
+- [ ] 3.1 Run `mix xref graph --source lib/lagrange/product/upgrade.ex --sink lib/lagrange/product/upgrade/kernel.ex` in `packages/lagrange_kernel` (no path), then `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate split-the-upgrade-step-interface-from-the-kernels-steps --strict`. Verify all green. {no-behavior: gate runs} {tier: standard}

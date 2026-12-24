@@ -14,9 +14,9 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate} Run `mix precommit`, `mix openspec.check` and `openspec validate run-the-gate-steps-beside-the-suites --strict`; oracle: all three report no finding.
+- [ ] 3.1 {no-behavior: gate} Run `mix precommit`, `mix openspec.check` and `openspec validate run-the-gate-steps-beside-the-suites --strict`; oracle: all three report no finding. {tier: standard}
 
 ## 4. Measurement
 
-- [ ] 4.1 {no-behavior: measurement} Run `mix prepush` on the loop host at a commit that carries this change and record the wall time against 1663 s (`affected` 999 s); oracle: the total falls by about the time of the steps now beside the suites and the printed step order, exit code and `_build/prepush.passed` row are unchanged.
+- [ ] 4.1 {no-behavior: measurement} Run `mix prepush` on the loop host at a commit that carries this change and record the wall time against 1663 s (`affected` 999 s); oracle: the total falls by about the time of the steps now beside the suites and the printed step order, exit code and `_build/prepush.passed` row are unchanged. {tier: standard}
   Open: UNMEASURED. The brief forbids a local `mix prepush`, and the loop host run follows the commit.

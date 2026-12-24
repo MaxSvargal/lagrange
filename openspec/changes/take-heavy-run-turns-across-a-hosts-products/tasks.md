@@ -8,7 +8,7 @@
 
 - [x] 2.1 {person: person/001-converge-the-host-bound-on-the-loop-host.md} After 1.1, write the bound into the `loop_host` role's tenant environment and `prepush` units, and wrap a product's script push gate in `mix gatehouse.heavy --` (design D3), with the role's Molecule scenario asserting the variable in the unit. Verify the scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
   Evidence: on the staging loop host dev1, 2026-11-16, the role converge wrote the bound and a user unit prints `GATEHOUSE_HOST_HEAVY_RUNS=2` (`systemd-run --user --wait --pipe printenv`); converge failed=0. The Molecule scenario asserts the variable (`molecule/loop_host/verify.yml:369-370`). `mix host.converge --check` reported changed=3 from repo.yml and retire.yml tasks that are not idempotent, unrelated to this bound; change lane/converge-idempotent fixes them.
-- [ ] 2.2 {person: person/002-measure-two-products-prepush-together.md} Start the RESHER and Lagrange `prepush` together on the loop host twice and record the wall-clock and the timeout count under this task with `MEASURED <date>`. {no-behavior: a measurement}
+- [ ] 2.2 {person: person/002-measure-two-products-prepush-together.md} Start the RESHER and Lagrange `prepush` together on the loop host twice and record the wall-clock and the timeout count under this task with `MEASURED <date>`. {no-behavior: a measurement} {tier: standard}
 
 ## 3. Gates
 

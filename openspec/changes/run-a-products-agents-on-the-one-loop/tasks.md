@@ -11,14 +11,14 @@
 
 ## 2. Loop guard
 
-- [ ] 2.1 Write `coding-loop/FR-291/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/guard_test.exs`. Verify both fail first. Oracle: S1 passes when `mix ecto.drop --help` is refused but `mix ecto.drop` is not.
+- [ ] 2.1 Write `coding-loop/FR-291/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/guard_test.exs`. Verify both fail first. Oracle: S1 passes when `mix ecto.drop --help` is refused but `mix ecto.drop` is not. {tier: standard}
 - [ ] 2.2 Add `mix lagrange.loop guard` with the framework list from design's diff table, the `loop: [guard: [deny:]]` key in `Lagrange.Loop.Config`, and the hook in `Prompt.settings/0`. Verify 2.1 and the `lagrange_loop` suite; document the key in the README's adoption section. Oracle: the README key test of `coding-loop/FR-212` fails without the mention.
 
 ## 3. Products (after the pin)
 
 - [ ] 3.1 Axonn: remove the `pawl hook` entries from `.claude/settings.json`; delete `.loop/`, `docker/compose.loop.yml`, `Dockerfile.loop`, `loop-provision.sh` and `.claude/hooks/guard-bash.sh` with its `test-hooks.sh` cases; set `loop: [gate_commands:, prepare:, landing: :branch]`; run `mix lagrange.loop setup` and one attended local run on a scratch change. Verify `mix precommit`, `test-hooks.sh`, and that the run ends on its branch with the guard refusing a scripted `mix ecto.drop`. Oracle: `git grep -n pawl -- .claude .gatehouse.exs` is empty.
-- [ ] 3.2 Reelsberry: take the pin. Verify a session refuses an edit inside a derived region. {no-behavior: adoption check}
+- [ ] 3.2 Reelsberry: take the pin. Verify a session refuses an edit inside a derived region. {no-behavior: adoption check} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 `mix precommit`, the `gatehouse_openspec` and `lagrange_loop` suites and `mix openspec.check` are green. {no-behavior: gate runs}
+- [ ] 4.1 `mix precommit`, the `gatehouse_openspec` and `lagrange_loop` suites and `mix openspec.check` are green. {no-behavior: gate runs} {tier: standard}

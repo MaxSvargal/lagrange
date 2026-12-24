@@ -1,11 +1,11 @@
 ## 1. Find what names a table
 
-- [ ] 1.1 List every persisted resource that takes `Lagrange.Resource.PlatformRepo` and every one that sets its repo another way, with `git grep`; record the list in design.md. Verify the list names each `table(` under `packages/*/lib` that a platform resource declares. {no-behavior: a recorded inventory}
-- [ ] 1.2 List every raw SQL string (`fragment(`, `execute(`, `Repo.query`, `Postgrex.query`) under `packages/*/lib` and `packages/*/priv/repo/migrations` that names a platform table or the literal `'public'`; record file and line in design.md. Verify the list holds `platform_release_database.ex:146` and `:149`. {no-behavior: a recorded inventory}
+- [ ] 1.1 List every persisted resource that takes `Lagrange.Resource.PlatformRepo` and every one that sets its repo another way, with `git grep`; record the list in design.md. Verify the list names each `table(` under `packages/*/lib` that a platform resource declares. {no-behavior: a recorded inventory} {tier: standard}
+- [ ] 1.2 List every raw SQL string (`fragment(`, `execute(`, `Repo.query`, `Postgrex.query`) under `packages/*/lib` and `packages/*/priv/repo/migrations` that names a platform table or the literal `'public'`; record file and line in design.md. Verify the list holds `platform_release_database.ex:146` and `:149`. {no-behavior: a recorded inventory} {tier: standard}
 
 ## 2. The schema
 
-- [ ] 2.1 Read `:table_schema` through the kernel's Config module and set `schema` in `Lagrange.Resource.PlatformRepo` (D2); write `platform/FR-245/S2` in `packages/lagrange_kernel/test/lagrange/platform_table_schema_test.exs`; verify S2 and `mix ash.codegen --check` (no snapshot change); oracle: a fragment that always sets `"public"` explicitly changes the snapshots and fails the codegen check.
+- [ ] 2.1 Read `:table_schema` through the kernel's Config module and set `schema` in `Lagrange.Resource.PlatformRepo` (D2); write `platform/FR-245/S2` in `packages/lagrange_kernel/test/lagrange/platform_table_schema_test.exs`; verify S2 and `mix ash.codegen --check` (no snapshot change); oracle: a fragment that always sets `"public"` explicitly changes the snapshots and fails the codegen check. {tier: standard}
 - [ ] 2.2 Run the platform's migration paths with `prefix:` and create the schema first (D3), and qualify each raw SQL row of 1.2 that runs in a migration; write `platform/FR-245/S1` in the same file over a database seeded with the product's five same-named tables; verify S1; oracle: an unprefixed run fails S1 on `relation "users" already exists`, and one unqualified `execute` writes to the product's table and fails S1's row check.
 - [ ] 2.3 Refuse the split at migrate (D4); write `platform/FR-245/S3`; verify it; oracle: a check that reads only the named schema lets S3 create a second set of tables.
 
@@ -17,4 +17,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-platform-tables-apart-from-a-products --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-platform-tables-apart-from-a-products --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

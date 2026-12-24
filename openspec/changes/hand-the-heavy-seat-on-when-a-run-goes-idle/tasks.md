@@ -9,8 +9,8 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 2. Measure
 
-- [ ] 2.1 {no-behavior: measurement} After 1.1 reaches the check host, read the queue waits of runs queued behind a full Axonn prepush, before and after. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+- [ ] 2.1 {no-behavior: measurement} After 1.1 reaches the check host, read the queue waits of runs queued behind a full Axonn prepush, before and after. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hand-the-heavy-seat-on-when-a-run-goes-idle --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hand-the-heavy-seat-on-when-a-run-goes-idle --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

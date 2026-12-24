@@ -14,7 +14,7 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix compile --warnings-as-errors` in `packages/lagrange_loop` and `packages/lagrange_host`, `mix openspec.check` and `openspec validate move-a-products-pin-to-each-stable-tag --strict`. Verify each exits 0. {tokens: 5000} {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix compile --warnings-as-errors` in `packages/lagrange_loop` and `packages/lagrange_host`, `mix openspec.check` and `openspec validate move-a-products-pin-to-each-stable-tag --strict`. Verify each exits 0. {tokens: 5000} {no-behavior: gate runs; no logic} {tier: standard}
 
 ## Open questions
 

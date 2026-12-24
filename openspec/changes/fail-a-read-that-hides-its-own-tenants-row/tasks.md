@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate fail-a-read-that-hides-its-own-tenants-row --strict`, `mix gatehouse.openspec.check`, `mix gatehouse.step proposal_checks` and the lane gate. Verify each exits 0. {no-behavior: gate runs} {tokens: 3000}
+- [ ] 3.1 Run `openspec validate fail-a-read-that-hides-its-own-tenants-row --strict`, `mix gatehouse.openspec.check`, `mix gatehouse.step proposal_checks` and the lane gate. Verify each exits 0. {no-behavior: gate runs} {tokens: 3000} {tier: standard}

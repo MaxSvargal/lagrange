@@ -21,7 +21,7 @@
 - [x] 3.1 Write `coding-loop/FR-154/S1` and `S2` first in `packages/gatehouse_openspec/test/claude_plugin/lane_commands_skill_test.exs`; red on `main`. Then rewrite step 3 of "Start lanes" and the removal in "Review a hand-back" of `lagrange-orchestrator/references/lanes.md`, the removal step of `lagrange-reviewer/references/landing.md`, and the notes rule in `lagrange-lane-protocol/SKILL.md` and `references/handback.md`. Verify S1, S2 and the `prompt_names` step of `mix precommit`. Oracle: removing any named command from the files fails the test, and a leftover `git worktree remove` line fails S1. {tokens: 60000}
   Fault-injection: the `mix gatehouse.lane.done` line is replaced by `git worktree remove`.
   Caught-by: `packages/gatehouse_openspec/test/claude_plugin/lane_commands_skill_test.exs`.
-- [ ] 3.2 After the next orchestrated run of at least five lanes, count from the lane reports how many lanes ended with no hand-back in the final message and how many were resumed only for a report, and record both in the design's Measurements section with `MEASURED <date>`. {tokens: 20000}
+- [ ] 3.2 After the next orchestrated run of at least five lanes, count from the lane reports how many lanes ended with no hand-back in the final message and how many were resumed only for a report, and record both in the design's Measurements section with `MEASURED <date>`. {tokens: 20000} {tier: standard}
   {no-behavior: measurement only}
 
 ## 4. Gates

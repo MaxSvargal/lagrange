@@ -22,8 +22,8 @@
 
 ## 3. Real hosts
 
-- [ ] 3.1 {person: person/001-after-1-2-and-2-2.md} After 1.2 and 2.2 and the fleet's task 2.1, add the workstation row, run `mix host.fleet seats` on the workstation, then a lane precommit while 130 runs loops. Verify the route line names 178 and the run goes there. {no-behavior: a recorded run; the logic is graded by 1.1 to 2.2}
+- [ ] 3.1 {person: person/001-after-1-2-and-2-2.md} After 1.2 and 2.2 and the fleet's task 2.1, add the workstation row, run `mix host.fleet seats` on the workstation, then a lane precommit while 130 runs loops. Verify the route line names 178 and the run goes there. {no-behavior: a recorded run; the logic is graded by 1.1 to 2.2} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-heavy-runs-to-every-check-host-of-the-fleet --strict`. Verify each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-heavy-runs-to-every-check-host-of-the-fleet --strict`. Verify each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

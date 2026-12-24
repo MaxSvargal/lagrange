@@ -40,7 +40,7 @@
 
 ## 3. Packages that publish nothing
 
-- [ ] 3.1 Write `ops/test/published_entry_points_test.exs` for `platform/FR-146/S1` and `S2` first. Verify S1 fails on `main`.
+- [ ] 3.1 Write `ops/test/published_entry_points_test.exs` for `platform/FR-146/S1` and `S2` first. Verify S1 fails on `main`. {tier: standard}
   Deferred: not reached in lane rp-surface3 (time box); its S2 also needs 3.2, which waits for remove-confusing-names.
 - [ ] 3.2 Tag the modules Axonn, Reelsberry and the product template name in `lagrange_host` and `live_optimistic`, and regenerate their snapshots. Verify 3.1.
   Deferred: after remove-confusing-names, which renames `lagrange_host` to `lagrange_deploy`; tag `LagrangeDeploy` then.

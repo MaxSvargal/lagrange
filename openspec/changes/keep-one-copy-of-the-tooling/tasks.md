@@ -9,7 +9,7 @@
 - [ ] 2.1 Move the `openspec.*` group to `gatehouse_openspec`, with tests; verify `mix test` there and the tasks running in Lagrange.
 - [ ] 2.2 {person: person/001-on-a-machine-with-the-axonn-source.md} Move the `lint`, `docs` and `migrations` group to `gatehouse`, with tests; verify `mix test` there and `mix precommit` in Lagrange. The `ops/lib` tools move under `move-the-suite-ledgers-into-gatehouse` (SCR-002). A person's task: the loop host holds no Axonn source to move from.
 - [ ] 2.3 Done when `move-the-gate-engines-into-gatehouse` has archived, which splits and moves the shared `lib` files (SCR-002); verify that change's task 4.2 is checked. Oracle: `git grep -l 'defmodule Ops\.' -- ops/lib` lists none of the 14 files.
-- [ ] 2.4 Done when `flag-a-product-copy-of-the-framework` task 2.1 is checked, which adds the copy gate (SCR-002); verify `testing/FR-927/S1` and `S2` in `test/gatehouse/product_ops_test.exs`, and that Reelsberry passes unchanged.
+- [ ] 2.4 Done when `flag-a-product-copy-of-the-framework` task 2.1 is checked, which adds the copy gate (SCR-002); verify `testing/FR-927/S1` and `S2` in `test/gatehouse/product_ops_test.exs`, and that Reelsberry passes unchanged. {tier: standard}
 
 ## 3. Deploy
 

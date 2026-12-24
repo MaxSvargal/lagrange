@@ -21,4 +21,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Verify `git grep -n '~r.*- \\\[' -- packages/gatehouse_openspec/lib` lists only `tasks.ex`, then run `mix precommit`, the `gatehouse_openspec` suite, `mix gatehouse.openspec.check` and `openspec validate read-every-task-line-through-one-parser --strict`; each exits 0. {no-behavior: gate runs} {tokens: 8000}
+- [ ] 4.1 Verify `git grep -n '~r.*- \\\[' -- packages/gatehouse_openspec/lib` lists only `tasks.ex`, then run `mix precommit`, the `gatehouse_openspec` suite, `mix gatehouse.openspec.check` and `openspec validate read-every-task-line-through-one-parser --strict`; each exits 0. {no-behavior: gate runs} {tokens: 8000} {tier: standard}

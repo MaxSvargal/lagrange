@@ -11,5 +11,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate heal-a-diverged-loop-base --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000}
-- [ ] 2.2 After the loop host runs this code for a week, record each divergence with its minutes to heal against the proposal's baseline in `docs/agents/measurements.md` as MEASURED. {after: 2.1} {no-behavior: a measurement} {tokens: 5000}
+- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate heal-a-diverged-loop-base --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 2.2 After the loop host runs this code for a week, record each divergence with its minutes to heal against the proposal's baseline in `docs/agents/measurements.md` as MEASURED. {after: 2.1} {no-behavior: a measurement} {tokens: 5000} {tier: standard}

@@ -4,4 +4,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate take-a-store-snapshot-without-a-sandbox --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate take-a-store-snapshot-without-a-sandbox --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

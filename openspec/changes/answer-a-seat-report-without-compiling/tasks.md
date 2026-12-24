@@ -26,4 +26,4 @@
 
 ## 5. Adoption
 
-- [ ] 5.1 Converge the CI host and read `lagrange-lane-gate lagrange heavy seat` on a stale clone. {no-behavior: a person step} Verify: it answers in under 20 s with the build stale, and a Mac `mix prepush` routes to `loop@217.194.148.240`. {tokens: 5000}
+- [ ] 5.1 Converge the CI host and read `lagrange-lane-gate lagrange heavy seat` on a stale clone. {no-behavior: a person step} Verify: it answers in under 20 s with the build stale, and a Mac `mix prepush` routes to `loop@217.194.148.240`. {tokens: 5000} {tier: standard}

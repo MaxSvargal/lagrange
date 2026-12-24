@@ -1,6 +1,6 @@
 ## 1. Baseline
 
-- [ ] 1.1 {no-behavior: measurement} On the dev1 seat, run `mix gatehouse.durations` and record the median and samples of the four files of the proposal with `MEASURED <date>` and the load in `docs/agents/measurements.md`. Verify the rows are there. {tokens: 8000}
+- [ ] 1.1 {no-behavior: measurement} On the dev1 seat, run `mix gatehouse.durations` and record the median and samples of the four files of the proposal with `MEASURED <date>` and the load in `docs/agents/measurements.md`. Verify the rows are there. {tokens: 8000} {tier: standard}
 
 ## 2. The splits (`testing/FR-1365`)
 
@@ -34,7 +34,7 @@
 
 ## 4. Measure
 
-- [ ] 4.1 {no-behavior: measurement} After 2.3 reaches the dev1 seat, record three runs' times of every part beside 1.1 and compare with proposal.md, Metric. {tokens: 8000}
+- [ ] 4.1 {no-behavior: measurement} After 2.3 reaches the dev1 seat, record three runs' times of every part beside 1.1 and compare with proposal.md, Metric. {tokens: 8000} {tier: standard}
 
 ## 5. Gates
 

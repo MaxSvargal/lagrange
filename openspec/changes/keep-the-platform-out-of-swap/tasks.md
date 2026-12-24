@@ -18,8 +18,8 @@
 
 ## 3. Close
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check`, `openspec validate keep-the-platform-out-of-swap --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check`, `openspec validate keep-the-platform-out-of-swap --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
 
 ## 4. After the next converge
 
-- [ ] 4.1 {person: person/001-after-the-production-converge-read-the-host.md} After Axonn's production host converges with this change, read for 24 hours `/proc/pressure/memory`, swap per holder (`memory.swap.current`) and oomd kills, and write them with `MEASURED <date>` into design.md, Risks, beside the 2026-11-14 numbers. {no-behavior: a reading on the production host; the logic is graded by 1.1 to 2.3}
+- [ ] 4.1 {person: person/001-after-the-production-converge-read-the-host.md} After Axonn's production host converges with this change, read for 24 hours `/proc/pressure/memory`, swap per holder (`memory.swap.current`) and oomd kills, and write them with `MEASURED <date>` into design.md, Risks, beside the 2026-11-14 numbers. {no-behavior: a reading on the production host; the logic is graded by 1.1 to 2.3} {tier: standard}

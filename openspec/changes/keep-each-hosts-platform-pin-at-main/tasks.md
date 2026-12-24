@@ -17,4 +17,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate. Verify each exits 0. {after: 2.2} {no-behavior: gate runs} {tokens: 8000}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate. Verify each exits 0. {after: 2.2} {no-behavior: gate runs} {tokens: 8000} {tier: standard}

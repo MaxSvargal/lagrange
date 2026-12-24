@@ -1,6 +1,6 @@
 ## 1. Plan
 
-- [ ] 1.1 Put the six capability names and their requirement lists of the proposal to the owner as one SCR (`openspec/templates/scr.md`), with the sizes re-measured on the `main` of that day (the proposal holds those of 2026-11-14, when only `testing` was over the cap) and the question whether to split now, split `platform` only, or not split. Verify the SCR records the decision and date. Switch this change to the `lagrange` schema once it is answered, with the deltas of task 2.1. {tokens: 30000}
+- [ ] 1.1 Put the six capability names and their requirement lists of the proposal to the owner as one SCR (`openspec/templates/scr.md`), with the sizes re-measured on the `main` of that day (the proposal holds those of 2026-11-14, when only `testing` was over the cap) and the question whether to split now, split `platform` only, or not split. Verify the SCR records the decision and date. Switch this change to the `lagrange` schema once it is answered, with the deltas of task 2.1. {tokens: 30000} {tier: standard}
   {no-behavior: planning only}
 
 ## 2. The move
@@ -11,11 +11,11 @@
 
 ## 3. The rule and the Purposes
 
-- [ ] 3.1 Add one sentence to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md`, beside the sentence `split-the-testing-capability` task 2.2 adds: a requirement of a moved subject goes under `specs/<capability>/` with an id from `mix gatehouse.openspec.id_next <capability>`. Verify `mix gatehouse.doc_rules` reports no new finding. {tokens: 15000}
+- [ ] 3.1 Add one sentence to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md`, beside the sentence `split-the-testing-capability` task 2.2 adds: a requirement of a moved subject goes under `specs/<capability>/` with an id from `mix gatehouse.openspec.id_next <capability>`. Verify `mix gatehouse.doc_rules` reports no new finding. {tokens: 15000} {tier: standard}
   {no-behavior: one sentence of a skill reference; no logic}
 - [ ] 3.2 In the archive commit, write each new capability's Purpose and run `mix gatehouse.openspec.lock --write`. Verify `mix gatehouse.openspec.bytes` reports no spec over the cap and `mix gatehouse.openspec.lock --write` changes no digest. Oracle: a capability without a Purpose is reported by `openspec validate --strict`. {tokens: 30000}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `openspec validate bring-the-other-specs-under-their-bytes-ceilings --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. {tokens: 20000}
+- [ ] 4.1 Run `openspec validate bring-the-other-specs-under-their-bytes-ceilings --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. {tokens: 20000} {tier: standard}
   {no-behavior: gate runs; no logic}

@@ -12,4 +12,4 @@
 ## 2. Gates and the hosts
 
 - [x] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate route-a-loop-host-to-its-own-seats-first --strict` and the precommit gate. Verify each exits 0. {tokens: 10000}
-- [ ] 2.2 {needs: person} {no-behavior: a fleet edit and converges on real hosts} After landing: give `check-178` `role: [:loop, :check]` in `dev-server-host` `ops/fleet.exs`, converge 178, then 130. Verify `/etc/lagrange/mix.env` on 178 names `gate@178.172.172.255` first and a mix run of a loop on 178 takes a seat of 178. {after: 1.2} {tokens: 5000}
+- [ ] 2.2 {needs: person} {no-behavior: a fleet edit and converges on real hosts} After landing: give `check-178` `role: [:loop, :check]` in `dev-server-host` `ops/fleet.exs`, converge 178, then 130. Verify `/etc/lagrange/mix.env` on 178 names `gate@178.172.172.255` first and a mix run of a loop on 178 takes a seat of 178. {after: 1.2} {tokens: 5000} {tier: standard}

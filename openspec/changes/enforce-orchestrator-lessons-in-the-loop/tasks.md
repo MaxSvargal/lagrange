@@ -33,4 +33,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate enforce-orchestrator-lessons-in-the-loop --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 5.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate enforce-orchestrator-lessons-in-the-loop --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}

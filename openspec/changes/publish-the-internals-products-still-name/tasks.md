@@ -11,8 +11,8 @@
 ## 3. Surface
 
 - [ ] 3.1 Add the `api.snapshot` rows and one changelog entry for each package. Verify: `mix gatehouse.api` passes.
-- [ ] 3.2 In Reelsberry at this commit, `mix gatehouse.tier --ceiling openspec/internal-framework-references.ceiling` names none of the seven modules. Verify: the named count falls by 10 (the 12 references minus the 2 owned by the dependency). {no-behavior: a measurement}
+- [ ] 3.2 In Reelsberry at this commit, `mix gatehouse.tier --ceiling openspec/internal-framework-references.ceiling` names none of the seven modules. Verify: the named count falls by 10 (the 12 references minus the 2 owned by the dependency). {no-behavior: a measurement} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate publish-the-internals-products-still-name --strict`. Verify: each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit` and `openspec validate publish-the-internals-products-still-name --strict`. Verify: each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

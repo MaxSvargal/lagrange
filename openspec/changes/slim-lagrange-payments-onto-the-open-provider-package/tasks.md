@@ -18,7 +18,7 @@
 ## 3. Docs and gates
 
 - [x] 3.1 Update `packages/lagrange_payments/README.md` and `packages/lagrange_payments/usage-rules.md` to name the package and the window. Verify `openspec validate slim-lagrange-payments-onto-the-open-provider-package --strict` exits 0. {no-behavior: documentation} {tokens: 5000}
-- [ ] 3.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}
+- [ ] 3.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}
   Open (2026-12-07): `mix precommit` is green at `0b8d76fd`, with `packages/payment_providers` in the tree. `mix openspec.check` is red only on `docs.rules` for `docs/agents/platform-paths.md:3`, a line this change does not touch and `main` (`3a5a1802`) carries too. The five open changes citing moved lines (`audit-the-architecture`, `find-a-billing-provider-through-one-function`, `judge-tests-by-work-not-host-speed`, `refuse-a-fractional-dram-in-any-case`, `share-test-config-with-every-process-a-test-starts`) now cite them as `lagrange@<sha>:` at each change's first commit; the five `billing` scenarios are linked again by the in-tree tests, so their baseline rows are gone.
 
 ## Decisions

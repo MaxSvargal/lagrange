@@ -1,6 +1,6 @@
 ## 1. Spec sizes
 
-- [ ] 1.1 Put the question to the owner as one SCR (`openspec/templates/scr.md`) with sizes re-measured on the `main` of that day by `mix gatehouse.openspec.bytes`: which subject leaves `coding-loop` (design D7 lists three, measured 2026-11-16 at 49656, 20954 and 12190 bytes), and which second subject leaves `verification` under the cap after the move of `bring-the-other-specs-under-their-bytes-ceilings` (180009 - 19250 = 160759 bytes). Verify the SCR records the decision and date. {no-behavior: planning only} {tokens: 30000}
+- [ ] 1.1 Put the question to the owner as one SCR (`openspec/templates/scr.md`) with sizes re-measured on the `main` of that day by `mix gatehouse.openspec.bytes`: which subject leaves `coding-loop` (design D7 lists three, measured 2026-11-16 at 49656, 20954 and 12190 bytes), and which second subject leaves `verification` under the cap after the move of `bring-the-other-specs-under-their-bytes-ceilings` (180009 - 19250 = 160759 bytes). Verify the SCR records the decision and date. {no-behavior: planning only} {tokens: 30000} {tier: standard}
 - [ ] 1.2 After 1.1, and before any requirement of this change reaches `main`, run the move script of `split-the-testing-capability` once per chosen subject so each moved requirement keeps its id, text and scenarios byte for byte. Verify `mix gatehouse.openspec.bytes` reports no spec over the cap and `mix gatehouse.openspec.lock --write` changes no digest. Oracle: one changed word in a moved block makes the script's `--check` exit non-zero. {tokens: 100000}
 
 ## 2. The loop command line
@@ -25,4 +25,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-seven-loop-and-lane-gaps-found-on-1116 --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-seven-loop-and-lane-gaps-found-on-1116 --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

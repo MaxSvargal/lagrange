@@ -9,4 +9,4 @@
 ## 2. Gates
 
 - [x] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate report-the-loops-autonomy-vitals --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000}
-- [ ] 2.2 Run `mix lagrange.loop metrics --autonomy` on the loop host and record its figures against the lane loopaudit-1125 baseline in `docs/agents/measurements.md` as MEASURED. {after: 2.1} {no-behavior: a measurement} {tokens: 5000}
+- [ ] 2.2 Run `mix lagrange.loop metrics --autonomy` on the loop host and record its figures against the lane loopaudit-1125 baseline in `docs/agents/measurements.md` as MEASURED. {after: 2.1} {no-behavior: a measurement} {tokens: 5000} {tier: standard}

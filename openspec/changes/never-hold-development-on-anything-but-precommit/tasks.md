@@ -21,7 +21,7 @@
 - [ ] 2.2 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} The queue lander's finish gate (`Gatehouse.OpenSpec.Land.Steps.gate_steps/0`) becomes the merged tree's `precommit`; `land_remote_proof_test.exs` and `watch_train_intake_test.exs` follow. {tokens: 25000} {tier: standard}
 - [ ] 2.3 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} `mix gatehouse.handback` grades the merged tree by `precommit` and no longer refuses on `pending-heavy`; the heavy tiers and the prepush run in the host's `mix check`. {tokens: 30000} {tier: standard}
 - [ ] 2.4 {later: replace-prepush-with-an-async-mix-check lane budget, 2026-12-14} A train entry of a `migration: tests` change without a green report lands and opens one fix item for the report (`GO/land/train.ex:203`). {tokens: 10000} {tier: standard}
-- [ ] 2.5 {later: replace-prepush-with-an-async-mix-check owns it as task 3.3} The runner's default `finish_gate` becomes `precommit`. {no-behavior: pointer to another change's task}
+- [ ] 2.5 {later: replace-prepush-with-an-async-mix-check owns it as task 3.3} The runner's default `finish_gate` becomes `precommit`. {no-behavior: pointer to another change's task} {tier: standard}
 
 ## 3. Gates
 

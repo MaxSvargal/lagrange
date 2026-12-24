@@ -77,7 +77,7 @@ Tasks 4.4 to 4.11 fold the extensions' edge parts in from `design.md`. They wait
 - [ ] 5.1 Rename `accounts/tasks/guest_accounts.yml` to `tenant_accounts.yml` and `confinement/tasks/guests.yml` to `tenants.yml`, looping over `lagrange_host_allocation` for accounts, `/etc/subuid` and `/etc/subgid` lines, slice and OOM drop-ins; verify `deployment/FR-202/S1`; oracle: a local run on the two-tenant fixture creates both accounts and both subordinate id lines before any tenant play, and a second run reports no change.
   Renamed and looping over `lagrange_host_other_tenants`, the allocated rows less the inventory's own products; `test/host_tenant_provisioning_test.exs` runs both loops (accounts stubbed, ids in check mode). The root run and its second run wait for the `cohost` scenario (10.x).
 - [x] 5.2 Make `firewall/templates/nftables.conf.j2` group rows from `lagrange_host_allocation`; verify `deployment/FR-206/S3`; oracle: a two-tenant render holds one rule per port mapper port and one dist rule per tenant, and the single-product render is byte for byte as before.
-- [ ] 5.3 Move the machine secrets to the host play with adoption from `lagrange_host_adopts_from`; verify `deployment/FR-231/S3`; oracle: a local run with a seeded `/etc/demo/secrets` copies each name, generates none, and a second run reports no change.
+- [ ] 5.3 Move the machine secrets to the host play with adoption from `lagrange_host_adopts_from`; verify `deployment/FR-231/S3`; oracle: a local run with a seeded `/etc/demo/secrets` copies each name, generates none, and a second run reports no change. {tier: standard}
   Open: the target is the host play from 2.3 (group 2's), and the move edits the `objects`, `backups`, `escrow` and pooler roles that 6.1 also edits; the oracle needs a root run.
 
 ## 6. Gate rename across the roles (*independent* of 2 to 5; one commit per role)
@@ -104,7 +104,7 @@ Tasks 4.4 to 4.11 fold the extensions' edge parts in from `design.md`. They wait
 ## 9. The product alone (after 2, 3, 6)
 
 - [ ] 9.1 Make an inventory setting neither variable resolve one tenant row at index 0 and run both plays from one repo; verify `deployment/FR-230/S4`, `deployment/FR-094/S1`; oracle: the demo fixture converges in the `default` scenario with index 0's ports, the ledger has one row, and a second converge reports no change.
-- [ ] 9.2 Re-run `host_products_test.exs` and the `products` scenario against allocated rows; verify `deployment/FR-094/S3` to `deployment/FR-094/S8`; oracle: the scenario passes with no slot table in its vars.
+- [ ] 9.2 Re-run `host_products_test.exs` and the `products` scenario against allocated rows; verify `deployment/FR-094/S3` to `deployment/FR-094/S8`; oracle: the scenario passes with no slot table in its vars. {tier: standard}
 
 ## 10. Host and tenants end to end (after 3 to 9)
 

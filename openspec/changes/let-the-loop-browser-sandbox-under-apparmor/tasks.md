@@ -11,7 +11,7 @@
 
 ## 2. Molecule
 
-- [ ] 2.1 Write `deployment/FR-415/S2` in the `loop_host` molecule scenario (`test/fixtures/loop_host/molecule/**/verify.yml`) and tag it in `test/host_loop_molecule_test.exs`: a copy of `/usr/bin/unshare` at the browser path starts with `--user true` as `dev1`, the same copy elsewhere is denied, the sysctl reads 1, the second converge reports `changed=0`. Verify the scenario with the molecule test (`mix test packages/lagrange_host/test/host_loop_molecule_test.exs --include integration_docker`, 10-minute timeout, background only if the gate says so). Oracle: removing the profile makes the first assertion fail.
+- [ ] 2.1 Write `deployment/FR-415/S2` in the `loop_host` molecule scenario (`test/fixtures/loop_host/molecule/**/verify.yml`) and tag it in `test/host_loop_molecule_test.exs`: a copy of `/usr/bin/unshare` at the browser path starts with `--user true` as `dev1`, the same copy elsewhere is denied, the sysctl reads 1, the second converge reports `changed=0`. Verify the scenario with the molecule test (`mix test packages/lagrange_host/test/host_loop_molecule_test.exs --include integration_docker`, 10-minute timeout, background only if the gate says so). Oracle: removing the profile makes the first assertion fail. {tier: standard}
 
 ## 3. Gates
 

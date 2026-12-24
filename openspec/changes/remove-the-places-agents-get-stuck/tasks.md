@@ -45,7 +45,7 @@
 
 ## 5. Lagrange's agent environment
 
-- [ ] 5.1 After `hand-back-a-lane-after-a-trial-merge` task 1.2 adds `.claude/settings.json`, set `enabledPlugins` there to turn off the third-party `elixir` plugin, and add to `lagrange-orchestrator` that a Lagrange orchestration starts in a Lagrange checkout. Only when the owner chose A in the design's Open Question 1. Verify `mix gatehouse.hooks.check` in a Lagrange session lists no third-party `Bash` hook that runs `mix precommit`.
+- [ ] 5.1 After `hand-back-a-lane-after-a-trial-merge` task 1.2 adds `.claude/settings.json`, set `enabledPlugins` there to turn off the third-party `elixir` plugin, and add to `lagrange-orchestrator` that a Lagrange orchestration starts in a Lagrange checkout. Only when the owner chose A in the design's Open Question 1. Verify `mix gatehouse.hooks.check` in a Lagrange session lists no third-party `Bash` hook that runs `mix precommit`. {tier: standard}
   Decision: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: the owner's choice in Open Question 1 is A (start Lagrange orchestrations from a Lagrange checkout and turn the `elixir` plugin off), and Open Questions 2 and 3 are A as recommended. Reason: A removes rows 1 and 5 at their cause instead of working around them for 5.5 h.
   {no-behavior: configuration and skill text}
   Deferred: the design's Open Question 1 has no recorded answer from the owner, and the task runs only on A. `.claude/settings.json` exists (from `hand-back-a-lane-after-a-trial-merge`) and enables only `gatehouse-openspec@gatehouse`; nothing is changed until the owner chooses.

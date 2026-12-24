@@ -40,7 +40,7 @@
 
 ## 5. On dev1
 
-- [ ] 5.1 {person: person/001-converge-dev1-heavy-aging.md} {no-behavior: host wiring graded by the tests of 2.x to 4.x} After 4.3 is on main, converge dev1. Then, during loop activity, read one heavy run that waits on the load: the time it was aged, whether `aged.json` appeared, whether new turns and lane-gate precommits held, and when it was admitted, under the ceiling or at the hard bound. Record each as `MEASURED <date>` in design.md and `docs/agents/measurements.md`. Verify the run's wait from `load_wait_since` to admission is at most twice `starve_after_s` plus 60 s. {tokens: 20000}
+- [ ] 5.1 {person: person/001-converge-dev1-heavy-aging.md} {no-behavior: host wiring graded by the tests of 2.x to 4.x} After 4.3 is on main, converge dev1. Then, during loop activity, read one heavy run that waits on the load: the time it was aged, whether `aged.json` appeared, whether new turns and lane-gate precommits held, and when it was admitted, under the ceiling or at the hard bound. Record each as `MEASURED <date>` in design.md and `docs/agents/measurements.md`. Verify the run's wait from `load_wait_since` to admission is at most twice `starve_after_s` plus 60 s. {tokens: 20000} {tier: standard}
 
 ## 6. Gates
 

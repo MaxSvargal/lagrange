@@ -28,4 +28,4 @@
 
 ## 4. Measure
 
-- [ ] 4.1 {no-behavior: measurement} After 2.2 reaches the Mac, read the per-item overhead lines of three `affected` runs: items under 10 s of ExUnit time, the tail after the last item of 10 s or more, and the overhead median per directory; oracle: at most 8 small items and a tail under 60 s, and the 10x floor within bounds; `MEASURED <date>` in `docs/agents/measurements.md`. If the median overhead differs from the 10x rule's basis, set the factor from it. {tokens: 15000}
+- [ ] 4.1 {no-behavior: measurement} After 2.2 reaches the Mac, read the per-item overhead lines of three `affected` runs: items under 10 s of ExUnit time, the tail after the last item of 10 s or more, and the overhead median per directory; oracle: at most 8 small items and a tail under 60 s, and the 10x floor within bounds; `MEASURED <date>` in `docs/agents/measurements.md`. If the median overhead differs from the 10x rule's basis, set the factor from it. {tokens: 15000} {tier: standard}

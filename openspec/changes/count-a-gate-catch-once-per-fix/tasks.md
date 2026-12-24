@@ -13,4 +13,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate count-a-gate-catch-once-per-fix --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate count-a-gate-catch-once-per-fix --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

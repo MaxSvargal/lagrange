@@ -12,7 +12,7 @@
 
 - [ ] 3.1 Add the namespace gate with its list, and move `LagrangeMedia` and `Lagrange.Platform.Ports.*`; verify `platform/FR-095/S1` and `S2`, and the model access suite.
 - [ ] 3.2 Rename `lagrange_host` to `lagrange_deploy` by script, and keep the `host.*` task names; verify `mix prepush` and `mix host.deploy --dry-run`; oracle: `grep lagrange_host` outside archives finds only `old_names.tsv` rows.
-- [ ] 3.3 Move `LagrangeWeb.Journey*` and `LagrangeWeb.Surface.Test*` in `packages/lagrange_test_kit_web/lib` to `LagrangeTestKitWeb.*`, with an upgrader row; verify `platform/FR-095/S3` red before the move and green after, and the package suite; oracle: putting `LagrangeWeb` on the exception list for this package passes S3, so the list stays keyed by package.
+- [ ] 3.3 Move `LagrangeWeb.Journey*` and `LagrangeWeb.Surface.Test*` in `packages/lagrange_test_kit_web/lib` to `LagrangeTestKitWeb.*`, with an upgrader row; verify `platform/FR-095/S3` red before the move and green after, and the package suite; oracle: putting `LagrangeWeb` on the exception list for this package passes S3, so the list stays keyed by package. {tier: standard}
 - [ ] 3.4 Rename the kernel's `Lagrange.Host` to `Lagrange.ProcessUser`, with its callers `lagrange_hosting/lib/lagrange/hosting/image_user.ex` and `lagrange_storage/lib/lagrange/storage/workspace/session.ex` and an upgrader row; verify the kernel, hosting and storage suites; oracle: `git grep -nw 'Lagrange.Host'` outside archives and `old_names.tsv` finds nothing.
 
 ## 4. Tasks

@@ -12,7 +12,7 @@
 - [x] 2.1 Write `coding-loop/FR-496/S1` and `S2` first in `packages/gatehouse_openspec/test/claude_plugin/lane_push_skill_test.exs`; red on `main`. Then change the "Never push" bullet and the "End the lane" bullet of `lagrange-lane-protocol/SKILL.md`, the hand-back section of its `references/handback.md`, and the lane start and review text of `lagrange-orchestrator/references/lanes.md` by design D5. Verify S1, S2 and the `prompt_names` step of `mix precommit`. Oracle: deleting the command's name from any of the three files fails its test, and a leftover "Pushing is a person's act" next to no exception fails S1.
   Fault-injection: `mix gatehouse.lane.push` is renamed in the lane protocol, and then in the orchestrator reference.
   Caught-by: `packages/gatehouse_openspec/test/claude_plugin/lane_push_skill_test.exs` (S1, S2).
-- [ ] 2.2 After the next orchestrated run of at least five lanes, count from the lane reports how many lane branches the orchestrator still pushed by hand and how many lanes refused to push, and record both in the design's Measurements with `MEASURED <date>`. {no-behavior: measurement only}
+- [ ] 2.2 After the next orchestrated run of at least five lanes, count from the lane reports how many lane branches the orchestrator still pushed by hand and how many lanes refused to push, and record both in the design's Measurements with `MEASURED <date>`. {no-behavior: measurement only} {tier: standard}
 
 ## 3. Gates
 

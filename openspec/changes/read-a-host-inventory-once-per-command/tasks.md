@@ -26,4 +26,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix gatehouse.step source_rules`, `mix gatehouse.api` and `mix gatehouse.openspec.task_commit read-a-host-inventory-once-per-command --ticked` (Bash timeout 600000). Verify each exits 0 and `packages/lagrange_host/api.snapshot` is unchanged. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 4.1 Run `mix gatehouse.step source_rules`, `mix gatehouse.api` and `mix gatehouse.openspec.task_commit read-a-host-inventory-once-per-command --ticked` (Bash timeout 600000). Verify each exits 0 and `packages/lagrange_host/api.snapshot` is unchanged. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

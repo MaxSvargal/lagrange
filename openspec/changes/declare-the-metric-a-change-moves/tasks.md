@@ -8,4 +8,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-the-metric-a-change-moves --strict`. Verify each exits 0. {no-behavior: gate runs}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-the-metric-a-change-moves --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}

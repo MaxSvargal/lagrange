@@ -25,7 +25,7 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- the quiet bound is never reached, so a rerun that only waits runs until the heavy run's own 30-minute watchdog
   Caught-by: packages/gatehouse/test/gatehouse/gates_overload_quiet_test.exs -- "a rerun that only waits is logged and stopped after the quiet bound"
   Verified: 2026-11-28, `Overload.local/2` now runs the rerun child through a port, echoes its `heavy run:` lines as they come (they were captured and shown only at the end, which is why 1127i, 1127k and 1128c printed nothing), and stops it with exit 124 after 10 minutes with no output but wait notes (`:overload_quiet_ms` overrides it). With `GATEHOUSE_PHASE_LOG=1`, set only for that child, `HeavyRun.hold/3` logs asks for a seat, has the lock, has its host seat, checked the Docker disk. A stub child that waits at "lock-7001" is logged and stopped at the shortened bound. `heavy_run_test.exs`, `gates_overload*_test.exs` and `gates_load_red_test.exs` pass. The phase list stops at the first lane: the compile phase is not logged yet, and the remote-seat rerun path is not covered by the quiet bound.
-- [ ] 4.2 {no-behavior: measurement} Read the next hung rerun's log, name the wait in design.md, and add its fix as a task.
+- [ ] 4.2 {no-behavior: measurement} Read the next hung rerun's log, name the wait in design.md, and add its fix as a task. {tier: standard}
 
 ## 5. Docker floor in unit tests
 

@@ -22,7 +22,7 @@
 ## 2. Gates and measurement
 
 - [x] 2.1 {no-behavior: gate runs; no logic} Run `mix format`, the `lagrange_loop` suite against the base's failures, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate end-a-coder-turn-at-its-own-tests --strict`. Verify each exits 0 or fails only as the base does. {after: 1.4} {tokens: 10000}
-- [ ] 2.2 {needs: person} {no-behavior: measurement on a loop host} A week after the release reaches 178, run `mix lagrange.loop metrics --days 7` and `metrics --by-change` for RESHER and record `wait`, the `red_agent` gate hours, `no_edit` over `turns` and the p90 of `first_edit_round` against design.md's table in `docs/agents/measurements.md` with `MEASURED <date>`. {after: 2.1} {tokens: 8000}
+- [ ] 2.2 {needs: person} {no-behavior: measurement on a loop host} A week after the release reaches 178, run `mix lagrange.loop metrics --days 7` and `metrics --by-change` for RESHER and record `wait`, the `red_agent` gate hours, `no_edit` over `turns` and the p90 of `first_edit_round` against design.md's table in `docs/agents/measurements.md` with `MEASURED <date>`. {after: 2.1} {tokens: 8000} {tier: standard}
 
 ## 3. Follow-up
 

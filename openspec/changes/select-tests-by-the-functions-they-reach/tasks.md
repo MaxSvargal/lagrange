@@ -25,7 +25,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:312 -- "the app's mix.exs is a leaf of the closure"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the comparison kept the edges out of files the module graph does not scan
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:257 -- "the comparison counts apart the pairs through a file evaluated as code"
-- [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
+- [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine. {tier: standard}
   {no-behavior: a performance measurement; the result is graded by 1.1}
   Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
   Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s), and each key task gets the graph without its parsed sources (7.6 to 9.0 s), the keys unchanged; the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
@@ -123,7 +123,7 @@
   Note: after task 1.5 (design.md Decision 8): node 175 of 1612, own reach p50 251; the selection target is met, the own reach target is not.
   Note: SCR-006 (accepted 2026-11-17 by the owner) drops the own reach target; the own reach is recorded with no target.
   Verify: `rg -n "175 of 1612" openspec/changes/select-tests-by-the-functions-they-reach/design.md docs/agents/measurements.md` (Decision 8, after SCR-005: node 175 of 1612, under 200; own reach p10 3, p50 251, p90 906, max 1765; full closure p50 1116, 885 without the globals)
-- [ ] 5.2 Make `node` the default when 4.1 reports no miss and 5.1 is done (Decision 8, SCR-006), and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
+- [ ] 5.2 Make `node` the default when 4.1 reports no miss and 5.1 is done (Decision 8, SCR-006), and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes. {tier: standard}
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
 - [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
   {no-behavior: documentation}
@@ -131,12 +131,12 @@
 
 ## 6. Land
 
-- [ ] 6.1 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and the next full run on `main` is green or `warned`.
+- [ ] 6.1 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and the next full run on `main` is green or `warned`. {tier: standard}
   {no-behavior: a landing}
-- [ ] 6.2 Watch the next three full runs of `block-the-next-landing-on-a-red-full-run` after the landing and record in design.md each closure miss and its mode. Done when design.md holds the three results; a miss under `node` sets the default back to `module` and opens a change that widens the rule.
+- [ ] 6.2 Watch the next three full runs of `block-the-next-landing-on-a-red-full-run` after the landing and record in design.md each closure miss and its mode. Done when design.md holds the three results; a miss under `node` sets the default back to `module` and opens a change that widens the rule. {tier: standard}
   {no-behavior: an observation after landing}
 
 ## 7. Gates
 
-- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate select-tests-by-the-functions-they-reach --strict`; verify each exits 0.
+- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate select-tests-by-the-functions-they-reach --strict`; verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

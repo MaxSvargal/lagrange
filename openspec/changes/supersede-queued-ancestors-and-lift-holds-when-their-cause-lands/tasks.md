@@ -14,8 +14,8 @@
 
 ## 2. Measure
 
-- [ ] 2.1 {no-behavior: measurement} After 1.2 is on main and the lander runs trains, count over three days the `superseded`, `merged` and `unheld` records by author, beside design.md, Evidence, with `MEASURED <date>` in `docs/agents/measurements.md`. Verify no hand supersede of a `descendant` or `merged` entry (proposal.md, Metric). {tokens: 8000}
+- [ ] 2.1 {no-behavior: measurement} After 1.2 is on main and the lander runs trains, count over three days the `superseded`, `merged` and `unheld` records by author, beside design.md, Evidence, with `MEASURED <date>` in `docs/agents/measurements.md`. Verify no hand supersede of a `descendant` or `merged` entry (proposal.md, Metric). {tokens: 8000} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate supersede-queued-ancestors-and-lift-holds-when-their-cause-lands --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate supersede-queued-ancestors-and-lift-holds-when-their-cause-lands --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

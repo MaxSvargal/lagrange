@@ -35,11 +35,11 @@
 
 ## 4. Measure
 
-- [ ] 4.1 A week after the release reaches dev1, run `mix lagrange.loop metrics --days 7` there and record `wait`, `tools/msg` and `cache/task` against the proposal's Metric and its first-pass guardrail in `docs/agents/measurements.md` with `MEASURED <date>`. {no-behavior: measurement only} {tokens: 10000}
+- [ ] 4.1 A week after the release reaches dev1, run `mix lagrange.loop metrics --days 7` there and record `wait`, `tools/msg` and `cache/task` against the proposal's Metric and its first-pass guardrail in `docs/agents/measurements.md` with `MEASURED <date>`. {no-behavior: measurement only} {tokens: 10000} {tier: standard}
 - [ ] 4.2 After 4.1, add `loop_tool_wait_share` (lower, 40) and `loop_tools_per_message` (higher, 1.4) to the weekly report's figures and its targets file (`verification/FR-1134`), from the `loop_turn` envelope, so `mix gatehouse.metrics --write` ratchets them; write its test first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`, red while the report has no such row. Verify it and the report's other tests. {tokens: 35000}
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/targets.ex -- read `loop_tools_per_message` as lower-is-better
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs -- 1.2 tools per message reads as meeting the 1.4 target
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-waiting-inside-a-coder-turn --strict`. Verify each exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-waiting-inside-a-coder-turn --strict`. Verify each exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

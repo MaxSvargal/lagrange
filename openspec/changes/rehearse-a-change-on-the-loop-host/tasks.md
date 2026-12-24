@@ -20,4 +20,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate rehearse-a-change-on-the-loop-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 4.1 Run `mix precommit` and `openspec validate rehearse-a-change-on-the-loop-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

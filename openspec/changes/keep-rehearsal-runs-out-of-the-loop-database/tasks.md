@@ -17,4 +17,4 @@
 
 ## 4. Hosts
 
-- [ ] 4.1 After the deploy, run `mix lagrange.loop gc --rehearsals --dry-run`, then `mix lagrange.loop gc --rehearsals`, in the loop's checkout on each host account. Verify the dry run names 118 task runs on `dev1` and a second run prints "no rehearsal rows to remove". {person: person/001-remove-the-rehearsal-rows-on-each-host.md} {tokens: 5000} {no-behavior: a run on the host; the logic is graded by 2.1}
+- [ ] 4.1 After the deploy, run `mix lagrange.loop gc --rehearsals --dry-run`, then `mix lagrange.loop gc --rehearsals`, in the loop's checkout on each host account. Verify the dry run names 118 task runs on `dev1` and a second run prints "no rehearsal rows to remove". {person: person/001-remove-the-rehearsal-rows-on-each-host.md} {tokens: 5000} {no-behavior: a run on the host; the logic is graded by 2.1} {tier: standard}

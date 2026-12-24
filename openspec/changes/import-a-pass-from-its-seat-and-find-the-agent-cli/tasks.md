@@ -1,11 +1,11 @@
 ## 1. The host names the checkout
 
-- [ ] 1.1 Write `deployment/FR-385/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_test.exs` with the fake `systemctl` and seat files the file already uses; S1 is red on the base, where `--checkout` is an unknown argument and `--wait` prints no checkout. Then add `--checkout` and the last `--wait` line to `files/lagrange-prepush` by design D1, through `seat_clone` and `unit_seat`. Verify the test file. Oracle: a `--checkout` that always prints `$PREPUSH_CLONE` fails S1 on seat 2. {tokens: 25000}
+- [ ] 1.1 Write `deployment/FR-385/S1` and `S2` first in `packages/lagrange_host/test/loop_host_prepush_test.exs` with the fake `systemctl` and seat files the file already uses; S1 is red on the base, where `--checkout` is an unknown argument and `--wait` prints no checkout. Then add `--checkout` and the last `--wait` line to `files/lagrange-prepush` by design D1, through `seat_clone` and `unit_seat`. Verify the test file. Oracle: a `--checkout` that always prints `$PREPUSH_CLONE` fails S1 on seat 2. {tokens: 25000} {tier: standard}
 
 ## 2. The import follows the seat
 
-- [ ] 2.1 After 1.1, write `testing/FR-1285/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_import_seat_test.exs` with a fake ssh runner; S1 is red on the base, where `--from-prepush` is refused. Then add `--from-prepush` to `mix gatehouse.passed.import` and the resolution of design D2 to `Gatehouse.PassImport`. Verify the new test and `pass_import_test.exs`. Oracle: an import that reads `<path>` of seat 1 fails S1 on the read path assertion. {tokens: 30000}
-- [ ] 2.2 After 2.1, write `testing/FR-1285/S3` first in `packages/gatehouse/test/gatehouse/handback_test.exs`; red while `Gatehouse.Handback.Host` imports from `host.path`. Then resolve the checkout there with the fallback of design D2. Verify `handback_test.exs`. Oracle: a handback that drops the fallback fails the existing `testing/FR-1211/S1` seam, whose host has no `--checkout`. {tokens: 25000}
+- [ ] 2.1 After 1.1, write `testing/FR-1285/S1` and `S2` first in `packages/gatehouse/test/gatehouse/pass_import_seat_test.exs` with a fake ssh runner; S1 is red on the base, where `--from-prepush` is refused. Then add `--from-prepush` to `mix gatehouse.passed.import` and the resolution of design D2 to `Gatehouse.PassImport`. Verify the new test and `pass_import_test.exs`. Oracle: an import that reads `<path>` of seat 1 fails S1 on the read path assertion. {tokens: 30000} {tier: standard}
+- [ ] 2.2 After 2.1, write `testing/FR-1285/S3` first in `packages/gatehouse/test/gatehouse/handback_test.exs`; red while `Gatehouse.Handback.Host` imports from `host.path`. Then resolve the checkout there with the fallback of design D2. Verify `handback_test.exs`. Oracle: a handback that drops the fallback fails the existing `testing/FR-1211/S1` seam, whose host has no `--checkout`. {tokens: 25000} {tier: standard}
 
 ## 3. The rehearsal finds the CLI
 
@@ -18,4 +18,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate import-a-pass-from-its-seat-and-find-the-agent-cli --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate import-a-pass-from-its-seat-and-find-the-agent-cli --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

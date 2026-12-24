@@ -9,7 +9,7 @@
 
 ## 3. Gates
 
-- [ ] 3.1 `mix precommit`, the `lagrange_kernel` and `lagrange_web_kit` suites and `mix openspec.check` are green. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 3.1 `mix precommit`, the `lagrange_kernel` and `lagrange_web_kit` suites and `mix openspec.check` are green. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
 
 ## 4. Products (after the pin)
 

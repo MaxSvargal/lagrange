@@ -16,5 +16,5 @@
 
 ## 3. Figures and gates
 
-- [ ] 3.1 Before 1.1 lands, count on the RESHER and Lagrange watches the active same-ask holds with fewer than 3 waiting runs and the failed loops of class `env`, `load` or `harness` of the last 7 days, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the query are written here. {tokens: 15000} {no-behavior: a measurement}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate lift-holds-and-restart-failed-loops-on-their-own --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 3.1 Before 1.1 lands, count on the RESHER and Lagrange watches the active same-ask holds with fewer than 3 waiting runs and the failed loops of class `env`, `load` or `harness` of the last 7 days, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the query are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate lift-holds-and-restart-failed-loops-on-their-own --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

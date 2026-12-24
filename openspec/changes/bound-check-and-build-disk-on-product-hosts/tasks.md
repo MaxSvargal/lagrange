@@ -21,7 +21,7 @@
 
 ## 4. The host task
 
-- [ ] 4.1 {needs: host axonn-prod} Apply the host steps below; this change applies none of them. {no-behavior: host steps}
+- [ ] 4.1 {needs: host axonn-prod} Apply the host steps below; this change applies none of them. {no-behavior: host steps} {tier: standard}
 
   Steps, in order:
   1. Bump the Lagrange pin of Axonn to this change's commit and push main to the `ci` mirror (`deploy-from-the-ci-mirror`).
@@ -31,5 +31,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `openspec validate bound-check-and-build-disk-on-product-hosts --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. {no-behavior: gate runs}
+- [ ] 5.1 Run `mix precommit`, `openspec validate bound-check-and-build-disk-on-product-hosts --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. {no-behavior: gate runs} {tier: standard}
   Verify: each exits 0.

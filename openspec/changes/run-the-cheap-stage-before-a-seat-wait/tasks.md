@@ -14,7 +14,7 @@
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1 reaches dev1, record for one week each prepush that ended in a cheap red and its seat wait; oracle: 0 s of seat wait for each; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+- [ ] 3.1 {no-behavior: measurement} After 2.1 reaches dev1, record for one week each prepush that ended in a cheap red and its seat wait; oracle: 0 s of seat wait for each; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 

@@ -43,8 +43,8 @@
 
 ## 4. The ceiling
 
-- [ ] 4.1 After a converge of the loop host and one day of runs, record worktree plus temporary space and free disk under this task with `MEASURED <date>`, and again after 7 days, against the targets of the proposal. {no-behavior: a measurement}
+- [ ] 4.1 After a converge of the loop host and one day of runs, record worktree plus temporary space and free disk under this task with `MEASURED <date>`, and again after 7 days, against the targets of the proposal. {no-behavior: a measurement} {tier: standard}
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-hosts-workspace-under-a-ceiling --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-hosts-workspace-under-a-ceiling --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

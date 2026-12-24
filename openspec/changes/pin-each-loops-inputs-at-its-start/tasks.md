@@ -9,7 +9,7 @@
 
 ## 2. Checks read the pin
 
-- [ ] 2.1 Write `coding-loop/FR-298/S1` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`, with the world moving `main` by 1350 files mid-task; red while the gate gets `--base main`. Then route every check through `Base.pinned/1` and `Base.fork/2` by design D2. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 60000}
+- [ ] 2.1 Write `coding-loop/FR-298/S1` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`, with the world moving `main` by 1350 files mid-task; red while the gate gets `--base main`. Then route every check through `Base.pinned/1` and `Base.fork/2` by design D2. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 60000} {tier: standard}
   Fault-injection plan: let `PlanCheck` resolve the base name again; S1 fails on findings naming the moved files and on the token bound.
   Oracle: the gate argv recorded by the world's fake gate, and `git grep -n "st.base" -- packages/lagrange_loop/lib/lagrange/loop/runner` printing only message and land lines.
 - [x] 2.2 Write `coding-loop/FR-298/S3` and `coding-loop/FR-298/S4` first in `pinned_inputs_test.exs`; red while the check runs on the moved lock and the answer reads the worktree's settings. Then add the lock check and the pinned settings by designs D3 and D4, and move the settings hash with the pin in `Inputs.forward/3` (SCR-003), with `coding-loop/FR-298/S2`'s test asserting the moved hash after a merge that changes `.gatehouse.exs`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_inputs_test.exs`. {tokens: 50000}
@@ -30,16 +30,16 @@
 
 ## 4. Pinned code
 
-- [ ] 4.1 Write `coding-loop/FR-299/S1` first in `simulation_test.exs`, the world holding a `_build` lock of the root checkout; red while units compile in the root. Then add the key, the build unit, the atomic publish and `unit/4`'s directory, build path and `--no-compile` by design D6, in a product as well as in Lagrange. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 60000}
+- [ ] 4.1 Write `coding-loop/FR-299/S1` first in `simulation_test.exs`, the world holding a `_build` lock of the root checkout; red while units compile in the root. Then add the key, the build unit, the atomic publish and `unit/4`'s directory, build path and `--no-compile` by design D6, in a product as well as in Lagrange. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 60000} {tier: standard}
   Fault-injection plan: drop `--no-compile`; S1 waits on the lock past its deadline. Build inside the tick; S1's second change starts a tick late.
   Oracle: the unit argv the world's fake `systemd-run` records, and the world's live-loop check.
-- [ ] 4.2 Write `coding-loop/FR-299/S4` and `coding-loop/FR-299/S6` first in `packages/lagrange_loop/test/lagrange/loop/pinned_code_test.exs`, with two commits in a test repository and two in a test product repository; red while the key is the commit. Then compute the key from tree hashes, and in a product from the commit its lock pins, by design D6. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_code_test.exs`. {tokens: 30000}
+- [ ] 4.2 Write `coding-loop/FR-299/S4` and `coding-loop/FR-299/S6` first in `packages/lagrange_loop/test/lagrange/loop/pinned_code_test.exs`, with two commits in a test repository and two in a test product repository; red while the key is the commit. Then compute the key from tree hashes, and in a product from the commit its lock pins, by design D6. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_code_test.exs`. {tokens: 30000} {tier: standard}
   Fault-injection plan: leave a path dependency's tree out of the key; a test commit that changes only that dependency reuses the old build, and a case of S4's file fails. Read the tree hashes in a product; S6 fails on the missing path.
   Oracle: the build units the fake `systemd-run` records.
-- [ ] 4.3 Write `coding-loop/FR-299/S5` first in `simulation_test.exs` with the `truncate_build` fault kind of design D8; red while a unit can start from a `.tmp-` directory or a marker. Verify as in 4.1. {tokens: 30000}
+- [ ] 4.3 Write `coding-loop/FR-299/S5` first in `simulation_test.exs` with the `truncate_build` fault kind of design D8; red while a unit can start from a `.tmp-` directory or a marker. Verify as in 4.1. {tokens: 30000} {tier: standard}
   Fault-injection plan: rename before `chmod -R a-w`; S5 fails on a writable file under `code/K`. Write into `code/K` directly; S5 fails on a unit started from a partial directory.
   Oracle: the file list and modes of `code/K` against a clean build of K.
-- [ ] 4.4 Write `coding-loop/FR-299/S2` and `coding-loop/FR-299/S3` first in `pinned_code_test.exs`; red while `MIX_ENV` is passed and `gc` keeps checkouts. Then drop `MIX_ENV` from `@passed` and add the `gc` sweep. Verify as in 4.2. {tokens: 30000}
+- [ ] 4.4 Write `coding-loop/FR-299/S2` and `coding-loop/FR-299/S3` first in `pinned_code_test.exs`; red while `MIX_ENV` is passed and `gc` keeps checkouts. Then drop `MIX_ENV` from `@passed` and add the `gc` sweep. Verify as in 4.2. {tokens: 30000} {tier: standard}
   Fault-injection plan: keep `MIX_ENV` in `@passed`; S2 sees `dev` in the coder's env. Skip the running-loop check in `gc`; S3 removes K2.
   Oracle: the env the fake agent records, and `File.dir?` on each directory.
 

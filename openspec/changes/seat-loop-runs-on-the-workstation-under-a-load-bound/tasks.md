@@ -5,4 +5,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate seat-loop-runs-on-the-workstation-under-a-load-bound --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate seat-loop-runs-on-the-workstation-under-a-load-bound --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}

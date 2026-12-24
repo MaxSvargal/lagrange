@@ -16,5 +16,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate take-product-proposals-through-intake-branches --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit` and `openspec validate take-product-proposals-through-intake-branches --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
   Note (orchestrator, 2026-12-07): the old_names finding on `ops/test/intake_test.exs` is real. Lagrange tests never name a product: use `Lagrange.Config.product_slug/0` or a neutral fixture product such as `acme`; no `ops/baselines/old_names.tsv` row.

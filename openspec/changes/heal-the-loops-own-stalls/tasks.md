@@ -27,4 +27,4 @@
 
 ## 4. Hand-backs
 
-- [ ] 4.1 The steward lands a hand-back whose branch merges into main and compiles through the `mix lagrange.ship` path, a `tasks.md` conflict resolved by keeping main's file and ticking the branch's `[x]` ids; the lane push check judges only the lane's diff through lane lgcheckscope-1218's `openspec.check` scope option. {later: docs/agents/later.md waits on lgcheckscope-1218's scope option and lgfinish-1218's landing}
+- [ ] 4.1 The steward lands a hand-back whose branch merges into main and compiles through the `mix lagrange.ship` path, a `tasks.md` conflict resolved by keeping main's file and ticking the branch's `[x]` ids; the lane push check judges only the lane's diff through lane lgcheckscope-1218's `openspec.check` scope option. {later: docs/agents/later.md waits on lgcheckscope-1218's scope option and lgfinish-1218's landing} {tier: standard}

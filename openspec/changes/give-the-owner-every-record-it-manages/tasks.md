@@ -1,6 +1,6 @@
 ## 1. Owner pages
 
-- [ ] 1.1 Confirm `draw-every-record-page-as-a-screen` has landed and `LagrangeWeb.Screen` takes `refuse:` and item actions as its proposal says; if not, stop and record why in this task.
+- [ ] 1.1 Confirm `draw-every-record-page-as-a-screen` has landed and `LagrangeWeb.Screen` takes `refuse:` and item actions as its proposal says; if not, stop and record why in this task. {tier: standard}
   {no-behavior: precondition check}
   Blocked (2026-11-06, lane kit-harvest at f088c791d): `draw-every-record-page-as-a-screen` has 0 of 7 tasks done here, on `develop` and on `main`; `LagrangeWeb.Screen` in `packages/lagrange_web_kit/lib/lagrange_web/screen.ex` takes no `refuse:` option. Tasks 1.2 to 2.1 wait for it.
   Superseded (2026-11-11, `remove-the-record-screen`): the draft is closed and `LagrangeWeb.Screen` deleted. Confirm instead that `move-the-pages-out-of-the-platform` leaves record pages in `LagrangeGen`; if it moves them into the products, this change moves with them.
@@ -15,5 +15,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-242` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate give-the-owner-every-record-it-manages --strict`. Verify each exits 0.
+- [ ] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-242` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate give-the-owner-every-record-it-manages --strict`. Verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

@@ -1,6 +1,6 @@
 ## 1. One clone (`testing/FR-2057`)
 
-- [ ] 1.1 Write `testing/FR-2057/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tree_test.exs`, with a `cp`
+- [ ] 1.1 Write `testing/FR-2057/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tree_test.exs`, with a `cp` {tier: standard}
   shim on `PATH` for S2 and S3 as `packages/lagrange_loop/test/lagrange/loop/task_gate_snapshot_mtime_test.exs` does.
   Then `packages/gatehouse/priv/bin/gatehouse-clone-tree` (whole or nothing, flag by `uname -s`, `-p` always, the
   stamp) and `Gatehouse.Tree.clone/2`. {tokens: 30000}
@@ -22,7 +22,7 @@
 
 ## 2. The rule (`testing/FR-2058`)
 
-- [ ] 2.1 Write `testing/FR-2058/S1` to `S3` first in
+- [ ] 2.1 Write `testing/FR-2058/S1` to `S3` first in {tier: standard}
   `packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs`, then the rule for shell files in
   `Gatehouse.SourceRules.Shell` and for `.ex`/`.exs` sources beside it, exempting only the script. After 1.2 the
   repository has no finding. {tokens: 25000}
@@ -35,5 +35,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate
+- [ ] 3.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
   clone-every-gate-tree-through-one-function --strict`. Verify each exits 0. {tokens: 10000}

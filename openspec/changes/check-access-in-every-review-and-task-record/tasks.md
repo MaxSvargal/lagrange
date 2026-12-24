@@ -8,7 +8,7 @@
 
 ## 3. The review report in the prompt (target: every loop review prompt holds the report or one line naming its failure)
 
-- [ ] 3.1 Test first: `coding-loop/FR-1632/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/finish_review_report_test.exs`, with a fake `review:` source module that returns a fixed report, one that raises and one that returns more than the byte bound. Then call `Gatehouse.Review` from the runner before the reviewer's turn under a 120 s bound and place the cut report in `Finish.prompt/3` (design D3). Verify: `cd packages/lagrange_loop && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/lagrange/loop/finish_review_report_test.exs test/lagrange/loop/finish_test.exs --max-cases 2` green on 178. Fault-injection plan: `packages/lagrange_loop/lib/lagrange/loop/finish.ex` -- let a raising source raise out of the prompt build; S2 must fail with the reviewer's turn never run. Second plan: same file -- cut the diff and the report against one shared bound; S3 must fail on the diff's length. Third plan: the runner -- build the report against `HEAD~1` instead of the change's base; S1 must fail on its two-commit fixture.
+- [ ] 3.1 Test first: `coding-loop/FR-1632/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/finish_review_report_test.exs`, with a fake `review:` source module that returns a fixed report, one that raises and one that returns more than the byte bound. Then call `Gatehouse.Review` from the runner before the reviewer's turn under a 120 s bound and place the cut report in `Finish.prompt/3` (design D3). Verify: `cd packages/lagrange_loop && nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test test/lagrange/loop/finish_review_report_test.exs test/lagrange/loop/finish_test.exs --max-cases 2` green on 178. Fault-injection plan: `packages/lagrange_loop/lib/lagrange/loop/finish.ex` -- let a raising source raise out of the prompt build; S2 must fail with the reviewer's turn never run. Second plan: same file -- cut the diff and the report against one shared bound; S3 must fail on the diff's length. Third plan: the runner -- build the report against `HEAD~1` instead of the change's base; S1 must fail on its two-commit fixture. {tier: standard}
 
 ## 4. The reviewer skill
 
@@ -16,4 +16,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-access-in-every-review-and-task-record --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-access-in-every-review-and-task-record --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

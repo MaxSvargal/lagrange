@@ -12,7 +12,7 @@
   Caught-by: packages/lagrange_host/test/loop_host_verdicts_test.exs:291 -- "a run the earlier boot left unfinished is lost, naming the boot; ended and current runs are not"
   Fault-injection: ops/lib/land.ex -- the rehearse step committed its record even when it was unchanged
   Caught-by: ops/test/land_test.exs:303 -- "a rehearsal that leaves its record unchanged commits nothing and lands on"
-- [ ] 1.2 After 1.1, install the scripts, the group directory, the path unit and the boot unit in the `loop_host` role behind `lagrange_verdicts: true`, with its Molecule scenario asserting the units and the append-only file. Verify the scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
+- [ ] 1.2 After 1.1, install the scripts, the group directory, the path unit and the boot unit in the `loop_host` role behind `lagrange_verdicts: true`, with its Molecule scenario asserting the units and the append-only file. Verify the scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario} {tier: standard}
 
 ## 2. Classify and act
 
@@ -37,8 +37,8 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs:113 -- "a load red whose rerun is queued is not idle"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/idle_red_alarm.ex -- the inbox item of a red row alarmed apart from its row, and no hourly spacing
   Caught-by: packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs:91 -- "a code red standing idle from 03:00 alerts once at 03:15 and not again before 04:15"
-- [ ] 3.2 After 3.1, install the alerting send and one healthchecks check per loop host in the `loop_host` role. Verify the role's Molecule scenario and one test alert on staging recorded under this task. {no-behavior: role configuration and one delivery check}
+- [ ] 3.2 After 3.1, install the alerting send and one healthchecks check per loop host in the `loop_host` role. Verify the role's Molecule scenario and one test alert on staging recorded under this task. {no-behavior: role configuration and one delivery check} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate act-on-every-red-verdict-at-once --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate act-on-every-red-verdict-at-once --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

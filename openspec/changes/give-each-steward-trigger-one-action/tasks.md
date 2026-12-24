@@ -15,4 +15,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run the 178 lane gate (`step:affected`, then `precommit`), `mix openspec.check` and `openspec validate give-each-steward-trigger-one-action --strict`. Verify each exits 0, a precommit red on `loop.rehearsal` alone aside. {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 4.1 Run the 178 lane gate (`step:affected`, then `precommit`), `mix openspec.check` and `openspec validate give-each-steward-trigger-one-action --strict`. Verify each exits 0, a precommit red on `loop.rehearsal` alone aside. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}

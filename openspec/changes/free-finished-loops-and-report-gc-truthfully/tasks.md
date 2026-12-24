@@ -13,5 +13,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate free-finished-loops-and-report-gc-truthfully --strict` and `mix gatehouse.handback`. Verify that each exits 0. {no-behavior: gate runs}
-- [ ] 2.2 After the deploy, run `gc --dry-run` and `gc` on the loop host and record the disk freed and any `could not remove` lines against the proposal's Metric, with `MEASURED <date>`. {no-behavior: a measurement}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate free-finished-loops-and-report-gc-truthfully --strict` and `mix gatehouse.handback`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.2 After the deploy, run `gc --dry-run` and `gc` on the loop host and record the disk freed and any `could not remove` lines against the proposal's Metric, with `MEASURED <date>`. {no-behavior: a measurement} {tier: standard}

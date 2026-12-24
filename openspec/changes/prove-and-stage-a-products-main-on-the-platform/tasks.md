@@ -24,8 +24,8 @@
   - Verified: `staging_from_verdict_test.exs` S1 to S3 (7 tests) and `staging_test.exs` pass, 28 of 28 (2026-11-13).
   - Fault-injection: `Staging.from_verdict/3` without the already-staged check / Caught-by: S1 (a second green row of the same commit deployed again).
   - Entry point: `Lagrange.Loop.Staging.from_verdict(root, row, opts)`; the reactor of `act-on-every-red-verdict-at-once` is not on this base and calls it for each green `prepush` row (see the hand-back).
-- [ ] 2.2 After 2.1, set the RESHER row's deploy command and `prepush: true` on staging, converge, and record under this task the first automatic RESHER staging deploy with its commit and duration, `MEASURED <date>`. {no-behavior: host configuration and a measurement}
+- [ ] 2.2 After 2.1, set the RESHER row's deploy command and `prepush: true` on staging, converge, and record under this task the first automatic RESHER staging deploy with its commit and duration, `MEASURED <date>`. {no-behavior: host configuration and a measurement} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate prove-and-stage-a-products-main-on-the-platform --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate prove-and-stage-a-products-main-on-the-platform --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

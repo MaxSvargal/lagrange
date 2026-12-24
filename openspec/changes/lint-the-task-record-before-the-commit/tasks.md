@@ -6,5 +6,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run `mix openspec.check`. Verify it exits 0. {after: 1.1} {no-behavior: gate runs} {tokens: 4000}
-- [ ] 2.2 After a day on 217, count full per-task checks red only on text steps. Verify under 3, against 23 on 2026-12-04. {after: 2.1} {no-behavior: measurement} {tokens: 4000}
+- [ ] 2.1 Run `mix openspec.check`. Verify it exits 0. {after: 1.1} {no-behavior: gate runs} {tokens: 4000} {tier: standard}
+- [ ] 2.2 After a day on 217, count full per-task checks red only on text steps. Verify under 3, against 23 on 2026-12-04. {after: 2.1} {no-behavior: measurement} {tokens: 4000} {tier: standard}

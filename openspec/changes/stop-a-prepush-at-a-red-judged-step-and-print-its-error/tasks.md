@@ -18,7 +18,7 @@
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 1.1 reaches the Mac seat, force a red `loop.rehearsal` in a prepush and record the seconds from that red to the exit; oracle: under 60 s; `MEASURED <date>` in `docs/agents/measurements.md`.
+- [ ] 3.1 {no-behavior: measurement} After 1.1 reaches the Mac seat, force a red `loop.rehearsal` in a prepush and record the seconds from that red to the exit; oracle: under 60 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tier: standard}
 
 ## 4. Gates
 

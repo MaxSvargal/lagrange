@@ -21,5 +21,5 @@
 
 ## 3. Figures and gates
 
-- [ ] 3.1 Before 2.1 lands, record the count of shipped includes without `apply: tags:` (26 of 41 at `b335cd8f8`) and, on the dev server, the time of the steward's last pass and the tags of the last converge, under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the commands are written here. {tokens: 10000} {no-behavior: a measurement}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate carry-a-roles-tags-into-its-included-tasks --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 3.1 Before 2.1 lands, record the count of shipped includes without `apply: tags:` (26 of 41 at `b335cd8f8`) and, on the dev server, the time of the steward's last pass and the tags of the last converge, under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the commands are written here. {tokens: 10000} {no-behavior: a measurement} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate carry-a-roles-tags-into-its-included-tasks --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

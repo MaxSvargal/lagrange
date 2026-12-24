@@ -1,6 +1,6 @@
 ## 1. The check on the merged tree
 
-- [ ] 1.1 Write `coding-loop/FR-896/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_cheap_test.exs`, with real git branches in a tmp repository and step stubs that record the order of their calls; red on the base, where the lander has no such step. Then run the product's `cheap:` list in the lander after the merges (design D1). Verify the file and `packages/gatehouse_openspec/test/gatehouse/open_spec/land_queue_test.exs`. Fault-injection plan: start the rehearsal in the same pass as the check; S1 records a rehearsal. Second: run the list after the approvals; S2's order differs. Oracle: a lander that runs no checks passes S2's first half and fails S1. {tokens: 45000}
+- [ ] 1.1 Write `coding-loop/FR-896/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_cheap_test.exs`, with real git branches in a tmp repository and step stubs that record the order of their calls; red on the base, where the lander has no such step. Then run the product's `cheap:` list in the lander after the merges (design D1). Verify the file and `packages/gatehouse_openspec/test/gatehouse/open_spec/land_queue_test.exs`. Fault-injection plan: start the rehearsal in the same pass as the check; S1 records a rehearsal. Second: run the list after the approvals; S2's order differs. Oracle: a lander that runs no checks passes S2's first half and fails S1. {tokens: 45000} {tier: standard}
 
 ## 2. The lane a red names
 
@@ -12,4 +12,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `openspec validate check-a-trains-merged-tree-before-its-slow-steps --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000}
+- [ ] 4.1 Run `openspec validate check-a-trains-merged-tree-before-its-slow-steps --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}

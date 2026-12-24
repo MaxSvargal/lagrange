@@ -1,4 +1,4 @@
 ## 1. The status
 
-- [ ] 1.1 Write `testing/FR-1278/S1` and `S2` first in `packages/gatehouse/test/gatehouse/gate_term_test.exs` with an OS process and `kill -TERM`; S1 is red on the base, which exits 0. Then handle the signal (design D1, D2). Verify S1, S2 and `heavy_run_test.exs`. Oracle: a handler that halts with 0 passes the message check and fails the status check.
-- [ ] 1.2 After 1.1, run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate exit-non-zero-when-a-waiting-gate-is-terminated --strict`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 1.1 Write `testing/FR-1278/S1` and `S2` first in `packages/gatehouse/test/gatehouse/gate_term_test.exs` with an OS process and `kill -TERM`; S1 is red on the base, which exits 0. Then handle the signal (design D1, D2). Verify S1, S2 and `heavy_run_test.exs`. Oracle: a handler that halts with 0 passes the message check and fails the status check. {tier: standard}
+- [ ] 1.2 After 1.1, run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate exit-non-zero-when-a-waiting-gate-is-terminated --strict`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

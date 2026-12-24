@@ -4,4 +4,4 @@
   Verify: `cd packages/lagrange_host && mix test test/release_rollback_depth_test.exs test/lagrange_status_test.exs test/host_report_test.exs test/release_probe_test.exs` (23 tests green).
   Fault-injection: packages/lagrange_host/priv/bin/release.sh -- rollback repointed `previous` at the release it left, as before
   Caught-by: packages/lagrange_host/test/release_rollback_depth_test.exs:84 -- "two rollbacks reach the release two deploys back, and a third is refused"
-- [ ] 1.2 After 1.1, deploy Axonn with the new pin and read `previous` and `previous-2` in `lagrange-status` on its host. {no-behavior: reading the converged host}
+- [ ] 1.2 After 1.1, deploy Axonn with the new pin and read `previous` and `previous-2` in `lagrange-status` on its host. {no-behavior: reading the converged host} {tier: standard}

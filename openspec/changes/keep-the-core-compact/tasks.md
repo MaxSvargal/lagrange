@@ -29,33 +29,33 @@
 
 ## 2. Checks of this audit
 
-- [ ] 2.1 Record the counts of D1 as `MEASURED` rows in `docs/agents/measurements.md`: `lib` lines per package, `studio` occurrences per package, extension-tier behaviours and callbacks, versioned behaviours, `reaches` exceptions. Verify each row reproduces with the `git grep` command it names. {no-behavior: a measurement}
+- [ ] 2.1 Record the counts of D1 as `MEASURED` rows in `docs/agents/measurements.md`: `lib` lines per package, `studio` occurrences per package, extension-tier behaviours and callbacks, versioned behaviours, `reaches` exceptions. Verify each row reproduces with the `git grep` command it names. {no-behavior: a measurement} {tier: standard}
   - Recorded 2026-11-24 at 5c71a6149: the `reaches` exceptions are 10, not 9 (`platform_release_template.ex`, fc034b173), and the extension-tier callbacks 381 in 61 files, not 355 in 54, where D1 counted behaviours; the rest differ only by the day's growth.
-- [ ] 2.2 Add the eleven rules of D2 to `docs/agents/conventions.md`, each with its check or `(unenforced)`, and correct CLAUDE.md:28 to cite `old_names`. Verify `mix openspec.check` passes its doc-reference step. {no-behavior: docs}
+- [ ] 2.2 Add the eleven rules of D2 to `docs/agents/conventions.md`, each with its check or `(unenforced)`, and correct CLAUDE.md:28 to cite `old_names`. Verify `mix openspec.check` passes its doc-reference step. {no-behavior: docs} {tier: standard}
   - Written 2026-11-24. The rules are a table, which `unenforced-rules.ceiling` does not count; its (unenforced) rows are nine. CLAUDE.md keeps `package_surface` beside `old_names.tsv`: it holds the second half of that line, the `Application` env read.
 
 ## 3. Gate follow-ups
 
 Each is its own change, drafted from this design.
 
-- [ ] 3.1 Draft `name-no-product-in-any-package` for D3 `product_names`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.2 Draft `cap-each-package-budget` for D3 `package_budget`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.3 Draft `check-every-extension-point` for D3 `extension_points`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 3.4 Draft `cap-the-reaches-exceptions` and `write-each-fact-once` for the `reaches` ceiling and `duplicates`. Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 3.1 Draft `name-no-product-in-any-package` for D3 `product_names`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.2 Draft `cap-each-package-budget` for D3 `package_budget`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.3 Draft `check-every-extension-point` for D3 `extension_points`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 3.4 Draft `cap-the-reaches-exceptions` and `write-each-fact-once` for the `reaches` ceiling and `duplicates`. Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
 
 ## 4. Split follow-ups
 
 Each is its own change, drafted after the decision it names.
 
-- [ ] 4.1 Supervise each extension apart (after 1.8): one supervisor per extension under `Lagrange.Platform`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 4.2 Version every extension point and ship its kit (after 1.8): `Lagrange.Extension`, `LagrangePayments.Provider`, the kernel behaviours, the hosting behaviours and the engine's unversioned ones; kits leave the `Mix.env() == :test` wrapper, with `ship-conformance-kits-with-dsl-packages`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.1 Supervise each extension apart (after 1.8): one supervisor per extension under `Lagrange.Platform`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 4.2 Version every extension point and ship its kit (after 1.8): `Lagrange.Extension`, `LagrangePayments.Provider`, the kernel behaviours, the hosting behaviours and the engine's unversioned ones; kits leave the `Mix.env() == :test` wrapper, with `ship-conformance-kits-with-dsl-packages`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
 - [ ] 4.3 Scope engine handles to one tenant: `Engine.Store`, `Engine.Tenants`, the Hosting port's global reads. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
 - [ ] 4.4 Move the generator and the tenant app runtime to Axonn, keeping the upgrade tooling where 1.2 decides. Verify the draft names Reelsberry's edge. {no-behavior: a decision to draft}
-- [ ] 4.5 Split hosting as 1.3 decides, with one Stripe client in payments. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 4.6 Make studio naming product configuration (after 1.5) and migrate the salt (after 1.1). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
-- [ ] 4.7 Keep one clock, one env reader and one health plug. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.5 Split hosting as 1.3 decides, with one Stripe client in payments. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 4.6 Make studio naming product configuration (after 1.5) and migrate the salt (after 1.1). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
+- [ ] 4.7 Keep one clock, one env reader and one health plug. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft} {tier: standard}
 - [ ] 4.8 Add the tenant-database drainer and the response cache (after 1.9). Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft}
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs}
+- [ ] 5.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs} {tier: standard}

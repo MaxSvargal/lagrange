@@ -7,7 +7,7 @@
 
 ## 2. The host task
 
-- [ ] 2.1 {needs: host axonn-prod} Apply the host steps below; this change applies none of them. {no-behavior: host steps}
+- [ ] 2.1 {needs: host axonn-prod} Apply the host steps below; this change applies none of them. {no-behavior: host steps} {tier: standard}
 
   Steps, in order:
   1. Bump the Lagrange pin of Axonn to this change's commit with the `slavques` row in `ops/ansible/inventory/hosts.yml`.

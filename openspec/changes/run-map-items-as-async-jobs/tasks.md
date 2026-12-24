@@ -17,13 +17,13 @@
 
 - [ ] 4.1 Sum estimates at dispatch, reserve once, write one open stage per item with its share, and let `run_child/3` adopt it. Verify: `engine/FR-601/S1`, `S2`, `S5`. Oracle: the run's reserved amount and the fake's job count.
 - [ ] 4.2 Return a failed item's share and reuse it across attempts. Verify: `engine/FR-601/S3`, `S4`. Oracle: the run's reserved amount.
-- [ ] 4.3 Confirm a lapsed item's lease settles at its full share. Verify: a test reclaims a lapsed item stage and sees `metering/FR-034/S3`'s outcome. Oracle: the run's spend.
+- [ ] 4.3 Confirm a lapsed item's lease settles at its full share. Verify: a test reclaims a lapsed item stage and sees `metering/FR-034/S3`'s outcome. Oracle: the run's spend. {tier: standard}
   Note (orchestrator, 2026-12-07): the task gate's read_then_filter finding on `packages/lagrange_engine/lib/lagrange/engine/flow/runner/map.ex` is real. Put the condition in the Ash read (a filter or an argument on the read action) instead of filtering the read result in memory; an `ops/seams.exs` entry only when Ash cannot express it, with that reason.
 
 ## 5. Failure
 
 - [ ] 5.1 Add `on_item_failure` to the map entity, render it in the atlas, and keep `:fail_run` as the default. Verify: `engine/FR-602/S3`, and the atlas tests pass with a new case. Oracle: the run's terminal cause and the rendered text.
-- [ ] 5.2 Record a failed item, split the join's children by outcome, and write failures to the state. Skip failed items in `standings/3`. Verify: `engine/FR-602/S1`, `S2`, `S4`. Oracle: the next step's state.
+- [ ] 5.2 Record a failed item, split the join's children by outcome, and write failures to the state. Skip failed items in `standings/3`. Verify: `engine/FR-602/S1`, `S2`, `S4`. Oracle: the next step's state. {tier: standard}
   Note (orchestrator, 2026-12-07): the task gate's read_then_filter finding on `packages/lagrange_engine/lib/lagrange/engine/flow/runner/map.ex` is real. Put the condition in the Ash read (a filter or an argument on the read action) instead of filtering the read result in memory; an `ops/seams.exs` entry only when Ash cannot express it, with that reason.
 
 ## 6. Docs and gate

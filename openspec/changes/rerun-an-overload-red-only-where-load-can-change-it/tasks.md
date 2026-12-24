@@ -18,8 +18,8 @@
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1 and 2.2 reach dev1, count over the first 30 Lagrange suite runs, as task 1.1 does: overload reruns of `affected`, their seconds, and the reds not rerun because a test failed alone. Record them with `MEASURED <date>` beside 1.1 and compare them with proposal.md, Metric. Verify the row is there. {tokens: 10000}
+- [ ] 3.1 {no-behavior: measurement} After 2.1 and 2.2 reach dev1, count over the first 30 Lagrange suite runs, as task 1.1 does: overload reruns of `affected`, their seconds, and the reds not rerun because a test failed alone. Record them with `MEASURED <date>` beside 1.1 and compare them with proposal.md, Metric. Verify the row is there. {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-an-overload-red-only-where-load-can-change-it --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-an-overload-red-only-where-load-can-change-it --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

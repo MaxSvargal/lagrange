@@ -13,4 +13,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 Before the policy entry is added on the host, run the four tests in a shadow pass over every open Lagrange draft, record how many pass, which test stops the rest, the duplicate scores of the known duplicate pairs and the time per draft under this task and in `docs/agents/measurements.md` as `MEASURED <date>`, and count the tooling and process drafts the orchestrator approved by hand in the 14 days before. Set the default `duplicate_ratio` from the figures if 0.6 misses a known pair. Verify: the figures and the commands are written here. {tokens: 20000} {no-behavior: a measurement}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate approve-a-tooling-draft-by-a-fixed-rule --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate approve-a-tooling-draft-by-a-fixed-rule --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

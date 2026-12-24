@@ -14,4 +14,4 @@
 ## 3. Measure and gate
 
 - [ ] 3.1 Record `wc -l` of `roles/model.ex`, `roles/model/session.ex` and `roles/model/web_fetch.ex` as `MEASURED` rows in this change's design.md. Verify: `roles/model.ex` is 680 lines or fewer, `git grep -n "Model\.\(resumable_session\|sent_back_from\|continues_plan?\)" -- packages/lagrange_engine/lib` finds no caller, `mix xref graph --sink lib/lagrange/engine/roles/model.ex --label compile` lists neither new file, and `mix gatehouse.api` reports `packages/lagrange_engine/api.snapshot` unchanged. {tokens: 10000}
-- [ ] 3.2 Run `mix gatehouse.openspec.task_commit keep-the-model-role-to-its-call --ticked` and `openspec validate keep-the-model-role-to-its-call --strict`. Verify both exit 0. {no-behavior: gate runs}
+- [ ] 3.2 Run `mix gatehouse.openspec.task_commit keep-the-model-role-to-its-call --ticked` and `openspec validate keep-the-model-role-to-its-call --strict`. Verify both exit 0. {no-behavior: gate runs} {tier: standard}

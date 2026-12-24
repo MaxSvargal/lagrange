@@ -9,7 +9,7 @@
 - [x] 1.3 Move `Gatehouse.Mutation.Runner.mix_test/6` onto `Gatehouse.Child.open/3`; oracle: the mutation runner's timeout test still passes
   Fault-injection: packages/gatehouse/lib/gatehouse/mutation/runner.ex -- mix_test/6 matched ended_by: :nope so a timed-out run came back as {:exit, ...}
   Caught-by: packages/gatehouse/test/gatehouse/mutation_test.exs -- a mutant that loops forever is stopped and counted as a timeout
-- [ ] 1.4 Measure the warm `mix precommit` wall time on the Mac before and after 1.1 to 1.3, five runs each, and record it in `docs/agents/measurements.md`; oracle: the recorded rows; over 5% slower takes the switch in design, Risks
+- [ ] 1.4 Measure the warm `mix precommit` wall time on the Mac before and after 1.1 to 1.3, five runs each, and record it in `docs/agents/measurements.md`; oracle: the recorded rows; over 5% slower takes the switch in design, Risks {tier: standard}
 
 ## 2. The incident paths
 
@@ -39,9 +39,9 @@
 
 - [ ] 4.1 Replace each `System.cmd`, `Port.open` of a command, `Mix.shell().cmd` and `:os.cmd` in `packages/gatehouse/lib` with `Gatehouse.Child`; oracle: `git grep` of the four forms under `packages/gatehouse/lib` lists only `lib/gatehouse/child.ex`, and the gatehouse suite passes
 - [ ] 4.2 The same for `ops/lib`; oracle: the same `git grep` under `ops/lib` lists nothing, and the ops suite passes
-- [ ] 4.3 Add the source rule `bare_child` to `Ops.Gates.SourceRules.Core`, flagging the four spawn forms and `File.cd`, `File.cd!` and `:file.set_cwd` outside `lib/gatehouse/child.ex` and the gate's one restore; oracle: `testing/FR-1397/S5` and `testing/FR-1400/S3` in `ops/test/gates/bare_child_test.exs`, and `mix gatehouse.step source_rules` passes on the tree
+- [ ] 4.3 Add the source rule `bare_child` to `Ops.Gates.SourceRules.Core`, flagging the four spawn forms and `File.cd`, `File.cd!` and `:file.set_cwd` outside `lib/gatehouse/child.ex` and the gate's one restore; oracle: `testing/FR-1397/S5` and `testing/FR-1400/S3` in `ops/test/gates/bare_child_test.exs`, and `mix gatehouse.step source_rules` passes on the tree {tier: standard}
 
 ## 5. Docs and gates
 
-- [ ] 5.1 Say in `docs/agents/testing-runs.md` what a hung line and a heartbeat mean and that `heavy_run: [hang_minutes:]` bounds gate children too; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
+- [ ] 5.1 Say in `docs/agents/testing-runs.md` what a hung line and a heartbeat mean and that `heavy_run: [hang_minutes:]` bounds gate children too; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes {tier: standard}
 - [ ] 5.2 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0

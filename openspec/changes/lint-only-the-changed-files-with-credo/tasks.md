@@ -14,4 +14,4 @@
 ## 2. Gates and docs
 
 - [x] 2.1 Add the step to the step table in `docs/agents/` that lists the built-in steps (`mix gatehouse.brief --gates`), and a `packages/gatehouse/CHANGELOG.md` entry. Verify both name `credo` and its planner rule. {after: 1.2} {tokens: 5000} {no-behavior: documentation}
-- [ ] 2.2 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate lint-only-the-changed-files-with-credo --strict`. Verify each exits 0. {after: 2.1} {tokens: 8000} {no-behavior: gate runs; no logic}
+- [ ] 2.2 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate lint-only-the-changed-files-with-credo --strict`. Verify each exits 0. {after: 2.1} {tokens: 8000} {no-behavior: gate runs; no logic} {tier: standard}

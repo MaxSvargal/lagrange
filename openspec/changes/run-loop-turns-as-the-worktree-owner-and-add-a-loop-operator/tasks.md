@@ -21,7 +21,7 @@
 
 ## 4. Host
 
-- [ ] 4.1 Person: add `lagrange_loop_operator: loopops` and `lagrange_loop_operator_keys` to the dev-server-host inventory, converge `loop_host` on 130.17.17.61, sign the `dev2` account in under `dev1` with the command the converge prints, and read back that `find /home/dev1/loops/_loop/worktrees/*/*/{_build,deps} ! -user dev1` prints nothing. {no-behavior: host step} {tokens: 5000}
+- [ ] 4.1 Person: add `lagrange_loop_operator: loopops` and `lagrange_loop_operator_keys` to the dev-server-host inventory, converge `loop_host` on 130.17.17.61, sign the `dev2` account in under `dev1` with the command the converge prints, and read back that `find /home/dev1/loops/_loop/worktrees/*/*/{_build,deps} ! -user dev1` prints nothing. {no-behavior: host step} {tokens: 5000} {tier: standard}
 
 ## 5. Rehearsals
 

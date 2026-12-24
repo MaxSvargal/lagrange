@@ -7,8 +7,8 @@
 
 ## 2. The warning
 
-- [ ] 2.1 Write `coding-loop/FR-201/S1` to `S8` first through the plugin test harness with fixture hook inputs and an exported settings copy, then add `dispatch-model.sh` (the class marker, the arm check against the exported entries and arms, the three `dispatch_warned` kinds, exit 0 on any error, `dispatch: [warn: false]`), the settings export of the entries and arms in `session-start.sh`, and the hook's entry in `hooks/hooks.json`; verify S1 to S8 and that `claude_plugin_test.exs` still passes. Oracle: a hook that prints `permissionDecision: deny` for a missing model passes S1 and fails S6; warning for a class with no entry passes S1 and fails S5; storing the description in the event passes S2 and fails S7.
-- [ ] 2.2 Write `coding-loop/FR-201/S9` first in the plugin test, then add the marker, the command and the warning rule to the orchestrator skill's `SKILL.md` and `references/lanes.md`, keeping `SKILL.md` under 300 lines, and extend `ops/test/orchestrator_skill_names_test.exs`; verify S9 and `coding-loop/FR-120/S1` to `S3`. Oracle: naming `gate-fix` in the skill and `gate_fix` in the settings passes S9's marker check and fails the name check.
+- [ ] 2.1 Write `coding-loop/FR-201/S1` to `S8` first through the plugin test harness with fixture hook inputs and an exported settings copy, then add `dispatch-model.sh` (the class marker, the arm check against the exported entries and arms, the three `dispatch_warned` kinds, exit 0 on any error, `dispatch: [warn: false]`), the settings export of the entries and arms in `session-start.sh`, and the hook's entry in `hooks/hooks.json`; verify S1 to S8 and that `claude_plugin_test.exs` still passes. Oracle: a hook that prints `permissionDecision: deny` for a missing model passes S1 and fails S6; warning for a class with no entry passes S1 and fails S5; storing the description in the event passes S2 and fails S7. {tier: standard}
+- [ ] 2.2 Write `coding-loop/FR-201/S9` first in the plugin test, then add the marker, the command and the warning rule to the orchestrator skill's `SKILL.md` and `references/lanes.md`, keeping `SKILL.md` under 300 lines, and extend `ops/test/orchestrator_skill_names_test.exs`; verify S9 and `coding-loop/FR-120/S1` to `S3`. Oracle: naming `gate-fix` in the skill and `gate_fix` in the settings passes S9's marker check and fails the name check. {tier: standard}
 
 ## 3. The record
 
@@ -23,5 +23,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-each-task-to-the-cheapest-model-that-passes --strict`; verify each exits 0.
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-each-task-to-the-cheapest-model-that-passes --strict`; verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

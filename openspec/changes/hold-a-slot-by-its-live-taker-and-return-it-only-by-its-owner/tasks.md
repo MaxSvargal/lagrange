@@ -12,8 +12,8 @@
 
 ## 2. Gates and record
 
-- [ ] 2.1 Run `mix gatehouse.step proposal_checks`, `mix gatehouse.openspec.check` and `openspec validate hold-a-slot-by-its-live-taker-and-return-it-only-by-its-owner --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic}
+- [ ] 2.1 Run `mix gatehouse.step proposal_checks`, `mix gatehouse.openspec.check` and `openspec validate hold-a-slot-by-its-live-taker-and-return-it-only-by-its-owner --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: standard}
 
 ## 3. Record
 
-- [ ] 3.1 After the deploy, record in design.md, `## Evidence`, with `MEASURED <date>`, the `slot_return_refused` events of the first 7 days on the loop host, and the loops that ran a turn in a slot another loop held (count from the store: a `turn` event of a loop whose slot's reflog shows another loop's branch during the turn), target 0. Oracle: a loop found by that count fails the record. {tokens: 5000} {no-behavior: record}
+- [ ] 3.1 After the deploy, record in design.md, `## Evidence`, with `MEASURED <date>`, the `slot_return_refused` events of the first 7 days on the loop host, and the loops that ran a turn in a slot another loop held (count from the store: a `turn` event of a loop whose slot's reflog shows another loop's branch during the turn), target 0. Oracle: a loop found by that count fails the record. {tokens: 5000} {no-behavior: record} {tier: standard}

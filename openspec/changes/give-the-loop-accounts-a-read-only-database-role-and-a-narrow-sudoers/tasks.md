@@ -12,5 +12,5 @@
 
 ## 3. Host
 
-- [ ] 3.1 Person, after the converge of task 4.1 of `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` with 1.1 and 2.1 built prints a `warn:` line for `dev2`: remove `dev2`'s `ALL=(ALL:ALL) NOPASSWD: ALL` line from the sudoers file that holds it (find it with `sudo grep -l dev2 /etc/sudoers.d/*`) and run `gpasswd -d dev2 sudo`, then read back that `sudo -n -l -U dev2` lists only `lagrange-as` lines. {after: 1.1, 2.1} {no-behavior: host step} {tokens: 3000}
-- [ ] 3.2 Person, after 3.1: read back as `dev2` that `psql -d lagrange_loop_dev1 -c "select 1 from items limit 1"` returns a row and `psql -d lagrange_loop_dev1 -c "create table t (a int)"` is refused. {after: 3.1} {no-behavior: host step} {tokens: 2000}
+- [ ] 3.1 Person, after the converge of task 4.1 of `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` with 1.1 and 2.1 built prints a `warn:` line for `dev2`: remove `dev2`'s `ALL=(ALL:ALL) NOPASSWD: ALL` line from the sudoers file that holds it (find it with `sudo grep -l dev2 /etc/sudoers.d/*`) and run `gpasswd -d dev2 sudo`, then read back that `sudo -n -l -U dev2` lists only `lagrange-as` lines. {after: 1.1, 2.1} {no-behavior: host step} {tokens: 3000} {tier: standard}
+- [ ] 3.2 Person, after 3.1: read back as `dev2` that `psql -d lagrange_loop_dev1 -c "select 1 from items limit 1"` returns a row and `psql -d lagrange_loop_dev1 -c "create table t (a int)"` is refused. {after: 3.1} {no-behavior: host step} {tokens: 2000} {tier: standard}

@@ -31,7 +31,7 @@
 
 ## 4. Re-measure after landing
 
-- [ ] 4.1 Seven days after the change runs on the server loop, measure on the server loop store, over coder sessions that closed their task: the weighted tokens per call (p50, p90), tool calls per session (p50, p90, max), and the share of turns halted with kind `total` and of those continued. Record it in `docs/agents/measurements.md` as `MEASURED <date>` naming this change's design. If the per-call p90 moved more than a quarter from 10.5k, or a closed session reached 0.8 of the wall, write a change that re-derives `session_spend` and `change_spend` (design Risks). Verify the record exists with its query. {no-behavior: measurement; no logic}
+- [ ] 4.1 Seven days after the change runs on the server loop, measure on the server loop store, over coder sessions that closed their task: the weighted tokens per call (p50, p90), tool calls per session (p50, p90, max), and the share of turns halted with kind `total` and of those continued. Record it in `docs/agents/measurements.md` as `MEASURED <date>` naming this change's design. If the per-call p90 moved more than a quarter from 10.5k, or a closed session reached 0.8 of the wall, write a change that re-derives `session_spend` and `change_spend` (design Risks). Verify the record exists with its query. {no-behavior: measurement; no logic} {tier: standard}
 
 ## 5. Gates
 

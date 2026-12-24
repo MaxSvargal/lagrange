@@ -4,7 +4,7 @@
 
 ## 2. Baseline
 
-- [ ] 2.1 Read the baseline from the `contract.md` sidecars at the base ref through git when no `.baseline.json` exists; verify `verification/FR-992/S1`; oracle: a `.baseline.json` present still wins.
+- [ ] 2.1 Read the baseline from the `contract.md` sidecars at the base ref through git when no `.baseline.json` exists; verify `verification/FR-992/S1`; oracle: a `.baseline.json` present still wins. {tier: standard}
 
 ## 3. Gate mode
 

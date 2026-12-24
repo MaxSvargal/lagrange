@@ -1,6 +1,6 @@
 ## 1. The fingerprint in the key (`testing/FR-1179`)
 
-- [ ] 1.1 Write `testing/FR-1179/S1` to `S3` first in
+- [ ] 1.1 Write `testing/FR-1179/S1` to `S3` first in {tier: standard}
   `packages/gatehouse/test/gatehouse/tests/closure_test.exs` with two
   fixture `sh` executables (one a symlink of the other) on a fixture
   PATH and a recorded pass; red on `main`, where the key ignores the
@@ -14,7 +14,7 @@
 
 ## 2. The lane's env (`testing/FR-1180`)
 
-- [ ] 2.1 Write `testing/FR-1180/S1` first in
+- [ ] 2.1 Write `testing/FR-1180/S1` first in {tier: standard}
   `packages/gatehouse/test/gatehouse/tests/affected_test.exs`; red on
   the result of 1.1, where the planner's env is used. Then thread
   `env:` through `keys_in/3`, `Affected.selection/3` and the lanes
@@ -26,6 +26,6 @@
 
 ## 3. Close
 
-- [ ] 3.1 Run `mix precommit` and `mix openspec.check`. Done when
+- [ ] 3.1 Run `mix precommit` and `mix openspec.check`. Done when {tier: standard}
   both are green.
   {no-behavior: a gate run}

@@ -27,12 +27,12 @@ Caught-by: packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs -- "
 
 ## 4. Products (after the pin moves past 3.1)
 
-- [ ] 4.1 {person: person/001-name-the-loop-host-in-the-workstation-seats-file.md} The owner writes the loop host's seat row for `axonn` in `~/.config/lagrange/heavy-seats.exs` on the workstation. Verify `mix gatehouse.heavy seat --json` in Axonn lists the seat. {no-behavior: machine setup} {tokens: 5000}
-- [ ] 4.2 After 4.1, Axonn: replace `handback: [host:, repo:, remote:]` at `.gatehouse.exs:6-10` with `handback: [seat: "loop"]`. Verify no IP literal is left in `.gatehouse.exs`, `mix precommit` exits 0, and an `uptime`-loaded `mix prepush` prints a route line naming the seat. {no-behavior: product adoption graded by FR-068 and FR-069} {tokens: 15000}
-- [ ] 4.3 Reelsberry: when it takes `GateSlot`, take it with design D3's require line and `handback: [seat:]`. Verify `mix precommit` exits 0. {no-behavior: product adoption graded by FR-068} {tokens: 10000}
+- [ ] 4.1 {person: person/001-name-the-loop-host-in-the-workstation-seats-file.md} The owner writes the loop host's seat row for `axonn` in `~/.config/lagrange/heavy-seats.exs` on the workstation. Verify `mix gatehouse.heavy seat --json` in Axonn lists the seat. {no-behavior: machine setup} {tokens: 5000} {tier: standard}
+- [ ] 4.2 After 4.1, Axonn: replace `handback: [host:, repo:, remote:]` at `.gatehouse.exs:6-10` with `handback: [seat: "loop"]`. Verify no IP literal is left in `.gatehouse.exs`, `mix precommit` exits 0, and an `uptime`-loaded `mix prepush` prints a route line naming the seat. {no-behavior: product adoption graded by FR-068 and FR-069} {tokens: 15000} {tier: standard}
+- [ ] 4.3 Reelsberry: when it takes `GateSlot`, take it with design D3's require line and `handback: [seat:]`. Verify `mix precommit` exits 0. {no-behavior: product adoption graded by FR-068} {tokens: 10000} {tier: standard}
 
 ## 5. Measurement and gates
 
-- [ ] 5.1 After 4.2, run three Axonn prepushes on the Mac while two lanes run, and record in `docs/agents/measurements.md` each route line, seat, wall time, the Mac's peak load and whether the Docker VM killed a container. Verify the three rows exist. {no-behavior: a measurement} {tokens: 20000}
+- [ ] 5.1 After 4.2, run three Axonn prepushes on the Mac while two lanes run, and record in `docs/agents/measurements.md` each route line, seat, wall time, the Mac's peak load and whether the Docker VM killed a container. Verify the three rows exist. {no-behavior: a measurement} {tokens: 20000} {tier: standard}
 - [x] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-a-products-heavy-prepush-to-a-named-seat --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}
 Verify: `mix precommit` green at 184193760; `openspec validate --strict` valid; `mix gatehouse.openspec.ids` 0 collisions; `mix openspec.check` ran with no failing step shown.

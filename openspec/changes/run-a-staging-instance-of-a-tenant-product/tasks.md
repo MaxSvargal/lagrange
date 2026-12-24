@@ -18,7 +18,7 @@
 
 ## 3. Reelsberry and Axonn
 
-- [ ] 3.1 {host: axonn-prod} In Axonn add the `reelsberrystage` row (index 3, `release: reelsberry`, domains `stage.reelsberry.com`, extensions `lagrange_storage`) to `lagrange_tenants` and converge the host. In Reelsberry set `lagrange_instances: [reelsberrystage]` and `{{ lagrange_product }}` for its per-instance literals, then `mix host.converge --instance reelsberrystage` and `mix host.deploy --instance reelsberrystage`. Verify: `https://stage.reelsberry.com` answers 200 and `https://reelsberry.com` kept its unit start time. {no-behavior: a recorded run on a real host; graded by 1.1, 1.2 and 2.1} {tokens: 15000}
+- [ ] 3.1 {host: axonn-prod} In Axonn add the `reelsberrystage` row (index 3, `release: reelsberry`, domains `stage.reelsberry.com`, extensions `lagrange_storage`) to `lagrange_tenants` and converge the host. In Reelsberry set `lagrange_instances: [reelsberrystage]` and `{{ lagrange_product }}` for its per-instance literals, then `mix host.converge --instance reelsberrystage` and `mix host.deploy --instance reelsberrystage`. Verify: `https://stage.reelsberry.com` answers 200 and `https://reelsberry.com` kept its unit start time. {no-behavior: a recorded run on a real host; graded by 1.1, 1.2 and 2.1} {tokens: 15000} {tier: standard}
 
 ## 4. Gates
 

@@ -14,4 +14,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate add-a-person-to-the-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate add-a-person-to-the-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
