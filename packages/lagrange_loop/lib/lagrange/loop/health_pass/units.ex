@@ -18,6 +18,19 @@ defmodule Lagrange.Loop.HealthPass.Units do
   """
   @moduledoc tier: :internal
 
+  @doc """
+  The check hosts the collector of `dir` probes, and whether this machine is
+  one of them: a build here is then a build on a check host.
+  """
+  @spec check_hosts(Path.t()) :: {[String.t()], boolean()}
+  def check_hosts(dir) do
+    hosts =
+      for file <- Path.wildcard(Path.join(dir, "checkhost-*.txt")),
+          do: file |> Path.basename(".txt") |> String.replace_prefix("checkhost-", "")
+
+    {hosts, Enum.any?(hosts, &Lagrange.Loop.Mcp.local?/1)}
+  end
+
   @doc "The findings of the collector's directory `dir` at `now`, `nil` for none."
   @spec findings(Path.t() | nil, DateTime.t(), keyword()) :: [map()]
   def findings(nil, _now, _limits), do: []
@@ -34,7 +47,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
         slow(files) ++
         failed(files) ++
         timers(files, now, limits) ++
-        builds(files) ++
+        builds(dir, files) ++
         killed(files, limits) ++
         restarts(files, limits),
       & &1.key
@@ -70,8 +83,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
     end
   end
 
-  defp builds(files) do
-    rows = rows(files, "builds-")
+  defp builds(dir, files) do
+    rows = if elem(check_hosts(dir), 1), do: [], else: rows(files, "builds-")
 
     local =
       for {file, [kind, _, _, _, _] = row} <- rows, kind in ["build", "fallback"], do: {file, row}

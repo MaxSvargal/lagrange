@@ -1,6 +1,6 @@
 # protects: deployment/FR-9176/S1 the loop_host role holds the watches' memory floor on app.slice, the owner's user
-# manager and the slices above it, and marks lagrange-runs.slice for systemd-oomd to prefer, a second converge
-# changing nothing; deployment/FR-9176/S2 a floor that does not fit under app.slice's MemoryHigh fails the play and
+# manager and the slices above it, a second converge changing nothing; deployment/FR-9391/S1 systemd-oomd judges
+# lagrange-runs.slice and never the whole user manager, with or without a watch; deployment/FR-9176/S2 a floor that does not fit under app.slice's MemoryHigh fails the play and
 # writes no slice; deployment/FR-9176/S3 a watched row's loop unit gets ManagedOOMPreference=avoid and its floor, an
 # unwatched one neither
 defmodule LagrangeHost.LoopHostWatchFloorTest do
@@ -53,10 +53,13 @@ echo "systemctl $*" >> "$STUB_LOG"
     )
   end
 
+  defp manager_oomd(dir, uid),
+    do: File.read!(Path.join([dir, "systemd", "user@#{uid}.service.d", "20-lagrange-oomd.conf"]))
+
   defp user_unit(dir, name), do: Path.join([dir, "home/.config/systemd/user", name])
 
-  @tag scenario: "deployment/FR-9176/S1"
-  test "S1 the floor of two watches holds up to user.slice and oomd prefers the run slice",
+  @tag scenario: ["deployment/FR-9176/S1", "deployment/FR-9391/S1"]
+  test "S1 the floor of two watches holds up to user.slice and oomd judges the run slice",
        %{tmp_dir: dir} do
     {out, 0} = slices(dir)
     {uid, 0} = System.cmd("id", ["-u"])
@@ -71,7 +74,10 @@ echo "systemctl $*" >> "$STUB_LOG"
     end
 
     runs = File.read!(user_unit(dir, "lagrange-runs.slice"))
-    assert runs =~ ~r/^ManagedOOMPreference=prefer$/m, runs
+    assert runs =~ ~r/^ManagedOOMMemoryPressure=kill$/m, runs
+    assert runs =~ ~r/^ManagedOOMMemoryPressureLimit=60%$/m, runs
+    refute runs =~ "ManagedOOMPreference", runs
+    assert manager_oomd(dir, uid) =~ ~r/^\[Service\]\nManagedOOMMemoryPressure=auto$/m
     assert runs =~ ~r/^MemoryMax=\d+%$/m, runs
     assert File.read!(Path.join(dir, "log")) =~ "systemctl --system daemon-reload", out
 
@@ -89,6 +95,15 @@ echo "systemctl $*" >> "$STUB_LOG"
 
     floor = File.read!(Path.join(dir, "systemd/user.slice.d/20-lagrange-watch-floor.conf"))
     assert floor =~ ~r/^MemoryMin=22%$/m, floor
+  end
+
+  @tag scenario: "deployment/FR-9391/S1"
+  test "S1 without a watch the user manager is still not judged as one", %{tmp_dir: dir} do
+    {out, 0} = slices(dir, %{"lagrange_loop_repos" => [%{"name" => "docs"}]})
+    {uid, 0} = System.cmd("id", ["-u"])
+
+    assert manager_oomd(dir, String.trim(uid)) =~ ~r/^ManagedOOMMemoryPressure=auto$/m
+    assert File.read!(Path.join(dir, "log")) =~ "systemctl --system daemon-reload", out
   end
 
   @tag scenario: "deployment/FR-9176/S2"

@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.WatchPinTest do
   # protects: coding-loop/FR-319 the watch reads a product's loop settings
   # only with the code of the same commit.
   # protects: coding-loop/FR-569 a moved mix.lock fetches the dependencies
-  # and restarts the watch before it runs on them.
+  # beside the running watch and restarts it before it runs on them.
   # protects: coding-loop/FR-1940 a checkout at another pin than the running
   # code restarts the watch, whoever moved it.
   # protects: coding-loop/FR-2258 a checkout off its base branch goes back on
@@ -27,24 +27,12 @@ defmodule Lagrange.Loop.WatchPinTest do
       String.replace(lock, "%{\n", "%{\n  \"idna\": {:hex, :idna, \"#{version}\", [:rebar3]},\n")
 
   # A product (the upstream) and the watch's clone of it, both at pin A.
-  defp clone!(dir, lock \\ lock(@a)) do
-    seed = repo!(dir, %{"c" => planned()}, files: %{"mix.lock" => lock})
-    clone = Path.join(dir, "clone")
-    git!(dir, ["clone", "-q", seed, clone])
-    git!(clone, ["config", "user.email", "loop@example.com"])
-    git!(clone, ["config", "user.name", "Loop"])
-    git!(clone, ["config", "commit.gpgsign", "false"])
-    {seed, clone}
-  end
+  defp clone!(dir, lock \\ lock(@a)),
+    do: cloned!(dir, %{"c" => planned()}, %{"mix.lock" => lock})
 
-  defp land!(seed, files) do
-    for {path, body} <- files, do: write!(seed, path, body)
-    git!(seed, ["add", "-A"])
-    git!(seed, ["commit", "-q", "-m", "bump"])
-    Git.commit(seed, "HEAD")
-  end
-
-  defp pin_items(root), do: root |> Inbox.items() |> Enum.filter(&(&1.key == "pin:main"))
+  defp pin_items(root), do: items(root, "pin:main")
+  defp deps_items(root), do: items(root, "deps:clone")
+  defp items(root, key), do: root |> Inbox.items() |> Enum.filter(&(&1.key == key))
 
   # The `deps.get` seam: records the checkout's HEAD when it runs and answers `result`.
   defp deps_get(result) do
@@ -60,12 +48,14 @@ defmodule Lagrange.Loop.WatchPinTest do
   test "a new pin stops the watch before it reads the settings", %{dir: dir} do
     {seed, clone} = clone!(dir)
     old = Git.commit(clone, "HEAD")
-    new = land!(seed, %{"mix.lock" => lock(@b), ".gatehouse.exs" => @rejected})
+    new = lands!(seed, %{"mix.lock" => lock(@b), ".gatehouse.exs" => @rejected})
 
-    assert catch_exit(tick(clone, pin: @a, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert ticked(clone, pin: @a, deps_get: deps_get(:ok)) == :restart
 
     assert_received {:deps_get, ^new}
-    refute_received {:started, _, _, _}
+    # The ticks before the restart ran on the old commit, whose settings are readable.
+    assert_received {:started, "code", ["c"], [_ | _] = started}
+    assert started[:loop].commit == old
     assert [item] = pin_items(clone)
     assert item.reason =~ @a
     assert item.reason =~ @b
@@ -78,26 +68,29 @@ defmodule Lagrange.Loop.WatchPinTest do
   test "a failed fetch keeps the old code running", %{dir: dir} do
     {seed, clone} = clone!(dir)
     old = Git.commit(clone, "HEAD")
-    new = land!(seed, %{"mix.lock" => lock(@b)})
+    new = lands!(seed, %{"mix.lock" => lock(@b)})
     fetch = deps_get({:error, "** (Mix) could not fetch lagrange"})
 
     for _ <- 1..2 do
-      decision = tick(clone, pin: @a, deps_get: fetch)
-      assert decision.start == []
+      assert %{waiting: _} = ticked(clone, pin: @a, deps_get: fetch)
       assert Git.commit(clone, "HEAD") == old
-      assert [item] = pin_items(clone)
+      assert [item] = deps_items(clone)
       assert item.reason =~ "could not fetch"
+      assert item.reason =~ String.slice(new, 0, 12)
+      assert pin_items(clone) == []
     end
 
     assert_received {:deps_get, ^new}
     assert_received {:deps_get, ^new}
     refute_received {:deps_get, _}
-    refute_received {:started, _, _, _}
+    assert_received {:started, "code", ["c"], [_ | _] = started}
+    assert started[:loop].commit == old
 
     # A later fetch succeeds; the watch started again on pin B closes the item on its first tick.
-    assert catch_exit(tick(clone, pin: @a, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert ticked(clone, pin: @a, deps_get: deps_get(:ok)) == :restart
     assert_received {:deps_get, ^new}
     assert [_] = pin_items(clone)
+    assert deps_items(clone) == []
     tick(clone, pin: @b, deps_get: fetch)
     assert Git.commit(clone, "HEAD") == new
     assert pin_items(clone) == []
@@ -127,12 +120,13 @@ defmodule Lagrange.Loop.WatchPinTest do
   @tag scenario: "coding-loop/FR-569/S1"
   test "a moved lock with no pin fetches and restarts", %{dir: dir} do
     {seed, clone} = clone!(dir, hex("%{\n}\n", "6.1.0"))
-    new = land!(seed, %{"mix.lock" => hex("%{\n}\n", "6.1.1")})
+    new = lands!(seed, %{"mix.lock" => hex("%{\n}\n", "6.1.1")})
 
-    assert catch_exit(tick(clone, pin: nil, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert ticked(clone, pin: nil, deps_get: deps_get(:ok)) == :restart
 
     assert_received {:deps_get, ^new}
-    refute_received {:started, _, _, _}
+    assert_received {:started, "code", ["c"], [_ | _] = started}
+    refute started[:loop].commit == new
     assert Git.commit(clone, "HEAD") == new
     assert pin_items(clone) == []
   end
@@ -141,14 +135,13 @@ defmodule Lagrange.Loop.WatchPinTest do
   test "a failed fetch of a moved lock holds the old commit", %{dir: dir} do
     {seed, clone} = clone!(dir)
     old = Git.commit(clone, "HEAD")
-    new = land!(seed, %{"mix.lock" => hex(lock(@a), "6.1.1")})
+    new = lands!(seed, %{"mix.lock" => hex(lock(@a), "6.1.1")})
     fetch = deps_get({:error, "** (Mix) could not fetch idna"})
 
     for _ <- 1..2 do
-      decision = tick(clone, pin: @a, deps_get: fetch)
-      assert decision.start == []
+      assert %{waiting: _} = ticked(clone, pin: @a, deps_get: fetch)
       assert Git.commit(clone, "HEAD") == old
-      assert [item] = pin_items(clone)
+      assert [item] = deps_items(clone)
       assert item.reason =~ "could not fetch idna"
       assert item.reason =~ String.slice(new, 0, 12)
     end
@@ -156,13 +149,14 @@ defmodule Lagrange.Loop.WatchPinTest do
     assert_received {:deps_get, ^new}
     assert_received {:deps_get, ^new}
     refute_received {:deps_get, _}
-    refute_received {:started, _, _, _}
+    assert_received {:started, "code", ["c"], [_ | _] = started}
+    assert started[:loop].commit == old
   end
 
   @tag scenario: "coding-loop/FR-569/S3"
   test "an unchanged lock moves the checkout without a fetch", %{dir: dir} do
     {seed, clone} = clone!(dir)
-    new = land!(seed, %{"notes.txt" => "no lock change\n"})
+    new = lands!(seed, %{"notes.txt" => "no lock change\n"})
 
     tick(clone, pin: @a, deps_get: deps_get(:ok))
 
@@ -176,13 +170,13 @@ defmodule Lagrange.Loop.WatchPinTest do
   @tag scenario: "coding-loop/FR-1940/S1"
   test "a checkout moved by another path onto a new pin restarts the watch", %{dir: dir} do
     {seed, clone} = clone!(dir)
-    new = land!(seed, %{"mix.lock" => lock(@b)})
+    new = lands!(seed, %{"mix.lock" => lock(@b)})
     moved!(clone)
 
-    assert catch_exit(tick(clone, pin: @a, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert ticked(clone, pin: @a, deps_get: deps_get(:ok)) == :restart
 
     assert_received {:deps_get, ^new}
-    refute_received {:started, _, _, _}
+    assert_received {:started, "code", ["c"], _}
     assert [item] = pin_items(clone)
     assert item.reason =~ @a
     assert item.reason =~ @b
@@ -190,24 +184,23 @@ defmodule Lagrange.Loop.WatchPinTest do
   end
 
   @tag scenario: "coding-loop/FR-1940/S2"
-  test "a failed fetch of a moved checkout holds every tick", %{dir: dir} do
+  test "a failed fetch of a moved checkout is one item and the ticks go on", %{dir: dir} do
     {seed, clone} = clone!(dir)
-    new = land!(seed, %{"mix.lock" => lock(@b)})
+    new = lands!(seed, %{"mix.lock" => lock(@b)})
     moved!(clone)
     fetch = deps_get({:error, "** (Mix) could not fetch lagrange"})
 
     for _ <- 1..2 do
-      decision = tick(clone, pin: @a, deps_get: fetch)
-      assert decision.start == []
+      assert %{waiting: _} = ticked(clone, pin: @a, deps_get: fetch)
       assert Git.commit(clone, "HEAD") == new
-      assert [item] = pin_items(clone)
+      assert [item] = deps_items(clone)
       assert item.reason =~ "could not fetch"
     end
 
     assert_received {:deps_get, ^new}
     assert_received {:deps_get, ^new}
     refute_received {:deps_get, _}
-    refute_received {:started, _, _, _}
+    assert_received {:started, "code", ["c"], _}
   end
 
   @tag scenario: "coding-loop/FR-1940/S3"
@@ -216,10 +209,10 @@ defmodule Lagrange.Loop.WatchPinTest do
     {seed, clone} = clone!(dir, lock(compiled))
     tick(clone, deps_get: deps_get(:ok))
     refute_received {:deps_get, _}
-    new = land!(seed, %{"mix.lock" => lock(@b)})
+    new = lands!(seed, %{"mix.lock" => lock(@b)})
     moved!(clone)
 
-    assert catch_exit(tick(clone, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert ticked(clone, deps_get: deps_get(:ok)) == :restart
 
     assert_received {:deps_get, ^new}
     assert [item] = pin_items(clone)
@@ -239,14 +232,13 @@ defmodule Lagrange.Loop.WatchPinTest do
         ] do
       {seed, clone} = clone!(Path.join(dir, row))
       detach!(clone)
-      new = land!(seed, files)
-      run = fn -> tick(clone, pin: @a, deps_get: deps_get(:ok)) end
+      new = lands!(seed, files)
+      ended = ticked(clone, pin: @a, deps_get: deps_get(:ok))
+      assert ended == :restart == restarts?, row
 
       if restarts? do
-        assert catch_exit(run.()) == {:shutdown, 75}, row
         assert_received {:deps_get, ^new}
       else
-        run.()
         refute_received {:deps_get, _}
       end
 
@@ -261,7 +253,7 @@ defmodule Lagrange.Loop.WatchPinTest do
     old = Git.commit(clone, "HEAD")
     detach!(clone)
     write!(clone, "mix.lock", lock(@a) <> "\n")
-    land!(seed, %{"mix.lock" => lock(@b)})
+    lands!(seed, %{"mix.lock" => lock(@b)})
 
     for _ <- 1..2 do
       decision = tick(clone, pin: @a, deps_get: deps_get(:ok))
@@ -280,17 +272,18 @@ defmodule Lagrange.Loop.WatchPinTest do
   @tag scenario: "coding-loop/FR-2258/S3"
   test "a restart onto the pins of the last one holds instead of exiting", %{dir: dir} do
     {seed, clone} = clone!(dir)
-    new = land!(seed, %{"mix.lock" => lock(@b)})
+    new = lands!(seed, %{"mix.lock" => lock(@b)})
     moved!(clone)
 
-    assert catch_exit(tick(clone, pin: @a, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert ticked(clone, pin: @a, deps_get: deps_get(:ok)) == :restart
     assert_received {:deps_get, ^new}
 
     decision = tick(clone, pin: @a, deps_get: deps_get(:ok))
     assert [{"mix.lock", reason}] = decision.waiting
     assert reason =~ "same pins"
-    assert_received {:deps_get, ^new}
-    refute_received {:started, _, _, _}
+    assert decision.start == []
+    # The build is there already: the hold fetches nothing again.
+    refute_received {:deps_get, _}
     assert [item] = pin_items(clone)
     assert item.reason =~ "same pins"
 

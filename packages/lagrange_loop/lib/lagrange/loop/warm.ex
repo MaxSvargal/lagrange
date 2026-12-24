@@ -467,11 +467,14 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  # Mix's manifests in `<lib>/.mix` hold absolute paths of the checkout they
-  # were built in (the deps and build paths, Erlang targets): those under
-  # `roots` name their twins in `slot`, the file's mtime kept, so Mix finds
-  # the copied app built where it stands (`coding-loop/FR-1903`).
-  defp relocate(lib, roots, slot) do
+  @doc """
+  Mix's manifests in `<lib>/.mix` hold absolute paths of the checkout they
+  were built in (the deps and build paths, Erlang targets): those under
+  `roots` name their twins in `slot`, the file's mtime kept, so Mix finds
+  the copied app built where it stands (`coding-loop/FR-1903`).
+  """
+  @spec relocate(Path.t(), [Path.t()], Path.t()) :: :ok
+  def relocate(lib, roots, slot) do
     for file <- Path.wildcard(Path.join([lib, ".mix", "compile.*"])),
         {:ok, <<131, _::binary>> = bytes} <- [File.read(file)],
         {:ok, term} <- [decode(bytes)],
@@ -546,8 +549,9 @@ defmodule Lagrange.Loop.Warm do
     :ok
   end
 
-  # Mix's `priv/`, `include/` and `src/` links in `_build/<env>/lib/<app>`.
-  defp relink(libs, roots, slot) do
+  @doc "Points Mix's absolute `priv/`, `include/` and `src/` links in `<libs>/<app>` under `roots` at their twins in `slot`."
+  @spec relink(Path.t(), [Path.t()], Path.t()) :: :ok
+  def relink(libs, roots, slot) do
     for link <- Path.wildcard(Path.join(libs, "*/*")),
         {:ok, target} <- [:file.read_link(link)],
         target = to_string(target),
@@ -872,7 +876,9 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  defp scratch(repo, dir, commit) do
+  @doc "Checks `commit` of `repo` out in the detached worktree `dir`, made when missing; its `deps/` and `_build/` stay."
+  @spec scratch(Path.t(), Path.t(), String.t()) :: :ok | {:error, {integer(), String.t()}}
+  def scratch(repo, dir, commit) do
     steps =
       if File.exists?(Path.join(dir, ".git")) do
         Git.unlock(dir)

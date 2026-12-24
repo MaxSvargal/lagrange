@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-24
+status: draft
+metric: units_ended_per_overrun lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

@@ -302,6 +302,7 @@
     - lagrange_repo_setup.rc != 0
 
 # The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it. The stamp also holds the checkout's HEAD, so a move onto a main that adds a migration under the same lock file runs the setup again.
+# The checkout's own deps/.lagrange-lock is the lock the deps were fetched for, which the loop's watch reads (coding-loop/FR-741).
 - name: The stamp records what the setup ran against
   ansible.builtin.command:
     argv:
@@ -310,7 +311,11 @@
       - "{{ lagrange_acct.name }}"
       - sh
       - -c
-      - printf '%s %s %s\n' "$(sha256sum < "$1")" "$(sha256sum < "$2")" "$(git -C "$4" rev-parse HEAD 2>/dev/null || echo none)" > "$3"
+      - |
+        set -e
+        mkdir -p "$4/deps"
+        sha256sum < "$1" | cut -c1-64 > "$4/deps/.lagrange-lock"
+        printf '%s %s %s\n' "$(sha256sum < "$1")" "$(sha256sum < "$2")" "$(git -C "$4" rev-parse HEAD 2>/dev/null || echo none)" > "$3"
       - sh
       - "{{ lagrange_repo_path }}/mix.lock"
       - "{{ lagrange_acct_profile }}"

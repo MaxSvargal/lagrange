@@ -2851,6 +2851,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     migrate!()
     Mix.shell().info("the loop's database is ready")
+    # This command started past Mix's check of the deps against the lock.
+    Lagrange.Loop.NextBuild.fetched(cwd())
 
     case ServiceUnit.write(profile, HostProfile.os_env()) do
       {:ok, _unit, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)

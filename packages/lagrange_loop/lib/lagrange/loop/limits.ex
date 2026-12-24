@@ -25,6 +25,13 @@ defmodule Lagrange.Loop.Limits do
   @spec slice() :: String.t()
   def slice, do: @slice
 
+  @doc """
+  The `systemd-run` arguments of a unit in the run slice; its score makes the
+  kernel end a run by its size, before a watch or a database (`deployment/FR-9391`).
+  """
+  @spec unit_args() :: [String.t()]
+  def unit_args, do: ["--slice", @slice, "-p", "OOMScoreAdjust=500"]
+
   @doc "The limit of turns at once, or `nil` when none is set."
   @spec turns() :: pos_integer() | nil
   def turns do

@@ -190,7 +190,7 @@ defmodule Lagrange.Loop.Invariants do
       main(repo, opts[:mains] || [], now) ++
       asks(repo, now, opts) ++
       sessions(now, opts[:sessions] || []) ++
-      agents_host(opts[:agents_builds])
+      agents_host(opts[:agents_builds], opts[:check_hosts] || [])
   end
 
   @idle_s 15 * 60
@@ -441,12 +441,13 @@ defmodule Lagrange.Loop.Invariants do
 
   @doc """
   `coding-loop/FR-1960` I6: one alert for the builds and tests that `builds`
-  (`fn -> [command line]`) finds on the agents host.
+  (`fn -> [command line]`) finds on the agents host, to route to one of
+  `hosts`, the configured check hosts.
   """
-  @spec agents_host((-> [String.t()]) | nil) :: [finding()]
-  def agents_host(nil), do: []
+  @spec agents_host((-> [String.t()]) | nil, [String.t()]) :: [finding()]
+  def agents_host(nil, _hosts), do: []
 
-  def agents_host(builds) do
+  def agents_host(builds, hosts) do
     for [_ | _] = lines <- [builds.()] do
       %{
         key: "agents-host:build",
@@ -454,7 +455,7 @@ defmodule Lagrange.Loop.Invariants do
           "#{length(lines)} builds or tests run on the agents host: " <>
             Enum.map_join(Enum.take(lines, 3), "; ", &String.slice(&1, 0, 160)),
         evidence: "ps -eo args on the agents host",
-        act: "route it to the check host 178 and stop it here"
+        act: Enum.join(["route it to the check host" | hosts], " ") <> " and stop it here"
       }
     end
   end

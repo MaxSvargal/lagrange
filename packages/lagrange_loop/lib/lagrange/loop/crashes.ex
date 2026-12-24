@@ -63,6 +63,7 @@ defmodule Lagrange.Loop.Crashes do
   defp host?(_reason), do: false
 
   @unit_host [
+    ~r/Failed with result 'oom-kill'/,
     ~r/the seat sent no build/,
     ~r/the seat's compile for \S+ exited/,
     ~r/Can't continue due to errors on dependencies/,
