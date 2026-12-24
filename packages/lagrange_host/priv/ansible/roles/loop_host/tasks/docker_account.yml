@@ -24,6 +24,8 @@
   ansible.builtin.command:
     argv: "{{ [lagrange_acct_as, ['dockerd-rootless-setuptool.sh', 'install']] | flatten }}"
     creates: "{{ lagrange_acct_home }}/.config/systemd/user/docker.service"
+  register: lagrange_acct_setup
+  failed_when: false
   vars:
     lagrange_acct_as: >-
       {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
@@ -53,9 +55,11 @@
       {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
           'HOME=' ~ lagrange_acct_home, 'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
           'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
-          'PATH=/usr/bin:/bin:/usr/sbin:/sbin', 'systemctl', '--user', 'enable', '--now', 'docker.service'] }}
+          'PATH=/usr/bin:/bin:/usr/sbin:/sbin', 'sh', '-c', 'systemctl --user enable docker.service && { systemctl --user start docker.service || true; }'] }}
+  register: lagrange_acct_enable
   when: lagrange_acct_unit.rc != 0
   changed_when: true
+  failed_when: false
 
 - name: The engine as the account sees it
   ansible.builtin.command:
@@ -66,16 +70,23 @@
           'PATH=/usr/bin:/bin:/usr/sbin:/sbin',
           'docker', 'info', '--format', '{' ~ '{.SecurityOptions}' ~ '}'] }}
   register: lagrange_acct_docker
+  until: ansible_check_mode or 'name=rootless' in lagrange_acct_docker.stdout
+  retries: 45
+  delay: 2
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Read-back, the account's engine is rootless
   ansible.builtin.assert:
-    that: "'name=rootless' in lagrange_acct_docker.stdout"
+    that:
+      - "'name=rootless' in lagrange_acct_docker.stdout"
+      - lagrange_acct_enable.rc | default(0) == 0
     fail_msg: >-
       docker info as {{ lagrange_acct_name }} on unix:///run/user/{{ lagrange_acct_uid }}/docker.sock
       does not report name=rootless ({{ lagrange_acct_docker.stdout | default('') }}{{ lagrange_acct_docker.stderr | default('') }});
+      setup tool: {{ lagrange_acct_setup.stderr | default('') | trim }};
+      enable: {{ lagrange_acct_enable.stderr | default('') | trim }};
       read `systemctl --user status docker` as that account
     quiet: true
   when: not ansible_check_mode
