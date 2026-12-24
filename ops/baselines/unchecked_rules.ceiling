@@ -1,6 +1,5 @@
 # Rule lines per file that name neither a check nor a reason. Lower a row; never raise one.
 packages/gatehouse/usage-rules.md 5
-packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md 9
 packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/holds.md 1
 packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md 2
 packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/playbooks.md 2

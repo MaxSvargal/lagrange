@@ -309,7 +309,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
         text = context(out)
 
         for phrase <- [
-              "lagrange-orchestrator skill again with the Skill tool",
+              "gatehouse-openspec:lagrange-orchestrator skill again with the Skill tool",
               "brief --orchestrator before any other loop call",
               "MCP server (lagrange-loop) or over ssh",
               "inbox --for orchestrator --wait 600",

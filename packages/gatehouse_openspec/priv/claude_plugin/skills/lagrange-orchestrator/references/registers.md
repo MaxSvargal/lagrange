@@ -38,7 +38,7 @@ lift what is due. Rules and why: `references/holds.md`.
   when a due item has no started lane or a due bridge is not done; react by
   starting it at once.
 - A bridge item names the change that retires it. Each effect check of a
-  landing (`SKILL.md`, "Delivery and effect") is a plan item about two
+  landing (`references/playbooks.md`, "Delivery and effect") is a plan item about two
   hours after the landing.
 
 ## Standing grants

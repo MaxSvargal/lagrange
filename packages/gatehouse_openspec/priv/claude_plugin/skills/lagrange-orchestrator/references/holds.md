@@ -61,6 +61,28 @@ When the operator asks why something did not move, answer with the
 cause, the check that was missing, and the fix already applied. Then
 make the fix a draft change if the platform could have caught it.
 
+## What refuses, and the silence check
+
+**Only precommit refuses** (`coding-loop/FR-10026`): a lane's precommit and
+the merged tree's precommit at landing. A red main, prepush, `mix check`,
+staging run, warning or advisory is a fix-forward lane for its culprit's
+owner, never a hold, a pause or a parked landing. Never place a landing
+hold.
+
+A loop that stands still raises no item, so look for silence yourself.
+Hold with `pause --change NAME --lifts COND` and claim with `claim`; the
+loop store keeps both and the watch lifts a met condition. A change a
+lane runs takes `claim --branch lane/X CHANGE`, not a free-text hold: the
+claim lapses once the lane stops and lands, a hold "lane X runs it" waits
+for its branch on the base. Each cycle
+read `status`, the held reasons and the host load; lift what is due. A landing
+includes its archive; a park counts as a failure only when the change
+itself caused it. Rules and why: above.
+
+Every cycle, before any "still running", find anomalies (a slow check, high
+load, a recurring red or park, no-edit turns, a stuck metric) and act on each
+at once; waiting one out is no action ("Anomalies", below).
+
 ## Anomalies
 
 You must notice anomalies and act on each one. Waiting one out is not

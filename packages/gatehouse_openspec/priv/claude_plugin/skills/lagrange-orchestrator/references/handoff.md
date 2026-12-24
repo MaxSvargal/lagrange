@@ -137,6 +137,12 @@ In loop mode the last act of every turn is a background
 `Stop` hook blocks a turn that ends without a live wait once, and counts
 a second stop as an asleep turn in the window's review.
 
+
+You plan in windows of the next `runway_hours` (steps above). At `window open`, write `plan` entries for every repository you drive and each declared lane kind,
+each naming an outcome (a landing, a started change, an answered question) and why it matters, and per stream what is most likely to stop it; plan no new start that adds to a queue past its objective (the queue limit); in a window marked `reliability`, plan hardening first;
+over the weekly pace the plan holds only priority 1 and 2 work; put to the person in the same turn the questions the planned work will need. A `runway` item is a planning trigger: plan in the turn it arrives.
+At `due: window`, run `window close --note "<what held the window back>"`, write a lesson row or a draft for each miss, then open and plan the next window in the same turn; a window is no hand-off.
+
 ## Strategy, directions and drift
 
 The window you keep is one operator's: plan it against that operator's newest `strategy` entry (`strategy show --operator NAME`).

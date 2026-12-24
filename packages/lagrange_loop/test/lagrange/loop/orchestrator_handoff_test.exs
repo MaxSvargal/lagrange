@@ -137,7 +137,7 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
       assert [state, resume] = Enum.take(lines, -2)
       assert state =~ ~r/^state-hash: [0-9a-f]{16}$/
       assert resume =~ ~r/^resume: cd '#{Regex.escape(root)}' && claude '.*'$/
-      assert resume =~ "lagrange-orchestrator"
+      assert resume =~ "gatehouse-openspec:lagrange-orchestrator"
       assert resume =~ "mix lagrange.loop brief --orchestrator"
     end)
 

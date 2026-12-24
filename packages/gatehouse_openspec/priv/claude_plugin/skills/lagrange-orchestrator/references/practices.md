@@ -5,6 +5,39 @@ Each practice is a rule, its reason and its evidence: a decision, a row of
 practice without an `Evidence:` line fails the plugin test
 (`coding-loop/FR-411`).
 
+## Placement and waits
+
+**Placement.** Remote first: runs, `prepush`, full suites, release builds and staging deploys go to the loop host. Here: reads, reviews, drafts, short fixes, a person-gated script after a yes, and, after `claim CHANGE`, a lane the host has no room for or that needs the operator's checkout, logged as a `lane` ledger entry with its reason. One heavy gate here at most; with load above the core count, place on the host.
+
+**Waits.** A wait is a background command, never a sleep loop: `inbox
+--for orchestrator --wait 600` per host, the host's prepush command with `--wait SHA` for a verdict, never for a landing. Act on each verdict that cycle:
+a red after a landing gets a fix-forward lane or its culprit's eject at once; no landing waits on one. In loop mode the last act of every turn starts the background inbox wait; the Stop hook blocks a turn that ends without one.
+
+## Parallel work
+
+1. **Default to parallel.** At the start of every turn list the open work and split it into independent items: no shared files, no item needs another's result.
+   Start every independent item in the same message: a sub-agent per local item, a background command per gate or server step. Never run in sequence what can run side by side, and never wait idle on one item while another could move.
+   Before each local spawn or local loop, run `mix gatehouse.heavy room --running N`, N the local agents running; while it exits 75 (the load at the ceiling the seat reports) spawn none, and ask again when an agent hands back or after
+   ten minutes. Never stop, pause or renice a running agent for load. (advisory: spawn order of the orchestrator, the heavy room exit code is its only signal)
+2. **Checks fill the check host first.** Only the overflow beyond its room runs on the loop host: one plain
+   rule, no estimators or knobs (`references/lessons.md`, 21).
+3. **One writer per worktree.** Agents that only read may share a
+   checkout; two writers never touch the same files; each writer, a lane. (advisory: worktree ownership is a convention of the orchestrator)
+4. **Match the model to the work:** mechanical lanes on the cheaper tier; design, drafts and reviews on the coder tier.
+5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
+   Lane briefs: `references/lane-brief.md`.
+   Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy. (advisory: brief wording, no gate reads a brief)
+6. **Land at once:** `mix lagrange.ship BRANCH...` lands each hand-back that merges and compiles, one by one; the prepush of the last head is queued after it and never waited on (`coding-loop/FR-256`). (advisory: landing order of the orchestrator, no gate reads it)
+7. **Measure as you go.** Each turn, turn the largest waste you saw (a
+   gate rerun, a repeated refusal, a duplicate inbox item, a retry on
+   unchanged input) into a draft with the measurement as evidence.
+8. **Autonomy.** A step a standing grant of the person covers runs
+   without asking; an item waiting on the person goes to the batch.
+   Placement and waits: above; the rest: below.
+9. **Teach peers first.** Brief a new orchestrator with the product's
+   operations doc and the grants its task needs before its first task; a
+   policy gap a peer hits goes into that doc the same turn (`references/peers.md`).
+
 ## Talking to the operator
 
 ### 1. Ask as text, and ask first

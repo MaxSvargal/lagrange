@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The shipped `lagrange-orchestrator` skill is at most 9,000 bytes: its first 5,000 characters hold the "Never" list and the person's decisions, and the full steps moved whole into its references. The compaction hook, the plugin agent and the loop's `resume:` line load it as `gatehouse-openspec:lagrange-orchestrator`.
 - The hand-back listing remembers a branch that has not landed as well as one that has, so a quiet watch tick asks git nothing about a branch whose tip and `main` did not move. After `main` moves it asks again only about the branches whose paths, or whose change's `tasks.md`, the new commits touch.
 - `Gatehouse.OpenSpec.Ready.tasks/4` takes `:settings`, so a caller that reads many changes evaluates `.gatehouse.exs` once.
 - The plugin marks a session an orchestrator client on its own machine when it loads the `lagrange-orchestrator` skill or starts as the plugin's agent (`coding-loop/FR-10305`), and after each compaction of such a session adds the re-orientation as context: reload the skill, run `brief --orchestrator` through the host's MCP or ssh first, start the inbox wait and read the memory index's hard rules (`coding-loop/FR-10306`). `mix gatehouse.openspec.skills --role operator` enables the plugin at local scope for Claude Code and writes the `lagrange-loop` entry as an ssh command when the estate names a loop host; `Gatehouse.OpenSpec.SkillsInstall.loop_host/1` (`coding-loop/FR-10307`).

@@ -11,7 +11,7 @@ defmodule Ops.OrchestratorSkillLiveTest do
   @moduletag timeout: 1_800_000
 
   @hash "5e5e5e5e5e5e5e5e"
-  @resume "cd /srv/shop && claude 'Use the lagrange-orchestrator skill. Run mix lagrange.loop brief --orchestrator first: it is the only state to read.'"
+  @resume "cd /srv/shop && claude 'Use the gatehouse-openspec:lagrange-orchestrator skill. Run mix lagrange.loop brief --orchestrator first: it is the only state to read.'"
 
   defp host,
     do: %{

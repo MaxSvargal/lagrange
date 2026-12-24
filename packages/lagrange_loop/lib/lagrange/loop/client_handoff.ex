@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.ClientHandoff do
   alias Lagrange.Loop.Orchestrator
   alias Lagrange.Loop.Store.Event
 
-  @skill "lagrange-orchestrator"
+  @skill "gatehouse-openspec:lagrange-orchestrator"
 
   @type facts :: %{
           optional(:compacted) => boolean(),

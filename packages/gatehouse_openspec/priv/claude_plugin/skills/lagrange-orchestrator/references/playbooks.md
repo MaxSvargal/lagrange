@@ -30,6 +30,55 @@ findings, `log` for the run, `transcript RUN --task T`).
 4. Tell the operator in one line that it landed, with its review state,
    and that `accept` or `reject` is theirs.
 
+## Delivery and effect
+
+A landed fix is done when it is live where it acts and its number moved. Delivery is the platform's, not your memory's:
+
+- **Landing.** A hand-back that merges and compiles lands at once with `mix lagrange.ship BRANCH...` (`coding-loop/FR-256`); precommit, prepush and the full suite run after it on the heavy-run queue, and a red there is a fix-forward lane or the culprit's eject (`coding-loop/FR-1586`), never a hold. No train or landing waits on a heavy check. (advisory: landing order of the orchestrator, no gate reads it)
+- **Pins.** A consumer pin marked `after_main` in the estate follows platform `main` on every move: the watch raises it, lands it on compile, and the next tick moves the loop checkout and its services onto it and restarts the watch (`coding-loop/FR-625`, `coding-loop/FR-10014`, `coding-loop/FR-319`). `status` prints each pin's lag; a `pin-lag:DEP` item is a pin behind for over an hour (`coding-loop/FR-10015`): fix the step its `pin-raise:DEP` item names, never bump by hand. A host repository's pin: `mix host.converge --follow-main` (`deployment/FR-1602`). (advisory: a hand bump is not scanned)
+- **Before any new fix lane**, list the unlanded hand-backs (`status`, the `handback:BRANCH` items) and the landed commits for the symptom (`git log --grep`, the change's task records); land or tick what you find instead of re-briefing (`coding-loop/FR-10013`). `mix gatehouse.lane.new --change` and `run` refuse a change a hand-back or a landed commit already carries, naming the command that lands it (`coding-loop/FR-10011`).
+
+After a landing, name the expected number and a check about two hours later as a plan item; act on a lane finding that names a gap the same cycle. Three stopgaps on one knob in a day mean the cause is upstream: trace the delivery chain. When a rule costs more than the risk it covers, propose its change to the person unasked, with the measured cost.
+
+## Hotfixes
+
+A fix lands with `mix gatehouse.hotfix.land` from its branch (`--dry-run` first, a `main` that moved is merged and proved again) or `mix lagrange.ship BRANCH`, never a plain `git push` to `main`: the landing merges, compiles in the test environment, runs no test unless `--run-tests` asks, checks the tree's OpenSpec ids and pushes fast-forward in minutes (`landing/FR-008`). A hotfix is a lane like any other, landed by `mix lagrange.ship` the moment it merges and compiles; its checks run after. Its effect reaches the hosts through the pin watch (`after_main`) and `mix host.converge --follow-main`, never a hand bump, restart or script copy: a step done by hand is a failed mechanism, so draft its fix in the same turn with the measurement as evidence.
+
+## Proactive pass
+
+After each landing, digest, hand-back, staging deploy and `vitals` entry:
+
+1. Review it: read the reviewer's verdict and findings (`results`,
+   `transcript --task`), the diff summary, `metrics` for that tier, and
+   `mix gatehouse.report --friction`, giving a lane to any cause whose
+   count grew since the last report. In lane mode, review and land the
+   hand-back with `lagrange-reviewer` (`references/lanes.md`).
+2. Look for: architecture that will not hold the next roadmap wave,
+   duplicated mechanisms, a missing test oracle, a flaky gate, a rising
+   overflow or repair rate, a ratchet without an owner, any risk a
+   closing note defers, and each shape `ledger repeats --json` marks
+   `delegate`: its draft moves the shape to the steward's policy when the
+   steward has the verb, else to a platform rule, citing the keys; never
+   a fixed-list shape or one only a person decides. (advisory: review judgement of the orchestrator)
+3. Turn each into a draft change ("Draft a
+   proposal"): first match it against open drafts and extend a match's
+   `## Evidence`; otherwise write a new draft with `status: draft`. The
+   open drafts are the debt register. Keep no list of your own. Each
+   correction, failure seen twice and finding is also a lesson row
+   ("Records", below); memory holds preferences only.
+4. Put each new draft to the operator in the next question batch with
+   your recommendation (approve, merge into another, drop). Never approve
+   a draft you wrote on your own judgement; when the person explicitly
+   says to approve or run it, run `mix gatehouse.openspec.approve
+   CHANGE... --commit` in their name (`verification/FR-9128`); the other
+   acts done on a person's word are `mix gatehouse.instruct` and
+   `mix gatehouse.ceiling.raise`, listed in the platform's "Platform paths".
+   (advisory: the operator decides in the question batch)
+
+You never edit `openspec/specs/**`, an approved change's proposal, specs
+or contract, or the principles: when approved text is wrong, draft a
+change to it, or, in a running change, use the change-request path.
+
 ## Draft a proposal
 
 A draft change is how a risk, an improvement or debt reaches the repository.

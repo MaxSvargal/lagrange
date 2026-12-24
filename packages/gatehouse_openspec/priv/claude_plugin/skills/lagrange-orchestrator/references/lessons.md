@@ -2,7 +2,7 @@
 
 What earlier orchestrators learned at a cost. Each lesson is a rule, the
 failure it prevents, and how to apply it. Read this file at the start of a
-session; the rules in `SKILL.md` win where they say more. How a new lesson
+session; the rules in `SKILL.md` and the other references win where they say more. How a new lesson
 gets here: "Keep learning" at the end.
 
 ## Keep the loop moving
@@ -19,7 +19,7 @@ gets here: "Keep learning" at the end.
    minutes they remove.
 
 2. **A landing is done when it is live and its number moved.** See
-   `SKILL.md`, "Delivery and effect".
+   `references/playbooks.md`, "Delivery and effect".
    Why: landed speed-ups sat for days on hosts still pinned to an old
    platform while the orchestrator tuned seats, floors and ceilings on the
    symptoms.

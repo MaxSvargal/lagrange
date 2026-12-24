@@ -75,7 +75,7 @@ texts=()
 case "$event" in
 SessionStart)
   [ "$(field source)" = compact ] || exit 0
-  texts+=("This orchestrator session was compacted, and the compaction cut the skill's text and its rules. Before anything else: 1. load the lagrange-orchestrator skill again with the Skill tool; 2. run mix lagrange.loop brief --orchestrator before any other loop call, through the loop host's MCP server (lagrange-loop) or over ssh where the loop runs on a host; 3. start the inbox wait, mix lagrange.loop inbox --for orchestrator --wait 600, in the background; 4. read the memory index (MEMORY.md) and follow its hard rules.")
+  texts+=("This orchestrator session was compacted, and the compaction cut the skill's text and its rules. Before anything else: 1. load the gatehouse-openspec:lagrange-orchestrator skill again with the Skill tool; 2. run mix lagrange.loop brief --orchestrator before any other loop call, through the loop host's MCP server (lagrange-loop) or over ssh where the loop runs on a host; 3. start the inbox wait, mix lagrange.loop inbox --for orchestrator --wait 600, in the background; 4. read the memory index (MEMORY.md) and follow its hard rules.")
   if [ "$(setting on_compaction)" = true ] && once compaction; then
     texts+=("This orchestrator session was compacted: run mix lagrange.loop brief --orchestrator before any other loop call, then mix lagrange.loop handoff --reason compaction --next \"<the next step>\", $resume")
   fi

@@ -200,6 +200,15 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert description =~ "be the orchestrator"
       assert description =~ "drive the loop"
       assert length(String.split(text, "\n")) < 300
+      assert byte_size(text) <= 9_000
+
+      # A compaction keeps only the start of a loaded skill.
+      start = String.slice(text, 0, 5_000)
+
+      for title <- ["Never", "The person's", "Decide or ask"] do
+        [section] = Regex.run(~r/^## #{title}\n.*?(?=^## )/ms, text)
+        assert start =~ section, title
+      end
     end
 
     @lessons Path.expand("../../../openspec/lessons.tsv", __DIR__)

@@ -203,7 +203,7 @@ I am NAME. Orchestrate the loop.
 ```
 
 In a session that is already running, ask for the skill instead:
-"Use the lagrange-orchestrator skill and orchestrate the loop."
+"Use the gatehouse-openspec:lagrange-orchestrator skill and orchestrate the loop."
 
 ### Codex
 

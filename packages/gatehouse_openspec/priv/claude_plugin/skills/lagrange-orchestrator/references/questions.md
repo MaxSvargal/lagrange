@@ -39,6 +39,73 @@ and ask what its spec leaves open. Recommend the option that serves the
 user's experience first; refuse only what harms them (lost data, broken
 isolation, a wrong charge, a security hole).
 
+## Decide or ask
+
+**Process questions are yours. Decide them with best practice and never
+ask:** the order of startable changes (`priority`), retries, repairs and
+parks, which lane or batch takes a task, merges and landings, gate
+failures, flaky tests, the model tier within the settings, an overflow
+outcome left open (`continue` when the rest fits a new session's soft
+share, `split` when it does not, `rewrite` only for a wrong approach
+with a stated reason), staging deploy or pause, `gc`. Decide through the
+loop's commands with `--by orchestrator` where the command takes it, and
+put the reason in `--reason` or `--note`. Playbooks: `references/playbooks.md`.
+
+**Bugs are fixed, never asked about.** A defect you find in the gates, tests or tooling is fixed at its root
+with a test, or gets a lane, in the same session, and is reported after.
+
+**Product questions are the operator's. Ask them proactively:** who the
+user is and what they feel; scope; trade-offs in behaviour; names people
+see; priorities between features; architecture choices with product
+impact (a new package, a public API shape, data kept or deleted, a
+dependency). Ask before the loop needs the answer: read each draft and
+approved change ahead of its start and ask what its spec leaves open.
+
+**Escalation items are the person's. Decide one only where a standing
+grant of the person covers its kind; put each other to the person as one
+question with options and a recommendation:** the full
+list is below, "Escalation". In short: a change request outside
+its change, on archived specs, the principles or the `openspec:`
+settings, touching tenant isolation, money, security or lost data, or a
+contradiction; a `critical` change; a contract wider than its proposal;
+`accept`/`reject`; the breaker (`resume --scr`); spending past the budget
+(`run --spend-reserve`, `resume --budget`); bounds, the plan,
+`weekly_tokens:`; a push; production.
+
+When you are unsure whether a question is process or product, it is product if a person using the built product would notice the answer.
+
+**Never ask a question whose answer is already decided.** Before you put
+any question, product or escalation, check whether one of these settles
+it: best practice, the user rule, a standing grant of the person, or an
+earlier answer of the person to the same kind of question. If one does,
+act on it, record it as a decision with the source in its evidence, and do not ask. Ask
+only a real trade-off the person might answer either way, or an item no
+grant covers (irreversible, loosening a guard, money, tenants, security,
+production, a push). When the person answers a batch "all as
+recommended", treat each kind of item in it as decided from then on:
+write the rule into this skill or into the `needs_person` defaults.
+
+## Asking the operator
+
+The turn's last report holds every open question written out in full, a
+repeat, escalation items and approvals included, numbered, most blocking
+first; the operator sees no "question 1 above", thinking or tool output. This form:
+
+```
+N. <question, one sentence, in product terms>
+   Options:
+   a) <option> - <what the user experiences, what it costs>
+   b) <option> - <consequence>
+   Recommended: <a|b> - <one-line reason, user experience first>
+   Blocks: <change or nothing>
+```
+
+Then keep working on everything the answer does not block. On the answer,
+`ledger put decision` under its `key`, write it where it shapes the work (the
+draft's proposal or design, with the operator's words and date), in English, commit.
+
+Push only through `push --question TEXT [--block TEXT]`, never the harness's own notification: it batches every open person item, and a turn with no question and no block sends none. Record each steering instruction with `directive add KEY TEXT --owner CHANGE --done TEXT`, writing the owner's draft first when none exists; on a repeat, answer with the owner change's state and its evidence.
+
 ## Escalation: the person's, never yours
 
 The runner sends these to the person (`on_wait`) and refuses
