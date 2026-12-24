@@ -99,4 +99,127 @@ defmodule Gatehouse.OpenSpec.DependencyHeldTest do
     assert f.waiting_changes == ["c03", "c06", "c09"]
     assert {f.holding_edges, f.held_tasks, f.dependent_tasks} == {3, 3, 15}
   end
+
+  test "verification/FR-9123 an open task that writes no behaviour holds nothing", %{
+    tmp_dir: root
+  } do
+    dependent = "- [ ] 1.1 Edit `lib/d/x.ex`\n- [ ] 1.2 Extend `lib/c/y.ex` by change C\n"
+    open(root, "D", "status: approved\ndepends_on: [C]\n", dependent)
+    built = "- [x] 1.1 Build `lib/c/y.ex`\n"
+
+    for tail <- [
+          "- [ ] 2.1 Run the gates {no-behavior: gates}\n",
+          "- [ ] 2.1 Замер {нет поведения: замер}\n",
+          "- [ ] 2.1 {person: person/001-sign.md} Sign\n",
+          "- [ ] 2.1 {later: reconcile - scope cut} Compare\n",
+          ""
+        ] do
+      open(root, "C", "status: approved\n", built <> tail)
+
+      assert %{state: :startable, unmet_dependencies: [], held: held, free: ["1.1", "1.2"]} =
+               row(root, "D")
+
+      assert held == %{}
+    end
+  end
+
+  test "verification/FR-9123 a marker with no reason, a quoted one or no plan still holds",
+       %{tmp_dir: root} do
+    open(root, "D", "status: approved\ndepends_on: [C]\n", "- [ ] 1.1 Edit `lib/d/x.ex`\n")
+
+    for tasks <- [
+          "- [ ] 1.1 Gates {no-behavior: }\n",
+          "- [ ] 1.1 Read `{no-behavior: gates}` markers\n",
+          "- [~] 1.1 Something unnamed\n",
+          ""
+        ] do
+      open(root, "C", "status: approved\n", tasks)
+      assert %{free: [], held: %{"1.1" => ["C"]}} = row(root, "D")
+    end
+  end
+
+  test "verification/FR-9123 a cited requirement open in a behaviour task holds beside a tail",
+       %{tmp_dir: root} do
+    put(
+      root,
+      "openspec/changes/C/specs/shop/spec.md",
+      "## ADDED Requirements\n\n### Requirement: `shop/FR-001` - a ledger\n\n### Requirement: `shop/FR-002` - a report\n"
+    )
+
+    open(root, "C", "status: approved\n", """
+    - [ ] 1.1 Ledger `shop/FR-001` in `lib/c/ledger.ex`
+    - [x] 1.2 Report `shop/FR-002` in `lib/c/report.ex`
+    - [ ] 2.1 Gates of `shop/FR-001` and `shop/FR-002` {no-behavior: gates}
+    """)
+
+    open(root, "D", "status: approved\ndepends_on: [C]\n", """
+    - [ ] 1.1 Read `shop/FR-001` in `lib/d/x.ex`
+    - [ ] 1.2 Edit `lib/d/y.ex`
+    """)
+
+    open(
+      root,
+      "E",
+      "status: approved\ndepends_on: [C]\n",
+      "- [ ] 1.1 `shop/FR-002` in `lib/e.ex`\n"
+    )
+
+    assert %{free: ["1.2"], held: %{"1.1" => ["C"]}, waiting_reasons: %{"C" => why}} =
+             row(root, "D")
+
+    assert why =~ "`shop/FR-001`, open in task 1.1"
+    refute why =~ "2.1"
+    assert %{state: :startable} = row(root, "E")
+  end
+
+  test "verification/FR-9123 a requirement only an open gates task names has not landed",
+       %{tmp_dir: root} do
+    put(
+      root,
+      "openspec/changes/C/specs/shop/spec.md",
+      "## ADDED Requirements\n\n### Requirement: `shop/FR-001` - a ledger\n"
+    )
+
+    open(root, "C", "status: approved\n", """
+    - [ ] 1.1 The ledger in `lib/c/ledger.ex`
+    - [ ] 2.1 Gates of `shop/FR-001` {no-behavior: gates}
+    """)
+
+    open(
+      root,
+      "D",
+      "status: approved\ndepends_on: [C]\n",
+      "- [ ] 1.1 `shop/FR-001` in `lib/d.ex`\n"
+    )
+
+    assert %{free: [], held: %{"1.1" => ["C"]}} = row(root, "D")
+  end
+
+  # The heads of the RESHER chains of 2026-12-24, by shape: gates with and
+  # without a path, a deferred task, an audit, and one real task left (`till`).
+  # Before the tail rule 4 of these 9 approved changes had a free task.
+  test "verification/FR-9123 changes behind a tail have a free task", %{tmp_dir: root} do
+    built = "- [x] 1.1 Build it in `lib/r/built.ex`\n"
+    gates = "- [ ] 7.2 `mix precommit` {нет поведения: шлюзы}\n"
+
+    for {id, deps, tasks} <- [
+          {"stock", "", built <> gates},
+          {"kits", "", built <> "- [ ] 9.1 {later: reconcile - v3} Compare\n" <> gates},
+          {"debts", "",
+           built <> "- [ ] 9.1 Lint `openspec/changes/debts` {no-behavior: gates}\n"},
+          {"till", "", "- [ ] 8.5 Browser path `test/till_test.exs`\n" <> gates},
+          {"clusters", "till", "- [ ] 2.1 Bounds in `lib/r/bounds.ex`\n"},
+          {"close", "clusters, stock", "- [ ] 4.1 Steps in `lib/r/close.ex`\n"},
+          {"orders", "stock", "- [ ] 3.1 Scheme in `lib/r/scheme.ex`\n"},
+          {"taxes", "kits, debts", "- [ ] 1.1 Book in `lib/r/book.ex`\n"},
+          {"receipts", "till", "- [ ] 1.1 Extend `test/till_test.exs`\n"}
+        ],
+        do: open(root, id, "status: approved\ndepends_on: [#{deps}]\n", tasks)
+
+    f = Chains.figures(Roadmap.build(root), :met)
+
+    assert f.waiting_changes == ["receipts"]
+    assert ~w(clusters close orders taxes) -- f.runnable == []
+    assert Chains.render(f) =~ "approved changes with a free task: #{length(f.runnable)}\n"
+  end
 end

@@ -59,6 +59,9 @@ defmodule Gatehouse.OpenSpec.OwnerDeferralTest do
 
     tree(root, "hold: не нужно для релиза\n")
     assert %{state: :startable} = row(root, "reports")
+
+    tree(root, "hold: отложено владельцем до v3\nhold_by: owner\n")
+    assert %{state: :startable} = row(root, "reports")
   end
 
   @tag scenario: "verification/FR-10634/S2"

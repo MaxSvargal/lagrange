@@ -18,7 +18,8 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   row counts its tasks without those deferred by `{later:}`, and gives
   their count apart (`verification/FR-9167`).
 
-  A dependency not met on a change the person holds as a scope deferral
+  A dependency not met on a change the person holds (`hold_by:` any word but
+  `orchestrator`, as `Lagrange.Loop.FileHold` reads it) as a scope deferral
   (`hold_kind: scope`, or, with no `hold_kind:`, a `hold:` saying "deferred
   to v", "not needed for release", "отложено владельцем" or "не нужно для
   релиза") holds neither the dependent's state nor its wave: the row gives
@@ -138,7 +139,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     hold = Metadata.text(meta, "hold")
     kind = Metadata.text(meta, "hold_kind")
 
-    if hold not in [nil, ""] and Metadata.text(meta, "hold_by") in [nil, "person"] and
+    if hold not in [nil, ""] and Metadata.text(meta, "hold_by") != "orchestrator" and
          (kind == "scope" or (kind in [nil, ""] and Regex.match?(@scope, hold))),
        do: hold
   end

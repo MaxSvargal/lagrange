@@ -1,14 +1,15 @@
 defmodule Gatehouse.OpenSpec.DependencyMet do
   @moduledoc """
   Whether a dependency between two open changes is met
-  (`verification/FR-1293`): it has tasks and each is ticked or deferred
-  (`verification/FR-9167`), or the
-  dependent cites an anchor of it and every cited anchor has landed.
+  (`verification/FR-1293`): it has tasks and none left open that writes
+  behaviour (`tail?/1`, `verification/FR-9123`), or the dependent cites an
+  anchor of it and every cited anchor has landed.
 
   An anchor is a requirement id the delta adds or modifies, or a contract
   `resources:` module; a change cites it when its proposal, design, tasks
   or delta names it. A cited id has landed when a task of the dependency
-  names it and every task that does and is not deferred is ticked; a cited module, when
+  names it and every task that does and is not deferred is ticked, an open
+  task of the tail left out; a cited module, when
   `ScenarioLinks.definitions/3` finds it. Names match whole: `FR-90`
   is not named by `FR-900` nor `App.Ledger` by `App.Ledger.Entry`,
   while `FR-90/S2` and `App.Ledger.post/2` name them. Nothing is
@@ -18,7 +19,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{Contract, Ids, Metadata, ScenarioLinks, Tasks, Tree}
+  alias Gatehouse.OpenSpec.{Contract, Ids, Metadata, ScenarioLinks, Tasks, Tier, Tree}
 
   @type anchors :: %{ids: [String.t()], modules: [String.t()]}
   @type verdict :: :met | {:unmet, String.t()}
@@ -38,7 +39,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     deps = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
     tasks = Map.new(deps, &{&1, Tasks.parse(by_id[&1].tasks)})
 
-    open = for dep <- deps, not finished?(tasks[dep]), do: dep
+    open = for dep <- deps, not settled?(tasks[dep]), do: dep
     anchors = Map.new(open, &{&1, anchors(tree, by_id[&1], settings)})
 
     texts =
@@ -69,6 +70,20 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   @spec finished?([Tasks.task()]) :: boolean()
   def finished?(tasks),
     do: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked or Tasks.deferred?(&1)))
+
+  @doc """
+  Whether `task`, when open, writes no behaviour a dependent could need, by
+  its own mark (`verification/FR-9123`): `{later:}`, `{person:}`, or
+  `{no-behavior: REASON}` in any spelling `Gatehouse.OpenSpec.Tier` reads.
+  """
+  @spec tail?(Tasks.task()) :: boolean()
+  def tail?(task),
+    do:
+      Tasks.deferred?(task) or Map.has_key?(task.markers, "person") or
+        Tier.no_behavior(task.text) not in [nil, ""]
+
+  # Every task ticked or of the tail: nothing is left that a dependent waits for.
+  defp settled?(tasks), do: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked or tail?(&1)))
 
   @doc "The anchors of `change`: the ids its delta adds or modifies and its contract's `resources:` modules."
   @spec anchors(Tree.t(), Tree.change(), keyword()) :: anchors()
@@ -127,10 +142,11 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   hold (`verification/FR-9123`), each with the dependencies that hold it.
   A task is held by a dependency when either side's write set is unknown
   (the task, or an open task of the dependency, names no path, or the
-  dependency has no open task), when the task names the dependency's id,
+  dependency has no task), when the task names the dependency's id,
   an anchor of it, a path an open task of it names or a module an open
   task of it names in backticks, or when one of the two paths is a
-  directory holding the other. Every other open task is free of it.
+  directory holding the other. An open task of the dependency's tail
+  (`tail?/1`) holds nothing. Every other open task is free of it.
   """
   @spec held(Tree.t(), Tree.change(), [String.t()], keyword()) :: %{String.t() => [String.t()]}
   def held(%Tree{} = tree, change, deps, settings) do
@@ -148,10 +164,11 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   defp marks(_tree, nil, _settings), do: :unknown
 
   defp marks(tree, dep, settings) do
-    open = for t <- Tasks.parse(dep.tasks), t.box != :ticked, not Tasks.deferred?(t), do: t
+    tasks = Tasks.parse(dep.tasks)
+    open = Enum.reject(tasks, &(&1.box == :ticked or tail?(&1)))
     paths = Enum.map(open, &Tasks.paths(&1.text))
 
-    if open == [] or [] in paths,
+    if tasks == [] or [] in paths,
       do: :unknown,
       else: %{
         id: dep.id,
@@ -200,7 +217,11 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   end
 
   defp id_missing(id, tasks, ids) do
-    naming = Enum.filter(tasks, &(names_id?(&1.text, id) or short_names?(&1.text, id, ids)))
+    naming =
+      for t <- tasks,
+          names_id?(t.text, id) or short_names?(t.text, id, ids),
+          t.box == :ticked or Tasks.deferred?(t) or not tail?(t),
+          do: t
 
     open =
       for task <- naming,
