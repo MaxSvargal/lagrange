@@ -11,3 +11,5 @@
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_disk_keeper_test.exs` green (Linux; run on the check host).
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-disk-keeper -- the cursor is never written, so every pass redoes the first entry
   Caught-by: packages/lagrange_host/test/loop_host_disk_keeper_test.exs -- `deployment/FR-9393/S5` (`proj/_build` remains)
+- [x] 2.2 Write "a run marks the deps cache it takes as used now" (`deployment/FR-9393`) in `packages/lagrange_host/test/loop_host_mix_test.exs`. Then let `lagrange-mix` touch the deps cache a run takes, so a round of several keeper passes never drops one taken up meanwhile. {tokens: 10000} {tier: standard}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_mix_test.exs` green (Linux; run on the check host).

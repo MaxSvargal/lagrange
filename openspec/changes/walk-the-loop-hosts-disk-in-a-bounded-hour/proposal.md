@@ -8,7 +8,7 @@ What `mix lagrange.loop health` reads: its units directory, the mirrors' refs an
 
 ## What Changes
 
-- **One walk at a time (`deployment/FR-9393`).** The disk walk and the keeper take the host's walk lock, `/run/lagrange-walk.lock`. A disk pass that finds it held ends with `skipped` and no stamp, and the timer tries again after its rest. A keeper pass waits for it up to 3000 s and exits 75 past that.
+- **One walk at a time (`deployment/FR-9393`).** The disk walk and the keeper take the host's walk lock, `/run/lagrange-walk.lock`. A disk pass that finds it held ends with `skipped` and no stamp, and the timer tries again after its rest. A keeper pass waits for it up to 900 s, inside its unit's 30 minutes, and exits 75 past that.
 - **A walk is bounded and resumes.** The disk pass measures the seat measured longest ago first and stops at its deadline (300 s) or the hour's budget (540 s, kept in `DIR/.walk-budget-disk`); a seat it did not reach keeps and reprints its last line, so no finding is lost, and is the first of the next pass. The first tree of a pass may run to 600 s or the budget left, so the walk always advances. The keeper's reclaim goes one top entry of a home at a time from the entry the last pass stopped at, stops after 540 s, and keeps the round's records so the mix deps caches, which need every `_build` link, are reclaimed once a pass finishes the round.
 
 ## Non-Goals

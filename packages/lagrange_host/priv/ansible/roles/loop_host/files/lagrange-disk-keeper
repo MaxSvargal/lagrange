@@ -29,7 +29,7 @@
 # the failed unit reaches the health pass.
 #
 # The pass takes the host's walk lock (LAGRANGE_WALK_LOCK, /run/lagrange-walk.lock) and waits up to
-# LAGRANGE_WALK_LOCK_WAIT (3000) s for it, so it never walks beside the health pass's disk walk; past the wait it exits 75.
+# LAGRANGE_WALK_LOCK_WAIT (900) s for it, so it never walks beside the health pass's disk walk; past the wait it exits 75.
 # The reclaim walk goes one top entry of a home at a time, from where the last pass stopped (the entry named in
 # LAGRANGE_DISK_KEEPER_STATE/cursor-HOME, /var/lib/lagrange/disk-keeper), and stops after LAGRANGE_DISK_KEEPER_WALL
 # (540) s of it, the entry it stops in being the next pass's first, and the mix deps caches of a home go once a pass has finished the round of its entries (the build links they must keep are known only then); a pass always does one entry or record
@@ -37,8 +37,8 @@
 set -uo pipefail
 
 lock="${LAGRANGE_WALK_LOCK:-/run/lagrange-walk.lock}"
-if { exec 9>>"$lock"; } 2>/dev/null && ! flock -w "${LAGRANGE_WALK_LOCK_WAIT:-3000}" 9; then
-  printf '<4>lagrange-disk-keeper: another walk held %s for %s s, pass skipped\n' "$lock" "${LAGRANGE_WALK_LOCK_WAIT:-3000}" >&2
+if { exec 9>>"$lock"; } 2>/dev/null && ! flock -w "${LAGRANGE_WALK_LOCK_WAIT:-900}" 9; then
+  printf '<4>lagrange-disk-keeper: another walk held %s for %s s, pass skipped\n' "$lock" "${LAGRANGE_WALK_LOCK_WAIT:-900}" >&2
   exit 75
 fi
 state="${LAGRANGE_DISK_KEEPER_STATE:-/var/lib/lagrange/disk-keeper}"
