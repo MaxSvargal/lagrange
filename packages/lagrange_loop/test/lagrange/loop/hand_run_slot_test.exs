@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.HandRunSlotTest do
 
   import ExUnit.CaptureIO
 
-  alias Lagrange.Loop.Limits
+  alias Lagrange.Loop.{Delivery, Limits, Slot}
   alias Lagrange.Loop.Store.{Item, Loop, TaskRun}
 
   @slice "lagrange-runs.slice"
@@ -78,7 +78,8 @@ defmodule Lagrange.Loop.HandRunSlotTest do
 
   defp deliveries(bin), do: Enum.filter(calls(bin), &(&1 =~ " deliver "))
 
-  defp unit_tick(root, bin), do: tick(root, start: :unit, path: host_path(bin))
+  defp unit_tick(root, bin, opts \\ []),
+    do: tick(root, [start: :unit, path: host_path(bin)] ++ opts)
 
   defp short(run), do: String.slice(run.id, 0, 8)
 
@@ -232,5 +233,71 @@ defmodule Lagrange.Loop.HandRunSlotTest do
     assert [call] = deliveries(bin)
     assert call =~ "--setenv LAGRANGE_PATH --setenv MIX_BUILD_ROOT "
     assert File.read!(Path.join(bin, "systemd-run.env")) =~ "#{runtime} #{runtime}.build\n"
+  end
+
+  # Three live loops in the three slots of a pool, the first in its gate, and
+  # the answered run of an ended loop, with a startable change `c`.
+  defp full_pool!(dir) do
+    root =
+      repo!(dir, %{
+        "c" =>
+          planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/c.ex` {tokens: 1000}"])})
+      })
+
+    bin = manager!(dir, loops(3))
+    Limits.set_turns(2)
+    pool = %{dir: Path.join(dir, "slots"), size: 3, warm: nil}
+
+    held =
+      for {unit, phase} <- Enum.zip(loops(3), [:gate, :turn, :turn]) do
+        attrs = %{repo_root: root, changes: [unit], base: "main", owner: Path.rootname(unit)}
+        loop = Ash.create!(Loop, attrs, action: :start)
+        {:ok, slot} = Slot.take(pool, loop.id)
+        loop = Ash.update!(loop, %{worktree: slot}, action: :place)
+        Ash.update!(loop, %{phase: phase, phase_at: DateTime.utc_now()}, action: :phase)
+      end
+
+    run = waiting_run!(root, "a")
+    loop!(root, ["answer", short(run), "use the sku"], bin)
+    %{root: root, bin: bin, pool: pool, held: List.last(held), run: run}
+  end
+
+  defp frees!(%{bin: bin, held: held}) do
+    File.rm!(Path.join([bin, "units", held.owner <> ".service"]))
+    Slot.return(held.worktree, "main")
+    Ash.update!(held, %{outcome: :converged}, action: :finish)
+  end
+
+  defp code_loops(bin), do: Enum.filter(calls(bin), &(&1 =~ "lagrange-loop-"))
+
+  test "the slot that frees goes to the answered run, and the new change waits", %{dir: dir} do
+    %{root: root, bin: bin, pool: pool, run: run} = full = full_pool!(dir)
+
+    unit_tick(root, bin, slots: pool)
+    assert calls(bin) == []
+
+    frees!(full)
+    decision = unit_tick(root, bin, slots: pool)
+
+    assert [call] = calls(bin)
+    assert call =~ "lagrange.loop deliver #{short(run)}"
+    assert [{"c", reason}] = decision.waiting
+    assert reason =~ "1 due to a waiting start"
+  end
+
+  test "an answer in its backoff keeps the slot that frees", %{dir: dir} do
+    %{root: root, bin: bin, pool: pool, run: run} = full = full_pool!(dir)
+    [rec] = Delivery.recorded(root)
+    for reason <- ["no route", "no space"], do: Delivery.failed(root, rec, reason)
+
+    frees!(full)
+    decision = unit_tick(root, bin, slots: pool)
+    assert calls(bin) == []
+    assert [{"c", _}] = decision.waiting
+
+    unit_tick(root, bin, slots: pool, now: DateTime.add(DateTime.utc_now(), 61))
+    assert [call] = deliveries(bin)
+    assert call =~ "deliver #{short(run)}"
+    assert code_loops(bin) == []
   end
 end

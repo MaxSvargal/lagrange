@@ -359,13 +359,15 @@ defmodule Lagrange.Loop.Watch do
     {kinds, waits, remote} = in_flight(live, host)
     flight = Enum.sum(Map.values(kinds))
     cost = opts[:profile] && opts[:profile].run_memory
-    slots = min(limit, Lagrange.Loop.Limits.slice_slots(host, flight, cost) || limit)
+    # `coding-loop/FR-724`: a loop in its gate or wait holds memory but no turn.
+    turns = limit + waits
+    slots = min(turns, Lagrange.Loop.Limits.slice_slots(host, flight, cost) || turns)
 
     takers =
       takers(live) ++ if(Lagrange.Loop.MainRepair.waits?(root), do: ["repair-main"], else: [])
 
-    {delivering, answering} =
-      deliveries(root, max(slots - flight, 0), {live, takers}, opts, config)
+    {delivering, due, answering} =
+      deliveries(root, max(slots - (flight - remote), 0), {live, takers}, opts, config)
 
     crash = %{
       commit: commit,
@@ -457,10 +459,24 @@ defmodule Lagrange.Loop.Watch do
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
       limit: limit,
       phase_room:
-        phase_room(host, config, opts[:profile], limit, flight + delivering, {waits, remote}),
-      kinds: if(host, do: Map.update(kinds, "other", delivering, &(&1 + delivering)), else: %{}),
+        phase_room(
+          host,
+          config,
+          opts[:profile],
+          limit,
+          flight + delivering + due,
+          {waits, remote}
+        ),
+      kinds:
+        if(host,
+          do:
+            Map.merge(kinds, %{"other" => delivering, "answer due" => due}, fn _, a, b ->
+              a + b
+            end),
+          else: %{}
+        ),
       in_flight:
-        flight + delivering +
+        flight + delivering + due +
           if(host, do: 0, else: Enum.sum(for {_, h} <- others, do: h.running)),
       others: others,
       order:
@@ -3824,7 +3840,8 @@ defmodule Lagrange.Loop.Watch do
   # delivery whose process is gone counts as a failed one, and the item of a
   # run that left its ask closes. A live loop takes its own runs' answers, and none
   # starts without a free slot (`coding-loop/FR-10473`). The deliveries live after the
-  # pass, and the loops they run for.
+  # pass, the answers up to `answers` still due, and the loops of both: no new loop
+  # takes their room.
   defp deliveries(root, room, {live_loops, takers}, opts, config) do
     opts = Keyword.put(opts, :delivery_bounds, delivery_bounds(config, opts))
 
@@ -3840,9 +3857,7 @@ defmodule Lagrange.Loop.Watch do
             {live, [run.loop_id | busy], ready}
 
           :ready ->
-            if Delivery.due?(root, rec, opts[:delivery_bounds].now),
-              do: {live, busy, [rec | ready]},
-              else: {live, busy, ready}
+            {live, busy, [rec | ready]}
 
           :none ->
             {live, busy, ready}
@@ -3853,21 +3868,35 @@ defmodule Lagrange.Loop.Watch do
     own = MapSet.new(live_loops, & &1.loop.id)
     pool = slots(pool(opts), takers ++ Enum.reject(busy, &(&1 in own)))
     # `coding-loop/FR-733`: no more at once than the profile's `answers`.
-    share = min(room, Lagrange.Loop.HostProfile.answers(opts[:profile]))
-    share = if pool, do: min(share, live + pool.free), else: share
+    share = max(Lagrange.Loop.HostProfile.answers(opts[:profile]) - live, 0)
+    room = max(room - live, 0)
+    room = if pool, do: min(room, pool.free), else: room
 
     # `coding-loop/FR-293`: one delivery of a loop at a time.
-    started =
+    ready =
       ready
       |> Enum.reverse()
       |> Enum.reject(fn {run, _} -> run.loop_id in busy or run.loop_id in own end)
+
+    started =
+      ready
+      |> Enum.filter(&Delivery.due?(root, &1, opts[:delivery_bounds].now))
       |> Enum.uniq_by(fn {run, _} -> run.loop_id end)
-      |> Enum.take(max(share - live, 0))
+      |> Enum.take(min(share, room))
 
     Enum.each(started, &start_delivery(root, &1, opts))
+    started = for {run, _} <- started, do: run.loop_id
 
-    {live + length(started),
-     Enum.reject(busy, &(&1 in own)) ++ for({run, _} <- started, do: run.loop_id)}
+    due =
+      for(
+        {run, _} = rec <- ready,
+        run.loop_id not in started and not Delivery.held?(root, rec),
+        uniq: true,
+        do: run.loop_id
+      )
+      |> Enum.take(share - length(started))
+
+    {live + length(started), length(due), Enum.reject(busy, &(&1 in own)) ++ started ++ due}
   end
 
   defp delivery(root, {run, item} = rec, opts, config) do

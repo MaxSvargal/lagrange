@@ -181,14 +181,15 @@ defmodule Lagrange.Loop.WatchDeliverTest do
     bin = fakes(dir)
     record!(root, run, "go on")
 
-    missing = [
-      agent: Cli,
-      agent_opts: [executable: @missing],
-      check: fn d, _, _, _ -> check(d) end
-    ]
+    # `coding-loop/FR-10180`: the try after a second failure waits 60 s, and a
+    # second failure on one cause holds the run, so each names its own agent.
+    for {n, agent} <- [{1, "a"}, {2, "b"}, {3, "c"}] do
+      missing = [
+        agent: Cli,
+        agent_opts: [executable: @missing <> agent],
+        check: fn d, _, _, _ -> check(d) end
+      ]
 
-    # `coding-loop/FR-10180`: the try after a second failure waits 60 s.
-    for n <- 1..3 do
       unit_tick(root, bin, now: DateTime.add(DateTime.utc_now(), 61 * n))
       assert length(calls(bin)) == n
       assert %{decision: "go on", decided_by: "ann"} = item(run)

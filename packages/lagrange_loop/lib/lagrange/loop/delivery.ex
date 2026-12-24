@@ -191,7 +191,9 @@ defmodule Lagrange.Loop.Delivery do
     })
   end
 
-  defp held?(root, rec) do
+  @doc "Whether the decision `rec` holds failed twice on one cause under this code (`coding-loop/FR-10180`)."
+  @spec held?(Path.t(), {struct(), struct()}) :: boolean()
+  def held?(root, rec) do
     identity = Crashes.identity()
 
     root
