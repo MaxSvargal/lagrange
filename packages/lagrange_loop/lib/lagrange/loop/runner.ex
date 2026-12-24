@@ -7100,26 +7100,25 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-1925`: the run's class and cause, from its exit, steps and log;
   # `coding-loop/FR-12242`: a red's first error.
   defp class(check, exit, touched) do
-    log =
-      if exit == 0,
-        do: "",
-        else: Verdict.log(check)
-
-    c =
-      GateClass.of(%{
-        exit: exit,
-        passed: check.passed,
-        environment: Map.get(check, :environment),
-        failing: Map.get(check, :failing, []),
-        findings: Map.get(check, :findings, []),
-        log: log
-      })
+    log = if exit == 0, do: "", else: Verdict.log(check)
+    c = gate_class(check, exit, log)
 
     data = %{"class" => c.class, "cause" => c.cause, "tests" => c.tests}
 
     if c.class == "green",
       do: data,
       else: Map.merge(data, GateClass.first_error(c, log, Map.get(check, :findings, []), touched))
+  end
+
+  defp gate_class(check, exit, log) do
+    GateClass.of(%{
+      exit: exit,
+      passed: check.passed,
+      environment: Map.get(check, :environment),
+      failing: Map.get(check, :failing, []),
+      findings: Map.get(check, :findings, []),
+      log: log
+    })
   end
 
   # coding-loop/FR-824: where the check ran and why; a check that names no
@@ -7136,7 +7135,8 @@ defmodule Lagrange.Loop.Runner do
 
   @doc """
   The `coding-loop/FR-527` outcome of `check`, whose gate exited `exit`: a red
-  whose findings all lie outside `touched`, the task's diff, is `red_main`
+  whose `coding-loop/FR-1925` class is `harness` is `harness`, and one whose
+  findings all lie outside `touched`, the task's diff, is `red_main`
   (`coding-loop/FR-10187`).
   """
   @spec outcome(map(), integer() | nil, [String.t()] | nil) :: String.t()
@@ -7148,7 +7148,8 @@ defmodule Lagrange.Loop.Runner do
       exit == 75 ->
         "capped"
 
-      Map.get(check, :environment) in [:harness, :slot] ->
+      Map.get(check, :environment) in [:harness, :slot] or
+          gate_class(check, exit, Verdict.log(check)).class == "harness" ->
         "harness"
 
       person_red(check) != nil ->
