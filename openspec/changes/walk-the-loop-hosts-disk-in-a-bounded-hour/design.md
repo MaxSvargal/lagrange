@@ -41,3 +41,23 @@ One `find` or `du` at a time under the walk lock. State is one cursor and one re
 ### Recursion and re-entry
 
 A second pass waits for the lock and exits 75 when it stays held. A pass starts no other pass.
+
+### Failure and degraded mode
+
+A pass that ends at its wall frees less and the next one goes on from the cursor. A lost cursor starts the cycle again. A lock held past the wait skips the pass with exit 75, and the health floor still reports low disk.
+
+### Security and tenancy
+
+n/a: both scripts read and remove build output of the loop accounts only, under the rules the keeper already had.
+
+### Public interface
+
+n/a: no command, option or unit is renamed. The wall, the state directory and the lock path are environment settings with defaults.
+
+### Observability
+
+`/run/lagrange-health/.walk-budget-disk` holds the seconds the last walk took, at most 540. The keeper prints what it freed and the free space; `lagrange-health` alarms under the floor.
+
+### Second and third step
+
+At ten times the entries a cycle takes more passes, each still bounded. The next step is to tell the keeper which lanes landed, so it needs no walk to find them.

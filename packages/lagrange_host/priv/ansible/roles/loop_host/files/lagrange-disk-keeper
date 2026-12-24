@@ -266,19 +266,19 @@ reclaim_home() {
 }
 
 # The top entries of HOME, from the one the last pass stopped at, each walked and reclaimed on its own while the wall
-# lasts. The records of all the entries it walked stay in `records` for the mix deps caches.
+# lasts. A cycle is done when a pass reaches the last entry, however many passes it took: `records` then holds the
+# records of every entry of the cycle for the mix deps caches.
 reclaim_entries() {
-  local home="$1" cursor_file records_file entries=() ordered=() e i start=0 all=() rc=0 cursor
+  local home="$1" cursor_file records_file entries=() e i start=0 all=() rc=0 cursor
   cursor_file="$state/cursor-${home//\//_}"
   records_file="$state/records-${home//\//_}"
   shopt -s nullglob
   for e in "$home"/*/; do entries+=("${e%/}"); done
   read -r cursor <"$cursor_file" 2>/dev/null || cursor=
-  [ -z "$cursor" ] || mapfile -d '' all <"$records_file" 2>/dev/null
   for i in "${!entries[@]}"; do [ "${entries[$i]}" != "$cursor" ] || start="$i"; done
-  for ((i = 0; i < ${#entries[@]}; i++)); do ordered+=("${entries[(start + i) % ${#entries[@]}]}"); done
+  [ "$start" = 0 ] || mapfile -d '' all <"$records_file" 2>/dev/null
   cursor= cycle_done=1
-  for e in "${ordered[@]}"; do
+  for e in "${entries[@]:start}"; do
     if [ -n "$progressed" ] && [ "$(date +%s)" -ge "$deadline" ]; then cursor="$e" cycle_done=; break; fi
     stopped_in=
     case "${e##*/}" in .*) continue ;; esac
