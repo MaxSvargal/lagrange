@@ -1541,6 +1541,9 @@ defmodule Lagrange.Loop.Watch do
         {loop, outcome, _at} = ended[id]
         {"#{id}, whose loop #{loop} ended #{outcome}", seen}
 
+      Map.get(r, :tasks_file) == false ->
+        {"#{id}, which has no tasks.md yet", seen}
+
       Map.get(r, :tasks) == 0 ->
         {"#{id}, which has no open task and is not archived", seen}
 

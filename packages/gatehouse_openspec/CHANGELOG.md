@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An open task that by its own mark writes no behaviour (`{no-behavior: REASON}` in every spelling, `{person:}`, `{later:}`) holds no task of a dependent change, and a dependency with nothing else open is met before its archive (`verification/FR-9123`). A scope deferral signed with any `hold_by:` but `orchestrator` frees its dependents (`verification/FR-10634`). `mix gatehouse.openspec.roadmap --chains` prints the approved changes with a free task, `runnable` in `--json`.
 - The shipped `lagrange-orchestrator` skill is at most 9,000 bytes: its first 5,000 characters hold the "Never" list and the person's decisions, and the full steps moved whole into its references. The compaction hook, the plugin agent and the loop's `resume:` line load it as `gatehouse-openspec:lagrange-orchestrator`.
 - The hand-back listing remembers a branch that has not landed as well as one that has, so a quiet watch tick asks git nothing about a branch whose tip and `main` did not move. After `main` moves it asks again only about the branches whose paths, or whose change's `tasks.md`, the new commits touch.
 - `Gatehouse.OpenSpec.Ready.tasks/4` takes `:settings`, so a caller that reads many changes evaluates `.gatehouse.exs` once.
