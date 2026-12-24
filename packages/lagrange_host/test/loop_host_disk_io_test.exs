@@ -14,10 +14,20 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     "findmnt" => "#!/bin/sh\necho /dev/sda1\n",
     "lsblk" => "#!/bin/sh\necho \"lsblk $*\" >> \"$STUB_LOG\"\necho \"  $STUB_ROTA\"\n",
     "sysctl" => "#!/bin/sh\necho \"sysctl $*\" >> \"$STUB_LOG\"\n",
-    "mount" => "#!/bin/sh\necho \"mount $*\" >> \"$STUB_LOG\"\ntouch \"$STUB_LOG.mounted\"\n",
+    # A mount leaves the mounted root with the mode of its options, as the kernel does.
+    "mount" => """
+    #!/bin/sh
+    echo "mount $*" >> "$STUB_LOG"
+    for last; do :; done
+    [ "$last" = / ] || { touch "$STUB_LOG.mounted"; chmod 1777 "$last"; }
+    """,
     "mountpoint" => "#!/bin/sh\n[ -e \"$STUB_LOG.mounted\" ]\n",
-    "systemctl" =>
-      "#!/bin/sh\necho \"systemctl $*\" >> \"$STUB_LOG\"\n[ \"$1\" != is-enabled ] || exit 1\n"
+    "systemctl" => """
+    #!/bin/sh
+    echo "systemctl $*" >> "$STUB_LOG"
+    [ "$1" != enable ] || touch "$STUB_LOG.enabled"
+    [ "$1" != is-enabled ] || [ -e "$STUB_LOG.enabled" ]
+    """
   }
 
   defp converge(dir, rota) do
@@ -83,6 +93,7 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     refute log =~ "sysctl -p"
     refute log =~ "remount,noatime"
     assert File.read!(Path.join(dir, "fstab")) == fstab
+    assert Bitwise.band(File.stat!(Path.join(dir, "srv/lane-build")).mode, 0o7777) == 0o1777
   end
 
   @tag scenario: "deployment/FR-9360/S2"
@@ -115,7 +126,7 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     end
 
     for name <- ~w(gl-old loop-base-old),
-        do: {_, 0} = System.cmd("touch", ["-d", "13 hours ago", Path.join(tmp, name)])
+        do: File.touch!(Path.join(tmp, name), System.os_time(:second) - 13 * 3600)
 
     [_, exec] =
       Regex.run(

@@ -86,7 +86,7 @@
         path: "{{ lagrange_lane_build_tmpfs }}"
         state: directory
         owner: "{{ lagrange_io_bfq_file_owner }}"
-        mode: "0755"
+        mode: "01777"
 
     - name: The seats' build tmpfs in the fstab, so a reboot mounts it again, empty
       ansible.builtin.lineinfile:
