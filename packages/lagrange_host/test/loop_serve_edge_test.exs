@@ -2,6 +2,8 @@ defmodule LagrangeHost.LoopServeEdgeTest do
   @moduledoc "`deployment/FR-398` to `deployment/FR-401`: the serving edge shares a host, it does not own it."
   use ExUnit.Case, async: true
 
+  alias LagrangeHost.ServeEdge
+
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @loop_host Path.join(LagrangeHost.package_roles(), "loop_host")
 
@@ -217,6 +219,43 @@ defmodule LagrangeHost.LoopServeEdgeTest do
     "header_remove" => ["Server"]
   }
 
+  describe "deployment/FR-401: one sign-in for several sites" do
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    @proxy %{
+      "name" => "board",
+      "domains" => ["board.example.test"],
+      "port" => 4970,
+      "prefix" => "/screens",
+      "home" => "/_app/"
+    }
+    @serving [%{"name" => "shop", "serve" => %{"domain" => "shop.example.test"}}]
+
+    test "a proxied row asks for every gate account and passes the login on", %{tmp_dir: dir} do
+      text =
+        render(template("serve-gate.caddy.j2"), dir, %{
+          "lagrange_serve_static" => @proxy,
+          "lagrange_serve_gate_owner" => ["shop", "h1"],
+          "lagrange_serve_gate_accounts" => [["vlad", "h2"]]
+        })
+
+      assert text =~ "basic_auth {\n\t\tshop h1\n\t\tvlad h2\n\t}"
+      assert text =~ "redir / /_app/ 302"
+      assert text =~ "rewrite * /screens{uri}"
+      assert text =~ "reverse_proxy 127.0.0.1:4970"
+      assert text =~ "header_up X-Remote-User {http.auth.user.id}"
+    end
+
+    test "a proxied row without a gate, or a gate naming no serving row, is refused" do
+      gate = %{"row" => "shop", "users" => ["vlad"]}
+      assert ServeEdge.check_gate(gate, [@proxy], @serving) == :ok
+      assert {:error, message} = ServeEdge.check_gate(nil, [@proxy], @serving)
+      assert message =~ "needs lagrange_serve_gate"
+      assert {:error, _} = ServeEdge.check_gate(%{"row" => "none"}, [@proxy], @serving)
+      assert {:error, _} = ServeEdge.check_gate(%{gate | "users" => ["shop"]}, [], @serving)
+    end
+  end
+
   describe "deployment/FR-401/S1" do
     @describetag scenario: "deployment/FR-401/S1"
     @describetag subject: "deployment/FR-401/S1"
@@ -257,7 +296,10 @@ defmodule LagrangeHost.LoopServeEdgeTest do
 
       writes = tasks("serve_static.yml")
       template = Enum.at(writes, index(writes, "static site, served from"))
-      assert template["ansible.builtin.template"]["src"] == "serve-static.caddy.j2"
+
+      assert template["ansible.builtin.template"]["src"] ==
+               "{{ 'serve-gate.caddy.j2' if lagrange_serve_static.port is defined else 'serve-static.caddy.j2' }}"
+
       assert template["ansible.builtin.template"]["dest"] == "{{ lagrange_serve_static_file }}"
     end
   end
