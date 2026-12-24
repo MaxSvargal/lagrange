@@ -1,7 +1,8 @@
 # protects: deployment/FR-2638/S1 a lane-gate claim is refused with 75, starting nothing, while memory pressure
 # `full avg10` is over LANE_GATE_MEM_PRESSURE (10, rendered by the role) and admitted at the bound; deployment/FR-2638/S2
 # a heavy claim with --wait waits in the heavy queue while memory is pressed and runs once it falls, bounded by
-# LANE_GATE_LOAD_WAIT_S; a seat run carries ManagedOOMPreference=prefer
+# LANE_GATE_LOAD_WAIT_S; deployment/FR-9391/S2 a landing's run is ended after a lane's; deployment/FR-9392/S1 and S2
+# a claim is refused, and a heavy claim with --wait waits, while lagrange-runs.slice has no room for its peak
 defmodule LagrangeHost.LoopHostLaneGateMemPressureTest do
   use ExUnit.Case, async: true
 
@@ -45,6 +46,7 @@ exec "$@"
     "systemctl" => ~S"""
     #!/bin/sh
     echo "systemctl $*" >> "$STUB_LOG"
+    case "$*" in *"ControlGroup --value lagrange-runs.slice") echo /m.slice/lagrange-runs.slice ;; esac
     exit 0
     """
   }
@@ -196,8 +198,58 @@ exec "$@"
     log = File.read!(Path.join(dir, "log"))
     assert log =~ "property OOMScoreAdjust=500", log
 
-    # A user manager refuses ManagedOOMPreference on a transient unit; the seat takes it from its slice.
     refute log =~ "ManagedOOMPreference", log
+  end
+
+  @tag scenario: "deployment/FR-9391/S2"
+  test "S2 a landing's run is ended after a lane's", %{tmp_dir: dir} do
+    memory(dir, "0.00")
+    {out, 0} = entry(dir, [], ["precommit", "--class=land"])
+
+    log = File.read!(Path.join(dir, "log"))
+    assert log =~ "property OOMScoreAdjust=400", out
+    assert log =~ "property ManagedOOMPreference=avoid", out
+  end
+
+  # The run slice under 40000 MB of memory.high, `used` MB in use, 1000 MB of that inactive file cache.
+  defp slice(dir, used) do
+    group = Path.join(dir, "cgroup/m.slice/lagrange-runs.slice")
+    File.mkdir_p!(group)
+    File.write!(Path.join(group, "memory.high"), "#{40_000 * 1_048_576}\n")
+    File.write!(Path.join(group, "memory.max"), "max\n")
+    File.write!(Path.join(group, "memory.current"), "#{used * 1_048_576}\n")
+    File.write!(Path.join(group, "memory.stat"), "anon 1\ninactive_file #{1000 * 1_048_576}\n")
+    {"LAGRANGE_LANE_GATE_CGROUP_ROOT", Path.join(dir, "cgroup")}
+  end
+
+  @tag scenario: "deployment/FR-9392/S1"
+  test "S1 a run slice without room for the peak refuses, with room it runs", %{tmp_dir: dir} do
+    memory(dir, "0.00")
+    {out, 75} = entry(dir, [slice(dir, 30_857)], [])
+
+    assert out =~
+             "lagrange-runs.slice has 10143 MB of its 40000 MB less the reserve 4000 MB and 0 MB still due " <>
+               "to admitted runs, under the 6144 MB of demo precommit; the host is busy",
+           out
+
+    refute started?(dir), out
+
+    {out, 0} = entry(dir, [slice(dir, 30_856)], [])
+    assert out =~ "precommit ran", out
+  end
+
+  @tag scenario: "deployment/FR-9392/S2"
+  test "S2 a heavy run with --wait waits for room in the run slice", %{tmp_dir: dir} do
+    memory(dir, "0.00")
+    env = [slice(dir, 40_000), {"LANE_GATE_POLL_S", "1"}]
+
+    run = Task.async(fn -> entry(dir, env, ["prepush", "--wait", "--grant=orchestrator"]) end)
+    waiting(dir)
+    refute started?(dir)
+
+    slice(dir, 10_000)
+    {out, 0} = Task.await(run, 120_000)
+    assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
   end
 
   defp waiting(dir) do
@@ -213,7 +265,7 @@ exec "$@"
     memory(dir, "25.00")
     env = [{"LANE_GATE_POLL_S", "1"}]
 
-    run = Task.async(fn -> entry(dir, env, ["prepush", "--wait"]) end)
+    run = Task.async(fn -> entry(dir, env, ["prepush", "--wait", "--grant=orchestrator"]) end)
     waiting(dir)
     refute started?(dir)
 
@@ -233,7 +285,7 @@ exec "$@"
     memory(dir, "25.00")
     env = [{"LANE_GATE_POLL_S", "1"}, {"LANE_GATE_LOAD_WAIT_S", "2"}]
 
-    {out, 75} = entry(dir, env, ["prepush", "--wait"])
+    {out, 75} = entry(dir, env, ["prepush", "--wait", "--grant=orchestrator"])
 
     assert out =~ "waited 2 s in the heavy queue on the memory pressure; the host is busy", out
     refute started?(dir), out

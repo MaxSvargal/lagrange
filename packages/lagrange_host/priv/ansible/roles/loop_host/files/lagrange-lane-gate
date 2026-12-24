@@ -175,9 +175,12 @@
 #
 #   deployment/FR-2638: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) is readable, a claim is refused
 #   first with "memory pressure P over the bound B (full avg10); the host is busy" while its `full avg10` is over
-#   LANE_GATE_MEM_PRESSURE (10); a heavy claim with --wait waits it out in the heavy queue. A seat run carries
-#   OOMScoreAdjust=500 and takes ManagedOOMPreference=prefer from lagrange-runs.slice: a user manager refuses
-#   that property on a transient unit with "Invalid argument" (deployment/FR-9176).
+#   LANE_GATE_MEM_PRESSURE (10); a heavy claim with --wait waits it out in the heavy queue. A lane's
+#   seat run carries OOMScoreAdjust=500; one of class land or main carries 400 and ManagedOOMPreference=avoid, so
+#   memory pressure in lagrange-runs.slice ends a lane's run before it (deployment/FR-9391).
+#   deployment/FR-9392: a claim is refused, and a heavy claim with --wait waits, while lagrange-runs.slice itself has
+#   no room for the run's peak: "lagrange-runs.slice has R MB of its L MB ...; the host is busy". An unreadable group
+#   admits.
 #   deployment/FR-9362: with LANE_GATE_IO_FULL set (the role sets it on a rotational root disk) and /proc/pressure/io
 #   (LAGRANGE_LANE_GATE_IO_PRESSURE) readable, a lane claim is refused with "io pressure P at or over the bound B (full
 #   avg60); the host is busy" while its `full avg60` is at or over it, and a heavy claim with --wait waits it out in the
@@ -1771,6 +1774,37 @@ memory_floor() {
           (t - fr) * 100 / t, s, a, 2 * m
     }' "$f" 2> /dev/null || true
 }
+# deployment/FR-9392: the refusal while the least room under a memory.high or memory.max of lagrange-runs.slice and
+# the groups above it, inactive_file free, less a reserve of a tenth of that limit up to LANE_GATE_MEM_RESERVE_MB and the growth
+# still due, is under the peak of a run of GATE or half the limit; empty otherwise and with no limit to read. It is
+# the reading of Gatehouse.HeavyRun.Room (testing/FR-9330).
+slice_short() {
+  local root cg row limit room reserve need due
+  root="${LAGRANGE_LANE_GATE_CGROUP_ROOT:-/sys/fs/cgroup}"
+  cg="$(systemctl --user show -p ControlGroup --value lagrange-runs.slice 2> /dev/null || true)"
+  case "$cg" in /*) ;; *) return 0 ;; esac
+  row="$(while [ -n "$cg" ]; do
+    awk -v h="$(cat "$root$cg/memory.high" 2> /dev/null)" -v m="$(cat "$root$cg/memory.max" 2> /dev/null)" \
+      -v c="$(cat "$root$cg/memory.current" 2> /dev/null)" \
+      -v i="$(sed -n 's/^inactive_file //p' "$root$cg/memory.stat" 2> /dev/null)" 'BEGIN {
+        l = (h ~ /^[0-9]+$/) ? h + 0 : -1
+        if (m ~ /^[0-9]+$/ && (l < 0 || m + 0 < l)) l = m + 0
+        if (l < 0 || c !~ /^[0-9]+$/) exit
+        u = c - i; if (u < 0) u = 0
+        r = l - u; if (r < 0) r = 0
+        printf "%d %d\n", r / 1048576, l / 1048576 }'
+    cg="${cg%/*}"
+  done | sort -n | head -n 1)"
+  [ -n "$row" ] || return 0
+  read -r room limit <<< "$row"
+  reserve=$((limit / 10 < mem_reserve ? limit / 10 : mem_reserve))
+  need="$(expected_peak "$1")"
+  [ "$need" -le $((limit / 2)) ] || need=$((limit / 2))
+  due="$(growth_due)"
+  [ $((room - reserve - due)) -lt "$need" ] || return 0
+  printf 'lagrange-runs.slice has %s MB of its %s MB less the reserve %s MB and %s MB still due to admitted runs, under the %s MB of %s %s; the host is busy' \
+    "$room" "$limit" "$reserve" "$due" "$need" "$repo" "$1"
+}
 # The free memory a run of GATE needs: MemAvailable less the growth still due, at least its peak plus the reserve.
 memory_short() {
   local avail due left peak
@@ -1825,6 +1859,7 @@ host_busy() {
   fi
   p="$(memory_floor)"
   [ -n "$p" ] || p="$(io_pressed)"
+  [ -n "$p" ] || p="$(slice_short "$1")"
   if [ -n "$p" ]; then
     printf '%s' "$p"
     return 0
@@ -2557,11 +2592,13 @@ fi
 release_claim
 
 # A run with --wait whose cost does not fit, or that meets memory pressure (deployment/FR-2638) or IO pressure
-# (deployment/FR-9362), waits in the heavy queue until none holds, at most LANE_GATE_LOAD_WAIT_S (testing/FR-1571).
+# (deployment/FR-9362) or no room in its slice (deployment/FR-9392), waits in the heavy queue until none holds, at
+# most LANE_GATE_LOAD_WAIT_S (testing/FR-1571).
 heavy_wait() {
   local m
   m="$(mem_pressed)"
   [ -n "$m" ] || m="$(io_pressed)"
+  [ -n "$m" ] || m="$(slice_short "$gate")"
   if [ -n "$m" ]; then
     printf '%s' "${m%; the host is busy}"
   elif ! cost_fits "$gate"; then
@@ -2580,7 +2617,7 @@ if [ -n "$queue_wait" ]; then
     while held_by="$(heavy_wait)" && [ -n "$held_by" ]; do
       if [ "$(($(date +%s) - cost_from))" -ge "$load_wait_s" ]; then
         printf 'lagrange-lane-gate: waited %s s in the heavy queue on the %s; the host is busy\n' "$load_wait_s" \
-          "$(case "$held_by" in "memory pressure "*) echo "memory pressure" ;; "io pressure "*) echo "io pressure" ;; *) echo cost ;; esac)" >&2
+          "$(case "$held_by" in ("memory pressure "*) echo "memory pressure" ;; ("io pressure "*) echo "io pressure" ;; (lagrange-runs.slice\ *) echo "room of lagrange-runs.slice" ;; (*) echo cost ;; esac)" >&2
         exit "$busy"
       fi
       sleep "$poll"
@@ -2855,8 +2892,10 @@ fi
 refetch="LANE_GATE_FETCH_S='${LANE_GATE_FETCH_S:-}' LANE_GATE_GARBAGE_HOURS='${LANE_GATE_GARBAGE_HOURS:-}' '$seat_fetch' '$clone' -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'"
 mkdir -p "$lock/progress"
 started_at="$(date +%s)"
+oom=(--property=OOMScoreAdjust=500)
+[ "$class" = lane ] || oom=(--property=OOMScoreAdjust=400 --property=ManagedOOMPreference=avoid)
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
-  --property=OOMScoreAdjust=500 \
+  "${oom[@]}" \
   ${limit[@]+"${limit[@]}"} \
   ${fail_fast[@]+"${fail_fast[@]}"} \
   ${row_env[@]+"${row_env[@]}"} \

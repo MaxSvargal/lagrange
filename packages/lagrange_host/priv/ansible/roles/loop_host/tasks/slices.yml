@@ -89,10 +89,27 @@
   when: lagrange_loop_watch_memory_min_total_pct | int == 0
   register: lagrange_acct_watch_floor_gone
 
-- name: The system manager reads the floor
+# systemd-oomd judges lagrange-runs.slice, never the whole manager (`deployment/FR-9391`).
+- name: The drop-in directory of the owner's user manager
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_watch_units }}/user@{{ lagrange_acct_uid }}.service.d"
+    state: directory
+    mode: "0755"
+
+- name: The owner's user manager is not judged as one group by systemd-oomd
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-9391); a hand edit is restored.
+      [Service]
+      ManagedOOMMemoryPressure=auto
+    dest: "{{ lagrange_loop_watch_units }}/user@{{ lagrange_acct_uid }}.service.d/20-lagrange-oomd.conf"
+    mode: "0644"
+  register: lagrange_acct_oomd
+
+- name: The system manager reads the floor and the judged group
   ansible.builtin.command:
     argv: [systemctl, --system, daemon-reload]
-  when: lagrange_acct_watch_floor is changed or lagrange_acct_watch_floor_gone is changed
+  when: lagrange_acct_watch_floor is changed or lagrange_acct_watch_floor_gone is changed or lagrange_acct_oomd is changed
   changed_when: true
 
 - name: Busy-wait off for every VM the user manager starts

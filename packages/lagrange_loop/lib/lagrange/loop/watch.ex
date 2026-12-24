@@ -3345,7 +3345,7 @@ defmodule Lagrange.Loop.Watch do
         addressee: "orchestrator",
         key: "oom_killed:" <> unit,
         reason:
-          "the kernel's OOM killer ended unit #{unit}: the host ran out of memory. " <>
+          "systemd-oomd or the kernel's OOM killer ended unit #{unit}: its group ran out of memory. " <>
             "Check the turn limit (mix lagrange.loop limits) and the MemoryMax of lagrange-runs.slice",
         evidence: "journalctl --user -u #{unit}",
         data: %{"unit" => unit}
@@ -3740,7 +3740,7 @@ defmodule Lagrange.Loop.Watch do
   defp own_unit(root, name, command, opts) do
     with {:ok, mix} <- toolchain_mix(opts) do
       args =
-        ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice()] ++
+        ["--user", "--unit", name | Lagrange.Loop.Limits.unit_args()] ++
           ["--collect", "--working-directory", root] ++
           Enum.flat_map(env_files(), &["-p", &1]) ++
           Enum.flat_map(@passed, &["--setenv", &1]) ++
@@ -3841,8 +3841,8 @@ defmodule Lagrange.Loop.Watch do
         else: {[], []}
 
     args =
-      ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
-        ["--working-directory", root] ++
+      ["--user", "--unit", name | Lagrange.Loop.Limits.unit_args()] ++
+        ["--collect", "--working-directory", root] ++
         Enum.flat_map(
           [Units.success_property() | props] ++ env_files() ++ reap,
           &["-p", &1]

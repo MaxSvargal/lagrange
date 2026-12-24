@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A memory overrun in `lagrange-runs.slice` ends one run and not the whole user manager's work (`deployment/FR-9391`): systemd-oomd judges that slice (`ManagedOOMMemoryPressure=kill`, 60 %) and no longer `user@UID.service` (`20-lagrange-oomd.conf`), and a landing's run goes after a lane's. The lane gate refuses a claim while the slice has no room for its peak (`deployment/FR-9392`). Converge the loop hosts and the check hosts to apply it; it reloads both managers and restarts no unit.
 - The lane gate runs a test file the `test_paths` of the tree's `mix.exs` name, and when a files run stops on a compile error it rebuilds the seat's own applications once and runs the files again (`deployment/FR-1623`).
 - `lagrange_loop_volume` defaults to `auto` (`deployment/FR-9354`): the converge probes the loop root with `lagrange-loop-volume probe` (`cp --reflink=always` of a scratch file) and makes and fills the XFS loop volume only where the probe finds full copies (ext4); `true` and `false` keep their meaning. An ext4 loop host gets the volume on its next converge; set `lagrange_loop_volume: false` to keep it off, and `lagrange_loop_volume_gb` to size it.
 - A loop row's env reaches its run units (`coding-loop/FR-10173`): the drop-in `20-row-env.conf` also sets `LAGRANGE_LOOP_ROW_ENV` to the row's env file, and each unit the watch starts reads that file after `loop.env`. Converge the loop hosts to apply it; the converge restarts each watch whose drop-in changed.

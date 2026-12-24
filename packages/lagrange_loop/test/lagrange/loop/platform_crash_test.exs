@@ -188,6 +188,12 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     assert Crashes.unit_class("exit-code", "run abc: failed\n") == nil
   end
 
+  @tag scenario: "coding-loop/FR-12291/S1"
+  test "a collected unit that memory pressure ended is a platform end" do
+    tail = "lagrange-loop-abc.service: Failed with result 'oom-kill'.\n"
+    assert Crashes.unit_class("success", tail) == "platform"
+  end
+
   defp boom(_, _, _, _) do
     reraise %KeyError{key: :proofs, term: %{}}, [{Lagrange.Loop.Preflight, :shared, 2, []}]
   end
