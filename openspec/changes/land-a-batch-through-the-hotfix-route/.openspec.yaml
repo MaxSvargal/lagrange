@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-24
+status: draft
+metric: lane_branches_landed_per_landing_run higher
+level: process
+depends_on: [register-every-merge-driver-in-train-and-loop-clones]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

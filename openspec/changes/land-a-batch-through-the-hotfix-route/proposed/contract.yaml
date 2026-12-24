@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: landing/FR-009/S1
+    test: test/gatehouse/hotfix_land_batch_test.exs
+    app: gatehouse
+  - id: landing/FR-009/S2
+    test: test/gatehouse/hotfix_land_batch_test.exs
+    app: gatehouse
+  - id: landing/FR-009/S3
+    test: test/gatehouse/hotfix_land_batch_test.exs
+    app: gatehouse

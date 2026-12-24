@@ -172,6 +172,7 @@ single command in the chat; a script that wraps `mix`, `git`, `psql` or
 | start a lane on a change | `mix gatehouse.lane.new NAME --change CHANGE [--after PRED]`: claims the change, fetches the base, clones deps and build; `--after PRED` starts a continuation at `lane/PRED`'s pushed tip while main does not hold it |
 | land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME`, a first conflict relaunches the lane once, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
 | land a single fix | `mix gatehouse.hotfix.land` |
+| land a batch of finished lane branches, conflicts skipped and named | `mix gatehouse.hotfix.land BRANCH...` from a clean clone |
 | land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded `handback` branches and the watch raises `handback:BRANCH` after 30 minutes |
 | tick: what needs attention | `brief --orchestrator`, `status`, `inbox --for orchestrator --wait SECONDS`; an item closes once handled, so the inbox is the memory of handled reports (`lane_land:`, `lane_failed:` for a `NAME-FAILED` report, `handback:`, `runtime-lag`) |
 | tasks closed since a commit | `mix gatehouse.openspec.closed FROM [--to REF]`, each task once by change and id |

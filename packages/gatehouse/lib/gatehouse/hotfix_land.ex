@@ -6,10 +6,18 @@ defmodule Gatehouse.HotfixLand do
   when the `loop.rehearsal` step rejects the tree, check the tree's OpenSpec ids
   and statuses, then push fast-forward (`mix gatehouse.hotfix.land`,
   `landing/FR-008`). Every child `mix` runs in the task's `Mix.env()`.
+
+  With branches named it lands them as one batch from a clean clone
+  (`landing/FR-009`): on a detached `main` it merges each branch, a branch that
+  conflicts skipped and named, rewrites the `merge=regenerate` files by their
+  `merge_writers:`, formats, and runs the same checks once over all of them. A
+  `main` that moved is merged and proved again, three times in all. After the
+  push `land: [prove: COMMAND]` is queued as a heavy run, not waited on.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config, Gates}
+  alias Gatehouse.{Base, Config, Events, Gates, Githooks, MergeDrivers}
+  alias Gatehouse.Handback.Slot
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Store}
 
@@ -20,7 +28,10 @@ defmodule Gatehouse.HotfixLand do
     skip_tests: :boolean,
     dry_run: :boolean
   ]
-  @steps ~w(clean fetch merge compile ash_sections static tests rehearse refetch tree_check push)a
+  @steps ~w(clean fetch batch merge deps regenerate compile format ash_sections static openspec tests
+            rehearse refetch tree_check push prove)a
+  @batch ~w(batch deps regenerate format openspec prove)a
+  @tries 3
   @codes %{
     clean: 3,
     fetch: 7,
@@ -32,12 +43,19 @@ defmodule Gatehouse.HotfixLand do
     tests: 12,
     rehearse: 13,
     push: 14,
-    tree_check: 15
+    tree_check: 15,
+    batch: 9,
+    deps: 18,
+    regenerate: 17,
+    format: 19,
+    openspec: 20
   }
   @rehearsal_message "Rehearse the open changes on the hotfix's tree"
+  @format_message "Format the landed files"
   @tail 30
 
   @type opts :: %{
+          optional(:branches) => [String.t()],
           remote: String.t() | nil,
           tests: [String.t()],
           skip_tests: boolean(),
@@ -48,9 +66,18 @@ defmodule Gatehouse.HotfixLand do
   @spec parse([String.t()]) :: {:ok, opts()} | {:error, String.t()}
   def parse(argv) do
     case OptionParser.parse(argv, strict: @switches) do
-      {opts, [], []} -> options(opts)
-      _other -> {:error, usage()}
+      {opts, branches, []} ->
+        if "main" in branches, do: {:error, usage()}, else: batch(opts, branches)
+
+      _other ->
+        {:error, usage()}
     end
+  end
+
+  defp batch(opts, []), do: options(opts)
+
+  defp batch(opts, branches) do
+    with {:ok, opts} <- options(opts), do: {:ok, Map.put(opts, :branches, Enum.uniq(branches))}
   end
 
   defp options(opts) do
@@ -74,15 +101,18 @@ defmodule Gatehouse.HotfixLand do
 
   defp usage,
     do:
-      "usage: mix gatehouse.hotfix.land [--remote REMOTE] [--run-tests] [--tests FILE,...] [--skip-tests] [--dry-run]"
+      "usage: mix gatehouse.hotfix.land [BRANCH...] [--remote REMOTE] [--run-tests] [--tests FILE,...] [--skip-tests] [--dry-run]"
 
   @doc "The steps a landing under `opts` runs, in order."
   @spec plan(opts()) :: [atom()]
   def plan(opts) do
     @steps
     |> Enum.reject(&(&1 == :tests and opts.skip_tests))
-    |> Enum.reject(&(&1 == :push and opts.dry_run))
+    |> Enum.reject(&(&1 in [:push, :prove] and opts.dry_run))
+    |> Enum.reject(&(&1 in @batch and not batch?(opts)))
   end
+
+  defp batch?(opts), do: Map.has_key?(opts, :branches)
 
   @doc "The exit status a failed `step` ends the landing with."
   @spec code(atom()) :: pos_integer()
@@ -127,28 +157,71 @@ defmodule Gatehouse.HotfixLand do
   @spec run(Path.t(), opts()) :: :ok | {:error, pos_integer()}
   def run(root, opts) do
     remote = opts.remote || default_remote(root)
-    ctx = %{root: root, remote: remote, ref: remote <> "/main", opts: opts, old: nil}
 
-    opts
-    |> plan()
-    |> Enum.reduce_while(ctx, &run_step/2)
-    |> finish()
+    ctx = %{
+      root: root,
+      remote: remote,
+      ref: remote <> "/main",
+      opts: opts,
+      old: nil,
+      tries: @tries,
+      merged: [],
+      skipped: []
+    }
+
+    if batch?(opts), do: alone(root, fn -> walk(plan(opts), ctx) end), else: walk(plan(opts), ctx)
   end
 
-  defp run_step(step, ctx) do
+  # One batch at a time per repository: its worktrees share the lock.
+  defp alone(root, fun) do
+    {dir, 0} = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    lock = Path.join([String.trim(dir), "gatehouse", "landing.lock"])
+    File.mkdir_p!(Path.dirname(lock))
+
+    case Slot.lock(lock) do
+      :ok ->
+        try do
+          fun.()
+        after
+          File.rm(lock)
+        end
+
+      :busy ->
+        say("lock: another landing holds #{lock}; run this again")
+        {:error, 4}
+    end
+  end
+
+  defp walk([], ctx), do: finish(ctx)
+
+  defp walk([step | rest], ctx) do
     case step(step, ctx) do
       {:ok, line, ctx} ->
         say(line)
-        {:cont, ctx}
+        walk(rest, ctx)
+
+      {:done, line, ctx} ->
+        say(line)
+        walk([], ctx)
+
+      {:moved, line, %{tries: tries} = ctx} when tries > 1 ->
+        say(line <> "; merging it")
+        steps = Enum.drop_while(plan(ctx.opts), &(&1 != :merge))
+        walk(steps, %{ctx | tries: tries - 1})
+
+      {:moved, line, _ctx} ->
+        say(line <> "; run this again")
+        {:error, code(step)}
 
       {:error, line, detail} ->
         say(line)
         if detail != "", do: say(tail(detail))
-        {:halt, {:error, code(step)}}
+        {:error, code(step)}
     end
   end
 
-  defp finish({:error, _status} = error), do: error
+  # What landed is on main; the status says a branch stayed out.
+  defp finish(%{skipped: [_ | _]}), do: {:error, code(:batch)}
 
   defp finish(%{opts: %{dry_run: true}} = ctx) do
     say("dry-run: HEAD #{short(rev(ctx.root, "HEAD"))} would land on #{ctx.ref}; nothing pushed")
@@ -157,7 +230,7 @@ defmodule Gatehouse.HotfixLand do
   defp finish(_ctx), do: :ok
 
   defp step(:clean, ctx) do
-    with {:ok, branch} <- branch(ctx.root),
+    with {:ok, branch} <- if(batch?(ctx.opts), do: {:ok, "batch"}, else: branch(ctx.root)),
          [] <- dirty(ctx.root) do
       {:ok, "clean: #{branch}", ctx}
     else
@@ -175,10 +248,84 @@ defmodule Gatehouse.HotfixLand do
          do: {:ok, "fetch: #{ctx.ref} at #{short(old)}", %{ctx | old: old}}
   end
 
+  defp step(:batch, ctx) do
+    found = for branch <- ctx.opts.branches, do: {branch, source(ctx, branch)}
+
+    with [] <- for({branch, nil} <- found, do: branch),
+         {_, 0} <- git(ctx.root, ["checkout", "-q", "--detach", ctx.ref]) do
+      ctx = Enum.reduce(found, ctx, &join/2)
+
+      if ctx.merged == [],
+        do: {:done, "batch: nothing to land", ctx},
+        else: {:ok, "batch: #{length(ctx.merged)} merged, #{length(ctx.skipped)} skipped", ctx}
+    else
+      [_ | _] = names -> {:error, "batch: no such branch: #{Enum.join(names, ", ")}", ""}
+      {out, _status} -> {:error, "batch: #{ctx.ref} did not check out", out}
+    end
+  end
+
   defp step(:merge, ctx) do
-    if fast_forward?(ctx.root, ctx.ref),
-      do: {:ok, "merge: HEAD holds #{ctx.ref}", ctx},
-      else: merge(ctx)
+    if fast_forward?(ctx.root, ctx.ref) do
+      {:ok, "merge: HEAD holds #{ctx.ref}", ctx}
+    else
+      case merge(ctx.root, ctx.ref) do
+        {:ok, files} ->
+          union = if files == [], do: "", else: ", #{Enum.join(files, ", ")} by union"
+          head = short(rev(ctx.root, "HEAD"))
+          {:ok, "merge: #{ctx.ref} merged#{union}, HEAD at #{head}", ctx}
+
+        {:conflict, files, out} ->
+          {:error, conflict(files, ctx.ref), out}
+      end
+    end
+  end
+
+  defp step(:deps, ctx) do
+    case mix(ctx.root, ["deps.get", "--check-locked"]) do
+      {_out, 0} -> {:ok, "deps: at the merged lock", ctx}
+      {out, _status} -> {:error, "deps: red", out}
+    end
+  end
+
+  defp step(:regenerate, ctx) do
+    case MergeDrivers.regenerate(ctx.root, ctx.old, [{"MIX_ENV", Atom.to_string(Mix.env())}]) do
+      :ok -> {:ok, "regenerate: generated files current on the merged tree", ctx}
+      {:error, out} -> {:error, "regenerate: red", out}
+    end
+  end
+
+  defp step(:format, ctx) do
+    commit = ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-a", "-m", @format_message]
+
+    with {_out, 0} <- mix(ctx.root, ["format"]),
+         false <- match?({_, 0}, git(ctx.root, ["diff", "--quiet"])),
+         {_out, 0} <- git(ctx.root, commit) do
+      {:ok, "format: committed as `#{@format_message}`", ctx}
+    else
+      true -> {:ok, "format: nothing to format", ctx}
+      {out, _status} -> {:error, "format: red", out}
+    end
+  end
+
+  defp step(:openspec, ctx) do
+    with true <- Mix.Task.get("gatehouse.openspec.check") != nil,
+         {_out, 0} <- mix(ctx.root, ["gatehouse.openspec.check", "--base", ctx.old]) do
+      {:ok, "openspec: green over the batch", ctx}
+    else
+      false -> {:ok, "openspec: no gatehouse.openspec.check task here", ctx}
+      {out, _status} -> {:error, "openspec: red", out}
+    end
+  end
+
+  defp step(:prove, ctx) do
+    with [_ | _] = command <- Config.section(:land, ctx.root)[:prove],
+         flags = ["--branch", "main", "--sha", rev(ctx.root, "HEAD"), "--repo", ctx.root],
+         {out, 0} <- mix(ctx.root, ["gatehouse.heavy", "enqueue"] ++ flags ++ ["--" | command]) do
+      {:ok, "prove: queued #{Enum.join(command, " ")}, not waited on: #{tail(out, 1)}", ctx}
+    else
+      nil -> {:ok, "prove: no land: [prove:] command", ctx}
+      {out, _status} -> {:ok, "prove: not queued, main stays landed: #{tail(out, 1)}", ctx}
+    end
   end
 
   defp step(:compile, ctx) do
@@ -232,8 +379,8 @@ defmodule Gatehouse.HotfixLand do
       if fast_forward?(ctx.root, ctx.ref),
         do: {:ok, "fast-forward: HEAD holds #{ctx.ref} at #{short(old)}", %{ctx | old: old}},
         else:
-          {:error, "NOT-FF: #{ctx.ref} moved to #{short(old)}, which HEAD lacks; run this again",
-           ""}
+          {:moved, "NOT-FF: #{ctx.ref} moved to #{short(old)}, which HEAD lacks",
+           %{ctx | old: old}}
     end
   end
 
@@ -253,8 +400,15 @@ defmodule Gatehouse.HotfixLand do
     head = rev(ctx.root, "HEAD")
 
     case git(ctx.root, ["push", "--no-verify", ctx.remote, "HEAD:refs/heads/main"]) do
-      {_out, 0} -> {:ok, "landed #{short(ctx.old)}..#{short(head)}", ctx}
-      {out, _status} -> {:error, "push: #{ctx.remote} refused HEAD:main", out}
+      {_out, 0} ->
+        {:ok, Enum.join(["landed #{short(ctx.old)}..#{short(head)}" | ctx.merged], " "), ctx}
+
+      {out, _status} ->
+        with {:ok, old} when old != ctx.old <- fetch(ctx) do
+          {:moved, "push: #{ctx.ref} moved to #{short(old)}", %{ctx | old: old}}
+        else
+          _ -> {:error, "push: #{ctx.remote} refused HEAD:main", out}
+        end
     end
   end
 
@@ -278,31 +432,65 @@ defmodule Gatehouse.HotfixLand do
   defp build_dir?(_line), do: false
 
   defp fetch(ctx) do
-    refspec = "+refs/heads/main:refs/remotes/#{ctx.ref}"
+    branches = if batch?(ctx.opts), do: "*", else: "main"
+    refspec = "+refs/heads/#{branches}:refs/remotes/#{ctx.remote}/#{branches}"
 
-    case git(ctx.root, ["fetch", "-q", ctx.remote, refspec]) do
-      {_out, 0} -> {:ok, rev(ctx.root, ctx.ref)}
+    with {_out, 0} <- git(ctx.root, ["fetch", "-q", "--prune", ctx.remote, refspec]),
+         :ok <- Githooks.merge_drivers(ctx.root) do
+      {:ok, rev(ctx.root, ctx.ref)}
+    else
+      {:error, names} -> missing(ctx.root, names)
       {out, _status} -> {:error, "fetch: #{ctx.remote} main failed", out}
     end
   end
 
-  defp merge(ctx) do
-    case git(ctx.root, ["-c", "core.hooksPath=/dev/null", "merge", "-q", "--no-edit", ctx.ref]) do
-      {_out, 0} ->
-        {:ok, "merge: #{ctx.ref} merged, HEAD at #{short(rev(ctx.root, "HEAD"))}", ctx}
+  defp missing(root, names) do
+    for name <- names,
+        do:
+          Events.append(root, "merge_driver_missing", %{
+            "driver" => name,
+            "clone" => Path.basename(root)
+          })
 
-      {out, _status} ->
-        case Append.resolve(ctx.root) do
-          {:ok, files} ->
-            head = short(rev(ctx.root, "HEAD"))
+    {:error,
+     "fetch: no merge before #{root} runs the merge driver #{Enum.join(names, ", ")}; " <>
+       "make its git config writable and run this again", ""}
+  end
 
-            {:ok, "merge: #{ctx.ref} merged, #{Enum.join(files, ", ")} by union, HEAD at #{head}",
-             ctx}
+  # The remote's branch, else the ref as named here.
+  defp source(ctx, branch) do
+    Enum.find([ctx.remote <> "/" <> branch, branch], fn ref ->
+      match?({_, 0}, git(ctx.root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]))
+    end)
+  end
 
-          {:conflict, files} ->
-            git(ctx.root, ["merge", "--abort"])
-            {:error, conflict(files, ctx.ref), out}
-        end
+  defp join({branch, ref}, ctx) do
+    if match?({_, 0}, git(ctx.root, ["merge-base", "--is-ancestor", ref, "HEAD"])) do
+      say("HELD #{branch}")
+      ctx
+    else
+      case merge(ctx.root, ref, ["--no-ff"]) do
+        {:ok, _files} ->
+          say("MERGED #{branch}")
+          %{ctx | merged: ctx.merged ++ [branch]}
+
+        {:conflict, files, _out} ->
+          say("CONFLICT #{branch}: #{Enum.join(files, ", ")}")
+          %{ctx | skipped: ctx.skipped ++ [branch]}
+      end
+    end
+  end
+
+  defp merge(root, ref, flags \\ []) do
+    merge = ["-c", "core.hooksPath=/dev/null", "merge", "-q", "--no-edit"] ++ flags
+
+    with {out, status} when status != 0 <- git(root, merge ++ [ref]),
+         {:conflict, files} <- Append.resolve(root) do
+      git(root, ["merge", "--abort"])
+      {:conflict, files, out}
+    else
+      {:ok, files} -> {:ok, files}
+      {_out, 0} -> {:ok, []}
     end
   end
 
@@ -410,8 +598,8 @@ defmodule Gatehouse.HotfixLand do
 
   defp short(sha), do: String.slice(sha || "", 0, 10)
 
-  defp tail(text),
-    do: text |> String.split("\n", trim: true) |> Enum.take(-@tail) |> Enum.join("\n")
+  defp tail(text, lines \\ @tail),
+    do: text |> String.split("\n", trim: true) |> Enum.take(-lines) |> Enum.join("\n")
 
   defp say(line) do
     Mix.shell().info(line)
