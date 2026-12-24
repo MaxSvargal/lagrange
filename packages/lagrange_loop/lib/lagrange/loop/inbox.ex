@@ -356,6 +356,10 @@ defmodule Lagrange.Loop.Inbox do
   def rows(repo_root),
     do: Item |> Ash.Query.for_read(:in_repo, %{repo_root: repo_root}) |> Ash.read!()
 
+  @doc "The open item keyed `key` in `root`, or nil."
+  @spec keyed(Path.t(), String.t()) :: struct() | nil
+  def keyed(root, key), do: root |> rows() |> Enum.find(&(&1.key == key))
+
   @doc "Rewrites the reason of the open item keyed `key` in `root` when it differs."
   @spec revise(Path.t(), String.t(), String.t()) :: :ok
   def revise(root, key, reason) do
