@@ -224,4 +224,13 @@ defmodule Ops.OpenspecCheckVerdictTest do
     Check.check([lessons_step()], repo, source: "build")
     assert ran?()
   end
+
+  test "gates/FR-085 a check that reads refs, the date or another checkout has no key" do
+    steps = Map.new(Ops.Gates.list(:openspec_check), &{&1.name, &1})
+
+    for name <- ["consumers", "unreserved ids", "bookkeeping.debt", "bookkeeping.raises"] do
+      assert is_binary(steps[name].whole)
+      assert steps[name].paths == nil
+    end
+  end
 end

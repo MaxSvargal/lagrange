@@ -358,6 +358,7 @@ defmodule Ops.Gates do
       ),
       spec_check("consumers", Gatehouse.OpenSpec.Consumers,
         whole: "reads the paths a proposal names in this repository and in sibling checkouts",
+        paths: nil,
         fix:
           {:edit,
            "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
@@ -380,6 +381,7 @@ defmodule Ops.Gates do
       ),
       spec_check("unreserved ids", Gatehouse.OpenSpec.UnreservedIds,
         whole: "reads the id reservations held by git refs and the specs of every branch",
+        paths: nil,
         actor: true,
         fix:
           {:edit,
@@ -566,13 +568,15 @@ defmodule Ops.Gates do
            "`.gitattributes`: give each file printed above the `merge=bookkeeping` attribute"}
       ),
       spec_check("bookkeeping.debt", Gatehouse.Bookkeeping.Debt,
-        whole: "reads the ratchet and baseline files the settings name",
+        whole: "reads the ratchet and baseline files the settings name and today's date",
+        paths: nil,
         fix:
           {:edit,
            "each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]`"}
       ),
       spec_check("bookkeeping.raises", Gatehouse.Bookkeeping.Raises,
-        whole: "reads the ratchet files the settings name",
+        whole: "reads the ratchet files the settings name, here and on the base",
+        paths: nil,
         fix:
           {:edit,
            "each row printed above: end it with `# change: <id>` naming the change whose design decided it, or keep its base value"}
@@ -702,8 +706,9 @@ defmodule Ops.Gates do
       fix: Keyword.fetch!(opts, :fix),
       actor: Keyword.get(opts, :actor, false),
       # testing/FR-1290: a check with `paths:` passes earlier on its content key;
-      # gates/FR-085: one that reads the whole tree says why in `whole:`.
-      paths: if(opts[:whole], do: ["**"], else: opts[:paths]),
+      # gates/FR-085: one that reads the whole tree says why in `whole:`, and
+      # one that also reads refs, the date or another checkout has no key.
+      paths: Keyword.get(opts, :paths, opts[:whole] && ["**"]),
       whole: opts[:whole],
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
