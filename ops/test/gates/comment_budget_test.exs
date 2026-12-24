@@ -37,8 +37,8 @@ defmodule Ops.Gates.CommentBudgetTest do
        %{tmp_dir: dir} do
     repo(dir)
     put(dir, "packages/p/lib/c13.ex", module(comment(13)))
-    put(dir, "packages/p/lib/m41.ex", module(moduledoc(41)))
-    put(dir, "packages/p/test/m26_test.exs", module(moduledoc(26)))
+    put(dir, "packages/p/lib/m9.ex", module(moduledoc(9)))
+    put(dir, "packages/p/test/m9_test.exs", module(moduledoc(9)))
     put(dir, "packages/p/lib/w4.ex", module(comment(4, "⚠️ trap")))
     put(dir, "packages/p/lib/two.ex", module(comment(2, "⚠️ one") <> "\n  # ⚠️ two"))
 
@@ -47,8 +47,8 @@ defmodule Ops.Gates.CommentBudgetTest do
     assert Enum.sort(lines(dir)) ==
              Enum.sort([
                {"packages/p/lib/c13.ex", 2},
-               {"packages/p/lib/m41.ex", 2},
-               {"packages/p/test/m26_test.exs", 2},
+               {"packages/p/lib/m9.ex", 2},
+               {"packages/p/test/m9_test.exs", 2},
                {"packages/p/lib/w4.ex", 2},
                {"packages/p/lib/two.ex", 2}
              ])
@@ -64,10 +64,10 @@ defmodule Ops.Gates.CommentBudgetTest do
     put(
       dir,
       "packages/p/lib/ok.ex",
-      module(moduledoc(40) <> "\n" <> comment(3, "⚠️ trap") <> "\n  def g, do: 1\n" <> comment(12))
+      module(moduledoc(8) <> "\n" <> comment(3, "⚠️ trap") <> "\n  def g, do: 1\n" <> comment(12))
     )
 
-    put(dir, "packages/p/test/ok_test.exs", module(moduledoc(25)))
+    put(dir, "packages/p/test/ok_test.exs", module(moduledoc(8)))
 
     assert findings(dir) == []
   end
@@ -83,10 +83,37 @@ defmodule Ops.Gates.CommentBudgetTest do
     assert [{^path, 2}] = lines(dir)
   end
 
+  test "a long moduledoc is reported once its file is touched, unless it shows a code example",
+       %{tmp_dir: dir} do
+    guide = fn body -> String.replace(moduledoc(9), "  line 9", "\n" <> body) end
+
+    docs = %{
+      "plain" => moduledoc(9),
+      "list" => guide.("    * `in:` the globs,\n      and more"),
+      "indented" => guide.("      use Kit, scope: :acme"),
+      "fenced" => guide.("  ```elixir\n  use Kit\n  ```"),
+      "iex" => guide.("  iex> Kit.run()")
+    }
+
+    for {name, doc} <- docs, do: put(dir, "packages/p/lib/#{name}.ex", module(doc))
+    repo(dir)
+    assert findings(dir) == []
+
+    for {name, doc} <- docs,
+        do: put(dir, "packages/p/lib/#{name}.ex", module(doc <> "\n  def g, do: 1"))
+
+    assert Enum.sort(lines(dir)) == [
+             {"packages/p/lib/list.ex", 2},
+             {"packages/p/lib/plain.ex", 2}
+           ]
+
+    assert Enum.all?(findings(dir), &(&1.report and &1.message =~ "moduledoc of"))
+  end
+
   test "mix ops.comment_budget lists every overrun under the paths, touched or not",
        %{tmp_dir: dir} do
     put(dir, "packages/pkg/lib/a.ex", module(comment(13)))
-    put(dir, "packages/pkg/lib/b.ex", module(moduledoc(41)))
+    put(dir, "packages/pkg/lib/b.ex", module(moduledoc(9)))
     cwd = File.cwd!()
     Mix.shell(Mix.Shell.Process)
     on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
@@ -101,7 +128,7 @@ defmodule Ops.Gates.CommentBudgetTest do
                ["packages/pkg/lib/a.ex:2:", "packages/pkg/lib/b.ex:2:"]
 
       File.write!(Path.join(dir, "packages/pkg/lib/a.ex"), module(comment(12)))
-      File.write!(Path.join(dir, "packages/pkg/lib/b.ex"), module(moduledoc(40)))
+      File.write!(Path.join(dir, "packages/pkg/lib/b.ex"), module(moduledoc(8)))
       Mix.Tasks.Ops.CommentBudget.run(["packages/pkg"])
       assert_received {:mix_shell, :info, [pass]}
       assert pass =~ "comment_budget: "

@@ -1,12 +1,10 @@
 defmodule Ops.Gates.SourceRules.CommentBudget do
   @moduledoc """
-  A block over the comment budget the diff adds a line to is reported
-  (`docs/agents/conventions.md`, "Comments"): a moduledoc over 40 lines in
-  `lib` or 25 in `test`, a run of `#` lines over 12, a `⚠️` warning (its line
-  to the next `⚠️` or the end of its block) over 3 lines, a second `⚠️` in
-  one block. `lint.comments:long` in a block, directly above a moduledoc, and
-  a Mix task's moduledoc exempt it. Lines added since `HEAD` count, untracked
-  files whole.
+  Reports, never refuses, the comment budget of `docs/agents/conventions.md`
+  ("Comments"): a moduledoc over 8 lines in a file the diff adds a line to,
+  unless it holds a code example, and a `#` or `⚠️` block over its size the
+  diff adds a line to. `lint.comments:long` in a block or directly above a
+  moduledoc, and a Mix task's moduledoc, exempt it.
   """
 
   @behaviour Gatehouse.SourceRules
@@ -14,6 +12,9 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
   @source ~r{^packages/[^/]+/(lib/.+\.ex|test/.+\.exs)$}
   @long "lint.comments:long"
   @opener ~s(@moduledoc """)
+  @doc_lines 8
+  # A fence, `iex>`, or a line four deeper than the text after a blank one that is no list item.
+  @example ~r/^ *(```|iex>)|(?:\A|\n) *\n {6,}(?![ *-]|\d+\.)/m
 
   @impl true
   def rules, do: [%{name: "comment_budget", check: &check/1}]
@@ -29,12 +30,12 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
     for {file, touched} <- added(root),
         file =~ @source,
         %{line: line, to: to} = overrun <- overruns(root, [file]),
-        touched == :all or Enum.any?(touched, &(&1 in line..to)),
+        touched == :all or Map.has_key?(overrun, :whole_file) or
+          Enum.any?(touched, &(&1 in line..to)),
         do: %{file: file, line: line, message: overrun.message, report: true}
   end
 
   defp of_file(root, file) do
-    limit = if String.contains?(file, "/test/"), do: 25, else: 40
     mix_task? = String.contains?(file, "/lib/mix/tasks/")
 
     root
@@ -43,17 +44,20 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
     |> String.split("\n")
     |> blocks()
     |> Enum.flat_map(fn
-      {:doc, from, to, count, tagged?} ->
-        if count > limit and not tagged? and not mix_task?,
-          do: [
-            %{
-              line: from,
-              to: to,
-              message:
-                "moduledoc of #{count} lines is over the budget of #{limit}: trim it, or put `# #{@long}` above it"
-            }
-          ],
-          else: []
+      {:doc, from, to, texts, tagged?} ->
+        if length(texts) > @doc_lines and not tagged? and not mix_task? and
+             not (texts |> Enum.reverse() |> Enum.join("\n") =~ @example),
+           do: [
+             %{
+               line: from,
+               to: to,
+               whole_file: true,
+               message:
+                 "moduledoc of #{length(texts)} lines is over the budget of #{@doc_lines}: keep its job and requirement id, " <>
+                   "or show a code example where it is a guide"
+             }
+           ],
+           else: []
 
       {:comment, from, to, texts} ->
         if Enum.any?(texts, &String.contains?(&1, @long)), do: [], else: comment(from, to, texts)
@@ -85,7 +89,7 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
     cond do
       t == @opener ->
         tagged? = match?([{m, _} | _] when m == n - 1, run) and elem(hd(run), 1) =~ @long
-        scan(rest, {:doc, n, tagged?, 0}, [], flush(run, acc))
+        scan(rest, {:doc, n, tagged?, []}, [], flush(run, acc))
 
       String.starts_with?(t, "#") ->
         scan(rest, :code, [{n, t} | run], acc)
@@ -103,10 +107,10 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
     scan(rest, mode, run, acc)
   end
 
-  defp scan([{text, n} | rest], {:doc, from, tagged?, count}, run, acc) do
+  defp scan([{text, n} | rest], {:doc, from, tagged?, texts}, run, acc) do
     if String.starts_with?(String.trim(text), ~s(""")),
-      do: scan(rest, :code, run, [{:doc, from, n, count, tagged?} | acc]),
-      else: scan(rest, {:doc, from, tagged?, count + 1}, run, acc)
+      do: scan(rest, :code, run, [{:doc, from, n, texts, tagged?} | acc]),
+      else: scan(rest, {:doc, from, tagged?, [text | texts]}, run, acc)
   end
 
   defp flush([], acc), do: acc
