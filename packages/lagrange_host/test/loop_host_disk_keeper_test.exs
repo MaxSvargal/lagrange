@@ -501,8 +501,8 @@ echo "/dev/x 1000 900 100 90% /"
 
     for _ <- 1..12, do: keep!(dir, env, ["--floor", "25", "--home", home])
 
-    for f <- gone, do: refute(File.exists?(f), "loop_host_disk_keeper_test.exs remains")
-    for f <- kept, do: assert(File.exists?(f), "loop_host_disk_keeper_test.exs is gone")
+    for f <- gone, do: refute(File.exists?(f), "#{f} remains")
+    for f <- kept, do: assert(File.exists?(f), "#{f} is gone")
   end
 
   @tag :local_play

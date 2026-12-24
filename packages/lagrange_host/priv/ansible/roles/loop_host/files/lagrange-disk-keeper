@@ -32,8 +32,9 @@
 # LAGRANGE_WALK_LOCK_WAIT (900) s for it, so it never walks beside the health pass's disk walk; past the wait it exits 75.
 # The reclaim walk goes one top entry of a home at a time, from where the last pass stopped (the entry named in
 # LAGRANGE_DISK_KEEPER_STATE/cursor-HOME, /var/lib/lagrange/disk-keeper), and stops after LAGRANGE_DISK_KEEPER_WALL
-# (540) s of it, the entry it stops in being the next pass's first, and the mix deps caches of a home go once a pass has finished the round of its entries (the build links they must keep are known only then); a pass always does one entry or record
-# (deployment/FR-9393).
+# (540) s of it, the entry it stops in being the next pass's first; a pass always finishes one entry or removes one
+# record. The mix deps caches of a home go once a pass has finished the round of its entries: the build links they must
+# keep are known only then (deployment/FR-9393).
 set -uo pipefail
 
 lock="${LAGRANGE_WALK_LOCK:-/run/lagrange-walk.lock}"
@@ -182,6 +183,7 @@ drop() {
   rm -rf --one-file-system -- "$1" || return 1
   printf 'removed %s\n' "$1"
   freed=$(( freed + ${size:-0} ))
+  progressed=1
 }
 
 # One walk of HOME: NUL-terminated "KIND<TAB>PATH" records, KIND cache (_build or deps), wt (a .git file) or git (an
@@ -232,11 +234,12 @@ checkout() {
   done
 }
 
+# Reclaims the records of one entry; past the wall it stops only when the pass has removed something or finished an
+# entry: a record it keeps comes first again in every pass, so stopping at one would never reach the rest.
 reclaim_home() {
   local kind p d gitdir rc=0
   while IFS=$'\t' read -r -d '' kind p; do
     if [ -n "$progressed" ] && [ "$(date +%s)" -ge "$deadline" ]; then stopped_in=1; break; fi
-    progressed=1
     case "$kind" in
       cache)
         d="${p%/*}"
