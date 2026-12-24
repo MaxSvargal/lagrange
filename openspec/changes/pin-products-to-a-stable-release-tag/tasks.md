@@ -10,8 +10,8 @@
 
 ## 3. A tag that breaks
 
-- [ ] 3.1 Document the `blocking` intake path in the orchestrator skill. Verify: the skill test finds the step. {no-behavior: skill text}
+- [ ] 3.1 Document the `blocking` intake path in the orchestrator skill. Verify: the skill test finds the step. {no-behavior: skill text} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate pin-products-to-a-stable-release-tag --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit` and `openspec validate pin-products-to-a-stable-release-tag --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

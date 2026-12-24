@@ -16,4 +16,4 @@
 ## 3. Docs and gates
 
 - [x] 3.1 Name the `readonly:` globs, the `tick_requires` lines and the `mechanism_freeze` step with its owner list in `docs/agents/conventions.md` beside the change-metadata section, and change the rule lines that say these are enforced to `(check: readonly)`, `(check: task_ledger)` and `(check: mechanism_freeze)`. Verify `mix docs.rules` passes and `docs/agents/unenforced-rules.ceiling` does not rise. {no-behavior: docs text} {tokens: 10000}
-- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fold-the-gate-changes-and-enforce-the-stated-rules --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fold-the-gate-changes-and-enforce-the-stated-rules --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}

@@ -6,7 +6,7 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate} Run `mix precommit` and `mix openspec.check`; oracle: both report no finding.
+- [ ] 2.1 {no-behavior: gate} Run `mix precommit` and `mix openspec.check`; oracle: both report no finding. {tier: standard}
 
 ## 3. Measurement
 

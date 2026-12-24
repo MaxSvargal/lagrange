@@ -1,5 +1,5 @@
 ## 1. Measure the base
-- [ ] 1.1 {no-behavior: measurement; no logic} On the base commit, run each package's full suite three times on the CI host and `mix gatehouse.mutate` over the resource modules its tests name; write the per-package seconds, flakes and survivors into this task line. {tokens: 15000}
+- [ ] 1.1 {no-behavior: measurement; no logic} On the base commit, run each package's full suite three times on the CI host and `mix gatehouse.mutate` over the resource modules its tests name; write the per-package seconds, flakes and survivors into this task line. {tokens: 15000} {tier: standard}
   Verify: the numbers are in this line and match `mix gatehouse.durations` for the base.
 
 ## 2. `lagrange_billing`
@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.migration_report --base BASE` for each package on the CI host, `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the 178 `step:affected` gate. Verify each is green and paste the report's total rows (lines, tests, seconds, flakes, survivors, base against tip) into this task line. {tokens: 15000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.migration_report --base BASE` for each package on the CI host, `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the 178 `step:affected` gate. Verify each is green and paste the report's total rows (lines, tests, seconds, flakes, survivors, base against tip) into this task line. {tokens: 15000} {tier: standard}

@@ -40,7 +40,7 @@
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/needs_person_migrate_test.exs`.
 - [ ] 5.2 Run `mix gatehouse.needs_person --migrate --write` on `main`, one commit per change, and list every SCR the run marks `needs a person` in the hand-back. Verify `mix openspec.check` reports no `person files` or `scr status` finding.
   {no-behavior: data migration by the command of 5.1}
-- [ ] 5.3 Turn `person files` and `scr status` from advisory to failing for open changes. Verify `mix openspec.check` exits 0 on `main` and exits 1 on a fixture holding `Status: decided`.
+- [ ] 5.3 Turn `person files` and `scr status` from advisory to failing for open changes. Verify `mix openspec.check` exits 0 on `main` and exits 1 on a fixture holding `Status: decided`. {tier: standard}
   {no-behavior: severity switch of checks tested in 1.1 and 4.1}
 
 ## 6. Gates

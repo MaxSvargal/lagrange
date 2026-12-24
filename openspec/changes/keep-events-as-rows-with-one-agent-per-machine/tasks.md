@@ -51,4 +51,4 @@
 
 ## 6. Prove
 
-- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate keep-events-as-rows-with-one-agent-per-machine --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate keep-events-as-rows-with-one-agent-per-machine --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

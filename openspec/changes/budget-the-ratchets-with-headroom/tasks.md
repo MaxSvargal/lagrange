@@ -63,7 +63,7 @@
 
 ## 6. Migration and coordination
 
-- [ ] 6.1 If `split-the-testing-capability` has archived, move the `testing/FR-059` delta to `specs/gates/spec.md` and rerun `openspec validate budget-the-ratchets-with-headroom --strict`.
+- [ ] 6.1 If `split-the-testing-capability` has archived, move the `testing/FR-059` delta to `specs/gates/spec.md` and rerun `openspec validate budget-the-ratchets-with-headroom --strict`. {tier: standard}
   {no-behavior: delta placement}
   Blocked: `split-the-testing-capability` has not archived (checked 2026-11-06); the `testing/FR-059` delta stays in `specs/testing/spec.md`.
 - [x] 6.2 (person) In `.gatehouse.exs`, declare `band:` for each budget kind, the violation-count kinds, `tier: :hot` for the hot set of owner decision 2, the cold doc globs and the spec cap per owner decision 1; delete `openspec/specs/bytes.ceiling`. Verify `mix gatehouse.limits` lists every kind with its band.

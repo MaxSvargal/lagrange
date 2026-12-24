@@ -42,4 +42,4 @@
 
 - [x] 5.1 Name `hold`, `unhold` and the task markers in the orchestrator skill's loop reference, with `pause --change` as the instant path. Verify `mix gatehouse.openspec.check` exits 0. {no-behavior: documentation of the command} {tokens: 10000}
   Verify: not run in the lane (operator no-check mode); the rows are in `references/tools.md` of the orchestrator skill, beside `pause --change`.
-- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-a-change-from-its-spec-file --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-a-change-from-its-spec-file --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

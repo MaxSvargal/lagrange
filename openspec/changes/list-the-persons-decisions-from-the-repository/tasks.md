@@ -13,12 +13,12 @@
 
 ## 2. Anchors
 
-- [ ] 2.1 Run `mix gatehouse.openspec.person` on `main` and write each missing anchor by design D7: `Recommended:` lines in the open SCRs and both patches, notes under the external tasks, eight SCRs, the settings patch and the testing split draft. Verify every item the orchestrator named lists a recommendation.
+- [ ] 2.1 Run `mix gatehouse.openspec.person` on `main` and write each missing anchor by design D7: `Recommended:` lines in the open SCRs and both patches, notes under the external tasks, eight SCRs, the settings patch and the testing split draft. Verify every item the orchestrator named lists a recommendation. {tier: standard}
   {no-behavior: text anchors only; no code}
-- [ ] 2.2 {person: person/001-gatehouse-exs.patch} A person applies `person/001-gatehouse-exs.patch` with `git apply`, in the commit that deletes the Russian catalogues. It closes let-an-agent-rewrite-a-test-under-review 2.2, keep-repository-text-in-english 4.2 and the settings part of ship-russian-translations-as-a-locale-package 3.1. Verify `git apply --check` passes on `main`, and on a copy with the patch applied `MIX_ENV=test mix compile`, `mix gatehouse.openspec.ids` and `mix openspec.check` exit 0.
+- [ ] 2.2 {person: person/001-gatehouse-exs.patch} A person applies `person/001-gatehouse-exs.patch` with `git apply`, in the commit that deletes the Russian catalogues. It closes let-an-agent-rewrite-a-test-under-review 2.2, keep-repository-text-in-english 4.2 and the settings part of ship-russian-translations-as-a-locale-package 3.1. Verify `git apply --check` passes on `main`, and on a copy with the patch applied `MIX_ENV=test mix compile`, `mix gatehouse.openspec.ids` and `mix openspec.check` exit 0. {tier: standard}
   {no-behavior: a settings edit by the person}
 
 ## 3. Gates
 
-- [ ] 3.1 Run the package suite, `openspec validate list-the-persons-decisions-from-the-repository --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. Verify each exits 0.
+- [ ] 3.1 Run the package suite, `openspec validate list-the-persons-decisions-from-the-repository --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. Verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

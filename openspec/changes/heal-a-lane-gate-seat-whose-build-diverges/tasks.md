@@ -24,4 +24,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate heal-a-lane-gate-seat-whose-build-diverges --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 4.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate heal-a-lane-gate-seat-whose-build-diverges --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

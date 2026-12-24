@@ -13,4 +13,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate split-the-platform-and-product-orchestrators --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit` and `openspec validate split-the-platform-and-product-orchestrators --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

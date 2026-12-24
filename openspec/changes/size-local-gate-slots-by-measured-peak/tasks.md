@@ -19,7 +19,7 @@ Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "testing
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1, on the developer Mac run two `mix precommit --all` in two worktrees started 10 s apart, three times, with and without `GATEHOUSE_GATE_SLOT_GIB=6`; oracle: the second run's wait for a slot falls from about the first run's wall time to under 5 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+- [ ] 3.1 {no-behavior: measurement} After 2.1, on the developer Mac run two `mix precommit --all` in two worktrees started 10 s apart, three times, with and without `GATEHOUSE_GATE_SLOT_GIB=6`; oracle: the second run's wait for a slot falls from about the first run's wall time to under 5 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 

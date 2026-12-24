@@ -12,4 +12,4 @@
 ## 2. Gates and the hosts
 
 - [x] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate alert-a-check-host-that-refuses-the-loop --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000}
-- [ ] 2.2 {needs: person} {no-behavior: a converge} After landing, converge the loop hosts' `health` tag. Verify `checkhost-*.txt` appears in the collector directory of 217. {after: 1.2} {tokens: 3000}
+- [ ] 2.2 {needs: person} {no-behavior: a converge} After landing, converge the loop hosts' `health` tag. Verify `checkhost-*.txt` appears in the collector directory of 217. {after: 1.2} {tokens: 3000} {tier: standard}

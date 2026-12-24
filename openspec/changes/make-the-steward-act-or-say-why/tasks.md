@@ -15,9 +15,9 @@
 
 ## 4. Refuse an unwritable audit first
 
-- [ ] 4.1 Write `coding-loop/FR-1615/S1` first in the same file with the log under a directory of mode `0o555`; red on the base, which calls the verb and then raises. Then add the check of design D4 to `Lagrange.Loop.Steward.run/1` and the exit 1 of the `steward` command in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`. Fault-injection plan: check only the log's directory when the log exists read-only; a read-only existing log passes the check and S1's sibling case fails. Oracle: a check made inside `Audit.row/5`, after the decision, fails S1 on the start row's verb being called. {tokens: 15000}
+- [ ] 4.1 Write `coding-loop/FR-1615/S1` first in the same file with the log under a directory of mode `0o555`; red on the base, which calls the verb and then raises. Then add the check of design D4 to `Lagrange.Loop.Steward.run/1` and the exit 1 of the `steward` command in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`. Fault-injection plan: check only the log's directory when the log exists read-only; a read-only existing log passes the check and S1's sibling case fails. Oracle: a check made inside `Audit.row/5`, after the decision, fails S1 on the start row's verb being called. {tokens: 15000} {tier: standard}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/steward_act_or_say_why_test.exs` green.
 
 ## 5. Gates
 
-- [ ] 5.1 Run the 178 lane gate, `mix openspec.check` and `openspec validate make-the-steward-act-or-say-why --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 5.1 Run the 178 lane gate, `mix openspec.check` and `openspec validate make-the-steward-act-or-say-why --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}

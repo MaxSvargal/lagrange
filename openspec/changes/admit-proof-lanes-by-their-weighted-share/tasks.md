@@ -18,7 +18,7 @@
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 1.2 and 2.1 reach dev1, compare the `affected` CPU over wall and the most lanes at once of three prepush runs with `--all`-sized selections against b0216ad8; oracle: at least 8 cores while lanes wait with memory to spare, and `affected` under 2,000 s for a selection of over 1,600 items; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 15000}
+- [ ] 3.1 {no-behavior: measurement} After 1.2 and 2.1 reach dev1, compare the `affected` CPU over wall and the most lanes at once of three prepush runs with `--all`-sized selections against b0216ad8; oracle: at least 8 cores while lanes wait with memory to spare, and `affected` under 2,000 s for a selection of over 1,600 items; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 15000} {tier: standard}
 
 ## 4. Gates
 

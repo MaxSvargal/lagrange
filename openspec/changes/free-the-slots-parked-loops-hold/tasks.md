@@ -29,5 +29,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate free-the-slots-parked-loops-hold --strict` and `mix gatehouse.handback`. Verify that each exits 0. {no-behavior: gate runs}
-- [ ] 4.2 After the deploy, record on the loop host for one day the live loop rows with no worktree counted toward the limit and the slot-minutes held by parked loops against the proposal's Metric, with `MEASURED <date>` and a row in `docs/agents/measurements.md`. {no-behavior: a measurement}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate free-the-slots-parked-loops-hold --strict` and `mix gatehouse.handback`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 4.2 After the deploy, record on the loop host for one day the live loop rows with no worktree counted toward the limit and the slot-minutes held by parked loops against the proposal's Metric, with `MEASURED <date>` and a row in `docs/agents/measurements.md`. {no-behavior: a measurement} {tier: standard}

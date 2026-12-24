@@ -1,6 +1,6 @@
 ## 1. The public functions
 
-- [ ] 1.1 Create `packages/gatehouse/test/gatehouse/heavy_run_loop_interface_test.exs` with a `# protects:` header for `gates/FR-080`, and write `S1` and `S2` first over a temporary heavy state directory (the setup `heavy_queue_test.exs` uses), red while the functions do not exist. Then add `record_run/3`, `view/1`, `aged/1`, `proof_holder/0` and `ticket_kind/1` to `Gatehouse.HeavyRun` as design D1 states, declare `@moduledoc tier: :public` on it, and record the surface with `mix gatehouse.api --write gatehouse`. Verify `S1`, `S2`, `heavy_queue_test.exs`, `heavy_seat_test.exs` and `mix gatehouse.api`. Oracle: a `record_run/3` that writes outside `Tickets.locked/2` finishes while `S1`'s holder keeps the lock and fails `S1`. {tokens: 30000}
+- [ ] 1.1 Create `packages/gatehouse/test/gatehouse/heavy_run_loop_interface_test.exs` with a `# protects:` header for `gates/FR-080`, and write `S1` and `S2` first over a temporary heavy state directory (the setup `heavy_queue_test.exs` uses), red while the functions do not exist. Then add `record_run/3`, `view/1`, `aged/1`, `proof_holder/0` and `ticket_kind/1` to `Gatehouse.HeavyRun` as design D1 states, declare `@moduledoc tier: :public` on it, and record the surface with `mix gatehouse.api --write gatehouse`. Verify `S1`, `S2`, `heavy_queue_test.exs`, `heavy_seat_test.exs` and `mix gatehouse.api`. Oracle: a `record_run/3` that writes outside `Tickets.locked/2` finishes while `S1`'s holder keeps the lock and fails `S1`. {tokens: 30000} {tier: standard}
   Fault-injection: `view/1` reading the seat name of `File.cwd!()` instead of `root`.
   Caught-by: `gates/FR-080/S2` with a root other than the cwd.
 
@@ -18,4 +18,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `lagrange_loop` suites, `mix gatehouse.openspec.check` and `openspec validate keep-the-loop-off-the-heavy-queues-internals --strict`; verify each exits 0. {no-behavior: gate runs} {tokens: 10000}
+- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `lagrange_loop` suites, `mix gatehouse.openspec.check` and `openspec validate keep-the-loop-off-the-heavy-queues-internals --strict`; verify each exits 0. {no-behavior: gate runs} {tokens: 10000} {tier: standard}

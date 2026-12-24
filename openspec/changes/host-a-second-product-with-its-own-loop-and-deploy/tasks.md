@@ -10,7 +10,7 @@
 
 ## 2. The dev server and RESHER
 
-- [ ] 2.1 {person: person/001-in-the-dev-server-s-host.md} In the dev server's host repository, after Q1 is answered and 1.1 to 1.3 land: rename `lagrange_loop_group` to `loopers`, run `mix host.converge --check`, review the mirror group change with the person, converge, and check that `dev1` and `dev2` still push to `/srv/git/resher.git`. {no-behavior: a recorded run on a real host; the logic is graded by 1.1}
+- [ ] 2.1 {person: person/001-in-the-dev-server-s-host.md} In the dev server's host repository, after Q1 is answered and 1.1 to 1.3 land: rename `lagrange_loop_group` to `loopers`, run `mix host.converge --check`, review the mirror group change with the person, converge, and check that `dev1` and `dev2` still push to `/srv/git/resher.git`. {no-behavior: a recorded run on a real host; the logic is graded by 1.1} {tier: standard}
 - [ ] 2.2 {person: person/002-after-resher-s-151-makes-it.md} After RESHER's 151 makes it a Lagrange product: add the `resher` tenant row and the dev server under the `platform` group, list the owner's RDP row in `lagrange_firewall_inbound`, converge with `--check` and then for real, and check that `/etc/resher/secrets` holds generated values and the repository holds none. Then RESHER's own inventory names the dev server and its loop config sets `staging: [host: "dev-server"]`. {no-behavior: a recorded run on a real host; the deploy is graded by `coding-loop/FR-045` and `FR-046`}
 
 ## 3. Gates

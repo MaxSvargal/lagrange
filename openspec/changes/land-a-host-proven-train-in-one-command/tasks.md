@@ -18,4 +18,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate land-a-host-proven-train-in-one-command --strict`. Verify each exits 0. {no-behavior: gate runs}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate land-a-host-proven-train-in-one-command --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}

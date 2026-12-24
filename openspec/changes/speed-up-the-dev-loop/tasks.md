@@ -89,7 +89,7 @@ The gain is unmeasured. Task 9.2 measures it.
 
 ## 11. Whole change
 
-- [ ] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing.
+- [ ] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing. {tier: standard}
 
 ## 12. Slow spots measured on 2026-11-07 and 2026-11-08
 

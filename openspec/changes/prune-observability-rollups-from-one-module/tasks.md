@@ -13,8 +13,8 @@
 - [ ] 2.2 Make `Rollup.prune_cutoff/0` read `Retention.rollup_days/0` through `Retention.cutoff/2` and delete `@retention_days` from `rollup.ex`. Make `Observability.prune_rollups/1` delegate to `Retention.prune_minutes(Retention.cutoff(days), :all)`, keeping its spec and doc. Verify the test from 1.1 and `rollup_reporter_test.exs` (its prune case calls `prune_rollups/1` unchanged), and that `mix gatehouse.api` reports `packages/lagrange_observability/api.snapshot` unchanged. {tokens: 20000}
   Fault-injection plan: make `cutoff/2` add `days` instead of subtracting them; the rollup reporter prune case keeps its old row and fails.
   Caught-by: `packages/lagrange_observability/test/lagrange/observability/rollup_reporter_test.exs:47`.
-- [ ] 2.3 Update the moduledocs. `Fold` names folding only and points deletion to `Retention`. `Workers.Partitions` names `Retention.prune/1`. `Retention` names `observability/FR-005` and `FR-018` and the ages. Verify `mix gatehouse.step text` and `mix gatehouse.step source_rules` exit 0. {no-behavior: documentation} {tokens: 8000}
+- [ ] 2.3 Update the moduledocs. `Fold` names folding only and points deletion to `Retention`. `Workers.Partitions` names `Retention.prune/1`. `Retention` names `observability/FR-005` and `FR-018` and the ages. Verify `mix gatehouse.step text` and `mix gatehouse.step source_rules` exit 0. {no-behavior: documentation} {tokens: 8000} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.task_commit prune-observability-rollups-from-one-module --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000}
+- [ ] 3.1 Run `mix gatehouse.openspec.task_commit prune-observability-rollups-from-one-module --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}

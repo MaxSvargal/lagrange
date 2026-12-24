@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} `mix compile --warnings-as-errors` in `packages/lagrange_loop`, `mix openspec.check`, `openspec validate start-every-change-and-leave-asks-to-the-end --strict`. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} `mix compile --warnings-as-errors` in `packages/lagrange_loop`, `mix openspec.check`, `openspec validate start-every-change-and-leave-asks-to-the-end --strict`. {tokens: 10000} {tier: standard}

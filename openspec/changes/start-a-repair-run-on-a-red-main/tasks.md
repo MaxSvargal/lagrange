@@ -12,5 +12,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate start-a-repair-run-on-a-red-main --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate start-a-repair-run-on-a-red-main --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
 - [ ] 2.2 After RESHER's policy file holds a `repair` entry for a week, record the hours each red head stood against the proposal's baseline in `docs/agents/measurements.md` as MEASURED. {after: 2.1} {no-behavior: a measurement} {tokens: 5000}

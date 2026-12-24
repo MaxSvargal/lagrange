@@ -6,15 +6,15 @@
 
 ## 2. S3 names
 
-- [ ] 2.1 Write `sandbox/FR-1575/S1` and `S2` first in the same file; red today. Then deliver the S3 names from the project's object store credentials in `packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex`. Verify the file passes. {after: 1.1} {tokens: 20000}
+- [ ] 2.1 Write `sandbox/FR-1575/S1` and `S2` first in the same file; red today. Then deliver the S3 names from the project's object store credentials in `packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex`. Verify the file passes. {after: 1.1} {tokens: 20000} {tier: standard}
   Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex -- `S3_BUCKET` is the platform's bucket name: S1 fails with another project's prefix reachable
 
 ## 3. OpenAI names
 
-- [ ] 3.1 Write `sandbox/FR-1576/S1` and `S2` first in the same file; red today. Then make `Lagrange.Hosting.AiToken.deliverables/1` in `packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex` emit `OPENAI_BASE_URL` (the gateway URL plus `/v1`, design D3) and `OPENAI_API_KEY`, and the old AI names only for an application that reads them. Verify the file and `ai_token_test.exs` pass. {after: 1.1} {tokens: 20000}
+- [ ] 3.1 Write `sandbox/FR-1576/S1` and `S2` first in the same file; red today. Then make `Lagrange.Hosting.AiToken.deliverables/1` in `packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex` emit `OPENAI_BASE_URL` (the gateway URL plus `/v1`, design D3) and `OPENAI_API_KEY`, and the old AI names only for an application that reads them. Verify the file and `ai_token_test.exs` pass. {after: 1.1} {tokens: 20000} {tier: standard}
   Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex -- the base URL without `/v1`: S1 fails on its value
 
 ## 4. Docs and gates
 
 - [ ] 4.1 List the names in `packages/lagrange_hosting/usage-rules.md` and `packages/lagrange_hosting/README.md`. Verify `openspec validate deliver-tenant-apps-the-standard-variable-names --strict` exits 0. {no-behavior: documentation} {tokens: 5000}
-- [ ] 4.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}
+- [ ] 4.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}

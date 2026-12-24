@@ -1,6 +1,6 @@
 ## 1. On lane/lgloopsched-1204
 
-- [ ] 1.1 `coding-loop/FR-2012/S1`: the start rule skips a change a `waiting` loop holds a key on (`Store.LoopMove.leased/1`, the `:leased` context of `Watch.decide/2`).
+- [ ] 1.1 `coding-loop/FR-2012/S1`: the start rule skips a change a `waiting` loop holds a key on (`Store.LoopMove.leased/1`, the `:leased` context of `Watch.decide/2`). {tier: standard}
   Verify: `mix test test/lagrange/loop/watch_schedule_test.exs test/lagrange/loop/live_loop_test.exs` - the parked-change test failed on the base (`decision.start` was `[["c"]]`) and passes; `coding-loop/FR-293/S3` keeps its one `start_refused` for a running holder.
   Fault-injection: `leased/1` returned `%{}`; it kept running holders too.
   Caught-by: `watch_schedule_test.exs` "a change a parked loop holds waits on that loop" (`assert decision.start == []`); running holders - `coding-loop/FR-293/S3` (`assert [refused] = events(..., "start_refused")`).
@@ -26,4 +26,4 @@
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/locks_test.exs` green, placing `coding-loop/FR-2015/S1` and `coding-loop/FR-2015/S2`.
 - [ ] 2.4 Lapse the watch's claim kept at a stop after `claim_lapse_hours` (`coding-loop/FR-2016/S1`), scenario first; `Watch.claimed/3`.
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_claim_lapse_test.exs` green, placing `coding-loop/FR-2016/S1`.
-- [ ] 2.5 After the deploy, read the proposal's Metric on 130 for 7 days and add a `MEASURED` row to `docs/agents/measurements.md`. {no-behavior: a measurement}
+- [ ] 2.5 After the deploy, read the proposal's Metric on 130 for 7 days and add a `MEASURED` row to `docs/agents/measurements.md`. {no-behavior: a measurement} {tier: standard}

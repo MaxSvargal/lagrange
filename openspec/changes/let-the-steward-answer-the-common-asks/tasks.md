@@ -24,7 +24,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/account_state_test.exs:95 -- "the start tells an account with no sign-in from one whose quota is spent"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- one `account:` key for both states
   Caught-by: packages/lagrange_loop/test/lagrange/loop/account_state_test.exs:129 -- "the health pass raises one alert for no sign-in and another for a spent quota"
-- [ ] 2.2 After the lane lands, the orchestrator records under this task the `account:no_sign_in:` alert of the RESHER dev2 account directory, or its sign-in. {no-behavior: one observed alert}
+- [ ] 2.2 After the lane lands, the orchestrator records under this task the `account:no_sign_in:` alert of the RESHER dev2 account directory, or its sign-in. {no-behavior: one observed alert} {tier: standard}
 
 ## 3. Worktree sweep and disk floor (deployment/FR-1622, coding-loop/FR-1659)
 
@@ -39,7 +39,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs:98 -- "the health pass alerts on a path under its disk floor and not on one above it"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/worktree_sweep.yml -- the wants link is not made
   Caught-by: packages/lagrange_host/test/loop_host_seat_prune_test.exs:213 -- "the converge installs the worktree sweep's timer over the lane, train and loop roots"
-- [ ] 3.2 After the lane lands and `loop_host` converges on 130, the orchestrator drops `~/lanes/.lanesweep.sh` from its lane launcher and records under this task the first sweep's summary line. {no-behavior: host converge and one observed sweep}
+- [ ] 3.2 After the lane lands and `loop_host` converges on 130, the orchestrator drops `~/lanes/.lanesweep.sh` from its lane launcher and records under this task the first sweep's summary line. {no-behavior: host converge and one observed sweep} {tier: standard}
 
 ## 4. A heavy check on a seat (coding-loop/FR-10016)
 

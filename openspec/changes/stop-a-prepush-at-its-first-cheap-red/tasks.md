@@ -18,7 +18,7 @@
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1 reaches dev1, count over one week the prepush runs whose log shows an `affected` lane line after a cheap step's red, and the seat seconds of runs ended by a cheap red; oracle: 0 such runs, and a red run's tail after its first cheap red under 60 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+- [ ] 3.1 {no-behavior: measurement} After 2.1 reaches dev1, count over one week the prepush runs whose log shows an `affected` lane line after a cheap step's red, and the seat seconds of runs ended by a cheap red; oracle: 0 such runs, and a red run's tail after its first cheap red under 60 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 

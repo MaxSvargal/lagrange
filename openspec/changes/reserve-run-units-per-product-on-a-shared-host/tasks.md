@@ -8,11 +8,11 @@
 
 ## 3. Status
 
-- [ ] 3.1 After 2.1, write `coding-loop/FR-534/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/run_reserve_status_test.exs`; red with no rows. Then add the rows to `status` and `limits`. Verify S1, S2 and the existing `limits` output tests. Fault-injection plan: print the other product's waiting change ids; S1's no-change-name assertion fails. Oracle: a held column computed without the `waiting > 0` guard passes S2 and fails S1's `held 0`.
+- [ ] 3.1 After 2.1, write `coding-loop/FR-534/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/run_reserve_status_test.exs`; red with no rows. Then add the rows to `status` and `limits`. Verify S1, S2 and the existing `limits` output tests. Fault-injection plan: print the other product's waiting change ids; S1's no-change-name assertion fails. Oracle: a held column computed without the `waiting > 0` guard passes S2 and fails S1's `held 0`. {tier: standard}
 
 ## 4. Host
 
-- [ ] 4.1 Write `deployment/FR-427/S1` to `S3` first in `packages/lagrange_host/test/loop_host_reserve_runs_test.exs` over the `LoopHostCase` fixture; red with no key in the template. Then add `reserve_runs` to `host_profile.exs.j2` and the sum check before the profile write. Verify S1 to S3 and `loop_host_accounts_test.exs`. Fault-injection plan: write the check after the profile; S2's unchanged-profile assertion fails. Oracle: a template that writes an empty map passes S1 and fails S3.
+- [ ] 4.1 Write `deployment/FR-427/S1` to `S3` first in `packages/lagrange_host/test/loop_host_reserve_runs_test.exs` over the `LoopHostCase` fixture; red with no key in the template. Then add `reserve_runs` to `host_profile.exs.j2` and the sum check before the profile write. Verify S1 to S3 and `loop_host_accounts_test.exs`. Fault-injection plan: write the check after the profile; S2's unchanged-profile assertion fails. Oracle: a template that writes an empty map passes S1 and fails S3. {tier: standard}
 - [ ] 4.2 {person: person/001-set-the-resher-reserve-on-dev1.md} Set `reserve_runs: 3` on the `resher` row of `lagrange_loop_repos` in dev1's host repo and converge dev1. Verify `mix lagrange.loop status` in the `resher` checkout on dev1 prints `resher: reserve 3 (profile)`. {no-behavior: an inventory value on a real host; the logic is graded by 1.1 to 4.1}
 
 ## 5. Gates

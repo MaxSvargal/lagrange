@@ -27,7 +27,7 @@
 
 ## 4. On dev1
 
-- [ ] 4.1 {person: person/001-read-dev1-seat-holders.md} {no-behavior: graded by the tests of 2.x and 3.x} After this change is on `green`, on dev1, read one `mix gatehouse.heavy status` while a staging prepush holds the seat, and confirm it lists that holder with account and repo. Then confirm a queued ticket behind it names the holder. Record it as `MEASURED <date>` in design.md. {tokens: 5000}
+- [ ] 4.1 {person: person/001-read-dev1-seat-holders.md} {no-behavior: graded by the tests of 2.x and 3.x} After this change is on `green`, on dev1, read one `mix gatehouse.heavy status` while a staging prepush holds the seat, and confirm it lists that holder with account and repo. Then confirm a queued ticket behind it names the holder. Record it as `MEASURED <date>` in design.md. {tokens: 5000} {tier: standard}
 
 ## 5. Gates
 

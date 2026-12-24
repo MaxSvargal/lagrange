@@ -1,6 +1,6 @@
 ## 1. Behaviour (`hosting/FR-1960`, `hosting/FR-1961`)
 
-- [ ] 1.1 Write `hosting/FR-1960/S1`..`S3` in `packages/lagrange_hosting/test/lagrange/hosting/wipe_test.exs`, then add `Lagrange.Hosting.Wipe`, `mix lagrange.hosting.wipe` and `StoreSnapshots.reap_snapshot/1` (design D1-D4, D6). {tokens: 40000}
+- [ ] 1.1 Write `hosting/FR-1960/S1`..`S3` in `packages/lagrange_hosting/test/lagrange/hosting/wipe_test.exs`, then add `Lagrange.Hosting.Wipe`, `mix lagrange.hosting.wipe` and `StoreSnapshots.reap_snapshot/1` (design D1-D4, D6). {tokens: 40000} {tier: standard}
   Verify: `cd packages/lagrange_hosting && MIX_DEPS_PATH=../../deps mix test test/lagrange/hosting/wipe_test.exs` green.
   Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/wipe.ex -- `sweep/5` removed without `yes` (`if true do`)
   Caught-by: packages/lagrange_hosting/test/lagrange/hosting/wipe_test.exs -- "a dry run counts every kind and changes nothing"

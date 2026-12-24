@@ -26,4 +26,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `openspec validate guard-loop-host-ssh-and-back-up-its-mirrors --strict`, `mix gatehouse.openspec.ids`, `MIX_ENV=test mix compile --warnings-as-errors` and `mix precommit`. Verify each exits 0. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `openspec validate guard-loop-host-ssh-and-back-up-its-mirrors --strict`, `mix gatehouse.openspec.ids`, `MIX_ENV=test mix compile --warnings-as-errors` and `mix precommit`. Verify each exits 0. {tokens: 10000} {tier: standard}

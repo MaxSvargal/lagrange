@@ -30,5 +30,5 @@
 
 ## 3. Gates and host
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs} {tokens: 6000}
-- [ ] 3.2 {person: person/001-converge-the-health-collector-and-the-lane-gate.md} After 2.2 lands, a person converges 130 and 178 and restarts the watch units; verify `ls /run/lagrange-health` (the collector's directory) lists `agents-host.txt` and a `checkload-*.txt`, and the next health pass on 130 raises no `unread:` alert for the check host. {after: 3.1} {no-behavior: a host converge} {tokens: 2000}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs} {tokens: 6000} {tier: standard}
+- [ ] 3.2 {person: person/001-converge-the-health-collector-and-the-lane-gate.md} After 2.2 lands, a person converges 130 and 178 and restarts the watch units; verify `ls /run/lagrange-health` (the collector's directory) lists `agents-host.txt` and a `checkload-*.txt`, and the next health pass on 130 raises no `unread:` alert for the check host. {after: 3.1} {no-behavior: a host converge} {tokens: 2000} {tier: standard}

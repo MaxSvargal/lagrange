@@ -20,7 +20,7 @@
 
 ## 5. Gates
 
-- [ ] 5.1 `mix precommit`, the `lagrange_kernel`, `lagrange_payments`, `lagrange_engine` and `lagrange_hosting` suites and `mix openspec.check` are green, and `mix lagrange.host.playbook` lists the new variables. {no-behavior: gate runs} {tokens: 20000}
+- [ ] 5.1 `mix precommit`, the `lagrange_kernel`, `lagrange_payments`, `lagrange_engine` and `lagrange_hosting` suites and `mix openspec.check` are green, and `mix lagrange.host.playbook` lists the new variables. {no-behavior: gate runs} {tokens: 20000} {tier: standard}
 
 ## 6. Products (after the pin)
 

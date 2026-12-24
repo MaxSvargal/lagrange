@@ -37,4 +37,4 @@
 
 - [x] 5.1 Tag `LagrangeWeb`, `LagrangeAdminWeb` and `Lagrange.Hosting.Routing.Allocate` `tier: :public` and regenerate the API snapshots with `mix gatehouse.api --write`; verify `mix gatehouse.tier --surface` lists the three and the web_kit, admin_kit and hosting snapshots hold them.
   {no-behavior: three tags and the snapshots `gatehouse.api --write` produced; `LagrangeWeb.Journey.RunHost` already reads public and sits in the test_kit_web `test_kit.snapshot`}
-- [ ] 5.2 Confirm the products' internal-reference count falls by the number of references to `LagrangeWeb`, `LagrangeAdminWeb`, `Lagrange.Hosting.Routing.Allocate` and `LagrangeWeb.Journey.RunHost`. Verify: `mix gatehouse.tier --surface` lists all four and the count before and after is recorded. {no-behavior: a recorded count}
+- [ ] 5.2 Confirm the products' internal-reference count falls by the number of references to `LagrangeWeb`, `LagrangeAdminWeb`, `Lagrange.Hosting.Routing.Allocate` and `LagrangeWeb.Journey.RunHost`. Verify: `mix gatehouse.tier --surface` lists all four and the count before and after is recorded. {no-behavior: a recorded count} {tier: standard}

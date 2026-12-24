@@ -15,6 +15,6 @@
 
 ## 4. Measurement and gates
 
-- [ ] 4.1 After 3.2, time one watch tick with the three items enabled on a fixture host with the dev server's mirror cloned, and record the cost of the `host_behind` reads under design "Load and time budget" with `MEASURED <date>` and a line in `docs/agents/measurements.md`. Verify the line names the mirror size and the tick time. {no-behavior: a measurement} {tokens: 20000}
-- [ ] 4.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate fix-three-loop-host-silences-found-on-1119 --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs} {tokens: 10000}
-- [ ] 4.3 A week after the deploy to the dev server, read its store and marker against the proposal's Metric and record the figures with `MEASURED <date>`. {no-behavior: a measurement} {tokens: 10000}
+- [ ] 4.1 After 3.2, time one watch tick with the three items enabled on a fixture host with the dev server's mirror cloned, and record the cost of the `host_behind` reads under design "Load and time budget" with `MEASURED <date>` and a line in `docs/agents/measurements.md`. Verify the line names the mirror size and the tick time. {no-behavior: a measurement} {tokens: 20000} {tier: standard}
+- [ ] 4.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate fix-three-loop-host-silences-found-on-1119 --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs} {tokens: 10000} {tier: standard}
+- [ ] 4.3 A week after the deploy to the dev server, read its store and marker against the proposal's Metric and record the figures with `MEASURED <date>`. {no-behavior: a measurement} {tokens: 10000} {tier: standard}

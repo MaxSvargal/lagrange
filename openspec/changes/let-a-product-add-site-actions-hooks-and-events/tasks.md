@@ -6,7 +6,7 @@
 
 ## 2. Hooks
 
-- [ ] 2.1 Write `routing/FR-068/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/site/hooks_test.exs`; red today. Then add `packages/lagrange_hosting/lib/lagrange/hosting/site_hook.ex` and the `/_site/hooks/` dispatch in `packages/lagrange_hosting/lib/lagrange/hosting/site.ex` (design D3). Verify the file passes. {after: 1.1} {tokens: 25000}
+- [ ] 2.1 Write `routing/FR-068/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/site/hooks_test.exs`; red today. Then add `packages/lagrange_hosting/lib/lagrange/hosting/site_hook.ex` and the `/_site/hooks/` dispatch in `packages/lagrange_hosting/lib/lagrange/hosting/site.ex` (design D3). Verify the file passes. {after: 1.1} {tokens: 25000} {tier: standard}
   Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/site/hooks.ex -- `handle/2` is called when `verify/2` raises: S2 fails with the forged event handled
 
 ## 3. Events
@@ -16,10 +16,10 @@
 
 ## 4. Versions, suites, supervision
 
-- [ ] 4.1 Write `routing/FR-070/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/site/points_test.exs`; red today. Then add the boot version check, the three suites under `packages/lagrange_hosting/lib/lagrange/hosting/site/suites/` (outside any `Mix.env() == :test` wrapper), and start each contribution under its extension's supervisor (design D5). Verify the file passes and each suite passes over its fixture. {after: 3.1} {tokens: 40000}
+- [ ] 4.1 Write `routing/FR-070/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/site/points_test.exs`; red today. Then add the boot version check, the three suites under `packages/lagrange_hosting/lib/lagrange/hosting/site/suites/` (outside any `Mix.env() == :test` wrapper), and start each contribution under its extension's supervisor (design D5). Verify the file passes and each suite passes over its fixture. {after: 3.1} {tokens: 40000} {tier: standard}
   Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/site/events.ex -- sinks started under the hosting supervisor: S3 fails with the other sink's tree restarted too
 
 ## 5. Docs and gates
 
-- [ ] 5.1 Name the three points and their suites in `packages/lagrange_hosting/usage-rules.md`. Verify `openspec validate let-a-product-add-site-actions-hooks-and-events --strict` exits 0. {no-behavior: documentation} {tokens: 5000}
-- [ ] 5.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}
+- [ ] 5.1 Name the three points and their suites in `packages/lagrange_hosting/usage-rules.md`. Verify `openspec validate let-a-product-add-site-actions-hooks-and-events --strict` exits 0. {no-behavior: documentation} {tokens: 5000} {tier: standard}
+- [ ] 5.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}

@@ -13,8 +13,8 @@
 
 ## 3. Measurement
 
-- [ ] 3.1 {no-behavior: a measurement; its result edits docs/agents/measurements.md} After 1.2 and 2.1 land and the dev1 loop host and the Mac have run gates on them for 2 days, count from the `gate_step` and `step_overload` events and the dev1 lane gate logs: overload reds by `Step.load/1`, reruns that found a seat, minutes waited per gate run, and any steady step red over the ceiling and green on the next run of the same sha. Record MEASURED in `docs/agents/measurements.md` under this change's section. Verify the row names both seats and the figures of design D1's switch condition. {tokens: 15000}
+- [ ] 3.1 {no-behavior: a measurement; its result edits docs/agents/measurements.md} After 1.2 and 2.1 land and the dev1 loop host and the Mac have run gates on them for 2 days, count from the `gate_step` and `step_overload` events and the dev1 lane gate logs: overload reds by `Step.load/1`, reruns that found a seat, minutes waited per gate run, and any steady step red over the ceiling and green on the next run of the same sha. Record MEASURED in `docs/agents/measurements.md` under this change's section. Verify the row names both seats and the figures of design D1's switch condition. {tokens: 15000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-only-load-sensitive-steps-on-overload --strict`, then `mix gatehouse.heavy enqueue -- mix prepush` and wait on it. Verify each exits 0. {tokens: 15000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-only-load-sensitive-steps-on-overload --strict`, then `mix gatehouse.heavy enqueue -- mix prepush` and wait on it. Verify each exits 0. {tokens: 15000} {tier: standard}

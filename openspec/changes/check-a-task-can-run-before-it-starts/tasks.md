@@ -5,5 +5,5 @@
 
 ## 2. Ask once
 
-- [ ] 2.1 The questions of the tasks 1.1 names go to the owner together at launch; answers are written into the change's `tasks.md`, and a task with its answer is not parked for it (`coding-loop/FR-568`).
+- [ ] 2.1 The questions of the tasks 1.1 names go to the owner together at launch; answers are written into the change's `tasks.md`, and a task with its answer is not parked for it (`coding-loop/FR-568`). {tier: standard}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/launch_answers_test.exs` green, placing `coding-loop/FR-568/S1`.

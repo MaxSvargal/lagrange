@@ -2,7 +2,7 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 0. Baseline
 
-- [ ] 0.1 {no-behavior: measurement} On the Mac and on the dev1 seat, run `mix gatehouse.durations` and record the ten slowest rows, and read the start line and the `CPU over wall` line of the last full `affected` step; write them with `MEASURED <date>` and the load in `docs/agents/measurements.md`. Verify the rows are there. {tokens: 10000}
+- [ ] 0.1 {no-behavior: measurement} On the Mac and on the dev1 seat, run `mix gatehouse.durations` and record the ten slowest rows, and read the start line and the `CPU over wall` line of the last full `affected` step; write them with `MEASURED <date>` and the load in `docs/agents/measurements.md`. Verify the rows are there. {tokens: 10000} {tier: standard}
 
 ## 1. Factored samples (`testing/FR-1361`)
 
@@ -33,8 +33,8 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 - [x] 4.1 {no-behavior: docs} Describe the factor and `--loaded` in `docs/agents/testing-runs.md` beside the durations store. Verify `rg -n "\-\-loaded" docs/agents/testing-runs.md` finds it and `mix precommit` passes `doc_links`. {tokens: 5000}
   Verified: 2026-11-26, `rg -n -e '--loaded' docs/agents/testing-runs.md` finds it; doc_links runs in the final precommit.
-- [ ] 4.2 {no-behavior: measurement} After 2.1 reaches the dev1 seat, read three full `affected` steps: predicted work against `CPU over wall` times wall, and `mix gatehouse.durations --loaded`. Record them `MEASURED <date>` in `docs/agents/measurements.md` beside 0.1 and compare with proposal.md, Metric. {tokens: 15000}
+- [ ] 4.2 {no-behavior: measurement} After 2.1 reaches the dev1 seat, read three full `affected` steps: predicted work against `CPU over wall` times wall, and `mix gatehouse.durations --loaded`. Record them `MEASURED <date>` in `docs/agents/measurements.md` beside 0.1 and compare with proposal.md, Metric. {tokens: 15000} {tier: standard}
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate record-test-durations-with-the-host-load --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate record-test-durations-with-the-host-load --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

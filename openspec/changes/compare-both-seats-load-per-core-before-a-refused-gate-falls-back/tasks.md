@@ -13,5 +13,5 @@
 
 ## 3. Gates and the real host
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate compare-both-seats-load-per-core-before-a-refused-gate-falls-back --strict`. Verify each exits 0. {after: 2.1} {tokens: 15000} {no-behavior: gate runs; no logic}
-- [ ] 3.2 After 3.1 lands, count over 3 days of the loop host's route logs the fallbacks whose local load per core was over the refusing seat's, and record the count against the baseline in `docs/agents/measurements.md` as MEASURED with the window and the host names. Verify the row names both. {after: 3.1} {no-behavior: a measurement; the logic is graded by 1.1} {tokens: 10000}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate compare-both-seats-load-per-core-before-a-refused-gate-falls-back --strict`. Verify each exits 0. {after: 2.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 After 3.1 lands, count over 3 days of the loop host's route logs the fallbacks whose local load per core was over the refusing seat's, and record the count against the baseline in `docs/agents/measurements.md` as MEASURED with the window and the host names. Verify the row names both. {after: 3.1} {no-behavior: a measurement; the logic is graded by 1.1} {tokens: 10000} {tier: standard}

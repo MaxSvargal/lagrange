@@ -7,7 +7,7 @@
 
 ## 2. Measure
 
-- [ ] 2.1 {no-behavior: measurement} After 1.1 reaches the Mac seat, run a prepush with a base ahead of its mirror and record the seconds to the refusal; oracle: under 10 s; `MEASURED <date>` in `docs/agents/measurements.md`.
+- [ ] 2.1 {no-behavior: measurement} After 1.1 reaches the Mac seat, run a prepush with a base ahead of its mirror and record the seconds to the refusal; oracle: under 10 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tier: standard}
 
 ## 3. Gates
 

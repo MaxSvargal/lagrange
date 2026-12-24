@@ -4,7 +4,7 @@
 
 ## 2. Rule decision and evidence
 
-- [ ] 2.1 Add `covers: :scr` to the approval rules and write the `scr/<class>` `Approval-Rule` through the trailer function in `approve.ex`; verify `verification/FR-1191/S2`.
+- [ ] 2.1 Add `covers: :scr` to the approval rules and write the `scr/<class>` `Approval-Rule` through the trailer function in `approve.ex`; verify `verification/FR-1191/S2`. {tier: standard}
 - [ ] 2.2 Make `Inbox.entries/2` address a `generic-extension` request to the orchestrator and drop it from `PersonQueue`; verify `verification/FR-1191/S1`.
 - [ ] 2.3 Write `## Delta`, add the check that re-derives it; verify `verification/FR-1191/S3`.
 
@@ -18,4 +18,4 @@
 
 ## 5. Doc
 
-- [ ] 5.1 Keep `docs/deciding-a-change-request-without-a-person.md` in step with the shipped names.
+- [ ] 5.1 Keep `docs/deciding-a-change-request-without-a-person.md` in step with the shipped names. {tier: standard}

@@ -35,6 +35,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec
+- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec {tier: standard}
   validate fix-three-load-and-selection-holes-found-on-1109
   --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

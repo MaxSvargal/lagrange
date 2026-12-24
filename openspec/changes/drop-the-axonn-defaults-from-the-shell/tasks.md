@@ -24,7 +24,7 @@ landed with `take-the-product-name-out-of-the-packages`.
   Caught-by: `packages/lagrange_hosting/test/lagrange/hosting/routing/slot_health_route_test.exs` (`deployment/FR-234/S1`).
 - [x] 2.3 Set the reason on the `mcp__axonn__` rows of `ops/baselines/old_names.tsv` to say the read goes once no product but Axonn stores an event under the old name. Verify: `mix precommit` step `source_rules` is green. The transcript's narration read moved to Axonn with `Wording` (studio FR-1096). {tokens: 20000}
   {no-behavior: allowlist reasons only}
-- [ ] 2.4 Drop `:phase_changed`, `:page_set_bound_raised` and `:dropped_acceptance_test` from `RunEvent`'s `@kinds`, and record the removal in the `engine/FR-391/S3` word list if it names them. Verify: `FR-551/S3` passes, and a transcript test that reads a stored `phase_changed` row with no pipeline declaring it draws "Phase changed". {tokens: 50000}
+- [ ] 2.4 Drop `:phase_changed`, `:page_set_bound_raised` and `:dropped_acceptance_test` from `RunEvent`'s `@kinds`, and record the removal in the `engine/FR-391/S3` word list if it names them. Verify: `FR-551/S3` passes, and a transcript test that reads a stored `phase_changed` row with no pipeline declaring it draws "Phase changed". {tokens: 50000} {tier: standard}
   Fault-injection: `:phase_changed` stays in `@kinds`.
   Caught-by: `packages/lagrange_engine/test/lagrange/engine/pipeline_records_test.exs` (`FR-551/S3`).
 

@@ -7,5 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate answer-in-a-slot-no-other-run-holds --strict` and `mix gatehouse.handback`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate answer-in-a-slot-no-other-run-holds --strict` and `mix gatehouse.handback`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
   Verify: with `GATEHOUSE_BASE=server/main`, `mix precommit` green at tree ff8fc90bc4cf; `mix gatehouse.openspec.ids` 0 collisions; `MIX_ENV=test mix gatehouse.openspec.check` exit 0 after the approval (left: PersonFiles and ScrStatus findings of other changes, on server/main too); `openspec validate --strict` valid; `mix gatehouse.handback` passed its fast checks on the merged tree and left the heavy tiers to the host prepush, which runs in the next train.

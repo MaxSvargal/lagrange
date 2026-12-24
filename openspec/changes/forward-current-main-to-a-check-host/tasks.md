@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate forward-current-main-to-a-check-host --strict` and one 178 `lagrange-lane-gate lagrange step:affected`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate forward-current-main-to-a-check-host --strict` and one 178 `lagrange-lane-gate lagrange step:affected`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

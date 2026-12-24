@@ -24,5 +24,5 @@
 
 ## 3. Gates and the probe
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate cut-red-and-harness-gate-time --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 2.1} {tokens: 10000}
-- [ ] 3.2 {probe} {no-behavior: a measurement} After landing, run the probe of the proposal's `## Metric` on the loops host and write the `Probe-result:` note here, with the week's hours per class beside the figures of design.md, Evidence item 1. Verify: dated after the newest commit of this change, `exit 0`. {after: 3.1} {tokens: 3000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate cut-red-and-harness-gate-time --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 2.1} {tokens: 10000} {tier: standard}
+- [ ] 3.2 {probe} {no-behavior: a measurement} After landing, run the probe of the proposal's `## Metric` on the loops host and write the `Probe-result:` note here, with the week's hours per class beside the figures of design.md, Evidence item 1. Verify: dated after the newest commit of this change, `exit 0`. {after: 3.1} {tokens: 3000} {tier: standard}

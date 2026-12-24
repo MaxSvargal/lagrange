@@ -6,9 +6,9 @@
 
 ## 2. Docs
 
-- [ ] 2.1 Document `lagrange_retired_tools` with D1's example in `packages/lagrange_host/usage-rules/hosts.md`; verify the `host playbook` gate step and `mix precommit` pass.
-- [ ] 2.2 Add the rule to drop an entry once every host converged it, beside the example; verify the doc names it. {no-behavior: documentation}
+- [ ] 2.1 Document `lagrange_retired_tools` with D1's example in `packages/lagrange_host/usage-rules/hosts.md`; verify the `host playbook` gate step and `mix precommit` pass. {tier: standard}
+- [ ] 2.2 Add the rule to drop an entry once every host converged it, beside the example; verify the doc names it. {no-behavior: documentation} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate remove-a-retired-tool-from-a-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate remove-a-retired-tool-from-a-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}

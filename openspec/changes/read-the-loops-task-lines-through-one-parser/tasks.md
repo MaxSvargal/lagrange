@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, the `lagrange_loop` suite, `mix gatehouse.openspec.check` and `openspec validate read-the-loops-task-lines-through-one-parser --strict`; each exits 0. {no-behavior: gate runs} {tokens: 8000}
+- [ ] 3.1 Run `mix precommit`, the `lagrange_loop` suite, `mix gatehouse.openspec.check` and `openspec validate read-the-loops-task-lines-through-one-parser --strict`; each exits 0. {no-behavior: gate runs} {tokens: 8000} {tier: standard}

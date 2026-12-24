@@ -11,7 +11,7 @@
 - [x] 2.1 Write `coding-loop/FR-1967/S1` and `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_policy_test.exs` with scripted `:prove`, `:land` and `:after` functions; S1 is red on the base, where `Train.drain/3` takes no `:after`. Then read `check`, `prove` and `base_red` in `Train.settings/1` and call `:after` with each landed batch when `prove` is `:after`.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_policy_test.exs test/gatehouse/open_spec/land_train_split_test.exs` green; S1 red on the base.
 
-- [ ] 2.2 After 2.1 and `keep-one-train-in-flight` task 1.1, write `coding-loop/FR-1967/S2` first in `land_policy_test.exs` over a tmp heavy-run queue; then the lander's `:after` queues the prove of `main` as a ticket of class `main` keyed by the repository, superseding a queued older one.
+- [ ] 2.2 After 2.1 and `keep-one-train-in-flight` task 1.1, write `coding-loop/FR-1967/S2` first in `land_policy_test.exs` over a tmp heavy-run queue; then the lander's `:after` queues the prove of `main` as a ticket of class `main` keyed by the repository, superseding a queued older one. {tier: standard}
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/land_policy_test.exs` green; S2 red on the base.
 
 ## 3. One record of main (`coding-loop/FR-1968`)
@@ -34,9 +34,9 @@
 
 ## 6. The bridge only shrinks (`coding-loop/FR-1971`)
 
-- [ ] 6.1 After `land-every-branch-through-a-platform-train-queue` task 1.2, write `coding-loop/FR-1971/S1` and `S2` first in `packages/gatehouse/test/gatehouse/source_rules/bridge_lines_test.exs`; red on the base. Then add the rule to `Gatehouse.SourceRules` and `ops/baselines/bridge_lines.ceiling` with the tracked script's line count.
+- [ ] 6.1 After `land-every-branch-through-a-platform-train-queue` task 1.2, write `coding-loop/FR-1971/S1` and `S2` first in `packages/gatehouse/test/gatehouse/source_rules/bridge_lines_test.exs`; red on the base. Then add the rule to `Gatehouse.SourceRules` and `ops/baselines/bridge_lines.ceiling` with the tracked script's line count. {tier: standard}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/source_rules/bridge_lines_test.exs` green; `mix gatehouse.step source_rules --all` green.
 
 ## 7. Gates
 
-- [ ] 7.1 {no-behavior: gate runs; no logic} Run `openspec validate make-the-land-queue-the-one-landing-path --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {tokens: 10000}
+- [ ] 7.1 {no-behavior: gate runs; no logic} Run `openspec validate make-the-land-queue-the-one-landing-path --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {tokens: 10000} {tier: standard}

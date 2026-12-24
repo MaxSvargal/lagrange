@@ -43,7 +43,7 @@
   all are green.
   {no-behavior: a gate run}
   Verify: `mix precommit` exits 0 (green on base main); `openspec validate attribute-repeat-failures-to-the-base --strict` valid; `mix gatehouse.openspec.ids` prints `id collisions: 0`; `mix gatehouse.openspec.check` ends `openspec: clean`, its listed findings belong to other changes.
-- [ ] 3.2 A week after landing, count hand-backs that carry a hand-made
+- [ ] 3.2 A week after landing, count hand-backs that carry a hand-made {tier: standard}
   base proof for a `package_repeat` failure, and red hand-backs whose only
   failure was a base flake. Record them as MEASURED in
   `docs/agents/measurements.md`. Done when both are recorded against the

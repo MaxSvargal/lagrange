@@ -4,7 +4,7 @@
 
 ## 2. Decide
 
-- [ ] 2.1 For each metric that misses its original target (1,200 AST rule lines; 0 unenforced rules), write a decision in this change's `design.md` by design D3, and, when the target is kept, file a draft change with `mix gatehouse.openspec.id_next` ids and a task to reach it. Verify that `design.md` holds one decision per missed target and that each filed change passes `openspec validate <change> --strict`. Oracle: confirming a relaxed target without naming the rules that cannot move restates the relaxation, so each confirmation lists those rules and their lines.
+- [ ] 2.1 For each metric that misses its original target (1,200 AST rule lines; 0 unenforced rules), write a decision in this change's `design.md` by design D3, and, when the target is kept, file a draft change with `mix gatehouse.openspec.id_next` ids and a task to reach it. Verify that `design.md` holds one decision per missed target and that each filed change passes `openspec validate <change> --strict`. Oracle: confirming a relaxed target without naming the rules that cannot move restates the relaxation, so each confirmation lists those rules and their lines. {tier: standard}
 
 ## 3. Gates
 

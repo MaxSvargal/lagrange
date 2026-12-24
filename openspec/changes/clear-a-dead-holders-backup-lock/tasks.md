@@ -23,7 +23,7 @@
 
 ## 3. Axonn
 
-- [ ] 3.1 {person: person/001-converge-axonn-and-confirm-files-prune.md} On the Axonn production host, converge the new role, run `axonn-backup-files-prune.service` once, and confirm `files-prune` reads ok in the status reader and `mix host.deploy` exits 0. Record the cleared lock's `signal=` line. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 2.1}
+- [ ] 3.1 {person: person/001-converge-axonn-and-confirm-files-prune.md} On the Axonn production host, converge the new role, run `axonn-backup-files-prune.service` once, and confirm `files-prune` reads ok in the status reader and `mix host.deploy` exits 0. Record the cleared lock's `signal=` line. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 2.1} {tier: standard}
 
 ## 4. Gates
 

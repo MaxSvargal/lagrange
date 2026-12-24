@@ -16,4 +16,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate deliver-every-landed-fix-to-its-hosts --strict` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate deliver-every-landed-fix-to-its-hosts --strict` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000} {tier: standard}

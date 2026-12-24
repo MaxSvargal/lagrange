@@ -1,6 +1,6 @@
 ## 1. Baseline
 
-- [ ] 1.1 Before any other task, on `dev1` run two proofs of one landed head on the base with `lagrange-prepush`, one green and one with a known red test file added on a throwaway branch (never pushed to `main`). Record per run the `affected` wall time, the second the first red lane ended, the rerun-alone time, the item count, the most items predicted for one directory, the largest item prediction, CPU over wall, idle cores beside waiting lanes, and the `sobelow` and `packages compile alone` times. Write them as the "before" rows of task 7.1, `MEASURED <date>`, in `docs/agents/measurements.md`. Verify the rows exist and name both shas. {no-behavior: measurement} {tokens: 15000}
+- [ ] 1.1 Before any other task, on `dev1` run two proofs of one landed head on the base with `lagrange-prepush`, one green and one with a known red test file added on a throwaway branch (never pushed to `main`). Record per run the `affected` wall time, the second the first red lane ended, the rerun-alone time, the item count, the most items predicted for one directory, the largest item prediction, CPU over wall, idle cores beside waiting lanes, and the `sobelow` and `packages compile alone` times. Write them as the "before" rows of task 7.1, `MEASURED <date>`, in `docs/agents/measurements.md`. Verify the rows exist and name both shas. {no-behavior: measurement} {tokens: 15000} {tier: standard}
 
 ## 2. Stop at the first red
 
@@ -64,8 +64,8 @@ Task 6.1 (`testing/FR-1306`, the early end of a fully skipped static step) moved
 
 ## 7. Measurement
 
-- [ ] 7.1 After tasks 2 to 5 are on `main` and the `loop_host` role is converged on `dev1`, repeat task 1.1's two proofs on one landed head with this change, with the same red file. Record the same fields as the "after" rows, and the before and after wall-time comparison per step, `MEASURED <date>`, in `docs/agents/measurements.md` and in design.md, `## Evidence`. Expected: the red `affected` step ends within the running items' time after its first red lane plus one rerun alone, no item is predicted above twice its slowest recorded file, no item names no file, the idle cores beside waiting lanes fall, and a failure line reaches the run record within 5 s of its lane's end. A miss is recorded as measured, with its cause. Verify both row pairs exist and name their shas. {no-behavior: measurement} {tokens: 20000}
+- [ ] 7.1 After tasks 2 to 5 are on `main` and the `loop_host` role is converged on `dev1`, repeat task 1.1's two proofs on one landed head with this change, with the same red file. Record the same fields as the "after" rows, and the before and after wall-time comparison per step, `MEASURED <date>`, in `docs/agents/measurements.md` and in design.md, `## Evidence`. Expected: the red `affected` step ends within the running items' time after its first red lane plus one rerun alone, no item is predicted above twice its slowest recorded file, no item names no file, the idle cores beside waiting lanes fall, and a failure line reaches the run record within 5 s of its lane's end. A miss is recorded as measured, with its cause. Verify both row pairs exist and name their shas. {no-behavior: measurement} {tokens: 20000} {tier: standard}
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate bound-the-prepush-plan-and-stop-it-at-the-first-red --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate bound-the-prepush-plan-and-stop-it-at-the-first-red --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}

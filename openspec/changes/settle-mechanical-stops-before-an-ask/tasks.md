@@ -25,4 +25,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate settle-mechanical-stops-before-an-ask --strict` and one 178 `lagrange-lane-gate lagrange step:affected`. Verify that each exits 0. {no-behavior: gate runs}
+- [ ] 4.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate settle-mechanical-stops-before-an-ask --strict` and one 178 `lagrange-lane-gate lagrange step:affected`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}

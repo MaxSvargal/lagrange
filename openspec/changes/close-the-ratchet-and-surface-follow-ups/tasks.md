@@ -18,7 +18,7 @@
 
 ## 2. Surface rows
 
-- [ ] 2.1 Make `packages/lagrange_engine/surface.baseline` and `options.ceiling` true by design D5. Verify `mix gatehouse.step package_surface` reports nothing for `lagrange_engine` and the commit names `park-a-flow-on-a-spent-bound`. Oracle: raising the options row without rewriting the baseline also silences the count, so the baseline must hold an `option on_bound` line.
+- [ ] 2.1 Make `packages/lagrange_engine/surface.baseline` and `options.ceiling` true by design D5. Verify `mix gatehouse.step package_surface` reports nothing for `lagrange_engine` and the commit names `park-a-flow-on-a-spent-bound`. Oracle: raising the options row without rewriting the baseline also silences the count, so the baseline must hold an `option on_bound` line. {tier: standard}
   {no-behavior: a regenerated baseline and one row; or, when an unused option exists, its removal, which the existing `platform/FR-041` and surface tests grade}
 - [ ] 2.2 Move each env read over its row into its package's Config module by design D6: `source_cache`, `lagrange_hosting`, the Stripe adapter in `lagrange_payments`, pubsub, `lagrange.signals` and the web kit's router data. Verify `mix gatehouse.step package_surface` reports no env read over a row and no row rose (`git diff` of the `surface.baseline` files shows only falls). Oracle: wrapping a read in a private helper of the same module hides it from a text match but not from `env_reads/1`'s AST walk, so `platform/FR-042/S1` must still pass unchanged.
 - [ ] 2.3 Add a case to the dry-run test for `platform/FR-100/S1` with a product file that calls a dropped function through `alias ... as:` and through a multi-alias, red on `main`; then expand aliases by design D7. Verify `platform/FR-100/S1` and the new case. Oracle: matching the last segment of the name alone lists the call and also lists a same-named function of another module, so the case includes one.
@@ -26,5 +26,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate close-the-ratchet-and-surface-follow-ups --strict`. Verify each exits 0.
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate close-the-ratchet-and-surface-follow-ups --strict`. Verify each exits 0. {tier: standard}
   {no-behavior: gate runs; no logic}

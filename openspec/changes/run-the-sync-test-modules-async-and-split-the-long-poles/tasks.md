@@ -1,6 +1,6 @@
 ## 0. Baseline
 
-- [ ] 0.1 {no-behavior: measurement} Before any conversion, while `uptime` reads a load under 12, run `mix test` in packages/gatehouse, packages/lagrange_kernel and packages/lagrange_gen, and `mix test test/test_kit_build_test.exs` in ops, and record each "Finished in" line (async and sync seconds) and the load with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the four lines are there. {tokens: 15000}
+- [ ] 0.1 {no-behavior: measurement} Before any conversion, while `uptime` reads a load under 12, run `mix test` in packages/gatehouse, packages/lagrange_kernel and packages/lagrange_gen, and `mix test test/test_kit_build_test.exs` in ops, and record each "Finished in" line (async and sync seconds) and the load with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the four lines are there. {tokens: 15000} {tier: standard}
 
 ## 1. Scoped gatehouse seams (`testing/FR-1333`)
 
@@ -113,7 +113,7 @@
   Decision: S1 reads `SuiteChecks.sync_count/1` of the three packages (gatehouse 15, lagrange_kernel 54, lagrange_gen 1) against 24, 55 and 4, and the `sync` rows of gatehouse and lagrange_gen against their counts; the kernel row is not compared, as the requirement names only the other two. S2 copies the gatehouse test tree and its `test.ceiling` into `tmp_dir`, checks `over/2` reports nothing, turns `heavy_run_disk_test` back to `async: false` with a `node_global` reason, and reads the one reported finding "gatehouse: sync 16 > 15 in gatehouse/test.ceiling". This is the check the oracle of 3.6 and 4.3 named: a row above its count now fails S1.
   Fault-injection: packages/gatehouse/test.ceiling -- the `sync` row at 16, one above the count
   Caught-by: ops/test/serial_targets_test.exs:46 -- "gatehouse: sync row 16, count 15" (and S2, whose copy then reports no overflow at 16 of 16)
-- [ ] 7.2 {no-behavior: measurement} After 6.2 and 7.1, repeat the runs of 0.1 at a load under 12 and record the "Finished in" lines beside the baseline with `MEASURED <date>` in `docs/agents/measurements.md`; compare each package's sync seconds with the target of proposal.md, Metric, and name any package that misses it with the modules that bound it. {tokens: 15000}
+- [ ] 7.2 {no-behavior: measurement} After 6.2 and 7.1, repeat the runs of 0.1 at a load under 12 and record the "Finished in" lines beside the baseline with `MEASURED <date>` in `docs/agents/measurements.md`; compare each package's sync seconds with the target of proposal.md, Metric, and name any package that misses it with the modules that bound it. {tokens: 15000} {tier: standard}
 
 ## 8. Gates
 

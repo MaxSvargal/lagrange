@@ -13,12 +13,12 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 2. Axonn
 
-- [ ] 2.1 {no-behavior: product follow-up} After the pin carrying 1.2 lands in Axonn, open the Axonn task that deletes `Ops.Lanes.machine_global_lanes/2` and its tests. Verify the Axonn change names this change. {tokens: 5000}
+- [ ] 2.1 {no-behavior: product follow-up} After the pin carrying 1.2 lands in Axonn, open the Axonn task that deletes `Ops.Lanes.machine_global_lanes/2` and its tests. Verify the Axonn change names this change. {tokens: 5000} {tier: standard}
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1, read two full Axonn prepush logs on the 217 check host before (hosting-1125d, hosting-1125i) and two after: the machine-global span, the longest lane against the others' mean, and the step's wall time. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 15000}
+- [ ] 3.1 {no-behavior: measurement} After 2.1, read two full Axonn prepush logs on the 217 check host before (hosting-1125d, hosting-1125i) and two after: the machine-global span, the longest lane against the others' mean, and the step's wall time. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 15000} {tier: standard}
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate split-the-machine-global-files-by-the-lane-table --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate split-the-machine-global-files-by-the-lane-table --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

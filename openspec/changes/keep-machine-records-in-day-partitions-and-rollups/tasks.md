@@ -34,5 +34,5 @@
 
 ## 5. Prove
 
-- [ ] 5.1 {no-behavior: measurement} After 4.1, with the dev server and the developer Mac reporting for a day, record bytes per source per day for each tier and the time of a 30-day `series/4` read as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
-- [ ] 5.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate keep-machine-records-in-day-partitions-and-rollups --strict`. Verify each exits 0. {tokens: 15000}
+- [ ] 5.1 {no-behavior: measurement} After 4.1, with the dev server and the developer Mac reporting for a day, record bytes per source per day for each tier and the time of a 30-day `series/4` read as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
+- [ ] 5.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate keep-machine-records-in-day-partitions-and-rollups --strict`. Verify each exits 0. {tokens: 15000} {tier: standard}

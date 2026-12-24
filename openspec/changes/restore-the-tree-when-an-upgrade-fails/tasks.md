@@ -11,4 +11,4 @@
 
 ## 2. Docs and gates
 
-- [ ] 2.1 Update the task's `@moduledoc` and `packages/lagrange_gen/usage-rules.md` where they say what a failed upgrade puts back. Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 1.2} {no-behavior: documentation and gate runs} {tokens: 5000}
+- [ ] 2.1 Update the task's `@moduledoc` and `packages/lagrange_gen/usage-rules.md` where they say what a failed upgrade puts back. Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 1.2} {no-behavior: documentation and gate runs} {tokens: 5000} {tier: standard}

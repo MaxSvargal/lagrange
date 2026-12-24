@@ -4,5 +4,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate raise-a-plan-item-when-the-event-it-waits-for-happens --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 2.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate raise-a-plan-item-when-the-event-it-waits-for-happens --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
 - [ ] 2.2 One week after the steward raises plan entries, count the plan items due on an event kept outside the ledger and the median minutes from event to item, and record them in design.md `## Evidence` as MEASURED against 10 items. {after: 2.1} {no-behavior: a measurement} {tokens: 4000}

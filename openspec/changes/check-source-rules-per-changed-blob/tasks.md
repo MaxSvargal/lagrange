@@ -21,7 +21,7 @@
 
 - [x] 3.1 `prepush` runs the six steps cold; a warm and cold verdict that differ are recorded as a key defect (`gates/FR-073`).
   2026-12-05, accepted text (`mix prepush --all`): `Gatehouse.SourceCache` reads no cached result under `GATEHOUSE_ALL`, which `--all` already sets and which already drops step keys and project passes; a red whose key held a pass goes through `key_miss/3`. Verify: `step_blob_cache_test.exs` 4/4, `source_rules_test.exs`, `source_rules_claim_fetch_test.exs`, `source_cache_test.exs`, `source_cache_object_id_test.exs`, `step_key_test.exs` 46/46. Fault-injection: the `GATEHOUSE_ALL` check removed from `SourceCache.cached/5` / Caught-by: `gates/FR-073/S1`. `tree_guards` under `--all` still skips a guard whose test closure holds a pass (`testing/FR-1119`); not changed here.
-- [ ] 3.2 Replay 50 lane trees: warm verdicts equal cold verdicts; on a one-file change the six steps take at most 20% of their cold time (`gates/FR-071`).
+- [ ] 3.2 Replay 50 lane trees: warm verdicts equal cold verdicts; on a one-file change the six steps take at most 20% of their cold time (`gates/FR-071`). {tier: standard}
   2026-12-05, measured on the workstation, 5 trees in about 20 minutes (not 50), `source_rules` only: warm findings equal cold on 5/5; warm/cold time 0.66 to 0.77, also on one- and two-file changes. The 20% bound is not met; open. Figures in `docs/agents/measurements.md`, "From the per-blob source scans".
 
 ## Blocked, 2026-11-26

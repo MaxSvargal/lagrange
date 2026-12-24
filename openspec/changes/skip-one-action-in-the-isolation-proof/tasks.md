@@ -4,4 +4,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `openspec validate skip-one-action-in-the-isolation-proof --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000}
+- [ ] 2.1 Run `openspec validate skip-one-action-in-the-isolation-proof --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}

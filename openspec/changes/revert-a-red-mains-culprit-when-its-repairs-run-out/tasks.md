@@ -8,4 +8,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate revert-a-red-mains-culprit-when-its-repairs-run-out --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 2.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate revert-a-red-mains-culprit-when-its-repairs-run-out --strict`. Verify each exits 0. {after: 1.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}

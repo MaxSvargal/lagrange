@@ -6,7 +6,7 @@
 - [ ] 1.2 Judge messages only under `:forbid` in `Gatehouse.MessageCheck`, approve, land and the mirror's `pre-receive`. Verify: `message_check_test.exs`, `land_messages_test.exs` (gatehouse_openspec and lagrange_loop), `approve_message_test.exs`, `loop_host_msgcheck_hook_test.exs`. Deploy: converge `loop_host` on each mirror host.
   Fault-injection: packages/gatehouse/lib/gatehouse/message_check.ex:84 -- forbids?/1 true under every setting
   Caught-by: packages/gatehouse/test/gatehouse/message_check_test.exs:82 -- without cyrillic: :forbid no message is judged
-- [ ] 1.3 {no-behavior: doc texts only} Change "English only" in the lane protocol, reviewer and playbook texts to "English preferred in code, not checked elsewhere".
+- [ ] 1.3 {no-behavior: doc texts only} Change "English only" in the lane protocol, reviewer and playbook texts to "English preferred in code, not checked elsewhere". {tier: standard}
 
 ## 2. The friction report
 
@@ -16,10 +16,10 @@
 
 ## 3. The register
 
-- [ ] 3.1 Write the register (`design.md`, "Register") and give each warn-class step `warns: :report`. Verify: `mix test test/gates/warn_class_test.exs` in `ops`.
+- [ ] 3.1 Write the register (`design.md`, "Register") and give each warn-class step `warns: :report`. Verify: `mix test test/gates/warn_class_test.exs` in `ops`. {tier: standard}
   Fault-injection: ops/lib/gates.ex:164 -- steps/1 ignores the @warns register
   Caught-by: ops/test/gates/warn_class_test.exs:8 -- each warn-class step of precommit and prepush is a standing report
-- [ ] 3.2 Merge `tasks.md` conflicts at landing by keeping both sides. {later: docs/agents/later.md needs a merge that keeps one line per task id}
+- [ ] 3.2 Merge `tasks.md` conflicts at landing by keeping both sides. {later: docs/agents/later.md needs a merge that keeps one line per task id} {tier: standard}
 
 ## 4. Noise
 

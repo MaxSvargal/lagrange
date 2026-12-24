@@ -67,7 +67,7 @@
   all are green.
   {no-behavior: a gate run}
   Verify: `mix precommit` green, `openspec validate derive-gate-records-on-the-proven-tree --strict` valid, `mix gatehouse.openspec.ids` 0 collisions. `mix gatehouse.openspec.check` fails only on files this change does not touch, base findings fixed elsewhere: SpecBytes on `openspec/specs/testing/spec.md`, SpecRefs on `openspec/specs/verification/spec.md:1038`, PersonFiles on `prepare-a-products-browser-tier-on-a-loop-host`, ScrStatus on `fail-a-gate-in-seconds-on-a-missing-input` and `stabilize-the-loop-and-main-gate`.
-- [ ] 4.2 After landing, count the next 50 host prepushes from
+- [ ] 4.2 After landing, count the next 50 host prepushes from {tier: standard}
   `~/loops/logs/prepush-*.exit` and `.log`: reds whose only failed step is
   `loop.rehearsal` or a baseline step on rows outside the diff, and the
   green share. Record them as MEASURED in `docs/agents/measurements.md`.

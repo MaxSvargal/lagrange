@@ -18,5 +18,5 @@
 
 ## 3. Gates and record
 
-- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate judge-a-refused-task-commit-by-its-cause --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic}
-- [ ] 3.2 After the deploy, record in design.md, `## Evidence`, with `MEASURED <date>`, over 7 days on the loop host: refused commits by cause (`git_lock`, machine kinds, agent steps, person), the `subject:` asks left, and the share of `closed` events with `differs`, with the paths. Oracle: a refused commit parked with `subject:` whose output names a step fails the record. {tokens: 5000} {no-behavior: record}
+- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate judge-a-refused-task-commit-by-its-cause --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 After the deploy, record in design.md, `## Evidence`, with `MEASURED <date>`, over 7 days on the loop host: refused commits by cause (`git_lock`, machine kinds, agent steps, person), the `subject:` asks left, and the share of `closed` events with `differs`, with the paths. Oracle: a refused commit parked with `subject:` whose output names a step fails the record. {tokens: 5000} {no-behavior: record} {tier: standard}

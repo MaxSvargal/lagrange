@@ -50,10 +50,10 @@
   Caught-by: packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs:106 -- "a thin week and the data line"
   Fault-injection: packages/gatehouse_openspec/lib/mix/tasks/gatehouse.metrics.ex -- report/3 printed the text under `--json`
   Caught-by: packages/gatehouse_openspec/test/mix/tasks/gatehouse_metrics_test.exs:134 -- "several repositories"
-- [ ] 3.2 Seed `ops/baselines/metrics.tsv` with the figures of the first full week after `record-agent-work-in-one-event-shape` lands, owner this change, and record them as MEASURED in `docs/agents/measurements.md` with the hand-measured baselines of this design.
+- [ ] 3.2 Seed `ops/baselines/metrics.tsv` with the figures of the first full week after `record-agent-work-in-one-event-shape` lands, owner this change, and record them as MEASURED in `docs/agents/measurements.md` with the hand-measured baselines of this design. {tier: standard}
   {no-behavior: data and a measurement}
   Blocked: `record-agent-work-in-one-event-shape` is implemented on this lane but not on the base, so no full week of events exists yet; seed the file and the MEASURED row from the first full week after it lands.
-- [ ] 3.3 Add the weekly step to `lagrange-orchestrator`: run `mix gatehouse.metrics`, name each `MISSED` target in the plan with a lane or a person item, and raise the skill's version. Add the `--json` run to the nightly rung once `give-every-repository-one-gate-ladder-and-lane-worker` is on the base. Verify the skill's tests and `mix docs.rules`.
+- [ ] 3.3 Add the weekly step to `lagrange-orchestrator`: run `mix gatehouse.metrics`, name each `MISSED` target in the plan with a lane or a person item, and raise the skill's version. Add the `--json` run to the nightly rung once `give-every-repository-one-gate-ladder-and-lane-worker` is on the base. Verify the skill's tests and `mix docs.rules`. {tier: standard}
   {no-behavior: skill text and a ladder row}
   Done: the weekly step is in `lagrange-orchestrator` (SKILL.md "Weekly report", `references/tools.md`); its skill tests pass and `mix docs.rules` holds its ceiling.
   Blocked: the nightly `--json` rung waits for `give-every-repository-one-gate-ladder-and-lane-worker`, which is not on the base; `mix gatehouse.metrics --json` is ready for it (asserted in `verification/FR-1134/S4`).

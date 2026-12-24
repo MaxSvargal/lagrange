@@ -22,4 +22,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix openspec.check` and `openspec validate name-the-run-and-the-reason-in-the-loop-commands --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 4.1 Run `mix openspec.check` and `openspec validate name-the-run-and-the-reason-in-the-loop-commands --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}

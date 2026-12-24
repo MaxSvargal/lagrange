@@ -1,7 +1,7 @@
 ## 1. Baseline
 
 - [ ] 1.1 {no-behavior: measurement; its result edits proposal.md Metric} On the Mac at a load under 12 and from the dev1 ledger, time the two parts of today's `packages compile alone`: the six `mix compile --warnings-as-errors` runs and `Ops.Starter.check/1` (run `mix gatehouse.step "packages compile alone"` with the step's output timestamps, three runs). Record both with `MEASURED <date>` in `docs/agents/measurements.md` and restate the expected saving in proposal.md, Metric. Verify the rows and the restated line are there. {tokens: 15000}
-- [ ] 1.2 {no-behavior: measurement; its result edits proposal.md Metric} From the dev1 prepush logs of the last 7 days (`~/loops/logs/prepush-*.log`, read only), record per Lagrange run whether `gettext` checked any package, its seconds, and the seconds from its end to the first lane's start. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the row names every run the logs hold. {tokens: 10000}
+- [ ] 1.2 {no-behavior: measurement; its result edits proposal.md Metric} From the dev1 prepush logs of the last 7 days (`~/loops/logs/prepush-*.log`, read only), record per Lagrange run whether `gettext` checked any package, its seconds, and the seconds from its end to the first lane's start. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the row names every run the logs hold. {tokens: 10000} {tier: standard}
 
 ## 2. One compile (`testing/FR-1363` S2)
 
@@ -35,9 +35,9 @@
 
 ## 5. Measure
 
-- [ ] 5.1 {no-behavior: measurement} After 3.1 reaches the dev1 seat, read three prepush runs: `compile` end to `affected` start, and the `starter` step's time. Record them `MEASURED <date>` beside 1.1 and compare with proposal.md, Metric. {tokens: 10000}
-- [ ] 5.2 {no-behavior: measurement} After 4.1 reaches the dev1 seat, read 5 prepush runs where `gettext` checks packages: its seconds and the seconds from its end to the first lane's start. Record them `MEASURED <date>` beside 1.2 and compare with proposal.md, Metric. Verify the row is there. {tokens: 8000}
+- [ ] 5.1 {no-behavior: measurement} After 3.1 reaches the dev1 seat, read three prepush runs: `compile` end to `affected` start, and the `starter` step's time. Record them `MEASURED <date>` beside 1.1 and compare with proposal.md, Metric. {tokens: 10000} {tier: standard}
+- [ ] 5.2 {no-behavior: measurement} After 4.1 reaches the dev1 seat, read 5 prepush runs where `gettext` checks packages: its seconds and the seconds from its end to the first lane's start. Record them `MEASURED <date>` beside 1.2 and compare with proposal.md, Metric. Verify the row is there. {tokens: 8000} {tier: standard}
 
 ## 6. Gates
 
-- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate shorten-the-writer-chain-before-the-suites --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate shorten-the-writer-chain-before-the-suites --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}

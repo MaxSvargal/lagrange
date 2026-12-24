@@ -1,6 +1,6 @@
 ## 1. Baseline and causes
 
-- [ ] 1.1 Measure the tick-only commit (one line of a `tasks.md`) and a one-file `lib/` edit, three runs each, with the load average; write them MEASURED under "Commit gate" in `docs/agents/measurements.md`; verify the heading holds the new rows with a date and a load. {no-behavior: a measurement}
+- [ ] 1.1 Measure the tick-only commit (one line of a `tasks.md`) and a one-file `lib/` edit, three runs each, with the load average; write them MEASURED under "Commit gate" in `docs/agents/measurements.md`; verify the heading holds the new rows with a date and a load. {no-behavior: a measurement} {tier: standard}
 - [x] 1.2 Measure `registries` peak memory cold (no cache file), warm in its own root, and in a clone of a warm `_build`, three runs each; write them MEASURED; verify the clone row is near the cold row, which confirms the cause of `gates/FR-034`. {no-behavior: a measurement}
 - [x] 1.3 Read the `application_controller` queue (`Process.info(pid, :message_queue_len)`) in a `pubsub_check` run under load, or record why it cannot be read; write the finding in design "Context". {no-behavior: a measurement}
 
@@ -35,5 +35,5 @@
 
 ## 5. Close
 
-- [ ] 5.1 Measure the tick-only commit again and `pubsub_check` failures over a day; write both MEASURED; verify the tick row is below the 1.1 row. {no-behavior: a measurement}
+- [ ] 5.1 Measure the tick-only commit again and `pubsub_check` failures over a day; write both MEASURED; verify the tick row is below the 1.1 row. {no-behavior: a measurement} {tier: standard}
 - [x] 5.2 Run `openspec validate key-each-gate-step-on-its-own-inputs --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `mix precommit`; verify each is green. {no-behavior: a gate run}

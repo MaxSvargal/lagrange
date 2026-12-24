@@ -28,8 +28,8 @@
 
 ## 2. Real hosts
 
-- [ ] 2.1 {person: person/001-from-dev-server-host-run-mix.md} From `dev-server-host`, run `mix host.fleet add` for 130, 178 and 217 in that order, then drop the hand `forward`/`forward_key` rows and hand keys from the three host repositories and converge each twice. Verify a push to 130's lagrange mirror reaches 178 and 217 and the second converges change nothing. {no-behavior: a recorded run on real hosts; the logic is graded by 1.1 to 1.4}
+- [ ] 2.1 {person: person/001-from-dev-server-host-run-mix.md} From `dev-server-host`, run `mix host.fleet add` for 130, 178 and 217 in that order, then drop the hand `forward`/`forward_key` rows and hand keys from the three host repositories and converge each twice. Verify a push to 130's lagrange mirror reaches 178 and 217 and the second converges change nothing. {no-behavior: a recorded run on real hosts; the logic is graded by 1.1 to 1.4} {tier: standard}
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate describe-the-host-fleet-in-one-file --strict`. Verify each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate describe-the-host-fleet-in-one-file --strict`. Verify each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}

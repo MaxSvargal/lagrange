@@ -8,5 +8,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate size-the-machine-slots-from-free-memory --strict` and one 178 lane gate with the affected step. Verify each exits 0. {after: 1.1} {no-behavior: gate runs} {tokens: 8000}
-- [ ] 2.2 {needs: host 178} After a person writes the `unit:lane` row and the 178 pin is removed, record MEASURED in design.md over one day: the most test VMs at once, swap in use and memory PSI full avg60 at each whole-suite run, against 43 VMs, 6 GB and 8%. {after: 2.1} {no-behavior: a measurement} {tokens: 4000}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate size-the-machine-slots-from-free-memory --strict` and one 178 lane gate with the affected step. Verify each exits 0. {after: 1.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 2.2 {needs: host 178} After a person writes the `unit:lane` row and the 178 pin is removed, record MEASURED in design.md over one day: the most test VMs at once, swap in use and memory PSI full avg60 at each whole-suite run, against 43 VMs, 6 GB and 8%. {after: 2.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

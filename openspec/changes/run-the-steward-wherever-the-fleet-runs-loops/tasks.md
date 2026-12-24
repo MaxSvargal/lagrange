@@ -7,9 +7,9 @@
 
 ## 2. The no-loop alert
 
-- [ ] 2.1 Write `coding-loop/FR-2060/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_no_loop_test.exs` with `Lagrange.Loop.Test.StewardCase`, red on the base, which answers the ask. Then add the tick read of design D3 to `Lagrange.Loop.Steward` and the alert key to `Lagrange.Loop.HealthPass`. Fault-injection plan: read the tick of any repository instead of the pass's own; S1 answers. Oracle: an unreadable tick record that counts as fresh fails S1's fail-closed case. {tokens: 25000}
+- [ ] 2.1 Write `coding-loop/FR-2060/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_no_loop_test.exs` with `Lagrange.Loop.Test.StewardCase`, red on the base, which answers the ask. Then add the tick read of design D3 to `Lagrange.Loop.Steward` and the alert key to `Lagrange.Loop.HealthPass`. Fault-injection plan: read the tick of any repository instead of the pass's own; S1 answers. Oracle: an unreadable tick record that counts as fresh fails S1's fail-closed case. {tokens: 25000} {tier: standard}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/steward_no_loop_test.exs` green.
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check` and `openspec validate run-the-steward-wherever-the-fleet-runs-loops --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 3.1 Run `mix openspec.check` and `openspec validate run-the-steward-wherever-the-fleet-runs-loops --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}

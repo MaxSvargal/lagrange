@@ -9,7 +9,7 @@
 
 ## 2. Figures and gates
 
-- [ ] 2.1 {no-behavior: a measurement} {needs: host 178} Seven days after 178's loop store records its first `seat_tick` event (after `count-a-seat-on-a-host-without-lanes` 1.1 runs there, or 178's inventory row sets `lanes`), count the seat-hours of those 7 days with a share under 90% and no `no_work` minute, from `mix lagrange.loop metrics`, as `MEASURED <date>` in `docs/agents/measurements.md`, with the date of the first tick. Verify: the figure, the first tick's date and the command are written there. {tokens: 10000}
+- [ ] 2.1 {no-behavior: a measurement} {needs: host 178} Seven days after 178's loop store records its first `seat_tick` event (after `count-a-seat-on-a-host-without-lanes` 1.1 runs there, or 178's inventory row sets `lanes`), count the seat-hours of those 7 days with a share under 90% and no `no_work` minute, from `mix lagrange.loop metrics`, as `MEASURED <date>` in `docs/agents/measurements.md`, with the date of the first tick. Verify: the figure, the first tick's date and the command are written there. {tokens: 10000} {tier: standard}
   Reworded by `scr/001-the-loop-host-records-no-seat-ticks-to-measure.md` (accepted 2026-12-11).
 - [x] 2.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-a-seat-under-ninety-percent-busy --strict`. Verify each exits 0. {tokens: 10000}
   Verified 2026-12-11: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0), `mix openspec.check` exit 0, `openspec validate alert-a-seat-under-ninety-percent-busy --strict` valid.

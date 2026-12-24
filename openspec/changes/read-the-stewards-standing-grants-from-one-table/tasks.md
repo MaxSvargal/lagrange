@@ -6,5 +6,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate read-the-stewards-standing-grants-from-one-table --strict`. Verify each exits 0. {after: 1.3} {no-behavior: gate runs; no logic} {tokens: 6000}
+- [ ] 2.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate read-the-stewards-standing-grants-from-one-table --strict`. Verify each exits 0. {after: 1.3} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
 - [ ] 2.2 One week after the host policy carries grants, count the orchestrator decision rows that cite a grant id absent from `steward --grants`, and record it in design.md `## Evidence` as MEASURED against the baseline of 100 rows. {after: 2.1} {no-behavior: a measurement} {tokens: 4000}

@@ -37,7 +37,7 @@
 
 ## 4. The weekly figure and the bridge
 
-- [ ] 4.1 After 2.1 and 3.1, write `coding-loop/FR-880/S1` first in `packages/lagrange_loop/test/lagrange/loop/plan_metrics_test.exs` from seeded `plan_started`, `plan_missed` and `plan_escalated` events; red on the base. Then add the columns of design D8 to `metrics --weeks` and its `--json`. After it lands, record in `docs/agents/measurements.md` the first week's figures on the Lagrange and RESHER watches as `MEASURED <date>`, and retire the operator's plan-items.tsv bridge in the orchestrator skill's text. {tokens: 50000}
+- [ ] 4.1 After 2.1 and 3.1, write `coding-loop/FR-880/S1` first in `packages/lagrange_loop/test/lagrange/loop/plan_metrics_test.exs` from seeded `plan_started`, `plan_missed` and `plan_escalated` events; red on the base. Then add the columns of design D8 to `metrics --weeks` and its `--json`. After it lands, record in `docs/agents/measurements.md` the first week's figures on the Lagrange and RESHER watches as `MEASURED <date>`, and retire the operator's plan-items.tsv bridge in the orchestrator skill's text. {tokens: 50000} {tier: standard}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/plan_metrics_test.exs test/lagrange/loop/status_metrics_test.exs --max-cases 2` green.
   Fault-injection plan: count on time against the start's week instead of the due time's week, or with `<` at the due second; S1 must fail. Drop the `!` rule; S1 must fail on the mark.
 

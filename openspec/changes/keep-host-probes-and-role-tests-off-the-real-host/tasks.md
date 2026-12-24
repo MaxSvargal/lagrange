@@ -77,6 +77,6 @@ deletes them, so no host has a `PathChanged` to check.
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec {tier: standard}
   validate keep-host-probes-and-role-tests-off-the-real-host
   --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

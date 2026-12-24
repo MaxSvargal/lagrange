@@ -14,4 +14,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix lagrange.loop rehearse resume-a-loop-a-watch-restart-orphaned`, `mix precommit`, `mix openspec.check` and `openspec validate resume-a-loop-a-watch-restart-orphaned --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 2.1 Run `mix lagrange.loop rehearse resume-a-loop-a-watch-restart-orphaned`, `mix precommit`, `mix openspec.check` and `openspec validate resume-a-loop-a-watch-restart-orphaned --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
