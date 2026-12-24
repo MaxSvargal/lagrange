@@ -40,6 +40,8 @@ not keep.
 ## Impact
 
 `packages/lagrange_host` (role `loop_host`: `tasks/disk_io.yml`, the
-lane-gate settings template, `files/lagrange-lane-gate`) and a test in
-`packages/gatehouse` (`Gatehouse.HeavyRun.Room`, unchanged code). No
+lane-gate settings template, `files/lagrange-lane-gate`) in
+`packages/gatehouse` `Gatehouse.Bookkeeping.AtBase` and a test of
+`Gatehouse.HeavyRun.Room` (unchanged code), and in
+`packages/lagrange_test_kit` (`lagrange_test_kit`) the run's configuration folder. No
 dependency on an open change.
