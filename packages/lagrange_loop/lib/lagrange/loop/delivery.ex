@@ -110,11 +110,16 @@ defmodule Lagrange.Loop.Delivery do
     )
   end
 
-  # A delivery that raises or exits still ends with a recorded result.
+  # A delivery that raises or exits still ends with a recorded result, its run waiting again.
   defp call_answer(root, run, item, opts) do
     Runner.answer(root, run.id, item.decision, opts)
   catch
     kind, reason ->
+      left = Ash.get!(TaskRun, run.id)
+
+      if left.state == :running,
+        do: Ash.update!(left, Map.take(run, [:ask, :ref, :session_id]), action: :park)
+
       {:error, "answer: #{Exception.format_banner(kind, reason, __STACKTRACE__)}"}
   end
 
