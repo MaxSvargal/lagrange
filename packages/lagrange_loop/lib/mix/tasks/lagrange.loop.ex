@@ -3275,8 +3275,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     run = String.slice(found.id, 0, 8)
 
     case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
-      {:ok, :decided, _} ->
-        Mix.shell().info("run #{run}: answer recorded; the watch resumes it")
+      {:ok, :decided, result} ->
+        Mix.shell().info("run #{run}: #{said(result)}")
         if match?({0, _}, room), do: say("queued: " <> elem(room, 1))
 
         if !Watch.watching?(root),
@@ -3325,8 +3325,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     taken =
       for run <- runs do
         case Lagrange.Loop.Decide.decide(root, {:run, run}, text, actor(opts)) do
-          {:ok, :decided, _} ->
-            Mix.shell().info("run #{run}: #{said(:recorded)}")
+          {:ok, :decided, result} ->
+            Mix.shell().info("run #{run}: #{said(result)}")
             :recorded
 
           {:ok, :already_applied} ->
@@ -3349,6 +3349,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp said(:recorded), do: "answer recorded; the watch resumes it"
+  defp said(:restart), do: "restart queued"
   defp said(:gone), do: "no longer waiting"
   defp said(:person), do: "left for the person"
   defp said({:refused, reason}), do: reason

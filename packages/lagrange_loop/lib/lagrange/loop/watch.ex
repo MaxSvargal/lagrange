@@ -386,7 +386,11 @@ defmodule Lagrange.Loop.Watch do
         health: config[:health]
       })
 
-    step(root, "stall_alerts", fn -> Stalls.alert(root, config, heads) end)
+    step(root, "stall_alerts", fn ->
+      Stalls.close_answered(root, Map.new(rows, &{&1.id, &1.status}), heads)
+      Stalls.alert(root, config, heads)
+    end)
+
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
 
     failures =
@@ -2234,13 +2238,14 @@ defmodule Lagrange.Loop.Watch do
     |> Map.new(&{&1.loop_id, &1})
   end
 
-  # `coding-loop/FR-476`: a stalled change whose base moved past its stall
-  # leaves `ran` and resumes from the stalled loop's branch; every other
+  # `coding-loop/FR-476`: a stalled change whose base moved past its stall, or
+  # whose stall was answered (`coding-loop/FR-2152`), leaves `ran` and resumes from the stalled loop's branch; every other
   # stalled change keeps its head's wait line. `stalled` holds the moved
   # heads by change for the launch.
   defp stalled(root, heads, {ran, resume, ended}) do
     Enum.reduce(heads, {ran, resume, ended, %{}}, fn
-      {change, %{case: :moved} = head}, {ran, resume, ended, stalled} ->
+      {change, %{case: kind} = head}, {ran, resume, ended, stalled}
+      when kind in [:moved, :answered] ->
         {MapSet.delete(ran, change), resume_from(root, resume, change, [head.loop]),
          Map.delete(ended, change), Map.put(stalled, change, head)}
 
@@ -3523,10 +3528,18 @@ defmodule Lagrange.Loop.Watch do
       |> Map.merge(if finding == %{}, do: %{}, else: %{"stalled" => finding})
 
     case LoopMove.start(params) do
-      {:ok, loop} -> started(root, kind, loop, base, depends, data, opts)
+      {:ok, loop} -> root |> started(kind, loop, base, depends, data, opts) |> restarted(stalled)
       {:refused, _} -> start_refused(root, changes)
       {:error, error} -> raise Ash.Error.to_error_class(error)
     end
+  end
+
+  # `coding-loop/FR-2152`: the answer that started `loop` closes with it.
+  defp restarted(loop, stalled) do
+    for {_change, %{item: item}} <- stalled,
+        do: Inbox.close_item(item, "restarted as loop #{String.slice(loop.id, 0, 8)}")
+
+    loop
   end
 
   # `coding-loop/FR-293`: a start that another loop's key refuses is recorded
@@ -3589,6 +3602,12 @@ defmodule Lagrange.Loop.Watch do
       "retry" => Map.new(stalled, fn {c, h} -> {c, h.retry} end),
       "retries" => Map.new(stalled, fn {c, h} -> {c, h.of} end)
     }
+    |> Map.merge(
+      case for {c, %{item: item}} <- stalled, into: %{}, do: {c, item.id} do
+        answers when answers == %{} -> %{}
+        answers -> %{"answers" => answers}
+      end
+    )
   end
 
   # `coding-loop/FR-477`: what the retry's first turn on the stalled task
@@ -3602,7 +3621,8 @@ defmodule Lagrange.Loop.Watch do
          "finding" => h.finding,
          "base" => h.base,
          "head" => commit
-       }}
+       }
+       |> then(&if(h[:answer], do: Map.put(&1, "answer", h.answer), else: &1))}
     end)
   end
 

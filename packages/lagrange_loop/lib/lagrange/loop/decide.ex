@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Decide do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Causes, Inbox, Orchestrator, Settle}
+  alias Lagrange.Loop.{Causes, Inbox, Orchestrator, Settle, Stalls}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
@@ -39,7 +39,9 @@ defmodule Lagrange.Loop.Decide do
   answer returning `:ok`, `{:ok, term}` or `{:error, text}` (default: an
   item closes, and a run's ask keeps its item open and decided for the
   watch to deliver, `coding-loop/FR-461`, marked `queued` until a delivery
-  unit takes it, `coding-loop/FR-553`, returning `:recorded`). A failed
+  unit takes it, `coding-loop/FR-553`, returning `:recorded`; a stalled run's
+  item is kept for the watch to start its change again, `coding-loop/FR-2151`,
+  returning `:restart`). A failed
   effect clears the decision; a run's item closes after any other effect.
   `{:ok, :decided, effect_result}`, `{:ok, :already_applied}` or
   `{:error, text}`. An ask item named as `{:item, id}` decides its run
@@ -281,6 +283,9 @@ defmodule Lagrange.Loop.Decide do
 
             {:ok, held(lock_item(item.id), item.kind, run)}
 
+          run.state == :stalled ->
+            stalled(root, run)
+
           item = last_decided(root, target) ->
             {:ok, held(item, item.kind, run)}
 
@@ -309,6 +314,34 @@ defmodule Lagrange.Loop.Decide do
       )
 
     {:ok, held(lock_item(item.id), "approval", nil)}
+  end
+
+  # `coding-loop/FR-2151`: the answer to a stalled run, while its loop is its
+  # change's newest, is held by the stall's open item, else by a `restart:` one.
+  defp stalled(root, run) do
+    case Stalls.newest(root, run.change) do
+      %{id: id} when id != run.loop_id ->
+        {:error, "run #{short(run.id)} stalled and is superseded by loop #{short(id)}"}
+
+      _ ->
+        item =
+          Inbox.keyed(root, Stalls.key(run.change, run.loop_id)) ||
+            Ash.create!(
+              Item,
+              %{
+                repo_root: root,
+                kind: "stalled",
+                addressee: "person",
+                change: run.change,
+                task: run.task,
+                reason: "task #{run.task} stalled",
+                target: Stalls.target(run)
+              },
+              action: :hold
+            )
+
+        {:ok, held(lock_item(item.id), "stalled", run)}
+    end
   end
 
   defp held(item, kind, run), do: %{item: item, kind: kind, run: run}
@@ -406,7 +439,9 @@ defmodule Lagrange.Loop.Decide do
         {:error, reason}
 
       result ->
-        if held.run && result != :recorded, do: Ash.update!(held.item, %{}, action: :close)
+        if held.run && result not in [:recorded, :restart],
+          do: Ash.update!(held.item, %{}, action: :close)
+
         {:ok, :decided, result}
     end
   end
@@ -421,6 +456,8 @@ defmodule Lagrange.Loop.Decide do
     Ash.update!(item, %{}, action: :close)
     :ok
   end
+
+  defp default_effect(_root, {:run, %{state: :stalled}, _item}, _answer, _opts), do: :restart
 
   defp default_effect(_root, {:run, _run, item}, _answer, _opts) do
     Lagrange.Loop.Delivery.mark(item, "queued")
