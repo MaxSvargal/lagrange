@@ -1,6 +1,6 @@
 # SCR-001: the brief prints every waiting row until it reaches its cap, and a critical item twice
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the brief groups the critical and the waiting items at every size, three examples to a group, prints nothing twice and names every ask of a person.
 
@@ -76,6 +76,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing grant 12 of 2026-11-13
+Date: 2026-12-24
+Rationale: Every ask of a person stays named and the full list stays in inbox; the brief stays readable with 500 waiting items.

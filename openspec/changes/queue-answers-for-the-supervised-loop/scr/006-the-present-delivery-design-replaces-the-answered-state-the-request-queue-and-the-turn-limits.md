@@ -1,6 +1,6 @@
 # SCR-006: tasks 1.1, 1.2, 2.1, 3.1 and 3.3 describe a design that later changes replaced
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/queue-answers-for-the-supervised-loop/tasks.md#1.1, #1.2, #2.1, #3.1, #3.3
 
 Recommended: accept; keep the behaviour the person sees, state it in the terms of the delivery that main runs, and withdraw `coding-loop/FR-303` and the turn limits of `coding-loop/FR-296`.
@@ -86,6 +86,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing grant 13 of 2026-11-14
+Date: 2026-12-24
+Rationale: The text describes a design that later accepted requirements replaced; main already behaves this way and its tests hold it. Only the one redelivery is new.
