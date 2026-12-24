@@ -396,9 +396,14 @@ defmodule LagrangeHost do
   @spec ansible_dir() :: Path.t()
   def ansible_dir, do: Path.join(priv(), "ansible")
 
-  # ssh retries and a connect timeout for the play (`deployment/FR-9343`), each unless the
-  # caller's environment sets it.
-  @ssh_patience [{"ANSIBLE_SSH_RETRIES", "3"}, {"ANSIBLE_TIMEOUT", "30"}]
+  # ssh retries and a connect timeout for the play (`deployment/FR-9343`), and pipelining,
+  # one ssh session per task, which a loaded host converges several times faster with; each
+  # unless the caller's environment sets it.
+  @ssh_patience [
+    {"ANSIBLE_SSH_RETRIES", "3"},
+    {"ANSIBLE_TIMEOUT", "30"},
+    {"ANSIBLE_PIPELINING", "1"}
+  ]
 
   defp ssh_patience(vars),
     do: for({name, _value} = pair <- @ssh_patience, vars[name] in [nil, ""], do: pair)

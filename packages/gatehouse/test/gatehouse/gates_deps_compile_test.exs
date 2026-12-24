@@ -52,10 +52,13 @@ defmodule Gatehouse.GatesDepsCompileTest do
     """
 
     paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
-    env = Gatehouse.Tests.ChildEnv.env([{"MIX_ENV", "dev"}, {"GATEHOUSE_BASE", ""}])
 
     {output, code} =
-      System.cmd("elixir", paths ++ ["-e", script], cd: repo, env: env, stderr_to_stdout: true)
+      System.cmd("elixir", paths ++ ["-e", script],
+        cd: repo,
+        env: Gatehouse.Tests.ChildEnv.env([{"MIX_ENV", "dev"}, {"GATEHOUSE_BASE", ""}]),
+        stderr_to_stdout: true
+      )
 
     [row, _check] = output |> String.split("\nprecommit:\n") |> List.last() |> rows()
     events = Events.read(repo, kind: "gate_step", with_test: true)

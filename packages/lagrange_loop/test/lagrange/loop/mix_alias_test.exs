@@ -176,8 +176,12 @@ defmodule Lagrange.Loop.MixAliasTest do
 
   defp mix(dir, args) do
     env = for {k, _} <- System.get_env(), String.starts_with?(k, "MIX_"), do: {k, nil}
-    env = Gatehouse.Tests.ChildEnv.env(env ++ [{"MIX_ENV", "dev"}])
-    System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
+
+    System.cmd("mix", args,
+      cd: dir,
+      env: Gatehouse.Tests.ChildEnv.env(env ++ [{"MIX_ENV", "dev"}]),
+      stderr_to_stdout: true
+    )
   end
 
   defp focus(dir), do: mix(dir, ["lagrange.focus", "test/a_test.exs"])

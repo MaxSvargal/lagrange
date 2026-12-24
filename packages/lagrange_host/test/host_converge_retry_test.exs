@@ -113,17 +113,24 @@ defmodule LagrangeHost.HostConvergeRetryTest do
     assert out =~ "RAISED host.converge:"
   end
 
-  test "the play runs with ssh retries and a connect timeout unless the caller sets them", %{
-    tmp_dir: dir
-  } do
+  test "the play runs with ssh retries, a connect timeout and pipelining unless the caller sets them",
+       %{
+         tmp_dir: dir
+       } do
     root = root(dir)
     config = LagrangeHost.load(root)
 
     {_exe, _args, opts} = LagrangeHost.converge(config, root, vars: %{})
     assert {"ANSIBLE_SSH_RETRIES", "3"} in opts[:env]
     assert {"ANSIBLE_TIMEOUT", "30"} in opts[:env]
+    assert {"ANSIBLE_PIPELINING", "1"} in opts[:env]
 
-    {_exe, _args, opts} = LagrangeHost.converge(config, root, vars: %{"ANSIBLE_TIMEOUT" => "90"})
+    {_exe, _args, opts} =
+      LagrangeHost.converge(config, root,
+        vars: %{"ANSIBLE_TIMEOUT" => "90", "ANSIBLE_PIPELINING" => "0"}
+      )
+
     refute Enum.any?(opts[:env], &match?({"ANSIBLE_TIMEOUT", _}, &1))
+    refute Enum.any?(opts[:env], &match?({"ANSIBLE_PIPELINING", _}, &1))
   end
 end

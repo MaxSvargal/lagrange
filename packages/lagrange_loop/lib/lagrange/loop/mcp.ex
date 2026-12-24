@@ -165,9 +165,23 @@ defmodule Lagrange.Loop.Mcp do
     if host && is_binary(host["ssh"]) && !local?(host["ssh"]), do: host
   end
 
-  defp local?(ssh) do
+  @doc """
+  Whether the SSH target `ssh` is this machine: `localhost`, its host name,
+  or a name or address that resolves to one of its interfaces.
+  """
+  @spec local?(String.t()) :: boolean()
+  def local?(ssh) do
     name = ssh |> String.split("@") |> List.last() |> String.split(":") |> hd()
-    name in ["localhost", "127.0.0.1", host()]
+    name in ["localhost", "127.0.0.1", host()] or own_address?(name)
+  end
+
+  defp own_address?(name) do
+    with {:ok, ip} <- :inet.getaddr(String.to_charlist(name), :inet),
+         {:ok, interfaces} <- :inet.getifaddrs() do
+      Enum.any?(interfaces, fn {_, opts} -> ip in Keyword.get_values(opts, :addr) end)
+    else
+      _ -> false
+    end
   end
 
   defp on_host(host, name, args, opts) do

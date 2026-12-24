@@ -148,6 +148,7 @@ defmodule Lagrange.Loop.HealthPass do
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
     Inbox.expire(opts[:now] || DateTime.utc_now())
+    Inbox.clear(root)
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
   end
 
@@ -334,6 +335,7 @@ defmodule Lagrange.Loop.HealthPass do
       slots: fn -> max(Lagrange.Loop.Limits.limit() - live_loops(), 0) end,
       runnable: &runnable/0,
       agents_builds: units && fn -> agents_builds(units) end,
+      check_hosts: units && elem(Units.check_hosts(units), 0),
       claims: fn -> Lagrange.Loop.Claims.read(root) end,
       release: fn change, holder ->
         [claimant | _] = String.split(holder, " on ", parts: 2)
@@ -358,8 +360,10 @@ defmodule Lagrange.Loop.HealthPass do
         do: (sum -> sum + n)
   end
 
+  # None where this machine is itself a check host: a build is expected there.
   defp agents_builds(units) do
-    for file <- Path.wildcard(Path.join(units, "builds-*.txt")),
+    for {_, false} <- [Units.check_hosts(units)],
+        file <- Path.wildcard(Path.join(units, "builds-*.txt")),
         line <- file |> File.read!() |> String.split("\n", trim: true),
         String.starts_with?(line, "build "),
         do: line
