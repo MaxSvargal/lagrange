@@ -192,15 +192,17 @@
   ansible.builtin.include_tasks:
     file: health.yml
     apply:
-      tags: [loop_host]
+      tags: [loop_host, health]
   when: lagrange_health_enabled | bool
+  tags: [health]
 
 - name: The hourly disk keeper of the loop host (deployment/FR-1682)
   ansible.builtin.include_tasks:
     file: disk_keeper.yml
     apply:
-      tags: [loop_host]
+      tags: [loop_host, health]
   when: lagrange_disk_keeper_enabled | bool
+  tags: [health]
 
 - name: The logind session sweep of the loop host
   ansible.builtin.include_tasks:

@@ -29,3 +29,44 @@ with the busy exit of `deployment/FR-1939` once 360 s have passed since its firs
 - **GIVEN** a claim lock held by a live process for about 6 s, and a `sleep` on `PATH` that logs each nap while the lock names that process
 - **WHEN** a bundle arrives for `precommit`
 - **THEN** the entry runs the gate once the lock is free, it logged at most 10 naps, the first under 0.2 s and none over 3 s, and each nap below 2 s is followed by a longer one
+
+### Requirement: `deployment/FR-9365` - the health jobs of the loop host read only what changed
+
+`lagrange-agent-share-access` SHALL keep a stamp per session tree under its run directory, taken before a walk and
+kept only when every grant of the tree succeeded. A tree with no stamp, or whose last whole walk is a day old, SHALL
+get the whole walk; any other pass SHALL touch only the directories and files changed since the stamp. The collector
+SHALL count the commits of a loop checkout that its mirror lacks (`deployment/FR-2767`) again only when its `HEAD` or a
+ref under `refs/remotes/origin` moved. With `LAGRANGE_MIX_COMMITTED=1`, `lagrange-mix` SHALL run the loop's own VM on
+the tree of `HEAD` and SHALL NOT read the work tree. The health pass SHALL set it and SHALL run at
+IOSchedulingClass=idle, and its timer SHALL start it `lagrange_health_every` after its last run ended. The tag `health`
+of the loop play SHALL select the health pass, the disk keeper and the `mix` shim alone, beside the `always` tasks.
+
+#### Scenario: a later grant touches only what changed {#deployment/FR-9365/S1}
+- **GIVEN** a session tree one pass granted
+- **WHEN** a pass runs with nothing changed, one after a new directory with a record, one after an old record was written again, one with an account added, and one when the last whole walk is a day old
+- **THEN** they touch nothing, the changed directories and the new record, the old record, the added account's whole tree alone, and the whole tree
+
+#### Scenario: a failed grant is tried again {#deployment/FR-9365/S2}
+- **GIVEN** a tree whose grant failed
+- **WHEN** the next pass runs and `setfacl` works
+- **THEN** it grants the whole tree
+
+#### Scenario: an unmoved checkout is not counted again {#deployment/FR-9365/S3}
+- **GIVEN** the checkouts of `deployment/FR-2767/S1` and a `git` that logs each call
+- **WHEN** the collector runs twice, then once more after a ref of the mirror moved
+- **THEN** the second run writes the same lines and runs no `rev-list`, and the third runs one
+
+#### Scenario: the pass does not read the work tree {#deployment/FR-9365/S4}
+- **GIVEN** a checkout with staged and untracked files
+- **WHEN** `mix lagrange.loop health` runs through `lagrange-mix` with `LAGRANGE_MIX_COMMITTED=1`
+- **THEN** no `git add` runs, and the VM runs on the build of the tree of `HEAD`
+
+#### Scenario: the pass is paced from its end at idle I/O {#deployment/FR-9365/S5}
+- **GIVEN** the role's variables
+- **WHEN** `health.yml` converges
+- **THEN** the timer holds `OnUnitInactiveSec=2min` and no `OnUnitActiveSec`, and the service holds `IOSchedulingClass=idle` and `LAGRANGE_MIX_COMMITTED=1`
+
+#### Scenario: the health tag selects the health jobs alone {#deployment/FR-9365/S6}
+- **GIVEN** the loop play
+- **WHEN** it lists its tasks under `--tags health`
+- **THEN** beside the `always` tasks it lists the shim's copy, the health pass and the disk keeper, and nothing else

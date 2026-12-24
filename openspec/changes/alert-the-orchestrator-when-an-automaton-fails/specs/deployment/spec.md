@@ -4,8 +4,8 @@
 
 The `loop_host` role, where the steward is enabled, SHALL install
 `lagrange-health-units`, a `lagrange-health.service` and a
-`lagrange-health.timer` that starts it every `lagrange_health_every` (default
-`2min`). The service SHALL run the collector as root first (`ExecStartPre=+`),
+`lagrange-health.timer` that starts it `lagrange_health_every` (default
+`2min`) after its last run ended. The service SHALL run the collector as root first (`ExecStartPre=+`),
 which writes for the system and for each loop account `failed-SCOPE.txt`
 (`systemctl list-units --failed --plain --no-legend`) and `timers-SCOPE.txt`
 (`systemctl show` of the `lagrange*` timers, times in UTC) into the units
@@ -22,4 +22,4 @@ steward's environment.
 #### Scenario: the role installs the pass {#deployment/FR-1616/S2}
 - **GIVEN** the role's variables for accounts `dev1` and `dev2`
 - **WHEN** `health.yml` converges
-- **THEN** the collector is executable, the service runs it with `ExecStartPre=+` for `dev1 dev2` and then `mix lagrange.loop health --units /run/lagrange-health` as `lagrange-steward`, and the timer holds `OnUnitActiveSec=2min`
+- **THEN** the collector is executable, the service runs it with `ExecStartPre=+` for `dev1 dev2` and then `mix lagrange.loop health --units /run/lagrange-health` as `lagrange-steward`, and the timer holds `OnUnitInactiveSec=2min`

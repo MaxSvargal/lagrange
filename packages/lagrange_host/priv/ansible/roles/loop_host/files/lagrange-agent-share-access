@@ -7,10 +7,13 @@
 #   For each ACCOUNT it grants STEWARD execute on the directories from HOMEROOT/ACCOUNT down to each session tree
 #   (HOMEROOT/ACCOUNT/.claude/projects and HOMEROOT/ACCOUNT/.config/lagrange/claude/*/projects) and read on each
 #   tree: a default entry for what is made later, and read on its directories and on its files changed in the last
-#   MINUTES, since the agent CLI writes its records 0600 and their mask hides the default entry. Never write, and
-#   nothing beside the session trees (the account directories also hold the sign-ins). An account with no tree, or
-#   whose grant fails, is named on stderr as `unread ACCOUNT: why`, and the others are still granted. Runs as root
-#   (the health service's ExecStartPre=+), since the records belong to the accounts.
+#   MINUTES, since the agent CLI writes its records 0600 and their mask hides the default entry. That whole walk runs
+#   once a day per tree; in between only the directories and files changed since the last pass that granted the tree
+#   are touched, and the directories above when one changed. The two stamps of a tree are in RUNTIME_DIRECTORY
+#   (default /run/lagrange-health), so a tree with no stamp gets the whole walk. Never write, and nothing beside the
+#   session trees (the account directories also hold the sign-ins). An account with no tree, or whose grant fails, is
+#   named on stderr as `unread ACCOUNT: why`, and the others are still granted. Runs as root (the health service's
+#   ExecStartPre=+), since the records belong to the accounts.
 set -uo pipefail
 
 [ $# -ge 4 ] || { printf 'usage: lagrange-agent-share-access STEWARD HOMEROOT MINUTES ACCOUNT...\n' >&2; exit 2; }
@@ -19,10 +22,13 @@ root="$2"
 minutes="$3"
 shift 3
 setfacl="${LAGRANGE_SETFACL:-setfacl}"
+stamps="${RUNTIME_DIRECTORY:-/run/lagrange-health}"
+mkdir -p "$stamps" 2>/dev/null || true
 
 # grant TREE: execute from the home down to TREE's parent, read on TREE.
 grant() {
-  local tree="$1" dir="$home" part
+  local tree="$1" dir="$home" part stamp
+  stamp="$stamps/.agent-share-$(cksum <<<"$tree" | tr " " -)"
   local above=("$home")
   local rel="${tree#"$home"/}"
   IFS=/ read -ra parts <<<"${rel%/projects}"
@@ -30,9 +36,16 @@ grant() {
     dir="$dir/$part"
     above+=("$dir")
   done
-  "$setfacl" -m "u:$steward:--x" "${above[@]}" &&
-    "$setfacl" -d -m "u:$steward:r-X" "$tree" &&
-    find "$tree" \( -type d -o -type f -mmin "-$minutes" \) -exec "$setfacl" -m "u:$steward:r-X" {} +
+  if [ ! -e "$stamp" ] || [ -n "$(find "${above[@]}" "$tree" -maxdepth 0 -cnewer "$stamp")" ]; then
+    "$setfacl" -m "u:$steward:--x" "${above[@]}" && "$setfacl" -d -m "u:$steward:r-X" "$tree" || return 1
+  fi
+  touch "$stamp.new" || return 1
+  if [ -e "$stamp" ] && [ -n "$(find "$stamp.full" -mmin -1440 2>/dev/null)" ]; then
+    find "$tree" \( -type d -o -type f \) -newer "$stamp" -exec "$setfacl" -m "u:$steward:r-X" {} +
+  else
+    find "$tree" \( -type d -o -type f -mmin "-$minutes" \) -exec "$setfacl" -m "u:$steward:r-X" {} + &&
+      touch -r "$stamp.new" "$stamp.full"
+  fi && mv -f "$stamp.new" "$stamp"
 }
 
 for account in "$@"; do

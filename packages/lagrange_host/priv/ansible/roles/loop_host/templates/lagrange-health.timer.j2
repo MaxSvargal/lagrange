@@ -1,10 +1,10 @@
 # Written by the loop_host role (deployment/FR-1616); a hand edit is restored.
 [Unit]
-Description=The loop host's health pass, every {{ lagrange_health_every }}
+Description=The loop host's health pass, {{ lagrange_health_every }} after the last one ended
 
 [Timer]
 OnBootSec=3min
-OnUnitActiveSec={{ lagrange_health_every }}
+OnUnitInactiveSec={{ lagrange_health_every }}
 
 [Install]
 WantedBy=timers.target

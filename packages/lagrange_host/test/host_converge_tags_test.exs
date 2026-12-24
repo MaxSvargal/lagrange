@@ -1,6 +1,6 @@
 # protects: `mix host.converge --tags access` converges the access role alone, with the hardening flag (deployment/FR-477);
 # `--tags lane_gate` reaches the loop_host lane-gate entry and the account include that writes its settings, and no
-# other role's tasks but the `always` ones
+# other role's tasks but the `always` ones; `--tags health` reaches the health pass and the disk keeper the same way
 defmodule LagrangeHost.HostConvergeTagsTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -139,5 +139,49 @@ defmodule LagrangeHost.HostConvergeTagsTest do
         line <- String.split(out, "\n"),
         line =~ ~r/^\s+#{role} : /,
         do: assert(line =~ "TAGS: [always", "#{line} runs under --tags lane_gate")
+  end
+
+  @tag scenario: "deployment/FR-9365/S6"
+  test "the health tag stands on the health pass, the disk keeper and the mix shim alone" do
+    tagged =
+      for file <- Path.wildcard(Path.join(LagrangeHost.package_roles(), "*/tasks/*.yml")),
+          task <- YamlElixir.read_from_file!(file) || [],
+          "health" in List.wrap(task["tags"]) do
+        include = task["ansible.builtin.include_tasks"]
+        if include, do: assert(include["apply"]["tags"] == ["loop_host", "health"])
+        {Path.basename(file), include["file"] || task["ansible.builtin.copy"]["src"]}
+      end
+
+    assert Enum.sort(tagged) == [
+             {"main.yml", "disk_keeper.yml"},
+             {"main.yml", "health.yml"},
+             {"nobuild.yml", "lagrange-mix"}
+           ]
+  end
+
+  @tag :local_play
+  @tag scenario: "deployment/FR-9365/S6"
+  test "the loop play under the health tag", %{tmp_dir: dir} do
+    root = root(dir)
+    config = LagrangeHost.load(root)
+
+    {_exe, args, opts} =
+      LagrangeHost.converge(config, root, args: ["--list-tasks", "--tags", "health"])
+
+    {out, status} = LagrangeHost.LocalPlay.cmd(args, Keyword.put(opts, :cd, dir))
+
+    assert status == 0, out
+
+    selected =
+      for line <- String.split(out, "\n"),
+          line =~ ~r/^\s+\w+ : /,
+          not (line =~ "TAGS: [always"),
+          do: line |> String.split("TAGS:") |> hd() |> String.trim()
+
+    assert [
+             "loop_host : The mix of a loop host that builds nothing",
+             "loop_host : The health pass of the loop host" <> _,
+             "loop_host : The hourly disk keeper of the loop host" <> _
+           ] = selected
   end
 end

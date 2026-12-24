@@ -19,3 +19,21 @@ scenarios:
   - id: deployment/FR-2636/S1
     test: test/loop_host_lane_gate_claim_lock_test.exs
     app: lagrange_host
+  - id: deployment/FR-9365/S1
+    test: test/loop_host_agent_share_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9365/S2
+    test: test/loop_host_agent_share_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9365/S3
+    test: test/loop_host_health_loop_checkout_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9365/S4
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9365/S5
+    test: test/loop_host_health_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9365/S6
+    test: test/host_converge_tags_test.exs
+    app: lagrange_host

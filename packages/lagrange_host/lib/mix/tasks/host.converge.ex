@@ -13,6 +13,8 @@ defmodule Mix.Tasks.Host.Converge do
   `--tags lane_gate` converges a loop host's lane-gate scripts and each repository's
   lane-gate settings and seat clones alone, so a changed `lagrange_loop_lane_gate_*`
   value lands in minutes.
+  `--tags health` converges a loop host's health pass and disk keeper alone: their scripts,
+  services and timers, and the `mix` shim the pass starts through.
 
   Each converge prints the Lagrange commit it runs from and warns when it is not the
   `lagrange` pin of `mix.lock` (`deployment/FR-474`). `--host NAME --lagrange REF` converges
