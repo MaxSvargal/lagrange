@@ -1,13 +1,21 @@
 defmodule Mix.Tasks.Gatehouse.Hotfix.Land do
   use Boundary, classify_to: Gatehouse
-  @shortdoc "Lands the checked-out hotfix branch on REMOTE/main without the gates"
+
+  @shortdoc "Lands the checked-out branch, or the BRANCHes named, on REMOTE/main without the gates"
   @moduledoc """
   Lands the checked-out branch on REMOTE's `main` through `Gatehouse.HotfixLand`,
-  one line per step, and ends with `landed OLD..NEW`; `NOT-FF` means run it again.
+    one line per step, and ends with `landed OLD..NEW`; a `main` that moved is merged
+  and proved again, and `NOT-FF ... run this again` means it moved three times.
+
+  With BRANCHes it lands them as one batch from a clean clone (`landing/FR-009`), one
+  `MERGED`, `HELD` (main has it) or `CONFLICT BRANCH: FILES` line each; a branch that
+  conflicts stays out and the others land. The command of `land: [prove:]` in
+  `.gatehouse.exs` is queued after the push and not waited on.
 
       mix gatehouse.hotfix.land
       mix gatehouse.hotfix.land --remote server --tests test/a_test.exs,test/b_test.exs
       mix gatehouse.hotfix.land --run-tests --dry-run
+      mix gatehouse.hotfix.land lane/a lane/b
 
   It runs in the `test` environment unless `MIX_ENV` names another, so a
   product whose gate code names test-only modules compiles (`landing/FR-008`).
@@ -18,7 +26,9 @@ defmodule Mix.Tasks.Gatehouse.Hotfix.Land do
   dirty or on main, 7 fetch, 9 conflict, 10 compile, 11 not a fast-forward,
   12 tests, 13 rehearsal, 15 tree_check, 14 push, 16 static (the merged tree
   does not parse, compile, format or pass credo; `--skip-tests` skips tests only),
-  17 ash_sections (the regenerated Ash sections could not be written or committed).
+  17 ash_sections or regenerate (a generated file could not be written or committed),
+  4 another batch holds the repository, 18 deps, 19 format, 20 `mix gatehouse.openspec.check`.
+  A batch that landed without a branch that conflicts exits with 9 too.
   """
   use Mix.Task
 

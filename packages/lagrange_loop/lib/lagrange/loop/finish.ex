@@ -44,6 +44,16 @@ defmodule Lagrange.Loop.Finish do
   end
 
   @doc """
+  The globs a review of `worktree` leaves out: lock and translation files, and the files the
+  repository names as generated (its `generated:` rows, its obligation lock and archive index).
+  """
+  @spec left_out(Path.t()) :: [String.t()]
+  def left_out(worktree) do
+    @left_out ++
+      Map.keys(generated(worktree)) ++ Enum.map(Gatehouse.Generated.rows(worktree), & &1.glob)
+  end
+
+  @doc """
   The reviewer's prompt for `change` in `worktree`, with the diff and its stat against `base`:
   lock, translation and generated files left out, the diff cut at #{@diff_bytes} bytes and the
   stat at #{@stat_files} files, the others counted by directory. The coding rules it names are
@@ -54,10 +64,7 @@ defmodule Lagrange.Loop.Finish do
     dir = "openspec/changes/#{change}"
     range = base <> "...HEAD"
 
-    paths = [
-      "--",
-      "." | Enum.map(@left_out ++ Map.keys(generated(worktree)), &(":(exclude,glob)" <> &1))
-    ]
+    paths = ["--", "." | Enum.map(left_out(worktree), &(":(exclude,glob)" <> &1))]
 
     diff = Git.run!(worktree, ["diff", range | paths])
 

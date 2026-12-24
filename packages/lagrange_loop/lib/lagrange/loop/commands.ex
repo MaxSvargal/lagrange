@@ -32,6 +32,7 @@ defmodule Lagrange.Loop.Commands do
     steward: :boolean,
     daily: :boolean,
     weekly: :boolean,
+    train: :boolean,
     seats: :string,
     policy: :string,
     log: :string,
@@ -566,8 +567,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "review",
-      takes: [:daily, :weekly, :dir, :seats],
+      takes: [:daily, :weekly, :train, :base, :dir, :seats],
       usage: [
+        {"review --train [--base REF] [--dir DIR]",
+         "one read-only review of what landed on REF (default main) since the last one, as the watch starts it when main moves: a fix run or an inbox item per blocking finding, recorded as a train_reviewed event (coding-loop/FR-12247)"},
         {"review --daily|--weekly [--dir DIR] [--seats GLOB:GLOB]",
          "one reviewer session over the figures of the day or the reports of the week: the report under DIR (default the host's reviews directory), the lane seats of GLOB read for a stale index.lock, at most 2 or 3 drafts on the branch review/KIND-DATE, one inbox item for the orchestrator (coding-loop/FR-1906, coding-loop/FR-1907)"}
       ]

@@ -872,13 +872,10 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  # Under the scratch's lock no other git runs in it: an `index.lock` is a killed git's.
   defp scratch(repo, dir, commit) do
     steps =
       if File.exists?(Path.join(dir, ".git")) do
-        with {:ok, lock} <-
-               Git.run(dir, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]),
-             do: File.rm(lock)
+        Git.unlock(dir)
 
         [
           {dir, ["checkout", "-q", "--detach", "--force", commit]},

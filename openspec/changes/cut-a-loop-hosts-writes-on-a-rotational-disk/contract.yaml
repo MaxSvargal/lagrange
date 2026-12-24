@@ -17,14 +17,11 @@ scenarios:
     test: test/loop_host_disk_io_test.exs
     app: lagrange_host
   - id: deployment/FR-9361/S1
-    test: test/loop_host_lane_gate_disk_io_test.exs
-    app: lagrange_host
+    test: test/gatehouse/bookkeeping/at_base_test.exs
+    app: gatehouse
   - id: deployment/FR-9361/S2
-    test: test/loop_host_lane_gate_disk_io_test.exs
-    app: lagrange_host
-  - id: deployment/FR-9361/S3
-    test: test/loop_host_lane_gate_disk_io_test.exs
-    app: lagrange_host
+    test: test/lagrange_test_kit/config_folder_test.exs
+    app: lagrange_test_kit
   - id: deployment/FR-9362/S1
     test: test/loop_host_lane_gate_disk_io_test.exs
     app: lagrange_host

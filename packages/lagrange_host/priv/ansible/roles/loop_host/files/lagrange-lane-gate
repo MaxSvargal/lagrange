@@ -182,8 +182,6 @@
 #   (LAGRANGE_LANE_GATE_IO_PRESSURE) readable, a lane claim is refused with "io pressure P at or over the bound B (full
 #   avg60); the host is busy" while its `full avg60` is at or over it, and a heavy claim with --wait waits it out in the
 #   heavy queue; a landing and a main prove go on, and a running seat is never touched.
-#   deployment/FR-9361: with LANE_GATE_BUILD_TMPFS a tmpfs, a seat builds in memory while it has room ("lane-gate: seat
-#   N of REPO builds in DIR"), else on disk ("lane-gate: seat N of REPO builds on disk: ...").
 #   deployment/FR-9174: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) and two `cpu` lines of /proc/stat
 #   are readable, they decide in place of the cost, the CPU pressure, the floor and the ceiling, and LANE_GATE_SEATS is
 #   only the ceiling of seats. A claim is refused with "memory pressure P at or over the bound B (full avg10); the host
@@ -646,87 +644,12 @@ outside_vms() {
   done
 }
 
-# deployment/FR-9361: on a rotational root disk the role mounts a size-capped tmpfs and names it LANE_GATE_BUILD_TMPFS.
-# A seat's _build and each packages/*/_build are links into its own directory there, ACCOUNT-REPO-SEAT, holding the
-# path of the seat's lock in .holder and the builds under the clone's absolute path, each directory of that path with
-# links to the real one's other entries, while the tmpfs has room for the seat's last measured build
-# (LANE_GATE_LOGS/lane-gate-REPO-SEAT.build-kb) plus LANE_GATE_BUILD_MARGIN_MB, after it removed the least recently
-# placed builds of the account whose seat no live process holds. Else they are directories on disk again. A link
-# whose directory is gone points at a new empty one, a cold build. A link into any other directory, as a tree that
-# tracks one brings, is removed and never followed.
-build_tmpfs_ok() { [ -n "${LANE_GATE_BUILD_TMPFS:-}" ] && [ "$(stat -f -c %T "$LANE_GATE_BUILD_TMPFS" 2>/dev/null)" = tmpfs ]; }
-build_free() { df -Pk "$LANE_GATE_BUILD_TMPFS" | awk 'NR == 2 { print $4 }'; }
-build_lru() {
-  local d lk pid best="" bt=0 t
-  for d in "$LANE_GATE_BUILD_TMPFS"/*; do
-    [ "$d" != "$1" ] && [ -d "$d" ] && [ -O "$d" ] || continue
-    lk="$(cat "$d/.holder" 2>/dev/null || true)"
-    pid="$(tr -d '[:space:]' 2>/dev/null < "$lk/pid" || true)"
-    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && continue
-    t="$(stat -c %Y "$d/.holder" 2>/dev/null || echo 0)"
-    if [ -z "$best" ] || [ "$t" -lt "$bt" ]; then best="$d" bt="$t"; fi
-  done
-  printf '%s' "$best"
-}
-build_own() { printf '%s/%s-%s-%s' "${LANE_GATE_BUILD_TMPFS:-}" "$(id -un)" "$repo" "$1"; }
-drop_foreign_builds() {
+# A build is a directory of its clone: a _build link, as a tree that tracks one brings, is removed and never followed.
+drop_build_links() {
   local l
   for l in "$1/_build" "$1"/packages/*/_build; do
-    case "$(readlink "$l")" in '' | "$2"/*) ;; *) rm -f "$l" ;; esac
+    if [ -L "$l" ]; then rm -f "$l"; fi
   done
-}
-mend_build() {
-  local l
-  drop_foreign_builds "$1" "$(build_own 1)"
-  for l in "$1/_build" "$1"/packages/*/_build; do
-    [ -L "$l" ] && [ ! -e "$l" ] || continue
-    if ! build_tmpfs_ok || ! mkdir -p "$(readlink "$l")" 2>/dev/null; then rm -f "$l"; fi
-  done
-}
-place_build() {
-  local own base up l t last need d
-  own="$(build_own "$seat")" build_dir=""
-  drop_foreign_builds "$clone" "$own"
-  up="$(cd "$clone" && pwd -P)" base="$own$up"
-  # A build placed before the clone's path was kept under OWN lies at its top, where nothing links to it any more.
-  if [ -e "$own/_build" ]; then rm -rf "$own"; fi
-  if build_tmpfs_ok && mkdir -p "$own" 2>/dev/null && printf '%s\n' "$lock" > "$own/.holder"; then
-    last="$(tr -cd '0-9' 2>/dev/null < "$LANE_GATE_LOGS/lane-gate-$repo-$seat.build-kb" || true)"
-    need=$((${last:-0} + build_margin * 1024 - $(du -sk "$own" | cut -f1)))
-    while [ "$(build_free)" -lt "$need" ] && d="$(build_lru "$own")" && [ -n "$d" ]; do
-      printf 'lane-gate: seat %s of %s removes the build %s from %s\n' "$seat" "$repo" "${d##*/}" "$LANE_GATE_BUILD_TMPFS"
-      rm -rf "$d"
-    done
-    if [ "$(build_free)" -ge "$need" ]; then
-      build_dir="$own"
-    else
-      printf 'lane-gate: seat %s of %s builds on disk: %s KB free in %s, under the last build %s KB plus %s MB\n' \
-        "$seat" "$repo" "$(build_free)" "$LANE_GATE_BUILD_TMPFS" "${last:-0}" "$build_margin"
-      rm -rf "$own"
-    fi
-  fi
-  for l in "$clone/_build" "$clone"/packages/*/mix.exs; do
-    case "$l" in */mix.exs) [ -f "$l" ] || continue; l="${l%mix.exs}_build" ;; esac
-    t="$base/${l#"$clone"/}"
-    if [ -n "$build_dir" ]; then
-      [ "$(readlink "$l")" = "$t" ] || rm -rf "$l"
-      { mkdir -p "$t" && ln -sfn "$t" "$l"; } 2>/dev/null || true
-    elif [ -L "$l" ]; then
-      rm -f "$l"
-    fi
-  done
-  [ -n "$build_dir" ] || return 0
-  # Mix links a dep's include and src and an app's priv relative to _build, wherever they lie, and the kernel resolves
-  # the link from BASE.
-  for l in "$clone"/* "$clone"/packages/*/*; do
-    case "${l#"$clone"/}" in _build | packages | packages/*/_build) continue ;; esac
-    ln -sfn "$l" "$base/${l#"$clone"/}" 2>/dev/null || true
-  done
-  while [ "$up" != / ]; do
-    d="${up##*/}" up="$(dirname "$up")"
-    find "$up" -mindepth 1 -maxdepth 1 ! -name "$d" -exec ln -sfn -t "$own$up" -- {} + 2>/dev/null || true
-  done
-  printf 'lane-gate: seat %s of %s builds in %s\n' "$seat" "$repo" "$build_dir"
 }
 
 # Another seat's question to this one's heavy-run queue, answered from the first clone, whose deps are the last run's
@@ -753,7 +676,7 @@ if [ "$gate" = heavy ]; then
     done
   fi
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
-  mend_build "$LANE_GATE_CLONE"
+  drop_build_links "$LANE_GATE_CLONE"
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
@@ -904,13 +827,12 @@ full_bound="${LANE_GATE_MEM_FULL_AVG10:-5}"
 case "$full_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_MEM_FULL_AVG10=$full_bound is not a number" ;; esac
 io_full_bound="${LANE_GATE_IO_FULL:-}"
 case "$io_full_bound" in '') ;; *[!0-9.]* | *.*.*) die "LANE_GATE_IO_FULL=$io_full_bound is not a number" ;; esac
-build_margin="${LANE_GATE_BUILD_MARGIN_MB:-2048}"
 peak_light="${LANE_GATE_PEAK_MB_LIGHT:-6144}"
 peak_heavy="${LANE_GATE_PEAK_MB_HEAVY:-8192}"
 mem_reserve="${LANE_GATE_MEM_RESERVE_MB:-4096}"
 mem_floor="${LANE_GATE_MEM_FLOOR_MB:-8192}"
 swap_max="${LANE_GATE_SWAP_MAX_PCT:-50}"
-for v in LANE_GATE_PEAK_MB_LIGHT="$peak_light" LANE_GATE_PEAK_MB_HEAVY="$peak_heavy" LANE_GATE_MEM_RESERVE_MB="$mem_reserve" LANE_GATE_MEM_FLOOR_MB="$mem_floor" LANE_GATE_SWAP_MAX_PCT="$swap_max" LANE_GATE_BUILD_MARGIN_MB="$build_margin"; do
+for v in LANE_GATE_PEAK_MB_LIGHT="$peak_light" LANE_GATE_PEAK_MB_HEAVY="$peak_heavy" LANE_GATE_MEM_RESERVE_MB="$mem_reserve" LANE_GATE_MEM_FLOOR_MB="$mem_floor" LANE_GATE_SWAP_MAX_PCT="$swap_max"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of MB" ;; esac
 done
 for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S_PRECOMMIT="$max_precommit" \
@@ -2092,7 +2014,7 @@ suspect_on() {
   if [ -n "$1" ]; then printf '%s' "${1%%,*}"; else printf 'a dependency option'; fi
 }
 
-seat="" lock="" clone="" build_dir="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
+seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
 queued_until=0 reason="" stopped="" heavy="" steps="" suspect_step=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
@@ -2139,7 +2061,6 @@ cleanup() {
         'BEGIN { if (w > 0) printf "%s %.1f %d\n", g, u / 1000000, w }' >> "$cost_dir/runs"
     fi
     [ -z "${started_at:-}" ] || run_row "$code"
-    [ -z "$build_dir" ] || du -sk "$build_dir" 2>/dev/null | cut -f1 > "$LANE_GATE_LOGS/lane-gate-$repo-$seat.build-kb" || true
     if [ -n "${tree:-}" ]; then
       [ "$code" = 0 ] || steps="$(failed_steps)"
       if [ "$code" != 0 ] && [ -z "$stopped" ] && [ -z "${LANE_GATE_RERUN_OF:-}" ]; then
@@ -2171,7 +2092,7 @@ cleanup() {
     make_writable "$clone"
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
     clean_clone 2>/dev/null || true
-    drop_foreign_builds "$clone" "$(build_own "$seat")"
+    drop_build_links "$clone"
   fi
   [ -z "$clone" ] || git -C "$clone" update-ref -d refs/lane-gate/head 2>/dev/null || true
   # A suspect seat stays held while its test builds go, then the bundle reruns once on another seat (deployment/FR-1933).
@@ -2687,7 +2608,7 @@ umask 002
 make_writable "$clone"
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
 clean_clone
-place_build
+drop_build_links "$clone"
 dirs="$(asset_dirs | paste -sd' ' -)"
 browser_dir="$assets"
 if [ -z "$browser_dir" ]; then

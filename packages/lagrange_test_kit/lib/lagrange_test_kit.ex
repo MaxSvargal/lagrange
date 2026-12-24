@@ -462,10 +462,11 @@ defmodule LagrangeTestKit do
 
   # A run reads no configuration of the machine it runs on: `XDG_CONFIG_HOME` is a
   # folder of its own, so a host profile, seats or hosts file under
-  # `~/.config` never reaches a test.
+  # `~/.config` never reaches a test. It goes with the VM (`deployment/FR-9361`).
   defp isolate_config do
     dir = Path.join(System.tmp_dir!(), "lagrange-test-config-#{System.os_time()}")
     File.mkdir_p!(dir)
+    System.at_exit(fn _status -> File.rm_rf(dir) end)
     System.put_env("XDG_CONFIG_HOME", dir)
   end
 

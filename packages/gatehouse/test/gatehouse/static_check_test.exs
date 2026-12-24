@@ -33,6 +33,24 @@ defmodule Gatehouse.StaticCheckTest do
     assert error.message =~ "test/fixtures/never_compiled.exs"
   end
 
+  test "two migrations of one version, each fine alone, are both named", %{dir: dir} do
+    for file <- ~w(one/migrations/20261224212000_a one/migrations/20261224212000_b
+                   two/migrations/20261224212000_c one/migrations/20261224213000_d) do
+      path = Path.join(dir, "priv/#{file}.exs")
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, ":ok\n")
+    end
+
+    GitFixture.git!(dir, ["add", "priv"])
+
+    assert [_unparsed, {a, why}, {b, _}] = StaticCheck.unparsed(dir)
+
+    assert {Path.basename(a), Path.basename(b)} ==
+             {"20261224212000_a.exs", "20261224212000_b.exs"}
+
+    assert why =~ b
+  end
+
   test "an untracked file is not judged", %{dir: dir} do
     File.write!(Path.join(dir, "lib/draft.ex"), "defmodule Draft do\n")
     assert [{"test/fixtures/never_compiled.exs", _}] = StaticCheck.unparsed(dir)

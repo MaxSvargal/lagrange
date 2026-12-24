@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `mix gatehouse.hotfix.land BRANCH...` lands named branches as one batch (`landing/FR-009`): a conflicting one is skipped and named, generated files are rewritten, landed files formatted, and `land: [prove: COMMAND]` queued after the push. A `main` that moved is merged and proved again, three times in all, for a single fix too.
+- A landing registers every merge driver after each fetch and merges nothing without one (`coding-loop/FR-1574`); `Gatehouse.MergeDrivers.check/2` names the missing ones.
+- `Gatehouse.MergeDrivers.regenerate/2` also rewrites a generated file two branches changed, which landed stale: the driver keeps the base side, so the diff did not name it.
 - `Gatehouse.TempPath` names every temporary path by OS pid and a random part, and `with_path/3` removes it after use, so two processes or accounts never meet at one name.
 - `Gatehouse.MergeDrivers.ash_sections/2`, run by every landing (loop lander, `mix gatehouse.hotfix.land`, `mix lagrange.ship`), also runs `mix gatehouse.api --write` when the tree tracks a snapshot and commits what it rewrote as `api: regenerate package snapshots`, so a package's `api.snapshot` never lags the source a landing merged.
 

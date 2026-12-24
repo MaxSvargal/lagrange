@@ -3,7 +3,7 @@
     daemon_reload: true
 
 - name: Apply zswap parameters
-  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/{{ lagrange_product }}-zswap.conf
+  ansible.builtin.command: systemd-tmpfiles --create {{ lagrange_zswap_tmpfiles }}
   changed_when: true
   when: lagrange_kernel_apply | default(true) | bool
 

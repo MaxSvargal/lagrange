@@ -98,7 +98,8 @@ defmodule Lagrange.Loop.Watch do
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
   options of `Lagrange.Loop.DepsRefresh.tick/3`), `:main_repair` (the options of
   `Lagrange.Loop.MainRepair.tick/3`, `coding-loop/FR-2230`), `:main_static` (`[check: fn root, tip -> :ok | {:error, log} end]`,
-  `coding-loop/FR-10188`; default the host check under `start: :unit`), `:tick_clock` (`fn -> ms end`,
+  `coding-loop/FR-10188`; default the host check under `start: :unit`), `:train_review` (the
+  options of `Lagrange.Loop.TrainReview.tick/3`, `coding-loop/FR-12247`), `:tick_clock` (`fn -> ms end`,
   the clock of the phase times, `coding-loop/FR-418`; default the monotonic
   clock), and the runner
   options passed through. Returns the decision with the commit read. A base
@@ -700,6 +701,12 @@ defmodule Lagrange.Loop.Watch do
         opts[:main_repair] || []
       )
 
+    train_review =
+      Keyword.merge(
+        [start: train_review_start(base, opts), now: now] ++ Keyword.take(opts, [:load_reader]),
+        opts[:train_review] || []
+      )
+
     decision
     |> Map.put(:times, at.times ++ [withdraw: withdraw_ms, start: (core && core.start_ms) || 0])
     |> Map.put(
@@ -734,6 +741,23 @@ defmodule Lagrange.Loop.Watch do
       :main_repair,
       step(root, "main_repair", nil, fn -> Lagrange.Loop.MainRepair.watch(root, base, repair) end)
     )
+    |> Map.put(
+      :train_review,
+      step(root, "train_review", nil, fn ->
+        Lagrange.Loop.TrainReview.tick(root, commit, train_review)
+      end)
+    )
+  end
+
+  # `coding-loop/FR-12247`: the review runs in a unit of its own, which a restart of the watch
+  # leaves alone.
+  defp train_review_start(base, opts) do
+    if opts[:start] == :unit do
+      fn root ->
+        name = "lagrange-train-review-" <> unit_key(root)
+        own_unit(root, name, ["lagrange.loop", "review", "--train", "--base", base], opts)
+      end
+    end
   end
 
   # `coding-loop/FR-10188`: the host watch of a Mix project with its deps judges each tip.

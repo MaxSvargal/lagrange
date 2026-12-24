@@ -240,9 +240,11 @@ exit 0
   end
 
   # The script itself runs, not a play, so this holds on a converged host too.
-  test "an old base tree, its staging directory and its archive go; a new and a held one stay", %{
-    tmp_dir: dir
-  } do
+  @tag scenario: "deployment/FR-9361/S2"
+  test "an old base tree, its staging directory, its archive and a killed run's configuration folder go; a new and a held one stay",
+       %{
+         tmp_dir: dir
+       } do
     bin = Path.join(dir, "bin")
     tmp = Path.join(dir, "tmp")
     File.mkdir_p!(bin)
@@ -251,8 +253,9 @@ exit 0
     File.chmod!(Path.join(bin, "docker"), 0o755)
 
     stem = "gatehouse-base-0123456789ab-0123456789ab"
+    config = "lagrange-test-config-1"
 
-    for name <- [stem, stem <> ".7", "gatehouse-base-held", "gatehouse-base-new"],
+    for name <- [stem, stem <> ".7", config, "gatehouse-base-held", "gatehouse-base-new"],
         do: File.mkdir_p!(Path.join([tmp, name, "lib"]))
 
     File.write!(Path.join(tmp, stem <> ".7.tar"), "x")

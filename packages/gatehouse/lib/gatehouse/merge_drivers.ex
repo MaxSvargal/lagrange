@@ -53,6 +53,22 @@ defmodule Gatehouse.MergeDrivers do
   @spec register(Path.t(), Path.t()) :: :ok
   def register(root, script), do: set(root, config(script))
 
+  @doc """
+  `:ok` when the clone at `root` runs each driver of `config/1` with the command
+  `script`'s checkout gives it, else the names of the drivers it lacks or runs
+  otherwise (`coding-loop/FR-1574`).
+  """
+  @spec check(Path.t(), Path.t()) :: :ok | {:error, [String.t()]}
+  def check(root, script) do
+    wrong =
+      for {key, value} <- config(script),
+          ["merge", name, "driver"] <- [String.split(key, ".")],
+          git(root, ["config", "--get", key]) != {value <> "\n", 0},
+          do: name
+
+    if wrong == [], do: :ok, else: {:error, wrong}
+  end
+
   @doc false
   @spec set(Path.t(), [{String.t(), String.t()}]) :: :ok
   def set(root, pairs) do
@@ -125,7 +141,7 @@ defmodule Gatehouse.MergeDrivers do
 
   @doc """
   Rewrites from its writer each file of `dir` with `merge=regenerate` that
-  changed since `before`, and commits the result into `HEAD` when it is a
+  a commit since `before` changed, and commits the result into `HEAD` when it is a
   merge (else as a commit of its own). A `merge_writers:` task runs once in
   `dir` for all its files, with `env`. Fails naming a file with no writer or
   a writer that failed.
@@ -224,9 +240,16 @@ defmodule Gatehouse.MergeDrivers do
   end
 
   defp generated(dir, before) do
-    {out, 0} = git(dir, ["diff", "--name-only", before, "HEAD"])
+    # The driver keeps the base side, so a file two branches changed equals `before`
+    # after the merge: the commits name it, the diff does not.
+    {diff, 0} = git(dir, ["diff", "--name-only", before, "HEAD"])
+    {log, 0} = git(dir, ["log", "--name-only", "--format=", before <> "..HEAD"])
 
-    case String.split(out, "\n", trim: true) do
+    (diff <> log)
+    |> String.split("\n", trim: true)
+    |> Enum.uniq()
+    |> Enum.filter(&File.regular?(Path.join(dir, &1)))
+    |> case do
       [] ->
         {:ok, []}
 

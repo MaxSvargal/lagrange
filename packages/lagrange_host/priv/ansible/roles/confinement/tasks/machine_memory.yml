@@ -6,15 +6,7 @@
       tags: [swapfile]
 
     - name: Compressed swap in memory, ahead of the swap file
-      ansible.builtin.template:
-        src: product-zswap.conf.j2
-        dest: /etc/tmpfiles.d/{{ lagrange_product }}-zswap.conf
-        owner: root
-        group: root
-        mode: "0644"
-      notify: Apply zswap parameters
-      when: >-
-        ('644:root:root:' ~ (lookup('ansible.builtin.template', 'product-zswap.conf.j2') | hash('sha1')) ~ '  ' ~ '/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf') not in lagrange_oom_files_now.stdout_lines | default([])
+      ansible.builtin.import_tasks: zswap.yml
 
     - name: Drop-in directories of the machine's units
       ansible.builtin.file:
