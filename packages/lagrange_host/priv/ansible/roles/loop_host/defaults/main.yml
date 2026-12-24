@@ -301,6 +301,14 @@ lagrange_loop_keep_going: 1
 # runs and the loop units (`deployment/FR-294`, `deployment/FR-2630`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
+# check.slice, where one check of main at a time runs under the proof ceilings above: its CPU weight, and the memory
+# floor, a whole percent of physical memory, held on it and on every slice above it (deployment/FR-294).
+lagrange_loop_check_cpu_weight: 1000
+lagrange_loop_check_memory_min_pct: 20
+# The floor the slices above check.slice hold: 0 on a host with no prepush row.
+lagrange_loop_check_memory_min_total_pct: >-
+  {{ (lagrange_loop_repos | default([]) | selectattr('prepush', 'defined') | selectattr('prepush') | list | length > 0)
+  | ternary(lagrange_loop_check_memory_min_pct | int, 0) }}
 # The CPUWeight of the user manager's user.slice, where a rootless docker runs the test containers, above heavy.slice's 100
 # (`deployment/FR-1596`). Empty turns it off; a host with no lane-gate row gets none.
 lagrange_loop_container_cpu_weight: 2000

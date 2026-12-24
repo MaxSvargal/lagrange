@@ -555,6 +555,31 @@ defmodule Gatehouse.GatesTest do
     assert next.() == 2
   end
 
+  defp stalled_host(tmp) do
+    File.mkdir_p!(Path.join(tmp, "pressure"))
+    File.write!(Path.join(tmp, "pressure/memory"), "some avg10=0 avg60=97.00 total=1\n")
+    Gatehouse.Config.put_scoped(:proc, tmp)
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "on a stalled host a timed-out call is run again, and twice is the host's", %{tmp_dir: tmp} do
+    stalled_host(tmp)
+    once = counted()
+
+    step =
+      pass("credo",
+        run: fn _ -> if once.() == 1, do: timed_out(Credo.CLI.Output.Shell), else: :ok end
+      )
+
+    assert [%{status: :ok}] = Gates.run([step])
+
+    twice = counted()
+    step = pass("credo", run: fn _ -> twice.() && timed_out(Credo.CLI.Output.Shell) end)
+
+    assert [%{status: :environment, kind: :host}] = Gates.run([step])
+    assert twice.() == 3
+  end
+
   test "a raced step runs its Mix task again and takes the second run's outcome" do
     runs = :counters.new(1, [])
     :persistent_term.put(Mix.Tasks.Gatehouse.GatesTest.Raced, runs)

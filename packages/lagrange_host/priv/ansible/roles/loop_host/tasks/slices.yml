@@ -46,6 +46,7 @@
     mode: "0644"
   loop:
     - {src: prepush.slice.j2, dest: prepush.slice}
+    - {src: check.slice.j2, dest: check.slice}
     - {src: loop.slice.j2, dest: loop.slice}
     - {src: app.slice-10-lagrange.conf.j2, dest: app.slice.d/10-lagrange.conf}
     - {src: lagrange-runs.slice.j2, dest: lagrange-runs.slice}
@@ -57,7 +58,8 @@
     label: "{{ item.dest }}"
   register: lagrange_acct_slices
 
-# The watches' floor on every ancestor of app.slice up to user.slice (deployment/FR-9176).
+# The floor of the watches (deployment/FR-9176) and of the check of main, on every ancestor of their slices up to
+# user.slice.
 - name: The drop-in directories of the owner's user manager and the slices above it
   ansible.builtin.file:
     path: "{{ lagrange_loop_watch_units }}/{{ item }}.d"
@@ -67,26 +69,26 @@
     - user.slice
     - "user-{{ lagrange_acct_uid }}.slice"
     - "user@{{ lagrange_acct_uid }}.service"
-  when: lagrange_loop_watch_memory_min_total_pct | int > 0
+  when: lagrange_loop_watch_memory_min_total_pct | int + lagrange_loop_check_memory_min_total_pct | int > 0
 
-- name: The watches' memory floor on the owner's user manager and the slices above it
+- name: The memory floor on the owner's user manager and the slices above it
   ansible.builtin.copy:
     content: |
       # Written by the loop_host role (deployment/FR-9176); a hand edit is restored.
       [{{ 'Service' if item.endswith('.service') else 'Slice' }}]
-      MemoryMin={{ lagrange_loop_watch_memory_min_total_pct }}%
+      MemoryMin={{ lagrange_loop_watch_memory_min_total_pct | int + lagrange_loop_check_memory_min_total_pct | int }}%
     dest: "{{ lagrange_loop_watch_units }}/{{ item }}.d/20-lagrange-watch-floor.conf"
     mode: "0644"
   loop: *lagrange_acct_watch_floor_units
-  when: lagrange_loop_watch_memory_min_total_pct | int > 0
+  when: lagrange_loop_watch_memory_min_total_pct | int + lagrange_loop_check_memory_min_total_pct | int > 0
   register: lagrange_acct_watch_floor
 
-- name: Without a watch, no floor above the user manager
+- name: Without a watch or a check, no floor above the user manager
   ansible.builtin.file:
     path: "{{ lagrange_loop_watch_units }}/{{ item }}.d/20-lagrange-watch-floor.conf"
     state: absent
   loop: *lagrange_acct_watch_floor_units
-  when: lagrange_loop_watch_memory_min_total_pct | int == 0
+  when: lagrange_loop_watch_memory_min_total_pct | int + lagrange_loop_check_memory_min_total_pct | int == 0
   register: lagrange_acct_watch_floor_gone
 
 # systemd-oomd judges lagrange-runs.slice, never the whole manager (`deployment/FR-9391`).

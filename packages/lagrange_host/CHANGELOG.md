@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The proof of main keeps every step running and names the failed one when its queue ticket says local only. One check of main at a time runs in the new `check.slice` (CPU weight `lagrange_loop_check_cpu_weight` 1000, memory floor `lagrange_loop_check_memory_min_pct` 20 percent, also held on the slices above it). A run the host stops (exit 75 or 137) runs once more, and with no failed step its verdict is `lost`, not red. Converge the loop and check hosts to apply it.
+
 - A lane-gate seat keeps a whole Hex dep whose metadata lists an empty directory (`playwright_ex` lists `priv`, which Hex does not unpack); it was replaced before each run and the run refused with exit 75.
 - A memory overrun in `lagrange-runs.slice` ends one run and not the whole user manager's work (`deployment/FR-9391`): systemd-oomd judges that slice (`ManagedOOMMemoryPressure=kill`, 60 %) and no longer `user@UID.service` (`20-lagrange-oomd.conf`), and a landing's run goes after a lane's. The lane gate refuses a claim while the slice has no room for its peak (`deployment/FR-9392`). Converge the loop hosts and the check hosts to apply it; it reloads both managers and restarts no unit.
 - The lane gate runs a test file the `test_paths` of the tree's `mix.exs` name, and when a files run stops on a compile error it rebuilds the seat's own applications once and runs the files again (`deployment/FR-1623`).

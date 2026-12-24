@@ -85,6 +85,18 @@ echo "systemctl $*" >> "$STUB_LOG"
     assert again =~ "changed=0", again
   end
 
+  test "a host that proves main holds check.slice's floor on top of the watches'", %{tmp_dir: dir} do
+    repos = [%{"name" => "lagrange", "watch" => true, "prepush" => true}]
+    {_, 0} = slices(dir, %{"lagrange_loop_repos" => repos})
+
+    check = File.read!(user_unit(dir, "check.slice"))
+    assert check =~ ~r/^MemoryMin=20%$/m, check
+    assert check =~ ~r/^CPUWeight=1000$/m, check
+
+    floor = File.read!(Path.join(dir, "systemd/user.slice.d/20-lagrange-watch-floor.conf"))
+    assert floor =~ ~r/^MemoryMin=22%$/m, floor
+  end
+
   @tag scenario: "deployment/FR-9391/S1"
   test "S1 without a watch the user manager is still not judged as one", %{tmp_dir: dir} do
     {out, 0} = slices(dir, %{"lagrange_loop_repos" => [%{"name" => "docs"}]})
