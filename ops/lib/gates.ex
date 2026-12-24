@@ -327,145 +327,189 @@ defmodule Ops.Gates do
     Enum.map(openspec_checks(), &%{&1 | budget_s: 5})
   end
 
+  # gates/FR-085: what `Gatehouse.OpenSpec.Tree.load/2` and
+  # `Gatehouse.OpenSpec.settings/1` read.
+  @spec_changes [".gatehouse.exs", "openspec/changes/**"]
+  @spec_all [".gatehouse.exs", "openspec/**"]
+
   defp openspec_checks do
     [
       spec_check("change shape", Gatehouse.OpenSpec.ChangeShape,
+        paths: @spec_changes,
         fix:
           {:edit,
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/; each task printed above: name a tier `openspec: [tiers:]` lists"}
       ),
       spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
-        paths: ["openspec/changes/**"],
+        paths: @spec_changes,
         fix:
           {:edit,
            "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
       ),
       spec_check("change folder", Gatehouse.OpenSpec.ChangeFolder,
-        paths: ["openspec/changes/**"],
+        paths: @spec_changes,
         fix: {:edit, "each entry printed above: move it under the change's evidence/"}
       ),
       spec_check("journals", Gatehouse.Store.Journals,
+        whole: "reads each file a journal row of the store names",
         fix:
           {:edit,
            "each journal printed above: give it a `# schema:` first line and list it under `append_only:` and `readonly:`"}
       ),
       spec_check("consumers", Gatehouse.OpenSpec.Consumers,
+        whole: "reads the paths a proposal names in this repository and in sibling checkouts",
         fix:
           {:edit,
            "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
       ),
       spec_check("metric line", Gatehouse.OpenSpec.MetricLine,
+        paths: [".gatehouse.exs", "openspec/changes/*/.openspec.yaml"],
         fix:
           {:edit,
            "each draft printed above: add `metric: NAME lower|higher` to its .openspec.yaml, NAME matching [a-z][a-z0-9_]*"}
       ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
-        paths: ["openspec/**", "packages/gatehouse_openspec/priv/openspec/**"],
+        paths: [".gatehouse.exs", "openspec/**", "packages/gatehouse_openspec/priv/openspec/**"],
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}
       ),
       spec_check("openspec.ids.check", Gatehouse.OpenSpec.Ids,
+        paths: @spec_all,
         fix:
           {:edit,
            "the colliding id printed above in the open change; `mix openspec.id.next` gives a free one"}
       ),
       spec_check("unreserved ids", Gatehouse.OpenSpec.UnreservedIds,
+        whole: "reads the id reservations held by git refs and the specs of every branch",
         actor: true,
         fix:
           {:edit,
            "each id printed above: run the `mix gatehouse.openspec.id_next --claim ID` it names, or renumber to the free id it names"}
       ),
       spec_check("freeze", Gatehouse.OpenSpec.Freeze,
+        paths: @spec_all,
         fix:
           {:edit,
            "each requirement printed above: drop it, remove one as large, or state `Freeze reason: <text>` in the delta"}
       ),
       spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
+        paths: @spec_all ++ ["ops/baselines/*.ceiling"],
         actor: true,
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
       ),
       spec_check("inferred dependencies", Gatehouse.OpenSpec.InferredDependencies,
+        paths: @spec_all,
         actor: true,
         fix: {:run, "mix gatehouse.openspec.status --fix"}
       ),
       spec_check("proposed contract", Gatehouse.OpenSpec.ProposedContract,
+        paths: @spec_all ++ ["mix.exs", "packages/*/mix.exs", "ops/mix.exs"],
         fix:
           {:edit,
            "each draft printed above: list in proposed/contract.yaml every scenario its tasks name, and only its own spec's scenarios"}
       ),
       spec_check("ticked without a contract", Gatehouse.OpenSpec.TickedWithoutContract,
+        paths: @spec_changes,
         fix: {:edit, "each change printed above: approve its proposed contract"}
       ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
+        whole: "reads the files the misfiled_contracts: globs of the settings name",
         fix: {:edit, "each contract test printed above: move it to the path it names"}
       ),
       spec_check("change path ref", Gatehouse.OpenSpec.ChangePathRefs,
+        whole: "reads every test file of every package",
         fix: {:edit, "each file printed above: move the file it loads into test/support"}
       ),
       spec_check("pending graders", Gatehouse.OpenSpec.PendingGraders,
+        paths: @spec_changes,
         fix:
           {:edit,
            "each grader printed above: name an unticked task of its change in `pending:`, or drop the tag"}
       ),
       spec_check("scenario links", Gatehouse.OpenSpec.ScenarioLinks,
+        whole: "reads the tests of every package and the baseline of the settings",
         fix:
           {:edit,
            "each finding printed above: key a test by the scenario id, or fix the key's module or function; an unlinked scenario may take a baseline row"}
       ),
       spec_check("spec bytes", Gatehouse.OpenSpec.SpecBytes,
+        paths: @spec_all,
         fix:
           {:edit,
            "each spec printed above only if you want it shorter; a row file named no longer read: delete it"}
       ),
       spec_check("design bytes", Gatehouse.OpenSpec.DesignBytes,
+        paths: @spec_all,
         fix: {:edit, "each design.md printed above only if you want it shorter"}
       ),
       spec_check("archive index", Gatehouse.OpenSpec.ArchiveIndex,
+        paths: @spec_all,
         fix: {:run, "mix gatehouse.openspec.archive_index --write"}
       ),
       spec_check("archive binaries", Gatehouse.OpenSpec.ArchiveBinaries,
+        paths: [".gatehouse.exs", "openspec/changes/archive/**"],
         fix:
           {:edit,
            "each file printed above: record it in its change's evidence/README.md with the revision that holds it, then delete it"}
       ),
       spec_check("host addresses", Gatehouse.OpenSpec.HostAddresses,
+        paths: [".gatehouse.exs"],
         fix:
           {:edit,
            "each line printed above: record the address with the `hosts add` command it names and write the host's name"}
       ),
       spec_check("obligation lock", Gatehouse.OpenSpec.ObligationLock,
+        paths: @spec_all,
         fix:
           {:edit,
            "each requirement printed above: restore its obligation, or run `mix gatehouse.openspec.lock --write` in the same commit when the change means it"}
       ),
       spec_check("spec refs", Gatehouse.OpenSpec.SpecRefs,
+        whole: "resolves each ref against `git ls-files` of the whole tree",
         fix:
           {:edit,
            "each ref printed above: point it at the module or file that exists now, or drop it; an intended absence takes a baseline row"}
       ),
       spec_check("cited ids", Gatehouse.OpenSpec.CitedIds,
+        whole: "reads every file the git diff and `git ls-files` name",
         fix:
           {:edit,
            "each citation above: cite an id a spec holds, or bring the requirement into a spec; `mix gatehouse.openspec.cited --write` rewrites the rows"}
       ),
       spec_check("cited ids lowered", Gatehouse.OpenSpec.CitedIds.Lowered,
+        whole: "reads every file the git diff and `git ls-files` name",
         fix: {:run, "mix gatehouse.openspec.cited --write"}
       ),
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
+        whole: "reads the test files the archived rows name",
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
-      spec_check("grader refs", Gatehouse.OpenSpec.GraderRefs, fix: {:run, "mix fix"}),
+      spec_check("grader refs", Gatehouse.OpenSpec.GraderRefs,
+        whole:
+          "reads every `.ex` and `.exs` file `git ls-files` names and the history of renames",
+        fix: {:run, "mix fix"}
+      ),
       spec_check("lessons", Gatehouse.OpenSpec.Lessons,
+        paths:
+          @spec_all ++
+            [
+              "ops/lib/gates**",
+              "packages/gatehouse/lib/**",
+              "packages/gatehouse_openspec/lib/**",
+              "**/lib/mix/tasks/*.ex"
+            ],
         fix:
           {:edit,
            "each lessons: entry printed above: name a signature the ledger holds, a requirement its spec holds, and a gate step, contract test or mix task as the check"}
       ),
       spec_check("citations", Gatehouse.OpenSpec.Citations,
+        whole: "reads each file and line a citation names",
         fix:
           {:edit,
            "each citation printed above: point it at a path and line that exist, or cite the design's ## Evidence"}
       ),
       spec_check("forward review", Gatehouse.OpenSpec.ForwardReview,
+        paths: @spec_changes ++ ["openspec/schemas/**"],
         fix:
           {:edit,
            "each heading printed above: answer it under ## Forward review of design.md, or write `n/a: <reason>`; `Options` opens with `One-way door:` or `Two-way door:`"}
@@ -473,6 +517,8 @@ defmodule Ops.Gates do
       ash_sync(),
       %Step{
         name: "evidence",
+        whole: "reads each file an `Evidence:` link of a spec resolves to",
+        paths: ["**"],
         checks:
           "no dated paragraph waits to move into its archived delta, and each `Evidence:` line links one that resolves (`verification/FR-1071`)",
         run: task("gatehouse.openspec.evidence", ["--check"]),
@@ -481,46 +527,58 @@ defmodule Ops.Gates do
            "each spec line printed above: point the `Evidence:` line at the archived delta that holds it, or delete it; `mix gatehouse.openspec.evidence` moves a dated paragraph"}
       },
       spec_check("person files", Gatehouse.OpenSpec.PersonFiles,
+        whole: "reads each file of the changes and the person files of the settings",
         fix: {:run, "mix gatehouse.needs_person --migrate --write"}
       ),
       spec_check("scr status", Gatehouse.OpenSpec.ScrStatus,
+        whole: "reads each SCR file the changes hold",
         fix:
           {:edit,
            "each SCR printed above: `mix gatehouse.needs_person --migrate --write` for an old status, else fill its `## Decision` lines"}
       ),
       %Step{
         name: "gates.check",
+        whole: "reads the gate lists, which every package and the settings feed",
+        paths: ["**"],
         run: task("gates.check"),
         fix: {:edit, "the step printed above: give it a `fix:` in `ops/lib/gates.ex`"}
       },
       %Step{
         name: "tier table",
+        whole: "reads the tier tags of the tests of every package",
+        paths: ["**"],
         run: task("lagrange_test_kit.tier_table"),
         fix: {:run, "mix lagrange_test_kit.tier_table --write"}
       },
       %Step{
         name: "docs.rules",
+        whole: "reads every doc and the gate steps the rules name",
+        paths: ["**"],
         run: task("docs.rules"),
         fix:
           {:edit,
            "each rule printed above: end it with `(check: <gate step or tracked path>)` or `(unenforced)`"}
       },
       spec_check("bookkeeping.attributes", Gatehouse.Bookkeeping.Attributes,
+        whole: "reads `git ls-files` of the bookkeeping globs and their attributes",
         fix:
           {:edit,
            "`.gitattributes`: give each file printed above the `merge=bookkeeping` attribute"}
       ),
       spec_check("bookkeeping.debt", Gatehouse.Bookkeeping.Debt,
+        whole: "reads the ratchet and baseline files the settings name",
         fix:
           {:edit,
            "each row printed above: pay it, or give it `# owner: <handle> until: <date>`; each file: an entry in `bookkeeping: [ratchets:]`"}
       ),
       spec_check("bookkeeping.raises", Gatehouse.Bookkeeping.Raises,
+        whole: "reads the ratchet files the settings name",
         fix:
           {:edit,
            "each row printed above: end it with `# change: <id>` naming the change whose design decided it, or keep its base value"}
       ),
       spec_check("raise decided", Gatehouse.OpenSpec.RaiseDecided,
+        whole: "reads the design of the change each ratchet row names",
         fix:
           {:edit,
            "each row printed above: name the raised file or key in that change's design.md, or keep the row at its base value"}
@@ -596,6 +654,18 @@ defmodule Ops.Gates do
       name: "ash sync",
       checks: "each Ash domain's sidecar matches its DSL (`verification/FR-1069/S3`)",
       fix: {:run, "mix gatehouse.openspec.ash_sync"},
+      paths:
+        @spec_all ++
+          [
+            "mix.exs",
+            "mix.lock",
+            "config/**",
+            "ops/mix.exs",
+            "ops/lib/**",
+            "packages/*/mix.exs",
+            "packages/*/config/**",
+            "packages/*/lib/**"
+          ],
       run: task("gatehouse.openspec.ash_sync", ["--check"])
     }
   end
@@ -631,8 +701,10 @@ defmodule Ops.Gates do
       after: [],
       fix: Keyword.fetch!(opts, :fix),
       actor: Keyword.get(opts, :actor, false),
-      # testing/FR-1290: a check with `paths:` passes earlier on its content key.
-      paths: Keyword.get(opts, :paths),
+      # testing/FR-1290: a check with `paths:` passes earlier on its content key;
+      # gates/FR-085: one that reads the whole tree says why in `whole:`.
+      paths: if(opts[:whole], do: ["**"], else: opts[:paths]),
+      whole: opts[:whole],
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
           {:ok, ""} ->

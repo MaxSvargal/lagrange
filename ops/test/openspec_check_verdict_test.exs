@@ -181,4 +181,47 @@ defmodule Ops.OpenspecCheckVerdictTest do
       end)
     end)
   end
+
+  defp lessons_step do
+    test = self()
+    step = Enum.find(Ops.Gates.list(:openspec_check), &(&1.name == "lessons"))
+
+    %{
+      step
+      | run: fn _argv ->
+          send(test, :ran)
+          :ok
+        end
+    }
+  end
+
+  defp earlier?(name) do
+    receive do
+      {:mix_shell, :info, [text]} ->
+        Regex.match?(~r/#{name}\s+cached [0-9a-f]{12}/, inspect(text)) or earlier?(name)
+    after
+      0 -> false
+    end
+  end
+
+  @tag scenario: "gates/FR-085/S1"
+  test "gates/FR-085/S1 a change outside the paths of a step reruns nothing", %{tmp_dir: repo} do
+    Check.check([lessons_step()], repo, source: "build")
+    assert ran?()
+
+    put(repo, "docs/unrelated.md", "x\n")
+    Check.check([lessons_step()], repo, source: "build")
+    refute ran?()
+    assert earlier?("lessons")
+  end
+
+  @tag scenario: "gates/FR-085/S2"
+  test "gates/FR-085/S2 a touched path of a step reruns it", %{tmp_dir: repo} do
+    Check.check([lessons_step()], repo, source: "build")
+    assert ran?()
+
+    put(repo, "openspec/lessons.tsv", "a\tb\n")
+    Check.check([lessons_step()], repo, source: "build")
+    assert ran?()
+  end
 end
