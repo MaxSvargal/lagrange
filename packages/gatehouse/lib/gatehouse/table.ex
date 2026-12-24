@@ -121,10 +121,22 @@ defmodule Gatehouse.Table do
           blank_fix?(step.fix),
           do: "#{gate} step `#{step.name}` declares no fix"
 
-    case fixless ++ edges(lists) ++ actorless(lists) ++ undeclared(lists, opts[:step_inputs]) do
+    case fixless ++
+           edges(lists) ++
+           actorless(lists) ++ undeclared(lists, opts[:step_inputs]) ++ unbounded(lists) do
       [] -> :ok
       problems -> {:error, problems}
     end
+  end
+
+  # gates/FR-085: a step of the openspec_check list declares `paths:` or says
+  # in `whole:` why it reads the whole tree.
+  defp unbounded(lists) do
+    for step <- Map.get(lists, :openspec_check, []),
+        not (match?([_ | _], step.paths) or
+               (is_binary(step.whole) and String.trim(step.whole) != "")),
+        do:
+          "openspec_check step `#{step.name}` declares neither `paths:` nor `whole:`; declare the globs it reads, or write in `whole:` why it reads the whole tree"
   end
 
   # gates/FR-032: in the commit and push gates, with a baseline (`%{step => row}`), a step other than
