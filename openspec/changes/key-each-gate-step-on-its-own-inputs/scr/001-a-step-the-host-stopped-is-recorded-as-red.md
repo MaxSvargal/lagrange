@@ -1,6 +1,6 @@
 # SCR-001: A step the host stopped for another timed-out call is recorded as a red of the code
 
-Status: proposed
+Status: accepted
 
 Recommended: a) rerun any timed-out call while the host stalls, and end a second one as the host's.
 
@@ -51,6 +51,7 @@ Rerunning every timed-out call: a real deadlock would cost two runs on a calm ho
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 12 of 2026-11-13
+Date: 2026-12-24
+Option: (a)
+Rationale: a stall of the host is no fault of the code; the rerun is bounded to one and runs only while the host stalls. The edits of the change's spec delta and contract.yaml stay a person step.
