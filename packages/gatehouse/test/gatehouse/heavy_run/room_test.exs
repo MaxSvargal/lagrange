@@ -2,13 +2,20 @@ defmodule Gatehouse.HeavyRun.RoomTest do
   use ExUnit.Case, async: true
 
   # protects: testing/FR-9330 and testing/FR-9331, one admission decision on CPU pressure, idle
-  # cores with steal busy, IO pressure and memory less swap, and a waiting room ranked by value
+  # cores with steal busy, IO pressure and memory less the swap a pressed host pages, and a waiting room ranked by value
 
   alias Gatehouse.HeavyRun.Room
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @quiet %{cpu_some: 2.0, io_full: 0.5, idle: 0.6, avail_mb: 40_000, swap_mb: 100}
+  @quiet %{
+    cpu_some: 2.0,
+    io_full: 0.5,
+    idle: 0.6,
+    avail_mb: 40_000,
+    swap_mb: 100,
+    mem_some: 0.57
+  }
 
   # The 178 reading of 2026-12-19: 64 vCPUs, steal 21.8% and IO wait 8% of 2 s busy.
   @stat_before "cpu  212541680 61722622 84146913 775032816 89583050 0 4099002 142403848 0 0\n"
@@ -38,8 +45,35 @@ defmodule Gatehouse.HeavyRun.RoomTest do
       assert Room.held("lane", %{@quiet | io_full: 44.03}, 64) =~ "at or over 35.0"
       assert Room.held("gate", %{@quiet | io_full: 25.34}, 64) =~ "at or over 10.0"
 
-      assert Room.held("lane", %{@quiet | avail_mb: 9000, swap_mb: 6400}, 64) =~
-               "9000 MB available less 6400 MB of swap in use"
+      assert Room.held("lane", %{@quiet | avail_mb: 9000, swap_mb: 6400, mem_some: 12.4}, 64) =~
+               "9000 MB available less 6400 MB of swap in use at memory pressure 12.4"
+    end
+
+    test "stale swap holds no turn; the same swap on a thrashing host does", %{tmp_dir: dir} do
+      File.mkdir_p!(Path.join(dir, "pressure"))
+      Gatehouse.Config.put_scoped(:proc, dir)
+
+      File.write!(Path.join(dir, "meminfo"), """
+      MemAvailable:    7633920 kB
+      SwapTotal:       8388604 kB
+      SwapFree:              0 kB
+      """)
+
+      psi =
+        &File.write!(Path.join(dir, "pressure/memory"), "some avg10=0.00 avg60=#{&1} total=1\n")
+
+      psi.("0.57")
+      assert Room.held("turn", Room.reading(), 64) == nil
+
+      psi.("5.00")
+
+      assert Room.held("turn", Room.reading(), 64) =~
+               "7455 MB available less 8191 MB of swap in use at memory pressure 5.0"
+    end
+
+    test "memory short without swap holds a start and names no swap" do
+      assert Room.held("turn", %{@quiet | avail_mb: 5000}, 64) ==
+               "5000 MB available less the reserve 4096 MB, under the 1536 MB of a turn"
     end
 
     test "lane prep is held by the disk and memory only, never by CPU pressure or busy cores" do
@@ -79,7 +113,7 @@ defmodule Gatehouse.HeavyRun.RoomTest do
     end
 
     test "a missing reading holds nothing" do
-      none = %{cpu_some: nil, io_full: nil, idle: nil, avail_mb: nil, swap_mb: nil}
+      none = %{cpu_some: nil, io_full: nil, idle: nil, avail_mb: nil, swap_mb: nil, mem_some: nil}
       assert Room.held("heavy", none, 4) == nil
       assert Room.pressure(nil, "some") == nil
       assert Room.idle_share(nil, @stat_later) == nil

@@ -6,7 +6,8 @@ defmodule Gatehouse.HeavyRun.Room do
 
   `held/3` reads CPU pressure `some avg60`, the idle cores of the `cpu` line of
   `stat` between two readings (steal and IO wait busy), IO pressure `full
-  avg60` (for a lane, a gate run and a heavy run, not a turn) and `MemAvailable` less the swap in use against the kind's cost.
+  avg60` (for a lane, a gate run and a heavy run, not a turn) and `MemAvailable` against the kind's
+  cost, less the swap in use while memory pressure `some avg60` shows the host pages now.
   `GATEHOUSE_PROC` (or the `:proc` override) names the directory read in
   place of `/proc`; a reading that is missing holds nothing.
   `GATEHOUSE_ROOM` names the waiting room in place of `/tmp/gatehouse-room`.
@@ -28,6 +29,7 @@ defmodule Gatehouse.HeavyRun.Room do
   # the disk and memory (178, 2026-12-21: lane preps queued 20-30 min at load 88 of 64 cores).
   @cpu_kinds ~w(turn gate heavy)
   @reserve_mb 4096
+  @paging_bound 5.0
   @poll_ms 5_000
   @costs %{
     "turn" => %{cores: 1, mb: 1536},
@@ -43,7 +45,8 @@ defmodule Gatehouse.HeavyRun.Room do
           io_full: float() | nil,
           idle: float() | nil,
           avail_mb: integer() | nil,
-          swap_mb: integer() | nil
+          swap_mb: integer() | nil,
+          mem_some: float() | nil
         }
 
   @doc "The kinds a start names and their cost in cores and MB."
@@ -57,7 +60,8 @@ defmodule Gatehouse.HeavyRun.Room do
   def held(kind, reading \\ reading(), cpus \\ Seat.cpus()) do
     %{cores: cores, mb: mb} = Map.fetch!(@costs, kind)
     idle = reading.idle && Float.round(reading.idle * cpus, 1)
-    free = reading.avail_mb && reading.avail_mb - (reading.swap_mb || 0) - @reserve_mb
+    swap = if at_or_over(reading.mem_some, @paging_bound), do: reading.swap_mb || 0, else: 0
+    free = reading.avail_mb && reading.avail_mb - swap - @reserve_mb
 
     cond do
       kind in @cpu_kinds and at_or_over(reading.cpu_some, @cpu_bound) ->
@@ -70,13 +74,18 @@ defmodule Gatehouse.HeavyRun.Room do
         "io pressure #{reading.io_full} at or over #{@io_bounds[kind]} (full avg60)"
 
       free != nil and free < mb ->
-        "#{reading.avail_mb} MB available less #{reading.swap_mb} MB of swap in use and " <>
+        "#{reading.avail_mb} MB available less #{paged(swap, reading.mem_some)}" <>
           "the reserve #{@reserve_mb} MB, under the #{mb} MB of a #{kind}"
 
       true ->
         nil
     end
   end
+
+  defp paged(0, _mem_some), do: ""
+
+  defp paged(swap, mem_some),
+    do: "#{swap} MB of swap in use at memory pressure #{mem_some} (some avg60) and "
 
   defp at_or_over(value, bound), do: is_number(value) and value >= bound
 
@@ -94,7 +103,8 @@ defmodule Gatehouse.HeavyRun.Room do
       io_full: pressure(read(proc, "pressure/io"), "full"),
       idle: idle(proc),
       avail_mb: avail,
-      swap_mb: swap
+      swap_mb: swap,
+      mem_some: pressure(read(proc, "pressure/memory"), "some")
     }
   end
 
