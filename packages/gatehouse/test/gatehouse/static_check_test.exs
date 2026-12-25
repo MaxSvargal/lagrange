@@ -55,4 +55,20 @@ defmodule Gatehouse.StaticCheckTest do
     File.write!(Path.join(dir, "lib/draft.ex"), "defmodule Draft do\n")
     assert [{"test/fixtures/never_compiled.exs", _}] = StaticCheck.unparsed(dir)
   end
+
+  test "steps the host stopped or had no room for are lost, not red", %{dir: dir} do
+    GitFixture.git!(dir, ["rm", "-q", "-f", "test/fixtures/never_compiled.exs"])
+    File.write!(Path.join(dir, "mix.exs"), "%{}")
+
+    run = fn status ->
+      StaticCheck.run(dir, [], fn
+        "git", args, opts -> System.cmd("git", args, opts)
+        _mix, ["gatehouse.static"], _opts -> {"out", status}
+      end)
+    end
+
+    assert run.(0) == :ok
+    assert run.(1) == {:error, "out"}
+    for status <- [75, 124, 137, 143], do: assert(run.(status) == {:lost, "out"})
+  end
 end

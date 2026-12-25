@@ -90,8 +90,8 @@ defmodule Gatehouse.Landing do
         if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: [])
 
     case Gatehouse.StaticCheck.run(dir, env) do
-      {:error, out} -> findings("static", out)
       :ok -> []
+      {_red_or_lost, out} -> findings("static", out)
     end
   end
 

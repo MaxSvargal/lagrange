@@ -23,7 +23,10 @@
 #   nice, system, irq, softirq and steal over all ticks, two readings of /proc/stat LAGRANGE_MIX_CPU_SAMPLE_S apart, or
 #   LAGRANGE_MIX_STAT's FIRST:SECOND) under LAGRANGE_MIX_CPU_CEIL_PCT (80), LAGRANGE_MIX_DISK_FLOOR_KB free on TMPDIR and
 #   on the work tree, and one of the host's LAGRANGE_MIX_LOCAL_SLOTS (cores / 4, at least 1) fallback slots free, an
-#   flock on a file of LAGRANGE_MIX_SLOT_DIR (/run/lagrange-mix, else the state directory) held for the run. Otherwise
+#   flock on a file of LAGRANGE_MIX_SLOT_DIR (/run/lagrange-mix, else the state directory) held for the run. The holder
+#   writes "PID START COMMAND" into it; one that started over LAGRANGE_MIX_SLOT_MAX_S (7200) ago no longer counts: a run
+#   that finds no free slot takes the oldest such slot over through the next file slot-N.G, saying and logging
+#   "reclaimed slot N from PID (COMMAND) after HOURS h", and signals no one (coding-loop/FR-2171). Otherwise
 #   it says so once and asks every host again every LAGRANGE_MIX_POLL_S, taking the first free seat or room. A run
 #   here, also one with no check host set or outside a git work tree, runs at nice 19 in a systemd user scope of
 #   CPUWeight=idle where one starts. A fallback run, here or on another host, says "build:fallback:HOST REASON" on
@@ -68,8 +71,12 @@
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
 #   repository and every build a running VM holds (coding-loop/FR-324). The VM loads its paths with no deps check, so
 #   it never takes Mix's build lock (coding-loop/FR-2130). With LAGRANGE_MIX_COMMITTED=1 that tree is HEAD's, and the
-#   work tree is not read. `mix gatehouse.lane.push` runs the same way, since it reads
-#   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help`, `mix -v`, `mix --version`,
+#   work tree is not read. It takes no fallback slot (coding-loop/FR-2170): when no seat compiles its build, busy or not
+#   answering, it runs on the newest cached build of the repository and waits for a seat only when there is none.
+#   `mix gatehouse.lane.push` runs on a seat's build too, since it reads
+#   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help` and `mix lagrange.loop` with
+#   status, inbox, metrics, results, roadmap or log run at once with no seat, room or slot, in or outside a work tree, on
+#   that newest cached build, else with the real mix at nice 19. `mix -v`, `mix --version`,
 #   `local.hex`, `local.rebar`, `deps.get` and `archive.*` run here too, with the real mix; they compile nothing.
 #   Inside a lane-gate seat run (LANE_GATE_EXIT or LANE_GATE_RUN set) every command runs here with the real mix: the seat
 #   is the place the run was sent to, never a host to send it on from.
@@ -104,6 +111,7 @@ slots="${LAGRANGE_MIX_LOCAL_SLOTS:-}"
 case "$slots" in '' | *[!0-9]* | 0) slots=$(($(nproc) / 4)) ;; esac
 [ "$slots" -ge 1 ] || slots=1
 slot_dir="${LAGRANGE_MIX_SLOT_DIR:-/run/lagrange-mix}"
+slot_max="${LAGRANGE_MIX_SLOT_MAX_S:-7200}"
 ssh_cmd="${LAGRANGE_MIX_SSH:-ssh}"
 key="${LAGRANGE_MIX_KEY:-}"
 poll="${LAGRANGE_MIX_POLL_S:-15}"
@@ -184,18 +192,56 @@ room_here() {
   done
 }
 
+# The newest generation file of slot $1 in $dir, as `f`: slot-N, then slot-N.1 once that one was taken over, and on.
+slot_file() {
+  g=0
+  while [ -e "$dir/slot-$1.$((g + 1))" ]; do g=$((g + 1)); done
+  f="$dir/slot-$1"
+  [ "$g" = 0 ] || f="$f.$g"
+}
+
+# Locks the slot file `f` on fd 8 and writes this run into it. The file may be another account's in a sticky directory,
+# where the kernel refuses an open that could create it, so neither open does.
+hold_slot() {
+  local line
+  [ -e "$f" ] || (umask 0 && : >> "$f") 2>/dev/null || true
+  { exec 8< "$f"; } 2>/dev/null || return 1
+  flock -n 8 || { exec 8<&-; return 1; }
+  line="$(printf '%s' "$$ $(date -u +%Y-%m-%dT%H:%M:%SZ) mix ${args[*]-}" | tr '\n' ' ' | head -c 300)"
+  printf '%s\n' "$line" | dd of="$f" conv=nocreat status=none 2>/dev/null || true
+}
+
+# Takes over the slot whose live holder started longest ago, over slot_max seconds, through the next generation of its
+# file (coding-loop/FR-2171). The holder runs on.
+reclaim_slot() {
+  local n f g pid at cmd age oldest="$slot_max" from="" line
+  for n in $(seq 1 "$slots"); do
+    slot_file "$n"
+    { read -r pid at cmd < "$f"; } 2>/dev/null || continue
+    ps -p "$pid" > /dev/null 2>&1 || continue
+    at="$(date -u -d "$at" +%s 2>/dev/null)" || continue
+    age=$(($(date +%s) - at))
+    [ "$age" -gt "$oldest" ] || continue
+    oldest="$age" from="$dir/slot-$n.$((g + 1))"
+    line="reclaimed slot $n from $pid ($cmd) after $(awk -v s="$age" 'BEGIN { printf "%.1f", s / 3600 }') h"
+  done
+  [ -n "$from" ] || return 1
+  f="$from"
+  hold_slot || return 1
+  say "$line"
+  logged "$line"
+}
+
 # Takes a free fallback slot of this host, an flock on its file held on fd 8 for the life of the run.
 take_slot() {
-  local dir="$slot_dir" n f
+  local dir="$slot_dir" n f g
   [ -d "$dir" ] && [ -w "$dir" ] || dir="$state/slots"
   mkdir -p "$dir" 2>/dev/null || true
   for n in $(seq 1 "$slots"); do
-    f="$dir/slot-$n"
-    [ -e "$f" ] || (umask 0 && : >> "$f") 2>/dev/null || true
-    { exec 8< "$f"; } 2>/dev/null || continue
-    flock -n 8 && return 0
-    exec 8<&-
+    slot_file "$n"
+    hold_slot && return 0
   done
+  reclaim_slot && return 0
   room_why="all $slots fallback slots of this host are taken"
   return 1
 }
@@ -213,16 +259,20 @@ nested() {
 # only it can make.
 makes_room() { [ "$task" = gatehouse.seat.prune ]; }
 
-# A run may start here: room first, then a slot; a nested one has both, and the seat's cleanup needs neither.
-admit_here() { nested || makes_room || { room_here && take_slot; }; }
+# A run may start here: room first, then a slot; a nested one has both, the seat's cleanup needs neither, and the loop's
+# own VM never takes a slot (coding-loop/FR-2170).
+admit_here() { nested || makes_room || { room_here && { [ "$task" = lagrange.loop ] || take_slot; }; }; }
+
+# Appends the row "TIME DIRECTORY TEXT" to the fallback log.
+logged() {
+  mkdir -p "$state" 2>/dev/null || return 0
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" >> "$state/build-fallback.log" 2>/dev/null || true
+}
 
 # Says "build:fallback:HOST REASON" once and logs its row.
 fell() {
   say "build:fallback:$1 $2"
-  if mkdir -p "$state" 2>/dev/null; then
-    printf '%s %s %s on %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$2" "$1" >> "$state/build-fallback.log" \
-      2>/dev/null || true
-  fi
+  logged "$2 on $1"
 }
 
 # The lowest priority here: nice 19, in a user scope of CPUWeight=idle where one starts.
@@ -259,7 +309,10 @@ run_here() {
   fell "$self" "$1"
   cleanup
   idle
-  local run=("${idle_run[@]}" env LAGRANGE_MIX_RUN="fallback:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
+  # The loop's VM holds no slot, so a mix it starts must not count as nested in one.
+  local mode=fallback
+  [ "$task" != lagrange.loop ] || mode=local-vm
+  local run=("${idle_run[@]}" env LAGRANGE_MIX_RUN="$mode:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
   # The deps of a run here are those of its tree's mix.lock, in this shim's cache keyed by it, never a shared deps
   # directory the caller names: a seat never sends deps back, so a shared one is stale once a pin moves.
   if [ -f mix.exs ] && [ "${task#deps.}" = "$task" ]; then
@@ -279,7 +332,7 @@ run_here() {
       fi
     fi
     exec 6>&-
-    run=("${idle_run[@]}" env MIX_DEPS_PATH="$d/deps" LAGRANGE_MIX_RUN="fallback:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
+    run=("${idle_run[@]}" env MIX_DEPS_PATH="$d/deps" LAGRANGE_MIX_RUN="$mode:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
   fi
   if behind; then run+=("do" deps.loadpaths --no-deps-check +); fi
   exec "${run[@]}" ${args[@]+"${args[@]}"}
@@ -311,9 +364,75 @@ for a in ${args[@]+"${args[@]}"}; do
   case "$a" in -*) ;; *) task="$a" && break ;; esac
 done
 case "$task:${1:-}" in
-  help:* | local.hex:* | deps.get:* | local.rebar:* | archive:* | archive.*:* | :-v | :--version | :-h | :--help)
+  local.hex:* | deps.get:* | local.rebar:* | archive:* | archive.*:* | :-v | :--version | :-h | :--help)
     exec "$real" ${args[@]+"${args[@]}"} ;;
 esac
+
+# The repository of the work tree here: its origin's name, else its directory's.
+repo_name() {
+  local r
+  r="$(git config --get remote.origin.url 2>/dev/null || true)"
+  r="${r%/}"
+  r="${r##*/}"
+  r="${r%.git}"
+  if [ -z "$r" ]; then
+    r="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+    r="${r%/.git}"
+    r="${r##*/}"
+    r="${r%.git}"
+  fi
+  printf '%s' "$r"
+}
+
+menv="${MIX_ENV:-dev}"
+# The newest whole build of repository $1 in the cache for this env; fails with none.
+newest_build() {
+  local b
+  # shellcheck disable=SC2012
+  while IFS= read -r b; do
+    [ ! -e "$b/.done" ] || { printf '%s' "$b"; return 0; }
+  done < <(ls -dt "$cache/$1"/build-*-"$menv" 2> /dev/null)
+  return 1
+}
+
+# Runs the command here as the loop's VM on the cached build $1, whose deps are the cached $2, else those it ran with.
+on_build() {
+  local build="$1" deps="${2:-}" depsenv=()
+  [ -n "$deps" ] || deps="$(readlink "$build/deps" 2> /dev/null)" && deps="${deps%/deps}"
+  exec 9< "$build/.done"
+  flock -s 9
+  # The seat's `_build` links each dep's include and src relative to its tree, as `../../../../deps/...`, so the
+  # cached build gets `deps` beside its `_build`, linked to the cached deps; a dangling link fails the first
+  # recompile that reads a header.
+  if [ -n "$deps" ] && [ -d "$deps/deps" ]; then
+    depsenv=("MIX_DEPS_PATH=$deps/deps")
+    [ -e "$build/deps" ] && [ ! -L "$build/deps" ] || ln -sfn "$deps/deps" "$build/deps"
+  fi
+  exec env LAGRANGE_MIX_RUN="local-vm:$$" GATEHOUSE_LOCAL_ONLY=1 \
+    MIX_BUILD_PATH="$build/_build/$menv" ${depsenv[@]+"${depsenv[@]}"} \
+    "$real" "do" deps.loadpaths --no-deps-check --no-compile + ${args[@]+"${args[@]}"}
+}
+
+# Runs a read-only command here at once, with no seat, room or slot, in or outside a work tree (coding-loop/FR-2170);
+# returns when it is none.
+read_only() {
+  local a sub="" build run
+  for a in ${args[@]+"${args[@]}"}; do
+    case "$a" in -* | lagrange.loop) ;; *) sub="$a" && break ;; esac
+  done
+  case "$task:$sub" in
+    help:* | lagrange.loop:status | lagrange.loop:inbox | lagrange.loop:metrics | lagrange.loop:results) ;;
+    lagrange.loop:roadmap | lagrange.loop:log) ;;
+    *) return 0 ;;
+  esac
+  if [ -f mix.exs ] && git rev-parse --show-toplevel > /dev/null 2>&1 && build="$(newest_build "$(repo_name)")"; then
+    on_build "$build"
+  fi
+  run=(nice -n 19 env LAGRANGE_MIX_RUN="local-vm:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
+  if behind; then run+=("do" deps.loadpaths --no-deps-check +); fi
+  exec "${run[@]}" "${args[@]}"
+}
+read_only
 
 # The first env, MIX_ENV or dev then test, whose build in the caller's directory holds lib/$1.
 built_env() {
@@ -407,16 +526,7 @@ case "$task: ${args[*]-} " in lagrange.loop:* | *" prepush "* | *" gatehouse.hea
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || fallback "$PWD is not in a git work tree"
 head="$(git rev-parse -q --verify 'HEAD^{commit}')" || fallback "$top has no commit"
 prefix="$(git rev-parse --show-prefix)"
-repo="$(git config --get remote.origin.url 2>/dev/null || true)"
-repo="${repo%/}"
-repo="${repo##*/}"
-repo="${repo%.git}"
-if [ -z "$repo" ]; then
-  repo="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
-  repo="${repo%/.git}"
-  repo="${repo##*/}"
-  repo="${repo%.git}"
-fi
+repo="$(repo_name)"
 case "$repo" in '' | *[!A-Za-z0-9._-]*) fallback "no repository name for $top" ;; esac
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/lagrange-mix.XXXXXX")"
@@ -502,7 +612,7 @@ bundle() {
   refs=()
 }
 bundle
-sent="$ref" where="$host" cold="" filled=""
+sent="$ref" where="$host" cold="" filled="" older=""
 
 # The mix.lock files of tree-ish $2 in the checkout $1, one "BLOB PATH" line each.
 lock_rows() { awk '$4 ~ /(^|\/)mix\.lock$/ { print $3, $4 }'; }
@@ -627,15 +737,13 @@ refused() {
   local fix="authorize the public half of LAGRANGE_MIX_KEY on $1"
   [ "$2" != git-shell ] || fix="$fix with restrict, ahead of any git-shell line of that key"
   say "the check host $1 refuses this host's key ($2); fix: $fix"
-  if mkdir -p "$state" 2>/dev/null; then
-    printf '%s %s build:refused:%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" "$2" >> "$state/build-fallback.log" \
-      2>/dev/null || true
-  fi
+  logged "build:refused:$1 $2"
 }
 
 # Runs SPEC on a seat of the first check host that takes it, the primary first and each other as a fallback, waiting
 # while none does; leaves the seat's result in $tmp/out and returns its exit. A light gate the primary refuses as busy
-# runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot.
+# runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot. The loop's
+# VM never does: it leaves its newest cached build in `older`, else waits for a seat (coding-loop/FR-2170).
 remote() {
   local spec="$1" code waited=0 said="" why pwhy first i h flag rc live rclass
   while :; do
@@ -692,7 +800,13 @@ remote() {
       rc=$?
       case "$rc" in 0) return "$(cat "$tmp/warm.exit")" ;; 1) cold=1 ;; esac
     fi
-    [ "$rc" = 2 ] || [ "$rc" = 4 ] || ! admit_here || run_here "$pwhy"
+    if [ "$task" = lagrange.loop ]; then
+      ! nested || run_here "$pwhy"
+      older="$(newest_build "$repo")" && { say "$pwhy; the loop's VM runs on the cached build $older"; return 0; }
+      room_why="$repo has no cached build here"
+    else
+      [ "$rc" = 2 ] || [ "$rc" = 4 ] || ! admit_here || run_here "$pwhy"
+    fi
     # Every host refused this host's key: waiting for a seat cannot help (coding-loop/FR-2253).
     if [ "$live" = 0 ] && [ "$rc" != 4 ]; then
       say "every check host refuses this host's key and the run cannot start here ($room_why); stopped"
@@ -714,7 +828,6 @@ remote() {
 }
 
 if [ -n "$vm" ]; then
-  menv="${MIX_ENV:-dev}"
   lock="none"
   if [ -n "$committed" ]; then lock="$(git rev-parse -q --verify "$head:mix.lock")" || lock="none"
   elif [ -f "$top/mix.lock" ]; then lock="$(git hash-object "$top/mix.lock")"; fi
@@ -728,6 +841,10 @@ if [ -n "$vm" ]; then
     remote "$spec"
     code=$?
     [ "$code" = 0 ] || { say "the seat's compile for $repo exited $code"; exit "$code"; }
+    if [ -n "$older" ]; then
+      cleanup
+      on_build "$older"
+    fi
     mkdir -p "$cache/$repo"
     rm -rf "$build.part"
     mkdir -p "$build.part"
@@ -747,19 +864,7 @@ if [ -n "$vm" ]; then
     done
   fi
   cleanup
-  exec 9< "$build/.done"
-  flock -s 9
-  depsenv=()
-  # The seat's `_build` links each dep's include and src relative to its tree, as `../../../../deps/...`, so the
-  # cached build gets `deps` beside its `_build`, linked to the cached deps; a dangling link fails the first
-  # recompile that reads a header.
-  if [ -d "$deps/deps" ]; then
-    depsenv=("MIX_DEPS_PATH=$deps/deps")
-    [ -e "$build/deps" ] && [ ! -L "$build/deps" ] || ln -sfn "$deps/deps" "$build/deps"
-  fi
-  exec env LAGRANGE_MIX_RUN="local-vm:$$" GATEHOUSE_LOCAL_ONLY=1 \
-    MIX_BUILD_PATH="$build/_build/$menv" ${depsenv[@]+"${depsenv[@]}"} \
-    "$real" "do" deps.loadpaths --no-deps-check --no-compile + ${args[@]+"${args[@]}"}
+  on_build "$build" "$deps"
 fi
 
 spec="$(spec_of ${args[@]+"${args[@]}"} | base64 -w 0 | tr '+/' '-_')"

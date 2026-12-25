@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-9340, deployment/FR-359, deployment/FR-443,
-# deployment/FR-487, deployment/FR-1495, deployment/FR-2217, deployment/FR-9181).
+# deployment/FR-487, deployment/FR-1495, deployment/FR-2217, deployment/FR-9181, deployment/FR-12244).
 #
 # Prove the mirror's main and move green forward on a pass, one proof of the mirror at a time:
 #   lagrange-green [--all-tiers] MIRROR PREPUSH_HELPER [REPO]
@@ -33,6 +33,8 @@
 #
 # A proof that ends with 124, at a deadline or stopped as hung, is no verdict on main (deployment/FR-2217): the script
 # says "deadline, not a verdict", writes neither marker nor record, so the tip is proved again, and exits 75.
+# Neither does one that ends with 75, 130, 137 or 143, refused for room, cancelled or killed (deployment/FR-12244): the script
+# says "no verdict" and writes nothing. After 75 or 137 it proves the tip again, three proofs at most, then exits 75.
 #
 # The proof unit records its verdict row itself (lagrange-prepush, deployment/FR-359); this script adds a row only for
 # what the unit cannot see: a start refused or never made (red) and a green that could not move (`green-move`, red).
@@ -128,7 +130,7 @@ bisect() {
   say "culprit of ${tip:0:8}: ${culprit:0:8}; fix forward, never revert"
 }
 
-# One proof of $sha: 0 passed, 1 failed, 2 refused because main moved, 75 no verdict.
+# One proof of $sha: 0 passed, 1 failed, 2 refused because main moved, 3 lost by the host, 75 no verdict.
 prove() {
   local short="${sha:0:8}" attempts=0 started running out code log
   until started="$("$helper" ${repo:+"$repo"} main "$sha" $nightly 2>&1)"; do
@@ -159,7 +161,11 @@ prove() {
   fi
   if [ "$code" -ne 1 ]; then
     say "no verdict: prepush $short ended with $code${log:+; log $log}; the tip is proved again"
-    failed "prepush $short ended with $code${log:+; log $log}"
+    case "$code" in
+      75 | 137) return 3 ;;
+      130 | 143) ;;
+      *) failed "prepush $short ended with $code${log:+; log $log}" ;;
+    esac
     return 75
   fi
   write "$record" "failed ${log:-prepush $short failed with $code}"
@@ -207,7 +213,7 @@ fi
 echo "$$" > "$lock/pid"
 trap 'rm -rf "$lock"' EXIT
 
-status=0 moved=0
+status=0 moved=0 lost=0
 while :; do
   rm -f "$request" 2>/dev/null
   sha="$(g rev-parse -q --verify refs/heads/main 2>/dev/null)" || { sha=""; failed "$mirror has no main"; exit 1; }
@@ -217,6 +223,11 @@ while :; do
   case $? in
     0) passed ;;
     75) exit 75 ;;
+    3)
+      lost=$((lost + 1))
+      [ "$lost" -lt 3 ] && continue
+      exit 75
+      ;;
     2)
       moved=$((moved + 1))
       [ "$moved" -le 3 ] && continue

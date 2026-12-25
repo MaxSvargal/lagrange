@@ -147,7 +147,7 @@ defmodule Lagrange.Loop.MainStatic do
   The host's check of `tip`: the static steps in a detached checkout kept at
   `lagrange/main-static-tree` under the common git directory, on `root`'s deps.
   """
-  @spec check(Path.t(), String.t()) :: :ok | {:error, String.t()} | {:tree, String.t()}
+  @spec check(Path.t(), String.t()) :: :ok | {:error | :lost | :tree, String.t()}
   def check(root, tip) do
     dir = Path.join(common(root), "lagrange/main-static-tree")
 
