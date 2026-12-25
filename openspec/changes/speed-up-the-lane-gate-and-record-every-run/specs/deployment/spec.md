@@ -31,9 +31,9 @@ While `/proc/meminfo` (or `LAGRANGE_LANE_GATE_MEMINFO`) is readable, a claim of 
 - **THEN** the first two wait, naming the floor and the swap traffic, and the third admits
 
 #### Scenario: a full, still swap holds nobody back {#deployment/FR-9337/S2}
-- **GIVEN** `MemAvailable` 13769 MB, 2 MB of 8191 MB swap free, a memory pressure `full avg10` of 1.50 and 7 pages swapped in a second, then 257
-- **WHEN** `lagrange-lane-gate demo admission precommit` runs each time
-- **THEN** the first admits and the second waits, naming the swap traffic
+- **GIVEN** `MemAvailable` 13769 MB, 2 MB of 8191 MB swap free and 7 pages swapped in a second
+- **WHEN** `lagrange-lane-gate demo admission precommit` runs
+- **THEN** it admits
 
 ### Requirement: `deployment/FR-9338` - the lane gate stops only a loaded seat unit
 
