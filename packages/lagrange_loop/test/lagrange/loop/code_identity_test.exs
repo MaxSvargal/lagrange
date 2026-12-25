@@ -157,6 +157,40 @@ defmodule Lagrange.Loop.CodeIdentityTest do
     for _ <- 1..4, do: assert_received({:checked, 2})
   end
 
+  # guards: coding-loop/FR-310 an early wake of the watch reading one half-written build twice.
+  test "the first read of the base ends the pause after a tick, never the one between checks",
+       %{clone: clone, module: module} do
+    first = {:beside, :first, "base"}
+    {:ok, left} = Agent.start_link(fn -> [[], [], [:changed], [:changed]] end)
+
+    check = fn ->
+      stale = Agent.get_and_update(left, &List.pop_at(&1, 0))
+      send(self(), first)
+      if stale == [], do: [], else: [module]
+    end
+
+    tick = fn _ -> send(self(), {:ticked, System.monotonic_time(:millisecond)}) end
+    from = System.monotonic_time(:millisecond)
+
+    {exit, _out} =
+      with_io(fn ->
+        catch_exit(CodeIdentity.watch(clone, 60_000, tick, stale: check, recheck: 300))
+      end)
+
+    assert exit == {:shutdown, 75}
+    assert_received {:ticked, _}
+    assert_received {:ticked, last}
+    assert last - from < 30_000
+    assert System.monotonic_time(:millisecond) - last >= 300
+  end
+
+  test "a lane that exits ends the watch with its reason", %{clone: clone} do
+    tick = fn _ -> send(self(), {:beside, :exit, {:shutdown, 75}}) end
+
+    assert catch_exit(CodeIdentity.watch(clone, 60_000, tick, stale: fn -> [] end)) ==
+             {:shutdown, 75}
+  end
+
   @tag scenario: "coding-loop/FR-310/S5"
   test "a watch on the build it loaded goes on ticking", %{clone: clone, module: module} do
     tick = fn n ->

@@ -597,10 +597,41 @@ defmodule Lagrange.Loop.Blocked do
   lifted runs.
   """
   @spec lift(Path.t(), String.t()) :: [struct()]
-  def lift(root, commit) do
+  def lift(root, commit, opts \\ []) do
     for {run, %{"hold" => hold} = data} <- held(root),
-        reason = lift_reason(root, commit, run.change, data),
+        reason = reason(root, commit, run.change, data, opts[:known]),
         do: Inbox.withdraw_run(root, run, "the hold #{hold} #{reason}")
+  end
+
+  @doc "Reads for `lift/3` with `known: true` what `commit` says of each hold."
+  @spec read(Path.t(), String.t()) :: :ok
+  def read(root, commit) do
+    for {run, data} <- held(root), do: reason(root, commit, run.change, data, false)
+    :ok
+  end
+
+  # Only a lift read at a commit id is kept: a ref moves, and a "not yet" may be git failing.
+  defp reason(root, commit, change, data, known?) do
+    key = {__MODULE__, root}
+    hold = {change, data["hold"], data["held_at"], data["evidence"]}
+
+    case :persistent_term.get(key, nil) do
+      {^commit, %{^hold => reason}} ->
+        reason
+
+      _ when known? ->
+        nil
+
+      kept ->
+        reason = lift_reason(root, commit, change, data)
+
+        if reason && commit =~ ~r/\A[0-9a-f]{40}\z/ do
+          answers = with {^commit, answers} <- kept, do: answers, else: (_ -> %{})
+          :persistent_term.put(key, {commit, Map.put(answers, hold, reason)})
+        end
+
+        reason
+    end
   end
 
   defp lift_reason(root, commit, change, %{"hold" => hold} = data) do

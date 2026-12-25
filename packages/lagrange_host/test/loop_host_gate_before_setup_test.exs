@@ -20,4 +20,24 @@ defmodule LagrangeHost.LoopHostGateBeforeSetupTest do
       assert written < setup, "#{script} is written after the setup"
     end
   end
+
+  @tag scenario: "deployment/FR-12243/S3"
+  test "the settings that need no build are applied before the setup" do
+    tasks = YamlElixir.read_from_file!(Path.join(Path.dirname(@checkouts), "main.yml"))
+
+    at = fn file ->
+      Enum.find_index(tasks, fn task ->
+        file in [
+          task["ansible.builtin.import_tasks"],
+          task["ansible.builtin.include_tasks"]["file"],
+          task["ansible.builtin.copy"]["src"]
+        ]
+      end)
+    end
+
+    for file <-
+          ~w(verdicts.yml io_scheduler.yml logind_sessions.yml pool_sudoers.yml lagrange-busy-wait.sh) do
+      assert at.(file) < at.("checkouts.yml"), "#{file} waits for the setup"
+    end
+  end
 end

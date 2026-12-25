@@ -1,0 +1,23 @@
+#!/bin/sh
+# lagrange-checkout-setup CHECKOUT SECONDS STEP...: runs each shell command STEP in CHECKOUT, all of them within SECONDS
+# (deployment/FR-12243). Its mix commands start as those of a run lagrange-mix admitted (LAGRANGE_MIX_RUN), so none waits
+# for a seat, a slot or room. Exits with the first failing step's code, its last line on stderr naming the step.
+set -u
+cd "$1" || exit 1
+limit=$2
+end=$(($(date +%s) + limit))
+shift 2
+export LAGRANGE_MIX_RUN="local:$$"
+for step; do
+  left=$((end - $(date +%s)))
+  [ "$left" -gt 0 ] || left=1
+  timeout -k 10 "$left" sh -c "$step"
+  code=$?
+  [ "$code" != 0 ] || continue
+  if [ "$code" = 124 ] || { [ "$code" = 137 ] && [ "$(date +%s)" -ge "$end" ]; }; then
+    echo "the step '$step' ran past the setup's limit of $limit s" >&2
+  else
+    echo "the step '$step' exited $code" >&2
+  fi
+  exit "$code"
+done

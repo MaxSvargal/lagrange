@@ -58,6 +58,27 @@ defmodule Lagrange.Loop.Reap do
     end)
   end
 
+  @doc """
+  The loops of `ids` that ended and that a live `answer` process runs again
+  (`coding-loop/FR-381`): they hold their slot and read as running.
+  """
+  @spec answering([String.t()]) :: MapSet.t(String.t())
+  def answering([]), do: MapSet.new()
+
+  def answering(ids) do
+    runs = TaskRun |> Ash.Query.filter(loop_id in ^ids and state == :running) |> Ash.read!()
+
+    marks =
+      Event
+      |> Ash.Query.filter(task_run_id in ^Enum.map(runs, & &1.id) and kind == "answered")
+      |> Ash.Query.distinct(:task_run_id)
+      |> Ash.Query.distinct_sort(seq: :desc)
+      |> Ash.read!()
+      |> Map.new(&{&1.task_run_id, &1})
+
+    for run <- runs, gone(marks[run.id], nil, run) == nil, into: MapSet.new(), do: run.loop_id
+  end
+
   defp dead(run) do
     case Ash.get(Loop, run.loop_id) do
       {:ok, %{outcome: nil}} -> nil

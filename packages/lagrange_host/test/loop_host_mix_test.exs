@@ -255,6 +255,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
           {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
           {"LAGRANGE_MIX_SELF", "130"},
+          {"LAGRANGE_MIX_RUN", nil},
           {"LANE_GATE_EXIT", nil},
           {"LANE_GATE_RUN", nil},
           {"MIX_DEPS_PATH", nil},
@@ -808,6 +809,71 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert out =~ "all 1 fallback slots of this host are taken; this run waits"
     refute out =~ "reclaimed"
     assert log(dir) =~ "local mix test run fallback"
+  end
+
+  # The setup as the role's task starts it: the script and its arguments after `sh -c`, with the shim as `mix`.
+  defp setup_task(dir, steps, limit) do
+    File.write!(Path.join(dir, "bin/mix"), "#!/bin/sh\nexec bash #{@shim} \"$@\"\n")
+    repo = YamlElixir.read_from_file!(Path.join(@role, "tasks/repo.yml"))
+    task = Enum.find(repo, &(&1["name"] =~ "Dependencies and setup run as the account"))
+
+    assert [lookup, "sh", _path, "{{ lagrange_loop_setup_limit_s }}" | declared] =
+             task["ansible.builtin.command"]["argv"] |> Enum.drop_while(&(&1 != "-c")) |> tl()
+
+    assert lookup == "{{ lookup('ansible.builtin.file', 'lagrange-checkout-setup') }}"
+    assert List.last(declared) == "mix lagrange.loop setup"
+    script = File.read!(Path.join(@role, "files/lagrange-checkout-setup"))
+
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_LOCAL_SLOTS", "1"},
+      {"LAGRANGE_MIX_DISK_FLOOR_KB", "999999999999"}
+    ]
+
+    System.cmd("sh", ["-c", script, "sh", Path.join(dir, "work"), "#{limit}" | steps || declared],
+      env: mix_env(dir, env),
+      stderr_to_stdout: true
+    )
+  end
+
+  @tag scenario: "deployment/FR-12243/S1"
+  test "with every slot taken and no room, a converge's setup starts at once and ends", %{
+    tmp_dir: dir
+  } do
+    File.touch!(Path.join(dir, "slots/slot-1"))
+    held = Path.join(dir, "held")
+
+    holder =
+      Task.async(fn ->
+        System.cmd("flock", [
+          Path.join(dir, "slots/slot-1"),
+          "sh",
+          "-c",
+          ": > \"$0\"; while [ -e \"$0\" ]; do sleep 0.1; done",
+          held
+        ])
+      end)
+
+    wait_for(held)
+    {out, code} = setup_task(dir, nil, 60)
+    File.rm!(held)
+    Task.await(holder)
+
+    assert code == 0, out
+    refute out =~ "this run waits"
+    assert log(dir) =~ "local mix lagrange.loop setup run local-vm"
+  end
+
+  @tag scenario: "deployment/FR-12243/S2"
+  test "a setup step past the limit is stopped and named, and a failing one names its exit", %{
+    tmp_dir: dir
+  } do
+    {out, 124} = setup_task(dir, ["true", "sleep 30", "touch after"], 1)
+    assert out =~ "the step 'sleep 30' ran past the setup's limit of 1 s"
+    refute File.exists?(Path.join(dir, "work/after"))
+
+    {out, 7} = setup_task(dir, ["exit 7", "touch after"], 5)
+    assert out =~ "the step 'exit 7' exited 7"
   end
 
   @tag scenario: "coding-loop/FR-1919/S5"

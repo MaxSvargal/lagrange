@@ -26,7 +26,9 @@ defmodule Lagrange.Loop.StatusOomTest do
     script!(bin, "systemctl", """
     case "$*" in
       *Version*) echo 255 ;;
+      *MemoryPeak*) printf 'MemoryPeak=21873295360\\nMemoryMax=21873295360\\n' ;;
       *MemoryMax*) echo infinity ;;
+      *Slice*) echo Slice=lagrange-runs.slice ;;
       *list-units*) ;;
       *ActiveState*) echo failed ;;
       *Result*) printf 'Result=#{result}\\nExecMainStatus=9\\n' ;;
@@ -112,6 +114,26 @@ defmodule Lagrange.Loop.StatusOomTest do
 
     assert [%{"oom_killed" => 1, "unattended" => false}, %{"oom_killed" => 1}] =
              JSON.decode!(json)
+  end
+
+  @tag scenario: "coding-loop/FR-322/S3"
+  test "units one slice's overrun killed are one item naming slice, peak, limit and units", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"draft" => unplanned()})
+    bin = manager!(dir, "oom-kill")
+    loops = for change <- ~w(c d), do: unit_loop!(root, change)
+
+    watch(root, bin)
+    watch(root, bin)
+
+    assert length(kills(root)) == 2
+    assert [item] = items(root)
+
+    assert item.reason =~
+             "lagrange-runs.slice, whose memory peaked at 20860 MB of a limit of 20860 MB"
+
+    for loop <- loops, do: assert(item.reason =~ loop.owner)
   end
 
   @tag scenario: "coding-loop/FR-322/S1"

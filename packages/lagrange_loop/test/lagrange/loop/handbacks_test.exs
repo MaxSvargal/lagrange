@@ -57,12 +57,23 @@ defmodule Lagrange.Loop.HandbacksTest do
     handback(root, "lane/new-1", "new-it", 10)
 
     Handbacks.tick(root, [], @now)
-    assert handback_keys(root) == ["handback:lane/fix-1"]
+    assert handback_keys(root) == ["handback:fix-it"]
 
     git!(root, ["merge", "-q", "--ff-only", "lane/fix-1"])
     git!(root, ["push", "-q", "origin", "main"])
 
     Handbacks.tick(root, [], @now)
     assert handback_keys(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-12295/S6"
+  test "the hand-backs of one change are one item naming the newest first", %{root: root} do
+    handback(root, "lane/fix-1", "fix-it", 90)
+    handback(root, "lane/fix-2", "fix-it", 45)
+
+    Handbacks.tick(root, [], @now)
+
+    assert [%{key: "handback:fix-it", change: "fix-it", reason: reason}] = Inbox.rows(root)
+    assert reason =~ ~r/^lane\/fix-2 at .*older and not on main: lane\/fix-1 at /
   end
 end

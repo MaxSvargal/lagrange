@@ -120,17 +120,36 @@
   when: lagrange_loop_rehearsal | length > 0
   tags: [rehearsal_seat]
 
-- name: The loop owner's profile, checkouts and setup
-  ansible.builtin.import_tasks: checkouts.yml
-
+# Before the checkouts: the setup there may take its whole limit, and none of these needs it (deployment/FR-12243).
 - name: The verdict stream's writer, reader, directory and boot unit (`deployment/FR-359`)
   ansible.builtin.import_tasks: verdicts.yml
 
-- name: The scratch ceiling,the daily sweep per loop account and the journal cap (`deployment/FR-357`)
-  ansible.builtin.import_tasks: scratch.yml
-
 - name: The data disks run bfq, which honours the idle IO class
   ansible.builtin.import_tasks: io_scheduler.yml
+
+- name: The logind session sweep of the loop host
+  ansible.builtin.include_tasks:
+    file: logind_sessions.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_sessions_enabled | bool
+
+- name: Each pool user's own narrow sudoers file, and blanket rules elsewhere reported (deployment/FR-571)
+  ansible.builtin.import_tasks: pool_sudoers.yml
+
+- name: Every login shell here, a pool user's too, runs its VMs with busy-wait off (`deployment/FR-2639`)
+  ansible.builtin.copy:
+    src: lagrange-busy-wait.sh
+    dest: /etc/profile.d/lagrange-busy-wait.sh
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: The loop owner's profile, checkouts and setup
+  ansible.builtin.import_tasks: checkouts.yml
+
+- name: The scratch ceiling,the daily sweep per loop account and the journal cap (`deployment/FR-357`)
+  ansible.builtin.import_tasks: scratch.yml
 
 - name: Each row with serve, its staging behind basic auth, and each static site
   ansible.builtin.include_tasks:
@@ -204,13 +223,6 @@
   when: lagrange_disk_keeper_enabled | bool
   tags: [health]
 
-- name: The logind session sweep of the loop host
-  ansible.builtin.include_tasks:
-    file: logind_sessions.yml
-    apply:
-      tags: [loop_host]
-  when: lagrange_sessions_enabled | bool
-
 - name: The nightly agent-waste pass over the loop accounts' session transcripts (deployment/FR-1671)
   ansible.builtin.include_tasks:
     file: waste.yml
@@ -273,17 +285,6 @@
 
 - name: The read-only loop database role of the operator and the pool users (deployment/FR-570)
   ansible.builtin.import_tasks: reader.yml
-
-- name: Each pool user's own narrow sudoers file, and blanket rules elsewhere reported (deployment/FR-571)
-  ansible.builtin.import_tasks: pool_sudoers.yml
-
-- name: Every login shell here, a pool user's too, runs its VMs with busy-wait off (`deployment/FR-2639`)
-  ansible.builtin.copy:
-    src: lagrange-busy-wait.sh
-    dest: /etc/profile.d/lagrange-busy-wait.sh
-    owner: root
-    group: root
-    mode: "0644"
 
 - name: The gate environment holds for the loop owner (`deployment/FR-486`)
   ansible.builtin.import_tasks: gate_env.yml

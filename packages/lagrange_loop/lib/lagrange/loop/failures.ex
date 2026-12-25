@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.Failures do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Crashes, Git, HostCheck, Inbox}
+  alias Lagrange.Loop.{Crashes, Git, HostCheck, Inbox, Reap}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @oom "Failed with result 'oom-kill'"
@@ -41,7 +41,7 @@ defmodule Lagrange.Loop.Failures do
           count: pos_integer(),
           of: non_neg_integer(),
           hours: non_neg_integer(),
-          case: :due | :waiting | :final,
+          case: :due | :waiting | :final | :answering,
           line: String.t(),
           blocker: String.t()
         }
@@ -74,6 +74,8 @@ defmodule Lagrange.Loop.Failures do
     tick = %{base: base, now: now, passes: at[:passes] || [], limit: limit}
     class_of = &if(HostCheck.class(&1, limit), do: "transient", else: class(&1))
 
+    answering = Reap.answering(for {_, [loop | _]} <- newest, do: loop.id)
+
     Map.new(newest, fn {change, [loop | _] = row} ->
       mine = Map.get(events, loop.id, [])
       class = class_of.(mine)
@@ -94,7 +96,15 @@ defmodule Lagrange.Loop.Failures do
         hours: health[:failed_retry_hours] || 6
       }
 
-      {change, decide(head, tick, moved?(root, loop.commit, commit))}
+      head =
+        if loop.id in answering,
+          do:
+            lines(
+              Map.merge(head, %{case: :answering, text: "a delivered answer runs it again now"})
+            ),
+          else: decide(head, tick, moved?(root, loop.commit, commit))
+
+      {change, head}
     end)
   end
 
@@ -346,6 +356,8 @@ defmodule Lagrange.Loop.Failures do
           not MapSet.member?(items, c) and File.dir?(Path.join(dir, c))
       end)
 
+    answering = Reap.answering(for({_, l} <- newest, do: l.id))
+    newest = Enum.reject(newest, fn {_, l} -> l.id in answering end)
     events = loop_events(root, for({_, l} <- newest, do: l.id))
 
     newest

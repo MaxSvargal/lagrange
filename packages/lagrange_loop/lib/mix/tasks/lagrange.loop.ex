@@ -1202,8 +1202,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
       :ok = Watch.mark_root(root)
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
+      {:ok, beside} = Watch.Beside.start_link()
+      tick_opts = tick_opts ++ [beside: beside]
       wait = interval * 1000
-      :stop = CodeIdentity.watch(root, wait, &watch_tick(root, tick_opts, wait, &1))
+
+      try do
+        :stop = CodeIdentity.watch(root, wait, &watch_tick(root, tick_opts, wait, &1))
+      after
+        Watch.Beside.stop(beside, 30_000)
+      end
+
       Mix.shell().info("stopped; the running loops go on in their units")
     end
   end
