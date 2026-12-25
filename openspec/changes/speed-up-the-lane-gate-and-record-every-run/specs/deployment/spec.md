@@ -43,3 +43,12 @@ While `/proc/meminfo` (or `LAGRANGE_LANE_GATE_MEMINFO`) is readable, a claim of 
 - **GIVEN** seat 1's lock held by a dead pid and its unit not listed
 - **WHEN** a precommit claims a seat
 - **THEN** it runs on seat 1, and no `systemctl --user stop lagrange-lane-gate-demo-1` runs
+
+### Requirement: `deployment/FR-9394` - a converge installs the gate scripts before a setup asks them for a seat
+
+The `loop_host` role SHALL write `lagrange-lane-gate`, `lagrange-mix-seat`, `lagrange-seat-fetch` and `lagrange-killshield` before it runs the loop owner's profile, checkouts and setup, so the setup's `mix lagrange.loop` is admitted by the rules of the commit being converged.
+
+#### Scenario: a changed admission rule reaches a busy host {#deployment/FR-9394/S1}
+- **GIVEN** a host whose installed `lagrange-lane-gate` refuses every lane claim by a rule the converged commit replaced
+- **WHEN** the role runs with a setup due
+- **THEN** the new entry is in place before the setup claims a seat

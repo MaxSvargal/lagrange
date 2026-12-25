@@ -1,15 +1,11 @@
 ## Why
 
-`deployment/FR-2022` runs a busy light gate in the loop host's warm checkout, which an operator had to place. On 2026-12-25 no account of the loop host had one, so it never ran there: run aaf8d938 waited from 02:47 to 03:51 for its `source_rules` step, 90 refusals, then `build:fallback` and "Compiling 6451 files (.ex)".
+`deployment/FR-2022` runs a busy light gate in the loop host's warm checkout, which an operator had to place. On 2026-12-25 no account of the loop host had one, so it never ran there: run aaf8d938 waited from 02:47 to 03:51 for its `source_rules` step, 90 refusals, then `build:fallback` and "Compiling 6451 files (.ex)". What a fill costs is in the design's Evidence.
 
 ## What Changes
 
 - **The shim makes the warm checkout (`deployment/FR-12240`)** from the seed pool the loop already keeps (`coding-loop/FR-446`), so no second pool or timer is added. The `loop_host` role of `lagrange_host` writes the pool's path as `LAGRANGE_MIX_WARM_SEED`; without it the shim makes nothing.
 - `deps` are hard links to the seed; the dependency builds are a copy, since a build writes in them. A checkout unused for 7 days goes.
-
-## Evidence
-
-Measured on the loop host, 2026-12-25, a RESHER seed at load about 50: the fill took 4 min 12 s; `deps` 32,755 hard-linked files, `_build` 394 MB, work tree about 300 MB, `.git` 2.8 MB, against about 5 GB for a full copy. Only 2 of the last 12 `mix.lock` versions of RESHER's main had a seed; the others are fetched. So the fill runs beside the command and does not hold it.
 
 ## Non-Goals
 

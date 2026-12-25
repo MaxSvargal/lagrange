@@ -72,17 +72,6 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
-- name: The loop owner's profile, checkouts and setup
-  ansible.builtin.include_tasks:
-    file: account.yml
-    apply:
-      tags: [loop_host]
-  loop: "{{ [lagrange_loop_owner] }}"
-  loop_control:
-    loop_var: lagrange_acct
-    label: "{{ lagrange_acct.name }}"
-  tags: [lane_gate]
-
 - name: The helper that starts and awaits a prepush run as the account
   ansible.builtin.copy:
     src: lagrange-prepush
@@ -144,6 +133,19 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0644"
   when: lagrange_source is defined
+  tags: [lane_gate]
+
+# After the gate scripts: the setup runs `mix lagrange.loop`, which a lane-gate seat compiles, so with the entry of
+# the last converge it would wait on the very admission rule this converge replaces (deployment/FR-9394).
+- name: The loop owner's profile, checkouts and setup
+  ansible.builtin.include_tasks:
+    file: account.yml
+    apply:
+      tags: [loop_host]
+  loop: "{{ [lagrange_loop_owner] }}"
+  loop_control:
+    loop_var: lagrange_acct
+    label: "{{ lagrange_acct.name }}"
   tags: [lane_gate]
 
 - name: The entry that rehearses a lane's changes with the loop's signed-in CLI and commits the record on the lane (`coding-loop/FR-473`)
