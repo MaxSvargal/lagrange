@@ -4,9 +4,9 @@ The lane gate is `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagr
 
 ## Decisions
 
-### D1. The swap bound counts only with memory under twice the floor
+### D1. The swap bound counts pages moved, only with memory under twice the floor
 
-On 178 on 2026-12-13 the swap was 8191 of 8191 MB with 26.9 GB available. Swapped pages of idle processes do not come back by themselves, so "swap over 50%" alone would refuse every lane run until a person cycles swap. Swap counts while `MemAvailable` is under twice the floor, where a new run would push more out. Options were: the owner's rule as written (blocks the host), swap-in rate from `/proc/vmstat` (needs two readings and a store), this one (one reading). Landings and the main prove are not refused, so a train keeps moving.
+On 178 on 2026-12-13 the swap was 8191 of 8191 MB with 26.9 GB available. Swapped pages of idle processes do not come back by themselves, so "swap over 50%" alone would refuse every lane run until a person cycles swap. On 2026-12-25 the swap was 99% full with 0 to 7 pages moved a second, and occupancy with `MemAvailable` at 13.8 to 16.1 GB still refused every seat for an hour. So the bound reads traffic: pages swapped in and out over one second from `/proc/vmstat`, over 256 (1 MB/s), while `MemAvailable` is under twice the floor, where a new run would push more out. The second is slept only there. Occupancy refuses nothing; the floor, the pressure and the io bounds stay. Landings and the main prove are not refused, so a train keeps moving.
 
 ### D2. First red by its own switch
 
@@ -32,7 +32,7 @@ The thrice finding's ask is `inspect({file, message})`; `BaseChanged` reads `{"F
 
 ### Options
 
-Two-way door: every rule has a switch (`GATEHOUSE_STEP_SILENT_S=0`, `--keep-going`, `LANE_GATE_MEM_FLOOR_MB=0`, `LANE_GATE_SWAP_MAX_PCT=0`); the two new `runs.tsv` columns are appended, so a reader of the old columns reads them as before.
+Two-way door: every rule has a switch (`GATEHOUSE_STEP_SILENT_S=0`, `--keep-going`, `LANE_GATE_MEM_FLOOR_MB=0`, `LANE_GATE_SWAP_PAGES_S=0`); the two new `runs.tsv` columns are appended, so a reader of the old columns reads them as before.
 
 ### Load and time budget
 
@@ -60,7 +60,7 @@ n/a: the host's own gate user and repository.
 
 ### Public interface
 
-`lagrange-lane-gate REPO stats [--since TIME]`; `GATEHOUSE_STEP_SILENT_S`, `GATEHOUSE_PRECOMMIT_FIRST_RED`, `LANE_GATE_MEM_FLOOR_MB`, `LANE_GATE_SWAP_MAX_PCT`; `Lagrange.Loop.Limits.memory_hold/1`, `under_memory/3`.
+`lagrange-lane-gate REPO stats [--since TIME]`; `GATEHOUSE_STEP_SILENT_S`, `GATEHOUSE_PRECOMMIT_FIRST_RED`, `LANE_GATE_MEM_FLOOR_MB`, `LANE_GATE_SWAP_PAGES_S`; `Lagrange.Loop.Limits.memory_hold/1`, `under_memory/3`.
 
 ### Observability
 

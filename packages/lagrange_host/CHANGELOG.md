@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A lane claim and a loop turn wait on swap traffic, not on how full the swap is (`deployment/FR-9337`, `coding-loop/FR-10147`): with MemAvailable under twice the floor they wait while the host swaps over 256 pages a second. `LANE_GATE_SWAP_PAGES_S` replaces `LANE_GATE_SWAP_MAX_PCT`; the memory floor, memory pressure and io bounds are unchanged. Converge the loop and check hosts to apply it.
 - The proof of main keeps every step running and names the failed one when its queue ticket says local only. One check of main at a time runs in the new `check.slice` (CPU weight `lagrange_loop_check_cpu_weight` 1000, memory floor `lagrange_loop_check_memory_min_pct` 20 percent, also held on the slices above it). A run the host stops (exit 75 or 137) runs once more, and with no failed step its verdict is `lost`, not red. Converge the loop and check hosts to apply it.
 
 - A lane-gate seat keeps a whole Hex dep whose metadata lists an empty directory (`playwright_ex` lists `priv`, which Hex does not unpack); it was replaced before each run and the run refused with exit 75.
