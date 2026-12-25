@@ -1,15 +1,15 @@
 ## 1. No slot for the loop's VM or read-only commands (`coding-loop/FR-2170`)
 
-- [ ] 1.1 Write `coding-loop/FR-2170/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs`; then in `lagrange-mix` run the read-only commands before the work-tree test on the newest cached build (else the real mix at nice 19), and on a refused seat compile of `lagrange.loop` take the newest cached build instead of `admit_here`/`run_here`. {tokens: 25000} {tier: standard}
+- [x] 1.1 Write `coding-loop/FR-2170/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs`; then in `lagrange-mix` run the read-only commands before the work-tree test on the newest cached build (else the real mix at nice 19), and on a refused seat compile of `lagrange.loop` take the newest cached build instead of `admit_here`/`run_here`. {tokens: 25000} {tier: standard}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- keep `admit_here || run_here` for the VM's compile; classify `lagrange.loop metrics` after the work-tree test.
-  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-2170/S1` (the slot is locked by the watch) and `coding-loop/FR-2170/S2` (the slot wait line).
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- :701 `coding-loop/FR-2170/S1` (the slot is locked by the watch) and :731 `coding-loop/FR-2170/S2` (the slot wait line).
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_mix_test.exs` green.
 
 ## 2. The slot lease (`coding-loop/FR-2171`)
 
-- [ ] 2.1 Write `coding-loop/FR-2171/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs`; then let `take_slot` write the holder record, and on no free slot take over the oldest record older than `LAGRANGE_MIX_SLOT_MAX_S` through the next generation file `slot-N.G`, with the stderr and log line. Add `lagrange_loop_mix_slot_max_s: 7200` to the role defaults and `templates/lagrange-mix.env.j2`. {tokens: 20000} {tier: standard}
+- [x] 2.1 Write `coding-loop/FR-2171/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs`; then let `take_slot` write the holder record, and on no free slot take over the oldest record older than `LAGRANGE_MIX_SLOT_MAX_S` through the next generation file `slot-N.G`, with the stderr and log line. Add `lagrange_loop_mix_slot_max_s: 7200` to the role defaults and `templates/lagrange-mix.env.j2`. {tokens: 20000} {tier: standard}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- reclaim at any age; signal the holder on reclaim.
-  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-2171/S2` (the young slot is reclaimed) and `coding-loop/FR-2171/S1` (the holder is gone).
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- :784 `coding-loop/FR-2171/S2` (the young slot is reclaimed) and :764 `coding-loop/FR-2171/S1` (the holder is gone).
   Verify: as 1.1.
 
 ## 3. Gates and the hosts

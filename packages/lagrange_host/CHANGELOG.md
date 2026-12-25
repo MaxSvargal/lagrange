@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.loop` takes no fallback slot of `lagrange-mix` (`coding-loop/FR-2170`): with busy seats its VM runs on the newest cached build, and `mix help` and its `status`, `inbox`, `metrics`, `results`, `roadmap` and `log` start at once, also outside a work tree. A slot held over `lagrange_loop_mix_slot_max_s` (7200) seconds no longer counts toward the cap; its holder runs on (`coding-loop/FR-2171`). Converge the loop hosts to apply it.
 - `lagrange-mix` runs a command that reads only the source tree at once in the caller's tree, with no seat, build lock or compile (`deployment/FR-9364`): `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only `readonly`, `test_integrity`, `task_ledger` and `source_rules` where the project's gates give that step no compile need.
 - `lagrange-mix` makes the warm checkout of a busy light gate itself (`deployment/FR-12240`): a clone sharing the origin's objects, filled from the loop's seed pool (`lagrange_loop_mix_warm_seed`, written as `LAGRANGE_MIX_WARM_SEED`), filled again when `mix.lock` moves and removed after 7 unused days. Converge the loop hosts to apply both.
 - `lagrange-mix` sends a file edited in the second of the last `git add`; its copy of the index had a new mtime, so git took the file as unchanged.

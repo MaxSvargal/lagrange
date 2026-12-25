@@ -170,6 +170,8 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"MIX_DEPS_PATH", nil},
             {"MIX_BUILD_PATH", nil},
             {"MIX_BUILD_ROOT", nil},
+            {"LAGRANGE_MIX_RUN", nil},
+            {"GATEHOUSE_LOCAL_ONLY", nil},
             {"MIX_ENV", nil}
           ] ++ env
     )
