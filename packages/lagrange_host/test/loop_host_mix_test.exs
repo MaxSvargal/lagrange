@@ -636,6 +636,23 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "local mix"
   end
 
+  @tag scenario: "coding-loop/FR-1919/S9"
+  test "the seat's cleanup runs here at once under the disk floor, with no slot free", %{
+    tmp_dir: dir
+  } do
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_STAT", stat(dir, 80)},
+      {"LAGRANGE_MIX_LOCAL_SLOTS", "0"},
+      {"LAGRANGE_MIX_DISK_FLOOR_KB", "999999999999"},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "0"}
+    ]
+
+    {out, 0} = mix(dir, ["gatehouse.seat.prune"], env)
+    refute out =~ "under the floor"
+    assert log(dir) =~ "local mix gatehouse.seat.prune run fallback"
+  end
+
   defp pair(dir, busy) do
     [
       {"SECOND_STAT", stat(dir, busy)},

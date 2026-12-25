@@ -20,6 +20,10 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- keep the caller's `MIX_DEPS_PATH` for the run; drop the `reclaim` call of `room_here`.
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S7` (the shared deps path is logged) and `coding-loop/FR-1919/S8` (the old `.part` directory stays).
   Verify: as 1.1.
+- [x] 1.6 `admit_here` lets `gatehouse.seat.prune` run with neither room nor slot. Evidence: the daily cleanup of 130 timed out after an hour on 2026-12-24 ("all 4 fallback slots") and 2026-12-25 ("/tmp has 6690 MB free, under the floor of 8192 MB") while the disk filled to 98%. {tokens: 5000} {tier: standard}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- drop `makes_room` from `admit_here`.
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S9` (exit 75, "waited 0 s for a seat").
+  Verify: as 1.1.
 
 ## 2. The routing-fault alert (`coding-loop/FR-1920`)
 
