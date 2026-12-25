@@ -29,6 +29,7 @@
 #   CPUWeight=idle where one starts. A fallback run, here or on another host, says "build:fallback:HOST REASON" on
 #   stderr once and appends a row to $XDG_STATE_HOME/lagrange/build-fallback.log (coding-loop/FR-1920); HOST is
 #   LAGRANGE_MIX_SELF (the short host name) for a run here.
+#   `mix gatehouse.seat.prune` here waits for neither room nor a slot: it frees the disk the floor measures.
 #   A run here uses the deps of its tree's mix.lock, fetched once per lock and directory into
 #   LAGRANGE_MIX_CACHE/REPO/deps-LOCK, never a deps directory the caller names. Before its disk test the shim removes its own
 #   stale-* and *.part directories under LAGRANGE_MIX_CACHE older than an hour.
@@ -205,8 +206,12 @@ nested() {
   esac
 }
 
-# A run may start here: room first, then a slot; a nested one has both.
-admit_here() { nested || { room_here && take_slot; }; }
+# The seat's own cleanup frees the disk the floor measures: held by the floor or by a slot it would wait for the room
+# only it can make.
+makes_room() { [ "$task" = gatehouse.seat.prune ]; }
+
+# A run may start here: room first, then a slot; a nested one has both, and the seat's cleanup needs neither.
+admit_here() { nested || makes_room || { room_here && take_slot; }; }
 
 # Says "build:fallback:HOST REASON" once and logs its row.
 fell() {

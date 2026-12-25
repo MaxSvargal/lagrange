@@ -404,7 +404,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     File.mkdir_p!(libs)
 
     for lib <- Path.wildcard(Path.join(Mix.Project.build_path(), "lib/*")),
-        Path.basename(lib) != "lagrange_host",
+        Path.basename(lib) not in ~w(demo lagrange_host),
         do: File.ln_s!(lib, Path.join(libs, Path.basename(lib)))
 
     git(dir, ["-C", work, "add", "-A"])

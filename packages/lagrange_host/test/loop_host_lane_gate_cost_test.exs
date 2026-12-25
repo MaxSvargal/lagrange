@@ -319,11 +319,16 @@ exec "$@"
   end
 
   @tag scenario: "deployment/FR-9337/S2"
-  test "a full swap nothing moves in or out of admits a lane claim", %{tmp_dir: dir} do
+  test "a full swap nothing reads holds no claim back, one in traffic does", %{tmp_dir: dir} do
     meminfo(dir, 13_769, 8191, 2)
     swapped(dir, 7, 0)
+    File.write!(Path.join(dir, "memory"), "full avg10=1.50 avg60=1.00 avg300=1.00 total=1\n")
     {out, 0} = verb(dir, ["admission", "precommit"])
     assert out =~ "admit precommit", out
+
+    swapped(dir, 257, 0)
+    {out, 75} = verb(dir, ["admission", "precommit"])
+    assert out =~ "257 pages swapped in 1 s, over the bound 256", out
   end
 
   @tag scenario: "deployment/FR-9338/S1"
