@@ -38,16 +38,35 @@ A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those o
 - **WHEN** the entry claims it
 - **THEN** it takes its own seat
 
-### Requirement: `deployment/FR-9364` - a step that needs no compiled code runs without a compile seat
+### Requirement: `deployment/FR-9364` - a command that reads only the source tree runs in place, with no seat and no compile
 
-A light gate that names only steps whose `needs` hold no compile step, `readonly`, the format check and the `test_integrity` listing, SHALL run without taking a lane-gate seat and without compiling the project: on the loop host in the warm checkout's tree as `deployment/FR-2022` runs a local gate, under the checkout's lock, with no `mix compile` and no dependency compile. A request that also names a step needing the compile SHALL take a seat as before.
+`lagrange-mix` SHALL run a command that reads only the source tree at once in the caller's own tree, on the build that tree has: `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only `readonly`, `test_integrity`, `task_ledger` and `source_rules`, each of the last two only while its step in the project's gates needs no compile. Such a run SHALL take no lane-gate seat, no fallback slot and no Mix build lock, SHALL call its Mix task by module so that no project alias runs before it, and SHALL compile nothing. `source_rules` SHALL need the compile only when the project names or ships rule modules of its own, or a dependency's rule modules are not built. A command that cannot start so, with no build of its task or a formatter plugin that is not built, SHALL say why in one line and go to a seat as `deployment/FR-1676` and `deployment/FR-2022` set.
 
-#### Scenario: readonly runs beside held seats {#deployment/FR-9364/S1}
-- **GIVEN** every seat of the repository held and a request `mix:SPEC` of `gatehouse.step readonly --format json`
-- **WHEN** the shim sends it
-- **THEN** it runs at once in the warm checkout, prints the step's JSON, takes no seat and starts no compile
+#### Scenario: a source-tree command runs beside held seats and a held build lock {#deployment/FR-9364/S1}
+- **GIVEN** every seat of the repository held, the tree's Mix build lock held, and a project whose alias compiles before `gatehouse.step`
+- **WHEN** `format FILE`, `gatehouse.step readonly` or `gatehouse.openspec.task` runs through the shim
+- **THEN** it runs at once in the caller's tree, takes no seat, compiles nothing, and exits with the task's exit
 
-#### Scenario: a compiling step still waits {#deployment/FR-9364/S2}
-- **GIVEN** the seats of S1 and a request of `gatehouse.step credo`
-- **WHEN** the shim sends it
-- **THEN** it waits for a seat as `deployment/FR-1676` sets
+#### Scenario: a step that needs compiled code still waits {#deployment/FR-9364/S2}
+- **GIVEN** the seats of S1 and a project that holds its own rule modules
+- **WHEN** `gatehouse.step source_rules` or `gatehouse.step credo` runs through the shim
+- **THEN** it does not run in place and goes to a seat or the warm checkout
+
+### Requirement: `deployment/FR-12240` - the shim makes and keeps the warm checkout from the loop's seed
+
+With `LAGRANGE_MIX_WARM_SEED` set, which the `loop_host` role sets to the loop's seed pool (`coding-loop/FR-446`), `lagrange-mix` SHALL make the warm checkout of `deployment/FR-2022` itself on its first use, while this host has room and the sent tree's `mix.lock` is that of its merge base with main: a clone sharing the origin's objects, its `deps` hard-linked and its dependency builds copied from the seed of that `mix.lock`, else fetched. The fill SHALL run beside the command, which takes the first of a free seat and the filled checkout. It SHALL fill a checkout it made again when that `mix.lock` moved, and remove one that no run used for 7 days. It SHALL never fill or remove a checkout a person placed. Neither the fill nor the run SHALL read or write the caller's repository or build through an inherited git or Mix variable.
+
+#### Scenario: the first busy light run makes the checkout {#deployment/FR-12240/S1}
+- **GIVEN** no warm checkout, a seed pool, and a caller with `GIT_DIR`, `GIT_INDEX_FILE` and `MIX_BUILD_ROOT` set
+- **WHEN** a busy light gate runs through the shim
+- **THEN** it says the checkout is being filled, then runs in the new warm checkout whose `deps` came from the seed, and the caller's branch, HEAD and build are as before
+
+#### Scenario: a made checkout follows the mix.lock of main {#deployment/FR-12240/S2}
+- **GIVEN** a checkout the shim made, a moved `mix.lock` on main, and no seed of it
+- **WHEN** a busy light gate of a tree with the new `mix.lock` runs
+- **THEN** the checkout is filled again, its `deps` fetched, and the gate runs there; a seat that frees during a fill takes the gate
+
+#### Scenario: an unused made checkout goes {#deployment/FR-12240/S3}
+- **GIVEN** a made checkout last used 9 days ago, one used yesterday, and one a person placed
+- **WHEN** the shim runs
+- **THEN** only the first is removed

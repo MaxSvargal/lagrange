@@ -24,13 +24,18 @@ The callers inside the VM already overflow at once: the precommit offload (`Gate
 
 - The callers that already overflow at once (above): unchanged.
 - A heavy gate, and the loop's own VM (`lagrange.loop`): unchanged; they wait for a seat or fall back as before.
-- Creating or refreshing the warm checkout: the operator places it (the RESHER bridge's clone serves); a stale one is refused by its `mix.lock`.
+- Filling or removing a warm checkout a person placed: a stale one is refused by its `mix.lock`.
 - A nested `mix` the local run starts goes through the shim, as a fallback's does today.
 
 ## Also (lane lgwaste-1220, 2026-12-20)
 
 - **Join a run of the same spec and tree (`deployment/FR-9363`).** Measured on 178: three `gatehouse.step readonly --format json` runs at tree `h:56e18c7406` ran at once on three RESHER seats for 8 to 21 minutes each. `lagrange-lane-gate` joins a precommit, prepush or step run of one tree and gate (`deployment/FR-447`), but keys a `mix:` gate by its own process id (`deployment/FR-1677`), so every `mix:` request takes a seat.
-- **Run a compile-free step without a compile seat (`deployment/FR-9364`).** `readonly`, the format check and the `test_integrity` listing need no compiled code, yet each takes a full seat and its compile.
+- **Run a compile-free command in place (`deployment/FR-9364`).** `readonly`, `format`, `test_integrity`, `task_ledger` and `gatehouse.openspec.task` need no compiled application, yet each takes a full seat and its compile.
+
+## Also (lane lgwarm-1225, 2026-12-25)
+
+- Run aaf8d938 waited from 02:47 to 03:51 for its `source_rules` step: 90 refusals, then `build:fallback` and "Compiling 6451 files (.ex)". No account of the loop host had a warm checkout, so `deployment/FR-2022` never ran there.
+- **The shim makes the warm checkout (`deployment/FR-12240`)** from the seed pool the loop already keeps, so no second pool, timer or copy per account of `deps` is added.
 
 ## Capabilities
 
@@ -41,7 +46,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: `deployment/FR-2022` (added); it narrows the wait of `deployment/FR-1676` for a light gate.
-- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) and `deployment/FR-9364` (added).
+- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) `deployment/FR-9364` (added) and `deployment/FR-12240` (added).
 
 ## Metric
 

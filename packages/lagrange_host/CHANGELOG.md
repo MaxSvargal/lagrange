@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `lagrange-mix` runs a command that reads only the source tree at once in the caller's tree, with no seat, build lock or compile (`deployment/FR-9364`): `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only `readonly`, `test_integrity`, `task_ledger` and `source_rules` where the project's gates give that step no compile need.
+- `lagrange-mix` makes the warm checkout of a busy light gate itself (`deployment/FR-12240`): a clone sharing the origin's objects, filled from the loop's seed pool (`lagrange_loop_mix_warm_seed`, written as `LAGRANGE_MIX_WARM_SEED`), filled again when `mix.lock` moves and removed after 7 unused days. Converge the loop hosts to apply both.
+- `lagrange-mix` sends a file edited in the second of the last `git add`; its copy of the index had a new mtime, so git took the file as unchanged.
 - A lane claim and a loop turn wait on swap traffic, not on how full the swap is (`deployment/FR-9337`, `coding-loop/FR-10147`): with MemAvailable under twice the floor they wait while the host swaps over 256 pages a second. `LANE_GATE_SWAP_PAGES_S` replaces `LANE_GATE_SWAP_MAX_PCT`; the memory floor, memory pressure and io bounds are unchanged. Converge the loop and check hosts to apply it.
 - The proof of main keeps every step running and names the failed one when its queue ticket says local only. One check of main at a time runs in the new `check.slice` (CPU weight `lagrange_loop_check_cpu_weight` 1000, memory floor `lagrange_loop_check_memory_min_pct` 20 percent, also held on the slices above it). A run the host stops (exit 75 or 137) runs once more, and with no failed step its verdict is `lost`, not red. Converge the loop and check hosts to apply it.
 

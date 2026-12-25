@@ -141,6 +141,25 @@ defmodule Gatehouse.SourceRules do
         do: module
   end
 
+  @doc """
+  Whether `run/1` finds its rule modules with no compile of this project (`deployment/FR-9364`):
+  `root` names none of its own, and each dependency that ships some is built.
+  """
+  def built?(root \\ Gatehouse.Config.root()) do
+    Keyword.get(Gatehouse.Config.section(:source_rules, root), :modules, []) == [] and
+      not ships?(root) and
+      Enum.all?(Mix.Project.deps_paths(), fn {app, path} ->
+        not ships?(path) or Application.load(app) in [:ok, {:error, {:already_loaded, app}}]
+      end)
+  end
+
+  defp ships?(path) do
+    case File.read(Path.join(path, "mix.exs")) do
+      {:ok, text} -> text =~ "gatehouse_source_rules:"
+      _ -> false
+    end
+  end
+
   @doc "The names of the rules of `modules`."
   def names(modules), do: for(module <- modules, rule <- module.rules(), do: rule.name)
 

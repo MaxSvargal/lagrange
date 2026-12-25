@@ -38,8 +38,8 @@ defmodule LagrangeHost.LoopHostMixTest do
     "mix" => ~S"""
     #!/bin/sh
     [ "$1" = deps.get ] && { echo "Resolving Hex dependencies"; exit 0; }
-    echo "seat build root ${MIX_BUILD_ROOT:-none}" >> "$STUB_LOG"
     echo "seat mix $* in ${PWD##*/} env ${MIX_ENV:-none} deps ${MIX_DEPS_PATH:-none}" >> "$STUB_LOG"
+    echo "seat build root ${MIX_BUILD_ROOT:-none}" >> "$STUB_LOG"
     [ -e _build/dev/keep ] && echo "seat has the sender's _build" >> "$STUB_LOG"
     echo "Compiling 3 files (.ex)"
     case "$1" in
@@ -92,7 +92,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     shift
     shift
     for a; do case "$a" in --*) echo "gate arg $a" >> "$STUB_LOG" ;; esac; done
-    exec bash "$LANE_GATE" "$@"
+    exec env -u MIX_BUILD_ROOT bash "$LANE_GATE" "$@"
     """,
     "busy-ssh" => ~S"""
     #!/bin/bash
@@ -241,6 +241,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"XDG_STATE_HOME", Path.join(dir, "state")},
           {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "gate.env")},
           {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+          {"LAGRANGE_LANE_GATE_CGROUP_ROOT", Path.join(dir, "none")},
           {"LAGRANGE_MIX_CONF", Path.join(dir, "none.env")},
           {"LAGRANGE_MIX_HOST", "gate@seat"},
           {"LAGRANGE_MIX_REAL", Path.join(bin, "local-mix")},
@@ -254,6 +255,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"LANE_GATE_RUN", nil},
           {"MIX_DEPS_PATH", nil},
           {"MIX_BUILD_PATH", nil},
+          {"MIX_BUILD_ROOT", nil},
           {"MIX_ENV", nil}
         ],
       &List.keymember?(env, elem(&1, 0), 0)
@@ -279,7 +281,7 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   @tag scenario: "coding-loop/FR-1919/S1"
-  test "a MIX_BUILD_ROOT in the caller's tree is not sent: the seat builds in its own _build",
+  test "a MIX_BUILD_ROOT in the tree of the caller is not sent: the seat builds in its own _build",
        %{tmp_dir: dir, work: work} do
     root = Path.join(work, "_build/as-dev2bel")
     {out, status} = mix(dir, ["format", "--check-formatted"], [{"MIX_BUILD_ROOT", root}])
@@ -866,6 +868,7 @@ defmodule LagrangeHost.LoopHostMixTest do
         ] ++
           [
             JSON.encode!(%{
+              "lagrange_loop_owner" => %{"name" => "looper"},
               "lagrange_loop_check_hosts" => [
                 %{"host" => "gate@178.0.0.1", "repos" => ["lagrange"]},
                 %{"host" => "gate@130.0.0.1", "repos" => ["lagrange"]}
@@ -883,6 +886,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.read!(dest) =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_KEY=/etc/lagrange/check-host.key\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_REAL=/usr/local/bin/mix\n"
+    assert File.read!(dest) =~ "LAGRANGE_MIX_WARM_SEED=/home/looper/loops/_loop/warm\n"
 
     tasks = YamlElixir.read_from_file!(Path.join(@role, "tasks/nobuild.yml"))
     links = for t <- tasks, f = t["ansible.builtin.file"], f["state"] == "link", do: f["dest"]
@@ -936,7 +940,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       render(
         Path.join(@role, "templates/lagrange-mix.env.j2"),
         Path.join(dir, "mix.env"),
-        fleet_vars
+        Map.put(fleet_vars, "lagrange_loop_owner", %{"name" => "looper"})
       )
 
     assert env =~ "LAGRANGE_MIX_HOST=\"gate@178.0.0.1\"\n"
