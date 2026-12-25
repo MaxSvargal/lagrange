@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `source_rules` needs the compile step only when the project names or ships rule modules of its own, or a dependency's rule modules are not built (`deployment/FR-9364`).
+- `Gatehouse.MergeDrivers.config/1` lists the `bookkeeping` driver too: a loop's checkout did not register it, so ceilings, baselines and the archive index merged as text there and `check/2` did not say so.
+- The `pre-commit` hook formats in a merge commit only what the merge itself wrote (`verification/FR-1290`): it formatted every file the other side brought, so a loop's merge of a moved base never ended its commit.
 - A step that timed out on a call while the host stalls on CPU or memory runs once more, and a second such end is `environment: host` (exit 75), not a red.
 
 - `mix gatehouse.hotfix.land BRANCH...` lands named branches as one batch (`landing/FR-009`): a conflicting one is skipped and named, generated files are rewritten, landed files formatted, and `land: [prove: COMMAND]` queued after the push. A `main` that moved is merged and proved again, three times in all, for a single fix too.

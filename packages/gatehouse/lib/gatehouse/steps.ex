@@ -299,7 +299,7 @@ defmodule Gatehouse.Steps do
       inputs: &Gatehouse.Base.inputs/0,
       actor: true,
       guards: :security,
-      needs: [@compile_step],
+      needs: if(Gatehouse.SourceRules.built?(), do: [], else: [@compile_step]),
       load: :steady,
       fix: {:edit, "each file:line above, or permit it in its rule"}
     }

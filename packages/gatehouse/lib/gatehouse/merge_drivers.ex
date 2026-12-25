@@ -30,12 +30,14 @@ defmodule Gatehouse.MergeDrivers do
   @doc """
   The git config of each driver, for a checkout whose `tasks` script is
   `script`; the `record` (`Gatehouse.MergeDrivers.Record`,
-  `coding-loop/FR-961`) and `po` scripts are its siblings.
+  `coding-loop/FR-961`), `po` and `bookkeeping` (`verification/FR-050`)
+  scripts are its siblings.
   """
   @spec config(Path.t()) :: [{String.t(), String.t()}]
   def config(script) do
     record = Path.join(Path.dirname(script), "record_merge.exs")
     po = Path.join(Path.dirname(script), "po_merge.exs")
+    bookkeeping = Path.join(Path.dirname(script), "bookkeeping_merge.exs")
 
     [
       {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
@@ -45,7 +47,9 @@ defmodule Gatehouse.MergeDrivers do
       {"merge.record.name", "generated records, the side that names the merged tree"},
       {"merge.record.driver", "elixir #{record} %O %A %B %P"},
       {"merge.po.name", "gettext catalogs, by msgctxt and msgid"},
-      {"merge.po.driver", "elixir #{po} %O %A %B %P %L"}
+      {"merge.po.driver", "elixir #{po} %O %A %B %P %L"},
+      {"merge.bookkeeping.name", "Bookkeeping rows"},
+      {"merge.bookkeeping.driver", "elixir #{bookkeeping} %O %A %B %P %L"}
     ]
   end
 

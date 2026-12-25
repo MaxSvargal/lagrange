@@ -23,12 +23,17 @@ A lane-gate run of class `lane` sent without `--keep-going` SHALL run with `GATE
 
 ### Requirement: `deployment/FR-9337` - a lane claim waits while memory is short
 
-While `/proc/meminfo` (or `LAGRANGE_LANE_GATE_MEMINFO`) is readable, a claim of class `lane` that is not a main prove SHALL be refused as a host refusal, before the measured admission: with `MemAvailable A MB under the floor F MB; the host is busy` while `MemAvailable` is under `LANE_GATE_MEM_FLOOR_MB` (default 8192), else with `swap S% in use, over the bound B%, with MemAvailable A MB under T MB; the host is busy` while swap in use is over `LANE_GATE_SWAP_MAX_PCT` (default 50) of `SwapTotal` and `MemAvailable` is under twice the floor. 0 SHALL turn a bound off. A landing SHALL NOT be refused by this rule.
+While `/proc/meminfo` (or `LAGRANGE_LANE_GATE_MEMINFO`) is readable, a claim of class `lane` that is not a main prove SHALL be refused as a host refusal, before the measured admission: with `MemAvailable A MB under the floor F MB; the host is busy` while `MemAvailable` is under `LANE_GATE_MEM_FLOOR_MB` (default 8192), else with `N pages swapped in 1 s, over the bound B, with MemAvailable A MB under T MB; the host is busy` while the pages swapped in and out over one second (`/proc/vmstat`, or `LAGRANGE_LANE_GATE_VMSTAT`) are over `LANE_GATE_SWAP_PAGES_S` (default 256) and `MemAvailable` is under twice the floor. How full the swap is SHALL refuse nothing. 0 SHALL turn a bound off. A landing SHALL NOT be refused by this rule.
 
 #### Scenario: a short host holds a lane claim back {#deployment/FR-9337/S1}
-- **GIVEN** `MemAvailable` 4000 MB, then 12000 MB with the swap full, then 30000 MB with the swap full
+- **GIVEN** `MemAvailable` 4000 MB, then 12000 MB with 257 pages swapped in a second, then 30000 MB with the same traffic
 - **WHEN** `lagrange-lane-gate demo admission precommit` runs each time
-- **THEN** the first two wait, naming the floor and the swap, and the third admits
+- **THEN** the first two wait, naming the floor and the swap traffic, and the third admits
+
+#### Scenario: a full, still swap holds nobody back {#deployment/FR-9337/S2}
+- **GIVEN** `MemAvailable` 13769 MB, 2 MB of 8191 MB swap free and 7 pages swapped in a second
+- **WHEN** `lagrange-lane-gate demo admission precommit` runs
+- **THEN** it admits
 
 ### Requirement: `deployment/FR-9338` - the lane gate stops only a loaded seat unit
 
@@ -38,3 +43,12 @@ While `/proc/meminfo` (or `LAGRANGE_LANE_GATE_MEMINFO`) is readable, a claim of 
 - **GIVEN** seat 1's lock held by a dead pid and its unit not listed
 - **WHEN** a precommit claims a seat
 - **THEN** it runs on seat 1, and no `systemctl --user stop lagrange-lane-gate-demo-1` runs
+
+### Requirement: `deployment/FR-9394` - a converge installs the gate scripts before a setup asks them for a seat
+
+The `loop_host` role SHALL write `lagrange-lane-gate`, `lagrange-mix-seat`, `lagrange-seat-fetch` and `lagrange-killshield` before it runs the loop owner's profile, checkouts and setup, so the setup's `mix lagrange.loop` is admitted by the rules of the commit being converged.
+
+#### Scenario: a changed admission rule reaches a busy host {#deployment/FR-9394/S1}
+- **GIVEN** a host whose installed `lagrange-lane-gate` refuses every lane claim by a rule the converged commit replaced
+- **WHEN** the role runs with a setup due
+- **THEN** the new entry is in place before the setup claims a seat

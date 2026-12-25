@@ -35,6 +35,13 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
 
   defp static(gate), do: Enum.reject(Gatehouse.Gates.steps(gate), &(&1.name in @stages))
 
+  @tag scenario: "deployment/FR-9364/S1"
+  test "a guard that reads the diff alone needs no compile" do
+    for step <- Ops.Gates.list(:precommit), step.name in ["readonly", "task_ledger"] do
+      assert step.needs == ["deps_own"], step.name
+    end
+  end
+
   @tag scenario: "testing/FR-1116/S1"
   test "S1 every static step of both gates has a class, and every class names a step" do
     classes = Ops.Gates.classes()

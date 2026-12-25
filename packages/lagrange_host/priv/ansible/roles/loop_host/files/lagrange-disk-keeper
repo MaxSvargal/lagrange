@@ -30,19 +30,27 @@
 #
 # The pass takes the host's walk lock (LAGRANGE_WALK_LOCK, /run/lagrange-walk.lock) and waits up to
 # LAGRANGE_WALK_LOCK_WAIT (900) s for it, so it never walks beside the health pass's disk walk; past the wait it exits 75.
-# The reclaim walk goes one top entry of a home at a time, from where the last pass stopped (the entry named in
-# LAGRANGE_DISK_KEEPER_STATE/cursor-HOME, /var/lib/lagrange/disk-keeper), and stops after LAGRANGE_DISK_KEEPER_WALL
-# (540) s of it, the entry it stops in being the next pass's first; a pass always finishes one entry or removes one
-# record. The mix deps caches of a home go once a pass has finished the round of its entries: the build links they must
-# keep are known only then (deployment/FR-9393).
+# A pass ends LAGRANGE_DISK_KEEPER_WALL (540) s after its start, the wait included, plus at most one step of
+# LAGRANGE_DISK_KEEPER_STEP (30) s; the steps before the reclaim end at a third of the wall. After a wait longer than the
+# wall each step still does one unit. The log step and the reclaim
+# go one small unit (a directory, a checkout, one removal) at a time over a list of units still to do, kept with the
+# round's _build paths in LAGRANGE_DISK_KEEPER_STATE/cursor-ROOT (/var/lib/lagrange/disk-keeper; only root has that
+# default) and saved as it goes, so the next pass goes on from there, after a kill too. A pass does at least one unit and
+# starts with the root served longest ago. What it removes it first renames to PATH.lagrange-gone-PID, so no build sees
+# half a directory. The mix deps caches of a home come last in its round: the build links they must keep are known only
+# then (deployment/FR-9393).
 set -uo pipefail
-
+shopt -s nullglob dotglob
+SECONDS=0
 lock="${LAGRANGE_WALK_LOCK:-/run/lagrange-walk.lock}"
 if { exec 9>>"$lock"; } 2>/dev/null && ! flock -w "${LAGRANGE_WALK_LOCK_WAIT:-900}" 9; then
   printf '<4>lagrange-disk-keeper: another walk held %s for %s s, pass skipped\n' "$lock" "${LAGRANGE_WALK_LOCK_WAIT:-900}" >&2
   exit 75
 fi
-state="${LAGRANGE_DISK_KEEPER_STATE:-/var/lib/lagrange/disk-keeper}"
+state="${LAGRANGE_DISK_KEEPER_STATE:-}"
+[ -n "$state" ] || [ "$EUID" != 0 ] || state=/var/lib/lagrange/disk-keeper
+wall="${LAGRANGE_DISK_KEEPER_WALL:-540}"
+deadline=$(( wall / 3 ))
 
 path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held=
 while [ $# -gt 0 ]; do
@@ -76,6 +84,13 @@ step() {
   printf 'freed %d MiB: %s\n' "$(( freed / 1048576 ))" "$name"
 }
 
+# Runs a command for at most what is left of the wall, or one step; 124 when it was stopped.
+bounded() {
+  local left=$(( deadline - SECONDS )) step="${LAGRANGE_DISK_KEEPER_STEP:-30}"
+  timeout -k 5 "$(( left > step ? left : step ))" "$@"
+}
+over() { [ "$SECONDS" -ge "$deadline" ]; }
+
 # Adds the byte counts on stdin, one per line, to `freed`.
 count() { freed=$(( freed + $(awk '{ s += $1 } END { printf "%d", s }') )); }
 
@@ -88,14 +103,14 @@ count_docker() {
 apt_clean() {
   local cached
   cached="$(find /var/cache/apt -xdev -ignore_readdir_race -type f \( -path '*/archives/*' ! -name lock -o -name '*.bin' \) -printf '%s\n' 2>/dev/null)"
-  apt-get clean && count <<<"$cached"
+  bounded apt-get clean && count <<<"$cached"
 }
 
 docker_prune() {
   local sock="$1" out
-  out="$(DOCKER_HOST="unix://$sock" docker builder prune --force)" || return 1
+  out="$(DOCKER_HOST="unix://$sock" bounded docker builder prune --force)" || return 1
   count_docker <<<"$out"
-  out="$(DOCKER_HOST="unix://$sock" docker image prune --force)" || return 1
+  out="$(DOCKER_HOST="unix://$sock" bounded docker image prune --force)" || return 1
   count_docker <<<"$out"
 }
 
@@ -107,38 +122,32 @@ old_files() {
   [ "${1:-}" = --top ] && depth=(-maxdepth 1) && shift
   for d; do [ -d "$d" ] && dirs+=("$d"); done
   [ "${#dirs[@]}" -gt 0 ] || return 0
-  out="$(LC_ALL=C find "${dirs[@]}" -xdev -ignore_readdir_race "${depth[@]}" -type f -name "$pattern" \
-    -mtime "+$days" -delete -printf 'size %s\n' 2>&1)" || rc=1
+  out="$(LC_ALL=C bounded find "${dirs[@]}" -xdev -ignore_readdir_race "${depth[@]}" -type f -name "$pattern" \
+    -mtime "+$days" -delete -printf 'size %s\n' 2>&1)" || rc=$?
   count < <(awk '$1 == "size" { print $2 }' <<<"$out")
+  [ "$rc" != 124 ] || return 124
   errors="$(grep -v -e '^size ' -e ': No such file or directory$' -e '^$' <<<"$out")"
   [ -n "$errors" ] && printf '%s\n' "$errors" >&2 && return 1
   [ "$rc" = 0 ] || grep -q ': No such file or directory$' <<<"$out"
 }
 
-# DIR and the directories at most two levels under it, NUL-separated, leaving out symlinks, git checkouts
-# (a directory holding .git) and every .git, deps, _build and node_modules with what is under them.
-log_dirs() {
-  local level=("$1") next d sub depth
-  shopt -s nullglob dotglob
-  for depth in 0 1 2; do
-    next=()
-    for d in "${level[@]}"; do
-      printf '%s\0' "$d"
-      [ "$depth" -lt 2 ] || continue
-      for sub in "$d"/*/; do
-        sub="${sub%/}"
-        case "${sub##*/}" in .git | deps | _build | node_modules) continue ;; esac
-        [ -L "$sub" ] || [ -e "$sub/.git" ] || next+=("$sub")
-      done
+# The old logs directly in DIR, then its directories, LEVELS deep, leaving out symlinks, git checkouts (a directory
+# holding .git) and every .git, deps, _build and node_modules with what is under them.
+visit_logs() {
+  local levels="$1" dir="$2" sub found units=() rc=0
+  [ -d "$dir" ] || return 0
+  found=("$dir"/*.log)
+  [ "${#found[@]}" = 0 ] || old_files "$log_days" '*.log' --top "$dir" || rc=$?
+  [ "$rc" != 124 ] || return 124
+  if [ "$levels" -gt 0 ]; then
+    for sub in "$dir"/*/; do
+      sub="${sub%/}"
+      case "${sub##*/}" in .git | deps | _build | node_modules) continue ;; esac
+      [ -L "$sub" ] || [ -e "$sub/.git" ] || units+=("logs$(( levels - 1 ))"$'\t'"$sub")
     done
-    level=("${next[@]}")
-  done
-}
-
-old_logs() {
-  local dirs
-  mapfile -d '' dirs < <(log_dirs "$1")
-  old_files "$log_days" '*.log' --top "${dirs[@]}"
+    push "${units[@]}"
+  fi
+  return "$rc"
 }
 
 # The top entries of $tmp a live process has as its cwd or an open file, one tmpfiles `x` line each; a name
@@ -161,180 +170,242 @@ proc_paths() {
 
 free_percent() { df -Pk -- "$path" | awk 'NR == 2 && $2 > 0 { printf "%d", $4 * 100 / $2 }'; }
 
-# True when a live process of the pass's snapshot is at or under DIR, or nothing in DIR (and its EXTRA top entries)
-# changed within DAYS.
-held_dir() { grep -qxF -e "$1" <<<"$procs" || grep -qF -e "$1/" <<<"$procs"; }
-quiet() {
-  local d="$1" days="$2" since
-  shift 2
-  since="@$(( $(date +%s) - days * 86400 ))"
-  [ -z "$(find "$d" "$@" -newermt "$since" -print -quit 2>/dev/null)" ]
+cursor_of() {
+  local name="${1//\//_}"
+  [ "${#name}" -le 200 ] || name="${name: -200}"
+  printf '%s/cursor-%s' "$state" "$name"
 }
 
-# Removes DIR whole and adds its size to `freed`.
-drop() {
-  local size
-  size="$(du -sxb -- "$1" 2>/dev/null | cut -f1)"
-  rm -rf --one-file-system -- "$1" || return 1
-  printf 'removed %s\n' "$1"
-  freed=$(( freed + ${size:-0} ))
-  progressed=1
+# The roots NAME..., the one whose list was saved longest ago first, so a large root never starves the others.
+oldest_first() {
+  local name
+  for name; do printf '%s\t%s\n' "$(stat -c %.9Y -- "$(cursor_of "$name")" 2>/dev/null || echo 0)" "$name"; done |
+    sort -s -n -k1,1 | cut -f2-
 }
 
-# One walk of HOME: NUL-terminated "KIND<TAB>PATH" records, KIND cache (_build or deps), wt (a .git file) or git (an
-# aborted git write older than the quiet days), never in a top dot directory of HOME.
-home_walk() {
-  local level=("$1") next d sub mounts subs first="${2:-}"
-  mounts="$(awk '{ print $5 }' /proc/self/mountinfo 2>/dev/null)"
-  shopt -s nullglob dotglob
-  while [ "${#level[@]}" -gt 0 ]; do
-    next=()
-    for d in "${level[@]}"; do
-      if [ -n "$first" ]; then subs=("$first/"); else subs=("$d"/*/); fi
-      for sub in "${subs[@]}"; do
-        sub="${sub%/}"
-        [ ! -L "$sub" ] && [[ $'\n'"$mounts"$'\n' != *$'\n'"$sub"$'\n'* ]] || continue
-        case "$sub" in
-          "$1"/.* | */node_modules) ;;
-          */_build | */deps) printf 'cache\t%s\0' "$sub" ;;
-          *.git) git_temps "$sub" ;;
-          *)
-            if [ -e "$sub/.git" ]; then
-              checkout "$sub"
-              next+=("$sub"/.claude/worktrees*/)
-            elif [ ! -e "$sub/PG_VERSION" ]; then
-              next+=("$sub")
-            fi
-            ;;
-        esac
-      done
-    done
-    level=("${next[@]%/}")
-    first=
-  done
+# Adds units, "KIND<TAB>PATH" each, to the top of the list, the first on top.
+push() {
+  local i
+  for (( i = $#; i > 0; i-- )); do todo+=("${!i}"); done
 }
 
-git_temps() {
-  find "$1/objects" -maxdepth 2 -type f \( -name 'tmp_pack_*' -o -name 'tmp_obj_*' -o -name 'tmp_idx_*' \) \
-    -mtime "+$quiet_days" -printf 'git\t%p\0' 2>/dev/null
+# Renamed into place, so a kill leaves the old list or the new one. The .new file is opened only when it does not exist:
+# others may write in the state directory.
+save() {
+  saved_at="$SECONDS"
+  [ -n "$state" ] || return 0
+  {
+    mkdir -p -- "$state" && rm -f -- "$cursor.new" && set -C &&
+      printf '%s\0' round "${todo[@]}" "${builds[@]}" "${linked[@]}" >"$cursor.new" && mv -f -- "$cursor.new" "$cursor"
+    set +C
+  } 2>/dev/null
 }
 
-# The records of the checkout at $1.
-checkout() {
-  local p
-  if [ -f "$1/.git" ]; then printf 'wt\t%s\0' "$1/.git"; else git_temps "$1/.git"; fi
-  for p in "$1"/_build "$1"/deps "$1"/*/_build "$1"/*/deps "$1"/*/*/_build "$1"/*/*/deps; do
-    case "${p%/*}/" in */_build/* | */deps/* | */node_modules/* | */.git/*) continue ;; esac
-    [ ! -d "$p" ] || [ -L "$p" ] || printf 'cache\t%s\0' "$p"
-  done
-}
-
-# Reclaims the records of one entry; past the wall it stops only when the pass has removed something or finished an
-# entry: a record it keeps comes first again in every pass, so stopping at one would never reach the rest.
-reclaim_home() {
-  local kind p d gitdir rc=0
-  while IFS=$'\t' read -r -d '' kind p; do
-    if [ -n "$progressed" ] && [ "$(date +%s)" -ge "$deadline" ]; then stopped_in=1; break; fi
-    case "$kind" in
-      cache)
-        d="${p%/*}"
-        case "$d/" in */_loop/warm/*) continue ;; esac
-        [ -f "$d/mix.exs" ] && [ ! -L "$p" ] || continue
-        held_dir "$d" && continue
-        quiet "$d" "$quiet_days" -mindepth 1 -maxdepth 1 ! -name _build ! -name deps && quiet "$p" "$quiet_days" || continue
-        drop "$p" || rc=1
-        ;;
-      wt)
-        d="${p%/.git}"
-        gitdir="$(sed -n 's/^gitdir: //p' "$p" 2>/dev/null)"
-        [ -n "$gitdir" ] || continue
-        case "$gitdir" in /*) ;; *) gitdir="$d/$gitdir" ;; esac
-        [ ! -e "$gitdir" ] || continue
-        [ -d "$d" ] && [ -e "$d/.git" ] || continue
-        [ -z "$(find "$d" -mindepth 2 -name .git -print -quit 2>/dev/null)" ] || continue
-        held_dir "$d" && continue
-        quiet "$d" "$dead_days" -maxdepth 1 || continue
-        drop "$d" || rc=1
-        ;;
-      git)
-        held_dir "$p" && continue
-        drop "$p" || rc=1
-        ;;
+# Goes on with the round of ROOT, or starts one with UNITS, until the list is empty or the wall is reached. A unit that
+# ran out of time comes first in the next pass; one that had this pass to itself is left for the next round.
+walk() {
+  local root="$1" cursor todo=() builds=() linked=() saved=() unit kind saved_at rc=0 code
+  shift
+  cursor="$(cursor_of "$root")"
+  [ -z "$state" ] || [ ! -O "$cursor" ] || [ -L "$cursor" ] || mapfile -d '' saved <"$cursor"
+  [ "${saved[0]:-}" = round ] || saved=(round)
+  for unit in "${saved[@]:1}"; do
+    case "$unit" in
+      build$'\t'*) builds+=("$unit") ;;
+      linked$'\t'*) linked+=("$unit") ;;
+      *) todo+=("$unit") ;;
     esac
-  done < <([ "${#records[@]}" = 0 ] || printf '%s\0' "${records[@]}")
-  return "$rc"
-}
-
-# The top entries of HOME, from the one the last pass stopped at, each walked and reclaimed on its own while the wall
-# lasts. A cycle is done when a pass reaches the last entry, however many passes it took: `records` then holds the
-# records of every entry of the cycle for the mix deps caches.
-reclaim_entries() {
-  local home="$1" cursor_file records_file entries=() e i start=0 all=() rc=0 cursor
-  cursor_file="$state/cursor-${home//\//_}"
-  records_file="$state/records-${home//\//_}"
-  shopt -s nullglob
-  for e in "$home"/*/; do entries+=("${e%/}"); done
-  read -r cursor <"$cursor_file" 2>/dev/null || cursor=
-  for i in "${!entries[@]}"; do [ "${entries[$i]}" != "$cursor" ] || start="$i"; done
-  [ "$start" = 0 ] || mapfile -d '' all <"$records_file" 2>/dev/null
-  cursor= cycle_done=1
-  for e in "${entries[@]:start}"; do
-    if [ -n "$progressed" ] && [ "$(date +%s)" -ge "$deadline" ]; then cursor="$e" cycle_done=; break; fi
-    stopped_in=
-    case "${e##*/}" in .*) continue ;; esac
-    mapfile -d '' records < <(home_walk "$home" "$e")
-    reclaim_home || rc=1
-    all+=("${records[@]}")
-    progressed=1
-    if [ -n "$stopped_in" ]; then cursor="$e" cycle_done=; break; fi
   done
-  records=("${all[@]}")
-  if mkdir -p -- "$state" 2>/dev/null; then
-    if [ -n "$cycle_done" ]; then
-      rm -f -- "$records_file"
-    else
-      { [ "${#all[@]}" = 0 ] || printf '%s\0' "${all[@]}"; } >"$records_file.new" && mv -f -- "$records_file.new" "$records_file"
-    fi
-    printf '%s\n' "$cursor" >"$cursor_file.new" && mv -f -- "$cursor_file.new" "$cursor_file"
+  if [ "${#todo[@]}" = 0 ]; then
+    builds=() linked=()
+    push "$@"
   fi
+  save
+  while [ "${#todo[@]}" -gt 0 ]; do
+    if [ -n "$progressed" ] && over; then break; fi
+    [ "$SECONDS" = "$saved_at" ] || save
+    unit="${todo[-1]}"
+    unset 'todo[-1]'
+    kind="${unit%%$'\t'*}" code=0
+    case "$kind" in
+      logs?) visit_logs "${kind#logs}" "${unit#*$'\t'}" || code=$? ;;
+      *) "visit_$kind" "${unit#*$'\t'}" || code=$? ;;
+    esac
+    if [ "$code" = 124 ] && [ -n "$progressed" ]; then
+      todo+=("$unit")
+      break
+    elif [ "$code" = 124 ]; then
+      printf '<4>lagrange-disk-keeper: %s took longer than a pass, left for the next round\n' "${unit/$'\t'/ }" >&2
+      [ "$kind" != links ] || linked+=("linked"$'\t')
+    elif [ "$code" != 0 ]; then
+      rc=1
+    fi
+    progressed=1
+  done
+  save
   return "$rc"
 }
 
-# The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock; one a link of a _build
-# under HOME points into is kept (coding-loop/FR-10191).
-reclaim_mix_cache() {
-  local d size rc=0 linked="" builds=() read="" r
-  for r in "${records[@]}"; do
-    case "$r" in cache*/_build) [ ! -d "${r#*$'\t'}" ] || builds+=("${r#*$'\t'}") ;; esac
+# True when a live process of the pass's snapshot is at or under DIR.
+held_dir() { grep -qxF -e "$1" <<<"$procs" || grep -qF -e "$1/" <<<"$procs"; }
+
+# quiet DIR DAYS FIND_ARGS...: 0 when nothing find sees there changed within DAYS, 1 when something did, 124 when the
+# time ran out.
+quiet() {
+  local d="$1" since="@$(( $(date +%s) - $2 * 86400 ))" new code=0
+  shift 2
+  new="$(bounded find "$d" "$@" -newermt "$since" -print -quit 2>/dev/null)" || code=$?
+  [ "$code" != 124 ] || return 124
+  [ -z "$new" ]
+}
+# The status of a unit kept because `quiet` said CODE.
+kept() { [ "$1" != 124 ] || return 124; }
+
+# drop DIR [LOCK]: moves DIR aside, under LOCK when it is a file, and puts its removal on top of the list.
+drop() {
+  local gone="$1.lagrange-gone-$$" lock=()
+  [ ! -e "${2:-}" ] || lock=(flock -n -x "$2")
+  push "gone"$'\t'"$gone"
+  save
+  "${lock[@]}" mv -T -- "$1" "$gone" || [ "${#lock[@]}" -gt 0 ]
+}
+
+visit_gone() {
+  local sizes code=0
+  [ -e "$1" ] || return 0
+  sizes="$(bounded find "$1" -xdev -ignore_readdir_race -delete -printf '%s\n' 2>/dev/null)" || code=$?
+  count <<<"$sizes"
+  if [ ! -e "$1" ]; then
+    printf 'removed %s\n' "${1%.lagrange-gone-*}"
+  elif [ "$code" = 124 ]; then
+    push "gone"$'\t'"$1"
+  else
+    return 1
+  fi
+}
+
+# One directory of a home: a build cache, a repository, a checkout, or a plain directory whose own directories come
+# next, its build caches first, since a removal further down makes a project's top entries look changed.
+visit_dir() {
+  local sub first=() rest=()
+  [ -d "$1" ] && [ ! -L "$1" ] && [[ $'\n'"$mounts"$'\n' != *$'\n'"$1"$'\n'* ]] || return 0
+  case "${1##*/}" in
+    node_modules) ;;
+    *.lagrange-gone-*) push "gone"$'\t'"$1" ;;
+    _build | deps) push_cache "$1" ;;
+    *.git) push_git_temps "$1" ;;
+    *)
+      if [ -e "$1/.git" ]; then
+        push "checkout"$'\t'"$1"
+      elif [ ! -e "$1/PG_VERSION" ]; then
+        for sub in "$1"/*/; do
+          sub="${sub%/}"
+          case "${sub##*/}" in
+            _build | deps | *.lagrange-gone-*) first+=("dir"$'\t'"$sub") ;;
+            *) rest+=("dir"$'\t'"$sub") ;;
+          esac
+        done
+        push "${first[@]}" "${rest[@]}"
+      fi
+      ;;
+  esac
+}
+
+push_cache() {
+  [ "${1##*/}" != _build ] || builds+=("build"$'\t'"$1")
+  push "cache"$'\t'"$1"
+}
+
+# The aborted git writes of the repository at $1 older than the quiet days.
+push_git_temps() {
+  local temps
+  mapfile -d '' temps < <(bounded find "$1/objects" -maxdepth 2 -type f \
+    \( -name 'tmp_pack_*' -o -name 'tmp_obj_*' -o -name 'tmp_idx_*' \) -mtime "+$quiet_days" -printf 'git\t%p\0' 2>/dev/null)
+  push "${temps[@]}"
+}
+
+# The worktree itself comes before its caches, the outer caches before the inner ones.
+visit_checkout() {
+  local p i caches=() worktrees=("$1"/.claude/worktrees*/)
+  for p in "${worktrees[@]}"; do push "dir"$'\t'"${p%/}"; done
+  for p in "$1"{,/*,/*/*}/{_build,deps}{,.lagrange-gone-*}; do
+    case "${p%/*}/" in */_build/* | */deps/* | */node_modules/* | */.git/*) continue ;; esac
+    [ ! -d "$p" ] || [ -L "$p" ] || caches+=("$p")
   done
+  for (( i = ${#caches[@]} - 1; i >= 0; i-- )); do
+    case "${caches[$i]##*/}" in
+      *.lagrange-gone-*) push "gone"$'\t'"${caches[$i]}" ;;
+      *) push_cache "${caches[$i]}" ;;
+    esac
+  done
+  if [ -f "$1/.git" ]; then push "wt"$'\t'"$1/.git"; else push_git_temps "$1/.git"; fi
+}
+
+visit_cache() {
+  local d="${1%/*}"
+  case "$d/" in */_loop/warm/*) return 0 ;; esac
+  [ -f "$d/mix.exs" ] && [ -d "$1" ] && [ ! -L "$1" ] || return 0
+  ! held_dir "$d" || return 0
+  quiet "$d" "$quiet_days" -mindepth 1 -maxdepth 1 ! -name _build ! -name deps && quiet "$1" "$quiet_days" ||
+    { kept $?; return; }
+  drop "$1"
+}
+
+visit_wt() {
+  local d="${1%/.git}" gitdir inner code=0
+  gitdir="$(sed -n 's/^gitdir: //p' "$1" 2>/dev/null)"
+  [ -n "$gitdir" ] || return 0
+  case "$gitdir" in /*) ;; *) gitdir="$d/$gitdir" ;; esac
+  [ ! -e "$gitdir" ] && [ -d "$d" ] && [ -e "$1" ] || return 0
+  inner="$(bounded find "$d" -mindepth 2 -name .git -print -quit 2>/dev/null)" || code=$?
+  [ "$code" != 124 ] || return 124
+  [ -z "$inner" ] && ! held_dir "$d" || return 0
+  quiet "$d" "$dead_days" -maxdepth 1 || { kept $?; return; }
+  drop "$d"
+}
+
+visit_git() { held_dir "$1" || visit_gone "$1"; }
+
+visit_tmp() {
+  [ -d "$1" ] && [ ! -L "$1" ] && ! held_dir "$1" || return 0
+  quiet "$1" "$quiet_days" || { kept $?; return; }
+  drop "$1"
+}
+
+visit_mixes() {
+  local d units=()
   for d in "$1"/.cache/lagrange-mix/*/deps-*/; do
     d="${d%/}"
-    [ -d "$d" ] && [ ! -L "$d" ] || continue
-    held_dir "$d" && continue
-    quiet "$d" "$quiet_days" || continue
-    if [ -z "$read" ] && [ "${#builds[@]}" -gt 0 ]; then
-      linked="$(find "${builds[@]}" -ignore_readdir_race -type l -lname "$1/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)"
-    fi
-    read=1
-    grep -qF -e "$d/" <<<"$linked" && continue
-    size="$(du -sxb -- "$d" 2>/dev/null | cut -f1)"
-    if [ -e "$d.lock" ]; then flock -n -x "$d.lock" rm -rf -- "$d" || continue; else rm -rf -- "$d" || { rc=1; continue; }; fi
-    printf 'removed %s\n' "$d"
-    freed=$(( freed + ${size:-0} ))
+    case "$d" in *.lagrange-gone-*) units+=("gone"$'\t'"$d") ;; *) units+=("mix"$'\t'"$d") ;; esac
   done
-  return "$rc"
+  push "${units[@]}"
 }
 
-reclaim_tmp() {
-  local d rc=0
-  for d in "$tmp"/lagrange-mix.*/; do
-    d="${d%/}"
-    [ -d "$d" ] && [ ! -L "$d" ] || continue
-    held_dir "$d" && continue
-    quiet "$d" "$quiet_days" || continue
-    drop "$d" || rc=1
+# One lagrange-mix deps cache, kept when a link of a _build of the round points into it (coding-loop/FR-10191). The
+# links are read once a round, for the first quiet cache, and the cache is looked at again after them.
+visit_mix() {
+  local link
+  [ -d "$1" ] && [ ! -L "$1" ] && ! held_dir "$1" || return 0
+  quiet "$1" "$quiet_days" || { kept $?; return; }
+  if [ "${#builds[@]}" -gt 0 ]; then
+    push "${builds[@]/#build/links}" "mix"$'\t'"$1"
+    builds=()
+    return 0
+  fi
+  for link in "${linked[@]}"; do
+    case "$link" in "linked"$'\t' | "linked"$'\t'"$1") return 0 ;; esac
   done
-  return "$rc"
+  drop "$1" "$1.lock"
+}
+
+# The deps caches the links of one _build point into; a _build that could not be read keeps them all.
+visit_links() {
+  local links code=0
+  [ -d "$1" ] || return 0
+  links="$(bounded find "$1" -ignore_readdir_race -type l -lname "$root/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)" || code=$?
+  [ "$code" != 124 ] || return 124
+  mapfile -t links < <(sed -n 's|^\(.*/\.cache/lagrange-mix/[^/]*/[^/]*\).*$|linked\t\1|p' <<<"$links" | sort -u)
+  linked+=("${links[@]}")
 }
 
 [ -n "$held" ] && step "held entries of $tmp" held_entries
@@ -344,6 +415,7 @@ command -v apt-get >/dev/null 2>&1 && step "apt cache" apt_clean
 if command -v docker >/dev/null 2>&1; then
   for sock in "$run/docker.sock" "$run"/user/*/docker.sock; do
     [ -S "$sock" ] || continue
+    ! over || break
     if DOCKER_HOST="unix://$sock" timeout 10 docker info >/dev/null 2>&1; then
       step "container cache of $sock" docker_prune "$sock"
     else
@@ -356,22 +428,31 @@ for dir in $crash; do
   step "core dumps in $dir" old_files "$core_days" '*' "$dir"
 done
 
-for dir in "${logs[@]}"; do
-  step "logs in $dir" old_logs "$dir"
-done
+progressed=
+while IFS= read -r dir; do
+  if [ -n "$progressed" ] && over; then break; fi
+  step "logs in $dir" walk "$dir" "logs2"$'\t'"$dir"
+done < <(oldest_first "${logs[@]}")
 
 if [ "$floor" -gt 0 ] && [ "$(free_percent)" -lt "$floor" ]; then
   procs="$(proc_paths)"
-  deadline=$(( $(date +%s) + ${LAGRANGE_DISK_KEEPER_WALL:-540} ))
-  progressed=
+  mounts="$(awk '{ print $5 }' /proc/self/mountinfo 2>/dev/null)"
+  deadline="$wall" progressed="" roots=("$tmp")
   for home in "${homes[@]}"; do
     case "$home" in /srv | /srv/*) printf 'skipped: %s is under /srv\n' "$home"; continue ;; esac
-    [ -d "$home" ] || continue
-    records=() cycle_done=
-    step "reclaim in $home" reclaim_entries "$home"
-    [ -z "$cycle_done" ] || step "mix deps caches in $home" reclaim_mix_cache "$home"
+    [ ! -d "$home" ] || roots+=("$home")
   done
-  step "mix scratch in $tmp" reclaim_tmp
+  while IFS= read -r dir; do
+    if [ -n "$progressed" ] && over; then break; fi
+    units=()
+    if [ "$dir" = "$tmp" ]; then
+      for d in "$tmp"/lagrange-mix.*/; do units+=("tmp"$'\t'"${d%/}"); done
+    else
+      for d in "$dir"/[!.]*/; do units+=("dir"$'\t'"${d%/}"); done
+      units+=("mixes"$'\t'"$dir")
+    fi
+    step "reclaim in $dir" walk "$dir" "${units[@]}"
+  done < <(oldest_first "${roots[@]}")
 fi
 
 df -Pm -- "$path" | awk -v p="$path" 'NR == 2 { printf "free %d MiB of %d MiB on %s\n", $4, $2, p }'

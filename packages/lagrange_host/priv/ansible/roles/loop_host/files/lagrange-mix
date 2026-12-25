@@ -29,6 +29,7 @@
 #   CPUWeight=idle where one starts. A fallback run, here or on another host, says "build:fallback:HOST REASON" on
 #   stderr once and appends a row to $XDG_STATE_HOME/lagrange/build-fallback.log (coding-loop/FR-1920); HOST is
 #   LAGRANGE_MIX_SELF (the short host name) for a run here.
+#   `mix gatehouse.seat.prune` here waits for neither room nor a slot: it frees the disk the floor measures.
 #   A run here uses the deps of its tree's mix.lock, fetched once per lock and directory into
 #   LAGRANGE_MIX_CACHE/REPO/deps-LOCK, never a deps directory the caller names. Before its disk test the shim removes its own
 #   stale-* and *.part directories under LAGRANGE_MIX_CACHE older than an hour.
@@ -43,6 +44,12 @@
 #   the sent tree other than the checkout's, a bundle it cannot fetch) is no verdict: the command waits for a seat as
 #   above. Each verdict row the shim appends names where its gate ran, "host" the check host or "local".
 #
+#   With LAGRANGE_MIX_WARM_SEED set the shim makes that checkout itself on its first use (deployment/FR-12240): a clone
+#   sharing the origin's objects, its `deps` and dependency builds taken from the loop's seed of its mix.lock in that
+#   directory (coding-loop/FR-446) by the caller's built `Lagrange.Loop.Warm`, else fetched. The fill runs beside the
+#   command, which takes the first of a free seat and the filled checkout. One it made is filled again at the caller's
+#   base when its mix.lock moved, and goes once no run used it for 7 days; one a person placed is only read.
+#
 #   A check host whose ssh exits 255 with "Permission denied (publickey" or "Host key verification failed" in its error
 #   output, or 128 with git-shell's "unrecognized command", refuses this host's key (coding-loop/FR-2253): that is no busy
 #   host. It is left out of the run's hosts, said once with the fix, and logged as the row "build:refused:HOST CLASS"
@@ -50,6 +57,12 @@
 #   the health pass raises at once. A light gate then goes to the warm checkout as on exit 75; when every host refused and
 #   the run cannot start here, the command exits 69 before its first poll and never waits LAGRANGE_MIX_MAX_WAIT_S. Any
 #   other 255 stays a host that does not answer.
+#
+#   A command that reads only the source tree runs at once in the caller's own tree, on the build that tree has
+#   (deployment/FR-9364): `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only readonly, test_integrity,
+#   task_ledger and source_rules. It takes no seat, no room and no slot, and compiles nothing. One that cannot start so,
+#   with no build of its task, a formatter plugin that is not built or rule modules the project compiles itself, goes to a
+#   seat as above.
 #
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
@@ -120,6 +133,11 @@ reclaim() {
   [ -d "$cache" ] || return 0
   find "$cache" -mindepth 1 -maxdepth 3 -type d \( -name 'stale-*' -o -name '*.part' \) -mmin +60 -prune \
     -exec rm -rf {} + 2>/dev/null || true
+  local made w
+  while IFS= read -r made; do
+    w="${made%/.git/*}"
+    (flock -n 7 && rm -rf "$w") 7>> "$w/.git/lagrange-mix-local.lock"
+  done < <(find "$warm" -mindepth 3 -maxdepth 3 -path '*/.git/lagrange-mix-made' -mtime +7 2>/dev/null)
 }
 
 cpu_line() { awk '$1 == "cpu" { print; exit }' "$1" 2>/dev/null || true; }
@@ -188,8 +206,12 @@ nested() {
   esac
 }
 
-# A run may start here: room first, then a slot; a nested one has both.
-admit_here() { nested || { room_here && take_slot; }; }
+# The seat's own cleanup frees the disk the floor measures: held by the floor or by a slot it would wait for the room
+# only it can make.
+makes_room() { [ "$task" = gatehouse.seat.prune ]; }
+
+# A run may start here: room first, then a slot; a nested one has both, and the seat's cleanup needs neither.
+admit_here() { nested || makes_room || { room_here && take_slot; }; }
 
 # Says "build:fallback:HOST REASON" once and logs its row.
 fell() {
@@ -289,6 +311,83 @@ case "$task:${1:-}" in
   help:* | local.hex:* | deps.get:* | local.rebar:* | archive:* | archive.*:* | :-v | :--version | :-h | :--help)
     exec "$real" ${args[@]+"${args[@]}"} ;;
 esac
+
+# The first env, MIX_ENV or dev then test, whose build in the caller's directory holds lib/$1.
+built_env() {
+  local e
+  # shellcheck disable=SC2086
+  for e in ${MIX_ENV:-dev test}; do
+    [ ! -e "${MIX_BUILD_PATH:-${MIX_BUILD_ROOT:-_build}/$e}/lib/$1" ] || { echo "$e"; return 0; }
+  done
+  return 1
+}
+
+# Runs a command of the source tree alone here, in the caller's tree on its build with no compile (deployment/FR-9364),
+# and exits with its code; returns when it is no such command or cannot start so. Its Mix task is called by module: a
+# project's alias of the same name may compile the application first.
+in_place() {
+  local module="" app=gatehouse e build=. n run code
+  [ -f mix.exs ] && [ "${args[0]:-}" = "$task" ] || return 0
+  case "$task" in
+    format) ;;
+    gatehouse.openspec.task) module=Gatehouse.Openspec.Task app=gatehouse_openspec ;;
+    gatehouse.step)
+      module=Gatehouse.Step
+      [ -n "${args[1]:-}" ] || return 0
+      for n in ${args[1]//,/ }; do
+        case "$n" in readonly | test_integrity | task_ledger | source_rules) ;; *) return 0 ;; esac
+      done
+      ;;
+    *) return 0 ;;
+  esac
+  [ -z "$module" ] || build="$app/ebin/Elixir.Mix.Tasks.$module.beam"
+  e="$(built_env "$build")" || return 0
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/lagrange-mix.XXXXXX")"
+  # It compiles nothing, so it does not wait for Mix's build lock while the same tree compiles.
+  run=(nice -n 19 env MIX_ENV="$e" MIX_OS_CONCURRENCY_LOCK=0 LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
+  if [ -n "$module" ]; then
+    run+=(run --no-start --no-compile --no-deps-check -e "$in_place_task" -- "$tmp/started" "$module" "${args[@]:1}")
+  else
+    : > "$tmp/started"
+    run+=("do" loadpaths --no-deps-check --no-compile + format --no-compile "${args[@]:1}")
+  fi
+  # A command that reads its input from stdin leaves it whole for the route below.
+  case " ${args[*]} " in *" - "*) cat > "$tmp/in" && exec < "$tmp/in" ;; *) : > "$tmp/in" ;; esac
+  "${run[@]}" < "$tmp/in" 2> "$tmp/err" &
+  echo $! > "$tmp/ssh.pid"
+  wait $!
+  code=$?
+  if [ ! -e "$tmp/started" ] ||
+    { [ -z "$module" ] && [ "$code" != 0 ] && grep -q 'Formatter plugin .* cannot be found\|Unknown dependency' "$tmp/err"; }; then
+    say "$task cannot run in place: $(grep -m 1 . "$tmp/err" | head -c 200)"
+    cleanup
+    return 0
+  fi
+  cat "$tmp/err" >&2
+  exit "$code"
+}
+# The task's module and its arguments, called once the build is loaded; the file `started` tells the shim it was.
+# shellcheck disable=SC2016
+in_place_task='[started, module | args] = System.argv()
+names = if module == "Gatehouse.Step", do: String.split(hd(args), ",", trim: true), else: []
+steps =
+  if names -- ~w(readonly test_integrity) == [] do
+    []
+  else
+    config = Gatehouse.Config.read(Gatehouse.Config.root())
+    Enum.flat_map([:precommit, :prepush], &Gatehouse.Gates.steps(&1, config))
+  end
+case for(step <- steps, step.name in names, step.needs -- ["deps_own"] != [], do: step.name) do
+  [] ->
+    File.touch!(started)
+    System.delete_env("MIX_OS_CONCURRENCY_LOCK")
+    System.argv(args)
+    Module.concat(Mix.Tasks, module).run(args)
+  [name | _] ->
+    IO.puts(:stderr, "#{name} needs the project compiled")
+end'
+in_place
+
 class="${LAGRANGE_MIX_CLASS:-lane}"
 case "$class" in
   main | land | lane) ;;
@@ -326,7 +425,8 @@ if [ -n "$committed" ]; then
   ic_tree="$(git rev-parse "$head^{tree}")"
 else
   index="$(git rev-parse --path-format=absolute --git-path index)"
-  if [ -e "$index" ]; then cp "$index" "$tmp/index"; else GIT_INDEX_FILE="$tmp/index" git read-tree "$head"; fi
+  # Its mtime is what tells git that a file edited in the second of the last add may differ.
+  if [ -e "$index" ]; then cp -p "$index" "$tmp/index"; else GIT_INDEX_FILE="$tmp/index" git read-tree "$head"; fi
   ic_tree="$(GIT_INDEX_FILE="$tmp/index" git write-tree)" || fallback "the index of $top has conflicts"
 fi
 ic="$("${snap[@]}" git commit-tree -p "$head" -m "lagrange-mix: index" "$ic_tree")"
@@ -399,42 +499,108 @@ bundle() {
   refs=()
 }
 bundle
-sent="$ref" where="$host" cold=""
+sent="$ref" where="$host" cold="" filled=""
 
 # The mix.lock files of tree-ish $2 in the checkout $1, one "BLOB PATH" line each.
-locks() { git -C "$1" ls-tree -r "$2" | awk '$4 ~ /(^|\/)mix\.lock$/ { print $3, $4 }'; }
+lock_rows() { awk '$4 ~ /(^|\/)mix\.lock$/ { print $3, $4 }'; }
+locks() { git -C "$1" ls-tree -r "$2" | lock_rows; }
+
+# Neither git nor mix in the warm checkout reads the caller's repository or build: a git hook exports the first, a loop
+# turn the second.
+own=(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY
+  -u MIX_BUILD_ROOT -u MIX_BUILD_PATH -u MIX_DEPS_PATH)
+in_warm() { "${own[@]}" git -C "$warm/$repo" "$@"; }
+
+# Fills the warm checkout this shim made at the caller's base: its deps and their builds from the loop's seed, else fetched.
+warm_fill() {
+  local w="$warm/$repo" e
+  in_warm fetch -q origin
+  in_warm checkout -q -f --detach "$main_base" || return 1
+  rm -rf "$w/deps"
+  if [ -d "${LAGRANGE_MIX_WARM_SEED:-}" ] && e="$(built_env lagrange_loop/ebin/Elixir.Lagrange.Loop.Warm.beam)"; then
+    nice -n 19 env MIX_ENV="$e" MIX_OS_CONCURRENCY_LOCK=0 LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 "$real" \
+      run --no-start --no-compile --no-deps-check -e "$seed_task" -- "$LAGRANGE_MIX_WARM_SEED" "$w"
+  fi
+  [ -d "$w/deps" ] || (cd "$w" && "${own[@]}" nice -n 19 "$real" deps.get) || { rm -rf "$w/deps"; return 1; }
+}
+seed_task='[seeds, checkout] = System.argv()
+Lagrange.Loop.Warm.seed_slot(seeds, Lagrange.Loop.Warm.key_of_dir(checkout), checkout)'
 
 # Runs SPEC in REPO's warm checkout here (deployment/FR-2022), its result in $tmp/out and its exit in $tmp/warm.exit;
-# returns 1, with a line saying why, when the run cannot start there, and 2 while this host has no room or slot.
+# returns 1, with a line saying why, when the run cannot start there, 2 while this host has no room or slot, and 4 while the
+# checkout is being filled.
 warm_run() {
-  local w="$warm/$repo" home
-  [ -e "$w/.git" ] && home="$(git -C "$w" symbolic-ref -q --short HEAD || git -C "$w" rev-parse -q --verify HEAD)" ||
+  local w="$warm/$repo" home made have fill="" lock
+  lock="$(locks "$top" "$wc")"
+  if [ ! -e "$w/.git" ] && [ -n "${LAGRANGE_MIX_WARM_SEED:-}" ] && [ "$lock" = "$(locks "$top" "$main_base")" ]; then
+    admit_here || return 2
+    mkdir -p "$warm"
+    exec 7>> "$warm/$repo.lock"
+    flock 7
+    if [ ! -e "$w/.git" ]; then
+      rm -rf "$w.part"
+      "${own[@]}" git clone -q --shared "$(git config --get remote.origin.url)" "$w.part" 2> /dev/null &&
+        : > "$w.part/.git/lagrange-mix-made" && mv "$w.part" "$w"
+    fi
+    exec 7>&-
+  fi
+  [ -e "$w/.git" ] ||
     { say "$1; no warm checkout of $repo at $w, so the run waits for a seat"; return 1; }
-  exec 7>> "$(git -C "$w" rev-parse --absolute-git-dir)/lagrange-mix-local.lock"
-  flock -n 7 || { say "another local run of $repo holds $w; this run waits for it"; flock 7; }
-  if [ "$(locks "$top" "$wc")" != "$(locks "$w" HEAD)" ]; then
+  exec 7>> "$(in_warm rev-parse --absolute-git-dir)/lagrange-mix-local.lock"
+  made="$w/.git/lagrange-mix-made"
+  if ! flock -n 7; then
+    if [ -e "$made" ] && [ ! -s "$made" ]; then
+      exec 7>&-
+      room_why="the warm checkout $w is being filled"
+      return 4
+    fi
+    say "another local run of $repo holds $w; this run waits for it"
+    flock 7
+  fi
+  # The checkout this shim made holds what its marker names, the lock rows of its last whole fill.
+  if [ -e "$made" ]; then have="$(cat "$made")"; else have="$(in_warm ls-tree -r HEAD | lock_rows)"; fi
+  if [ "$lock" = "$have" ]; then
+    :
+  elif [ -e "$made" ] && [ "$lock" = "$(locks "$top" "$main_base")" ]; then
+    fill=1
+  else
     exec 7>&-
     say "$1; mix.lock differs from the warm checkout's at $w, so the run waits for a seat"
     return 1
   fi
+  if [ -n "$fill" ] && [ -n "$filled" ]; then
+    exec 7>&-
+    say "$1; the warm checkout at $w cannot be filled, so the run waits for a seat"
+    return 1
+  fi
   admit_here || { exec 7>&-; return 2; }
-  if ! { git -C "$w" fetch -q "$tmp/in.bundle" "+$sent:refs/lagrange-mix/local" 2> /dev/null ||
-    { git -C "$w" fetch -q origin && git -C "$w" fetch -q "$tmp/in.bundle" "+$sent:refs/lagrange-mix/local"; }; } ||
-    ! git -C "$w" checkout -q -f --detach refs/lagrange-mix/local; then
+  if [ -n "$fill" ]; then
+    filled=1 room_why="the warm checkout $w is being filled"
+    : > "$made"
+    (warm_fill && printf '%s\n' "$lock" > "$made") < /dev/null > /dev/null 2>&1 &
+    disown
+    exec 7>&- 8<&-
+    return 4
+  fi
+  [ ! -e "$made" ] || touch "$made"
+  home="$(in_warm symbolic-ref -q --short HEAD || in_warm rev-parse HEAD)"
+  if ! { in_warm fetch -q "$tmp/in.bundle" "+$sent:refs/lagrange-mix/local" 2> /dev/null ||
+    { in_warm fetch -q origin && in_warm fetch -q "$tmp/in.bundle" "+$sent:refs/lagrange-mix/local"; }; } ||
+    ! in_warm checkout -q -f --detach refs/lagrange-mix/local; then
     exec 7>&- 8<&-
     say "$1; the warm checkout at $w does not take the sent tree, so the run waits for a seat"
     return 1
   fi
-  git -C "$w" clean -fdq
+  in_warm clean -fdq
   say "$1; the light run goes to the warm checkout $w here (host=local)"
   mkdir -p "$tmp/out"
   printf '%s' "$2" | tr -- '-_' '+/' | base64 -d > "$tmp/spec"
   idle
-  (cd "$w" && exec "${idle_run[@]}" env LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 LAGRANGE_MIX_SEAT_MIX="$real" \
-    "$seat_bin" "$tmp/spec" "$tmp/out") >&2 7>&-
+  (cd "$w" && exec "${own[@]}" "${idle_run[@]}" env LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 \
+    LAGRANGE_MIX_SEAT_MIX="$real" "$seat_bin" "$tmp/spec" "$tmp/out") >&2 7>&-
   echo $? > "$tmp/warm.exit"
-  git -C "$w" checkout -q -f "$home" && git -C "$w" clean -fdq
-  git -C "$w" update-ref -d refs/lagrange-mix/local
+  in_warm checkout -q -f "$home" && in_warm clean -fdq
+  in_warm update-ref -d refs/lagrange-mix/local
   exec 7>&- 8<&-
   where=local
 }
@@ -523,9 +689,9 @@ remote() {
       rc=$?
       case "$rc" in 0) return "$(cat "$tmp/warm.exit")" ;; 1) cold=1 ;; esac
     fi
-    [ "$rc" = 2 ] || ! admit_here || run_here "$pwhy"
+    [ "$rc" = 2 ] || [ "$rc" = 4 ] || ! admit_here || run_here "$pwhy"
     # Every host refused this host's key: waiting for a seat cannot help (coding-loop/FR-2253).
-    if [ "$live" = 0 ]; then
+    if [ "$live" = 0 ] && [ "$rc" != 4 ]; then
       say "every check host refuses this host's key and the run cannot start here ($room_why); stopped"
       return 69
     fi

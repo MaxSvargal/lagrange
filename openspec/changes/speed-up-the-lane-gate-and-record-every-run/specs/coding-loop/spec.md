@@ -16,10 +16,10 @@ When one finding fails three times in a task's gate (`coding-loop/FR-006`) on a 
 
 ### Requirement: `coding-loop/FR-10147` - no new turn starts while memory is short
 
-On a host whose watch starts run units, the limit the watch's start decision obeys SHALL be at most the turns already in flight while `MemAvailable` is under 8192 MB, or while swap in use is over 50% of `SwapTotal` and `MemAvailable` is under 16384 MB (`coding-loop/FR-321` sizes the limit otherwise). An unreadable `/proc/meminfo` SHALL hold nothing.
+On a host whose watch starts run units, the limit the watch's start decision obeys SHALL be at most the turns already in flight while `MemAvailable` is under 8192 MB, or while over 256 pages are swapped in and out in one second and `MemAvailable` is under 16384 MB (`coding-loop/FR-321` sizes the limit otherwise). An unreadable `/proc/meminfo` SHALL hold nothing.
 
 #### Scenario: the hold follows the floor and the swap bound {#coding-loop/FR-10147/S1}
-- **GIVEN** the readings of the table in the test (available, swap total, swap free)
+- **GIVEN** the readings of the table in the test (available, pages swapped in one second)
 - **WHEN** the limit 6 with 2 in flight is read
 - **THEN** it is 2 exactly where the floor or the swap bound holds, else 6
 

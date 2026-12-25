@@ -282,6 +282,38 @@ defmodule Gatehouse.GithooksPreCommitTest do
              git!(fx.project, ["show", "side:" <> @contract])
   end
 
+  # A loop's merge of a moved base stages every file the base changed: formatting
+  # them all outlived the turn, so the merge was never committed.
+  @tag subject: "verification/FR-1290/S3"
+  test "a merge commit formats what the merge wrote, not what the other side brought",
+       %{tmp_dir: root} do
+    fx = fixture(root)
+    git!(fx.project, ["checkout", "-q", "-b", "side"])
+    put!(fx.project, "lib/a.ex", "defmodule A do\nend\n")
+    put!(fx.project, "lib/brought.ex", @unformatted)
+    git!(fx.project, ["add", "lib"])
+    git!(fx.project, @author ++ ["commit", "-q", "--no-verify", "-m", "Side"])
+    git!(fx.project, ["checkout", "-q", "main"])
+    put!(fx.project, "lib/a.ex", "defmodule B do\nend\n")
+    git!(fx.project, ["add", "lib"])
+    git!(fx.project, @author ++ ["commit", "-q", "--no-verify", "-m", "Main"])
+
+    {_, 1} =
+      System.cmd("git", @author ++ ["merge", "-q", "--no-ff", "side"],
+        cd: fx.project,
+        stderr_to_stdout: true
+      )
+
+    put!(fx.project, "lib/a.ex", @unformatted)
+    git!(fx.project, ["add", "lib/a.ex"])
+
+    assert {_, 0} = commit(fx)
+
+    assert git!(fx.project, ["show", "HEAD:lib/a.ex"]) == @formatted
+    assert git!(fx.project, ["show", "HEAD:lib/brought.ex"]) == @unformatted
+    assert mix_calls(fx) == ["format --no-compile lib/a.ex"]
+  end
+
   @tag subject: "verification/FR-1290/S4"
   test "a partly staged file outside the inputs is not refused", %{tmp_dir: root} do
     fx = fixture(root)

@@ -19,6 +19,8 @@ defmodule Ops.Gates do
   @git_pins "ops/baselines/git_pins.tsv"
   # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
   @first_step "worktree_check"
+  # They read the diff's text, so one run alone by name compiles nothing (`deployment/FR-9364`).
+  @diff_guards ["readonly", "task_ledger"]
   @build_writers ["boundary.packages", "gettext", "ash_codegen"]
   # The writers that report each package to `Gatehouse.Tests.BuildRegistry`,
   # the keys of `Runs.build_writers/1`, so the suites step does not wait for
@@ -1208,6 +1210,9 @@ defmodule Ops.Gates do
 
         :reads when step.name == @first_step ->
           {step, {writer, alone_so_far}}
+
+        :reads when step.name in @diff_guards ->
+          {%{step | after: Enum.uniq((step.after || []) ++ alone)}, {writer, alone_so_far}}
 
         :reads ->
           needs = Enum.uniq(step.needs ++ [@compile_step])
