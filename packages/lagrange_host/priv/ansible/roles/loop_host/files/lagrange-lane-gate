@@ -835,8 +835,8 @@ peak_light="${LANE_GATE_PEAK_MB_LIGHT:-6144}"
 peak_heavy="${LANE_GATE_PEAK_MB_HEAVY:-8192}"
 mem_reserve="${LANE_GATE_MEM_RESERVE_MB:-4096}"
 mem_floor="${LANE_GATE_MEM_FLOOR_MB:-8192}"
-swap_max="${LANE_GATE_SWAP_MAX_PCT:-50}"
-for v in LANE_GATE_PEAK_MB_LIGHT="$peak_light" LANE_GATE_PEAK_MB_HEAVY="$peak_heavy" LANE_GATE_MEM_RESERVE_MB="$mem_reserve" LANE_GATE_MEM_FLOOR_MB="$mem_floor" LANE_GATE_SWAP_MAX_PCT="$swap_max"; do
+swap_max="${LANE_GATE_SWAP_PAGES_S:-256}"
+for v in LANE_GATE_PEAK_MB_LIGHT="$peak_light" LANE_GATE_PEAK_MB_HEAVY="$peak_heavy" LANE_GATE_MEM_RESERVE_MB="$mem_reserve" LANE_GATE_MEM_FLOOR_MB="$mem_floor" LANE_GATE_SWAP_PAGES_S="$swap_max"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of MB" ;; esac
 done
 for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S_PRECOMMIT="$max_precommit" \
@@ -1782,23 +1782,34 @@ cpu_due() {
   done
   printf '%s' "$total"
 }
-# deployment/FR-9337: a lane claim waits while MemAvailable is under LANE_GATE_MEM_FLOOR_MB (8192), or while swap in use is over
-# LANE_GATE_SWAP_MAX_PCT (50) of SwapTotal and MemAvailable is under twice that floor; 0 turns a bound off. A landing
-# and a main prove go on.
-memory_floor() {
+# The pages swapped in and out over one second, from /proc/vmstat or the two readings LAGRANGE_LANE_GATE_VMSTAT names as
+# BEFORE:AFTER; empty when they do not read.
+swap_traffic() {
   local f
+  f="$(host_file "${LAGRANGE_LANE_GATE_VMSTAT:-}" /proc/vmstat)"
+  [ -n "$f" ] || return 0
+  { cat "${f%%:*}"; [ -n "${LAGRANGE_LANE_GATE_VMSTAT:-}" ] || sleep 1; echo after; cat "${f#*:}"; } 2> /dev/null |
+    awk '$1 == "after" { after = 1 } $1 == "pswpin" || $1 == "pswpout" { n += after ? $2 : -$2; seen++ }
+      END { if (seen == 4) printf "%d", n }'
+}
+# deployment/FR-9337: a lane claim waits while MemAvailable is under LANE_GATE_MEM_FLOOR_MB (8192), or while it is under
+# twice that floor and the host swaps over LANE_GATE_SWAP_PAGES_S (256) pages a second; 0 turns a bound off. Swap that is
+# full and still holds nobody back. A landing and a main prove go on.
+memory_floor() {
+  local f a n
   [ "${cls:-$class}" = lane ] && [ -z "${main_prove:-}" ] || return 0
   f="$(host_file "${LAGRANGE_LANE_GATE_MEMINFO:-}" /proc/meminfo)"
   [ -n "$f" ] || return 0
-  awk -v s="$swap_max" -v m="$mem_floor" '
-    $1 == "SwapTotal:" { t = $2 } $1 == "SwapFree:" { fr = $2 } $1 == "MemAvailable:" { a = int($2 / 1024); seen = 1 }
-    END {
-      if (!seen) exit
-      if (m > 0 && a < m) { printf "MemAvailable %d MB under the floor %d MB; the host is busy", a, m; exit }
-      if (s > 0 && t > 0 && (t - fr) * 100 > s * t && a < 2 * m)
-        printf "swap %d%% in use, over the bound %d%%, with MemAvailable %d MB under %d MB; the host is busy",
-          (t - fr) * 100 / t, s, a, 2 * m
-    }' "$f" 2> /dev/null || true
+  a="$(awk '$1 == "MemAvailable:" { printf "%d", $2 / 1024; exit }' "$f" 2> /dev/null || true)"
+  [ -n "$a" ] || return 0
+  if [ "$a" -lt "$mem_floor" ]; then
+    printf 'MemAvailable %d MB under the floor %d MB; the host is busy' "$a" "$mem_floor"
+  elif [ "$swap_max" -gt 0 ] && [ "$a" -lt $((2 * mem_floor)) ]; then
+    n="$(swap_traffic)"
+    [ "${n:-0}" -le "$swap_max" ] ||
+      printf '%d pages swapped in 1 s, over the bound %d, with MemAvailable %d MB under %d MB; the host is busy' \
+        "$n" "$swap_max" "$a" $((2 * mem_floor))
+  fi
 }
 # deployment/FR-9392: the refusal while the least room under a memory.high or memory.max of lagrange-runs.slice and
 # the groups above it, inactive_file free, less a reserve of a tenth of that limit up to LANE_GATE_MEM_RESERVE_MB and the growth

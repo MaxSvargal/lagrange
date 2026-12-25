@@ -59,8 +59,8 @@ defmodule Lagrange.Loop.Limits do
 
   @doc """
   Why the host's memory holds every new turn back (`coding-loop/FR-10147`), or `nil`: MemAvailable
-  under `:floor_mb` (8192), or swap in use over `:swap_pct` (50) of SwapTotal
-  while MemAvailable is under twice the floor, or the room the run slice's own memory limit leaves
+  under `:floor_mb` (8192), or over `:swap_pages` (256) pages swapped in one second (`:swapped`,
+  a function, reads them) while MemAvailable is under twice the floor, or the room the run slice's own memory limit leaves
   is under a turn's (`Gatehouse.HeavyRun.Room.group_held/2`). `:meminfo` is the file read;
   one that cannot be read holds nothing. `:group` stands for `Gatehouse.HeavyRun.Room.group/1`.
   """
@@ -76,21 +76,19 @@ defmodule Lagrange.Loop.Limits do
 
   defp host_hold(opts) do
     floor = Keyword.get(opts, :floor_mb, 8192)
-    bound = Keyword.get(opts, :swap_pct, 50)
+    bound = Keyword.get(opts, :swap_pages, 256)
+    read = Keyword.get(opts, :swapped, fn -> Lagrange.Loop.Room.swapped(~w(pswpin pswpout)) end)
 
     with {:ok, text} <- File.read(opts[:meminfo] || "/proc/meminfo"),
-         %{"MemAvailable" => kb} = info <- meminfo(text) do
+         %{"MemAvailable" => kb} <- meminfo(text) do
       available = div(kb, 1024)
-      total = Map.get(info, "SwapTotal", 0)
-      used = total - Map.get(info, "SwapFree", total)
 
       cond do
         available < floor ->
           "MemAvailable #{available} MB under the floor #{floor} MB"
 
-        total > 0 and used * 100 > bound * total and available < 2 * floor ->
-          "swap #{div(used * 100, total)}% in use, over the bound #{bound}%, " <>
-            "with MemAvailable #{available} MB under #{2 * floor} MB"
+        available < 2 * floor ->
+          swap_hold(read.(), bound, "MemAvailable #{available} MB under #{2 * floor} MB")
 
         true ->
           nil
@@ -99,6 +97,11 @@ defmodule Lagrange.Loop.Limits do
       _ -> nil
     end
   end
+
+  defp swap_hold(pages, bound, short) when pages > bound,
+    do: "#{pages} pages swapped in 1 s, over the bound #{bound}, with #{short}"
+
+  defp swap_hold(_pages, _bound, _short), do: nil
 
   @doc """
   The limit `limit` while `memory_hold/1` holds: no slot beyond the `flight` already running, else no

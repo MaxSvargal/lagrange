@@ -38,17 +38,29 @@ defmodule Lagrange.Loop.Room do
   @doc "This machine's `HostProfile.reading/0` with `:swapped`, pages swapped out over one second."
   @spec reading() :: map()
   def reading do
-    before = swap_out()
-    Process.sleep(@swap_gap)
-    Map.put(HostProfile.reading(), :swapped, max(swap_out() - before, 0))
+    swapped = swapped(~w(pswpout))
+    Map.put(HostProfile.reading(), :swapped, swapped)
   end
 
-  defp swap_out do
-    with {:ok, text} <- File.read("/proc/vmstat"),
-         [_, n] <- Regex.run(~r/^pswpout (\d+)$/m, text) do
-      String.to_integer(n)
-    else
-      _ -> 0
+  @doc "The pages this machine swapped over one second, by the `/proc/vmstat` counters `names`."
+  @spec swapped([String.t()]) :: non_neg_integer()
+  def swapped(names) do
+    before = pages(names)
+    Process.sleep(@swap_gap)
+    max(pages(names) - before, 0)
+  end
+
+  defp pages(names) do
+    case File.read("/proc/vmstat") do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            [name, n] <- [String.split(line)],
+            name in names,
+            reduce: 0,
+            do: (sum -> sum + String.to_integer(n))
+
+      _ ->
+        0
     end
   end
 end
