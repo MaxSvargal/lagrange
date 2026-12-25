@@ -220,6 +220,16 @@ fallback() {
   run_here "$1"
 }
 
+# A loop command in a checkout moved past the build it holds, by the stamps the watch leaves (coding-loop/FR-12294).
+behind() {
+  local built="" lock=""
+  [ "$task" = lagrange.loop ] && [ -f _build/.lagrange-commit ] || return 1
+  read -r built < _build/.lagrange-commit
+  [ ! -f deps/.lagrange-lock ] || read -r lock < deps/.lagrange-lock
+  [ "$built" = "$(git rev-parse -q --verify HEAD)" ] || return 0
+  [ -n "$lock" ] && [ "$lock" != "$(sha256sum < mix.lock | cut -d' ' -f1)" ]
+}
+
 run_here() {
   fell "$self" "$1"
   cleanup
@@ -246,6 +256,7 @@ run_here() {
     exec 6>&-
     run=("${idle_run[@]}" env MIX_DEPS_PATH="$d/deps" LAGRANGE_MIX_RUN="fallback:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
   fi
+  if behind; then run+=("do" deps.loadpaths --no-deps-check +); fi
   exec "${run[@]}" ${args[@]+"${args[@]}"}
 }
 

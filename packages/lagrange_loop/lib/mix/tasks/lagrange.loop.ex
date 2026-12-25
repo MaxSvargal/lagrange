@@ -3316,7 +3316,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
       {:ok, :decided, result} ->
         Mix.shell().info("run #{run}: #{said(result)}")
-        if match?({0, _}, room), do: say("queued: " <> elem(room, 1))
+        if match?({0, _}, room), do: say("queued: " <> failed(root, found) <> elem(room, 1))
 
         if !Watch.watching?(root),
           do:
@@ -3329,6 +3329,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       {:error, reason} ->
         Mix.raise(reason)
+    end
+  end
+
+  defp failed(root, run) do
+    case Lagrange.Loop.Delivery.failure(root, run) do
+      nil -> ""
+      reason -> "its last delivery failed: #{reason}; "
     end
   end
 

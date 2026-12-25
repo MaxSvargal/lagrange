@@ -257,6 +257,26 @@ defmodule Lagrange.Loop.Delivery do
   def last(root, {run, item}),
     do: events(root, {run, item}) |> Enum.reject(&(&1.kind == "delivery_began")) |> List.last()
 
+  @doc "Why the newest delivery of `run` failed, whatever its decision, or `nil`; a wait for a slot is no failure."
+  @spec failure(Path.t(), struct()) :: String.t() | nil
+  def failure(root, run) do
+    Event
+    |> Ash.Query.filter(
+      repo_root == ^root and task_run_id == ^run.id and
+        kind in ["delivery_started", "delivery_failed"]
+    )
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> case do
+      [%{kind: "delivery_failed", data: %{"reason" => reason}}] ->
+        if not Runner.slot_wait?(reason), do: reason
+
+      _ ->
+        nil
+    end
+  end
+
   @doc "Whether the newest delivery of the decision `item` holds on `run` began its command."
   @spec began?(Path.t(), {struct(), struct()}) :: boolean()
   def began?(root, {run, item}),

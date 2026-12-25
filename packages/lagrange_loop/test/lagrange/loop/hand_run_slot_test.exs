@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.HandRunSlotTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Delivery, Limits, Slot}
-  alias Lagrange.Loop.Store.{Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @slice "lagrange-runs.slice"
   @run "ExecStart={ path=mix ; argv[]=mix lagrange.loop run ; }"
@@ -129,6 +129,31 @@ defmodule Lagrange.Loop.HandRunSlotTest do
     assert call =~ "--unit lagrange-answer-#{short(run)} "
     assert call =~ "--slice #{@slice} "
     assert call =~ "lagrange.loop deliver #{short(run)}"
+  end
+
+  @tag scenario: "coding-loop/FR-12294/S3"
+  test "a queued answer names why the last delivery of its run failed", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = manager!(dir, loops(2))
+    Limits.set_turns(2)
+    run = waiting_run!(root, "c")
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: run.loop_id,
+        repo_root: root,
+        task_run_id: run.id,
+        kind: "delivery_failed",
+        data: %{"reason" => "** (Mix) no lagrange_loop"}
+      },
+      action: :record
+    )
+
+    out = loop!(root, ["answer", short(run), "use the sku"], bin)
+
+    assert out =~
+             "queued: its last delivery failed: ** (Mix) no lagrange_loop; the machine's limit of 2"
   end
 
   @tag scenario: "coding-loop/FR-553/S2"
