@@ -8,7 +8,10 @@ defmodule LagrangeHost.LoopHostGateBeforeSetupTest do
   @tag scenario: "deployment/FR-9394/S1"
   test "every gate script is written before the loop owner's setup" do
     tasks = YamlElixir.read_from_file!(@checkouts)
-    setup = Enum.find_index(tasks, &(&1["ansible.builtin.include_tasks"]["file"] == "account.yml"))
+
+    setup =
+      Enum.find_index(tasks, &(&1["ansible.builtin.include_tasks"]["file"] == "account.yml"))
+
     assert setup
 
     for script <- @scripts do
