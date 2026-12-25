@@ -49,6 +49,7 @@ defmodule Lagrange.Loop.Stand.World do
 
     w = %{
       root: root,
+      tick_opts: opts[:tick] || [],
       mirror: mirror,
       observer: observer,
       person: person,
@@ -196,6 +197,8 @@ defmodule Lagrange.Loop.Stand.World do
     done
     """)
 
+    File.write!(Path.join(bin, "meminfo"), "MemAvailable: 67108864 kB\n")
+
     script!(bin, "systemctl", """
     case "$*" in
       *Version*) echo 255 ;;
@@ -227,10 +230,14 @@ defmodule Lagrange.Loop.Stand.World do
     {:ok, pid} =
       Task.Supervisor.start_child(w.sup, fn ->
         decision =
-          Watch.tick(w.root,
-            base: "main",
-            worktrees: worktrees(w),
-            path: w.bin <> ":" <> System.get_env("PATH", "")
+          Watch.tick(
+            w.root,
+            [
+              base: "main",
+              worktrees: worktrees(w),
+              meminfo: Path.join(w.bin, "meminfo"),
+              path: w.bin <> ":" <> System.get_env("PATH", "")
+            ] ++ w.tick_opts
           )
 
         send(test, {:ticked, self(), decision})

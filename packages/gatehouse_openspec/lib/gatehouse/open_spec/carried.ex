@@ -22,6 +22,8 @@ defmodule Gatehouse.OpenSpec.Carried do
   @lanes "refs/remotes/origin/lane/"
   @landed __MODULE__.Landed
   @landed_max 20_000
+  @landed_version 1
+  @save_ms 60_000
   @empty_tree "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
   @doc "The `lane/*` branches of `origin` whose work `origin/BASE` does not hold, oldest head first."
@@ -74,6 +76,7 @@ defmodule Gatehouse.OpenSpec.Carried do
           }
         end
 
+      if wanted == :all, do: save(Path.expand(root), main)
       Enum.sort_by(found, & &1.committed)
     else
       _ -> []
@@ -112,29 +115,43 @@ defmodule Gatehouse.OpenSpec.Carried do
   `main..head` is a merge-free commit whose patch `main` holds or that a
   `Progress: SHA` line of a `tasks.md` of `changes` on `main` names. A ref
   that cannot be read holds nothing back: the answer is false. An
-  answer git gave for full shas is kept for the BEAM's life, and stands at a
+  answer git gave for full shas is kept, over a restart in
+  `gatehouse/landed.etf` under the common git directory, and stands at a
   later `main` whose new commits touch no path of `head`'s work and no
   `tasks.md` of `changes`.
   """
   @spec landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
   def landed?(root, main, head, changes) do
-    root = Path.expand(root)
-    key = {root, head, changes}
+    key = {Path.expand(root), head, changes}
+
+    case kept(key, main) do
+      {:ok, answer} -> answer
+      :unknown -> ask(elem(key, 0), main, key)
+    end
+  end
+
+  @doc "`landed?/4` from the kept answers alone: false when none stands at `main`."
+  @spec known_landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
+  def known_landed?(root, main, head, changes),
+    do: kept({Path.expand(root), head, changes}, main) == {:ok, true}
+
+  defp kept({root, _head, _changes} = key, main) do
+    if sha?(main), do: load(root)
 
     case sha?(main) && known(key) do
       {^main, answer, _paths} ->
-        answer
+        {:ok, answer}
 
       {old, answer, paths} ->
         if stands?(root, old, main, paths) do
           remember(key, {main, answer, paths})
-          answer
+          {:ok, answer}
         else
-          ask(root, main, key)
+          :unknown
         end
 
       _ ->
-        ask(root, main, key)
+        :unknown
     end
   end
 
@@ -145,6 +162,8 @@ defmodule Gatehouse.OpenSpec.Carried do
       paths = touched(root, main, head)
       tasks = for c <- changes, do: "openspec/changes/#{c}/tasks.md"
       remember(key, {main, answer, paths && MapSet.union(paths, MapSet.new(tasks))})
+      saved = known({root, :saved})
+      if saved == nil or now() - saved > @save_ms, do: save(root, :all)
     end
 
     answer == true
@@ -196,6 +215,50 @@ defmodule Gatehouse.OpenSpec.Carried do
   rescue
     ArgumentError -> false
   end
+
+  # The answers of the BEAM before, read once; an unreadable file is no answer.
+  defp load(root) do
+    if known({root, :saved}) == nil do
+      remember({root, :saved}, now())
+
+      with path when is_binary(path) <- landed_path(root),
+           {:ok, bytes} <- File.read(path),
+           {@landed_version, answers} <- :erlang.binary_to_term(bytes, [:safe]) do
+        for {head, changes, main, answer, paths} <- answers,
+            do: remember({root, head, changes}, {main, answer, paths && MapSet.new(paths)})
+      end
+    end
+  rescue
+    _ -> :ok
+  end
+
+  # Writes the answers that stand at `main`, or all of them amid a pass.
+  defp save(root, main) do
+    remember({root, :saved}, now())
+
+    answers =
+      for {{^root, head, changes}, {at, answer, paths}} <- :ets.tab2list(@landed),
+          main in [:all, at],
+          do: {head, changes, at, answer, paths && MapSet.to_list(paths)}
+
+    if path = landed_path(root) do
+      part = "#{path}.#{System.pid()}.#{System.unique_integer([:positive])}"
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(part, :erlang.term_to_binary({@landed_version, answers}, [:compressed]))
+      File.rename!(part, path)
+    end
+  rescue
+    _ -> :ok
+  end
+
+  defp landed_path(root) do
+    case git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) do
+      {:ok, dir} -> Path.join([String.trim(dir), "gatehouse", "landed.etf"])
+      :error -> nil
+    end
+  end
+
+  defp now, do: System.monotonic_time(:millisecond)
 
   # The table's owner outlives the process that asks first: each tick may be its own.
   defp create do

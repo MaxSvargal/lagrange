@@ -597,10 +597,38 @@ defmodule Lagrange.Loop.Blocked do
   lifted runs.
   """
   @spec lift(Path.t(), String.t()) :: [struct()]
-  def lift(root, commit) do
+  def lift(root, commit, opts \\ []) do
     for {run, %{"hold" => hold} = data} <- held(root),
-        reason = lift_reason(root, commit, run.change, data),
+        reason = reason(root, commit, run.change, data, opts[:known]),
         do: Inbox.withdraw_run(root, run, "the hold #{hold} #{reason}")
+  end
+
+  @doc "Reads for `lift/3` with `known: true` what `commit` says of each hold."
+  @spec read(Path.t(), String.t()) :: :ok
+  def read(root, commit) do
+    for {run, data} <- held(root), do: reason(root, commit, run.change, data, false)
+    :ok
+  end
+
+  # A commit's answer on a hold never changes, so it is asked once.
+  defp reason(root, commit, change, data, known?) do
+    key = {__MODULE__, root}
+    {at, answers} = :persistent_term.get(key, {commit, %{}})
+    answers = if at == commit, do: answers, else: %{}
+    hold = {change, data["hold"], data["held_at"], data["evidence"]}
+
+    case answers do
+      %{^hold => reason} ->
+        reason
+
+      _ when known? ->
+        nil
+
+      _ ->
+        reason = lift_reason(root, commit, change, data)
+        :persistent_term.put(key, {commit, Map.put(answers, hold, reason)})
+        reason
+    end
   end
 
   defp lift_reason(root, commit, change, %{"hold" => hold} = data) do

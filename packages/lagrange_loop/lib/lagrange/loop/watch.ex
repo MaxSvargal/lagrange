@@ -42,9 +42,10 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Failures, Gc, Git, Handback}
   alias Lagrange.Loop.{HarnessVerdict, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
-  alias Lagrange.Loop.MachineParks
+  alias Lagrange.Loop.{MachineParks, PushedClaims}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
   alias Lagrange.Loop.{ServiceUnit, Units}
+  alias Lagrange.Loop.Watch.Beside
 
   @type row :: %{
           id: String.t(),
@@ -120,9 +121,20 @@ defmodule Lagrange.Loop.Watch do
     from = clock.()
     sampler = Lagrange.Loop.TickSampler.start(self())
     root = Path.expand(root)
-    Process.put(@steps, %{ran: [], failed: [], fault: opts[:fault]})
-    decision = step(root, "tick", nil, fn -> read_base(root, opts, clock, from) end)
-    %{ran: ran, failed: failed} = Process.delete(@steps)
+
+    %{value: decision, ran: ran, failed: failed} =
+      collect(opts, fn ->
+        step(root, "tick", nil, fn ->
+          case base(root, opts, clock, from) do
+            {:ok, at} -> ticked(root, Keyword.merge(at.opts, opts), at)
+            {:held, decision} -> decision
+          end
+        end)
+      end)
+
+    lanes = if opts[:beside], do: Beside.report(opts[:beside]), else: []
+    ran = Enum.flat_map(lanes, &lane_steps(&1, :ran)) ++ ran
+    failed = Enum.flat_map(lanes, &(lane_fault(&1) ++ lane_steps(&1, :failed))) ++ failed
     decision = decision || Map.put(Pin.held(root, {"tick", "the tick raised"}), :held, true)
     complete = failed == [] and decision[:held] != true
 
@@ -135,16 +147,40 @@ defmodule Lagrange.Loop.Watch do
       failed: Enum.map(failed, & &1.key),
       complete: complete
     })
-    |> Map.put(:times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+    |> Map.put(
+      :times,
+      [{:tick, clock.() - from} | Map.get(decision, :times, [])] ++
+        for(%{lane: lane, ms: ms} <- lanes, do: {"beside:" <> lane, ms})
+    )
     |> Map.put(:hot, Lagrange.Loop.TickSampler.stop(sampler))
   end
+
+  # Runs `fun` in the lane `lane` of `opts[:beside]`, or here without lanes.
+  defp beside(opts, lane, fun) do
+    if pid = opts[:beside],
+      do: Beside.run(pid, lane, fn -> collect([lane: true, fault: opts[:fault]], fun) end),
+      else: fun.()
+  end
+
+  # The steps `fun` ran in this process, with its value.
+  defp collect(opts, fun) do
+    Process.put(@steps, %{ran: [], failed: [], fault: opts[:fault], lane: opts[:lane]})
+    value = Git.with_run("watch", fun)
+    @steps |> Process.delete() |> Map.take([:ran, :failed]) |> Map.put(:value, value)
+  end
+
+  defp lane_steps(%{value: %{} = value}, key), do: value[key]
+  defp lane_steps(_lane, _key), do: []
+
+  defp lane_fault(%{fault: nil}), do: []
+  defp lane_fault(%{lane: lane, fault: fault}), do: [step_item("beside:" <> lane, fault, fault)]
 
   # `coding-loop/FR-10324`: one tick step; a raise opens the critical item naming it,
   # marks the tick incomplete and gives `fallback`, so the next step still runs.
   defp step(root, name, fallback \\ :ok, fun) do
     state = Process.get(@steps, %{ran: [], failed: [], fault: nil})
     Process.put(@steps, %{state | ran: [name | state.ran]})
-    if state.fault == name, do: raise("injected fault in tick step #{name}")
+    fault(state.fault, name)
     fun.()
   catch
     :exit, {:shutdown, _} = reason ->
@@ -155,22 +191,57 @@ defmodule Lagrange.Loop.Watch do
       fallback
   end
 
+  # `:fault` of a test: the step that raises, or the steps that run a function first.
+  defp fault(name, name), do: raise("injected fault in tick step #{name}")
+  defp fault({names, fun}, name), do: if(name in names, do: fun.())
+  defp fault(_fault, _name), do: :ok
+
   defp step_failed(root, name, text) do
-    item = %{
+    item = step_item(name, "raised", text)
+    Logger.error("watch tick step #{name} raised: #{text}")
+    state = Process.get(@steps, %{ran: [], failed: [], fault: nil})
+    Process.put(@steps, %{state | failed: [item | state.failed]})
+    # A lane's item is opened by the tick that reads its report.
+    if !state[:lane], do: Inbox.open(root, item)
+  rescue
+    e -> Logger.error("watch tick step #{name}: its item failed: #{Exception.message(e)}")
+  end
+
+  defp step_item(name, what, text) do
+    %{
       kind: "alert",
       addressee: "orchestrator",
       key: @step <> name,
       reason:
-        "the watch tick step #{name} raised; the other steps ran and the tick is not stamped",
+        "the watch tick step #{name} #{what}; the other steps ran and the tick is not stamped",
       evidence: text |> String.split("\n") |> Enum.take(6) |> Enum.join("\n")
     }
+  end
 
-    Logger.error("watch tick step #{name} raised: #{text}")
-    state = Process.get(@steps, %{ran: [], failed: [], fault: nil})
-    Process.put(@steps, %{state | failed: [item | state.failed]})
-    Inbox.open(root, item)
-  rescue
-    e -> Logger.error("watch tick step #{name}: its item failed: #{Exception.message(e)}")
+  @base_wait_ms 20_000
+
+  # The last reading of the base: with lanes the read runs beside the tick, which
+  # waits for it a moment and goes on from the reading before.
+  defp base(root, opts, clock, from) do
+    if pid = opts[:beside] do
+      before = with %{value: {:ok, at}} <- Beside.last(pid, "base"), do: at
+
+      beside(opts, "base", fn ->
+        held =
+          {:held, Map.put(Pin.held(root, {"base", "the read of the base raised"}), :held, true)}
+
+        step(root, "base", held, fn -> read_base(root, opts, clock, clock.(), before) end)
+      end)
+
+      Beside.await(pid, "base", opts[:base_wait] || @base_wait_ms)
+
+      case Beside.last(pid, "base") do
+        %{value: read} -> read
+        nil -> {:held, Map.put(Pin.held(root, {"base", "the first read goes on"}), :held, true)}
+      end
+    else
+      read_base(root, opts, clock, from, nil)
+    end
   end
 
   defp timed(clock, fun) do
@@ -179,7 +250,7 @@ defmodule Lagrange.Loop.Watch do
     {result, clock.() - from}
   end
 
-  defp read_base(root, opts, clock, from) do
+  defp read_base(root, opts, clock, from, before) do
     first = opts[:base] || "main"
 
     with {:ok, base} <-
@@ -191,7 +262,7 @@ defmodule Lagrange.Loop.Watch do
       step(root, "diverged", fn -> diverged(root, config, base, fetched, opts) end)
       step(root, "public_ahead", fn -> public_ahead(root, config, base) end)
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
-      step(root, "train", fn -> train(root, config, opts) end)
+      beside(opts, "train", fn -> step(root, "train", fn -> train(root, config, opts) end) end)
       push = config[:push] == true and base == "main"
 
       # A base that waits for its next build is not moved before it (`coding-loop/FR-741`).
@@ -200,11 +271,22 @@ defmodule Lagrange.Loop.Watch do
 
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
 
-      step(root, "after_landing", fn -> Lagrange.Loop.AfterLanding.start(root, config, commit) end)
+      beside(opts, "after_landing", fn ->
+        step(root, "after_landing", fn ->
+          Lagrange.Loop.AfterLanding.start(root, config, commit)
+        end)
+      end)
 
-      step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config) end)
+      beside(opts, "handbacks", fn ->
+        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config) end)
+      end)
+
       effect = effect_opts(opts)
-      step(root, "effect_check", fn -> Lagrange.Loop.EffectCheck.tick(root, config, effect) end)
+
+      beside(opts, "effect_check", fn ->
+        step(root, "effect_check", fn -> Lagrange.Loop.EffectCheck.tick(root, config, effect) end)
+      end)
+
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
 
       step(root, "code_follow", fn ->
@@ -212,28 +294,84 @@ defmodule Lagrange.Loop.Watch do
       end)
 
       step(root, "checkout_lag", fn -> checkout_lag(root, config, base, opts) end)
-      {view, view_ms} = timed(clock, fn -> view(root, commit, opts) end)
+      {seen, view_ms} = timed(clock, fn -> seen(root, {base, commit}, opts, before) end)
       times = times ++ [view: view_ms]
 
-      case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
-        {:ok, settings} ->
+      case seen do
+        {:ok, seen} ->
           Pin.settled(root)
 
-          ticked(root, opts, %{
-            base: base,
-            config: config,
-            commit: commit,
-            view: view,
-            settings: settings,
-            clock: clock,
-            times: times
-          })
+          {_, withdraw_ms} =
+            timed(clock, fn ->
+              step(root, "withdraw", fn ->
+                Inbox.withdraw(root, seen.view, defined: seen.defined, roadmap: seen.roadmap)
+              end)
+            end)
+
+          step(root, "chains", fn ->
+            Lagrange.Loop.Health.chains(root, seen.view, seen.settings, config, seen.roadmap)
+          end)
+
+          {:ok,
+           Map.merge(seen, %{
+             opts: opts,
+             base: base,
+             config: config,
+             clock: clock,
+             times: times ++ [withdraw: withdraw_ms]
+           })}
 
         {:held, waiting} ->
-          root |> Pin.held(waiting) |> Map.merge(%{times: times, held: true})
+          {:held, root |> Pin.held(waiting) |> Map.merge(%{times: times, held: true})}
       end
     else
-      {:held, waiting} -> root |> Pin.held(waiting) |> Map.put(:held, true)
+      {:held, waiting} -> {:held, root |> Pin.held(waiting) |> Map.put(:held, true)}
+    end
+  end
+
+  # What the start rule reads of `commit`'s files, the reading before when it is of the
+  # same commit: the start step itself reads no file of the view.
+  @seen [:commit, :view, :settings, :roadmap, :rows, :defined, :picks]
+
+  defp seen(root, {base, commit}, opts, before) do
+    if is_map_key(before || %{}, :view) and before.commit == commit and
+         File.exists?(Path.join(before.view, ".git")),
+       do: {:ok, Map.take(before, @seen)},
+       else: see(root, {base, commit}, opts)
+  end
+
+  defp see(root, {base, commit}, opts) do
+    view = view(root, commit, opts)
+
+    with {:ok, settings} <-
+           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
+      roadmap = Roadmap.build(view, settings)
+      rows = read(view, settings, roadmap)
+      defined = defined(view, commit)
+
+      pick = [
+        line: Enum.map(rows, & &1.id),
+        settings: settings,
+        roadmap: roadmap,
+        defined: defined
+      ]
+
+      picks =
+        for r <- rows,
+            r.planned and r.status in ["approved", "in-progress"],
+            into: %{},
+            do: {r.id, Tasks.pick(view, r.id, pick)}
+
+      {:ok,
+       %{
+         commit: commit,
+         view: view,
+         settings: settings,
+         roadmap: roadmap,
+         rows: rows,
+         defined: defined,
+         picks: picks
+       }}
     end
   end
 
@@ -256,10 +394,8 @@ defmodule Lagrange.Loop.Watch do
     do: [now: opts[:now], commands: (opts[:profile] && opts[:profile].effect_commands) || []]
 
   defp ticked(root, opts, at) do
-    %{base: base, config: config, commit: commit, view: view, settings: settings} = at
-    %{clock: clock} = at
-    roadmap = Roadmap.build(view, settings)
-    {rows, stacked} = stacked(root, read(view, settings, roadmap))
+    %{base: base, config: config, commit: commit} = at
+    {rows, stacked} = stacked(root, at.rows)
     now = opts[:now] || DateTime.utc_now()
 
     step(root, "file_hold", fn ->
@@ -284,26 +420,27 @@ defmodule Lagrange.Loop.Watch do
     # `coding-loop/FR-10018`: a run this tick's reap parks is answered in the same tick.
     step(root, "reap", fn -> Reap.reap(root) end)
     asks = step(root, "orphan_asks", [], fn -> Reap.orphan_asks(root, commit) end)
-    step(root, "hold_lift", fn -> Lagrange.Loop.HoldLift.lift(root, base, now: opts[:now]) end)
-    step(root, "spend_lapse", fn -> Spend.lapse(root, now) end)
-    step(root, "hold_expiry", fn -> Lagrange.Loop.HoldExpiry.tick(root, now) end)
-    step(root, "warm", fn -> warm(root, commit, opts) end)
 
-    {_, withdraw_ms} =
-      timed(clock, fn ->
-        step(root, "withdraw", fn ->
-          Inbox.withdraw(root, view, defined: defined(view, commit), roadmap: roadmap)
-        end)
-      end)
-
-    step(root, "settle", fn ->
-      Lagrange.Loop.Settle.tick(root, commit, config,
-        now: opts[:settle_now],
-        probe: probe(root, config, opts)
-      )
+    beside(opts, "hold_lift", fn ->
+      step(root, "hold_lift", fn -> Lagrange.Loop.HoldLift.lift(root, base, now: opts[:now]) end)
     end)
 
-    step(root, "withdraw_done", fn -> Inbox.withdraw_done(root, commit) end)
+    step(root, "spend_lapse", fn -> Spend.lapse(root, now) end)
+    step(root, "hold_expiry", fn -> Lagrange.Loop.HoldExpiry.tick(root, now) end)
+    step(root, "slots", fn -> return_slots(root, commit, opts) end)
+    beside(opts, "warm", fn -> step(root, "warm", fn -> warm(root, commit, opts) end) end)
+
+    beside(opts, "settle", fn ->
+      step(root, "settle", fn ->
+        Lagrange.Loop.Settle.tick(root, commit, config,
+          now: opts[:settle_now],
+          probe: probe(root, config, opts)
+        )
+      end)
+
+      step(root, "withdraw_done", fn -> Inbox.withdraw_done(root, commit) end)
+    end)
+
     step(root, "close_ended", fn -> Inbox.close_ended(root) end)
     step(root, "same_ask", fn -> Spend.same_ask(root, config) end)
     step(root, "lift_same_ask", fn -> Spend.lift_same_ask(root) end)
@@ -315,22 +452,60 @@ defmodule Lagrange.Loop.Watch do
     step(root, "orphan_answers", fn -> Enum.each(asks, &answer_orphan(root, &1, config)) end)
     step(root, "orphan_alerts", fn -> Reap.close_alerts(root, asks) end)
 
-    if config[:base_changed_answer] != false,
-      do: step(root, "base_changed", fn -> Lagrange.Loop.BaseChanged.answer(root, base) end)
+    beside(opts, "answers", fn ->
+      if config[:base_changed_answer] != false,
+        do: step(root, "base_changed", fn -> Lagrange.Loop.BaseChanged.answer(root, base) end)
 
-    # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
-    step(root, "seat_wait", fn -> Lagrange.Loop.SeatWait.answer(root) end)
-    step(root, "main_static_answer", fn -> Lagrange.Loop.MainStatic.answer(root, base) end)
-    step(root, "harness_verdicts", fn -> HarnessVerdict.sweep(root) end)
+      # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
+      step(root, "seat_wait", fn -> Lagrange.Loop.SeatWait.answer(root) end)
+      step(root, "main_static_answer", fn -> Lagrange.Loop.MainStatic.answer(root, base) end)
+      step(root, "harness_verdicts", fn -> HarnessVerdict.sweep(root) end)
+    end)
+
+    if opts[:beside] do
+      beside(opts, "claims", fn ->
+        step(root, "pushed_claims", fn ->
+          PushedClaims.read(root, pushed(config, opts) ++ [fetch: false])
+        end)
+
+        step(root, "lifts", fn -> Lagrange.Loop.Blocked.read(root, commit) end)
+      end)
+    end
 
     core =
-      step(root, "start", nil, fn -> start_pass(root, opts, at, {rows, stacked, roadmap}) end)
+      step(root, "start", nil, fn -> start_pass(root, opts, at, {rows, stacked}) end)
 
-    after_start(root, opts, at, {rows, roadmap, withdraw_ms}, core)
+    after_start(root, opts, at, rows, core)
   end
 
-  defp start_pass(root, opts, at, {rows, stacked, roadmap}) do
+  defp pushed(config, opts),
+    do: [lapse_hours: config[:claim_lapse_hours], base: opts[:base]]
+
+  # The changes of `ids` whose files moved on `base` since the commit the tick read.
+  defp moved_on(_root, _base, _commit, []), do: []
+
+  defp moved_on(root, base, commit, ids) do
+    paths = Enum.map(ids, &"openspec/changes/#{&1}")
+
+    case Git.run(root, ["diff", "--name-only", commit, base, "--" | paths]) do
+      {:ok, out} -> for id <- ids, String.contains?(out, "openspec/changes/#{id}/"), do: id
+      {:error, _} -> ids
+    end
+  end
+
+  defp hold_moved(decision, []), do: decision
+
+  defp hold_moved(decision, moved) do
+    {held, start} = Enum.split_with(decision.start, &Enum.any?(&1, fn c -> c in moved end))
+    {held_plans, plan} = Enum.split_with(decision.plan, &(&1 in moved))
+    why = "it moved on the base; the next reading decides"
+    waiting = for c <- List.flatten(held) ++ held_plans, do: {c, why}
+    %{decision | start: start, plan: plan, waiting: decision.waiting ++ waiting}
+  end
+
+  defp start_pass(root, opts, at, {rows, stacked}) do
     %{base: base, config: config, commit: commit, view: view, clock: clock} = at
+    beside? = opts[:beside] != nil
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
     stopped = stopped(root)
@@ -340,10 +515,7 @@ defmodule Lagrange.Loop.Watch do
 
     claimed =
       Map.merge(
-        Lagrange.Loop.PushedClaims.read(
-          root,
-          lapse ++ [base: opts[:base]]
-        ),
+        PushedClaims.read(root, pushed(config, opts) ++ [ask: not beside?]),
         claimed
       )
 
@@ -428,7 +600,7 @@ defmodule Lagrange.Loop.Watch do
     parks = MachineParks.heads(root, commit, newest, machine)
     MachineParks.spent(root, parks, MachineParks.resume(root, parks, machine))
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
-    {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
+    {ran, resume} = held_lifts(root, commit, {ran, resume}, newest, beside?)
     askless = Inbox.withdraw_askless(root, config[:askless_after], crash.now)
     orphans = Inbox.withdraw_orphans(root, crash.now)
     {ran, resume} = restart(root, askless ++ orphans, {ran, resume}, newest)
@@ -474,7 +646,8 @@ defmodule Lagrange.Loop.Watch do
           opts[:profile],
           limit,
           flight + delivering + due,
-          {waits, remote}
+          {waits, remote},
+          Keyword.take(opts, [:meminfo])
         ),
       kinds:
         if(host,
@@ -513,12 +686,23 @@ defmodule Lagrange.Loop.Watch do
           view,
           Enum.filter(rows, &(startable?(&1, %{in_progress: in_progress}) and &1.planned)),
           line: Enum.map(rows, & &1.id),
-          roadmap: roadmap,
-          defined: defined(view, commit)
+          settings: at.settings,
+          roadmap: at.roadmap,
+          defined: at.defined,
+          picks: at.picks
         )
     }
 
     decision = decide(rows, Map.put(ctx, :live, live))
+
+    decision =
+      if beside?,
+        do:
+          hold_moved(
+            decision,
+            moved_on(root, base, commit, List.flatten(decision.start) ++ decision.plan)
+          ),
+        else: decision
 
     {lines, lost} = Enum.split_with(decision.start, &Enum.all?(&1, fn c -> claim(root, c) end))
 
@@ -617,8 +801,8 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # After a raised start pass the checks that read its decision skip; the rest run.
-  defp after_start(root, opts, at, {rows, roadmap, withdraw_ms}, core) do
-    %{base: base, config: config, commit: commit, view: view, settings: settings} = at
+  defp after_start(root, opts, at, rows, core) do
+    %{base: base, config: config, commit: commit, view: view} = at
     host = if opts[:start] == :unit, do: path(opts)
     now = opts[:now] || DateTime.utc_now()
 
@@ -635,7 +819,7 @@ defmodule Lagrange.Loop.Watch do
           view: view
         }
 
-    if core do
+    health = fn ->
       tick = Map.merge(decision, %{live: core.live, now: now})
       red = step(root, "health_red", nil, fn -> Lagrange.Loop.Health.red(root, tick, config) end)
 
@@ -673,15 +857,13 @@ defmodule Lagrange.Loop.Watch do
       end)
     end
 
-    step(root, "no_output", fn -> Lagrange.Loop.NoOutput.check(root, config, now) end)
-    step(root, "land_ratio", fn -> Lagrange.Loop.LandRatio.check(root, config, now) end)
-    step(root, "prompt_adherence", fn -> prompt_adherence(root, now) end)
-    step(root, "gate_spend", fn -> gate_spend(root, now) end)
-    step(root, "retention", fn -> Lagrange.Loop.Retention.prune(root, now) end)
-
-    step(root, "chains", fn ->
-      Lagrange.Loop.Health.chains(root, view, settings, config, roadmap)
-    end)
+    checks = fn ->
+      step(root, "no_output", fn -> Lagrange.Loop.NoOutput.check(root, config, now) end)
+      step(root, "land_ratio", fn -> Lagrange.Loop.LandRatio.check(root, config, now) end)
+      step(root, "prompt_adherence", fn -> prompt_adherence(root, now) end)
+      step(root, "gate_spend", fn -> gate_spend(root, now) end)
+      step(root, "retention", fn -> Lagrange.Loop.Retention.prune(root, now) end)
+    end
 
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 
@@ -711,36 +893,48 @@ defmodule Lagrange.Loop.Watch do
         opts[:train_review] || []
       )
 
+    passes = fn ->
+      if core, do: health.()
+      checks.()
+
+      %{
+        staging:
+          step(root, "staging", nil, fn ->
+            Lagrange.Loop.Staging.tick(root, commit, config, staging_opts)
+          end),
+        pin_bump:
+          step(root, "pin_bump", nil, fn ->
+            Lagrange.Loop.PinBump.tick(root, base, config, bump)
+          end),
+        pin_raise:
+          step(root, "pin_raise", nil, fn ->
+            Lagrange.Loop.PinWatch.tick(root, base, config, pin_watch(root, opts))
+          end),
+        deps_refresh:
+          step(root, "deps_refresh", nil, fn ->
+            Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
+          end),
+        main_static:
+          step(root, "main_static", nil, fn ->
+            Lagrange.Loop.MainStatic.tick(root, base, main_static(root, opts))
+          end)
+      }
+    end
+
+    none = %{staging: nil, pin_bump: nil, pin_raise: nil, deps_refresh: nil, main_static: nil}
+
+    after_passes =
+      case beside(opts, "after", passes) do
+        %{} = made ->
+          made
+
+        _ ->
+          with %{value: %{} = made} <- Beside.last(opts[:beside], "after"), do: made
+      end
+
     decision
-    |> Map.put(:times, at.times ++ [withdraw: withdraw_ms, start: (core && core.start_ms) || 0])
-    |> Map.put(
-      :staging,
-      step(root, "staging", nil, fn ->
-        Lagrange.Loop.Staging.tick(root, commit, config, staging_opts)
-      end)
-    )
-    |> Map.put(
-      :pin_bump,
-      step(root, "pin_bump", nil, fn -> Lagrange.Loop.PinBump.tick(root, base, config, bump) end)
-    )
-    |> Map.put(
-      :pin_raise,
-      step(root, "pin_raise", nil, fn ->
-        Lagrange.Loop.PinWatch.tick(root, base, config, pin_watch(root, opts))
-      end)
-    )
-    |> Map.put(
-      :deps_refresh,
-      step(root, "deps_refresh", nil, fn ->
-        Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
-      end)
-    )
-    |> Map.put(
-      :main_static,
-      step(root, "main_static", nil, fn ->
-        Lagrange.Loop.MainStatic.tick(root, base, main_static(root, opts))
-      end)
-    )
+    |> Map.put(:times, at.times ++ [start: (core && core.start_ms) || 0])
+    |> Map.merge(after_passes || none)
     |> Map.put(
       :main_repair,
       step(root, "main_repair", nil, fn -> Lagrange.Loop.MainRepair.watch(root, base, repair) end)
@@ -1143,10 +1337,10 @@ defmodule Lagrange.Loop.Watch do
 
   defp room(ctx), do: ctx |> limit_room() |> under_target(ctx)
 
-  defp phase_room(nil, _, _, _, _, _), do: nil
+  defp phase_room(nil, _, _, _, _, _, _), do: nil
 
   # coding-loop/FR-10185: a loop whose gate runs on a remote seat holds neither a turn nor memory here.
-  defp phase_room(path, config, profile, limit, flight, {waits, remote}) do
+  defp phase_room(path, config, profile, limit, flight, {waits, remote}, room) do
     bound = Lagrange.Loop.Limits.gate_waits({config, limit})
     cost = profile && profile.run_memory
     memory = Lagrange.Loop.Limits.memory_slots(path, cost) || limit
@@ -1157,7 +1351,7 @@ defmodule Lagrange.Loop.Watch do
       bound: bound,
       waits: waits,
       remote: remote,
-      memory: Lagrange.Loop.Limits.under_memory(memory, local)
+      memory: Lagrange.Loop.Limits.under_memory(memory, local, room)
     }
   end
 
@@ -2392,8 +2586,8 @@ defmodule Lagrange.Loop.Watch do
 
   # `coding-loop/FR-779`: a run held on a wait ends once what it waits on is on
   # the base, and its change starts again with no answer.
-  defp held_lifts(root, commit, {ran, resume}, newest) do
-    for run <- Lagrange.Loop.Blocked.lift(root, commit), reduce: {ran, resume} do
+  defp held_lifts(root, commit, {ran, resume}, newest, known?) do
+    for run <- Lagrange.Loop.Blocked.lift(root, commit, known: known?), reduce: {ran, resume} do
       {ran, resume} ->
         loops = if l = newest[run.change], do: [l], else: []
         {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
@@ -3290,20 +3484,19 @@ defmodule Lagrange.Loop.Watch do
   # `coding-loop/FR-446`, `coding-loop/FR-449`: with a pool of warm slots, each tick
   # returns the slots of loops that ended and builds the seed of the base's lock key
   # when it is not whole (`:warm`, the options of `Lagrange.Loop.Warm.refresh/4`).
-  defp warm(root, commit, opts) do
-    case pool(opts) do
-      nil ->
-        :ok
+  defp return_slots(root, commit, opts) do
+    if pool = pool(opts) do
+      returned =
+        for {:slot, _, _, _} = a <- Gc.plan(root, commit, slots: pool.dir, worktrees: false),
+            do: a
 
-      pool ->
-        returned =
-          for {:slot, _, _, _} = a <-
-                Gc.plan(root, commit, slots: pool.dir, worktrees: false),
-              do: a
-
-        Gc.apply(root, returned)
-        if pool[:warm], do: Lagrange.Loop.Warm.refresh(root, commit, pool, opts[:warm] || [])
+      Gc.apply(root, returned)
     end
+  end
+
+  defp warm(root, commit, opts) do
+    pool = pool(opts)
+    if pool[:warm], do: Lagrange.Loop.Warm.refresh(root, commit, pool, opts[:warm] || [])
   end
 
   defp pool(opts), do: opts[:slots] || Lagrange.Loop.HostProfile.pool(opts[:profile])
