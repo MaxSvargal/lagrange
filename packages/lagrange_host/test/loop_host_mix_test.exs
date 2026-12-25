@@ -9,7 +9,8 @@
 # floor, and a second check host takes it with --fallback unless its CPU is at its ceiling; deployment/FR-2040/S1 a run
 # asks the class its caller names; deployment/FR-2041/S1 the installs run here; coding-loop/FR-2253 a check host that
 # refuses the key is no busy host: the run drops it, a light gate runs in the warm checkout here and a run with no host
-# left exits 69 before its first poll; testing/FR-9162/S4 an admitted fallback run gets the CPU quota of the host bound
+# left exits 69 before its first poll; testing/FR-9162/S4 an admitted fallback run gets the CPU quota of the host bound;
+# coding-loop/FR-12294 a loop command that runs here in a checkout past its build runs on that build
 # guards: coding-loop/FR-2253 a git-shell refusal (exit 128, "unrecognized command") is a refused host, and a mix
 # inside a lane-gate seat run never leaves the seat
 defmodule LagrangeHost.LoopHostMixTest do
@@ -521,6 +522,41 @@ defmodule LagrangeHost.LoopHostMixTest do
     {_, 0} = mix(dir, ["test"], env)
 
     assert File.stat!(cache, time: :posix).mtime >= now
+  end
+
+  @tag scenario: "coding-loop/FR-12294/S1"
+  test "a loop command in a checkout past its build runs on that build, any other keeps the check of Mix",
+       %{tmp_dir: dir, work: work} do
+    env = [{"LAGRANGE_MIX_HOST", ""}, {"LAGRANGE_MIX_STAT", stat(dir, 79)}]
+    lock = Path.join(work, "mix.lock")
+    File.write!(lock, "%{\"dep\": 1}\n")
+    sha = :crypto.hash(:sha256, File.read!(lock)) |> Base.encode16(case: :lower)
+    File.mkdir_p!(Path.join(work, "deps"))
+    File.write!(Path.join(work, "deps/.lagrange-lock"), sha <> "\n")
+    built = Path.join(work, "_build/.lagrange-commit")
+
+    ran = fn args ->
+      File.write!(Path.join(dir, "stub.log"), "")
+      {out, 0} = mix(dir, args, env)
+      assert [line] = Regex.run(~r/^local mix (?!deps\.get).*(?= run fallback)/m, log(dir)), out
+      String.replace_prefix(line, "local mix ", "")
+    end
+
+    answer = ["lagrange.loop", "answer", "run1", "ship it"]
+    plain = Enum.join(answer, " ")
+    unchecked = "do deps.loadpaths --no-deps-check + " <> plain
+
+    assert ran.(answer) == plain
+    File.write!(built, git(dir, ["-C", work, "rev-parse", "HEAD"]) <> "\n")
+    assert ran.(answer) == plain
+
+    File.write!(lock, "%{\"dep\": 2}\n")
+    assert ran.(answer) == unchecked
+    assert ran.(["test"]) == "test"
+
+    File.write!(lock, "%{\"dep\": 1}\n")
+    File.write!(built, String.duplicate("0", 40) <> "\n")
+    assert ran.(answer) == unchecked
   end
 
   @tag scenario: "coding-loop/FR-1919/S8"

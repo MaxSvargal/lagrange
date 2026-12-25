@@ -252,9 +252,27 @@ defmodule Gatehouse.OpenSpec.Carried do
   end
 
   defp landed_path(root) do
-    case git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) do
-      {:ok, dir} -> Path.join([String.trim(dir), "gatehouse", "landed.etf"])
-      :error -> nil
+    if dir = common_dir(root), do: Path.join([dir, "gatehouse", "landed.etf"])
+  end
+
+  # Read from the files, as each listing asks and a git spawn is what it saves.
+  defp common_dir(root) do
+    dot = Path.join(root, ".git")
+
+    cond do
+      File.dir?(dot) -> dot
+      File.regular?(dot) -> linked_dir(root, File.read!(dot))
+      File.regular?(Path.join(root, "HEAD")) -> root
+      true -> nil
+    end
+  end
+
+  defp linked_dir(root, "gitdir: " <> gitdir) do
+    gitdir = gitdir |> String.trim() |> Path.expand(root)
+
+    case File.read(Path.join(gitdir, "commondir")) do
+      {:ok, common} -> common |> String.trim() |> Path.expand(gitdir)
+      _ -> gitdir
     end
   end
 

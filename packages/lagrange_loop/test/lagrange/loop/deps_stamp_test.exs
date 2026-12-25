@@ -1,11 +1,13 @@
 defmodule Lagrange.Loop.DepsStampTest do
   # protects: coding-loop/FR-741 the watch goes on ticking, starting and
   # delivering on the build it runs while the deps and the build of a moved
-  # mix.lock are made beside it, and switches only to a build that is made.
+  # mix.lock are made beside it, and switches only to a build that is made;
+  # coding-loop/FR-12294 no step moves the checkout to that lock before.
   # A compact case: the subject is one watch process over a git checkout, which no
   # declaration states.
   use Lagrange.Loop.Case, async: true
 
+  alias Gatehouse.OpenSpec.Land.Store
   alias Lagrange.Loop.{Git, Inbox, NextBuild, Status, UnitManager}
 
   @a String.duplicate("1", 40)
@@ -196,5 +198,30 @@ defmodule Lagrange.Loop.DepsStampTest do
     assert ticked(clone, opts ++ [cmd: compile()]) == :restart
     assert made_at(clone) == [fixed, fixed]
     assert deps_item(clone) == nil
+  end
+
+  defmodule Units do
+    @moduledoc false
+    def turns(_root, _opts), do: 0
+    def run(_argv, _opts), do: {"", 0}
+  end
+
+  @tag scenario: "coding-loop/FR-12294/S2"
+  test "landed loop code with another lock moves no checkout before its build", %{dir: dir} do
+    {product, clone} = built!(dir, %{})
+    old = Git.commit(clone, "HEAD")
+
+    b =
+      lands!(product, %{"mix.lock" => lock(@b), "packages/lagrange_loop/lib/x.ex" => "landed\n"})
+
+    git!(product, ["update-ref", "refs/heads/green", b])
+    git!(clone, ["fetch", "-q", "origin"])
+    Store.log(Store.dir(clone), %{"branch" => "loop/x", "outcome" => "landed", "merge" => b})
+    follow = [units: Units, compile: ["true"], unit: "lagrange-loop-product"]
+
+    assert %{} = tick(clone, pin: @a, deps_get: held_get(), cmd: compile(), code_follow: follow)
+    assert_receive {:fetching, _, ^b}
+    assert Git.commit(clone, "HEAD") == old
+    assert made_at(clone) == [old, old]
   end
 end

@@ -39,7 +39,20 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Failures, Gc, Git, Handback}
+
+  alias Lagrange.Loop.{
+    Batch,
+    BootDeaths,
+    Claims,
+    Config,
+    Crashes,
+    Delivery,
+    Failures,
+    Gc,
+    Git,
+    Handback
+  }
+
   alias Lagrange.Loop.{HarnessVerdict, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.{MachineParks, PushedClaims}
@@ -289,9 +302,11 @@ defmodule Lagrange.Loop.Watch do
 
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
 
-      step(root, "code_follow", fn ->
-        Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
-      end)
+      if fetched != :waits,
+        do:
+          step(root, "code_follow", fn ->
+            Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
+          end)
 
       step(root, "checkout_lag", fn -> checkout_lag(root, config, base, opts) end)
       {seen, view_ms} = timed(clock, fn -> seen(root, {base, commit}, opts, before) end)
@@ -620,6 +635,7 @@ defmodule Lagrange.Loop.Watch do
     step(root, "critical", fn -> critical(root, rows) end)
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     step(root, "refusal_alerts", fn -> Refusals.alert(root, config, refusals) end)
+    deaths = step(root, "boot_deaths", nil, fn -> BootDeaths.check(root, config) end)
     others = Lagrange.Loop.Limits.holders(root)
     seat = Lagrange.Loop.Seat.settings(opts[:profile], config, limit)
 
@@ -693,7 +709,7 @@ defmodule Lagrange.Loop.Watch do
         )
     }
 
-    decision = decide(rows, Map.put(ctx, :live, live))
+    decision = rows |> decide(Map.put(ctx, :live, live)) |> BootDeaths.probe(deaths)
 
     decision =
       if beside?,

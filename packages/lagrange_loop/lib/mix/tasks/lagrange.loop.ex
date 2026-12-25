@@ -155,7 +155,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Claims, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.{Claims, CodeIdentity, Git, HostProfile, Log, Runner, ServiceUnit}
+  alias Lagrange.Loop.{Status, Watch}
   alias Lagrange.Loop.Steward.HoldEvents
 
   @repo_child :lagrange_loop_repo_child
@@ -1202,38 +1203,32 @@ defmodule Mix.Tasks.Lagrange.Loop do
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
       {:ok, beside} = Watch.Beside.start_link()
-      watch_ticks(root, tick_opts ++ [beside: beside], interval * 1000, nil)
+      tick_opts = tick_opts ++ [beside: beside]
+      wait = interval * 1000
+
+      try do
+        :stop = CodeIdentity.watch(root, wait, &watch_tick(root, tick_opts, wait, &1))
+      after
+        Watch.Beside.stop(beside, 30_000)
+      end
+
+      Mix.shell().info("stopped; the running loops go on in their units")
     end
   end
 
-  defp watch_ticks(root, tick_opts, wait, before) do
-    before =
-      if Lagrange.Loop.ProductBuild.ensure(root, Keyword.take(tick_opts, [:base])) == :ok do
-        decision = Watch.tick(root, tick_opts)
-        Mix.shell().info(Watch.summary(decision, before))
-        work = Watch.startable(decision)
+  defp watch_tick(root, tick_opts, wait, before) do
+    if Lagrange.Loop.ProductBuild.ensure(root, Keyword.take(tick_opts, [:base])) == :ok do
+      decision = Watch.tick(root, tick_opts)
+      Mix.shell().info(Watch.summary(decision, before))
+      work = Watch.startable(decision)
 
-        # A held tick or one with a raised step leaves the last stamp standing.
-        if decision.complete,
-          do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+      # A held tick or one with a raised step leaves the last stamp standing.
+      if decision.complete,
+        do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
 
-        Map.take(decision, [:waiting])
-      else
-        before
-      end
-
-    receive do
-      :stop ->
-        Watch.Beside.stop(tick_opts[:beside], 30_000)
-        Mix.shell().info("stopped; the running loops go on in their units")
-
-      {:beside, :exit, reason} ->
-        exit(reason)
-
-      {:beside, :first, "base"} ->
-        watch_ticks(root, tick_opts, wait, before)
-    after
-      wait -> watch_ticks(root, tick_opts, wait, before)
+      Map.take(decision, [:waiting])
+    else
+      before
     end
   end
 
@@ -3325,7 +3320,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
       {:ok, :decided, result} ->
         Mix.shell().info("run #{run}: #{said(result)}")
-        if match?({0, _}, room), do: say("queued: " <> elem(room, 1))
+        if match?({0, _}, room), do: say("queued: " <> failed(root, found) <> elem(room, 1))
 
         if !Watch.watching?(root),
           do:
@@ -3338,6 +3333,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       {:error, reason} ->
         Mix.raise(reason)
+    end
+  end
+
+  defp failed(root, run) do
+    case Lagrange.Loop.Delivery.failure(root, run) do
+      nil -> ""
+      reason -> "its last delivery failed: #{reason}; "
     end
   end
 
