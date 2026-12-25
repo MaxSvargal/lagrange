@@ -291,7 +291,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
        %{tmp_dir: dir, work: work} do
     linked = Path.join(dir, "linked")
     git(dir, ["-C", work, "worktree", "add", "-q", "--detach", linked])
-    hook = [{"GIT_DIR", Path.join(work, ".git/worktrees/linked")}, {"LAGRANGE_MIX_HOST", ""}]
+    hook = [{"GIT_DIR", Path.join(work, ".git/worktrees/linked")}, {"LANE_GATE_RUN", "1"}]
 
     {_, 0} = mix(dir, ["gitinit", Path.join(dir, "elsewhere")], hook)
 
