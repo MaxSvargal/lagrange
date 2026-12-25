@@ -10,7 +10,9 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # role's disk floor; deployment/FR-9183 under the floor a pass reclaims dead
   # worktrees, quiet build caches, aborted git writes and stale mix scratch, and
   # fails while still under it, and walks no checkout, seat or database cluster;
-  # coding-loop/FR-10191 it keeps a deps cache a build link points into.
+  # coding-loop/FR-10191 it keeps a deps cache a build link points into;
+  # deployment/FR-9393 a pass ends at its wall inside a large entry or log directory, the next
+  # one goes on from there, after a kill too, and no test keeps state in the host's directory.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -91,7 +93,7 @@ echo "/dev/x 1000 900 100 90% /"
     on_exit(fn -> System.cmd("kill", [to_string(pid)]) end)
   end
 
-  defp keep!(dir, env \\ [], args \\ []) do
+  defp keep!(dir, env \\ [], args \\ [], pid \\ nil) do
     bin = bins!(dir)
 
     log = Path.join(dir, "log")
@@ -99,15 +101,20 @@ echo "/dev/x 1000 900 100 90% /"
     cores = Path.join(dir, "cores")
     File.mkdir_p!(cores)
 
+    {command, first} =
+      if pid, do: {"sh", ["-c", ~S(echo $$ > "$0"; exec "$@"), pid, @keeper]}, else: {@keeper, []}
+
     System.cmd(
-      @keeper,
-      ["--logs", Path.join(dir, "logs"), "--logs", Path.join(dir, "missing")] ++ args,
+      command,
+      first ++ ["--logs", Path.join(dir, "logs"), "--logs", Path.join(dir, "missing")] ++ args,
       env:
         [
           {"PATH", bin <> ":" <> System.get_env("PATH")},
           {"STUB_LOG", log},
           {"LAGRANGE_DISK_KEEPER_RUN", run_dir!()},
-          {"LAGRANGE_DISK_KEEPER_CORES", cores}
+          {"LAGRANGE_DISK_KEEPER_CORES", cores},
+          {"LAGRANGE_DISK_KEEPER_STATE", Path.join(dir, "state")},
+          {"LAGRANGE_WALK_LOCK", Path.join(dir, "walk.lock")}
         ] ++ env,
       stderr_to_stdout: true
     )
@@ -159,6 +166,7 @@ echo "/dev/x 1000 900 100 90% /"
   end
 
   @tag scenario: "deployment/FR-1682/S7"
+  @tag timeout: 300_000
   test "directories removed while the keeper walks are no failure and nothing it frees is negative",
        %{tmp_dir: dir} do
     churn = Path.join(dir, "lanes")
@@ -481,7 +489,7 @@ echo "/dev/x 1000 900 100 90% /"
   end
 
   @tag scenario: "deployment/FR-9393/S5"
-  test "a reclaim past its wall stops after one entry and the next pass starts where it stopped",
+  test "a reclaim past its wall stops after one unit and the next pass starts where it stopped",
        %{
          tmp_dir: dir
        } do
@@ -489,9 +497,7 @@ echo "/dev/x 1000 900 100 90% /"
 
     env = [
       {"LAGRANGE_DISK_KEEPER_TMP", tmp},
-      {"LAGRANGE_DISK_KEEPER_WALL", "0"},
-      {"LAGRANGE_DISK_KEEPER_STATE", Path.join(dir, "state")},
-      {"LAGRANGE_WALK_LOCK", Path.join(dir, "walk.lock")}
+      {"LAGRANGE_DISK_KEEPER_WALL", "0"}
     ]
 
     {out, 1} = keep!(dir, env, ["--floor", "25", "--home", home])
@@ -499,10 +505,143 @@ echo "/dev/x 1000 900 100 90% /"
     assert File.exists?(Path.join(home, "lanes/dead")), out
     assert Enum.any?(File.ls!(Path.join(dir, "state")), &String.starts_with?(&1, "cursor-")), out
 
-    for _ <- 1..12, do: keep!(dir, env, ["--floor", "25", "--home", home])
+    passes!(dir, env, home)
 
     for f <- gone, do: refute(File.exists?(f), "#{f} remains")
     for f <- kept, do: assert(File.exists?(f), "#{f} is gone")
+  end
+
+  # Passes until the round of `home` is done, at most 150; how many it took.
+  defp passes!(dir, env, home) do
+    Enum.find(1..150, fn _ ->
+      {out, _} = keep!(dir, env, ["--floor", "25", "--home", home])
+      refute out =~ "failed", out
+      todo(dir, home) == []
+    end) || flunk("the round never ended")
+  end
+
+  # What is left of the round of `root`.
+  defp todo(dir, root) do
+    state = Path.join(dir, "state")
+    name = root |> String.replace("/", "_") |> String.slice(-200..-1//1)
+
+    ["round" | todo] =
+      state |> Path.join("cursor-" <> name) |> File.read!() |> String.split("\0", trim: true)
+
+    Enum.reject(todo, &String.starts_with?(&1, ["build\t", "linked\t"]))
+  end
+
+  # One entry of a home with `n` repositories; `find` in each takes 0.4 s and is logged, and the first
+  # look into the one STUB_KILL names ends the pass.
+  defp slow_entry!(dir, n) do
+    home = Path.join(dir, "home/u")
+    repos = for i <- 1..n, do: Path.join(home, "big/r#{String.pad_leading("#{i}", 2, "0")}")
+
+    for repo <- repos do
+      file!(repo, ".git/HEAD", 0)
+      file!(repo, ".git/objects/pack/tmp_pack_a", 0)
+      file!(repo, "mix.exs", 0)
+      file!(repo, "_build/dev/x", 0)
+    end
+
+    age!(Path.join(dir, "home"), 10)
+    File.mkdir_p!(Path.join(dir, "t"))
+    bin = bins!(dir)
+
+    File.write!(Path.join(bin, "find"), ~S"""
+    #!/bin/sh
+    case "$1" in
+      */.git/objects)
+        echo "$1" >> "$STUB_FIND"
+        sleep 0.4
+        case "$1" in
+          */"$STUB_KILL"/.git/objects)
+            if [ ! -e "$STUB_FIND.killed" ]; then
+              touch "$STUB_FIND.killed"
+              kill -KILL "$(cat "$STUB_FIND.pid")"
+            fi ;;
+        esac ;;
+    esac
+    exec /usr/bin/find "$@"
+    """)
+
+    File.chmod!(Path.join(bin, "find"), 0o755)
+
+    env = [
+      {"LAGRANGE_DISK_KEEPER_TMP", Path.join(dir, "t")},
+      {"STUB_FIND", Path.join(dir, "finds")},
+      {"STUB_KILL", "none"}
+    ]
+
+    {home, repos, env}
+  end
+
+  defp finds(dir), do: dir |> Path.join("finds") |> File.read!() |> String.split("\n", trim: true)
+
+  test "an entry larger than the wall ends each pass in time and is done after several", %{
+    tmp_dir: dir
+  } do
+    {home, repos, env} = slow_entry!(dir, 40)
+    linked = file!(home, ".cache/lagrange-mix/r/deps-linked/deps/d/priv/x", 0)
+    loose = file!(home, ".cache/lagrange-mix/r/deps-loose/deps/d/priv/x", 0)
+    link = file!(home, "aaa/_build/lib/d", 0) |> Path.dirname() |> Path.join("priv")
+    File.ln_s!(Path.dirname(linked), link)
+    age!(Path.join(dir, "home"), 10)
+    env = [{"LAGRANGE_DISK_KEEPER_WALL", "3"} | env]
+
+    {micros, {out, 1}} =
+      :timer.tc(fn -> keep!(dir, env, ["--floor", "25", "--home", home]) end)
+
+    assert micros < 12_000_000, out
+    assert length(finds(dir)) < 40, out
+    assert todo(dir, home) != []
+    assert File.exists?(loose), "a deps cache went before the round was done\n#{out}"
+
+    assert passes!(dir, env, home) > 1
+    assert Enum.sort(finds(dir)) == for(r <- repos, do: Path.join(r, ".git/objects"))
+    for r <- repos, do: refute(File.exists?(Path.join(r, "_build")), r)
+    for r <- repos, do: refute(File.exists?(Path.join(r, ".git/objects/pack/tmp_pack_a")), r)
+    for r <- repos, do: assert(File.exists?(Path.join(r, "mix.exs")), r)
+    assert File.exists?(linked)
+    refute File.exists?(loose)
+  end
+
+  test "a pass killed inside an entry goes on from its place", %{tmp_dir: dir} do
+    {home, repos, env} = slow_entry!(dir, 12)
+    args = ["--floor", "25", "--home", home]
+    pid = Path.join(dir, "finds.pid")
+
+    {out, status} =
+      keep!(dir, List.keystore(env, "STUB_KILL", 0, {"STUB_KILL", "r12"}), args, pid)
+
+    assert status not in [0, 1], out
+    before = finds(dir)
+    assert List.last(before) =~ "/r12/"
+
+    {out, 1} = keep!(dir, env, args)
+    again = finds(dir) -- before
+    assert Enum.count(finds(dir), &(&1 =~ "/r01/")) == 1, out
+    assert length(again) <= 3, out
+    for r <- repos, do: refute(File.exists?(Path.join(r, "_build")), r)
+  end
+
+  test "the log step ends at its share of the wall and later passes finish it", %{tmp_dir: dir} do
+    logs = for i <- 1..5, do: file!(dir, "logs/d#{i}/old.log", 20)
+    env = [{"LAGRANGE_DISK_KEEPER_WALL", "0"}]
+
+    {out, 0} = keep!(dir, env)
+    assert Enum.all?(logs, &File.exists?/1), out
+    for _ <- 1..14, do: keep!(dir, env)
+    for log <- logs, do: refute(File.exists?(log), log)
+  end
+
+  test "a pass that is not root's keeps no state in the host's directory", %{tmp_dir: dir} do
+    {_, 0} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_STATE", nil}])
+
+    refute Enum.any?(
+             Path.wildcard("/var/lib/lagrange/disk-keeper/cursor-*"),
+             &(&1 =~ Path.basename(dir))
+           )
   end
 
   @tag :local_play
