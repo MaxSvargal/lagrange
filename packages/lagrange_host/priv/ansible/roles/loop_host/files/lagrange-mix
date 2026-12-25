@@ -90,6 +90,9 @@ conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
 # shellcheck disable=SC1090
 [ ! -r "$conf" ] || . "$conf"
 real="${LAGRANGE_MIX_REAL:-/usr/local/bin/mix}"
+# A git hook names its repository by these; a `git init` the command runs elsewhere would mark that one bare
+# (deployment/FR-12242). GIT_INDEX_FILE stays: it is the tree a commit hook judges.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
 [ -z "${LANE_GATE_EXIT:-}${LANE_GATE_RUN:-}" ] || exec "$real" "$@"
 read -r -a hosts <<< "${LAGRANGE_MIX_HOST:-}"
 host="${hosts[0]:-}"

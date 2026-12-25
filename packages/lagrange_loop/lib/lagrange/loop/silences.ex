@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Silences do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Inbox, Reap}
   alias Lagrange.Loop.Steward.Pause
   alias Lagrange.Loop.Store.Event
 
@@ -108,9 +108,11 @@ defmodule Lagrange.Loop.Silences do
   defp open_slot_wait(root, config, {change, loop, wait, ms}, live) do
     key = "slot_wait:" <> change
 
+    held = wait.data["holders"] || []
+    live = held |> Enum.map(& &1["loop"]) |> Reap.answering() |> MapSet.union(live)
+
     holders =
-      for h <- wait.data["holders"] || [],
-          do: %{"loop" => h["loop"], "live" => MapSet.member?(live, h["loop"])}
+      for h <- held, do: %{"loop" => h["loop"], "live" => MapSet.member?(live, h["loop"])}
 
     named =
       Enum.map_join(holders, "; ", fn h ->

@@ -526,6 +526,7 @@ defmodule Lagrange.Loop.Watch do
     stopped = stopped(root)
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
+    Inbox.reclaimed(root, Enum.map(claims, & &1.change))
     claimed = claimed(root, live, claims, stopped)
 
     claimed =
@@ -2214,16 +2215,23 @@ defmodule Lagrange.Loop.Watch do
     )
 
     if lapsed.reason == :idle do
+      key = Inbox.lapse_key(lapsed.change)
+      data = %{"holder" => lapsed.holder, "host" => lapsed.host, "refreshed" => refreshed}
+
+      reason =
+        "the claim on #{lapsed.change} by #{lapsed.holder} on #{lapsed.host} lapsed: " <>
+          "last refreshed #{refreshed}; the loop may start #{lapsed.change} again"
+
       Inbox.open(root, %{
         kind: "question",
         addressee: "orchestrator",
         change: lapsed.change,
-        key: "claim_lapsed:#{lapsed.change}:#{refreshed}",
-        reason:
-          "the claim on #{lapsed.change} by #{lapsed.holder} on #{lapsed.host} lapsed: " <>
-            "last refreshed #{refreshed}; the loop may start #{lapsed.change} again",
-        data: %{"holder" => lapsed.holder, "host" => lapsed.host, "refreshed" => refreshed}
+        key: key,
+        reason: reason,
+        data: data
       })
+
+      Inbox.revise(root, key, reason, data)
     end
   end
 
@@ -3275,7 +3283,14 @@ defmodule Lagrange.Loop.Watch do
       )
 
       if data["result"] == "oom-kill" or String.contains?(data["tail"] || "", @oom),
-        do: oom_killed(root, config, data["unit"], data["unit"], loop)
+        do:
+          oom_killed(
+            root,
+            {config, path},
+            data["unit"],
+            {data["unit"], System.os_time(:second)},
+            loop
+          )
 
       LoopMove.finish(loop, :failed)
       run_ended(root, config, loop, orphan_reason(loop.owner, lapse))
@@ -3365,20 +3380,26 @@ defmodule Lagrange.Loop.Watch do
   defp silenced?(silent, stop, events, now),
     do: silent > stop and not Enum.any?(events, &waits_until?(&1, now))
 
-  # `coding-loop/FR-2054`: one orchestrator item per run the watch ended.
+  # `coding-loop/FR-2046`: one orchestrator item per change whose run the watch ended.
   defp run_ended(root, config, loop, reason) do
     run = String.slice(loop.id, 0, 8)
+    change = List.first(loop.changes || [])
+    key = "run_ended:" <> (change || loop.id)
+
+    reason =
+      "run #{run}: #{reason}; the watch ended it, its work is kept under the run's ref " <>
+        "and resumed once by the orphan rule"
 
     Inbox.alert(root, config, %{
       kind: "run_ended",
       addressee: "orchestrator",
-      change: List.first(loop.changes || []),
-      reason:
-        "run #{run}: #{reason}; the watch ended it, its work is kept under the run's ref " <>
-          "and resumed once by the orphan rule",
+      change: change,
+      reason: reason,
       evidence: "mix lagrange.loop log #{run}",
-      key: "run_ended:" <> loop.id
+      key: key
     })
+
+    Inbox.revise(root, key, reason)
   end
 
   defp orphan_reason(_owner, %{"renewed_at" => at}), do: "its key lapsed, last renewed #{at}"
@@ -3527,7 +3548,8 @@ defmodule Lagrange.Loop.Watch do
         for line <- String.split(out, "\n"),
             String.contains?(line, @oom),
             [at | _] <- [String.split(line, " ", parts: 2)],
-            do: oom_killed(root, config, unit, unit <> "@" <> at, nil)
+            {second, _} <- [Integer.parse(at)],
+            do: oom_killed(root, {config, path}, unit, {unit <> "@" <> at, second}, nil)
 
         :ok
 
@@ -3536,7 +3558,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp oom_killed(root, config, unit, key, loop) do
+  defp oom_killed(root, host, unit, {key, at}, loop) do
     seen =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -3556,17 +3578,74 @@ defmodule Lagrange.Loop.Watch do
         action: :record
       )
 
-      Inbox.alert(root, config, %{
-        kind: "oom_killed",
-        addressee: "orchestrator",
-        key: "oom_killed:" <> unit,
-        reason:
-          "systemd-oomd or the kernel's OOM killer ended unit #{unit}: its group ran out of memory. " <>
-            "Check the turn limit (mix lagrange.loop limits) and the MemoryMax of lagrange-runs.slice",
-        evidence: "journalctl --user -u #{unit}",
-        data: %{"unit" => unit}
-      })
+      oom_item(root, host, unit, at)
     end
+  end
+
+  @runs_slice "lagrange-runs.slice"
+  @one_overrun_s 120
+
+  # `coding-loop/FR-322`: the kills of one slice at most two minutes apart are one item.
+  defp oom_item(root, {config, path}, unit, at) do
+    slice = shown(path, unit, ["Slice"])["Slice"]
+    slice = if slice in [nil, ""], do: @runs_slice, else: slice
+    memory = shown(path, slice, ["MemoryPeak", "MemoryMax"])
+
+    open =
+      Item
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        kind == "oom_killed" and fragment("?->>'slice'", data) == ^slice and
+          fragment("abs((?->>'at')::bigint - ?::bigint)", data, ^at) <= ^@one_overrun_s
+      )
+      |> Ash.Query.limit(1)
+      |> Ash.read_one!()
+
+    units = Enum.uniq(((open && open.data["units"]) || []) ++ [unit])
+    key = if open, do: open.key, else: "oom_killed:#{slice}:#{at}"
+    data = %{"slice" => slice, "at" => at, "units" => units}
+
+    reason =
+      "systemd-oomd or the kernel's OOM killer ended #{Enum.join(units, ", ")} in #{slice}, whose " <>
+        "memory peaked at #{megabytes(memory["MemoryPeak"])} of a limit of " <>
+        "#{megabytes(memory["MemoryMax"])}. Check the turn limit (mix lagrange.loop limits) and " <>
+        "the MemoryMax of #{slice}"
+
+    Inbox.alert(root, config, %{
+      kind: "oom_killed",
+      addressee: "orchestrator",
+      key: key,
+      reason: reason,
+      evidence: "journalctl --user -u #{unit}",
+      data: data
+    })
+
+    Inbox.revise(root, key, reason, data)
+  end
+
+  defp megabytes(value) do
+    case Integer.parse(value || "") do
+      {bytes, ""} -> "#{div(bytes, 1_048_576)} MB"
+      _ -> if value == "infinity", do: "none", else: "unknown"
+    end
+  end
+
+  defp shown(path, unit, names) do
+    case systemd(
+           path,
+           "systemctl",
+           ["--user", "show"] ++ Enum.flat_map(names, &["-p", &1]) ++ [unit]
+         ) do
+      {:ok, out} -> properties(out)
+      {:error, _} -> %{}
+    end
+  end
+
+  defp properties(out) do
+    for l <- String.split(out, "\n"),
+        [k, v] <- [String.split(l, "=", parts: 2)],
+        into: %{},
+        do: {k, v}
   end
 
   defp unit_failure(loop) do
@@ -3597,12 +3676,7 @@ defmodule Lagrange.Loop.Watch do
              unit
            ]) do
         {:ok, out} ->
-          props =
-            for l <- String.split(out, "\n"),
-                [k, v] <- [String.split(l, "=", parts: 2)],
-                into: %{},
-                do: {k, v}
-
+          props = properties(out)
           %{"result" => props["Result"], "status" => props["ExecMainStatus"]}
 
         {:error, text} ->

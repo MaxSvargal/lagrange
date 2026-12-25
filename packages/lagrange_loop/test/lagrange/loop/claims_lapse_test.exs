@@ -6,6 +6,7 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.{Claims, Inbox}
+  alias Lagrange.Loop.Store.Item
 
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
@@ -68,7 +69,17 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
     assert item.reason =~ "last refreshed"
 
     tick(root)
-    assert length(lapse_items(root)) == 1
+    assert lapse_items(root) == []
+    assert Ash.get!(Item, item.id).closed_as == "cleared"
+
+    plant!(dir, remote, "c", "lane/late", "laptop", "/elsewhere/lane", 8 * 60)
+    tick(root)
+    assert [%{key: "claim_lapsed:c", reason: reason}] = lapse_items(root)
+    assert reason =~ "lane/late"
+
+    plant!(dir, remote, "c", "lane/new", "laptop", "/elsewhere/lane", 1)
+    tick(root)
+    assert lapse_items(root) == []
   end
 
   @tag scenario: "coding-loop/FR-344/S2"

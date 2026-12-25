@@ -2,8 +2,9 @@ defmodule Lagrange.Loop.Handbacks do
   @moduledoc """
   The unlanded hand-back branches (`coding-loop/FR-10012`, `Gatehouse.OpenSpec.Carried`):
   their status lines and JSON, each aged from its head's committer time, and
-  the watch's `handback:BRANCH` alert item for each one older than 30 minutes,
-  closed once the branch is landed or gone.
+  the watch's one `handback:CHANGE` alert item per change with a hand-back older
+  than 30 minutes, naming its branches newest first, closed once each is landed
+  or gone.
   """
   @moduledoc tier: :internal
 
@@ -38,20 +39,38 @@ defmodule Lagrange.Loop.Handbacks do
   @spec tick(Path.t(), keyword() | nil, integer()) :: :ok
   def tick(root, config, now \\ System.os_time(:second)) do
     wanted =
-      for h <- Carried.handbacks(root), now - h.committed > @alert_after do
+      for {subject, [newest | older]} <-
+            root
+            |> Carried.handbacks()
+            |> Enum.filter(&(now - &1.committed > @alert_after))
+            |> Enum.reverse()
+            |> Enum.group_by(&(List.first(&1.changes) || &1.branch)) do
         %{
           kind: "alert",
           addressee: "orchestrator",
-          key: "handback:" <> h.branch,
+          change: List.first(newest.changes),
+          key: "handback:" <> subject,
           reason:
-            "#{h.branch} at #{short(h.head)} is handed back and not on main; " <>
-              "land it with mix lagrange.ship #{h.branch}",
-          data: %{"branch" => h.branch, "head" => h.head, "changes" => h.changes}
+            "#{newest.branch} at #{short(newest.head)} is handed back and not on main; " <>
+              "land it with mix lagrange.ship #{newest.branch}" <> older(older),
+          data: %{
+            "branch" => newest.branch,
+            "head" => newest.head,
+            "changes" => newest.changes,
+            "older" => Enum.map(older, & &1.branch)
+          }
         }
       end
 
     root |> Inbox.sync("handback:", wanted) |> Enum.each(&Inbox.announce(root, config, &1))
   end
+
+  defp older([]), do: ""
+
+  defp older(branches),
+    do:
+      "; older and not on main: " <>
+        Enum.map_join(branches, ", ", &"#{&1.branch} at #{short(&1.head)}")
 
   defp age(seconds) when seconds < 7200, do: "#{max(div(seconds, 60), 0)} min"
   defp age(seconds), do: "#{div(seconds, 3600)} h"

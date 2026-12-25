@@ -103,12 +103,13 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
     plant!(dir, remote, "c", "lane/z", 7 * 60, h1, m0)
 
     assert tick(root).start == [["c"]]
+    assert [item] = lapse_items(root)
+    assert item.change == "c"
     tick(root)
 
     assert [event] = lapsed(root)
     assert event.data["reason"] == "idle"
-    assert [item] = lapse_items(root)
-    assert item.change == "c"
+    assert lapse_items(root) == []
   end
 
   @tag scenario: "coding-loop/FR-611/S1"

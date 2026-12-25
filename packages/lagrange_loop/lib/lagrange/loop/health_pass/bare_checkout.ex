@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.HealthPass.BareCheckout do
   (`deployment/FR-2625`): the `bare-ACCOUNT.txt` lines, `repaired PATH` or
   `unrepaired PATH REASON`. Each is a `bare:PATH` finding: a checkout with
   `core.bare = true` refuses every commit of its loop, and the collector's
-  repair hides the cause, a path-less `git init --bare` some test or script
+  repair hides the cause, a `git init` some test or script
   ran under that checkout's `GIT_DIR`.
   """
   @moduledoc tier: :internal
@@ -46,8 +46,8 @@ defmodule Lagrange.Loop.HealthPass.BareCheckout do
       cause: cause,
       evidence: "#{file}; git -C #{path} config --show-origin core.bare",
       act:
-        "find the run that made it bare: a test or script ran `git init --bare` with no path under this " <>
-          "checkout's GIT_DIR (a hook, a lane-gate seat); with it unrepaired, run " <>
+        "find the run that made it bare: a test or script ran `git init --bare` with no path, or any `git init` in a " <>
+          "linked worktree's hook, under this checkout's GIT_DIR; with it unrepaired, run " <>
           "`git -C #{path} config core.bare false` as the checkout's account"
     }
   end

@@ -253,22 +253,14 @@ seatdisk() {
   mv -f "$cache.$$" "$cache"
 }
 
-# The loop checkouts of ACCOUNT marked bare (deployment/FR-2625): each ~/loops/NAME whose .git/config sets
-# core.bare = true, which refuses every commit of the loop, is set back to false as the account, one line each,
-# `repaired PATH`, or `unrepaired PATH REASON` when the write fails, for the health pass to raise.
+# The loop checkouts of ACCOUNT marked bare (deployment/FR-2625): each ~/loops/NAME that `lagrange-unbare`, beside this
+# script, makes a work tree again, or leaves with its reason, one line each for the health pass to raise.
 barecheckouts() {
-  local home d err
+  local home d
   home="$(getent passwd "$1" | cut -d : -f 6)"
   [ -n "$home" ] || return 0
   for d in "$home/loops"/*/; do
-    d="${d%/}"
-    [ -f "$d/.git/config" ] || continue
-    [ "$(git config --file "$d/.git/config" --get core.bare 2>/dev/null)" = true ] || continue
-    if err="$(runuser -u "$1" -- git config --file "$d/.git/config" core.bare false 2>&1)"; then
-      printf 'repaired %s\n' "$d"
-    else
-      printf 'unrepaired %s %s\n' "$d" "$(printf '%s' "$err" | tail -n 1 | head -c 200)"
-    fi
+    "$unbare" "$1" "${d%/}"
   done
   return 0
 }
@@ -432,7 +424,8 @@ slow() {
   [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
 }
 
-export dir
+unbare="$(dirname "$(readlink -f "$0")")/lagrange-unbare"
+export dir unbare
 export -f timers failed userctl agents builds barecheckouts loopcheckouts fallbacks lasterr slow forwards
 
 stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }
