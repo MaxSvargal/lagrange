@@ -2,7 +2,8 @@
 # kept line, up to a day, walks a changed one again, and a walk stopped midway keeps the seats it measured;
 # deployment/FR-2637, the disk walk's unit stops it within the hour; deployment/FR-9393, the disk walk skips its pass
 # while another walk holds the host's lock, stops measuring at its deadline or the hour's budget, reprints the last
-# line of a seat it did not measure and starts the next pass with the seat measured longest ago.
+# line of a seat it did not measure and starts the next pass with the seat measured longest ago;
+# only the seconds spent measuring count against that budget.
 defmodule LagrangeHost.LoopHostHealthSeatDiskIncrementalTest do
   use ExUnit.Case, async: true
 
@@ -189,6 +190,21 @@ exit 127
     assert walked(dir) == before, out
     assert lines(dir) =~ "seat ", out
     assert lines(dir) =~ clone and lines(dir) =~ late
+  end
+
+  test "a pass that only reprints its lines spends nothing of the hour's budget", %{
+    tmp_dir: dir,
+    bin: bin
+  } do
+    {_, 0} = run(dir, bin, [])
+    budget = Path.join(dir, "units/.walk-budget-disk")
+    [started, _] = budget |> File.read!() |> String.split()
+    File.write!(budget, "#{started} 540\n")
+    File.write!(Path.join(bin, "stat"), "#!/bin/sh\nsleep 2\nexec /usr/bin/stat \"$@\"\n")
+    File.chmod!(Path.join(bin, "stat"), 0o755)
+
+    {out, 0} = run(dir, bin, @expired)
+    assert File.read!(budget) == "#{started} 540\n", out
   end
 
   test "the disk walk's unit stops it within the hour" do
