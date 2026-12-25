@@ -857,6 +857,14 @@ defmodule Lagrange.Loop.Status do
     loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     runs = TaskRun |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     events = Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+    running = for r <- runs, r.state == :running, do: r.loop_id
+    ended = for l <- loops, l.outcome != nil, l.id in running, do: l.id
+    answering = Lagrange.Loop.Reap.answering(ended)
+
+    loops =
+      for l <- loops,
+          do: if(l.id in answering, do: %{l | outcome: nil, finished_at: nil}, else: l)
+
     {loops, runs, events}
   end
 

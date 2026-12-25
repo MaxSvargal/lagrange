@@ -1,0 +1,35 @@
+#!/bin/sh
+# lagrange-unbare ACCOUNT CHECKOUT, as root (deployment/FR-12242): a loop checkout whose core.bare is true, which refuses
+# every commit of its loop, is a work tree again. First each lock a dead process left at the top of its .git goes: an
+# empty *.lock file older than 30 minutes that no process holds open. Any other lock stays. Every write runs as ACCOUNT.
+# Prints `repaired CHECKOUT` or `unrepaired CHECKOUT REASON`, and nothing for a checkout that is not bare.
+set -u
+account=$1 checkout=$2
+config=$checkout/.git/config
+
+[ -f "$config" ] || exit 0
+[ "$(git config --file "$config" --get core.bare 2>/dev/null)" = true ] || exit 0
+
+# By device and inode: find's own -samefile holds the file open and would find itself.
+held() {
+  find -L /proc/[0-9]*/fd -maxdepth 1 -inum "$(stat -c %i -- "$1")" -printf '%D:%i\n' 2>/dev/null |
+    grep -qxF "$(stat -c %d:%i -- "$1")"
+}
+
+find "$checkout/.git" -maxdepth 1 -name '*.lock' -type f -empty -mmin +30 | while IFS= read -r lock; do
+  held "$lock" || runuser -u "$account" -- rm -f -- "$lock"
+done
+
+if err="$(runuser -u "$account" -- git config --file "$config" core.bare false 2>&1)"; then
+  printf 'repaired %s\n' "$checkout"
+  exit 0
+fi
+why="$(printf '%s' "$err" | tail -n 1 | head -c 200)"
+if [ -e "$config.lock" ]; then
+  if held "$config.lock"; then
+    why="$why; a process holds $config.lock open"
+  else
+    why="$why; $config.lock is not empty or under 30 minutes old"
+  fi
+fi
+printf 'unrepaired %s %s\n' "$checkout" "$why"

@@ -9,6 +9,13 @@
     owner: "{{ lagrange_steward_file_owner }}"
     mode: "0755"
 
+- name: Beside it, the repair of a loop checkout marked bare (deployment/FR-2625)
+  ansible.builtin.copy:
+    src: lagrange-unbare
+    dest: "{{ lagrange_health_units_script | dirname }}/lagrange-unbare"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
 - name: The collector of the train queue's state (deployment/FR-1625)
   ansible.builtin.copy:
     src: lagrange-health-trainq

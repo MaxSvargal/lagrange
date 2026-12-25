@@ -7,6 +7,7 @@ defmodule Lagrange.Loop.Git do
   @moduledoc tier: :internal
 
   @runner_env [{"GATEHOUSE_ACTOR", "runner"}, {"GATEHOUSE_LOOP", "1"}]
+  @sha ~r/\A[0-9a-f]{40}\z/
   @run_key {__MODULE__, :run}
   @network ~w(fetch ls-remote push pull clone)
 
@@ -419,7 +420,24 @@ defmodule Lagrange.Loop.Git do
 
   @doc "Whether commit `a` is an ancestor of (or is) commit `b` in `dir`."
   @spec ancestor?(Path.t(), String.t(), String.t()) :: boolean()
-  def ancestor?(dir, a, b), do: match?({:ok, _}, run(dir, ["merge-base", "--is-ancestor", a, b]))
+  def ancestor?(dir, a, b) do
+    if a =~ @sha and b =~ @sha do
+      key = {__MODULE__, :ancestor, dir, a}
+      seen = :persistent_term.get(key, nil)
+
+      cond do
+        seen == b -> true
+        seen != nil and seen != a and ancestor?(dir, seen, b) -> true
+        ancestor_now?(dir, a, b) -> :persistent_term.put(key, b) == :ok
+        true -> false
+      end
+    else
+      ancestor_now?(dir, a, b)
+    end
+  end
+
+  defp ancestor_now?(dir, a, b),
+    do: match?({:ok, _}, run(dir, ["merge-base", "--is-ancestor", a, b]))
 
   @doc "The tree id of `change`'s directory at `commit` in `dir`, or `nil` when it has none."
   @spec tree(Path.t(), String.t() | nil, String.t()) :: String.t() | nil

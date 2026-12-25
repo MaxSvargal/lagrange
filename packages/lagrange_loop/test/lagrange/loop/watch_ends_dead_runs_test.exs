@@ -175,7 +175,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert %{state: :waiting} = Ash.get!(TaskRun, run.id)
       assert Slot.owner(slot) == nil
       assert [item] = items("run_ended")
-      assert item.key == "run_ended:" <> loop.id
+      assert item.key == "run_ended:c"
       assert item.reason =~ "over the silence bound"
     end
 
@@ -273,7 +273,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
 
       assert [item] = items("run_ended")
       assert item.addressee == "orchestrator"
-      assert item.key == "run_ended:" <> loop.id
+      assert item.key == "run_ended:c"
       assert item.reason =~ "run #{String.slice(loop.id, 0, 8)}"
       assert item.reason =~ "#{unit} is not active"
       assert item.reason =~ "work is kept"

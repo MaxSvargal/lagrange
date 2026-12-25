@@ -113,7 +113,7 @@ defmodule Lagrange.Loop.Tasks do
       |> Keyword.put_new_lazy(:roadmap, fn -> Gatehouse.OpenSpec.Roadmap.build(tree) end)
       |> Keyword.put_new_lazy(:defined, fn -> Ready.defined(tree) end)
 
-    picks = Enum.map(changes, &pick(tree, &1, opts))
+    picks = Enum.map(changes, &(opts[:picks][&1] || pick(tree, &1, opts)))
     open = Enum.flat_map(picks, &elem(&1, 0))
     runs = for run <- Lagrange.Loop.Inbox.waiting(root), run.change in changes, do: run
     unmet = Lagrange.Loop.Blocked.unmet(root, tree, opts[:base] || "HEAD", open)

@@ -45,6 +45,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
       exit 4
     fi
     case "$1" in
+      gitinit) git init -q "$2"; exit 0 ;;
       deps.get) sleep "${STUB_FETCH_S:-0}"; mkdir -p "${MIX_DEPS_PATH:-deps}/fetched"; exit 0 ;;
       gaterun) printf 'formatted\n' > lib/a.ex
         r="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse"; mkdir -p "$r"
@@ -167,6 +168,9 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"LAGRANGE_MIX_STAT", stat(dir, 80)},
             {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
             {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
+            {"LANE_GATE_EXIT", nil},
+            {"LANE_GATE_RUN", nil},
+            {"LAGRANGE_MIX_RUN", nil},
             {"MIX_DEPS_PATH", nil},
             {"MIX_BUILD_PATH", nil},
             {"MIX_BUILD_ROOT", nil},
@@ -280,6 +284,19 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
       {"LAGRANGE_MIX_STAT", stat(dir, 79)},
       {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/always-busy-ssh")}
     ]
+  end
+
+  @tag scenario: "deployment/FR-12242/S3"
+  test "a git init a command runs under a linked worktree's hook leaves the shared repository a work tree",
+       %{tmp_dir: dir, work: work} do
+    linked = Path.join(dir, "linked")
+    git(dir, ["-C", work, "worktree", "add", "-q", "--detach", linked])
+    hook = [{"GIT_DIR", Path.join(work, ".git/worktrees/linked")}, {"LANE_GATE_RUN", "1"}]
+
+    {_, 0} = mix(dir, ["gitinit", Path.join(dir, "elsewhere")], hook)
+
+    assert File.dir?(Path.join(dir, "elsewhere/.git"))
+    assert git(dir, ["config", "--file", Path.join(work, ".git/config"), "core.bare"]) == "false"
   end
 
   @tag scenario: "deployment/FR-12240/S1"

@@ -28,7 +28,7 @@ defmodule Lagrange.Loop.CodeIdentity do
     case Keyword.get(opts, :stale, &Crashes.stale/0).() do
       [] ->
         state = tick.(state)
-        pause(wait, fn -> next(root, wait, tick, opts, state, nil) end)
+        rest(wait, fn -> next(root, wait, tick, opts, state, nil) end)
 
       modules ->
         now = Keyword.get(opts, :now, &DateTime.utc_now/0).()
@@ -41,6 +41,18 @@ defmodule Lagrange.Loop.CodeIdentity do
         pause(min(wait, opts[:recheck] || @recheck), fn ->
           next(root, wait, tick, opts, state, {since, build})
         end)
+    end
+  end
+
+  # The pause after a tick: the first read of the base, made beside it, is ticked
+  # on at once, and a lane's exit is the watch's (`Lagrange.Loop.Watch.Beside`).
+  defp rest(wait, next) do
+    receive do
+      :stop -> :stop
+      {:beside, :exit, reason} -> exit(reason)
+      {:beside, :first, "base"} -> next.()
+    after
+      wait -> next.()
     end
   end
 

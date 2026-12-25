@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Gc do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Inbox, Slot, Watch, Worktree}
+  alias Lagrange.Loop.{Git, Inbox, Reap, Slot, Watch, Worktree}
   require Ash.Query
   require Logger
 
@@ -572,7 +572,11 @@ defmodule Lagrange.Loop.Gc do
         "slot" => path,
         "loop" => owner,
         "changes" => if(loop, do: loop.changes, else: []),
-        "outcome" => to_string((loop && loop.outcome) || "running"),
+        "outcome" =>
+          if(loop && loop.outcome && not answering?(loop),
+            do: to_string(loop.outcome),
+            else: "running"
+          ),
         "run" => run && String.slice(run.id, 0, 8),
         "ask" => run && run.ask |> to_string() |> String.split("\n") |> hd()
       }
@@ -582,9 +586,14 @@ defmodule Lagrange.Loop.Gc do
   defp runs_of(loop_id),
     do: TaskRun |> Ash.Query.for_read(:of_loop, %{loop_id: loop_id}) |> Ash.read!()
 
-  # A parked loop with a run back at `running`: `Runner.answer/4` resumed it.
+  # A parked loop with a run back at `running`, or an ended one whose answer lives:
+  # `Runner.answer/4` resumed it.
+  defp answering?(%{outcome: nil}), do: false
+
   defp answering?(loop),
-    do: loop.outcome in @parked and Enum.any?(runs_of(loop.id), &(&1.state == :running))
+    do:
+      (loop.outcome in @parked and Enum.any?(runs_of(loop.id), &(&1.state == :running))) or
+        MapSet.member?(Reap.answering([loop.id]), loop.id)
 
   defp sort(loops, parked) do
     Enum.reduce(loops, {[], [], []}, fn l, {kept, ended, interrupted} ->
