@@ -95,5 +95,8 @@ defmodule Lagrange.Loop.WorktreeTest do
              ~r{gatehouse/priv/tasks_merge\.exs %O %A %B %P %L$}
 
     assert git!(path, ["config", "--get", "merge.po.driver"]) =~ "gatehouse/priv/po_merge.exs"
+
+    assert git!(path, ["config", "--get", "merge.bookkeeping.driver"]) =~
+             "gatehouse/priv/bookkeeping_merge.exs"
   end
 end
