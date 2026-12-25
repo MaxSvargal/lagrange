@@ -1,2 +1,2 @@
 # Written by the loop_host role; a hand edit is restored.
-ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="{{ lagrange_io_bfq_disks | join('|') }}", ATTR{queue/scheduler}="bfq"
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="{{ lagrange_io_bfq_disks | join('|') }}", ATTR{queue/scheduler}="bfq", ATTR{queue/iosched/slice_idle}="{{ lagrange_io_bfq_slice_idle }}"

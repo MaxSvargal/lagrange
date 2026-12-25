@@ -294,7 +294,7 @@ defmodule LagrangeHost.LoopHostDeployAfterLandingTest do
     @describetag :local_play
     @describetag scenario: "deployment/FR-1496/S1"
 
-    defp converge(dir, files) do
+    defp converge(dir, files, extra \\ %{}) do
       LagrangeHost.LoopHostCase.write_bins(dir, %{
         "lagrange-as" =>
           "#!/bin/sh\nwhile [ \"${1#-}\" != \"$1\" ]; do f=$1; shift; [ \"$f\" = -s ] && exec \"$@\"; done\nshift\nexec \"$@\"\n",
@@ -322,7 +322,8 @@ defmodule LagrangeHost.LoopHostDeployAfterLandingTest do
           "lagrange_acct_gid" => elem(Integer.parse(elem(System.cmd("id", ["-g"]), 0)), 0),
           "lagrange_acct_logs" => Path.join(home, "loops/logs"),
           "lagrange_acct_prepush_rows" => @repos
-        },
+        }
+        |> Map.merge(extra),
         files,
         [{"STUB_LOG", Path.join(dir, "log")}]
       )
@@ -388,6 +389,22 @@ defmodule LagrangeHost.LoopHostDeployAfterLandingTest do
       assert File.exists?(Path.join(dir, "bin/lagrange-deploy"))
 
       {out, 0} = converge(dir, ["deploy.yml"])
+      assert out =~ "changed=0", out
+    end
+
+    test "a host that deploys nothing stops a running path unit and keeps it off after a reboot",
+         %{
+           tmp_dir: dir
+         } do
+      {_out, 0} = converge(dir, ["deploy.yml"])
+      off = %{"lagrange_loop_deploy_after_landing" => false}
+      {out, 0} = converge(dir, ["deploy.yml"], off)
+
+      wants = "homes/dev1/.config/systemd/user/paths.target.wants/lagrange-deploy.path"
+      assert {:error, :enoent} = File.lstat(Path.join(dir, wants)), out
+      assert File.read!(Path.join(dir, "log")) =~ "disable --now lagrange-deploy.path"
+
+      {out, 0} = converge(dir, ["deploy.yml"], off)
       assert out =~ "changed=0", out
     end
   end
