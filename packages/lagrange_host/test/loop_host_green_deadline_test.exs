@@ -45,7 +45,8 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
     #!/bin/sh
     echo "prepush $*" >> "#{dir}/calls"
     [ "$1" = --wait ] || exit 0
-    code="$(cat "#{dir}/code")"
+    code="$(head -n 1 "#{dir}/code")"
+    [ "$(wc -l < "#{dir}/code")" -lt 2 ] || sed -i 1d "#{dir}/code"
     if [ "$code" -eq 0 ]; then echo "prepush $2 passed; log #{dir}/run.log"; else echo "prepush $2 failed with $code; log #{dir}/run.log"; fi
     exit "$code"
     """)
@@ -67,6 +68,14 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
     )
   end
 
+  defp starts(dir, tip) do
+    dir
+    |> Path.join("calls")
+    |> File.read!()
+    |> String.split("\n", trim: true)
+    |> Enum.count(&(&1 == "prepush demo main #{tip} --nightly"))
+  end
+
   @tag scenario: "testing/FR-1217/S4"
   test "a cancelled or killed run leaves the same tip eligible for proof", %{tmp_dir: dir} do
     {mirror, tip} = seed_mirror(dir)
@@ -76,10 +85,26 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
       assert code == 75, out
       assert out =~ "ended with #{exit}"
       refute File.exists?(Path.join(mirror, "lagrange-green-full"))
+      refute File.exists?(Path.join(mirror, "lagrange-green-failed")), out
     end
 
     {_, 1} = green(dir, mirror, 1)
     assert File.read!(Path.join(mirror, "lagrange-green-full")) =~ "#{tip}\tfailed"
+  end
+
+  @tag scenario: "deployment/FR-12244/S1"
+  test "a proof the host stopped is made again at once, three times at most", %{tmp_dir: dir} do
+    {mirror, tip} = seed_mirror(dir)
+
+    {out, 0} = green(dir, mirror, "137\n75\n0")
+    assert File.read!(Path.join(mirror, "lagrange-green-full")) == "#{tip}\tpassed\n", out
+    assert starts(dir, tip) == 3
+
+    File.rm!(Path.join(mirror, "lagrange-green-full"))
+    File.rm!(Path.join(dir, "calls"))
+    {out, 75} = green(dir, mirror, 137)
+    assert starts(dir, tip) == 3, out
+    refute File.exists?(Path.join(mirror, "lagrange-green-failed")), out
   end
 
   describe "deployment/FR-2217/S1" do
@@ -106,14 +131,7 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
       assert File.read!(Path.join(mirror, "lagrange-green-full")) == "#{tip}\tpassed\n", out
       assert git(~w(--git-dir=#{mirror} rev-parse green)) == tip
 
-      starts =
-        dir
-        |> Path.join("calls")
-        |> File.read!()
-        |> String.split("\n", trim: true)
-        |> Enum.count(&(&1 == "prepush demo main #{tip} --nightly"))
-
-      assert starts == 2
+      assert starts(dir, tip) == 2
     end
 
     test "a proof that fails with another exit still marks main red", %{tmp_dir: dir} do

@@ -13,6 +13,9 @@ defmodule Gatehouse.StaticCheck do
 
   @steps ~w(compile format credo migrations)
 
+  # No room, a deadline, or a kill: the steps gave no verdict.
+  @lost [75, 124, 137, 143]
+
   @doc "The static step names among `names`, in their order."
   @spec steps([String.t()]) :: [String.t()]
   def steps(names), do: Enum.filter(@steps, &(&1 in names))
@@ -84,10 +87,11 @@ defmodule Gatehouse.StaticCheck do
   @doc """
   Checks the parse of `root` here, then runs the static steps in a child
   `mix gatehouse.static` started by `cmd` (as `System.cmd/3`) when `root`
-  holds a `mix.exs`: `:ok`, or `{:error, output}` naming every red.
+  holds a `mix.exs`: `:ok`, `{:error, output}` naming every red, or
+  `{:lost, output}` when the host had no room for the child or stopped it.
   """
   @spec run(Path.t(), [{String.t(), String.t()}], (String.t(), [String.t()], keyword() -> tuple())) ::
-          :ok | {:error, String.t()}
+          :ok | {:error | :lost, String.t()}
   def run(root, env \\ [], cmd \\ &System.cmd/3) do
     mix = Config.override(:mix) || System.find_executable("mix") || "mix"
 
@@ -99,6 +103,7 @@ defmodule Gatehouse.StaticCheck do
     else
       false -> :ok
       [_ | _] = found -> {:error, "parse: red\n" <> format(found)}
+      {out, status} when status in @lost -> {:lost, out}
       {out, _status} -> {:error, out}
     end
   end
