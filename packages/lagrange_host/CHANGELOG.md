@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A run of `lagrange-runs.slice` slowed at its own `memory.high` or `memory.max` no longer holds back every lane-gate claim (`deployment/FR-2638`): the host's `full avg10` counts as 0.00 while one such unit's own `full avg10` covers it. The refusals on `MemAvailable` and on the slice's room stand. Measured on the check host on 2026-12-25: one run at its 7 GB cap kept the figure at 15.68 with 34 of the slice's 46 GB in use, and no precommit was admitted; with that run's cap raised, the figure fell to 1.54 within 25 s.
+
 - The proof of main keeps every step running and names the failed one when its queue ticket says local only. One check of main at a time runs in the new `check.slice` (CPU weight `lagrange_loop_check_cpu_weight` 1000, memory floor `lagrange_loop_check_memory_min_pct` 20 percent, also held on the slices above it). A run the host stops (exit 75 or 137) runs once more, and with no failed step its verdict is `lost`, not red. Converge the loop and check hosts to apply it.
 
 - A lane-gate seat keeps a whole Hex dep whose metadata lists an empty directory (`playwright_ex` lists `priv`, which Hex does not unpack); it was replaced before each run and the run refused with exit 75.

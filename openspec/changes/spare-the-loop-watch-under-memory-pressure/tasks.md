@@ -38,6 +38,10 @@
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs:230 -- "S2 the heavy run's wait on
   memory is bounded" runs the prepush at once
 
+- [ ] 2.2 Write `deployment/FR-2638/S3` in `packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs` and {tier: standard}
+  count the pressure as 0.00 in `mem_pressed` and `measured_busy` while one unit of the slice at its own cap covers it.
+  Verify: the file's tests in the next `mix test.tiers` on a host that is not converged.
+
 ## 3. Gates
 
 - [ ] 3.1 Run `lagrange-lane-run lagrange precommit --wait 7000` on the head and `mix openspec.check`. Verify each exits {tier: gate}

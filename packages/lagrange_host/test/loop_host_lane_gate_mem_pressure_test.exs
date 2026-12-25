@@ -1,7 +1,8 @@
 # protects: deployment/FR-2638/S1 a lane-gate claim is refused with 75, starting nothing, while memory pressure
 # `full avg10` is over LANE_GATE_MEM_PRESSURE (10, rendered by the role) and admitted at the bound; deployment/FR-2638/S2
 # a heavy claim with --wait waits in the heavy queue while memory is pressed and runs once it falls, bounded by
-# LANE_GATE_LOAD_WAIT_S; deployment/FR-9391/S2 a landing's run is ended after a lane's; deployment/FR-9392/S1 and S2
+# LANE_GATE_LOAD_WAIT_S; deployment/FR-2638/S3 a run slowed at its own memory cap holds back no other claim, memory pressed
+# past it does; deployment/FR-9391/S2 a landing's run is ended after a lane's; deployment/FR-9392/S1 and S2
 # a claim is refused, and a heavy claim with --wait waits, while lagrange-runs.slice has no room for its peak
 defmodule LagrangeHost.LoopHostLaneGateMemPressureTest do
   use ExUnit.Case, async: true
@@ -209,6 +210,40 @@ exec "$@"
     log = File.read!(Path.join(dir, "log"))
     assert log =~ "property OOMScoreAdjust=400", out
     assert log =~ "property ManagedOOMPreference=avoid", out
+  end
+
+  # A run of the slice under its own memory.high of 7000 MB, `used` MB in use.
+  defp unit(dir, used, full_avg10) do
+    env = slice(dir, 20_000)
+    group = Path.join(dir, "cgroup/m.slice/lagrange-runs.slice/lane-a.service")
+    File.mkdir_p!(group)
+    File.write!(Path.join(group, "memory.high"), "#{7000 * 1_048_576}\n")
+    File.write!(Path.join(group, "memory.max"), "#{8000 * 1_048_576}\n")
+    File.write!(Path.join(group, "memory.current"), "#{used * 1_048_576}\n")
+
+    File.write!(
+      Path.join(group, "memory.pressure"),
+      "some avg10=60.00 avg60=60.00 avg300=60.00 total=9\n" <>
+        "full avg10=#{full_avg10} avg60=50.00 avg300=50.00 total=7\n"
+    )
+
+    env
+  end
+
+  @tag scenario: "deployment/FR-2638/S3"
+  test "S3 a run at its own memory cap holds back no other claim", %{tmp_dir: dir} do
+    memory(dir, "15.68")
+    {out, 0} = entry(dir, [unit(dir, 7100, "53.53")], [])
+    assert out =~ "precommit ran", out
+
+    File.write!(Path.join(dir, "log"), "")
+    {out, 75} = entry(dir, [unit(dir, 5000, "53.53")], [])
+    assert out =~ "memory pressure 15.68 over the bound 10 (full avg10); the host is busy", out
+    refute started?(dir), out
+
+    {out, 75} = entry(dir, [unit(dir, 7100, "12.00")], [])
+    assert out =~ "memory pressure 15.68 over the bound 10 (full avg10); the host is busy", out
+    refute started?(dir), out
   end
 
   # The run slice under 40000 MB of memory.high, `used` MB in use, 1000 MB of that inactive file cache.
