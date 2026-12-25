@@ -28,32 +28,21 @@
     get_checksum: false
   register: lagrange_repo_git
 
-# `deployment/FR-2625`: a path-less `git init --bare` under an inherited GIT_DIR marks a work tree bare, and every
-# commit of the loop then fails with "this operation must be run in a work tree".
+# `deployment/FR-2625`: a `git init` under an inherited GIT_DIR marks a work tree bare, and every commit of the loop
+# then fails with "this operation must be run in a work tree".
 - name: A loop checkout marked bare is a work tree again, as the account
-  ansible.builtin.command:
-    argv:
-      - "{{ lagrange_loop_as }}"
-      - -n
-      - "{{ lagrange_acct.name }}"
-      - sh
-      - -c
-      - |
-        config=$1/.git/config
-        [ "$(git config --file "$config" --get core.bare)" = true ] || exit 0
-        git config --file "$config" core.bare false && echo unbared
-      - sh
-      - "{{ lagrange_repo_path }}"
+  ansible.builtin.script:
+    cmd: "lagrange-unbare {{ lagrange_acct.name }} {{ lagrange_repo_path }}"
   register: lagrange_repo_unbared
-  changed_when: lagrange_repo_unbared.stdout | trim == 'unbared'
+  changed_when: lagrange_repo_unbared.stdout | default('') is search('^repaired ')
   when: lagrange_repo_git.stat.exists and lagrange_repo_git.stat.isdir
 
 - name: A checkout that was marked bare is named
   ansible.builtin.debug:
     msg: >-
-      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} had core.bare = true, which refuses every
-      commit; set back to false (deployment/FR-2625). A test or script ran a path-less git init --bare under its GIT_DIR.
-  when: lagrange_repo_unbared is changed
+      warning: {{ lagrange_acct.name }}'s checkout had core.bare = true, which refuses every commit:
+      {{ lagrange_repo_unbared.stdout | trim }} (deployment/FR-2625). A test or script ran git init under its GIT_DIR.
+  when: lagrange_repo_unbared.stdout | default('') | trim | length > 0
 
 - name: The checkout's origin, read as the account
   ansible.builtin.command:
@@ -279,13 +268,16 @@
       - "{{ lagrange_acct.name }}"
       - sh
       - -c
-      - >-
-        cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing
-        && { if [ -x "$2" ]; then HEX_HOME="$3" "$2"; else mix deps.get; fi; } && mix lagrange.loop setup
+      - "{{ lookup('ansible.builtin.file', 'lagrange-checkout-setup') }}"
       - sh
       - "{{ lagrange_repo_path }}"
-      - "{{ lagrange_hex_deps_get }}"
-      - "{{ lagrange_hex_cache_dir }}"
+      - "{{ lagrange_loop_setup_limit_s }}"
+      - mix local.hex --force --if-missing
+      - mix local.rebar --force --if-missing
+      - >-
+        if [ -x '{{ lagrange_hex_deps_get }}' ];
+        then HEX_HOME='{{ lagrange_hex_cache_dir }}' '{{ lagrange_hex_deps_get }}'; else mix deps.get; fi
+      - mix lagrange.loop setup
   register: lagrange_repo_setup
   when: lagrange_repo_setup_due
   changed_when: true

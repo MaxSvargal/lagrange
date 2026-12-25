@@ -121,6 +121,8 @@ lagrange_subgid_file: /etc/subgid
 # Checkouts, the host profile and the setup stamp (`deployment/FR-250`). Every
 # command that touches an account's files runs as that account.
 lagrange_loop_as: /usr/local/bin/lagrange-as
+# The wall of one checkout's setup in a converge, in seconds: a step past it is stopped and named (deployment/FR-12243).
+lagrange_loop_setup_limit_s: 540
 # The agent CLI version the owner gets when it has none (`deployment/FR-250`).
 lagrange_loop_agent_cli_version: "2.1.317"
 lagrange_loop_database_socket_dir: /var/run/postgresql

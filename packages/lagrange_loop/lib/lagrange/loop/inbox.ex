@@ -21,6 +21,7 @@ defmodule Lagrange.Loop.Inbox do
 
   @fields ~w(kind addressee change task reason evidence key data)a
 
+  @lapsed "claim_lapsed:"
   @retained ~w(wait notice run_ended)
   @retention_s 48 * 3600
   @orphan_s 30 * 60
@@ -87,9 +88,11 @@ defmodule Lagrange.Loop.Inbox do
   @doc """
   Closes as `cleared` (`closed_as`) every open, undecided item not addressed to
   the person whose condition is over, in one update; how many. A `hold:overdue`
-  item whose hold was lifted; a `raised` item no run waits on; a `failed` item
-  of a checkout of the repository of `root` whose change is archived at the
-  `HEAD` of `root`.
+  item whose hold was lifted; a `raised` item no run waits on; a `failed`,
+  `run_ended` or lapsed-claim item of a checkout of the repository of `root`
+  whose change is archived at the `HEAD` of `root`; a `run_ended` or
+  lapsed-claim item whose change had a later run, answer or landing, or a
+  newer open item of its kind (`coding-loop/FR-12295`).
   """
   @spec clear(Path.t()) :: non_neg_integer()
   def clear(root) do
@@ -106,7 +109,10 @@ defmodule Lagrange.Loop.Inbox do
 
     checkouts =
       Item
-      |> Ash.Query.filter(kind == "failed" and is_nil(closed_at) and change in ^archived)
+      |> Ash.Query.filter(
+        (kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%"))) and is_nil(closed_at) and
+          change in ^archived
+      )
       |> Ash.Query.distinct(:repo_root)
       |> Ash.read!()
       |> Enum.map(& &1.repo_root)
@@ -117,7 +123,45 @@ defmodule Lagrange.Loop.Inbox do
       is_nil(closed_at) and is_nil(decision) and addressee != "person" and
         ((kind == "hold:overdue" and fragment("?->>'hold'", data) not in ^holds) or
            (kind == "raised" and key not in ^asked) or
-           (kind == "failed" and change in ^archived and repo_root in ^checkouts))
+           ((kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%"))) and
+              change in ^archived and repo_root in ^checkouts) or
+           ((kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
+              (exists(
+                 Loop,
+                 repo_root == parent(repo_root) and parent(change) in changes and
+                   (is_nil(outcome) or outcome != :refused) and
+                   inserted_at > parent(inserted_at) and
+                   (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
+               ) or
+                 exists(
+                   Event,
+                   repo_root == parent(repo_root) and change == parent(change) and
+                     kind in ["answered", "landed", "task_landed"] and
+                     inserted_at > parent(inserted_at) and
+                     (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
+                 ) or
+                 exists(
+                   Item,
+                   repo_root == parent(repo_root) and change == parent(change) and
+                     kind == parent(kind) and is_nil(closed_at) and
+                     (kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
+                     inserted_at > parent(inserted_at)
+                 ))))
+    )
+    |> close_all(:clear)
+  end
+
+  @doc "The key of the one open item on the lapsed claim of `change`."
+  @spec lapse_key(String.t()) :: String.t()
+  def lapse_key(change), do: @lapsed <> change
+
+  @doc "Closes the lapsed-claim items of `root` whose change is in `claimed`; how many."
+  @spec reclaimed(Path.t(), [String.t()]) :: non_neg_integer()
+  def reclaimed(root, claimed) do
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and is_nil(closed_at) and is_nil(decision) and
+        like(key, ^(@lapsed <> "%")) and change in ^claimed
     )
     |> close_all(:clear)
   end

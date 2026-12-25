@@ -1,0 +1,60 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12295/S1
+    test: packages/lagrange_loop/test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12295/S2
+    test: packages/lagrange_loop/test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12295/S3
+    test: packages/lagrange_loop/test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12295/S4
+    test: packages/lagrange_loop/test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12295/S5
+    test: packages/lagrange_loop/test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12295/S6
+    test: packages/lagrange_loop/test/lagrange/loop/handbacks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12295/S7
+    test: packages/lagrange_loop/test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2046/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-322/S1
+    test: packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-322/S2
+    test: packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-322/S3
+    test: packages/lagrange_loop/test/lagrange/loop/status_oom_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-12242/S1
+    test: packages/lagrange_host/test/loop_host_bare_checkout_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12242/S2
+    test: packages/lagrange_host/test/loop_host_bare_checkout_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12242/S3
+    test: packages/lagrange_host/test/loop_host_mix_local_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12243/S1
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12243/S2
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12243/S3
+    test: packages/lagrange_host/test/loop_host_gate_before_setup_test.exs
+    app: lagrange_host
