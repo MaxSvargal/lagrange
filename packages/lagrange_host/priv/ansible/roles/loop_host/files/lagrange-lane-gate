@@ -1783,18 +1783,21 @@ cpu_due() {
   printf '%s' "$total"
 }
 # deployment/FR-9337: a lane claim waits while MemAvailable is under LANE_GATE_MEM_FLOOR_MB (8192), or while swap in use is over
-# LANE_GATE_SWAP_MAX_PCT (50) of SwapTotal and MemAvailable is under twice that floor; 0 turns a bound off. A landing
-# and a main prove go on.
+# LANE_GATE_SWAP_MAX_PCT (50) of SwapTotal and MemAvailable is under twice that floor; 0 turns a bound off. A full swap
+# of pages nothing asks for is no shortage: with a readable shared_mem_pressure the swap bound holds only while that is
+# at or over half of LANE_GATE_MEM_PRESSURE. A landing and a main prove go on.
 memory_floor() {
-  local f
+  local f p
   [ "${cls:-$class}" = lane ] && [ -z "${main_prove:-}" ] || return 0
   f="$(host_file "${LAGRANGE_LANE_GATE_MEMINFO:-}" /proc/meminfo)"
   [ -n "$f" ] || return 0
-  awk -v s="$swap_max" -v m="$mem_floor" '
+  p="$(shared_mem_pressure)"
+  awk -v s="$swap_max" -v m="$mem_floor" -v p="$p" -v b="$mem_pressure_bound" '
     $1 == "SwapTotal:" { t = $2 } $1 == "SwapFree:" { fr = $2 } $1 == "MemAvailable:" { a = int($2 / 1024); seen = 1 }
     END {
       if (!seen) exit
       if (m > 0 && a < m) { printf "MemAvailable %d MB under the floor %d MB; the host is busy", a, m; exit }
+      if (p != "" && p * 2 < b + 0) exit
       if (s > 0 && t > 0 && (t - fr) * 100 > s * t && a < 2 * m)
         printf "swap %d%% in use, over the bound %d%%, with MemAvailable %d MB under %d MB; the host is busy",
           (t - fr) * 100 / t, s, a, 2 * m
