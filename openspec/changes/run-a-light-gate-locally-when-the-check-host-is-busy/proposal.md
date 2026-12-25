@@ -24,7 +24,7 @@ The callers inside the VM already overflow at once: the precommit offload (`Gate
 
 - The callers that already overflow at once (above): unchanged.
 - A heavy gate, and the loop's own VM (`lagrange.loop`): unchanged; they wait for a seat or fall back as before.
-- Filling or removing a warm checkout a person placed: a stale one is refused by its `mix.lock`.
+- Creating or refreshing the warm checkout: `make-the-warm-checkout-from-the-loops-seed`; a stale one is refused by its `mix.lock`.
 - A nested `mix` the local run starts goes through the shim, as a fallback's does today.
 
 ## Also (lane lgwaste-1220, 2026-12-20)
@@ -35,7 +35,6 @@ The callers inside the VM already overflow at once: the precommit offload (`Gate
 ## Also (lane lgwarm-1225, 2026-12-25)
 
 - Run aaf8d938 waited from 02:47 to 03:51 for its `source_rules` step: 90 refusals, then `build:fallback` and "Compiling 6451 files (.ex)". No account of the loop host had a warm checkout, so `deployment/FR-2022` never ran there.
-- **The shim makes the warm checkout (`deployment/FR-12240`)** from the seed pool the loop already keeps, so no second pool, timer or copy per account of `deps` is added.
 
 ## Capabilities
 
@@ -46,7 +45,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: `deployment/FR-2022` (added); it narrows the wait of `deployment/FR-1676` for a light gate.
-- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) `deployment/FR-9364` (added) and `deployment/FR-12240` (added).
+- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) and `deployment/FR-9364` (added).
 
 ## Metric
 
