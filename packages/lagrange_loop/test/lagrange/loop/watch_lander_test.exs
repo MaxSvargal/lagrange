@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.WatchLanderTest do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Gatehouse.OpenSpec.Land.{Lock, Store}
-  alias Lagrange.Loop.Store.Event
+  alias Lagrange.Loop.Store.{Event, Hold}
 
   # A product whose land queue holds branch `a`'s entry, with no owner.
   defp queued!(dir, config) do
@@ -42,6 +42,19 @@ defmodule Lagrange.Loop.WatchLanderTest do
 
     refute_received {:started, "land", _, _}
     assert length(started(root)) == 1
+  end
+
+  @tag scenario: "coding-loop/FR-12296/S5"
+  test "a pause of the whole loop holds no lander", %{dir: dir} do
+    root = queued!(dir, "[]")
+
+    Ash.create!(Hold, %{repo_root: root, target: "all", reason: "deploy window", by: "ann"},
+      action: :place
+    )
+
+    assert Lagrange.Loop.Watch.paused(root) == "paused by ann: deploy window"
+    tick(root)
+    assert_received {:started, "land", [], _}
   end
 
   @tag scenario: "coding-loop/FR-598/S2"

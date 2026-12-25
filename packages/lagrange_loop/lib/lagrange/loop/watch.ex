@@ -775,7 +775,10 @@ defmodule Lagrange.Loop.Watch do
     if opts[:start] == :unit do
       fn root ->
         name = "lagrange-train-review-" <> unit_key(root)
-        own_unit(root, name, ["lagrange.loop", "review", "--train", "--base", base], opts)
+
+        if why = paused(root),
+          do: {:error, why},
+          else: own_unit(root, name, ["lagrange.loop", "review", "--train", "--base", base], opts)
       end
     end
   end
@@ -3961,7 +3964,7 @@ defmodule Lagrange.Loop.Watch do
       ready
       |> Enum.filter(&Delivery.due?(root, &1, opts[:delivery_bounds].now))
       |> Enum.uniq_by(fn {run, _} -> run.loop_id end)
-      |> Enum.take(min(share, room))
+      |> Enum.take(if(paused(root), do: 0, else: min(share, room)))
 
     Enum.each(started, &start_delivery(root, &1, opts))
     started = for {run, _} <- started, do: run.loop_id

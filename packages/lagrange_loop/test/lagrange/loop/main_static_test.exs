@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-10187 a red only outside the task's diff is main's; coding-loop/FR-10188 each main tip is judged once by the static steps, off the watch tick
+# protects: coding-loop/FR-10187 a red only outside the task's diff is main's; coding-loop/FR-10188 each main tip is judged once by the static steps, off the watch tick; coding-loop/FR-12297 static steps the host stopped judge no tip
 defmodule Lagrange.Loop.MainStaticTest do
   use ExUnit.Case, async: true
 
@@ -82,6 +82,31 @@ defmodule Lagrange.Loop.MainStaticTest do
     assert MainStatic.tick(root, "main", nil) == :off
   end
 
+  @tag scenario: "coding-loop/FR-12297/S1"
+  test "static steps the host stopped judge nothing, so the tip is judged again", %{root: root} do
+    File.write!(Path.join(root, "mix.exs"), "%{}")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Project"])
+    tip = git!(root, ["rev-parse", "HEAD"])
+    mix = Path.join(root, "mix")
+
+    check = fn root, tip ->
+      Gatehouse.Config.with_scoped(:mix, mix, fn -> MainStatic.check(root, tip) end)
+    end
+
+    for status <- [75, 124, 137] do
+      File.write!(mix, "#!/bin/sh\ntouch \"$0.ran\"\nexit #{status}\n")
+      File.chmod!(mix, 0o755)
+      assert tick(root, check) == {:started, tip}
+      idle!(root, mix <> ".ran")
+      assert MainStatic.judged(root) == nil
+    end
+
+    File.write!(mix, "#!/bin/sh\necho credo is red\nexit 1\n")
+    assert tick(root, check) == {:started, tip}
+    assert %{status: "red"} = settled(root, tip)
+  end
+
   # The tick returns within a bound whatever the check does.
   defp tick(root, check) do
     task = Task.async(fn -> MainStatic.tick(root, "main", check) end)
@@ -103,6 +128,17 @@ defmodule Lagrange.Loop.MainStaticTest do
 
       other ->
         flunk("no verdict on #{tip}: #{inspect(other)}")
+    end
+  end
+
+  # The check wrote `ran` and let the root go.
+  defp idle!(root, ran, tries \\ 200) do
+    held? = Lagrange.Loop.Warm.held?(Path.join(root, ".git/lagrange/main-static.lock"))
+
+    cond do
+      File.exists?(ran) and not held? -> File.rm!(ran)
+      tries > 0 -> Process.sleep(50) && idle!(root, ran, tries - 1)
+      true -> flunk("the check never let #{root} go")
     end
   end
 

@@ -328,11 +328,13 @@ defmodule Lagrange.Loop.MainRepair do
   @doc """
   Starts the repair session of `request` (`:sha`, `:log`, `:base`, `:change`)
   in `root`: the branch `repair/CHANGE` from the base head with the generated
-  change of `files` committed, run by `Lagrange.Loop.Watch.run_unit/3`.
+  change of `files` committed, run by `Lagrange.Loop.Watch.run_unit/3`. A
+  pause of `root` starts none.
   """
   @spec start(Path.t(), map(), (map() -> map())) :: {:ok, String.t()} | {:error, String.t()}
   def start(root, request, files \\ &files/1) do
     with :ok <- units(),
+         nil <- Lagrange.Loop.Watch.paused(root),
          {:ok, branch} <- prepare(root, request, files),
          {:ok, _unit} <-
            Lagrange.Loop.Watch.run_unit(root, [request.change],
@@ -341,6 +343,7 @@ defmodule Lagrange.Loop.MainRepair do
            ) do
       {:ok, request.change}
     else
+      paused when is_binary(paused) -> {:error, paused}
       {:error, reason} when is_binary(reason) -> {:error, reason}
       {:error, reason} -> {:error, inspect(reason)}
     end
