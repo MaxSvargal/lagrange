@@ -59,12 +59,9 @@ old_entries() {
 # Every path a live process of the account has as its cwd or an open file; an entry holding one is kept
 # (deployment/FR-1682). /tmp/mix_lock_* matches no pattern here and is kept by the tmpfiles rules.
 held_paths() {
-  local p
   if [ ! -d /proc/self ]; then lsof -Fn 2>/dev/null | sed -n 's/^n//p'; return 0; fi
-  for p in /proc/[0-9]*; do
-    readlink "$p/cwd"
-    ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
-  done 2>/dev/null
+  find /proc/[0-9]*/cwd /proc/[0-9]*/fd -maxdepth 1 -type l -printf '%l\n' 2>/dev/null
+  return 0
 }
 held="$(held_paths)"
 

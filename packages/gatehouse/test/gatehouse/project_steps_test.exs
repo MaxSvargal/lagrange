@@ -37,6 +37,17 @@ defmodule Gatehouse.ProjectStepsTest do
     assert {rules.name, rules.guards, rules.needs} == {"source_rules", :security, ["compile"]}
   end
 
+  @tag scenario: "deployment/FR-9364/S2"
+  test "source_rules needs the compile where the project holds rule modules", %{tmp_dir: dir} do
+    config(dir, "[gates: [preset: :product]]")
+    assert SourceRules.built?(dir)
+    config(dir, "[source_rules: [modules: [A.Rules]]]")
+    refute SourceRules.built?(dir)
+    config(dir, "[gates: [preset: :product]]")
+    put(dir, "mix.exs", "def application, do: [env: [gatehouse_source_rules: [A.Rules]]]")
+    refute SourceRules.built?(dir)
+  end
+
   describe "ash_codegen" do
     test "takes an app or a list and leaves a domain two projects name to neither", %{
       tmp_dir: dir

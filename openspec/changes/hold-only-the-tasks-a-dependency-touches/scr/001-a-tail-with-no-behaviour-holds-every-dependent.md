@@ -1,6 +1,6 @@
 # SCR-001: gates, a measurement or a person's act left open in a dependency hold every task of its dependents
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; an open task that by its own mark writes no behaviour holds nothing.
 
@@ -70,6 +70,6 @@ nothing: rejected, since an unmarked task may write anything (S2 stays).
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 12 of 2026-11-13
+Date: 2026-12-25
+Rationale: an open task that by its own mark writes no behaviour cannot conflict with a dependent; 37 of 40 lanes stood idle under such holds.

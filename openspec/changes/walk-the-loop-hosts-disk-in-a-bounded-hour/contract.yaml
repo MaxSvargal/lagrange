@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-9393/S1
+    test: test/loop_host_health_seat_disk_incremental_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9393/S2
+    test: test/loop_host_health_seat_disk_incremental_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9393/S3
+    test: test/loop_host_health_seat_disk_incremental_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9393/S4
+    test: test/loop_host_disk_keeper_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9393/S5
+    test: test/loop_host_disk_keeper_test.exs
+    app: lagrange_host

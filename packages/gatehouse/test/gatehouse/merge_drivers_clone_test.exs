@@ -44,7 +44,7 @@ defmodule Gatehouse.MergeDriversCloneTest do
 
   @tag scenario: "coding-loop/FR-1574/S1"
   test "the fetch of a landing registers every row of the config", %{clone: clone} do
-    assert MergeDrivers.check(clone, @script) == {:error, ["record", "po"]}
+    assert MergeDrivers.check(clone, @script) == {:error, ["record", "po", "bookkeeping"]}
     assert {:ok, _lines} = land(clone, ~w(--dry-run lane/one))
     assert MergeDrivers.check(clone, @script) == :ok
 
@@ -61,7 +61,9 @@ defmodule Gatehouse.MergeDriversCloneTest do
 
     assert {{:error, 7}, lines} = land(ctx.clone, ~w(lane/one lane/two))
 
-    assert List.last(lines) =~ "no merge before #{ctx.clone} runs the merge driver record, po;"
+    assert List.last(lines) =~
+             "no merge before #{ctx.clone} runs the merge driver record, po, bookkeeping;"
+
     refute Enum.any?(lines, &(&1 =~ ~r/MERGED|CONFLICT/))
     assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
 

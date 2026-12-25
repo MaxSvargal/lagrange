@@ -4,6 +4,8 @@
 defmodule LagrangeHost.LoopHostLaneGateFilesTest do
   use ExUnit.Case, async: true
 
+  alias Gatehouse.Tests.ChildEnv
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
@@ -268,7 +270,7 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     old = Path.join(dir, "old")
     write(old, "mix.exs", mix_exs())
     write(old, "lib/section.ex", section("[]"))
-    {_, 0} = System.cmd("mix", ["compile"], cd: old, env: [{"MIX_ENV", "test"}])
+    {_, 0} = System.cmd("mix", ["compile"], cd: old, env: ChildEnv.env([{"MIX_ENV", "test"}]))
     build = Path.join(dir, "clone/_build/test/lib/demo")
     File.mkdir_p!(Path.dirname(build))
     File.cp_r!(Path.join(old, "_build/test/lib/demo"), build)

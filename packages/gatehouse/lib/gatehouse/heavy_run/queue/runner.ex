@@ -52,7 +52,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
       "--working-directory=#{ticket["cwd"]}",
       "--property=StandardOutput=append:#{log}",
       "--property=StandardError=append:#{log}"
-    ] ++ for name <- ticket["env"], do: "--setenv=#{name}"
+    ] ++ Child.setenv(ticket["env"])
   end
 
   defp detached(ticket, argv, log) do
@@ -70,9 +70,10 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
-  @doc "The names of the enqueuer's environment, which its ticket records for the runner."
+  @doc "The names with a value in the enqueuer's environment, which its ticket records for the runner."
   @spec env_names() :: [String.t()]
-  def env_names, do: for({name, _} <- System.get_env(), env_name?(name), do: name)
+  def env_names,
+    do: for({name, value} <- System.get_env(), value != "", env_name?(name), do: name)
 
   @doc """
   Keeps in the runner's environment only the names `ticket` recorded. A user

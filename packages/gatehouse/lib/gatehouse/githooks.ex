@@ -66,26 +66,18 @@ defmodule Gatehouse.Githooks do
   end
 
   @doc """
-  Registers the `bookkeeping` merge driver in the checkout at `root` and returns
-  its command, naming the script of the `gatehouse` the project resolved. It
-  registers the drivers of `Gatehouse.MergeDrivers` too (`coding-loop/FR-358`,
-  `coding-loop/FR-2690`). A key that already holds its value is not written
+  Registers the drivers of `Gatehouse.MergeDrivers` in the checkout at `root`
+  (`coding-loop/FR-358`, `coding-loop/FR-2690`), naming the scripts of the
+  `gatehouse` the project resolved, and returns the command of `bookkeeping`. A key that already holds its value is not written
   again, so checkouts made side by side do not contend for the config lock.
   """
   @spec merge_driver(Path.t(), Path.t() | nil) :: String.t() | :no_checkout
   def merge_driver(root, package \\ package()) do
     case git(root, ["rev-parse", "--show-toplevel"]) do
       {top, 0} ->
-        driver = "elixir #{script(package, top, "bookkeeping")} %O %A %B %P %L"
-
-        bookkeeping = [
-          {"merge.bookkeeping.name", "Bookkeeping rows"},
-          {"merge.bookkeeping.driver", driver}
-        ]
-
-        :ok = Gatehouse.MergeDrivers.set(root, bookkeeping)
-        :ok = Gatehouse.MergeDrivers.register(root, script(package, top, "tasks"))
-        driver
+        tasks = script(package, top, "tasks")
+        :ok = Gatehouse.MergeDrivers.register(root, tasks)
+        Map.new(Gatehouse.MergeDrivers.config(tasks))["merge.bookkeeping.driver"]
 
       _not_a_checkout ->
         :no_checkout

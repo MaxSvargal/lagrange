@@ -184,7 +184,7 @@ defmodule Lagrange.Storage.RepositoryTest do
   end
 
   defp without_path(fun) do
-    with_env(%{"PATH" => ""})
+    with_env(%{"PATH" => "/nonexistent"})
     fun.()
   end
 end

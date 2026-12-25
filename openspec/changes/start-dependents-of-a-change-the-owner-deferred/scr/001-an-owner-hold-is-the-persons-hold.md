@@ -1,6 +1,6 @@
 # SCR-001: a scope deferral signed `hold_by: owner` frees no dependent
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; every `hold_by:` but `orchestrator` is the person's.
 
@@ -58,6 +58,6 @@ deferral written `owner` would hold again and nothing reports it.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under grant 12 of 2026-11-13
+Date: 2026-12-25
+Rationale: two readers of one field must agree; every hold_by but orchestrator is the person's.

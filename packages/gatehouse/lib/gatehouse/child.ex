@@ -44,6 +44,15 @@ defmodule Gatehouse.Child do
         }
 
   @doc """
+  The `systemd-run` arguments that pass on the variables `names` as `get` reads
+  them, without those unset or empty: a bare `--setenv NAME` of an unset
+  variable sets it empty in the unit.
+  """
+  @spec setenv([String.t()], (String.t() -> String.t() | nil)) :: [String.t()]
+  def setenv(names, get \\ &System.get_env/1),
+    do: Enum.flat_map(names, &if(get.(&1) in [nil, ""], do: [], else: ["--setenv", &1]))
+
+  @doc """
   Runs `command` with `args` as `System.cmd/3` does and returns its
   `{output, status}`, stderr merged into the output.
 

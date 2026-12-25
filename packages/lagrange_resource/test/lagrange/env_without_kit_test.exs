@@ -16,11 +16,12 @@ defmodule Lagrange.EnvWithoutKitTest do
     IO.puts(Lagrange.Env.get("LAGRANGE_ENV_PROBE", "unset"))
     IO.puts(Lagrange.Env.all()["LAGRANGE_ENV_PROBE"])
     IO.inspect(Lagrange.Env.child())
+    IO.inspect({Lagrange.Env.get("LAGRANGE_ENV_EMPTY"), Lagrange.Env.all()["LAGRANGE_ENV_EMPTY"]})
     """
 
-    assert {"from-os\nfrom-os\n[]\n", 0} =
+    assert {"from-os\nfrom-os\n[]\n{nil, nil}\n", 0} =
              System.cmd(elixir, ["-pa", Path.dirname(to_string(beam)), "-e", probe],
-               env: [{"LAGRANGE_ENV_PROBE", "from-os"}],
+               env: [{"LAGRANGE_ENV_PROBE", "from-os"}, {"LAGRANGE_ENV_EMPTY", ""}],
                stderr_to_stdout: true
              )
   end

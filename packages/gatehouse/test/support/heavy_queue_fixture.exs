@@ -68,7 +68,10 @@ defmodule Gatehouse.HeavyQueueFixture do
     File.write!(Path.join(bin, "systemd-run"), """
     #!/bin/sh
     while [ "$1" != "--" ]; do
-      case "$1" in --property=StandardOutput=append:*) log="${1#*append:}" ;; esac
+      case "$1" in
+        --property=StandardOutput=append:*) log="${1#*append:}" ;;
+        --setenv) eval "$2=\\$$2"; export "$2" ;;
+      esac
       shift
     done
     shift

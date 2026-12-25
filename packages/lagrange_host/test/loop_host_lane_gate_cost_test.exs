@@ -1,7 +1,7 @@
 # protects: testing/FR-1586/S1 to S3, every lane-gate run that started a unit records its peak, anon at the peak, CPU
 # and wall in its log and runs.tsv; deployment/FR-9335 the row's wait and OOM columns and the `stats` summary;
 # deployment/FR-9336 a lane run stops at its first red; deployment/FR-9337 a lane claim waits under the memory floor or
-# a full swap; deployment/FR-9338 a collected seat unit is never stopped
+# swap traffic; deployment/FR-9338 a collected seat unit is never stopped
 defmodule LagrangeHost.LoopHostLaneGateCostTest do
   use ExUnit.Case, async: true
 
@@ -117,6 +117,7 @@ exec "$@"
     File.write!(Path.join(dir, "stat1"), "cpu  0 0 0 0 0 0 0 0 0 0\n")
     File.write!(Path.join(dir, "stat2"), "cpu  0 0 0 6400 0 0 0 0 0 0\n")
     meminfo(dir, 40_000, 8192, 8192)
+    swapped(dir, 0, 0)
     %{tmp_dir: dir}
   end
 
@@ -130,6 +131,15 @@ exec "$@"
   defp own_cgroup do
     [_, path] = Regex.run(~r/^0::(.*)$/m, File.read!("/proc/self/cgroup"))
     path
+  end
+
+  defp swapped(dir, pages_in, pages_out) do
+    File.write!(Path.join(dir, "vmstat1"), "pswpin 9000\npswpout 7000\n")
+
+    File.write!(
+      Path.join(dir, "vmstat2"),
+      "pswpin #{9000 + pages_in}\npswpout #{7000 + pages_out}\n"
+    )
   end
 
   defp meminfo(dir, available_mb, swap_total_mb, swap_free_mb),
@@ -175,6 +185,7 @@ exec "$@"
       {"LAGRANGE_LANE_GATE_PRESSURE", Path.join(dir, "pressure")},
       {"LAGRANGE_LANE_GATE_MEM_PRESSURE", Path.join(dir, "memory")},
       {"LAGRANGE_LANE_GATE_MEMINFO", Path.join(dir, "meminfo")},
+      {"LAGRANGE_LANE_GATE_VMSTAT", "#{dir}/vmstat1:#{dir}/vmstat2"},
       {"LAGRANGE_LANE_GATE_STAT", Path.join(dir, "stat1") <> ":" <> Path.join(dir, "stat2")},
       {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
     ] ++ extra
@@ -285,7 +296,7 @@ exec "$@"
   end
 
   @tag scenario: "deployment/FR-9337/S1"
-  test "a lane claim waits under the memory floor and under a full swap with little memory", %{
+  test "a lane claim waits under the memory floor and while the host swaps with little memory", %{
     tmp_dir: dir
   } do
     meminfo(dir, 4000, 8192, 8192)
@@ -295,13 +306,22 @@ exec "$@"
            out
 
     meminfo(dir, 12_000, 8192, 0)
+    swapped(dir, 157, 100)
     {out, 75} = verb(dir, ["admission", "precommit"])
 
     assert out =~
-             "swap 100% in use, over the bound 50%, with MemAvailable 12000 MB under 16384 MB; the host is busy",
+             "257 pages swapped in 1 s, over the bound 256, with MemAvailable 12000 MB under 16384 MB; the host is busy",
            out
 
     meminfo(dir, 30_000, 8192, 0)
+    {out, 0} = verb(dir, ["admission", "precommit"])
+    assert out =~ "admit precommit", out
+  end
+
+  @tag scenario: "deployment/FR-9337/S2"
+  test "a full swap nothing moves in or out of admits a lane claim", %{tmp_dir: dir} do
+    meminfo(dir, 13_769, 8191, 2)
+    swapped(dir, 7, 0)
     {out, 0} = verb(dir, ["admission", "precommit"])
     assert out =~ "admit precommit", out
   end

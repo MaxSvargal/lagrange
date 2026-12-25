@@ -25,6 +25,8 @@ defmodule Gatehouse.Step do
   `budget_s` is the seconds before the gate prints a `budget:` warning
   (`gates/FR-027`).
 
+  `whole:` is why a step of `Ops.Gates.list(:openspec_check)` reads the whole tree (`gates/FR-085`).
+
   `reads:` (`[content: globs, paths: globs]`, for a step with a `scope:`) and
   `tree:` (why the key is the whole tree) only narrow the input key, never the
   plan or the arguments (`gates/FR-030`). `npm` lists the package directories
@@ -46,6 +48,7 @@ defmodule Gatehouse.Step do
     :run,
     :fix,
     :command,
+    :whole,
     :check,
     :inputs,
     args: [],
@@ -92,6 +95,7 @@ defmodule Gatehouse.Step do
           paths: [String.t()] | nil,
           reads: [content: [String.t()], paths: [String.t()]] | nil,
           tree: String.t() | nil,
+          whole: String.t() | nil,
           plan: ([Path.t()] -> :skip | {:run, [String.t()]} | {:warn, String.t()}) | nil,
           guards: :isolation | :security | nil,
           budget_s: number() | nil,

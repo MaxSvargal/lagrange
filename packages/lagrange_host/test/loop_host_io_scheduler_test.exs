@@ -46,7 +46,7 @@ defmodule LagrangeHost.LoopHostIoSchedulerTest do
     refute rule =~ "hand-written"
 
     assert rule =~
-             ~s|ACTION=="add\|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]\|vd[a-z]", ATTR{queue/scheduler}="bfq"\n|
+             ~s|ACTION=="add\|change", SUBSYSTEM=="block", KERNEL=="sd[a-z]\|vd[a-z]", ATTR{queue/scheduler}="bfq", ATTR{queue/iosched/slice_idle}="0"\n|
 
     assert File.read!(vars["lagrange_io_bfq_modules"]) =~ ~r/^bfq$/m
     assert log =~ "modprobe bfq\n"

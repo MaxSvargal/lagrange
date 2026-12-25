@@ -99,7 +99,7 @@ defmodule Lagrange.ModelAccess.BootCheckTest do
       Lagrange.Storage.Repository.Guard => [verify_at_boot?: true]
     })
 
-    LagrangeTestKit.Env.with_env(%{"PATH" => ""})
+    LagrangeTestKit.Env.with_env(%{"PATH" => "/nonexistent"})
 
     assert assert_raise(ArgumentError, &Platform.check_boot!/0).message =~
              "cannot run git on this node"

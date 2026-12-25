@@ -1,5 +1,5 @@
-# protects: coding-loop/FR-10147 no new turn starts while MemAvailable is under the floor, or swap is over its
-# bound with MemAvailable under twice the floor
+# protects: coding-loop/FR-10147 no new turn starts while MemAvailable is under the floor, or the host swaps over
+# its bound of pages a second with MemAvailable under twice the floor
 # protects: coding-loop/FR-10147 a full run slice holds new turns however much memory the host has available
 # protects: coding-loop/FR-10184 the run slice's measured headroom bounds the turns at once
 defmodule Lagrange.Loop.MemoryHoldTest do
@@ -9,39 +9,38 @@ defmodule Lagrange.Loop.MemoryHoldTest do
 
   @moduletag :tmp_dir
 
-  defp meminfo(dir, available_mb, swap_total_mb, swap_free_mb) do
-    path = Path.join(dir, "meminfo-#{available_mb}-#{swap_total_mb}-#{swap_free_mb}")
+  defp meminfo(dir, available_mb) do
+    path = Path.join(dir, "meminfo-#{available_mb}")
 
     File.write!(path, """
     MemTotal:       65536000 kB
     MemAvailable:   #{available_mb * 1024} kB
-    SwapTotal:      #{swap_total_mb * 1024} kB
-    SwapFree:       #{swap_free_mb * 1024} kB
+    SwapTotal:      8388608 kB
+    SwapFree:       0 kB
     """)
 
     path
   end
 
-  # {MemAvailable MB, SwapTotal MB, SwapFree MB, held?}
+  # {MemAvailable MB, pages swapped in 1 s, held?}, the swap full in each
   @table [
-    {30_000, 8192, 0, false},
-    {12_000, 8192, 0, true},
-    {12_000, 8192, 4097, false},
-    {12_000, 8192, 4096, false},
-    {16_384, 8192, 0, false},
-    {8191, 8192, 8192, true},
-    {8192, 8192, 8192, false},
-    {9000, 0, 0, false}
+    {30_000, 9000, false},
+    {12_000, 257, true},
+    {12_000, 256, false},
+    {12_000, 0, false},
+    {16_384, 9000, false},
+    {8191, 0, true},
+    {8192, 0, false}
   ]
 
   @tag scenario: "coding-loop/FR-10147/S1"
   test "the hold follows the floor and the swap bound", %{tmp_dir: dir} do
-    for {available, total, free, held?} <- @table do
-      opts = [meminfo: meminfo(dir, available, total, free)]
-      assert Limits.memory_hold(opts) != nil == held?, inspect({available, total, free})
+    for {available, swapped, held?} <- @table do
+      opts = [meminfo: meminfo(dir, available), swapped: fn -> swapped end]
+      assert Limits.memory_hold(opts) != nil == held?, inspect({available, swapped})
 
       assert Limits.under_memory(6, 2, opts) == if(held?, do: 2, else: 6),
-             inspect({available, total, free})
+             inspect({available, swapped})
     end
   end
 
@@ -52,10 +51,10 @@ defmodule Lagrange.Loop.MemoryHoldTest do
   end
 
   test "the hold names its reason", %{tmp_dir: dir} do
-    assert Limits.memory_hold(meminfo: meminfo(dir, 12_000, 8192, 0)) ==
-             "swap 100% in use, over the bound 50%, with MemAvailable 12000 MB under 16384 MB"
+    assert Limits.memory_hold(meminfo: meminfo(dir, 12_000), swapped: fn -> 300 end) ==
+             "300 pages swapped in 1 s, over the bound 256, with MemAvailable 12000 MB under 16384 MB"
 
-    assert Limits.memory_hold(meminfo: meminfo(dir, 4000, 0, 0)) ==
+    assert Limits.memory_hold(meminfo: meminfo(dir, 4000)) ==
              "MemAvailable 4000 MB under the floor 8192 MB"
   end
 
@@ -80,7 +79,7 @@ defmodule Lagrange.Loop.MemoryHoldTest do
       File.write!(Path.join(slice, "memory.high"), "#{high * 1024 * 1024}\n")
       File.write!(Path.join(slice, "memory.current"), "#{current * 1024 * 1024}\n")
       group = Gatehouse.HeavyRun.Room.group("turn")
-      opts = [meminfo: meminfo(dir, 100_000, 0, 0), group: group]
+      opts = [meminfo: meminfo(dir, 100_000), group: group]
 
       assert Limits.under_memory(6, 2, opts) == turns, inspect({high, current})
       assert Limits.memory_hold(opts) != nil == (turns == 2)

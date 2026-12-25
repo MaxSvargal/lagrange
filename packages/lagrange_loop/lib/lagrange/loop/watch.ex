@@ -3943,7 +3943,7 @@ defmodule Lagrange.Loop.Watch do
         ["--user", "--unit", name | Lagrange.Loop.Limits.unit_args()] ++
           ["--collect", "--working-directory", root] ++
           Enum.flat_map(env_files(), &["-p", &1]) ++
-          Enum.flat_map(@passed, &["--setenv", &1]) ++
+          Gatehouse.Child.setenv(@passed, &Lagrange.Env.get/1) ++
           ["--", mix | command]
 
       case Lagrange.Loop.Spawn.cmd(find("systemd-run", path(opts)), args,
@@ -4045,7 +4045,7 @@ defmodule Lagrange.Loop.Watch do
           {[
              "ExecStopPost=-" <>
                Enum.join([mix | unchecked] ++ ["lagrange.loop", "reap", "--loop", run], " ")
-           ], ["LAGRANGE_LOOP_RUN=" <> run]},
+           ], ["--setenv", "LAGRANGE_LOOP_RUN=" <> run]},
         else: {[], []}
 
     args =
@@ -4055,7 +4055,8 @@ defmodule Lagrange.Loop.Watch do
           [Units.success_property() | props] ++ env_files() ++ reap,
           &["-p", &1]
         ) ++
-        Enum.flat_map(@passed ++ env, &["--setenv", &1]) ++
+        Gatehouse.Child.setenv(@passed, &Lagrange.Env.get/1) ++
+        env ++
         ["--", mix | unchecked] ++ ["lagrange.loop" | command]
 
     Lagrange.Loop.Spawn.cmd(find("systemd-run", path), args,

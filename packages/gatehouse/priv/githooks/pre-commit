@@ -32,6 +32,12 @@ esac
 
 format_staged() {
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ex' '*.exs' '*.heex')
+# During a merge a file staged as MERGE_HEAD has it was formatted on that side:
+# only what the merge itself wrote is this commit's.
+if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+  written=$(git diff --cached --name-only --diff-filter=ACMR MERGE_HEAD -- '*.ex' '*.exs' '*.heex')
+  staged=$(printf '%s\n%s\n' "$staged" "$written" | LC_ALL=C sort | uniq -d)
+fi
 [ -n "$staged" ] || return 0
 
 # verification/FR-1290: only the staged files the formatter inputs match are

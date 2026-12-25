@@ -19,6 +19,16 @@ defmodule Lagrange.Loop.UnitManager do
     end
   end
 
+  # A `systemd-run` loop body that writes the unit's variables to `file` as the real
+  # one sets them: a bare name takes the caller's value, or empty when it has none.
+  def setenv_sh(file) do
+    """
+    if [ "$1" = --setenv ]; then
+      case "$2" in *=*) echo "$2" ;; *) eval "echo \\"$2=\\$$2\\"" ;; esac >> #{file}
+    fi
+    """
+  end
+
   # A user manager that lists each file of `units/` as an active unit (twice when
   # `twice/` holds its name) and shows its `Slice` and `ExecStart` from the file.
   def manager!(dir, units, memory \\ "infinity") do

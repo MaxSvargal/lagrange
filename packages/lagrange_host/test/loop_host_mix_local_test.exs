@@ -1,7 +1,9 @@
 # protects: deployment/FR-2022 a light gate the check host answers busy runs at once in the warm checkout of the loop
 # host, niced, one at a time per repository, its verdict rows naming host=local; a heavy gate and a run whose mix.lock
 # differs from the warm checkout's wait for a seat as before; coding-loop/FR-1919 the local run, too, starts only while
-# this host's CPU is under its ceiling
+# this host's CPU is under its ceiling; deployment/FR-9364 a command of the source tree alone runs at once in the
+# caller's tree on its own build, with no seat and no compile; deployment/FR-12240 the warm checkout is made on its first
+# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build
 defmodule LagrangeHost.LoopHostMixLocalTest do
   use ExUnit.Case, async: true
 
@@ -34,7 +36,16 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     #!/bin/sh
     echo "warm mix $* in ${PWD##*/} nice $(nice) run ${LAGRANGE_MIX_RUN%%:*} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
     [ -z "${STUB_HOLD:-}" ] || sleep "$STUB_HOLD"
+    echo "build ${MIX_BUILD_ROOT:-none} git ${GIT_DIR:-none}" >> "$STUB_LOG"
+    if [ "$1" = run ]; then
+      seed=; case "$*" in *seed_slot*) seed=1 ;; esac
+      while [ "$1" != -- ]; do shift; done
+      [ -z "$seed" ] || { mkdir -p "$3/deps/${2##*/}"; exit 0; }
+      : > "$2"
+      exit 4
+    fi
     case "$1" in
+      deps.get) sleep "${STUB_FETCH_S:-0}"; mkdir -p "${MIX_DEPS_PATH:-deps}/fetched"; exit 0 ;;
       gaterun) printf 'formatted\n' > lib/a.ex
         r="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse"; mkdir -p "$r"
         printf '{"gate":"precommit","status":"ok","tree":"%s"}\n' "$2" >> "$r/verdicts.jsonl"; exit 0 ;;
@@ -146,6 +157,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"XDG_STATE_HOME", Path.join(dir, "state")},
             {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "gate.env")},
             {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+            {"LAGRANGE_LANE_GATE_CGROUP_ROOT", Path.join(dir, "none")},
             {"LAGRANGE_MIX_CONF", Path.join(dir, "none.env")},
             {"LAGRANGE_MIX_HOST", "gate@seat"},
             {"LAGRANGE_MIX_REAL", Path.join(bin, "warm-mix")},
@@ -157,6 +169,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
             {"MIX_DEPS_PATH", nil},
             {"MIX_BUILD_PATH", nil},
+            {"MIX_BUILD_ROOT", nil},
             {"MIX_ENV", nil}
           ] ++ env
     )
@@ -253,6 +266,244 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     {out, 3} = mix(dir, ["test"], [])
     assert out =~ "no warm checkout of demo", out
     refute log(dir) =~ "warm mix"
+  end
+
+  defp loop_built(dir) do
+    beam = Path.join(dir, "root/dev/lib/lagrange_loop/ebin/Elixir.Lagrange.Loop.Warm.beam")
+    File.mkdir_p!(Path.dirname(beam))
+    File.write!(beam, "")
+    File.mkdir_p!(Path.join(dir, "seeds"))
+
+    [
+      {"MIX_BUILD_ROOT", Path.join(dir, "root")},
+      {"LAGRANGE_MIX_WARM_SEED", Path.join(dir, "seeds")},
+      {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/always-busy-ssh")}
+    ]
+  end
+
+  @tag scenario: "deployment/FR-12240/S1"
+  test "the first busy light run makes the warm checkout from the loop's seed, apart from the caller's",
+       %{
+         tmp_dir: dir,
+         work: work,
+         warm: warm
+       } do
+    File.rm_rf!(Path.dirname(warm))
+    head = git(dir, ["-C", work, "rev-parse", "HEAD"])
+
+    hook = [
+      {"GIT_DIR", Path.join(work, ".git")},
+      {"GIT_INDEX_FILE", Path.join(work, ".git/index")}
+    ]
+
+    {out, 0} = mix(dir, ["gaterun", "tree1"], loop_built(dir) ++ hook)
+
+    assert out =~
+             "the warm checkout #{warm} is being filled; this run waits for the first free seat"
+
+    assert out =~ "the light run goes to the warm checkout #{warm}", out
+    assert File.ls!(Path.join(warm, "deps")) == ["seeds"]
+
+    assert log(dir) =~
+             "warm mix gaterun tree1 in demo nice 19 run local only 1\nbuild none git none\n"
+
+    assert File.read!(Path.join(work, "lib/a.ex")) == "formatted\n"
+    assert git(dir, ["-C", work, "rev-parse", "HEAD"]) == head
+    assert git(dir, ["-C", work, "symbolic-ref", "--short", "HEAD"]) == "main"
+    assert git(dir, ["-C", warm, "status", "--short"]) == ""
+    assert File.regular?(Path.join(warm, ".git/objects/info/alternates"))
+  end
+
+  @tag scenario: "deployment/FR-12240/S2"
+  test "a made checkout follows the mix.lock of main, its deps fetched without a seed", %{
+    tmp_dir: dir,
+    work: work,
+    warm: warm
+  } do
+    File.rm_rf!(Path.dirname(warm))
+    env = loop_built(dir)
+    {_out, 0} = mix(dir, ["gaterun", "tree1"], env)
+
+    File.write!(Path.join(work, "mix.lock"), "%{dep: 2}\n")
+    git(dir, ["-C", work, "commit", "-q", "-am", "lock"])
+    git(dir, ["-C", work, "push", "-q", "origin", "HEAD:main"])
+    git(dir, ["-C", work, "fetch", "-q", "origin"])
+    File.rm_rf!(Path.join(dir, "seeds"))
+    {out, 0} = mix(dir, ["gaterun", "tree2"], env)
+
+    assert out =~ "the light run goes to the warm checkout #{warm}", out
+    assert File.read!(Path.join(warm, "mix.lock")) == "%{dep: 2}\n"
+    assert File.ls!(Path.join(warm, "deps")) == ["fetched"]
+
+    File.write!(Path.join(warm, ".git/lagrange-mix-made"), "")
+
+    {out, 3} =
+      mix(
+        dir,
+        ["test"],
+        [
+          {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")}
+          | List.keydelete(env, "LAGRANGE_MIX_SSH", 0)
+        ] ++ [{"STUB_FETCH_S", "30"}]
+      )
+
+    assert log(dir) =~ "seat mix test", out
+    refute File.dir?(Path.join(warm, "deps")), "the command waited for the fill"
+  end
+
+  @tag scenario: "deployment/FR-12240/S3"
+  test "a made checkout no run used for 7 days goes, a placed one stays", %{
+    tmp_dir: dir,
+    warm: warm
+  } do
+    File.touch!(Path.join(warm, ".git/index"), System.os_time(:second) - 9 * 86_400)
+
+    for {name, days} <- [{"old", 9}, {"used", 1}] do
+      other = Path.join(Path.dirname(warm), name)
+      git(dir, ["clone", "-q", Path.join(dir, "demo.git"), other])
+      made = Path.join(other, ".git/lagrange-mix-made")
+      File.write!(made, "")
+      File.touch!(made, System.os_time(:second) - days * 86_400)
+    end
+
+    {_out, 0} = mix(dir, ["gaterun", "tree1"], loop_built(dir))
+    assert Enum.sort(File.ls!(Path.dirname(warm))) == ["demo", "used"]
+  end
+
+  # A project whose alias compiles the application before the step, and that ships no rule module of its own.
+  defp source_project(dir) do
+    work = Path.join(dir, "work")
+    host = fn app -> Mix.Project.deps_paths()[app] end
+
+    File.write!(Path.join(work, "mix.exs"), """
+    defmodule Demo.MixProject do
+      use Mix.Project
+
+      def project do
+        [
+          app: :demo,
+          version: "0.1.0",
+          deps: [{:gatehouse, path: #{inspect(host.(:gatehouse))}}],
+          deps_path: #{inspect(Mix.Project.deps_path())},
+          lockfile: #{inspect(Path.expand(Mix.Project.config()[:lockfile]))},
+          aliases: ["gatehouse.step": ["compile", "gatehouse.step"]]
+        ]
+      end
+    end
+    """)
+
+    File.write!(
+      Path.join(work, ".gatehouse.exs"),
+      "[base: \"main\", gates: [preset: :product, precommit: [:source_rules]]]\n"
+    )
+
+    File.write!(Path.join(work, ".formatter.exs"), "[inputs: [\"lib/*.ex\"]]\n")
+    File.write!(Path.join(work, "lib/a.ex"), "defmodule   Demo do\nend\n")
+    libs = Path.join(work, "_build/test/lib")
+    File.mkdir_p!(libs)
+
+    for lib <- Path.wildcard(Path.join(Mix.Project.build_path(), "lib/*")),
+        Path.basename(lib) not in ~w(demo lagrange_host),
+        do: File.ln_s!(lib, Path.join(libs, Path.basename(lib)))
+
+    git(dir, ["-C", work, "add", "-A"])
+    git(dir, ["-C", work, "commit", "-q", "-m", "project"])
+    work
+  end
+
+  defp seats_held(dir) do
+    [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/always-busy-ssh")},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "0"},
+      {"ELIXIR_ERL_OPTIONS", "+S 4"}
+    ]
+  end
+
+  @tag scenario: "deployment/FR-9364/S1"
+  test "a command of the source tree runs beside held seats and compiles nothing", %{tmp_dir: dir} do
+    work = source_project(dir)
+
+    env = [
+      {"LAGRANGE_MIX_REAL",
+       System.find_executable("elixir") |> Path.dirname() |> Path.join("mix")}
+    ]
+
+    env = seats_held(dir) ++ env
+    test = self()
+
+    compile =
+      Task.async(fn ->
+        Mix.Project.with_build_lock([deps_build_path: Path.join(work, "_build/test")], fn ->
+          send(test, :compiling)
+          receive do: (:compiled -> :ok)
+        end)
+      end)
+
+    assert_receive :compiling, 5_000
+
+    runs =
+      for args <- [
+            ~w(gatehouse.step source_rules),
+            ~w(gatehouse.step readonly,test_integrity --format json),
+            ~w(format lib/a.ex)
+          ],
+          do: {args, Task.async(fn -> mix(dir, args, env) end)}
+
+    for {args, run} <- runs do
+      {out, code} = Task.await(run, 100_000)
+      assert code == 0, "#{inspect(args)}: #{out}"
+      refute out =~ "Compiling", out
+      refute out =~ "busy", out
+      if "source_rules" in args, do: assert(out =~ "source_rules: passed", out)
+    end
+
+    send(compile.pid, :compiled)
+    Task.await(compile)
+    assert File.read!(Path.join(work, "lib/a.ex")) == "defmodule Demo do\nend\n"
+    assert Path.wildcard(Path.join(work, "_build/test/lib/demo/ebin/*")) == []
+    refute File.dir?(Path.join(dir, "slots"))
+  end
+
+  @tag scenario: "deployment/FR-9364/S2"
+  test "a step whose rules the project compiles, or another step, still waits", %{tmp_dir: dir} do
+    work = source_project(dir)
+    mix = System.find_executable("elixir") |> Path.dirname() |> Path.join("mix")
+
+    File.write!(
+      Path.join(work, ".gatehouse.exs"),
+      ~s([base: "main", source_rules: [modules: [Demo.Rules]], gates: [preset: :product, precommit: [:source_rules]]]\n)
+    )
+
+    env = [{"LAGRANGE_MIX_REAL", mix} | seats_held(dir)]
+    {out, 75} = mix(dir, ~w(gatehouse.step source_rules), env)
+    assert out =~ "cannot run in place: source_rules needs the project compiled", out
+    refute out =~ "Compiling"
+
+    {out, 75} = mix(dir, ~w(gatehouse.step credo), seats_held(dir))
+    assert out =~ "waited 0 s for a seat of demo; stopped", out
+    refute log(dir) =~ "warm mix"
+  end
+
+  @tag scenario: "deployment/FR-9364/S1"
+  test "the task runs by module on the caller's build, its exit the command's", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    {_out, 75} = mix(dir, ~w(gatehouse.openspec.task c 1.1), seats_held(dir))
+    refute log(dir) =~ "warm mix"
+
+    beam = "lib/gatehouse_openspec/ebin/Elixir.Mix.Tasks.Gatehouse.Openspec.Task.beam"
+    built = Path.join([dir, "root/dev", beam])
+    File.mkdir_p!(Path.dirname(built))
+    File.write!(built, "")
+
+    env = [{"MIX_BUILD_ROOT", Path.join(dir, "root")} | seats_held(dir)]
+    {out, 4} = mix(dir, ~w(gatehouse.openspec.task c 1.1), env)
+    refute out =~ "busy", out
+
+    assert log(dir) =~
+             ~r/Gatehouse\.Openspec\.Task c 1\.1 in #{Path.basename(work)} nice 19 run local only 1/
   end
 
   defp wait_again(path, tries) do

@@ -30,7 +30,9 @@ cache that are older than an hour. Each fallback run SHALL say `build:fallback:H
 REASON` once, HOST the host it ran on, and append its row to the account's
 `build-fallback.log`. Otherwise the command SHALL wait, say once why, test
 every host and the room again every poll, and take the first free seat or
-room. The loop's own VM, `mix lagrange.loop`, SHALL run on the loop host on
+room. `mix gatehouse.seat.prune` on a host that runs it itself SHALL wait
+for neither the room nor a slot, since it frees the disk the floor
+measures. The loop's own VM, `mix lagrange.loop`, SHALL run on the loop host on
 a build the seat compiled for its tree and sent back, not on a build of its
 own. There is no estimator for this rule; the ceiling, the slots and the
 floor are role settings.
@@ -74,6 +76,11 @@ floor are role settings.
 - **GIVEN** a `*.part` and a `stale-*` directory under the shim's cache two hours old and a `*.part` directory just written
 - **WHEN** a mix command falls back to the loop host
 - **THEN** the two old directories are gone and the new one stays
+
+#### Scenario: the seat's cleanup never waits for the room it frees {#coding-loop/FR-1919/S9}
+- **GIVEN** no check host that answers, a disk floor over the free space and no fallback slot
+- **WHEN** `mix gatehouse.seat.prune` runs
+- **THEN** it runs on this host at once, at the lowest priority, and says nothing of the floor
 
 ### Requirement: `coding-loop/FR-1920` - the health pass raises a build on the loop host and a fallback
 
