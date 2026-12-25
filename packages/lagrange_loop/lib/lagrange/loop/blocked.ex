@@ -610,23 +610,26 @@ defmodule Lagrange.Loop.Blocked do
     :ok
   end
 
-  # A commit's answer on a hold never changes, so it is asked once.
+  # Only a lift read at a commit id is kept: a ref moves, and a "not yet" may be git failing.
   defp reason(root, commit, change, data, known?) do
     key = {__MODULE__, root}
-    {at, answers} = :persistent_term.get(key, {commit, %{}})
-    answers = if at == commit, do: answers, else: %{}
     hold = {change, data["hold"], data["held_at"], data["evidence"]}
 
-    case answers do
-      %{^hold => reason} ->
+    case :persistent_term.get(key, nil) do
+      {^commit, %{^hold => reason}} ->
         reason
 
       _ when known? ->
         nil
 
-      _ ->
+      kept ->
         reason = lift_reason(root, commit, change, data)
-        :persistent_term.put(key, {commit, Map.put(answers, hold, reason)})
+
+        if reason && commit =~ ~r/\A[0-9a-f]{40}\z/ do
+          answers = with {^commit, answers} <- kept, do: answers, else: (_ -> %{})
+          :persistent_term.put(key, {commit, Map.put(answers, hold, reason)})
+        end
+
         reason
     end
   end
