@@ -22,6 +22,9 @@ scenarios:
   - id: deployment/FR-9338/S1
     test: packages/lagrange_host/test/loop_host_lane_gate_cost_test.exs
     app: lagrange_host
+  - id: deployment/FR-9394/S1
+    test: packages/lagrange_host/test/loop_host_gate_before_setup_test.exs
+    app: lagrange_host
   - id: testing/FR-9173/S1
     test: packages/gatehouse/test/gatehouse/gates_silent_step_test.exs
     app: gatehouse
