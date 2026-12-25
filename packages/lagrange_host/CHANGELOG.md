@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- A full swap alone no longer holds a lane claim back (`deployment/FR-9337/S2`): the swap bound of `lagrange-lane-gate` holds only while the host's memory pressure is at or over half of `LANE_GATE_MEM_PRESSURE`. Measured on 2026-12-25: 99 percent of the swap in use, 45 kB/s read back from it, 14 GB available, and every precommit and commit of a coder refused. Converge the loop and check hosts to apply it.
 - The daily `mix gatehouse.seat.prune` waits for neither the disk floor nor a fallback slot of `lagrange-mix` (`coding-loop/FR-1919/S9`): it frees the disk that floor measures. On 2026-12-24 and 2026-12-25 it waited its whole hour on the check host and was stopped, while the disk filled to 98 percent. Converge the loop and check hosts to apply it.
 - A run of `lagrange-runs.slice` slowed at its own `memory.high` or `memory.max` no longer holds back every lane-gate claim (`deployment/FR-2638`): the host's `full avg10` counts as 0.00 while one such unit's own `full avg10` covers it. The refusals on `MemAvailable` and on the slice's room stand. Measured on the check host on 2026-12-25: one run at its 7 GB cap kept the figure at 15.68 with 34 of the slice's 46 GB in use, and no precommit was admitted; with that run's cap raised, the figure fell to 1.54 within 25 s.
 

@@ -288,7 +288,6 @@ exec "$@"
   test "a lane claim waits under the memory floor and under a full swap with little memory", %{
     tmp_dir: dir
   } do
-    File.rm!(Path.join(dir, "memory"))
     meminfo(dir, 4000, 8192, 8192)
     {out, 75} = verb(dir, ["admission", "precommit"])
 
@@ -305,20 +304,6 @@ exec "$@"
     meminfo(dir, 30_000, 8192, 0)
     {out, 0} = verb(dir, ["admission", "precommit"])
     assert out =~ "admit precommit", out
-  end
-
-  @tag scenario: "deployment/FR-9337/S2"
-  test "a full swap nothing reads holds no claim back, one under pressure does", %{tmp_dir: dir} do
-    meminfo(dir, 12_000, 8192, 0)
-    memory = Path.join(dir, "memory")
-
-    File.write!(memory, "full avg10=1.50 avg60=1.00 avg300=1.00 total=1\n")
-    {out, 0} = verb(dir, ["admission", "precommit"])
-    assert out =~ "admit precommit", out
-
-    File.write!(memory, "full avg10=6.00 avg60=1.00 avg300=1.00 total=1\n")
-    {out, 75} = verb(dir, ["admission", "precommit"])
-    assert out =~ "swap 100% in use, over the bound 50%", out
   end
 
   @tag scenario: "deployment/FR-9338/S1"

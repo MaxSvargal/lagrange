@@ -4,9 +4,6 @@
   Verify: `bash -n` and `shellcheck -S warning` on the script; the `:local_play` tier is held back on 178, so each scenario was run against the script in a scratch world of stub `systemd-run`, `systemctl`, `mix` and `lagrange-as` (2026-12-13): stats printed the two lines of S1; a lane run got `GATEHOUSE_KEEP_GOING=0 FIRST_RED=1`, `--keep-going` got `GATEHOUSE_KEEP_GOING=1`; admission waited at 4000 MB and at 12000 MB with full swap and admitted at 30000 MB; a dead holder's listed unit was stopped once, a collected one not at all.
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- `stop_unit` without its `unit_loaded` test; the collected unit was stopped (1 stop) in the scratch run of S1.
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- `host_busy` without `memory_floor`; admission admitted at 12000 MB with full swap.
-- [ ] 1.2 `memory_floor` applies the swap bound only while `shared_mem_pressure` is unreadable or at or over half of `LANE_GATE_MEM_PRESSURE` (`deployment/FR-9337/S2`). Evidence: on 178 on 2026-12-25 the swap stood at 99 percent with 45 kB/s read back, and the landing of `repair-train-0cfbe5138` failed because its commit found no seat. {tokens: 6000} {tier: standard}
-  Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- drop the `p * 2 < b + 0` line of `memory_floor`; `deployment/FR-9337/S2` waits at 1.50.
-  Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_cost_test.exs`.
 
 ## 2. The gate's steps (`testing/FR-9173`, `testing/FR-9174`)
 
