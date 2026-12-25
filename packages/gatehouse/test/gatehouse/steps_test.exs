@@ -22,6 +22,32 @@ defmodule Gatehouse.StepsTest do
     assert Gatehouse.Gates.fix_text(step.fix) =~ "mix credo --strict"
   end
 
+  @tag scenario: "verification/FR-10636/S1", tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "credo of the whole tree runs in a watched VM of at most 8 schedulers, however it is declared",
+       %{tmp_dir: dir} do
+    mix = Path.join(dir, "mix")
+    File.write!(mix, "#!/bin/sh\necho \"$ERL_AFLAGS | $*\"\n")
+    File.chmod!(mix, 0o755)
+    pa = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    code = """
+    {:ok, _} = Application.ensure_all_started(:mix)
+    Gatehouse.Steps.step(:credo).run.([])
+    Gatehouse.Steps.step({:credo, {:mix, ["credo", "--strict"]}, []}).run.([])
+    """
+
+    {out, 0} =
+      System.cmd(System.find_executable("elixir"), pa ++ ["-e", code],
+        env: [{"PATH", dir <> ":" <> System.get_env("PATH")}, {"ERL_AFLAGS", "+S 12:12"}],
+        stderr_to_stdout: true
+      )
+
+    line =
+      ~r/^\+S 8:8 .*\| do eval --no-compile Gatehouse\.Ceiling\.start\(\) \+ credo --strict$/m
+
+    assert [_, _] = Regex.scan(line, out), out
+  end
+
   @tag scenario: "testing/FR-1539/S5"
   test "credo is opt in" do
     for gate <- [:precommit, :prepush],

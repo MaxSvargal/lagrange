@@ -673,6 +673,9 @@ defmodule Gatehouse.Gates do
         {:killed, peak} ->
           {:failed, "killed over its heap cap of #{Gatehouse.Capped.mb(cap)} MB", peak, %{}}
 
+        {:over_ceiling, text, peak} ->
+          {:failed, text, peak, %{}}
+
         {:exit, reason} ->
           {:failed, "exited: #{inspect(reason)}", 0, %{}}
       end
@@ -891,6 +894,7 @@ defmodule Gatehouse.Gates do
          ) do
       {:ok, _outcome, peak} -> %{peak: peak, load: Gatehouse.HeavyRun.Seat.loads().one}
       {:killed, peak} -> %{peak: peak, load: Gatehouse.HeavyRun.Seat.loads().one}
+      {:over_ceiling, _text, _peak} -> nil
       {:exit, _reason} -> nil
     end
   end

@@ -15,6 +15,7 @@ defmodule Gatehouse.Steps do
   alias Gatehouse.Step
 
   @compile_step "compile"
+  @credo_schedulers 8
   @runs %{"compile" => ["compile.all"]}
   @tier_ceiling "openspec/internal-framework-references.ceiling"
   @connection_ceiling "connection.ceiling"
@@ -632,11 +633,11 @@ defmodule Gatehouse.Steps do
     end
   end
 
-  defp subprocess(name, args) do
+  defp subprocess(name, args, before \\ [], env \\ []) do
     {output, status} =
-      Gatehouse.Child.cmd("mix", [name | args],
+      Gatehouse.Child.cmd("mix", before ++ [name | args],
         cd: Gatehouse.Config.root(),
-        env: [{"MIX_ENV", to_string(Mix.env())}]
+        env: [{"MIX_ENV", to_string(Mix.env())} | env]
       )
 
     Mix.shell().info(String.trim_trailing(output))
@@ -649,20 +650,35 @@ defmodule Gatehouse.Steps do
   so Mix's `File.cd!` stays out of the gate's VM (`testing/FR-1400`); the VM
   then counts it as run, so a later step's own `Mix.Task.run/2` of it is a
   no-op there, and loads the project's apps and deps from the build, never
-  an app the build still holds but the project no longer has.
+  an app the build still holds but the project no longer has. Credo of the
+  whole tree runs as a child process too, on at most #{@credo_schedulers} schedulers under the
+  same ceiling: its workers, and their memory, grow with the schedulers
+  (`verification/FR-10636`).
   """
   @spec task(String.t(), [String.t()]) :: (list() -> term())
   def task(name, args \\ []) do
     fn argv ->
-      if recursive?(name, Mix.Project.config()) do
-        subprocess(name, args ++ argv)
-        Code.prepend_paths(project_ebins())
-        project = Mix.Project.get()
+      cond do
+        name == "credo" and argv == [] ->
+          schedulers = min(@credo_schedulers, System.schedulers_online())
 
-        for ran <- [name | Map.get(@runs, name, [])],
-            do: Mix.TasksServer.put({:task, ran, project})
-      else
-        Mix.Task.rerun(name, args ++ argv)
+          subprocess(
+            name,
+            args,
+            ["do", "eval", "--no-compile", "Gatehouse.Ceiling.start()", "+"],
+            [{"ERL_AFLAGS", Gatehouse.Budget.vm_flags(setting: schedulers)}]
+          )
+
+        recursive?(name, Mix.Project.config()) ->
+          subprocess(name, args ++ argv)
+          Code.prepend_paths(project_ebins())
+          project = Mix.Project.get()
+
+          for ran <- [name | Map.get(@runs, name, [])],
+              do: Mix.TasksServer.put({:task, ran, project})
+
+        true ->
+          Mix.Task.rerun(name, args ++ argv)
       end
     end
   end

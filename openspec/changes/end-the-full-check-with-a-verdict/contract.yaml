@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-10635/S1
+    test: packages/gatehouse/test/gatehouse/ceiling_test.exs
+    app: gatehouse
+  - id: verification/FR-10636/S1
+    test: packages/gatehouse/test/gatehouse/steps_test.exs
+    app: gatehouse

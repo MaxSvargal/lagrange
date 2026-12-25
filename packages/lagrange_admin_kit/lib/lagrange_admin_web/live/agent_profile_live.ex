@@ -909,8 +909,7 @@ defmodule LagrangeAdminWeb.AgentProfileLive do
       <h3 class="font-semibold">Publish a layer</h3>
       <p class="text-sm text-base-content/70">
         A blank field is inherited. Lists are comma-separated: a ladder as <code>medium, high:reasoning</code>, tools as <code>Read, Grep</code>,
-        <code>none</code>
-        for an empty list.
+        <code>none</code> for an empty list.
       </p>
       <.form for={@dialog.form} id="publish-form" phx-change="change" phx-submit="publish">
         <div class="grid gap-x-4 sm:grid-cols-2">

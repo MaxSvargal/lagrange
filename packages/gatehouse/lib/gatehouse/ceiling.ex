@@ -3,7 +3,8 @@ defmodule Gatehouse.Ceiling do
   Holds a test or gate VM under a memory ceiling (`verification/FR-1179`): one
   process samples `:erlang.memory(:total)` and, past the ceiling, prints the
   ceiling, the total, what the VM runs, its largest processes and those that
-  reference the most binary (`verification/FR-1584`) to stderr, then halts. In a test VM it also caps each new process's heap, with kill.
+  reference the most binary (`verification/FR-1584`) to stderr, then halts. While gate steps run,
+  it kills the step holding the most memory instead (`verification/FR-10635`). In a test VM it also caps each new process's heap, with kill.
   """
   @moduledoc tier: :internal
 
@@ -24,11 +25,11 @@ defmodule Gatehouse.Ceiling do
   def start(opts \\ []) do
     if opts[:heap], do: cap_heap(Capped.cap(:step))
     ceiling = Keyword.get_lazy(opts, :ceiling, &ceiling/0)
-    check(ceiling)
+    check(ceiling, [])
 
     if Process.whereis(__MODULE__) == nil do
       pid =
-        :erlang.spawn_opt(fn -> watch(ceiling) end, priority: :high, max_heap_size: 0)
+        :erlang.spawn_opt(fn -> watch(ceiling, []) end, priority: :high, max_heap_size: 0)
 
       Process.register(pid, __MODULE__)
     end
@@ -51,23 +52,72 @@ defmodule Gatehouse.Ceiling do
   def default(nil), do: @most
   def default(total), do: min(@most, div(total, 4))
 
+  @doc """
+  Names `pid`, whose processes share the group leader `leader`, as a running step of the caller.
+  Past the ceiling the watchdog sends the caller `{pid, :over_ceiling, text}` and kills them.
+  """
+  def step(pid, leader) do
+    if watchdog = Process.whereis(__MODULE__), do: send(watchdog, {:step, pid, leader, self()})
+    :ok
+  end
+
   defp cap_heap(bytes) do
     words = div(bytes, :erlang.system_info(:wordsize))
     :erlang.system_flag(:max_heap_size, %{size: words, kill: true, error_logger: true})
   end
 
-  defp watch(ceiling) do
+  defp watch(ceiling, steps) do
     receive do
+      {:step, pid, leader, owner} -> watch(ceiling, [{pid, leader, owner} | steps])
     after
       @sample_ms ->
-        check(ceiling)
-        watch(ceiling)
+        steps = Enum.filter(steps, fn {pid, _, _} -> Process.alive?(pid) end)
+        check(ceiling, steps)
+        watch(ceiling, steps)
     end
   end
 
-  defp check(ceiling) do
+  defp check(ceiling, steps) do
     total = :erlang.memory(:total)
-    if total > ceiling, do: halt(total, ceiling)
+
+    cond do
+      total <= ceiling ->
+        :ok
+
+      steps == [] ->
+        halt(total, ceiling)
+
+      true ->
+        stop(Enum.max_by(steps, fn {_, leader, _} -> Capped.held(leader) end), total, ceiling)
+    end
+  end
+
+  defp stop({pid, leader, owner}, total, ceiling) do
+    memory = :erlang.memory()
+
+    send(
+      owner,
+      {pid, :over_ceiling,
+       "killed: the VM held #{mb(total)} MB, past GATEHOUSE_VM_CEILING (#{mb(ceiling)} MB), " <>
+         "and of its running steps this one held the most, #{mb(Capped.held(leader))} MB " <>
+         "(processes #{mb(memory[:processes])} MB, binary #{mb(memory[:binary])} MB, " <>
+         "ets #{mb(memory[:ets])} MB)"}
+    )
+
+    refs =
+      for member <- [pid | Capped.members(leader)] do
+        ref = Process.monitor(member)
+        Process.exit(member, :kill)
+        ref
+      end
+
+    for ref <- refs do
+      receive do
+        {:DOWN, ^ref, :process, _, _} -> :ok
+      after
+        @sample_ms -> :ok
+      end
+    end
   end
 
   defp halt(total, ceiling) do

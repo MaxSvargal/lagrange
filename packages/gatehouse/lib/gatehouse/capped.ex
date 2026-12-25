@@ -13,7 +13,8 @@ defmodule Gatehouse.Capped do
 
   @doc """
   `fun.()` in a process capped at `cap` bytes of heap: `{:ok, value, peak}`,
-  `{:killed, peak}` when the cap stopped it, or `{:exit, reason}`. With
+  `{:killed, peak}` when the cap stopped it, `{:over_ceiling, text, peak}` when
+  `Gatehouse.Ceiling` stopped it (only with `sample: true`), or `{:exit, reason}`. With
   `sample: true`, `peak` is the largest heap one process sharing its group
   leader held right after a garbage collection (`Gatehouse.Capped.Heaps`), at
   least #{div(4 * 1024 * 1024, @mb)} MB; 0 without `sample: true`.
@@ -54,6 +55,8 @@ defmodule Gatehouse.Capped do
         [:monitor, max_heap_size: %{size: words, kill: true, error_logger: false}]
       )
 
+    if sample?, do: Gatehouse.Ceiling.step(pid, leader)
+
     sampler =
       if measure == :sampled,
         do: sampler(parent, ref, leader, Keyword.get(opts, :held, &held/1))
@@ -87,12 +90,16 @@ defmodule Gatehouse.Capped do
 
   defp peak({:ok, value, _}, bytes), do: {:ok, value, bytes}
   defp peak({:killed, _}, bytes), do: {:killed, bytes}
+  defp peak({:over_ceiling, text, _}, bytes), do: {:over_ceiling, text, bytes}
   defp peak(other, _bytes), do: other
 
   defp await(pid, ref, peak, value) do
     receive do
       {^pid, :value, value} ->
         await(pid, ref, peak, {:value, value})
+
+      {^pid, :over_ceiling, text} ->
+        await(pid, ref, peak, value || {:over_ceiling, text})
 
       {:peak, ^ref, bytes} ->
         await(pid, ref, max(peak, bytes), value)
@@ -102,6 +109,7 @@ defmodule Gatehouse.Capped do
 
         case {value, reason} do
           {{:value, value}, :normal} -> {:ok, value, peak}
+          {{:over_ceiling, text}, :killed} -> {:over_ceiling, text, peak}
           {_, :killed} -> {:killed, peak}
           {_, reason} -> {:exit, reason}
         end
@@ -129,12 +137,17 @@ defmodule Gatehouse.Capped do
     sample(parent, ref, leader, held)
   end
 
-  defp held(leader) do
-    for pid <- Process.list(),
-        [group_leader: ^leader, memory: bytes] <- [Process.info(pid, [:group_leader, :memory])],
+  @doc "The bytes the processes sharing `leader` hold."
+  def held(leader) do
+    for pid <- members(leader),
+        {:memory, bytes} <- [Process.info(pid, :memory)],
         reduce: 0,
         do: (sum -> sum + bytes)
   end
+
+  @doc "The processes sharing the group leader `leader`."
+  def members(leader),
+    do: Enum.filter(Process.list(), &(Process.info(&1, :group_leader) == {:group_leader, leader}))
 
   defp forwarder(target), do: spawn(fn -> forward(target) end)
 

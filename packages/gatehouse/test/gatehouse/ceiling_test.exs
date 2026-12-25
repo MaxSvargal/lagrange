@@ -136,4 +136,42 @@ defmodule Gatehouse.CeilingTest do
     refute out =~ "missed"
     assert out =~ "over its ceiling of 1 MB"
   end
+
+  # `greedy` grows over 64 processes, each far under the step's heap cap.
+  @tag scenario: "verification/FR-10635/S1"
+  test "a gate step that takes the VM over its ceiling is red and the steps after it run" do
+    {out, status} =
+      vm("""
+      {:ok, _} = Application.ensure_all_started(:mix)
+      defmodule Greedy do
+        def hold(held) do
+          receive do
+          after
+            20 -> hold([Enum.to_list(1..20_000) | held])
+          end
+        end
+      end
+      step = fn name, run ->
+        %Gatehouse.Step{name: name, checks: name, command: name, fix: {:edit, name}, run: run}
+      end
+      Gatehouse.Ceiling.start(ceiling: :erlang.memory(:total) + 300 * 1024 * 1024)
+      [
+        step.("greedy", fn _ ->
+          1..64
+          |> Task.async_stream(fn _ -> Greedy.hold([]) end, max_concurrency: 64, timeout: :infinity)
+          |> Stream.run()
+        end),
+        step.("later", fn _ -> :ok end)
+      ]
+      |> Gatehouse.Gates.run()
+      |> Enum.each(&IO.puts("RESULT \#{&1.step.name} \#{&1.status} \#{&1.message}"))
+      """)
+
+    assert status == 0, out
+
+    assert out =~
+             ~r/^RESULT greedy failed killed: the VM held \d+ MB, past GATEHOUSE_VM_CEILING \(\d+ MB\)/m
+
+    assert out =~ ~r/^RESULT later ok/m
+  end
 end
