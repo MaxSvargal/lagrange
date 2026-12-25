@@ -155,7 +155,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Claims, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.{Claims, CodeIdentity, Git, HostProfile, Log, Runner, ServiceUnit}
+  alias Lagrange.Loop.{Status, Watch}
   alias Lagrange.Loop.Steward.HoldEvents
 
   @repo_child :lagrange_loop_repo_child
@@ -1201,30 +1202,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
       :ok = Watch.mark_root(root)
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
-      watch_ticks(root, tick_opts, interval * 1000, nil)
+      wait = interval * 1000
+      :stop = CodeIdentity.watch(root, wait, &watch_tick(root, tick_opts, wait, &1))
+      Mix.shell().info("stopped; the running loops go on in their units")
     end
   end
 
-  defp watch_ticks(root, tick_opts, wait, before) do
-    before =
-      if Lagrange.Loop.ProductBuild.ensure(root, Keyword.take(tick_opts, [:base])) == :ok do
-        decision = Watch.tick(root, tick_opts)
-        Mix.shell().info(Watch.summary(decision, before))
-        work = Watch.startable(decision)
+  defp watch_tick(root, tick_opts, wait, before) do
+    if Lagrange.Loop.ProductBuild.ensure(root, Keyword.take(tick_opts, [:base])) == :ok do
+      decision = Watch.tick(root, tick_opts)
+      Mix.shell().info(Watch.summary(decision, before))
+      work = Watch.startable(decision)
 
-        # A held tick or one with a raised step leaves the last stamp standing.
-        if decision.complete,
-          do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+      # A held tick or one with a raised step leaves the last stamp standing.
+      if decision.complete,
+        do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
 
-        Map.take(decision, [:waiting])
-      else
-        before
-      end
-
-    receive do
-      :stop -> Mix.shell().info("stopped; the running loops go on in their units")
-    after
-      wait -> watch_ticks(root, tick_opts, wait, before)
+      Map.take(decision, [:waiting])
+    else
+      before
     end
   end
 
