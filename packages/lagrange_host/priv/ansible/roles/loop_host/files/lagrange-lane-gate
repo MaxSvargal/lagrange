@@ -1655,10 +1655,35 @@ mem_pressure() {
   [ -n "$f" ] || return 0
   awk '$1 == "full" { for (i = 2; i <= NF; i++) if ($i ~ /^avg10=/) { print substr($i, 7); exit } }' "$f" 2> /dev/null || true
 }
-# deployment/FR-2638: the refusal while memory pressure `full avg10` is over LANE_GATE_MEM_PRESSURE, empty otherwise.
+# deployment/FR-2638: the memory pressure that holds a claim back. A unit of lagrange-runs.slice at its own memory.high
+# or memory.max is slowed by the kernel, and the host's figure counts that as pressure while memory is free. So the
+# figure is 0.00 while the `full avg10` of one such unit covers it; the free memory and the room of the slice still refuse.
+shared_mem_pressure() {
+  local p d root cg own=0
+  p="$(mem_pressure)"
+  [ -n "$p" ] || return 0
+  root="${LAGRANGE_LANE_GATE_CGROUP_ROOT:-/sys/fs/cgroup}"
+  cg="$(systemctl --user show -p ControlGroup --value lagrange-runs.slice 2> /dev/null || true)"
+  case "$cg" in /*)
+    own="$(for d in "$root$cg"/*/; do
+      [ -r "$d/memory.pressure" ] || continue
+      awk -v h="$(cat "$d/memory.high" 2> /dev/null)" -v m="$(cat "$d/memory.max" 2> /dev/null)" \
+        -v c="$(cat "$d/memory.current" 2> /dev/null)" '
+        $1 == "full" {
+          l = (h ~ /^[0-9]+$/) ? h + 0 : -1
+          if (m ~ /^[0-9]+$/ && (l < 0 || m + 0 < l)) l = m + 0
+          if (l <= 0 || c + 0 < l * 0.95) exit
+          for (i = 2; i <= NF; i++) if ($i ~ /^avg10=/) print substr($i, 7)
+        }' "$d/memory.pressure" 2> /dev/null || true
+    done | sort -g | tail -n 1)"
+    ;;
+  esac
+  awk -v p="$p" -v o="${own:-0}" 'BEGIN { print (o + 0 > 0 && o + 0 >= p + 0) ? "0.00" : p }'
+}
+# deployment/FR-2638: the refusal while that pressure is over LANE_GATE_MEM_PRESSURE, empty otherwise.
 mem_pressed() {
   local p
-  p="$(mem_pressure)"
+  p="$(shared_mem_pressure)"
   [ -n "$p" ] && awk -v p="$p" -v b="$mem_pressure_bound" 'BEGIN { exit !(p + 0 > b + 0) }' || return 0
   printf 'memory pressure %s over the bound %s (full avg10); the host is busy' "$p" "$mem_pressure_bound"
 }
@@ -1835,7 +1860,7 @@ memory_short() {
 # landing. Prints the refusal, empty to admit; fails when a reading is missing.
 measured_busy() {
   local full idle owed need avail peak
-  full="$(mem_pressure)"
+  full="$(shared_mem_pressure)"
   [ -n "$full" ] || return 1
   idle="$(idle_cores)"
   [ -n "$idle" ] || return 1
