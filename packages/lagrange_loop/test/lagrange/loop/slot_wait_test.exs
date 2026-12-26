@@ -101,7 +101,7 @@ defmodule Lagrange.Loop.SlotWaitTest do
        %{root: root, pool: pool} do
     {parked, _} = holder!(root, pool, "x")
     parked!(root, parked, "which sku?")
-    {_running, slot} = holder!(root, pool, "y")
+    {running, slot} = holder!(root, pool, "y")
 
     {{outcome, loop}, _out} = wait_out(root, pool)
 
@@ -114,6 +114,8 @@ defmodule Lagrange.Loop.SlotWaitTest do
     assert timeout.data["own"] == false
     assert runs(loop) == []
 
+    # A running loop with no slot is itself a waiting start, so the holder ends too.
+    Ash.update!(running, %{outcome: :converged}, action: :finish)
     Slot.return(slot, "main")
     tick(root, slots: pool)
     assert_received {:started, "code", ["c"], _}
