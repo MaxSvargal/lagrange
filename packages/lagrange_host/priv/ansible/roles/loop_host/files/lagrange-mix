@@ -612,7 +612,7 @@ bundle() {
   refs=()
 }
 bundle
-sent="$ref" where="$host" cold="" filled="" older=""
+sent="$ref" where="$host" cold="" filled="" held="" older=""
 
 # The mix.lock files of tree-ish $2 in the checkout $1, one "BLOB PATH" line each.
 lock_rows() { awk '$4 ~ /(^|\/)mix\.lock$/ { print $3, $4 }'; }
@@ -641,7 +641,7 @@ Lagrange.Loop.Warm.seed_slot(seeds, Lagrange.Loop.Warm.key_of_dir(checkout), che
 
 # Runs SPEC in REPO's warm checkout here (deployment/FR-2022), its result in $tmp/out and its exit in $tmp/warm.exit;
 # returns 1, with a line saying why, when the run cannot start there, 2 while this host has no room or slot, and 4 while the
-# checkout is being filled.
+# checkout is being filled or another run holds it.
 warm_run() {
   local w="$warm/$repo" home made have fill="" lock
   lock="$(locks "$top" "$wc")"
@@ -667,8 +667,14 @@ warm_run() {
       room_why="the warm checkout $w is being filled"
       return 4
     fi
-    say "another local run of $repo holds $w; this run waits for it"
-    flock 7
+    # A long run in the checkout never holds this one off a seat that frees meanwhile: each poll asks the seats again.
+    [ -n "$held" ] || say "another local run of $repo holds $w; this run waits for it or the first free seat"
+    held=1
+    if ! flock -w "$poll" 7; then
+      exec 7>&-
+      room_why="another local run of $repo holds $w"
+      return 4
+    fi
   fi
   # The checkout this shim made holds what its marker names, the lock rows of its last whole fill.
   if [ -e "$made" ]; then have="$(cat "$made")"; else have="$(in_warm ls-tree -r HEAD | lock_rows)"; fi

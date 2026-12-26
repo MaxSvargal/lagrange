@@ -249,9 +249,36 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
         {"LAGRANGE_MIX_STAT", stat(dir, 79)}
       ])
 
-    assert out =~ "another local run of demo holds #{warm}; this run waits for it", out
+    assert out =~ "another local run of demo holds #{warm}; this run waits for it or the first free seat",
+           out
     assert log(dir) =~ "warm mix gaterun tree2 in demo"
     Task.await(holder)
+  end
+
+  @tag scenario: "deployment/FR-2022/S3"
+  test "a run that waits on the warm checkout lock takes a seat that frees first", %{
+    tmp_dir: dir,
+    warm: warm
+  } do
+    lock = Path.join(warm, ".git/lagrange-mix-local.lock")
+    held = Path.join(dir, "held")
+    free = Path.join(dir, "free")
+
+    hold = ~S"""
+    exec 7>> "$0"; flock 7; : > "$1"; i=0
+    while [ ! -e "$2" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+    """
+
+    holder = Task.async(fn -> System.cmd("sh", ["-c", hold, lock, held, free]) end)
+    wait_for(held)
+
+    {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}])
+
+    File.write!(free, "")
+    Task.await(holder)
+    assert out =~ "another local run of demo holds #{warm}", out
+    assert log(dir) =~ "seat mix test"
+    refute log(dir) =~ "warm mix"
   end
 
   @tag scenario: "deployment/FR-2022/S4"
