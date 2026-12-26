@@ -108,6 +108,7 @@
     dest: "{{ lagrange_loop_git_maintain }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
+  tags: [lane_gate]
 
 - name: Beside it, the helper every fetch into a seat clone runs through, one at a time per clone (`deployment/FR-2301`)
   ansible.builtin.copy:
