@@ -8,7 +8,9 @@ Before a run of `lagrange-lane-gate REPO GATE` takes a seat, when `/proc/pressur
 `/proc/meminfo` (or `LAGRANGE_LANE_GATE_MEMINFO`) is readable, it SHALL refuse the claim when `MemAvailable`, less the
 sum over the admitted running runs of their expected peak less their unit's `memory.current`, is under the run's
 expected peak plus `LANE_GATE_MEM_RESERVE_MB` (default 4096). The expected peak SHALL be the largest recorded peak of
-the last five finished runs of the same repository and gate, else `LANE_GATE_PEAK_MB_LIGHT` (default 6144) for
+the last five finished runs of the same repository and gate, else the 95th percentile of the last 40 finished runs of
+the repository and the gate's kind (the task of a `mix:` gate, a `gatehouse.step` with its steps, or `files`) once ten
+are recorded, else `LANE_GATE_PEAK_MB_LIGHT` (default 6144) for
 `precommit` and `precommit-step:*`, else `LANE_GATE_PEAK_MB_HEAVY` (default 8192) for `prepush` and `step:*`. A
 refusal SHALL exit 75, start no unit and name the figures it compared. With the pressure file unreadable, the floor and
 the ceiling SHALL decide as before. The seat count, the seat kept for light runs and the cost rule of
@@ -33,6 +35,11 @@ the ceiling SHALL decide as before. The seat count, the seat kept for light runs
 - **GIVEN** no readable pressure file, `nproc` 32, the floor 4 and a one-minute load of 30
 - **WHEN** a `precommit` bundle arrives with a seat free
 - **THEN** it exits 75 with the base line `2 idle cores of 32, below the floor of 4 (load 30.00); the host is busy`
+
+#### Scenario: a new gate counts the peaks of its kind {#deployment/FR-1586/S5}
+- **GIVEN** `MemAvailable` of 4500 MB, no admitted run, twelve recorded `mix test` runs of the repository with peaks of 501 to 512 MB, and twelve `mix compile` runs of 7000 MB
+- **WHEN** a `mix test` gate with a work tree never seen arrives with a seat free
+- **THEN** it is counted at 512 MB, not at the fallback of 6144 MB; with nine recorded `mix test` runs it is counted at 6144 MB
 
 ### Requirement: `deployment/FR-1587` - the host role sets the pressure bound, the fallback peaks and the reserve
 

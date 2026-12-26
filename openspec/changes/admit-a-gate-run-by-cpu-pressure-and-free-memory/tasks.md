@@ -18,6 +18,8 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/checkouts.yml -- dropped the assert on the fallback peaks and the reserve
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_pressure_env_test.exs:83 -- "a bad bound fails the play before the env files, naming the variable" rendered `LANE_GATE_PEAK_MB_HEAVY=big`
 
+- [ ] 1.3 After 1.1, count a run whose gate is new by the peaks of its kind (`deployment/FR-1586/S5`): a `mix:` or `files:` gate names its tree or paths, so its key never repeats and each run was counted at 6144 MB. MEASURED 2026-12-26 on 178 since 22.12: `lagrange` `test` p95 895 MB, `resher` `format` 817 MB, `resher` `test` 5259 MB. {after: 1.1} {tokens: 15000}
+
 ## 2. Gates and measurement
 
 - [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate admit-a-gate-run-by-cpu-pressure-and-free-memory --strict` and one 178 lane gate. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 8000} {tier: standard}

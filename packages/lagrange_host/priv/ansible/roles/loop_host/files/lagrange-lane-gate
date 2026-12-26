@@ -166,7 +166,8 @@
 #   (LAGRANGE_LANE_GATE_MEMINFO) is readable, a claim is refused with "MemAvailable A MB less G MB still due to admitted
 #   runs leaves F MB, under the peak K MB of REPO GATE plus the reserve R MB; the host is busy" when F is under K plus
 #   LANE_GATE_MEM_RESERVE_MB (4096). K is the largest peak_mb of the last five rows of REPO and GATE in
-#   LANE_GATE_LOGS/runs.tsv, else LANE_GATE_PEAK_MB_LIGHT (6144) for a light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a
+#   LANE_GATE_LOGS/runs.tsv, else the 95th percentile of the last 40 of REPO and GATE's kind (a mix gate's task, `files`)
+#   once ten are recorded, else LANE_GATE_PEAK_MB_LIGHT (6144) for a light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a
 #   heavy one; G sums over the admitted runs of the account's repositories their peak less their unit's MemoryCurrent,
 #   each admitted/PID holding "GATE COST PID PEAK UNIT". A heavy claim with --wait is not refused for either, as for the
 #   ceiling; an attached landing with --wait refused for the host waits as for seats, saying "place P, this landing
@@ -530,7 +531,7 @@ if [ "$gate" = seat-health ]; then
 fi
 
 # LANE_GATE_LOGS/runs.tsv (testing/FR-1586): one tab-separated row per run that started a unit, "END REPO GATE TREE
-# EXIT PEAK_MB ANON_MB CPU_S WALL_S WAIT_S OOM", a figure that could not be read `-`; WAIT_S and OOM by deployment/FR-9335.
+# EXIT PEAK_MB ANON_MB CPU_S WALL_S WAIT_S OOM KIND", a figure that could not be read `-`; WAIT_S and OOM by deployment/FR-9335.
 runs_tsv="$LANE_GATE_LOGS/runs.tsv"
 
 # `stats [--since TIME]`, read only: per gate kind of REPO's rows in runs.tsv since TIME (default the last 24 hours),
@@ -1704,13 +1705,29 @@ mem_available() {
   [ -n "$f" ] || return 0
   awk '$1 == "MemAvailable:" { printf "%d", $2 / 1024; exit }' "$f" 2> /dev/null || true
 }
-# The expected peak in MB of a run of GATE: the largest of the last five recorded peaks of REPO and GATE, else the
-# gate's fallback.
+# The kind of a run of GATE: a mix gate's task (a gatehouse.step with its steps), `files` for test files, whose SPEC and
+# paths differ in every run; else the gate.
+kind_of() {
+  case "$1" in
+    files:*) printf files ;;
+    mix:*)
+      printf '%s' "${1#mix:}" | tr -- '-_' '+/' | base64 -d 2> /dev/null | tr '\0\t' '\n ' | awk '
+        /^a:/ { a = substr($0, 3); if (k == "" && a !~ /^-/) k = a; else if (k == "gatehouse.step") { k = k " " a; exit } }
+        END { print "mix " k }'
+      ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+# The expected peak in MB of a run of GATE: the largest of the last five recorded peaks of REPO and GATE, else the 95th
+# percentile of the last 40 of REPO and GATE's kind once ten are recorded, else the gate's fallback.
 expected_peak() {
   local p
   p="$(awk -F '\t' -v r="$repo" -v g="$1" '$2 == r && $3 == g && $6 ~ /^[0-9]+(\.[0-9]+)?$/ { last[n % 5] = $6; n++ }
     END { k = n < 5 ? n : 5; for (i = 0; i < k; i++) if (last[i] + 0 > top) top = last[i] + 0; if (k) printf "%d", top }' \
     "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null || true)"
+  [ -n "$p" ] || p="$(awk -F '\t' -v r="$repo" -v k="$(kind_of "$1")" \
+    '$2 == r && $12 == k && $6 ~ /^[0-9]+$/ { print $6 }' "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null | tail -n 40 | sort -n |
+    awk '{ v[NR] = $1 } END { if (NR >= 10) { i = int(NR * 0.95 + 0.999999); print v[i] } }')"
   if [ -n "$p" ]; then printf '%s' "$p"; elif light_gate "$1"; then printf '%s' "$peak_light"; else printf '%s' "$peak_heavy"; fi
 }
 # The MB the admitted runs of the account's repositories may still take: each live one's peak less its unit's
@@ -2063,8 +2080,8 @@ run_row() {
     "$((now - started_at))" "$((started_at - entry_at))" "${oom:--}"
   printf 'lane-gate: seat %s of %s %s exit %s: peak %s MB, anon %s MB at the peak, cpu %s s, wall %s s\n' \
     "$seat" "$repo" "$gate" "$1" "$2" "$3" "$4" "$5" >> "$lock/run.log"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$repo" "$gate" "${tree:--}" \
-    "$@" >> "$runs_tsv"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$repo" "$gate" \
+    "${tree:--}" "$@" "$(kind_of "$gate")" >> "$runs_tsv"
 }
 mb() { case "$1" in '' | *[!0-9]*) printf -- - ;; *) printf '%d' "$(($1 / 1048576))" ;; esac; }
 

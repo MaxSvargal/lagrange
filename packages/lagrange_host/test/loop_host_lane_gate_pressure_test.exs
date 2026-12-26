@@ -258,6 +258,26 @@ exec "$@"
     refute started?(dir), out
   end
 
+  @tag scenario: "deployment/FR-1586/S5"
+  test "a run whose gate is new counts the peaks of its kind", %{tmp_dir: dir} do
+    pressure(dir, "5.00", "5.00")
+    meminfo(dir, 4_500)
+    spec = &Base.url_encode64("c:.\0h:#{&1}\0a:test\0a:test/#{&1}_test.exs\0")
+    row = &(Enum.join(["1764900000", "demo", &1, "t", "0", &2, "-", "10", "20", "1", "-", &3], "\t") <> "\n")
+    old = for n <- 1..12, do: row.("mix:" <> spec.(n), "#{500 + n}", "mix test")
+    dear = for n <- 1..12, do: row.("mix:c#{n}", "7000", "mix compile")
+
+    File.mkdir_p!(logs(dir))
+    File.write!(Path.join(logs(dir), "runs.tsv"), [Enum.take(old, 9), dear])
+
+    {out, 75} = entry(dir, "5.00 5.00 5.00", [], ["mix:" <> spec.("new")])
+    assert out =~ "under the peak 6144 MB of demo mix:", out
+
+    File.write!(Path.join(logs(dir), "runs.tsv"), [old, dear])
+    {out, 75} = entry(dir, "5.00 5.00 5.00", [], ["mix:" <> spec.("new")])
+    assert out =~ "leaves 4500 MB, under the peak 512 MB of demo mix:", out
+  end
+
   defp land_waiting(dir) do
     LagrangeTestKit.Within.until(
       fn -> Path.wildcard(Path.join(logs(dir), "lane-gate-demo-land-wait/*")) != [] end,
