@@ -28,3 +28,7 @@
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test --include local_play test/loop_host_health_test.exs test/host_converge_tags_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-health.timer.j2 and packages/lagrange_host/priv/ansible/roles/loop_host/tasks/main.yml -- `OnUnitActiveSec` and no `health` tag
   Caught-by: packages/lagrange_host/test/loop_host_health_test.exs -- `deployment/FR-9365/S5`; packages/lagrange_host/test/host_converge_tags_test.exs -- `deployment/FR-9365/S6`
+- [x] 2.4 Write `deployment/FR-9365/S7` in `packages/lagrange_host/test/loop_host_left_mix_test.exs`, red on the base, where host 130 kept the shim of 2026-12-06 because `nobuild.yml` is skipped without a check host. Then renew a shim that is there in `tasks/left_mix.yml`. {tokens: 10000} {tier: standard}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test --include local_play test/loop_host_left_mix_test.exs test/host_converge_tags_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/left_mix.yml -- the copy no longer asks whether a shim is there
+  Caught-by: packages/lagrange_host/test/loop_host_left_mix_test.exs -- `deployment/FR-9365/S7` (a host that never had a shim gets one)

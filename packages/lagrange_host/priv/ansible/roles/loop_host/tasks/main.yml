@@ -104,6 +104,9 @@
   ansible.builtin.import_tasks: nobuild.yml
   when: lagrange_check_hosts | length > 0
 
+- name: Without one, a mix an earlier converge left here is kept at this commit (`deployment/FR-9365`)
+  ansible.builtin.import_tasks: left_mix.yml
+
 - name: The loop root on an XFS volume with reflink, its files moved in while no loop runs
   ansible.builtin.include_tasks:
     file: loop_volume.yml

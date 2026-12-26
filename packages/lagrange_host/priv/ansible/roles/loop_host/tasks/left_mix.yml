@@ -1,0 +1,19 @@
+# A host whose last check host is gone keeps the `mix` an earlier converge put first on its PATH: every command there still
+# runs through it, so it is kept at this converge's commit (deployment/FR-9365). A host that never had one gets none.
+- name: Whether a host with no check host still has the mix of an earlier converge
+  ansible.builtin.stat:
+    path: "{{ lagrange_loop_mix }}"
+  register: lagrange_loop_mix_left
+  when: lagrange_check_hosts | length == 0
+  tags: [health]
+
+- name: The mix an earlier converge left here, at this converge's commit
+  ansible.builtin.copy:
+    src: lagrange-mix
+    dest: "{{ lagrange_loop_mix }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+  when:
+    - lagrange_check_hosts | length == 0
+    - lagrange_loop_mix_left.stat.exists
+  tags: [health]

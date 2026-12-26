@@ -153,6 +153,8 @@ defmodule LagrangeHost.HostConvergeTagsTest do
       end
 
     assert Enum.sort(tagged) == [
+             {"left_mix.yml", nil},
+             {"left_mix.yml", "lagrange-mix"},
              {"main.yml", "disk_keeper.yml"},
              {"main.yml", "health.yml"},
              {"nobuild.yml", "lagrange-mix"}
@@ -180,6 +182,8 @@ defmodule LagrangeHost.HostConvergeTagsTest do
 
     assert [
              "loop_host : The mix of a loop host that builds nothing",
+             "loop_host : Whether a host with no check host still has the mix" <> _,
+             "loop_host : The mix an earlier converge left here" <> _,
              "loop_host : The health pass of the loop host" <> _,
              "loop_host : The hourly disk keeper of the loop host" <> _
            ] = selected

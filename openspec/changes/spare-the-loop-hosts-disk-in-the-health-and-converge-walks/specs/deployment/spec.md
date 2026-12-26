@@ -39,7 +39,9 @@ SHALL count the commits of a loop checkout that its mirror lacks (`deployment/FR
 ref under `refs/remotes/origin` moved. With `LAGRANGE_MIX_COMMITTED=1`, `lagrange-mix` SHALL run the loop's own VM on
 the tree of `HEAD` and SHALL NOT read the work tree. The health pass SHALL set it and SHALL run at
 IOSchedulingClass=idle, and its timer SHALL start it `lagrange_health_every` after its last run ended. The tag `health`
-of the loop play SHALL select the health pass, the disk keeper and the `mix` shim alone, beside the `always` tasks.
+of the loop play SHALL select the health pass, the disk keeper and the `mix` shim alone, beside the `always` tasks. On
+a host with no check host that still has the `mix` shim of an earlier converge, the converge SHALL write the shim of its
+own commit there, and SHALL make none where there is none.
 
 #### Scenario: a later grant touches only what changed {#deployment/FR-9365/S1}
 - **GIVEN** a session tree one pass granted
@@ -70,3 +72,8 @@ of the loop play SHALL select the health pass, the disk keeper and the `mix` shi
 - **GIVEN** the loop play
 - **WHEN** it lists its tasks under `--tags health`
 - **THEN** beside the `always` tasks it lists the shim's copy, the health pass and the disk keeper, and nothing else
+
+#### Scenario: a shim left without a check host is renewed {#deployment/FR-9365/S7}
+- **GIVEN** a host with no check host, once with no shim and once with an old one, and a host with a check host
+- **WHEN** `left_mix.yml` converges under `--tags health`
+- **THEN** the first gets no shim, the second gets the shim of the converge's commit, and the third is left to `nobuild.yml`
