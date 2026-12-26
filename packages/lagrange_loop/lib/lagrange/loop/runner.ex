@@ -587,9 +587,12 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-586`: the wait for a slot names its holders each time they
   # change, and ends at `slot_wait_minutes`. `coding-loop/FR-589`: each try
   # reads the pool from the profile again; `coding-loop/FR-590`: the wait's
-  # start and end are recorded for the watch's `slot_wait` item.
+  # start and end are recorded for the watch's `slot_wait` item. A run the watch cannot start again,
+  # a repair whose change is only on its own branch, waits with no deadline.
   defp slot_waits(root, loop, pool, config, opts) do
-    deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
+    m = config[:slot_wait_minutes]
+    again? = Enum.all?(loop.changes, &(opts[:from][&1] == nil or Git.tree(root, loop.base, &1)))
+    deadline = if m && again?, do: [deadline_ms: m * 60_000], else: []
 
     st = %{loop: loop, root: root}
     live = &Gc.holders(Enum.reject(&1, fn {path, holder} -> Gc.reclaimable?(path, holder) end))

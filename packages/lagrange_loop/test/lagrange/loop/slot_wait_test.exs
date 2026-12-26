@@ -118,4 +118,38 @@ defmodule Lagrange.Loop.SlotWaitTest do
     tick(root, slots: pool)
     assert_received {:started, "code", ["c"], _}
   end
+
+  @tag scenario: "coding-loop/FR-586/S3"
+  test "a repair whose change is only on its branch waits past the deadline for the slot",
+       %{root: root, pool: pool} do
+    git!(root, ["checkout", "-q", "-b", "repair/r"])
+    files = planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/r.ex` {tokens: 1000}"])})
+    for {path, body} <- files, do: write!(root, "openspec/changes/r/#{path}", body)
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Open r"])
+    git!(root, ["checkout", "-q", "main"])
+
+    holder!(root, pool, "x")
+    {_running, slot} = holder!(root, pool, "y")
+    waits = clock()
+
+    freed = fn ms ->
+      waits[:sleep].(ms)
+      if waits[:clock].() == 300_000, do: Slot.return(slot, "main")
+    end
+
+    with_io(fn ->
+      {{:ok, _outcome, loop}, _} =
+        run_loop(root, ["r"], [%{write: %{"lib/r.ex" => "done"}}],
+          from: %{"r" => "repair/r"},
+          slots: pool,
+          slot_waits: Keyword.put(waits, :sleep, freed)
+        )
+
+      assert events(loop, "slot_timeout") == []
+      assert [%{data: %{"waited_ms" => ms}}] = events(loop, "slot_taken")
+      assert ms >= 300_000
+      assert [%{change: "r"} | _] = runs(loop)
+    end)
+  end
 end

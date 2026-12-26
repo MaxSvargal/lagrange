@@ -10,7 +10,9 @@ only when the set of holders changes. When no slot is free after
 `loop: [slot_wait_minutes:]` (default 30), the loop SHALL end `stalled`
 with a `slot_timeout` event, SHALL take no worktree, and SHALL record
 the stall's cause as not the task's own (`coding-loop/FR-442`), so the
-watch starts the change again once a slot is free.
+watch starts the change again once a slot is free. A run whose change is
+not on the base yet, a repair started from its own branch, SHALL wait with
+no deadline, since the watch cannot start it again.
 
 #### Scenario: a full pool is named {#coding-loop/FR-586/S1}
 - **GIVEN** a pool of 2 slots, one held by a loop with a `waiting` run and one by a running loop
@@ -21,6 +23,11 @@ watch starts the change again once a slot is free.
 - **GIVEN** the full pool of S1 and `slot_wait_minutes` of 1 with a stubbed clock
 - **WHEN** a minute passes with no slot free
 - **THEN** the loop ends `stalled` with a `slot_timeout` event, its row has no worktree, its cause is recorded as not the task's own, and the watch starts the change on the next tick after a slot is free
+
+#### Scenario: a repair waits past the deadline {#coding-loop/FR-586/S3}
+- **GIVEN** the full pool of S1, `slot_wait_minutes` of 1 and a run started from `repair/r`, whose change is not on the base
+- **WHEN** five minutes pass and a slot becomes free
+- **THEN** the run takes the slot and works its first task, and no `slot_timeout` event is recorded
 
 ### Requirement: `coding-loop/FR-587` - a parked loop returns its slot and an answer takes one
 
