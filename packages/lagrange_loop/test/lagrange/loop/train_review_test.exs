@@ -168,6 +168,29 @@ defmodule Lagrange.Loop.TrainReviewTest do
     refute request.prompt =~ "lib/covered.ex"
   end
 
+  @tag scenario: "coding-loop/FR-12247/S5"
+  test "the landings of a day get one review", %{dir: dir} do
+    root = repo!(dir, %{}, config: @config)
+    step(root)
+    land!(root, %{"lib/first.ex" => "a"})
+    assert {:reviewed, _} = review(root, dir, ScriptedAgent.start([verdict("pass")]))
+
+    land!(root, %{"lib/second.ex" => "b", "priv/resource_snapshots/t/1.json" => "{}"})
+    third = land!(root, %{"lib/third.ex" => "c"})
+    assert {:waiting, "the last review is under a day old"} = step(root)
+    refute_received {:started, _}
+
+    tomorrow = DateTime.add(DateTime.utc_now(), 86_500)
+    assert {:started, %{to: ^third, segments: [{_, ^third}]}} = step(root, now: tomorrow)
+
+    agent = ScriptedAgent.start([verdict("pass")])
+    assert {:reviewed, _} = review(root, dir, agent)
+    [request] = ScriptedAgent.requests(agent)
+    assert request.prompt =~ "lib/second.ex"
+    assert request.prompt =~ "lib/third.ex"
+    refute request.prompt =~ "resource_snapshots"
+  end
+
   @tag scenario: "coding-loop/FR-12247/S3"
   test "generated files stay out and a range too large for one session is split by directory",
        %{dir: dir} do

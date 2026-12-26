@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.TrainReview do
   The review of what landed on main (`coding-loop/FR-12247`), whoever landed it.
   `lagrange/train-reviewed` under the common git directory names the last
   reviewed tip. A watch tick whose main moved past it starts one review of
-  the range between them (`tick/3`), and no landing waits on it. `run/2` is that
+  the range between them (`tick/3`), at most one a day, and no landing waits on it. `run/2` is that
   review: a read-only session on the reviewer entry of the critical radius over
   the first-parent landings no `batch_reviewed` event covers, one session per part
   when the diff is larger than one prompt. Each blocking finding on
@@ -24,6 +24,7 @@ defmodule Lagrange.Loop.TrainReview do
   @parts 8
   @tries 2
   @retry_s 900
+  @every_s 86_400
   @subjects 40
   @lib ~r{^(?:.*/)?lib/[^/]+}
 
@@ -65,6 +66,7 @@ defmodule Lagrange.Loop.TrainReview do
   defp due(root, range, opts) do
     with [_ | _] <- entries(root, range),
          nil <- cooling(root, range.from, opts[:now] || DateTime.utc_now()),
+         nil <- daily(root, opts[:now] || DateTime.utc_now()),
          :ok <- Room.check(Keyword.take(opts, [:load_reader, :reading])),
          :ok <- opts[:start].(root) do
       {:started, range}
@@ -352,7 +354,12 @@ defmodule Lagrange.Loop.TrainReview do
   # Each changed file of the range with its diff, the repository's generated files and prose left
   # out: library code first, by top directory.
   defp entries(root, range) do
-    left_out = Gatehouse.Glob.to_regex(["**/*.md", "openspec/**" | Finish.left_out(root)])
+    left_out =
+      Gatehouse.Glob.to_regex([
+        "**/*.md",
+        "openspec/**",
+        "**/resource_snapshots/**" | Finish.left_out(root)
+      ])
 
     for {from, to} <- range.segments,
         {path, diff} <- diffs(root, from, to),
@@ -467,6 +474,20 @@ defmodule Lagrange.Loop.TrainReview do
     since = DateTime.add(now, -@retry_s)
     recent = Ash.Query.filter(attempts(root, "train_review_started", from), inserted_at > ^since)
     if Ash.exists?(recent), do: {:wait, "the last try is under #{@retry_s} s old"}
+  end
+
+  # The landings of a day are read together: a review costs the same sessions for one landing as for many.
+  defp daily(root, now) do
+    since = DateTime.add(now, -@every_s)
+
+    recent =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        kind == "train_reviewed" and data[:verdict] != "none" and inserted_at > ^since
+      )
+
+    if Ash.exists?(recent), do: {:wait, "the last review is under a day old"}
   end
 
   defp record(root, kind, data),

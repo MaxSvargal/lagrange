@@ -20,6 +20,10 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/train_review_test.exs` green.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train_review.ex -- `due/3` skips `Room.check/1`; `@tries` is 99
   Caught-by: packages/lagrange_loop/test/lagrange/loop/train_review_test.exs -- "a host with no room starts no review, and a landing of prose needs none"
+- [ ] 1.6 Write `coding-loop/FR-12247/S5`, then start a review at most once in 24 hours and leave resource snapshots out. {tokens: 8000} {tier: standard}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/train_review_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train_review.ex -- `daily/2` never waits; the snapshots glob is gone
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/train_review_test.exs -- "the landings of a day get one review"
 
 ## 2. Gates
 
