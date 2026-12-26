@@ -290,4 +290,27 @@ defmodule Lagrange.Loop.WatchPinTest do
     tick(clone, pin: @b, deps_get: deps_get(:ok))
     assert pin_items(clone) == []
   end
+
+  @tag scenario: "coding-loop/FR-2258/S4"
+  test "a watch on the runtime its host declares goes on at another pin", %{dir: dir} do
+    # runtime under the home                     | holds
+    for {row, src, holds?} <- [
+          {"declared", ".local/share/lagrange/clone/src", false},
+          {"other", ".local/share/lagrange/other/src", true}
+        ] do
+      home = Path.join(dir, row)
+      {seed, clone} = clone!(home)
+      env = %{"HOME" => home, "LAGRANGE_PATH" => Path.join(home, src)}
+      opts = [pin: @a, deps_get: deps_get(:ok), runtime: [env: env, unit: "seat-watch"]]
+
+      # The lock of the new commit pins B: its deps are fetched and the service starts once more.
+      lands!(seed, %{"mix.lock" => lock(@b)})
+      if holds?, do: moved!(clone)
+      assert ticked(clone, opts) == :restart, row
+
+      held? = match?([{"mix.lock", _}], tick(clone, opts).waiting)
+      assert held? == holds?, row
+      assert pin_items(clone) != [] == holds?, row
+    end
+  end
 end

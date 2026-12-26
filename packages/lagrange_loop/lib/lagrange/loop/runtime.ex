@@ -47,7 +47,22 @@ defmodule Lagrange.Loop.Runtime do
   @spec runs_copy?(Path.t(), keyword()) :: boolean()
   def runs_copy?(root, opts \\ []) do
     env = opts[:env] || Lagrange.Env.all()
-    copy(root, env) != nil or File.exists?(dropin(root, env, opts))
+
+    not declared?(root, opts) and
+      (copy(root, env) != nil or File.exists?(dropin(root, env, opts)))
+  end
+
+  @doc """
+  Whether the watch in `root` runs the Lagrange its host row declares
+  (`runtime:`, which the loop_host role builds in
+  `~/.local/share/lagrange/<checkout>/src`). The host sets that commit, so it
+  is not compared with the pin and no `switch/2` moves it (`coding-loop/FR-2258`).
+  Options as `switch/2`.
+  """
+  @spec declared?(Path.t(), keyword()) :: boolean()
+  def declared?(root, opts \\ []) do
+    env = opts[:env] || Lagrange.Env.all()
+    env["LAGRANGE_PATH"] == Path.join([share(env), slug(root), "src"])
   end
 
   @doc """
@@ -320,7 +335,8 @@ defmodule Lagrange.Loop.Runtime do
   One watch pass at `root`'s base `base`: records the running commit, the
   base's pin and the settings' hash when they changed, and keeps the
   `runtime-lag` item while the running commit and the pin are apart for over
-  30 minutes. Options: `:now` and those of `Pin.running/2`.
+  30 minutes, unless the host row declares the running one (`declared?/2`).
+  Options: `:now`, `:runtime` (those of `declared?/2`) and those of `Pin.running/2`.
   """
   @spec tick(Path.t(), String.t(), keyword()) :: :ok
   def tick(root, base, opts) do
@@ -339,7 +355,8 @@ defmodule Lagrange.Loop.Runtime do
       end
 
     now = opts[:now] || DateTime.utc_now()
-    wanted = if apart?(last, now), do: [item(root, last, now)], else: []
+    declared? = declared?(root, opts[:runtime] || [])
+    wanted = if apart?(last, now) and not declared?, do: [item(root, last, now)], else: []
     for item <- Inbox.sync(root, @key, wanted), do: Inbox.announce(root, config, item)
     :ok
   end

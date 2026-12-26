@@ -16,7 +16,8 @@ defmodule Lagrange.Loop.Pin do
   the item; a restart onto the same two pins as the last one holds with the
   item instead of exiting (`coding-loop/FR-2258`).
   A watch on a runtime copy (`Lagrange.Loop.Runtime.copy/2`) switches it too
-  (`Lagrange.Loop.Runtime.switch/2`) before it exits.
+  (`Lagrange.Loop.Runtime.switch/2`) before it exits; one on the runtime its
+  host row declares (`Runtime.declared?/2`) is never apart from the pin.
   """
   @moduledoc tier: :internal
 
@@ -98,8 +99,11 @@ defmodule Lagrange.Loop.Pin do
 
   defp lock_at(root, commit), do: lock(Git.run(root, ["show", commit <> ":mix.lock"]))
 
+  # coding-loop/FR-2258: a runtime the host row declares is not compared with the pin.
   defp apart?(root, commit, opts),
-    do: of(lock_at(root, commit)) not in [nil, running(root, opts)]
+    do:
+      of(lock_at(root, commit)) not in [nil, running(root, opts)] and
+        not Runtime.declared?(root, opts[:runtime] || [])
 
   # coding-loop/FR-741: `target`'s build, made beside the running watch, then switched to.
   defp bring(root, base, pending, target, result, opts) do
