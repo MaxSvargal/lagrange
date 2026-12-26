@@ -263,7 +263,11 @@ exec "$@"
     pressure(dir, "5.00", "5.00")
     meminfo(dir, 4_500)
     spec = &Base.url_encode64("c:.\0h:#{&1}\0a:test\0a:test/#{&1}_test.exs\0")
-    row = &(Enum.join(["1764900000", "demo", &1, "t", "0", &2, "-", "10", "20", "1", "-", &3], "\t") <> "\n")
+
+    row =
+      &(Enum.join(["1764900000", "demo", &1, "t", "0", &2, "-", "10", "20", "1", "-", &3], "\t") <>
+          "\n")
+
     old = for n <- 1..12, do: row.("mix:" <> spec.(n), "#{500 + n}", "mix test")
     dear = for n <- 1..12, do: row.("mix:c#{n}", "7000", "mix compile")
 
