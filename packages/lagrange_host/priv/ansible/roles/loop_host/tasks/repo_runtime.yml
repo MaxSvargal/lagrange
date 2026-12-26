@@ -1,5 +1,8 @@
 # A row's `runtime` is a Lagrange ref its watch runs from one directory of its own: a clone at the ref and a build root,
-# moved in place with an incremental mix compile; the unit points at it only after a green compile.
+# moved in place with an incremental mix compile; the unit points at it only after a green compile. The compile calls the
+# host's own mix (`lagrange_loop_mix_real`), as the seat setup of lane_gate.yml does: the shim on PATH would wait for
+# room here or build in a seat elsewhere, and the build root would stay empty. The clone reads the mirror as a remote,
+# since a local one copies the object directories and fails on another account's push in flight.
 - name: The row's runtime directory and the unit's drop-in for it
   ansible.builtin.set_fact:
     lagrange_repo_runtime_dir: "{{ lagrange_acct_home }}/.local/share/lagrange/{{ lagrange_repo_name }}"
@@ -14,9 +17,9 @@
       - sh
       - -c
       - |
-        dir=$1; mirror=$2; ref=$3; repo=$4; deps=$5; hexhome=$6
+        dir=$1; mirror=$2; ref=$3; repo=$4; deps=$5; hexhome=$6; mix=$7
         mkdir -p "$dir" || exit 1
-        [ -d "$dir/src/.git" ] || git clone -q "$mirror" "$dir/src" || exit 1
+        [ -d "$dir/src/.git" ] || git clone -q --no-local "$mirror" "$dir/src" || exit 1
         git -C "$dir/src" fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*' || exit 1
         sha=$(git -C "$dir/src" rev-parse --verify -q "origin/$ref^{commit}" || git -C "$dir/src" rev-parse --verify -q "$ref^{commit}") \
           || { echo "no ref $ref in $mirror" >&2; exit 1; }
@@ -24,7 +27,7 @@
         git -C "$dir/src" checkout -q --detach "$sha" || exit 1
         cd "$repo" || exit 1
         export LAGRANGE_PATH="$dir/src" MIX_BUILD_ROOT="$dir/_build"
-        { if [ -x "$deps" ]; then HEX_HOME="$hexhome" "$deps"; else mix deps.get; fi; } && mix compile || exit 1
+        { if [ -x "$deps" ]; then HEX_HOME="$hexhome" "$deps"; else "$mix" deps.get; fi; } && nice -n 10 "$mix" compile || exit 1
         echo "$sha" > "$dir/built" && echo "built $sha"
       - sh
       - "{{ lagrange_repo_runtime_dir }}"
@@ -33,6 +36,7 @@
       - "{{ lagrange_repo_path }}"
       - "{{ lagrange_hex_deps_get }}"
       - "{{ lagrange_hex_cache_dir }}"
+      - "{{ lagrange_loop_mix_real }}"
   register: lagrange_repo_runtime_built
   changed_when: lagrange_repo_runtime_built.stdout | trim is match('built ')
   failed_when: false

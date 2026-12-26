@@ -1,4 +1,5 @@
 # protects: a loop row's `runtime` is built into one directory per row, in place, the watch pointed at it only after a green compile;
+# the build is made by the host's own mix, never by the shim on PATH, beside a push in flight in the mirror;
 # a row's own owner keys reach a loop config of its own that only its unit reads
 defmodule LagrangeHost.LoopHostRowLoopTest do
   use ExUnit.Case, async: true
@@ -18,6 +19,10 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
+echo "shim $*" >> "$STUB_LOG"
+exit 75
+|,
+    "mix-real" => ~S|#!/bin/sh
 echo "mix $* LAGRANGE_PATH=$LAGRANGE_PATH MIX_BUILD_ROOT=$MIX_BUILD_ROOT" >> "$STUB_LOG"
 [ -f "$STUB_FAIL" ] && exit 1
 [ "$1" = compile ] && mkdir -p "$MIX_BUILD_ROOT"
@@ -49,6 +54,7 @@ exit 0
         "lagrange_repo_path" => Path.join(dir, "checkout"),
         "lagrange_repo_git" => %{"stat" => %{"exists" => true}},
         "lagrange_loop_runtime_source" => Path.join(dir, "srv/lagrange.git"),
+        "lagrange_loop_mix_real" => Path.join(bin, "mix-real"),
         "lagrange_hex_deps_get" => Path.join(dir, "none"),
         "lagrange_hex_cache_dir" => Path.join(dir, "hex")
       },
@@ -105,6 +111,10 @@ exit 0
     row = %{"name" => "resher", "runtime" => "main"}
     first = commit(dir, "one")
     mirror(dir)
+    incoming = Path.join(dir, "srv/lagrange.git/objects/tmp_objdir-incoming-x")
+    File.mkdir_p!(incoming)
+    File.chmod!(incoming, 0o000)
+    on_exit(fn -> File.chmod(incoming, 0o755) end)
 
     {out, 0} = converge(dir, row, ~w(repo_runtime.yml))
     runtime = Path.join(dir, "home/.local/share/lagrange/resher")
@@ -125,7 +135,10 @@ exit 0
     assert File.read!(Path.join(runtime, "built")) |> String.trim() == second
     assert File.exists?(Path.join(runtime, "_build/keep"))
 
-    assert File.read!(Path.join(dir, "log")) =~
+    log = File.read!(Path.join(dir, "log"))
+    refute log =~ "shim", log
+
+    assert log =~
              "mix compile LAGRANGE_PATH=#{runtime}/src MIX_BUILD_ROOT=#{runtime}/_build"
   end
 
