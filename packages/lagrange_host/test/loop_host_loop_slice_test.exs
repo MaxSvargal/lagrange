@@ -21,21 +21,21 @@ echo "systemctl $*" >> "$STUB_LOG"
 |
   }
 
-  defp converge(dir) do
+  defp converge(dir, vars \\ %{}) do
     bin = write_bins(dir, @bins)
     {uid, 0} = System.cmd("id", ["-u"])
     {gid, 0} = System.cmd("id", ["-g"])
 
     play(
       dir,
-      %{
+      Map.merge(vars, %{
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_acct" => %{"name" => user()},
         "lagrange_acct_home" => Path.join(dir, "home"),
         "lagrange_acct_uid" => String.trim(uid),
         "lagrange_acct_gid" => String.trim(gid),
         "lagrange_loop_slice_units" => Path.join(dir, "system")
-      },
+      }),
       ~w(slices.yml),
       [{"STUB_LOG", Path.join(dir, "log")}]
     )
@@ -74,5 +74,25 @@ echo "systemctl $*" >> "$STUB_LOG"
 
     {again, 0} = converge(dir)
     assert again =~ "changed=0", again
+  end
+
+  defp memory(dir, file) do
+    text = File.read!(Path.join([dir, "home/.config/systemd/user", file]))
+    for [_, k, v] <- Regex.scan(~r/^Memory(High|Max)=(.+)$/m, text), into: %{}, do: {k, v}
+  end
+
+  @tag scenario: "deployment/FR-2630/S1"
+  test "a host raises the memory of the loops alone; unset, they take the ceilings of app.slice",
+       %{tmp_dir: dir} do
+    work = %{"lagrange_loop_work_memory_high" => "15%", "lagrange_loop_work_memory_max" => "20%"}
+    app = "app.slice.d/10-lagrange.conf"
+
+    {_, 0} = converge(dir, work)
+    assert memory(dir, "loop.slice") == %{"High" => "15%", "Max" => "20%"}
+
+    own = %{"lagrange_loop_slice_memory_high" => "16G", "lagrange_loop_slice_memory_max" => "19G"}
+    {_, 0} = converge(dir, Map.merge(work, own))
+    assert memory(dir, "loop.slice") == %{"High" => "16G", "Max" => "19G"}
+    assert memory(dir, app) == %{"High" => "15%", "Max" => "20%"}
   end
 end

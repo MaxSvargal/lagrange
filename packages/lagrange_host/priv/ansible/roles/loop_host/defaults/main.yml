@@ -334,6 +334,10 @@ lagrange_loop_heavy_memory_high: "{{ [35 * (lagrange_loop_heavy_runs | int), 70]
 lagrange_loop_heavy_memory_max: "{{ ([35 * (lagrange_loop_heavy_runs | int), 70] | min) + 10 }}%"
 lagrange_loop_work_memory_high: "50%"
 lagrange_loop_work_memory_max: "60%"
+# The ceilings of loop.slice alone, where the watches run; app.slice's unless a host sets them. MEASURED 2026-12-26 on a
+# 64 GB host with app.slice's 15%: two watches held 10.2 GB, stood stalled on memory 75% of the time and ended no pass.
+lagrange_loop_slice_memory_high: "{{ lagrange_loop_work_memory_high }}"
+lagrange_loop_slice_memory_max: "{{ lagrange_loop_work_memory_max }}"
 # The ceilings of lagrange-runs.slice, where the watch starts run and gate units; below app.slice's, so memory
 # pressure throttles or kills a run before a watch (`deployment/FR-349`).
 lagrange_loop_runs_memory_high: "40%"
