@@ -1,5 +1,6 @@
 # protects: lagrange-git-maintain repacks each repository of the registry and each mirror, prunes stale worktrees,
-# and stops while IO pressure full avg60 is over its bound or the 15-minute load is over half the cores
+# on a host at its usual full load and past a lock a killed run left, and stops while IO pressure full avg60 is over
+# its bound or the 15-minute load is over 1.5 times the cores
 defmodule LagrangeHost.LoopHostGitMaintainTest do
   use ExUnit.Case, async: true
 
@@ -75,7 +76,37 @@ defmodule LagrangeHost.LoopHostGitMaintainTest do
     refute File.exists?(Path.join(ctx.repo, ".git/worktrees/wt")), out
   end
 
-  test "IO pressure over the bound, or load15 over half the cores, touches nothing", %{
+  test "a host at its full load with a lock of a killed run: the lock goes, everything is packed",
+       %{tmp_dir: dir} do
+    ctx = setup_repos(dir)
+    lock = Path.join(ctx.repo, ".git/objects/maintenance.lock")
+    File.write!(lock, "")
+    File.touch!(lock, System.os_time(:second) - 7 * 3600)
+    File.write!(Path.join(ctx.repo, "a"), "loose")
+    git(~w(add a), ctx.repo)
+
+    {out, 0} = run(dir, ctx, @calm, "9.0 9.0 8.5 1/100 1\n")
+
+    assert out =~ "removed the stale", out
+    refute File.exists?(lock), out
+    assert File.exists?(Path.join(ctx.repo, ".git/objects/pack/multi-pack-index")), out
+    # The first round packs the object, the second drops its loose copy.
+    {out, 0} = run(dir, ctx, @calm, "9.0 9.0 8.5 1/100 1\n")
+    assert git(~w(count-objects), ctx.repo) =~ "0 objects", out
+  end
+
+  test "the lock of a maintenance that runs stays", %{tmp_dir: dir} do
+    ctx = setup_repos(dir)
+    lock = Path.join(ctx.repo, ".git/objects/maintenance.lock")
+    File.write!(lock, "")
+
+    {out, 0} = run(dir, ctx, @calm, "0.5 0.5 1.0 1/100 1\n")
+
+    assert File.exists?(lock), out
+    refute File.exists?(Path.join(ctx.repo, ".git/objects/pack/multi-pack-index")), out
+  end
+
+  test "IO pressure over the bound, or load15 over 1.5 times the cores, touches nothing", %{
     tmp_dir: dir
   } do
     ctx = setup_repos(dir)
@@ -83,8 +114,8 @@ defmodule LagrangeHost.LoopHostGitMaintainTest do
     {out, 0} = run(dir, ctx, @busy, "0.5 0.5 1.0 1/100 1\n")
     assert out =~ "io pressure 25.00 over the bound 20", out
 
-    {out, 0} = run(dir, ctx, @calm, "5.0 5.0 4.5 1/100 1\n")
-    assert out =~ "load15 4.5 over half of 8 cores", out
+    {out, 0} = run(dir, ctx, @calm, "13.0 13.0 12.5 1/100 1\n")
+    assert out =~ "load15 12.5 over 1.5 times 8 cores", out
 
     refute File.exists?(Path.join(ctx.repo, ".git/packed-refs"))
     refute File.exists?(Path.join(ctx.mirror, "packed-refs"))
