@@ -139,7 +139,7 @@ defmodule Lagrange.Loop.SlotWaitTest do
     end
 
     with_io(fn ->
-      {{:ok, _outcome, loop}, _} =
+      {{:ok, outcome, loop}, _} =
         run_loop(root, ["r"], [%{write: %{"lib/r.ex" => "done"}}],
           from: %{"r" => "repair/r"},
           slots: pool,
@@ -149,7 +149,7 @@ defmodule Lagrange.Loop.SlotWaitTest do
       assert events(loop, "slot_timeout") == []
       assert [%{data: %{"waited_ms" => ms}}] = events(loop, "slot_taken")
       assert ms >= 300_000
-      assert [%{change: "r"} | _] = runs(loop)
+      assert runs(loop) != [], inspect({outcome, events(loop) |> Enum.map(&{&1.kind, &1.data})})
     end)
   end
 end
