@@ -249,8 +249,10 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
         {"LAGRANGE_MIX_STAT", stat(dir, 79)}
       ])
 
-    assert out =~ "another local run of demo holds #{warm}; this run waits for it or the first free seat",
+    assert out =~
+             "another local run of demo holds #{warm}; this run waits for it or the first free seat",
            out
+
     assert log(dir) =~ "warm mix gaterun tree2 in demo"
     Task.await(holder)
   end
