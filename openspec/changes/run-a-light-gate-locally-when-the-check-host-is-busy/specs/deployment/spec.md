@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-2022` - a light gate the check host answers busy runs at once in the loop host's warm checkout
 
-When every seat of the check host refuses a mix command of `lagrange-mix` (`deployment/FR-1676`) with exit 75 before a seat took the run, and the command is a light gate, any command but `lagrange.loop`, `prepush` and `gatehouse.heavy`, the shim SHALL run it at once in the repository's warm checkout on its own host, `LAGRANGE_MIX_WARM/REPO`, instead of waiting for a seat. It SHALL hold the checkout's lock for the run, so one local run of a repository runs at a time and a second waits on the lock; check the sent work tree out detached there; run it through `lagrange-mix-seat` at nice 19 with `LAGRANGE_MIX_RUN=local:PID`; and put the checkout back at its HEAD afterwards. Its output, exit, changed files, index, commit and verdict rows SHALL come back as a seat's do. A mix command such a run starts with a database server named in `PGHOST` SHALL run beside it, never on a seat, which gets neither that address nor its password. A run that cannot start there, with no warm checkout, a `mix.lock` of the sent tree other than the warm checkout's, or a sent tree the checkout cannot fetch, SHALL record no verdict and print one line saying why, and the command SHALL wait for a seat as `deployment/FR-1676` sets. A heavy gate SHALL wait for a seat as before. Each verdict row the shim appends to the checkout's record SHALL carry `host`, `local` for a local run and the check host for a seat's.
+When every seat of the check host refuses a mix command of `lagrange-mix` (`deployment/FR-1676`) with exit 75 before a seat took the run, and the command is a light gate, any command but `lagrange.loop`, `prepush` and `gatehouse.heavy`, the shim SHALL run it at once in the repository's warm checkout on its own host, `LAGRANGE_MIX_WARM/REPO`, instead of waiting for a seat. It SHALL hold the checkout's lock for the run, so one local run of a repository runs at a time and a second waits on the lock; check the sent work tree out detached there; run it through `lagrange-mix-seat` at nice 19 with `LAGRANGE_MIX_RUN=local:PID`; and put the checkout back at its HEAD afterwards. During the run the checkout's branch `main` SHALL be the sender's base, the merge base of its HEAD and its `main`, so a gate that compares with `main` judges only the sender's own commits. Its output, exit, changed files, index, commit and verdict rows SHALL come back as a seat's do. A mix command such a run starts with a database server named in `PGHOST` SHALL run beside it, never on a seat, which gets neither that address nor its password. A run that cannot start there, with no warm checkout, a `mix.lock` of the sent tree other than the warm checkout's, or a sent tree the checkout cannot fetch, SHALL record no verdict and print one line saying why, and the command SHALL wait for a seat as `deployment/FR-1676` sets. A heavy gate SHALL wait for a seat as before. Each verdict row the shim appends to the checkout's record SHALL carry `host`, `local` for a local run and the check host for a seat's.
 
 #### Scenario: a busy light gate runs locally and records host local {#deployment/FR-2022/S1}
 - **GIVEN** a loop host whose check host answers exit 75 and a warm checkout of the repository with the work tree's `mix.lock`
@@ -23,6 +23,11 @@ When every seat of the check host refuses a mix command of `lagrange-mix` (`depl
 - **GIVEN** a work tree whose `mix.lock` differs from the warm checkout's, or no warm checkout at all
 - **WHEN** a busy light gate runs through the shim
 - **THEN** it says why the local run cannot start, records no verdict, waits for the first free seat and runs there
+
+#### Scenario: a gate compares with the sender's main {#deployment/FR-2022/S5}
+- **GIVEN** a warm checkout cloned before the last landing, and a sender with one commit over the `main` of now
+- **WHEN** a busy light gate runs in the warm checkout
+- **THEN** `main` there is the landed commit for the run, and the one the checkout had after it
 
 ### Requirement: `deployment/FR-9363` - a lane-gate request of a queued or running spec and tree joins that run
 

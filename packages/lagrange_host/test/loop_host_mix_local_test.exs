@@ -37,6 +37,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     echo "warm mix $* in ${PWD##*/} nice $(nice) run ${LAGRANGE_MIX_RUN%%:*} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
     [ -z "${STUB_HOLD:-}" ] || sleep "$STUB_HOLD"
     echo "build ${MIX_BUILD_ROOT:-none} git ${GIT_DIR:-none}" >> "$STUB_LOG"
+    [ "$1" != gaterun ] || echo "base $(git rev-parse main)" >> "$STUB_LOG"
     if [ "$1" = run ]; then
       seed=; case "$*" in *seed_slot*) seed=1 ;; esac
       while [ "$1" != -- ]; do shift; done
@@ -214,6 +215,22 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     assert git(dir, ["-C", warm, "symbolic-ref", "--short", "HEAD"]) == "main"
     assert git(dir, ["-C", warm, "status", "--short"]) == ""
     assert File.dir?(Path.join(warm, "deps/dep"))
+  end
+
+  @tag scenario: "deployment/FR-2022/S5"
+  test "a gate in the warm checkout compares with the sender's main, not the one it was cloned with",
+       %{tmp_dir: dir, work: work, warm: warm} do
+    cloned = git(dir, ["-C", warm, "rev-parse", "main"])
+    git(dir, ["-C", work, "commit", "-q", "--allow-empty", "-m", "landed"])
+    git(dir, ["-C", work, "push", "-q", "origin", "HEAD:main"])
+    landed = git(dir, ["-C", work, "rev-parse", "HEAD"])
+    git(dir, ["-C", work, "commit", "-q", "--allow-empty", "-m", "mine"])
+
+    {out, 0} = mix(dir, ["gaterun", "tree1"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}])
+
+    assert out =~ "the light run goes to the warm checkout", out
+    assert log(dir) =~ "base #{landed}\n"
+    assert git(dir, ["-C", warm, "rev-parse", "main"]) == cloned
   end
 
   @tag scenario: "deployment/FR-2022/S2"

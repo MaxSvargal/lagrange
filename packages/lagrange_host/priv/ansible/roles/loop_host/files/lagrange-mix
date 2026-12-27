@@ -714,6 +714,9 @@ warm_run() {
     return 1
   fi
   in_warm clean -fdq
+  # A gate compares with the branch main, which this checkout holds as it was cloned: the run sees the sender's base.
+  kept="$(in_warm rev-parse -q --verify refs/heads/main)"
+  in_warm update-ref refs/heads/main "$main_base"
   say "$1; the light run goes to the warm checkout $w here (host=local)"
   mkdir -p "$tmp/out"
   printf '%s' "$2" | tr -- '-_' '+/' | base64 -d > "$tmp/spec"
@@ -721,6 +724,7 @@ warm_run() {
   (cd "$w" && exec "${own[@]}" "${idle_run[@]}" env LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 \
     LAGRANGE_MIX_SEAT_MIX="$real" "$seat_bin" "$tmp/spec" "$tmp/out") >&2 7>&-
   echo $? > "$tmp/warm.exit"
+  [ -z "$kept" ] || in_warm update-ref refs/heads/main "$kept"
   in_warm checkout -q -f "$home" && in_warm clean -fdq
   in_warm update-ref -d refs/lagrange-mix/local
   exec 7>&- 8<&-
