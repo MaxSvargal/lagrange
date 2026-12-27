@@ -404,21 +404,22 @@ defmodule LagrangeTestKit.Owner do
     alive = Enum.filter(pids, &Process.alive?/1)
     refs = Map.new(alive, &{Process.monitor(&1), &1})
     deadline = System.monotonic_time(:millisecond) + @grace
-    gone = await_down(refs, deadline, MapSet.new())
+    left = await_down(refs, deadline)
     Enum.each(Map.keys(refs), &Process.demonitor(&1, [:flush]))
-    Enum.reject(alive, &MapSet.member?(gone, &1))
+    Map.values(left)
   end
 
-  defp await_down(refs, _deadline, gone) when map_size(refs) == map_size(gone), do: gone
+  # The processes still up at `deadline`; at once when none is left to wait for.
+  defp await_down(refs, _deadline) when map_size(refs) == 0, do: refs
 
-  defp await_down(refs, deadline, gone) do
+  defp await_down(refs, deadline) do
     left = max(deadline - System.monotonic_time(:millisecond), 0)
 
     receive do
-      {:DOWN, ref, :process, pid, _reason} when is_map_key(refs, ref) ->
-        await_down(refs, deadline, MapSet.put(gone, pid))
+      {:DOWN, ref, :process, _pid, _reason} when is_map_key(refs, ref) ->
+        await_down(Map.delete(refs, ref), deadline)
     after
-      left -> gone
+      left -> refs
     end
   end
 
