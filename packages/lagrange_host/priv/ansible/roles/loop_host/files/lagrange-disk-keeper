@@ -398,13 +398,14 @@ visit_mix() {
   drop "$1" "$1.lock"
 }
 
-# The deps caches the links of one _build point into; a _build that could not be read keeps them all.
+# The deps caches the links of one _build point into; a _build that could not be read keeps them all. Mix writes such a
+# link relative to its place (../../../.cache/lagrange-mix/...), so a cache is known by its part under .cache.
 visit_links() {
   local links code=0
   [ -d "$1" ] || return 0
-  links="$(bounded find "$1" -ignore_readdir_race -type l -lname "$root/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)" || code=$?
+  links="$(bounded find "$1" -ignore_readdir_race -type l -lname "*/.cache/lagrange-mix/*" -printf '%l\n' 2>/dev/null)" || code=$?
   [ "$code" != 124 ] || return 124
-  mapfile -t links < <(sed -n 's|^\(.*/\.cache/lagrange-mix/[^/]*/[^/]*\).*$|linked\t\1|p' <<<"$links" | sort -u)
+  mapfile -t links < <(sed -n "s|^.*\(/\.cache/lagrange-mix/[^/]*/[^/]*\).*\$|linked\t$root\1|p" <<<"$links" | sort -u)
   linked+=("${links[@]}")
 }
 

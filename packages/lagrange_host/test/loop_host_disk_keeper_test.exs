@@ -418,6 +418,31 @@ echo "/dev/x 1000 900 100 90% /"
     refute File.exists?(loose), out
   end
 
+  # Seats of 130 and 178 on 2026-12-27: Mix links relative to the build, the pass read absolute links only, and 141
+  # dead links on 130 failed each cold compile of the seat.
+  @tag scenario: "coding-loop/FR-10191/S1"
+  test "under the floor a deps cache a relative _build link points into is kept", %{tmp_dir: dir} do
+    home = Path.join(dir, "home/u")
+    tmp = Path.join(dir, "t")
+    File.mkdir_p!(tmp)
+    file!(home, ".cache/lagrange-mix/r/deps-linked/deps/d/include/x", 0)
+    loose = file!(home, ".cache/lagrange-mix/r/deps-loose/deps/d/include/x", 0)
+    link = Path.join(home, "lane-gate/s/_build/test/lib/d/include")
+    File.mkdir_p!(Path.dirname(link))
+
+    File.ln_s!(
+      "../../../../../../.cache/lagrange-mix/r/deps-linked/deps/d/include",
+      link
+    )
+
+    age!(Path.join(dir, "home"), 10)
+
+    {out, _} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--floor", "25", "--home", home])
+
+    assert File.exists?(Path.join(link, "x")), out
+    refute File.exists?(loose), out
+  end
+
   @tag scenario: "deployment/FR-9183/S3"
   test "the reclaim walks no checkout, seat, worktree or database cluster, only their build caches",
        %{tmp_dir: dir} do
