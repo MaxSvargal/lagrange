@@ -677,6 +677,7 @@ lagrange_loop_rehearsal_linger_dir: /var/lib/systemd/linger
 # `load_per_core`, `plan`): the role then writes ~/.config/lagrange/loop-<row>.exs, the owner's profile with those keys over it,
 # and the row's watch reads it through LAGRANGE_LOOP_HOST; a row without them reads loop_host.exs.
 lagrange_loop_row_profile_keys: [lanes, slots, answers, weekly_tokens, reserve, run_memory, load_per_core, plan]
+# A row's `prepush_vm_ceiling: MB` reaches its prepush and green proof as GATEHOUSE_VM_CEILING; without it the gate's own default holds.
 # A row's `runtime: REF` runs its watch on that Lagrange ref, built once into ~/.local/share/lagrange/<row> (a clone of
 # lagrange_loop_runtime_source at REF and a build root); a new REF moves the clone and runs mix compile in place, and the
 # watch restarts only after that compile is green.

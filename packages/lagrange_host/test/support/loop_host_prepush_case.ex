@@ -27,6 +27,7 @@ exec "$@"
 echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST keep=$GATEHOUSE_KEEP_GOING mirrors=$LAGRANGE_CANARY_MIRRORS heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
 if [ -n "$GATEHOUSE_BASE_REFRESH" ]; then echo "refresh-env $GATEHOUSE_BASE_REFRESH" >> "$STUB_LOG"; fi
 if [ -n "${LAGRANGE_CANARY_PRODUCTS+x}" ]; then echo "canary-products $LAGRANGE_CANARY_PRODUCTS" >> "$STUB_LOG"; fi
+if [ -n "$GATEHOUSE_VM_CEILING" ]; then echo "vm-ceiling $GATEHOUSE_VM_CEILING" >> "$STUB_LOG"; fi
 if [ "$1" = lagrange.loop ] && [ -n "$STUB_REHEARSAL" ]; then echo derived > rehearsal.txt; fi
 gate=""
 case "$1" in prepush) gate=1 ;; gatehouse.run) gate=1 ;; esac

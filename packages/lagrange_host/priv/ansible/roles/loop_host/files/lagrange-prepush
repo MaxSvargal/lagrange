@@ -630,6 +630,10 @@ fi
 # The canary builds only the products the host declares, when it declares them (deployment/FR-413).
 [ -z "${PREPUSH_CANARY_PRODUCTS+x}" ] || unit_env+=(--setenv=LAGRANGE_CANARY_PRODUCTS="$PREPUSH_CANARY_PRODUCTS")
 
+# The row's own VM ceiling (deployment/FR-256): the gate's default follows the pin of the product, and a quarter of the
+# slice halted the green proof of a large one in credo on a slice three quarters free.
+[ -z "${PREPUSH_VM_CEILING:-}" ] || unit_env+=(--setenv=GATEHOUSE_VM_CEILING="$PREPUSH_VM_CEILING")
+
 # The gate VM's own schedulers follow its share of the host's core budget (testing/FR-1478): the rule lives in
 # `mix gatehouse.vm_flags`; a clone that cannot print it leaves the VM unbounded, as before.
 budget_env=()

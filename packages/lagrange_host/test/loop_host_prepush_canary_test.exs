@@ -166,6 +166,24 @@ defmodule LagrangeHost.LoopHostPrepushCanaryTest do
     end
   end
 
+  describe "deployment/FR-256/vm-ceiling" do
+    @describetag subject: "deployment/FR-256/vm-ceiling"
+
+    test "the ceiling of a row reaches the gate, and a row without one sets none",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {out, rc} = converge(dir, @marked)
+      assert rc == 0, out
+      refute File.read!(settings(dir)) =~ "PREPUSH_VM_CEILING"
+
+      [row] = @marked
+      {out, 0} = converge(dir, [Map.put(row, "prepush_vm_ceiling", 7000)])
+      assert File.read!(settings(dir)) =~ "PREPUSH_VM_CEILING=7000\n", out
+      {_, 0} = helper(dir, ["develop"])
+      assert "vm-ceiling 7000" in log_lines(dir)
+    end
+  end
+
   describe "deployment/FR-413/S1" do
     @describetag scenario: "deployment/FR-413/S1"
 
