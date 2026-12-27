@@ -585,16 +585,18 @@ defmodule Gatehouse.Budget do
   """
   @spec share(Path.t()) :: non_neg_integer() | nil
   def share(root \\ "/") do
-    total = if root == "/", do: total(), else: meminfo(root, "MemTotal")
-
     limits =
       for group <- cgroup_chain(root),
           file <- ["memory.high", "memory.max"],
           value <- bytes(Path.join([root, "sys/fs/cgroup", group]), file),
           do: value
 
-    Enum.min(Enum.filter([total | limits], & &1), fn -> nil end)
+    Enum.min(Enum.filter([ram(root) | limits], & &1), fn -> nil end)
   end
+
+  @doc "The machine's RAM in bytes read under `root`, or nil when it cannot be read."
+  @spec ram(Path.t()) :: non_neg_integer() | nil
+  def ram(root), do: if(root == "/", do: total(), else: meminfo(root, "MemTotal"))
 
   @doc "This machine's RAM in bytes, or nil when it cannot be read."
   def total do

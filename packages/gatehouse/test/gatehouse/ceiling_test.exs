@@ -85,7 +85,7 @@ defmodule Gatehouse.CeilingTest do
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1179/S6"
-  test "without GATEHOUSE_VM_CEILING the ceiling is a quarter of the seat's share, not of the host's RAM",
+  test "without GATEHOUSE_VM_CEILING the ceiling is at most half of the seat's share, not the host's RAM",
        %{tmp_dir: root} do
     group = "/user.slice/lagrange-runs.slice/lagrange-lane-gate-lagrange-6.scope"
 
@@ -100,7 +100,7 @@ defmodule Gatehouse.CeilingTest do
     end
 
     assert Gatehouse.Budget.share(root) == 8 * @gb
-    assert Ceiling.ceiling(root) == 2 * @gb
+    assert Ceiling.ceiling(root) == 4 * @gb
   end
 
   @tag scenario: "verification/FR-1179/S4"

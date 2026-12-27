@@ -10,8 +10,8 @@ total, the command and directory the VM runs, its memory by kind
 (processes, binary, ets) and its five largest processes, each with its
 label (the current test), registered name, labelled caller or initial
 call, and SHALL halt with status 137. The ceiling SHALL be
-`GATEHOUSE_VM_CEILING` in MB when set, else the smaller of 8 GB and a
-quarter of the seat's share, the least of the machine's RAM and each numeric `memory.high` or `memory.max` up the run's own control group, else 8 GB. A VM under its ceiling SHALL
+`GATEHOUSE_VM_CEILING` in MB when set, else the least of 8 GB, a
+quarter of the machine's RAM and half of the seat's share, the least of the machine's RAM and each numeric `memory.high` or `memory.max` up the run's own control group, else 8 GB. A VM under its ceiling SHALL
 run untouched. In a test VM every process spawned after the bootstrap
 SHALL carry the step heap cap of `verification/FR-904`
 (`GATEHOUSE_HEAP_CAP`, else 4 GB) with kill, so one runaway process is
@@ -45,4 +45,4 @@ killed and the VM goes on.
 #### Scenario: the ceiling follows the seat's share {#verification/FR-1179/S6}
 - **GIVEN** no `GATEHOUSE_VM_CEILING`, a machine of 64 GB and a run slice whose `memory.max` is 8 GB
 - **WHEN** the ceiling is read
-- **THEN** it is 2 GB, a quarter of the slice's 8 GB
+- **THEN** it is 4 GB, half of the slice's 8 GB

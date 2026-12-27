@@ -38,15 +38,19 @@ defmodule Gatehouse.Ceiling do
   end
 
   @doc """
-  The ceiling in bytes: `GATEHOUSE_VM_CEILING` (MB), else `default/1` of the seat's share,
-  `Gatehouse.Budget.share/1` read under `root`.
+  The ceiling in bytes: `GATEHOUSE_VM_CEILING` (MB), else `default/1` of the machine's RAM and at
+  most half of the seat's share, `Gatehouse.Budget.share/1`. A share is already cut to one run, so a
+  quarter of it halted the gate of a large product on a seat that was three quarters free.
   """
   def ceiling(root \\ "/") do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_VM_CEILING") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
-      _ -> default(Budget.share(root))
+      _ -> root |> Budget.ram() |> default() |> within(Budget.share(root))
     end
   end
+
+  defp within(ceiling, nil), do: ceiling
+  defp within(ceiling, share), do: min(ceiling, div(share, 2))
 
   @doc "The smaller of 8 GB and a quarter of `total` bytes of RAM; 8 GB when unknown."
   def default(nil), do: @most

@@ -330,6 +330,20 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     assert git(dir, ["config", "--file", Path.join(work, ".git/config"), "core.bare"]) == "false"
   end
 
+  @tag scenario: "deployment/FR-2022/S1"
+  test "a mix a local run starts with its own database server stays beside it, no seat asked",
+       %{tmp_dir: dir} do
+    child = [{"LAGRANGE_MIX_RUN", "local:7"}, {"PGHOST", "127.0.0.1"}]
+
+    assert {_, 3} = mix(dir, ["test"], child)
+    assert log(dir) =~ "warm mix test in work"
+    refute log(dir) =~ "seat mix"
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    {_, _} = mix(dir, ["test"], tl(child) ++ [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/ssh")}])
+    refute log(dir) =~ "warm mix test in work"
+  end
+
   @tag scenario: "deployment/FR-12240/S1"
   test "the first busy light run makes the warm checkout from the loop's seed, apart from the caller's",
        %{
