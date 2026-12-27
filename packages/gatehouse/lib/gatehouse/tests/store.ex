@@ -189,7 +189,7 @@ defmodule Gatehouse.Tests.Store do
   def load_factor do
     case Gatehouse.HeavyRun.Seat.one_minute() do
       nil -> 1.0
-      load -> max(load / Gatehouse.HeavyRun.Seat.cpus(), 1.0)
+      load -> max(load / Gatehouse.HeavyRun.Seat.load_cpus(), 1.0)
     end
   end
 

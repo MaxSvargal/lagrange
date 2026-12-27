@@ -193,4 +193,21 @@ defmodule Gatehouse.Tests.LoadCeilingAdmissionTest do
     refute pool =~ "Config.put"
     refute pool =~ "put_override"
   end
+
+  # The invariant: a quota on this run's own cores never lowers the bound the
+  # machine's load is held against.
+  @tag scenario: "testing/FR-1420/S1"
+  test "a CPU quota sizes the run, not the ceiling of the machine's load", %{root: root} do
+    Config.put_scoped(:env, %{"GATEHOUSE_LOAD_PER_CPU" => "1.5"})
+    machine = Seat.load_cpus()
+    ceiling = Seat.ceiling(root)
+    assert Seat.cpus() <= machine
+
+    Config.put_scoped(:cpu_max, "100000 100000\n")
+
+    assert Seat.cpus() == 1
+    assert Seat.load_cpus() == machine
+    assert Seat.ceiling(root) == ceiling
+    assert ceiling == machine * 1.5
+  end
 end

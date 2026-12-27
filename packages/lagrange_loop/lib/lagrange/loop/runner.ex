@@ -3805,7 +3805,7 @@ defmodule Lagrange.Loop.Runner do
   defp load_budget do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_BUDGET_CORES") || "") do
       {cores, ""} when cores > 0 -> cores
-      _ -> Gatehouse.HeavyRun.Seat.cpus()
+      _ -> Gatehouse.HeavyRun.Seat.load_cpus()
     end
   end
 

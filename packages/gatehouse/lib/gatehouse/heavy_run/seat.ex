@@ -4,7 +4,7 @@ defmodule Gatehouse.HeavyRun.Seat do
   its name, CPUs, five-minute and one-minute load (`testing/FR-1409`), load
   ceiling, the duration history its runs leave, and the report `mix
   gatehouse.heavy seat` prints and a remote asker reads. The ceiling is the load per CPU (`heavy: [load_per_cpu:]`,
-  else `GATEHOUSE_LOAD_PER_CPU`, else 1.5) times the CPUs, read once by each
+  else `GATEHOUSE_LOAD_PER_CPU`, else 1.5) times the machine's CPUs, read once by each
   process that admits; `GATEHOUSE_LOADAVG` (or the `:loadavg` override, a
   file or a number) names a file read in place of the machine's load, `GATEHOUSE_SEAT_CPUS` a CPU count.
   """
@@ -41,10 +41,20 @@ defmodule Gatehouse.HeavyRun.Seat do
   share and hold every run under a ceiling of a few cores.
   """
   @spec cpus() :: pos_integer()
-  def cpus do
+  def cpus, do: set_cpus() || min(machine_cpus(), cgroup_cpus() || machine_cpus())
+
+  @doc """
+  The CPUs the load average is spread over: the whole machine's, whatever
+  `cpu.max` leaves this process. A run under a quota of 13 of 64 cores that
+  held the machine's load of 50 against 13 cores would never see a free seat.
+  """
+  @spec load_cpus() :: pos_integer()
+  def load_cpus, do: set_cpus() || machine_cpus()
+
+  defp set_cpus do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_SEAT_CPUS") || "") do
       {cpus, ""} when cpus > 0 -> cpus
-      _ -> min(machine_cpus(), cgroup_cpus() || machine_cpus())
+      _ -> nil
     end
   end
 
@@ -62,16 +72,25 @@ defmodule Gatehouse.HeavyRun.Seat do
   end
 
   defp cgroup_cpus do
-    with {:unix, :linux} <- :os.type(),
-         {:ok, groups} <- File.read("/proc/self/cgroup"),
-         [_, path] <- Regex.run(~r/^0::(\S*)$/m, groups),
-         {:ok, max} <- File.read(Path.join(["/sys/fs/cgroup", path, "cpu.max"])),
+    with {:ok, max} <- cpu_max(),
          [quota, period] <- String.split(max),
          {quota, ""} <- Integer.parse(quota),
          {period, ""} when period > 0 <- Integer.parse(period) do
       max(1, ceil(quota / period))
     else
       _ -> nil
+    end
+  end
+
+  defp cpu_max do
+    with nil <- Gatehouse.Config.override(:cpu_max),
+         {:unix, :linux} <- :os.type(),
+         {:ok, groups} <- File.read("/proc/self/cgroup"),
+         [_, path] <- Regex.run(~r/^0::(\S*)$/m, groups) do
+      File.read(Path.join(["/sys/fs/cgroup", path, "cpu.max"]))
+    else
+      text when is_binary(text) -> {:ok, text}
+      _ -> :error
     end
   end
 
@@ -145,9 +164,9 @@ defmodule Gatehouse.HeavyRun.Seat do
 
   defp positive(_value), do: nil
 
-  @doc "The load ceiling: the load per CPU times the CPUs."
+  @doc "The load ceiling: the load per CPU times the CPUs the load is spread over (`load_cpus/0`)."
   @spec ceiling(Path.t()) :: float()
-  def ceiling(root \\ Gatehouse.Config.root()), do: per_cpu(root) * cpus()
+  def ceiling(root \\ Gatehouse.Config.root()), do: per_cpu(root) * load_cpus()
 
   @doc """
   Why the five-minute figure of `loads` keeps heavy work back under

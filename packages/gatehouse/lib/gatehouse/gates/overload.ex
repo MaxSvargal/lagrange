@@ -239,7 +239,7 @@ defmodule Gatehouse.Gates.Overload do
   defp budget do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_BUDGET_CORES") || "") do
       {cores, ""} when cores > 0 -> cores
-      _ -> Seat.cpus()
+      _ -> Seat.load_cpus()
     end
   end
 

@@ -74,7 +74,7 @@ defmodule Gatehouse.HeavyRun.Room do
   Why a start of `kind` does not fit `reading` on `cpus`, else nil.
   """
   @spec held(String.t(), reading() | nil, pos_integer()) :: String.t() | nil
-  def held(kind, reading \\ nil, cpus \\ Seat.cpus())
+  def held(kind, reading \\ nil, cpus \\ Seat.load_cpus())
   def held(kind, nil, cpus), do: held(kind, reading(kind), cpus)
 
   def held(kind, reading, cpus) do
