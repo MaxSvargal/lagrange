@@ -1,5 +1,5 @@
 defmodule Lagrange.Platform.MigrationOrder do
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true, deps: []
 
   @moduledoc """
   Orders what `ash.codegen` generates so that it runs (`platform/FR-330`): a
