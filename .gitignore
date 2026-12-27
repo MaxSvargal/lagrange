@@ -19,7 +19,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
-/packages/lagrange_host/priv/ansible/.collections*/
+/packages/lagrange_host/priv/ansible/.collections*
 /packages/lagrange_host/priv/ansible/.ansible/
 
 # Test runs of lagrange_gen generate apps under run-<pid>/; never part of a hand-back.
