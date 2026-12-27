@@ -12,13 +12,13 @@ message, and the steps after it SHALL run. With no step running, the VM SHALL ha
 - **WHEN** the gate runs
 - **THEN** the first step is `failed` with a message naming `GATEHOUSE_VM_CEILING`, the second is `ok`, and the VM ends with status 0
 
-### Requirement: `verification/FR-10636` - Credo of a whole tree runs on a bounded number of schedulers
+### Requirement: `verification/FR-10636` - Credo runs in its own VM on a bounded number of schedulers
 
-A `credo` step that names no selected files SHALL run in a child VM on at most 8 schedulers, and no more than the
-gate's VM has, whether it is declared as `:credo` or as a Mix step. The child SHALL run the watchdog of
+A `credo` step SHALL run in a child VM on at most 8 schedulers, and no more than the gate's VM has, over the whole tree
+and over selected files alike, whether it is declared as `:credo` or as a Mix step. The child SHALL run the watchdog of
 `verification/FR-1179` with the ceiling the gate's VM has.
 
 #### Scenario: both declarations run in the bounded child {#verification/FR-10636/S1}
 - **GIVEN** a gate VM of 12 schedulers and the steps `:credo` and `{:credo, {:mix, ["credo", "--strict"]}, []}`
-- **WHEN** each runs with no selected files
+- **WHEN** each runs with no selected files, and the first with `lib/a.ex` selected
 - **THEN** each starts `mix` with `+S 8:8` in `ERL_AFLAGS`, the watchdog's start before `credo --strict`

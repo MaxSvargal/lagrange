@@ -1,40 +1,58 @@
-defmodule Mix.Tasks.Credo do
-  @moduledoc false
-  use Mix.Task
-  @impl true
-  def run(argv) do
-    if "lib/bad.ex" in argv, do: Mix.raise(Enum.join(argv, " "))
-    argv
-  end
-end
-
 defmodule Gatehouse.StepsTest do
   use ExUnit.Case, async: true
 
   alias Gatehouse.{Finding, Gates, Steps, Table}
 
-  @tag scenario: "testing/FR-1539/S4"
-  test "credo receives strict plus the planned paths and fails on a finding" do
+  @tag scenario: "testing/FR-1539/S4", tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "credo receives strict plus the planned paths and fails on a finding", %{tmp_dir: dir} do
     step = Steps.step(:credo)
     assert step.scope == "credo"
-    assert step.run.(["lib/a.ex"]) == ["--strict", "lib/a.ex"]
-    assert_raise Mix.Error, "--strict lib/bad.ex", fn -> step.run.(["lib/bad.ex"]) end
     assert Gatehouse.Gates.fix_text(step.fix) =~ "mix credo --strict"
+
+    out =
+      credo_steps(dir, """
+      Gatehouse.Steps.step(:credo).run.(["lib/a.ex"])
+
+      try do
+        Gatehouse.Steps.step(:credo).run.(["lib/bad.ex"])
+      rescue
+        error in Mix.Error -> IO.puts("raised: " <> error.message)
+      end
+      """)
+
+    assert out =~ ~r/ credo --strict lib\/a\.ex$/m
+    assert out =~ "raised: mix credo exited 1"
   end
 
   @tag scenario: "verification/FR-10636/S1", tmp_dir: Gatehouse.Tests.TmpDir.run()
-  test "credo of the whole tree runs in a watched VM of at most 8 schedulers, however it is declared",
+  test "credo runs in a watched VM of at most 8 schedulers, however it is declared",
        %{tmp_dir: dir} do
+    out =
+      credo_steps(dir, """
+      Gatehouse.Steps.step(:credo).run.([])
+      Gatehouse.Steps.step({:credo, {:mix, ["credo", "--strict"]}, []}).run.([])
+      Gatehouse.Steps.step(:credo).run.(["lib/a.ex"])
+      """)
+
+    line =
+      ~r/^\+S 8:8 .*\| do eval --no-compile Gatehouse\.Ceiling\.start\(\) \+ credo --strict( lib\/a\.ex)?$/m
+
+    assert [[_], [_], [_, " lib/a.ex"]] = Regex.scan(line, out), out
+  end
+
+  # What `code` prints in a VM of 12 schedulers whose `mix` prints its arguments and fails on lib/bad.ex.
+  defp credo_steps(dir, code) do
     mix = Path.join(dir, "mix")
-    File.write!(mix, "#!/bin/sh\necho \"$ERL_AFLAGS | $*\"\n")
+
+    File.write!(mix, """
+    #!/bin/sh
+    echo "$ERL_AFLAGS | $*"
+    case "$*" in *lib/bad.ex*) exit 1 ;; esac
+    """)
+
     File.chmod!(mix, 0o755)
     pa = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
-
-    code = """
-    {:ok, _} = Application.ensure_all_started(:mix)
-    Gatehouse.Steps.step(:credo).run.([])
-    Gatehouse.Steps.step({:credo, {:mix, ["credo", "--strict"]}, []}).run.([])
-    """
+    code = "{:ok, _} = Application.ensure_all_started(:mix)\n" <> code
 
     {out, 0} =
       System.cmd(System.find_executable("elixir"), pa ++ ["-e", code],
@@ -42,10 +60,7 @@ defmodule Gatehouse.StepsTest do
         stderr_to_stdout: true
       )
 
-    line =
-      ~r/^\+S 8:8 .*\| do eval --no-compile Gatehouse\.Ceiling\.start\(\) \+ credo --strict$/m
-
-    assert [_, _] = Regex.scan(line, out), out
+    out
   end
 
   @tag scenario: "testing/FR-1539/S5"

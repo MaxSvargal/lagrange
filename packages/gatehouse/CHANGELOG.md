@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A gate step that takes the gate's VM over its memory ceiling is killed and red, and the steps after it run; the VM halted with 137 before (`verification/FR-10635`).
-- Credo of a whole tree runs in a child VM of at most 8 schedulers (`verification/FR-10636`).
+- Credo runs in a child VM of at most 8 schedulers, over selected files too (`verification/FR-10636`): beside the tables a compile left in the gate's VM it passed the ceiling, and the gate ended with 137.
 - `source_rules` needs the compile step only when the project names or ships rule modules of its own, or a dependency's rule modules are not built (`deployment/FR-9364`).
 - `Gatehouse.MergeDrivers.config/1` lists the `bookkeeping` driver too: a loop's checkout did not register it, so ceilings, baselines and the archive index merged as text there and `check/2` did not say so.
 - The `pre-commit` hook formats in a merge commit only what the merge itself wrote (`verification/FR-1290`): it formatted every file the other side brought, so a loop's merge of a moved base never ended its commit.

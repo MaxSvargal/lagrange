@@ -650,21 +650,21 @@ defmodule Gatehouse.Steps do
   so Mix's `File.cd!` stays out of the gate's VM (`testing/FR-1400`); the VM
   then counts it as run, so a later step's own `Mix.Task.run/2` of it is a
   no-op there, and loads the project's apps and deps from the build, never
-  an app the build still holds but the project no longer has. Credo of the
-  whole tree runs as a child process too, on at most #{@credo_schedulers} schedulers under the
-  same ceiling: its workers, and their memory, grow with the schedulers
-  (`verification/FR-10636`).
+  an app the build still holds but the project no longer has. Credo runs as a
+  child process too, on at most #{@credo_schedulers} schedulers under the same ceiling: its
+  workers, and their memory, grow with the schedulers, and beside the tables the
+  compile left in the gate's VM they pass its ceiling (`verification/FR-10636`).
   """
   @spec task(String.t(), [String.t()]) :: (list() -> term())
   def task(name, args \\ []) do
     fn argv ->
       cond do
-        name == "credo" and argv == [] ->
+        name == "credo" ->
           schedulers = min(@credo_schedulers, System.schedulers_online())
 
           subprocess(
             name,
-            args,
+            args ++ argv,
             ["do", "eval", "--no-compile", "Gatehouse.Ceiling.start()", "+"],
             [{"ERL_AFLAGS", Gatehouse.Budget.vm_flags(setting: schedulers)}]
           )
