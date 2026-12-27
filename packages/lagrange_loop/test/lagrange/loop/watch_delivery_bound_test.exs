@@ -37,6 +37,8 @@ defmodule Lagrange.Loop.WatchDeliveryBoundTest do
       *Version*) echo 255 ;;
       *ActiveState*)
         if grep -qx "$u" "$d/live" 2>/dev/null; then echo active; else echo inactive; fi ;;
+      *list-units*)
+        [ -f "$d/live" ] && sed 's/$/.service loaded active running delivery/' "$d/live" ;;
       *" stop "*)
         echo "$u" >> "$d/stopped"
         grep -vx "$u" "$d/live" > "$d/live.new" 2>/dev/null; mv "$d/live.new" "$d/live" ;;
@@ -130,6 +132,26 @@ defmodule Lagrange.Loop.WatchDeliveryBoundTest do
     assert alert.reason =~ "run #{short(hung)}"
     assert alert.reason =~ "15 minutes"
     assert alert.evidence =~ unit(hung)
+  end
+
+  # guards: an answer decided while the unit of the run's last delivery still ends
+  # is delivered once that unit is gone, with no failed try.
+  test "an answer waits for the unit of the run's last delivery to end", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = fakes(dir)
+    Limits.set_turns(2)
+    run = waiting_run!(root, "c1")
+    File.write!(Path.join(bin, "live"), unit(run) <> "\n")
+    record!(root, run, "go on")
+
+    unit_tick(root, bin, 0)
+    assert lines(bin, "systemd-run.calls") == []
+    assert failures(run) == []
+
+    File.write!(Path.join(bin, "live"), "")
+    unit_tick(root, bin, 1)
+    assert [call] = lines(bin, "systemd-run.calls")
+    assert call =~ "--unit #{unit(run)} "
   end
 
   @tag scenario: "coding-loop/FR-1976/S2"

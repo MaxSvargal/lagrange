@@ -4221,11 +4221,18 @@ defmodule Lagrange.Loop.Watch do
     room = max(room - live, 0)
     room = if pool, do: min(room, pool.free), else: room
 
+    # A run that parked again within a delivery's turn waits while that delivery's
+    # unit, which holds the next one's name, is still ending.
+    ending = if opts[:start] == :unit and ready != [], do: answer_units(path(opts)), else: []
+
     # `coding-loop/FR-293`: one delivery of a loop at a time.
     ready =
       ready
       |> Enum.reverse()
-      |> Enum.reject(fn {run, _} -> run.loop_id in busy or run.loop_id in own end)
+      |> Enum.reject(fn {run, _} ->
+        run.loop_id in busy or run.loop_id in own or
+          (@answer_unit <> String.slice(run.id, 0, 8)) in ending
+      end)
 
     started =
       ready
