@@ -111,9 +111,9 @@ defmodule Gatehouse.OpenSpec.Carried do
   @doc """
   Whether `main` already holds what `head` carries: `head` is on `main`,
   merging it into `main` with git's text merge, no merge driver run, would
-  change no file, or each commit of
-  `main..head` is a merge-free commit whose patch `main` holds or that a
-  `Progress: SHA` line of a `tasks.md` of `changes` on `main` names. A ref
+  change no file, or `main` holds the patch of each commit of `main..head`, or a
+  `Progress: SHA` line of a `tasks.md` of `changes` on `main` names it, and
+  the merges among them add no edit of their own. A ref
   that cannot be read holds nothing back: the answer is false. An
   answer git gave for full shas is kept, over a restart in
   `gatehouse/landed.etf` under the common git directory, and stands at a
@@ -312,7 +312,8 @@ defmodule Gatehouse.OpenSpec.Carried do
   end
 
   defp covered(root, main, head, changes) do
-    with {:ok, ""} <- git(root, ["rev-list", "--merges", main <> ".." <> head]),
+    with {:ok, ""} <-
+           git(root, ["log", "--merges", "--remerge-diff", "--format=", main <> ".." <> head]),
          {:ok, cherry} <- git(root, ["cherry", main, head]) do
       progress = Enum.flat_map(changes, &progress_on(root, main, &1))
 

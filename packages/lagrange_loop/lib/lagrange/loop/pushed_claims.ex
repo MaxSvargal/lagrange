@@ -50,17 +50,21 @@ defmodule Lagrange.Loop.PushedClaims do
     end
   end
 
+  # The branch's own commits, not a diff from the merge base: after cross
+  # merges git has several bases, and a diff from one lists what `main` landed.
   @doc false
   @spec changes(Path.t(), String.t(), String.t()) :: [String.t()]
   def changes(root, tip, _ref) do
-    with {:ok, base} <- Git.run(root, ["merge-base", @ns <> "main", tip]),
-         {:ok, out} <-
-           Git.run(root, ["diff", "--name-only", String.trim(base), tip, "--", "openspec/changes"]) do
-      for line <- String.split(out, "\n", trim: true),
-          [_, change] <- [Regex.run(@tasks, line)],
-          do: change
-    else
-      _ -> []
+    args = ["log", "--no-merges", "--format=", "--name-only", @ns <> "main.." <> tip]
+
+    case Git.run(root, args ++ ["--", "openspec/changes"]) do
+      {:ok, out} ->
+        for line <- out |> String.split("\n", trim: true) |> Enum.uniq(),
+            [_, change] <- [Regex.run(@tasks, line)],
+            do: change
+
+      _ ->
+        []
     end
   end
 
