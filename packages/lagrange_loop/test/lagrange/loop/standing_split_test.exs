@@ -200,6 +200,32 @@ defmodule Lagrange.Loop.StandingSplitTest do
     assert length(ScriptedAgent.requests(script)) == 3
   end
 
+  # 178 on 2026-12-27, 28 and 29: every split of a repair of main crashed its loop, a MatchError
+  # on a commit whose hook had to compile the product first and outran its bound.
+  @tag scenario: "coding-loop/FR-469/S3"
+  test "a split whose commit is refused keeps the ask and the kept diff", %{dir: dir} do
+    root = root!(dir)
+    hook = Path.join(root, ".git/hooks/commit-msg")
+    File.mkdir_p!(Path.dirname(hook))
+    File.write!(hook, "#!/bin/sh\n! grep -q 'split task' \"$1\" || { echo no slot; exit 1; }\n")
+    File.chmod!(hook, 0o755)
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [
+        overflow("1.1"),
+        planner("1.1", [sub("1.1.1", 30_000), sub("1.1.2", 25_000)]),
+        %{write: %{"lib/d.ex" => "d"}}
+      ])
+
+    refute Enum.any?(events(loop, "crashed"))
+    refute git!(root, ["show", "#{branch(loop)}:#{@progress}"]) =~ "1.1.1"
+
+    run = Enum.find(runs(loop), &(&1.task == "1.1"))
+    assert run.state == :waiting
+    assert run.ask =~ "split by standing setting failed: the split's commit was refused: no slot"
+    assert git!(root, ["show", "#{run.ref}:lib/a.ex"]) == "wip 1.1"
+  end
+
   @tag scenario: "coding-loop/FR-469/S4"
   test "a planner that edits another file keeps the ask", %{dir: dir} do
     root = root!(dir)
