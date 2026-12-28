@@ -86,16 +86,16 @@ On each tick the watch SHALL read the mirror's branch refs other than its
 default branch and the loop's own run branches, and for each branch whose
 tip is not reachable from the mirror's `main` and whose tip commit is
 younger than `claim_lapse`, SHALL list the changes C whose
-`openspec/changes/<C>/tasks.md` differs between the branch's merge base
-with `main` and its tip. The start rule SHALL treat each such C as claimed
+`openspec/changes/<C>/tasks.md` a commit of `main..tip` other than a merge
+changes, so what the branch merged from `main` holds nothing. The start rule SHALL treat each such C as claimed
 by that branch, starting no loop and no plan run of it, and `status` SHALL
 list it with the branch and `pushed`. The watch SHALL read a branch's
 changes once per tip commit. A branch claim SHALL write no ref and SHALL
 end when its tip is reachable from `main` or ages past `claim_lapse`, or
 when `main` already holds its work: merging the tip into `main` would
-change no file, or each commit between `main` and the tip is a commit
-without a merge whose patch `main` holds or that a `Progress: SHA` line of
-the change's `tasks.md` on `main` names (`coding-loop/FR-10011/S4`). The same
+change no file, or `main` holds the patch of each commit between `main` and
+the tip, or a `Progress: SHA` line of the change's `tasks.md` on `main` names
+it (`coding-loop/FR-10011/S4`), and a merge among them adds no edit of its own. The same
 test SHALL decide the `merged` lapse of `coding-loop/FR-611` and the
 hand-back branches of `coding-loop/FR-10011`; a ref it cannot read SHALL
 count as not landed.
@@ -119,6 +119,11 @@ count as not landed.
 - **GIVEN** the branch of S1 after its commit was cherry-picked onto `main`, and then the branch with one more commit that a `Progress: SHA` line of C's `tasks.md` on `main` names
 - **WHEN** the watch reads the mirror each time
 - **THEN** the branch holds C in neither case, though its tip is not reachable from `main`
+
+#### Scenario: a branch that merged main holds only its own changes {#coding-loop/FR-613/S5}
+- **GIVEN** a branch that ticked a task of C, merged a `main` that ticked D, and then ticked a task of E, while `main` merged the branch's first commit, so the two have two merge bases
+- **WHEN** the watch reads the mirror, and reads it again after the last commit was cherry-picked onto `main`
+- **THEN** the branch holds E alone, and then nothing
 
 ### Requirement: `coding-loop/FR-10145` - landing a lane archives its branch
 

@@ -34,6 +34,12 @@ defmodule Lagrange.Loop.WatchPushedClaimsTest do
     git!(lane, ["push", "-q", "server", "lane/c"])
   end
 
+  defp commit_task!(lane, change, text \\ "- [x] 1.1 done\n") do
+    File.write!(Path.join(lane, "openspec/changes/#{change}/tasks.md"), text)
+    git!(lane, ["commit", "-q", "-am", "#{change} done"])
+    lane |> git!(["rev-parse", "HEAD"]) |> String.trim()
+  end
+
   @tag scenario: "coding-loop/FR-613/S1"
   test "a pushed lane holds its change", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
@@ -90,6 +96,34 @@ defmodule Lagrange.Loop.WatchPushedClaimsTest do
     path = Path.join(lane, "openspec/changes/c/tasks.md")
     File.write!(path, File.read!(path) <> "  Progress: #{String.slice(part, 0, 12)}\n")
     git!(lane, ["commit", "-q", "-am", "progress"])
+    git!(lane, ["push", "-q", "server", "land:main"])
+    assert PushedClaims.read(root) == %{}
+  end
+
+  @tag scenario: "coding-loop/FR-613/S5"
+  test "a branch that merged main holds only its own changes, and nothing once they are picked",
+       %{dir: dir} do
+    root = repo!(dir, %{"c" => planned(), "d" => planned(), "e" => planned()})
+    lane = shared!(dir, root)
+    git!(lane, ["checkout", "-q", "-b", "land"])
+    landed = commit_task!(lane, "d")
+
+    git!(lane, ["checkout", "-q", "lane/c"])
+    first = commit_task!(lane, "c")
+    git!(lane, ["merge", "-q", "--no-ff", "-m", "merge main", landed])
+    own = commit_task!(lane, "e")
+    git!(lane, ["push", "-q", "server", "lane/c"])
+
+    # `main` merges the lane's first commit beside its own: two merge bases.
+    git!(lane, ["checkout", "-q", "land"])
+    git!(lane, ["merge", "-q", "--no-ff", "-m", "merge c", first])
+    git!(lane, ["push", "-q", "server", "land:main"])
+    assert [_, _] = lane |> git!(["merge-base", "--all", "land", own]) |> String.split()
+    assert PushedClaims.read(root) == %{"e" => "lane/c, pushed"}
+
+    # `main` rewrites the picked line, so a merge of the tip would conflict.
+    git!(lane, ["cherry-pick", own])
+    commit_task!(lane, "e", "- [x] 1.1 done, and measured\n")
     git!(lane, ["push", "-q", "server", "land:main"])
     assert PushedClaims.read(root) == %{}
   end
