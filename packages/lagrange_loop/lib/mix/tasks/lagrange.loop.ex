@@ -2797,8 +2797,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
           {:branch, b} ->
             "#{verb} branch #{b}"
 
-          {:attic, b, n} ->
-            "#{if opts[:dry_run], do: "would keep", else: "kept"} refs/loop-attic/#{b}: branch #{b} holds #{n} commits the base lacks"
+          {:attic, b, n, ref} ->
+            "#{if opts[:dry_run], do: "would keep", else: "kept"} #{ref}: branch #{b} holds #{n} commits the base lacks"
 
           {:kept_branch, b, path} ->
             "kept branch #{b}: checked out at #{path}"

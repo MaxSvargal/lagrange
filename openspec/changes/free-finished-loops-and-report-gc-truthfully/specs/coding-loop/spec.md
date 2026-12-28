@@ -10,8 +10,10 @@ changes and kept and named when it has, and its branches SHALL be
 offered for deletion. Before gc deletes an ended loop's `loop/` or `plan/`
 branch whose head the base does not hold, it SHALL write that head to
 `refs/loop-attic/<branch>` and SHALL print the branch, the number of its
-commits the base lacks and the attic ref. gc SHALL NOT delete a branch
-whose attic write failed.
+commits the base lacks and the attic ref. When that ref already holds a
+commit the head is not part of, gc SHALL leave it and SHALL write the head
+to `refs/loop-attic/<branch>-<first 8 of the head>`. gc SHALL NOT delete a
+branch whose attic write failed.
 
 #### Scenario: a waiting loop whose runs all converged {#coding-loop/FR-510/S1}
 - **GIVEN** a loop with outcome `waiting`, every task run of it `converged`, a clean worktree and a branch the base holds
@@ -27,6 +29,11 @@ whose attic write failed.
 - **GIVEN** a loop with outcome `waiting` and one task run `waiting`
 - **WHEN** `mix lagrange.loop gc` runs
 - **THEN** the worktree and the branches remain and gc lists the loop as parked
+
+#### Scenario: the branch grew after an earlier copy {#coding-loop/FR-510/S4}
+- **GIVEN** the loop of S2 whose `refs/loop-attic/<branch>` holds an older commit of the branch
+- **WHEN** `mix lagrange.loop gc` runs
+- **THEN** the branch is gone, that ref still holds the older commit, `refs/loop-attic/<branch>-<first 8 of the head>` holds the head, and gc exits 0
 
 ### Requirement: `coding-loop/FR-511` - gc reports what it did, not what it planned
 

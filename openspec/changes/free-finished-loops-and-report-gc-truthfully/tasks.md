@@ -10,6 +10,9 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_report_test.exs -- "a branch checked out in a kept worktree is listed as kept"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex:252 -- delete branches regardless and print from the plan (not run: operator mode)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_report_test.exs -- "a refused removal is named with git's reason and the rest still goes"
+- [x] 1.3 Write `coding-loop/FR-510/S4` first in `packages/lagrange_loop/test/lagrange/loop/gc_finished_loop_test.exs`: a branch that got commits after an earlier copy is archived under a second name, where gc refused it on every run and exited 1. Then choose the ref in `Gc.plan/3`. Verify S1 to S4. Oracle: taking the plain name always leaves the branch and fails S4.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- take the plain attic name always
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_finished_loop_test.exs -- "a branch that grew after an earlier copy keeps both heads and goes"
 
 ## 2. Gates
 

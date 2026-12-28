@@ -74,6 +74,24 @@ defmodule Lagrange.Loop.GcFinishedLoopTest do
     assert out =~ "kept refs/loop-attic/#{l.branch}: branch #{l.branch} holds 3 commits"
   end
 
+  @tag scenario: "coding-loop/FR-510/S4"
+  test "a branch that grew after an earlier copy keeps both heads and goes", %{dir: dir} do
+    root = repo!(dir, %{})
+    l = waiting_loop!(root, dir, :converged, 3)
+    attic = "refs/loop-attic/" <> l.branch
+    older = git!(root, ["rev-parse", l.head <> "~1"])
+    git!(root, ["update-ref", attic, older])
+
+    out = gc(root)
+
+    second = attic <> "-" <> String.slice(l.head, 0, 8)
+    refute branch?(root, l.branch)
+    assert git!(root, ["rev-parse", attic]) == older
+    assert git!(root, ["rev-parse", second]) == l.head
+    assert out =~ "kept #{second}: branch #{l.branch} holds 3 commits"
+    refute out =~ "could not remove"
+  end
+
   @tag scenario: "coding-loop/FR-510/S3"
   test "a waiting loop with a waiting run keeps its worktree and branch", %{dir: dir} do
     root = repo!(dir, %{})

@@ -21,8 +21,9 @@ defmodule Lagrange.Loop.Gc do
 
   @doc """
   What `gc` would do in `root` against the local branch `base`:
-  `{:worktree, path}`, `{:branch, name}`, `{:attic, name, commits}` before
-  the branch of a name holding commits the base lacks (`coding-loop/FR-510`),
+  `{:worktree, path}`, `{:branch, name}`, `{:attic, name, commits, ref}`
+  before the branch of a name holding commits the base lacks, kept at `ref`
+  (`coding-loop/FR-510`),
   `{:kept_branch, name, path}` for a branch checked out in a worktree gc
   keeps (`coding-loop/FR-511`), `{:interrupted, loop_id}`,
   `{:parked, run, loop_id, ask}`, the ask's first line, `{:unclean, path}`
@@ -278,7 +279,7 @@ defmodule Lagrange.Loop.Gc do
           return_or_set_aside(root, path, base, owner) == :ok,
           do: a
 
-    attics = for {:attic, b, _} = a <- actions, do: {a, b, keep_branch(root, b)}
+    attics = for {:attic, b, _, ref} = a <- actions, do: {a, b, keep_branch(root, b, ref)}
     unkept = for {_, b, {:error, line}} <- attics, into: %{}, do: {b, line}
 
     branches =
@@ -695,17 +696,33 @@ defmodule Lagrange.Loop.Gc do
 
       :error ->
         case Git.run(root, ["rev-list", "--count", "#{base}..refs/heads/#{b}"]) do
-          {:ok, n} when n not in ["", "0"] -> [{:attic, b, String.to_integer(n)}, {:branch, b}]
-          _ -> [{:branch, b}]
+          {:ok, n} when n not in ["", "0"] ->
+            [{:attic, b, String.to_integer(n), attic_ref(root, b)}, {:branch, b}]
+
+          _ ->
+            [{:branch, b}]
         end
+    end
+  end
+
+  # `refs/loop-attic/<branch>`, or the same name with the head's sha8 when that
+  # ref holds another commit: a branch that grew after an earlier copy keeps both.
+  defp attic_ref(root, b) do
+    ref = "refs/loop-attic/" <> b
+    head = "refs/heads/" <> b
+
+    with {:ok, _} <- Git.run(root, ["rev-parse", "--verify", "-q", ref]),
+         {:error, _} <- Git.run(root, ["merge-base", "--is-ancestor", head, ref]),
+         {:ok, sha} <- Git.run(root, ["rev-parse", "--verify", "-q", head]) do
+      ref <> "-" <> String.slice(sha, 0, 8)
+    else
+      _ -> ref
     end
   end
 
   # The attic ref of a branch about to go: written when absent, kept when it
   # already holds the head, never moved off another commit.
-  defp keep_branch(root, b) do
-    ref = "refs/loop-attic/" <> b
-
+  defp keep_branch(root, b, ref) do
     with {:ok, head} <- Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/#{b}"]) do
       case Git.run(root, ["rev-parse", "--verify", "-q", ref]) do
         {:ok, _} ->
