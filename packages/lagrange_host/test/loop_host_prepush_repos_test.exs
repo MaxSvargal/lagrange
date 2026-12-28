@@ -175,7 +175,7 @@ esac
 
       assert Enum.any?(
                log_lines(dir),
-               &(&1 =~ ~r/^mix prepush in #{Regex.escape(clone(dir, "other"))}$/)
+               &(&1 =~ ~r/^mix gatehouse.run prepush .*in #{Regex.escape(clone(dir, "other"))}$/)
              ),
              Enum.join(log_lines(dir), "\n")
 
@@ -187,7 +187,7 @@ esac
 
       assert Enum.any?(
                log_lines(dir),
-               &(&1 =~ ~r/^mix prepush in #{Regex.escape(clone(dir, "demo"))}$/)
+               &(&1 =~ ~r/^mix gatehouse.run prepush .*in #{Regex.escape(clone(dir, "demo"))}$/)
              ),
              Enum.join(log_lines(dir), "\n")
     end
@@ -211,7 +211,7 @@ esac
           &(&1 == "npx playwright install chromium chromium-headless-shell in #{assets}")
         )
 
-      gate = Enum.find_index(lines, &(&1 =~ ~r/^mix prepush in /))
+      gate = Enum.find_index(lines, &(&1 =~ ~r/^mix gatehouse.run prepush .*in /))
       assert npm && browser && gate && npm < browser && browser < gate, Enum.join(lines, "\n")
 
       File.rm!(wait_exit(dir, other))
@@ -267,7 +267,9 @@ esac
       {_, 0} = helper(dir, ["multi", "develop", multi])
       assert File.read!(wait_exit(dir, multi)) =~ "0"
       refute File.exists?(tmp)
-      assert Enum.any?(log_lines(dir), &(&1 =~ "mix prepush")), Enum.join(log_lines(dir), "\n")
+
+      assert Enum.any?(log_lines(dir), &(&1 =~ "mix gatehouse.run prepush")),
+             Enum.join(log_lines(dir), "\n")
     end
   end
 end
