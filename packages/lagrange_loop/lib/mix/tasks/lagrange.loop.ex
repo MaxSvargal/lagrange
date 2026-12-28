@@ -1235,8 +1235,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
       work = Watch.startable(decision)
 
       # A held tick or one with a raised step leaves the last stamp standing.
-      if decision.complete,
-        do: Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+      if decision.complete do
+        tick = {decision.times[:tick], decision.hot}
+        now = DateTime.utc_now()
+        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), now, work, tick)
+      end
 
       Map.take(decision, [:waiting])
     else

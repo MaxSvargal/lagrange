@@ -29,15 +29,41 @@ defmodule Lagrange.Loop.Delivery do
   @doc "The open, decided asks of `root` with their runs, oldest decision first: `[{run, item}]`."
   @spec recorded(Path.t()) :: [{struct(), struct()}]
   def recorded(root) do
-    items =
-      Item
-      |> Ash.Query.filter(
-        repo_root == ^root and is_nil(closed_at) and not is_nil(decision) and
-          fragment("? LIKE 'ask:%'", target)
-      )
-      |> Ash.Query.sort(decided_at: :asc)
-      |> Ash.read!()
+    decided() |> Ash.Query.filter(repo_root == ^root) |> with_runs()
+  end
 
+  @doc """
+  The open asks of every root decided before `at` with no delivery started
+  since their decision (`coding-loop/FR-2155`), with their runs, oldest first.
+  """
+  @spec undelivered(DateTime.t()) :: [{struct(), struct()}]
+  def undelivered(at) do
+    late = decided() |> Ash.Query.filter(decided_at <= ^at) |> with_runs()
+    ids = for {run, _item} <- late, do: run.id
+
+    started =
+      Event
+      |> Ash.Query.filter(task_run_id in ^ids and kind == "delivery_started")
+      |> Ash.Query.sort(seq: :asc)
+      |> Ash.read!()
+      |> Map.new(&{&1.task_run_id, &1.inserted_at})
+
+    Enum.reject(late, fn {run, item} ->
+      at = started[run.id]
+      at && not DateTime.before?(at, item.decided_at)
+    end)
+  end
+
+  defp decided do
+    Item
+    |> Ash.Query.filter(
+      is_nil(closed_at) and not is_nil(decision) and fragment("? LIKE 'ask:%'", target)
+    )
+    |> Ash.Query.sort(decided_at: :asc)
+  end
+
+  defp with_runs(query) do
+    items = Ash.read!(query)
     ids = Enum.map(items, &run_id/1)
     runs = TaskRun |> Ash.Query.filter(id in ^ids) |> Ash.read!() |> Map.new(&{&1.id, &1})
     for item <- items, run = runs[run_id(item)], do: {run, item}
