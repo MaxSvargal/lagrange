@@ -439,6 +439,22 @@ defmodule Lagrange.Loop.Git do
   defp ancestor_now?(dir, a, b),
     do: match?({:ok, _}, run(dir, ["merge-base", "--is-ancestor", a, b]))
 
+  @doc """
+  Whether the checkout at `dir` is gone (`coding-loop/FR-12301`): the directory, its
+  `.git` or the git directory that names is missing. Any other failure to read
+  them is no answer, so not gone.
+  """
+  @spec gone?(Path.t()) :: boolean()
+  def gone?(dir) do
+    case File.read(Path.join(dir, ".git")) do
+      {:ok, "gitdir: " <> to} -> missing?(File.stat(Path.expand(String.trim(to), dir)))
+      other -> missing?(other)
+    end
+  end
+
+  defp missing?({:error, reason}), do: reason in [:enoent, :enotdir]
+  defp missing?(_there), do: false
+
   @doc "The tree id of `change`'s directory at `commit` in `dir`, or `nil` when it has none."
   @spec tree(Path.t(), String.t() | nil, String.t()) :: String.t() | nil
   def tree(_dir, nil, _change), do: nil

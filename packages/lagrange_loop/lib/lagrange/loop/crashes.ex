@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Crashes do
   full disk is the host's: an `:enospc` reason, a `File.Error` holding it,
   or a message saying "no space left on device" in any case is `platform`,
   and so is a `{:shutdown, 75}` exit, the host too busy to run a gate, and
-  an error of the loop database (`Postgrex.Error`, `DBConnection`).
+  an error of the loop database (`Postgrex.Error`, `DBConnection`) and a git
+  call in a working tree that is gone (`coding-loop/FR-12301`).
   A platform crash is started again on changed code or after a backoff, at
   most `@limit` times (`coding-loop/FR-325`), and past the limit the watch
   asks a person once (`coding-loop/FR-326`). `identity/0` is the code
@@ -48,7 +49,8 @@ defmodule Lagrange.Loop.Crashes do
     ~r/function (Lagrange|Gatehouse)\.[\w.]+\/\d+ is undefined/,
     ~r/query_canceled|canceling statement due to statement timeout/,
     ~r/\(Postgrex\.Error\)|DBConnection\.ConnectionError/,
-    ~r/idle cores of \d+, below the floor/
+    ~r/idle cores of \d+, below the floor/,
+    ~r/fatal: (not a git repository|cannot change to )/
   ]
 
   defp host?(:enospc), do: true

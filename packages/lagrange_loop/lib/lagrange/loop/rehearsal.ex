@@ -148,8 +148,12 @@ defmodule Lagrange.Loop.Rehearsal do
       preflight: false,
       land: false,
       worktrees: Path.join(scratch, "worktrees")
-    ] ++ Keyword.take(opts, [:agent, :profile, :progress])
+    ] ++ Keyword.take(opts, [:agent, :progress]) ++ slotless(opts[:profile])
   end
+
+  # `coding-loop/FR-12300`: the scratch product takes no slot of the caller's pool.
+  defp slotless(nil), do: []
+  defp slotless(profile), do: [profile: %{profile | slots: 0}]
 
   # Before any scratch repository or coder turn (`coding-loop/FR-474`).
   defp preflight(changes, agent, agent_opts, migrations) do
