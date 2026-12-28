@@ -16,6 +16,8 @@ defmodule Gatehouse.StepAlias do
   A run of commit guards only loads the build in place and compiles nothing
   (`testing/FR-9166`), and so does `mix gatehouse.openspec.task`, a text
   check of `tasks.md` (`testing/FR-12193`); with no built Gatehouse it compiles as above and says how much.
+  A build a killed compile left half written is no built Gatehouse: Mix trusts its manifest and
+  never writes the lost files again, so that package is compiled anew.
   """
 
   @guards ~w(readonly test_integrity task_ledger)
@@ -32,7 +34,7 @@ defmodule Gatehouse.StepAlias do
 
     if guards != [] and guards -- @guards == [] do
       Mix.Task.run("loadpaths", ["--no-deps-check", "--no-compile"])
-      Code.ensure_loaded?(Mix.Tasks.Gatehouse.Step) || compile_before(names)
+      built?(Mix.Tasks.Gatehouse.Step) || compile_before(names)
       Mix.Task.run("gatehouse.step", args)
     else
       step_compiled(args)
@@ -46,8 +48,7 @@ defmodule Gatehouse.StepAlias do
   def task(args) do
     Mix.Task.run("loadpaths", ["--no-deps-check", "--no-compile"])
 
-    Code.ensure_loaded?(Mix.Tasks.Gatehouse.Openspec.Task) ||
-      compile_before("gatehouse.openspec.task")
+    built?(Mix.Tasks.Gatehouse.Openspec.Task) || compile_before("gatehouse.openspec.task")
 
     Mix.Task.run("gatehouse.openspec.task", args)
   end
@@ -59,7 +60,11 @@ defmodule Gatehouse.StepAlias do
 
   defp compile_before(names) do
     started = System.os_time(:second)
-    on_stderr(fn -> Mix.Task.rerun("deps.loadpaths") end)
+
+    on_stderr(fn ->
+      for package <- half_written(), do: Mix.Task.rerun("deps.compile", [package, "--force"])
+      Mix.Task.rerun("deps.loadpaths")
+    end)
 
     built =
       Path.join(Mix.Project.build_path(), "lib/*/ebin/*.beam")
@@ -70,6 +75,17 @@ defmodule Gatehouse.StepAlias do
       :stderr,
       "gatehouse.step #{names}: compiled #{built} files in #{System.os_time(:second) - started} s before the guard"
     )
+  end
+
+  defp built?(task), do: half_written() == [] and Code.ensure_loaded?(task)
+
+  # The Gatehouse packages whose `.app` lists a module with no file beside it.
+  defp half_written do
+    for app <- Path.wildcard(Path.join(Mix.Project.build_path(), "lib/gatehouse*/ebin/*.app")),
+        {:ok, [{:application, name, properties}]} <- [:file.consult(app)],
+        files = app |> Path.dirname() |> File.ls!() |> MapSet.new(),
+        Enum.any?(properties[:modules], &("#{&1}.beam" not in files)),
+        do: Atom.to_string(name)
   end
 
   @doc false

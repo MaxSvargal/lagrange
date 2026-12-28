@@ -88,6 +88,18 @@ defmodule Gatehouse.StepRunGuardBuildTest do
     refute stderr =~ "Compiling"
   end
 
+  test "testing/FR-9166 a guard compiles a half-written build anew", %{dir: dir} do
+    ebin = Path.join(dir, "_build/test/lib/gatehouse/ebin")
+    lost = for name <- ~w(Gates Budget), do: Path.join(ebin, "Elixir.Gatehouse.#{name}.beam")
+    Enum.each(lost, &File.rm!/1)
+
+    {stdout, stderr} = guard(dir, "readonly")
+
+    assert %{"step" => "readonly", "status" => _} = JSON.decode!(stdout)
+    assert Enum.all?(lost, &File.exists?/1)
+    assert stderr =~ ~r/^gatehouse\.step readonly: compiled \d+ files/m
+  end
+
   defp guard(dir, name) do
     err = Path.join(dir, "stderr-#{name}")
 
