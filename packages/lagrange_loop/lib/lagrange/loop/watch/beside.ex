@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Watch.Beside do
   def start_link(opts \\ []) do
     GenServer.start_link(__MODULE__, %{
       owner: self(),
-      callers: [self() | Process.get(:"$callers", [])],
+      callers: Lagrange.Owner.carry(),
       deadline: opts[:deadline] || @deadline_ms,
       lanes: %{}
     })

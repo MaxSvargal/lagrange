@@ -56,7 +56,11 @@ defmodule Gatehouse.StepsTest do
 
     {out, 0} =
       System.cmd(System.find_executable("elixir"), pa ++ ["-e", code],
-        env: [{"PATH", dir <> ":" <> System.get_env("PATH")}, {"ERL_AFLAGS", "+S 12:12"}],
+        env:
+          Gatehouse.Tests.ChildEnv.env([
+            {"PATH", dir <> ":" <> System.get_env("PATH")},
+            {"ERL_AFLAGS", "+S 12:12"}
+          ]),
         stderr_to_stdout: true
       )
 

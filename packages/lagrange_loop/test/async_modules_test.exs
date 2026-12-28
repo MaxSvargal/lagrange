@@ -41,7 +41,8 @@ defmodule Lagrange.Loop.AsyncModulesTest do
           "File." <> "cd!(dir)",
           "Gatehouse.Config." <> "put_override(:a, 1)",
           ":code." <> "add_path(dir)",
-          ":logger." <> "remove_handler(:default)"
+          ":logger." <> "remove_handler(:default)",
+          "System." <> "put_env(\"A\", \"1\")"
         ] do
       assert found(dir, :async_modules_shared, module("true", "  test \"a\", do: #{call}")) ==
                [{@rel, 2}]

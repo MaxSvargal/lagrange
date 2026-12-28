@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-310 a watch never goes on ticking on a build that is no longer the one on disk
 defmodule Lagrange.Loop.CodeIdentityTest do
-  use Lagrange.Loop.Case, async: true
+  use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
 
