@@ -56,3 +56,17 @@ The time a loop's gates waited for a check seat SHALL not count to the wall boun
 - **GIVEN** a delivery whose gate waited 90 minutes for a seat
 - **WHEN** the watch ticks past 180 minutes, and past 180 minutes of work
 - **THEN** the first tick ends nothing and the second ends the delivery, naming the wall bound
+
+### Requirement: `coding-loop/FR-12305` - a live fix run ends once main lost what it repairs
+
+Before each coder turn of a fix run of a train review (`coding-loop/FR-12247`), the runner SHALL look for the line each of its findings names, as the reviewed commit holds it, in the base. When none of these lines stands in any file of the base, the runner SHALL keep the run's tree, close the run with one `settled` event of class `stale` and action `close` that names the places, and end the loop as stopped by the runner. A fix run that landed a task, or that has a finding without a line, SHALL go on.
+
+#### Scenario: main lost what a live fix run repairs {#coding-loop/FR-12305/S1}
+- **GIVEN** a fix run of two findings, and a landing on main that replaces both lines during its first turn
+- **WHEN** its next task begins
+- **THEN** no further turn starts, the run has one `settled` event of class `stale`, and the loop ended as stopped by the runner for that reason
+
+#### Scenario: a fix run with something left goes on {#coding-loop/FR-12305/S2}
+- **GIVEN** fix runs whose main still holds one of the lines, holds it in another file, never had a line named, or took a task of the run itself
+- **WHEN** the runner asks whether they are stale
+- **THEN** none is

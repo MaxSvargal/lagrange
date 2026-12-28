@@ -88,6 +88,7 @@ defmodule Lagrange.Loop.Runner do
     TaskGate,
     Tasks,
     Train,
+    TrainReview,
     Turn,
     Verdict,
     Weights,
@@ -4108,6 +4109,11 @@ defmodule Lagrange.Loop.Runner do
     cond do
       hold = file_hold(st, task.change) ->
         held_stop(st, run, task, hold)
+
+      reason = TrainReview.stale(st.root, task.change, base_ref(st)) ->
+        {:ok, _ref} = keep(st, run, task)
+        Settle.close_live(st.root, run, reason)
+        {stop(st, %{by: "runner", reason: reason}), :stopped}
 
       reason = Spend.check(st.root, task.change, st.config, passed(st)) ->
         park(st, run, task, reason, %{"hold" => "change:#{task.change}"})

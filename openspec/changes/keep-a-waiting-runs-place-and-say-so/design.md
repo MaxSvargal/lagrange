@@ -14,6 +14,8 @@
 - The wait is read from what `lagrange-mix` and the lane gate print, as the output comes. Both are the only ones that know it, and a second channel would need every client to carry it.
 - A place is recorded once, when the wait begins; an event per poll would be 240 rows an hour.
 - systemd cannot tell a wait from work, so a delivery unit gets twice the wall bound and the watch ends it at the bound of its work (`coding-loop/FR-12304`).
+- `Settle` reads parked asks only, so nothing ended a live repair: 974193bf (`repair-train-58127dc69`) went on for 90 minutes after main had passed its cause. A train review leaves no marker that turns green, so the line a finding names stands for the finding. A replaced line may still hold the defect; its landing is itself read by the next train review (`coding-loop/FR-12247`). A line common enough to stand elsewhere keeps the run going.
+- A run in its turn is not cut off; the check stands before the next turn.
 
 ## Forward review
 

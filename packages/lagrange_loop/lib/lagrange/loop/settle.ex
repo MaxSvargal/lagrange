@@ -413,6 +413,14 @@ defmodule Lagrange.Loop.Settle do
     end
   end
 
+  @doc "Closes the running `run` as stale for `reason` (`coding-loop/FR-12305`); its loop is the caller's to end."
+  @spec close_live(Path.t(), struct(), String.t()) :: struct()
+  def close_live(root, run, reason) do
+    run = Inbox.withdraw_run(root, run, "settled: " <> reason)
+    event(root, run, %{class: "stale", action: :close, reason: reason})
+    run
+  end
+
   defp apply_action(root, run, {:answer, text}),
     do: decided(Decide.decide(root, {:run, run.id}, text, @by))
 
