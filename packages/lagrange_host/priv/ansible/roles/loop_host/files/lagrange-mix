@@ -558,6 +558,12 @@ if [ -n "$stdin" ] && [ -z "$vm" ]; then
   cat > "$tmp/stdin"
   GIT_INDEX_FILE="$tmp/index" git update-index --add --cacheinfo "100644,$(git hash-object -w "$tmp/stdin"),$stdin"
 fi
+# A task gate's result (verification/FR-10453) lies in the git directory, which no bundle holds: it goes the same way.
+gate_file=""
+if [ -z "$vm" ] && [ -f "${GATEHOUSE_TASK_GATE:-}" ]; then
+  gate_file=.lagrange-mix-task-gate
+  GIT_INDEX_FILE="$tmp/index" git update-index --add --cacheinfo "100644,$(git hash-object -w "$GATEHOUSE_TASK_GATE"),$gate_file"
+fi
 if [ -n "$committed" ]; then wc_tree="$ic_tree"; else wc_tree="$(GIT_INDEX_FILE="$tmp/index" git write-tree)"; fi
 wc="$("${snap[@]}" git commit-tree -p "$ic" -m "lagrange-mix: work tree" "$wc_tree")"
 
@@ -590,6 +596,7 @@ spec_of() {
       *) continue ;;
     esac
     value="${!name}"
+    [ "$name" != GATEHOUSE_TASK_GATE ] || [ -z "$gate_file" ] || value="@/$gate_file"
     case "$name:$value" in
       MIX_EXS:/* | MIX_DEPS_PATH:/* | MIX_BUILD_PATH:/*)
         value="$(realpath -m "$value")"

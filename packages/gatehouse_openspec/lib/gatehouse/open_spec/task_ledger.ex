@@ -164,12 +164,17 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
           task.ticked?,
           not MapSet.member?(ticked, task.key),
           message <-
-            missing(task, requires, root) ++
-              deferred(task) ++ unproven(task, passed) ++ untested(task, passed),
+            missing(task, requires, root) ++ deferred(task) ++ untested(task, passed),
           do: "#{path}: #{message}"
 
+    unproven =
+      for {task, cited} <- if(passed, do: to_prove(root, path), else: []),
+          cited not in passed,
+          do:
+            "#{path}: task #{label(task)} cites `Caught-by: #{cited}`, which the task gate did not run green"
+
     accepted = if by_person == [], do: [], else: [{elem(person, 0), name}]
-    {kept ++ evidenced, accepted}
+    {kept ++ evidenced ++ unproven, accepted}
   end
 
   # `verification/FR-1423`: the last one-parent commit on `path` since the
@@ -257,6 +262,30 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         do: path
   end
 
+  @doc """
+  What the task gate of the working tree at `root` proves of the `tasks.md` at
+  `path` (`verification/FR-10453`): `{task, cited}` for each `Caught-by:` path
+  of a behaviour task ticked there and open at HEAD.
+  """
+  @spec to_prove(Path.t(), String.t()) :: [{map(), String.t()}]
+  def to_prove(root, path) do
+    held =
+      case System.cmd("git", ["show", "HEAD:./#{path}"], cd: root, stderr_to_stdout: true) do
+        {body, 0} -> for task <- parse(body), task.ticked?, into: MapSet.new(), do: task.key
+        _ -> MapSet.new()
+      end
+
+    with {:ok, body} <- File.read(Path.join(root, path)) do
+      for task <- parse(body),
+          task.ticked? and not MapSet.member?(held, task.key),
+          Tier.no_behavior(task.text) in [nil, ""],
+          cited <- caught_by(task),
+          do: {task, cited}
+    else
+      _ -> []
+    end
+  end
+
   # verification/FR-10453: a tick holding a deferral or a wait is a tick with a known gap.
   defp deferred(task) do
     if Regex.match?(@deferral, Enum.join([task.text | task.notes], "\n")),
@@ -264,20 +293,6 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         "task #{label(task)} is ticked while it holds a `{later:}` or waits note; finish what it defers, or leave it open"
       ],
       else: []
-  end
-
-  defp unproven(_task, nil), do: []
-
-  defp unproven(task, passed) do
-    if Tier.no_behavior(task.text) not in [nil, ""],
-      do: [],
-      else:
-        for(
-          path <- caught_by(task),
-          path not in passed,
-          do:
-            "task #{label(task)} cites `Caught-by: #{path}`, which the task gate did not run green"
-        )
   end
 
   defp missing(_task, [], _root), do: []

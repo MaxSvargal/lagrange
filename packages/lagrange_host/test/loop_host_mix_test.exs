@@ -11,6 +11,7 @@
 # refuses the key is no busy host: the run drops it, a light gate runs in the warm checkout here and a run with no host
 # left exits 69 before its first poll; testing/FR-9162/S4 an admitted fallback run gets the CPU quota of the host bound;
 # coding-loop/FR-12294 a loop command that runs here in a checkout past its build runs on that build;
+# verification/FR-10453 the result file of a task gate reaches the seat;
 # coding-loop/FR-2170 the loop's VM and its read-only commands take no fallback slot; coding-loop/FR-2171 a slot past its
 # lease no longer counts and its holder lives
 # guards: coding-loop/FR-2253 a git-shell refusal (exit 128, "unrecognized command") is a refused host, and a mix
@@ -47,6 +48,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     echo "Compiling 3 files (.ex)"
     case "$1" in
       fmtin) echo "stdin: $(cat)"; exit 0 ;;
+      gatefile) echo "gate: ${GATEHOUSE_TASK_GATE#"$(git rev-parse --show-toplevel)/"} $(cat "$GATEHOUSE_TASK_GATE")"; exit 0 ;;
       gaterun) r="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse"; mkdir -p "$r"
         printf '{"gate":"precommit","status":"passed","tree":"%s"}\n' "$(git write-tree)" >> "$r/verdicts.jsonl"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
@@ -404,6 +406,19 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert out =~ "stdin: hello from the hook\n"
     refute File.exists?(Path.join(work, ".lagrange-mix-stdin"))
     refute File.exists?(Path.join(dir, "clone/.lagrange-mix-stdin"))
+  end
+
+  @tag scenario: "verification/FR-10453/S9"
+  test "the result file of a task gate in the git directory reaches the command on the seat", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    file = Path.join(dir, "lagrange-task-gate.json")
+    File.write!(file, ~s({"passed":["test/a_test.exs"]}))
+    {out, 0} = mix(dir, ["gatefile"], [{"GATEHOUSE_TASK_GATE", file}])
+
+    assert out =~ ~s(gate: .lagrange-mix-task-gate {"passed":["test/a_test.exs"]})
+    refute File.exists?(Path.join(work, ".lagrange-mix-task-gate"))
   end
 
   @tag scenario: "coding-loop/FR-1919/S3"

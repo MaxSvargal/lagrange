@@ -16,6 +16,18 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/land_duplicates_test.exs test/lagrange/loop/land_messages_test.exs` green.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex -- `rebased?/2` true for any descendant
   Caught-by: packages/lagrange_loop/test/lagrange/loop/land_duplicates_test.exs -- "a branch that merged main and holds a commit main has a copy of lands one copy"
+- [x] 1.5 Write `verification/FR-10453/S8` in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_gate_test.exs` and `packages/lagrange_loop/test/lagrange/loop/runner_caught_by_test.exs`, then let the ledger and the runner's front check take the ticks they judge from `Gatehouse.OpenSpec.TaskLedger.to_prove/2`. {tokens: 15000} {tier: standard}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/task_ledger_gate_test.exs test/gatehouse/open_spec/task_ledger_test.exs` and `cd packages/lagrange_loop && mix test test/lagrange/loop/runner_caught_by_test.exs` green.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/task_ledger.ex -- `to_prove/2` reads no tick from HEAD
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_gate_test.exs -- "a tick HEAD holds was proven by its own task gate; only the ticks of this commit are judged"
+- [x] 1.6 Write `verification/FR-10453/S6` and `S7` in `packages/lagrange_loop/test/lagrange/loop/runner_caught_by_test.exs`, then name each green `Caught-by:` file beside a red or missing one in `Lagrange.Loop.Runner`. {tokens: 15000} {tier: standard}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/runner_caught_by_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `green/2` returns `[]` for a red list; the filter of missing files keeps every path
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/runner_caught_by_test.exs -- "a red or missing file leaves the green one cited beside it proven"
+- [x] 1.7 Write `verification/FR-10453/S9` in `packages/lagrange_host/test/loop_host_mix_test.exs`, then carry the file `GATEHOUSE_TASK_GATE` names to the seat in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix`. {tokens: 10000} {tier: standard}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_mix_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- the result file stays out of the sent work tree
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- "the result file of a task gate in the git directory reaches the command on the seat"
 
 ## 2. Gates
 

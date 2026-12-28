@@ -73,6 +73,25 @@ defmodule Gatehouse.OpenSpec.TaskLedgerGateTest do
     assert run(dir, []) == :ok
   end
 
+  @tag scenario: "verification/FR-10453/S8"
+  test "a tick HEAD holds was proven by its own task gate; only the ticks of this commit are judged",
+       %{tmp_dir: dir} do
+    tick(dir, "- [x] 2.2 Add the read-only step.\n")
+    assert TaskLedger.to_prove(dir, @tasks) |> Enum.map(&elem(&1, 1)) == ["test/a_test.exs"]
+
+    git!(dir, @author ++ ["commit", "-q", "-am", "2.2"])
+    assert TaskLedger.to_prove(dir, @tasks) == []
+    assert run(dir, gate_result: result(dir, [])) == :ok
+
+    later =
+      "- [x] 2.3 Next.\n  Fault-injection: lib/a.ex -- b\n  Caught-by: test/a_test.exs -- b\n"
+
+    put!(dir, @tasks, File.read!(Path.join(dir, @tasks)) <> later)
+    assert {:error, message} = run(dir, gate_result: result(dir, []))
+    assert message =~ "task 2.3"
+    refute message =~ "task 2.2"
+  end
+
   @tag scenario: "verification/FR-10453/S3"
   test "a tick holding a later or waits note is refused, in or out of a task gate",
        %{tmp_dir: dir} do

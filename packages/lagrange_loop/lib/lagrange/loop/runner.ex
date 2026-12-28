@@ -4468,18 +4468,17 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `verification/FR-10453`: the front check of a tick runs the task's `Caught-by:` files and
-  # names those that ran green to `task_ledger` in `GATEHOUSE_TASK_GATE`.
+  # `verification/FR-10453`: the front check of a tick runs the `Caught-by:` files of the ticks
+  # it judges and names those that ran green to `task_ledger` in `GATEHOUSE_TASK_GATE`.
   defp caught(_st, _task, nil, opts), do: opts
 
   defp caught(st, task, _ticked, opts) do
-    paths =
-      for t <- TaskLedger.tasks(File.read!(Tasks.file(st.worktree, task.change))),
-          t.key == task.id,
-          path <- TaskLedger.caught_by(t),
-          do: path
+    tasks = Path.relative_to(Tasks.file(st.worktree, task.change), st.worktree)
 
-    passed = if paths != [] and st.focus.(st.worktree, paths) == 0, do: paths, else: []
+    passed =
+      for({_task, path} <- TaskLedger.to_prove(st.worktree, tasks), uniq: true, do: path)
+      |> Enum.filter(&File.regular?(Path.join(st.worktree, &1)))
+      |> green(st)
 
     {:ok, file} =
       Git.run(st.worktree, [
@@ -4497,6 +4496,17 @@ defmodule Lagrange.Loop.Runner do
       [{"GATEHOUSE_TASK_GATE", file}],
       &[{"GATEHOUSE_TASK_GATE", file} | &1]
     )
+  end
+
+  # One red file hides which of the others ran green, so a red list runs again file by file.
+  defp green([], _st), do: []
+
+  defp green(paths, st) do
+    cond do
+      st.focus.(st.worktree, paths) == 0 -> paths
+      match?([_], paths) -> []
+      true -> Enum.flat_map(paths, &green([&1], st))
+    end
   end
 
   defp verified(guards, st, task) do
