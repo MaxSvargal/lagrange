@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-12262/S1
+    test: test/loop_host_lane_gate_ticket_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12262/S2
+    test: test/loop_host_lane_gate_ticket_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12262/S3
+    test: test/loop_host_lane_gate_ticket_test.exs
+    app: lagrange_host
