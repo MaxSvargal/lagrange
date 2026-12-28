@@ -1,6 +1,6 @@
 ## Why
 
-A fix to the loop host's roles reaches the host only when a person's machine runs `mix host.converge`. Nothing does it by itself, so a landed fix does not work until somebody remembers it.
+A fix to the loop host's roles reaches the host only when a person's machine runs `mix host.converge`. Nothing does it by itself, so a landed fix does not work until somebody remembers it. The steward's own act for it answers that no mechanism exists (`packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex`).
 
 ## Evidence
 
