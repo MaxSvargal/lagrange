@@ -43,6 +43,31 @@ from `:erlang.port_close/1` on a load port already closed. It is in the flake to
 same two suites are to be run on the loop host before the default turns
 on there (task 2.2 reads that host).
 
+MEASURED 2026-12-29 (task 2.2) on the loop host now, 178 (64 vCPU, not
+the 16 cores of 2026-11-14), every loop's VMs left running, from 00:33
+to 00:42 +03:00. `vmstat -n 5 109` (108 samples, the first dropped):
+context switches a second mean 148,947, min 63,704, max 243,599; run
+queue (`r`) mean 44.3; CPU 32.6% user, 11.4% system, 38.4% idle. Load
+average 60.42 at the start, 53.40 at the end.
+
+The flags of the `beam.smp` VMs, read from `/proc/PID/cmdline` before
+and after a 20 s window just before that run; the rows count the VMs
+alive at both reads:
+
+| `+S` | Busy-wait | VMs | `erts_sched_*` threads | Switches a second |
+| --- | --- | --- | --- | --- |
+| 8 | off | 5 | 40 | 19,574 |
+| 8 | on | 5 | 40 | 5,098 |
+| 6 | off | 5 | 30 | 12,124 |
+| 3 | off | 1 | 3 | 1,968 |
+| none | off | 10 | 640 | 22,094 |
+
+Every reading is under the 300k of 2026-11-14. The load is about half of
+that day's 110 to 129 and the host has four times the cores, so the drop
+is not the effect of this change alone; the same-host, two-arm rows of
+2026-11-14 are what isolate it. The 10 VMs with no `+S` and the 5 with
+busy-wait on were not traced to what started them.
+
 ## Decisions
 
 ### D1. The share is cores over seats, over units, at least two
