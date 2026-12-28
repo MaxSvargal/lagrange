@@ -16,7 +16,7 @@ defmodule LagrangeHost.LoopHostDropinDriftTest do
 
   @tag scenario: "coding-loop/FR-10317/S3"
   test "a stale 60- drop-in goes, the declared stay and a hand drop-in is named", %{tmp_dir: dir} do
-    assert %{"ansible.builtin.command" => %{"argv" => ["sh", "-c", script, "sh", _]}} = step()
+    assert %{"ansible.builtin.command" => %{"argv" => ["sh", "-c", script, "sh", _, _]}} = step()
 
     unit = Path.join(dir, "lagrange-loop-resher.service")
 
@@ -32,7 +32,7 @@ defmodule LagrangeHost.LoopHostDropinDriftTest do
       )
     end
 
-    {out, 0} = System.cmd("sh", ["-c", script, "sh", unit])
+    {out, 0} = System.cmd("sh", ["-c", script, "sh", unit, "yes"])
 
     assert Enum.sort(File.ls!(unit <> ".d")) ==
              ~w(10-loop-slice.conf 20-row-env.conf 60-resher-runtime.conf 99-hand.conf)
@@ -42,7 +42,11 @@ defmodule LagrangeHost.LoopHostDropinDriftTest do
              "unknown 99-hand.conf"
            ]
 
-    assert {"", 0} = System.cmd("sh", ["-c", script, "sh", Path.join(dir, "none.service")])
+    # A row that no longer names a runtime keeps no runtime drop-in: the watch follows its pin.
+    {out, 0} = System.cmd("sh", ["-c", script, "sh", unit, "no"])
+    assert "removed 60-resher-runtime.conf" in String.split(out, "\n", trim: true)
+
+    assert {"", 0} = System.cmd("sh", ["-c", script, "sh", Path.join(dir, "none.service"), "no"])
   end
 
   # A name no task registers fails this condition, but only when nothing before it moved, so
