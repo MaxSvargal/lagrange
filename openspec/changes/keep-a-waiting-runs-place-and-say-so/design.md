@@ -10,6 +10,10 @@
 - A ticket carries its last renewal. Past `LANE_GATE_TICKET_S` (90, six polls) it holds nobody back but keeps its arrival, so a client whose connection broke for a while finds its place again; past `LANE_GATE_MAX_QUEUE_S` its file goes. No process is probed: the client is often on another host.
 - The client gives the ticket up on every way out: a seat elsewhere, a run on its own host, an exit or a signal.
 - A check host from before the tickets answers `--ticket` with its usage line. The client then asks without it, so hosts converge in any order.
+- A loop's gates stay class `lane`. By `coding-loop/FR-1970` `land` marks a landing: every `lane` claim yields to a waiting one and it may take the reserved seats. A loop gate in that class, or in one between, would hold back every lane while any loop waits, and loop gates would stand before real landings by arrival. The place of `deployment/FR-12262` already bounds the wait to the runs that came first.
+- The wait is read from what `lagrange-mix` and the lane gate print, as the output comes. Both are the only ones that know it, and a second channel would need every client to carry it.
+- A place is recorded once, when the wait begins; an event per poll would be 240 rows an hour.
+- systemd cannot tell a wait from work, so a delivery unit gets twice the wall bound and the watch ends it at the bound of its work (`coding-loop/FR-12304`).
 
 ## Forward review
 
@@ -51,7 +55,7 @@ New: `lagrange-lane-gate REPO GATE --ticket=ID`, `cancel ID` for a ticket.
 
 ### Observability
 
-A refused ticketed claim prints `run ID of REPO queued N`; `heavy status` lists it with the queue.
+A refused ticketed claim prints `run ID of REPO queued N`; `heavy status` lists it with the queue. The loop's `seat_wait` and `seat_taken` events give the waits of a span by one query.
 
 ### Second and third step
 

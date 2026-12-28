@@ -116,6 +116,27 @@ defmodule Lagrange.Loop.NoOutputTest do
     assert [_] = notices(dir)
   end
 
+  @tag scenario: "coding-loop/FR-12303/S2"
+  test "a loop that waits for a check seat is no loop without output", %{dir: dir} do
+    changes = %{"c" => planned("status: draft\n"), "d" => planned("status: draft\n")}
+    root = repo!(dir, changes, config: "[health: [output_minutes: 120]]")
+    waits = running!(root, "c", 180)
+    event!(root, waits, "seat_wait", %{"place" => 3, "reason" => "every seat is busy"}, 66)
+
+    assert [] = warn_tick(root)
+    assert items(root) == []
+
+    idle = running!(root, "d", 180)
+    event!(root, idle, "turn", %{}, 70)
+    assert [warning] = warn_tick(root)
+    assert warning =~ "1 loops ran"
+    assert [item] = items(root)
+    assert item.reason =~ "loop #{String.slice(idle.id, 0, 8)} (d): last event turn"
+
+    assert item.reason =~
+             "loop #{String.slice(waits.id, 0, 8)} (c) waits for a check seat for 66 min, queued 3"
+  end
+
   test "output_minutes: nil opens no item", %{dir: dir} do
     root = repo!(dir, @changes, config: "[health: [output_minutes: nil]]")
     running!(root, "c", 600)

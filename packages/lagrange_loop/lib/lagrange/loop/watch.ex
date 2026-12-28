@@ -53,7 +53,7 @@ defmodule Lagrange.Loop.Watch do
     Handback
   }
 
-  alias Lagrange.Loop.{HarnessVerdict, Inbox, Locks}
+  alias Lagrange.Loop.{GateWait, HarnessVerdict, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.{MachineParks, PushedClaims}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
@@ -1654,31 +1654,41 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # `coding-loop/FR-886`: one notice per live loop whose last event is older than
-  # `silent_after` seconds, closed once the loop records an event again.
+  # `silent_after` seconds, closed once the loop records an event again; a loop
+  # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`).
   defp silent(root, live, silent_after, now) do
+    waits = GateWait.open(now)
+
     keys =
       for %{loop: loop} <- live,
           event <- List.wrap(last_event(root, loop)),
           age = DateTime.diff(now, event.inserted_at),
           age > silent_after do
-        key = "silent:#{loop.id}"
+        wait = waits[loop.id]
+        kind = if wait, do: "seat_wait", else: "silent"
+        key = "#{kind}:#{loop.id}"
         holds = Enum.map_join(silent_holds(loop), ", ", &"#{&1.target} (#{&1.reason})")
 
+        said =
+          if wait,
+            do: GateWait.said(wait, now),
+            else:
+              "recorded no event for #{div(age, 60)} min; " <>
+                "last #{event.kind}; holds: #{if holds == "", do: "none", else: holds}"
+
         Inbox.open(root, %{
-          kind: "silent",
+          kind: kind,
           addressee: "orchestrator",
           change: Enum.join(loop.changes, "+"),
           key: key,
-          reason:
-            "loop #{String.slice(loop.id, 0, 8)} recorded no event for #{div(age, 60)} min; " <>
-              "last #{event.kind}; holds: #{if holds == "", do: "none", else: holds}",
+          reason: "loop #{String.slice(loop.id, 0, 8)} #{said}",
           evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
         })
 
         key
       end
 
-    Inbox.close(root, "silent:", keys)
+    for prefix <- ["silent:", "seat_wait:"], do: Inbox.close(root, prefix, keys)
   end
 
   defp last_event(root, loop) do
@@ -3363,6 +3373,9 @@ defmodule Lagrange.Loop.Watch do
       loop.outcome != nil ->
         nil
 
+      silent > bound and is_map_key(GateWait.open(now), loop.id) ->
+        nil
+
       silent > bound and not turn_waits?(events, now) and not agent?(unit, path, cgroups) ->
         "no record for #{silent} s, over the turn bound of #{bound} s, and no agent process"
 
@@ -4302,6 +4315,9 @@ defmodule Lagrange.Loop.Watch do
 
   defp last_lines(_tail), do: ""
 
+  # A delivery ends at this many wall bounds whatever it waited for; systemd cannot tell a wait from work.
+  @with_waits 2
+
   # `coding-loop/FR-1976`: the bounds of a delivery, in seconds, and the
   # tick's clock.
   defp delivery_bounds(config, opts) do
@@ -4314,12 +4330,18 @@ defmodule Lagrange.Loop.Watch do
 
   # Why the newest delivery of `rec` under `owner` is past a bound, or nil:
   # its command did not begin within the begin bound of its start, or it
-  # is older than the wall bound.
-  defp past_bound(root, rec, owner, bounds) do
-    age = DateTime.diff(bounds.now, Delivery.last(root, rec).inserted_at)
+  # worked longer than the wall bound, its gates' waits for a seat not counted
+  # (`coding-loop/FR-12304`).
+  defp past_bound(root, {run, _item} = rec, owner, bounds) do
+    from = Delivery.last(root, rec).inserted_at
+    age = DateTime.diff(bounds.now, from)
 
     cond do
-      age >= bounds.wall ->
+      age >= bounds.wall * @with_waits ->
+        "its delivery #{owner} ran past #{div(bounds.wall * @with_waits, 60)} minutes, its waits " <>
+          "for a check seat included"
+
+      age >= bounds.wall and age - GateWait.seconds(run.loop_id, from, bounds.now) >= bounds.wall ->
         "its delivery #{owner} ran past the wall bound of #{div(bounds.wall, 60)} minutes"
 
       age >= bounds.begin and not Delivery.began?(root, rec) ->
@@ -4439,7 +4461,7 @@ defmodule Lagrange.Loop.Watch do
 
   # The delivery runs `mix lagrange.loop deliver RUN` in the transient unit
   # `lagrange-answer-<run8>` where loops run in units, else in this node; the
-  # unit's `RuntimeMaxSec` is the wall bound (`coding-loop/FR-1976`).
+  # unit's `RuntimeMaxSec` holds the wall bound with its waits (`coding-loop/FR-1976`).
   defp start_delivery(root, {run, _item} = rec, opts) do
     short = String.slice(run.id, 0, 8)
 
@@ -4448,7 +4470,7 @@ defmodule Lagrange.Loop.Watch do
         name = @answer_unit <> short
         Delivery.started(root, rec, name)
         command = ["deliver", short] ++ cli(opts)
-        wall = ["RuntimeMaxSec=#{opts[:delivery_bounds].wall}"]
+        wall = ["RuntimeMaxSec=#{opts[:delivery_bounds].wall * @with_waits}"]
 
         case systemd_run(root, {name, String.slice(run.loop_id, 0, 8)}, wall, command, opts) do
           {_, 0} -> :ok

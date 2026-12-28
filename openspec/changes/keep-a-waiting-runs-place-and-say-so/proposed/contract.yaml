@@ -13,3 +13,30 @@ scenarios:
   - id: deployment/FR-12262/S3
     test: test/loop_host_lane_gate_ticket_test.exs
     app: lagrange_host
+  - id: coding-loop/FR-12302/S1
+    test: test/lagrange/loop/gate_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12302/S2
+    test: test/lagrange/loop/gate_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12303/S1
+    test: test/lagrange/loop/silent_run_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12303/S2
+    test: test/lagrange/loop/no_output_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12303/S3
+    test: test/lagrange/loop/health_pass/restarts_and_idle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12303/S4
+    test: test/lagrange/loop/vitals_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12304/S1
+    test: test/lagrange/loop/gate_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12304/S2
+    test: test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12304/S3
+    test: test/lagrange/loop/watch_delivery_bound_test.exs
+    app: lagrange_loop

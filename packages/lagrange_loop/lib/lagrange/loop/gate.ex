@@ -21,6 +21,7 @@ defmodule Lagrange.Loop.Gate do
 
   alias Lagrange.Loop.{
     GateClass,
+    GateWait,
     HostProfile,
     LoadAdmission,
     PrivateBuild,
@@ -52,6 +53,8 @@ defmodule Lagrange.Loop.Gate do
   @result ~r/^\s*(?:Failed: .+|.*\b[1-9]\d* failures?\b.*)$/
   @finished ~r/^\s*Finished in ([\d.]+) seconds/
   @heavy_wait :timer.minutes(60)
+  # Two hours of work after the two hours `lagrange-mix` waits for a seat at most.
+  @deadline :timer.hours(4)
   # The gates `mix gatehouse.run` runs as a heavy run (`testing/FR-935`).
   @heavy ~w(prepush)
   @yield_every :timer.minutes(1)
@@ -170,7 +173,9 @@ defmodule Lagrange.Loop.Gate do
   `SEAT not sent: mix gatehouse.remote failed here (exit N)`
   (`coding-loop/FR-1503`). Every check carries `route: %{"place", "seat", "reason"}`.
   `:yield` (a function `yielding/3` passes) runs before a run here, never
-  before a run on a remote seat.
+  before a run on a remote seat. `:seat_wait` (a function of an event kind and
+  its data) is told when the gate begins to wait for a seat and when one takes
+  it (`coding-loop/FR-12302`).
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -601,9 +606,10 @@ defmodule Lagrange.Loop.Gate do
 
     {out, status} =
       Lagrange.Loop.Spawn.cmd(exe, head ++ [gate, "--seat", seat.name],
-        deadline: 7_200_000,
+        deadline: @deadline,
         cd: dir,
         env: env,
+        into: GateWait.into(opts[:seat_wait]),
         stderr_to_stdout: true
       )
 
@@ -670,8 +676,9 @@ defmodule Lagrange.Loop.Gate do
         case Lagrange.Loop.Spawn.cmd(exe, head,
                cd: dir,
                env: env,
+               into: GateWait.into(opts[:seat_wait]),
                stderr_to_stdout: true,
-               deadline: 7_200_000
+               deadline: @deadline
              ) do
           {_out, 0} -> :ok
           {out, _status} -> {:refused, out}
@@ -738,20 +745,27 @@ defmodule Lagrange.Loop.Gate do
       Enum.map_join(["env" | List.flatten(unset)] ++ set ++ argv, " ", &word/1)
   end
 
-  defp run([exe | args], dir, env, nil, _opts),
+  defp run([exe | args], dir, env, nil, opts),
     do:
       Lagrange.Loop.Spawn.cmd(exe, args,
         cd: dir,
         env: env,
+        into: GateWait.into(opts[:seat_wait]),
         stderr_to_stdout: true,
-        deadline: 7_200_000
+        deadline: @deadline
       )
 
   defp run(argv, dir, env, host, opts) do
     ssh = Keyword.get(opts, :ssh, "ssh")
     args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, remote(dir, env, argv)]
 
-    case Lagrange.Loop.Spawn.cmd(ssh, args, stderr_to_stdout: true, deadline: 7_200_000) do
+    into = GateWait.into(opts[:seat_wait])
+
+    case Lagrange.Loop.Spawn.cmd(ssh, args,
+           into: into,
+           stderr_to_stdout: true,
+           deadline: @deadline
+         ) do
       {out, @ssh_failed} -> {:unreachable, out}
       result -> result
     end

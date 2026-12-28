@@ -7220,7 +7220,8 @@ defmodule Lagrange.Loop.Runner do
       [
         env: env(st, change, task),
         run: st.loop.id,
-        log_dir: HostProfile.gates_dir(st.profile)
+        log_dir: HostProfile.gates_dir(st.profile),
+        seat_wait: &record(st, nil, change, &1, Map.put(&2, "task", task))
       ] ++ if(placed = st[:placed], do: [placed: placed], else: [])
 
   defp env(st, change, task, model \\ nil, effort \\ nil) do

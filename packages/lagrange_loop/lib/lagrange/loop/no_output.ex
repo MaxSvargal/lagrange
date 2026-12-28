@@ -5,13 +5,14 @@ defmodule Lagrange.Loop.NoOutput do
   runs and no task commit landed in them, one `no_output` item for the
   orchestrator, keyed by the repository, names the running loops and the
   window's task starts and coder turns with edits; a later tick refreshes
-  them on the open item.
+  them on the open item. A loop whose gate waits for a check seat is named as
+  waiting and opens no item (`coding-loop/FR-12303`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{GateWait, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @shown 12
@@ -95,11 +96,16 @@ defmodule Lagrange.Loop.NoOutput do
     key = "no_output:" <> Path.basename(root)
     minutes = config[:health][:output_minutes]
     from = minutes && DateTime.add(now, -minutes * 60)
-    old = if from, do: running_since(root, from), else: []
+    waits = GateWait.open(now)
+
+    {waiting, old} =
+      Enum.split_with(if(from, do: running_since(root, from), else: []), &waits[&1.id])
+
     figures = if old != [], do: figures(root, from), else: %{commits: 1}
 
     if old != [] and figures.commits == 0 do
-      alert(root, config, key, {old, figures, minutes}, now)
+      waiting = for loop <- waiting, do: "#{named(loop)} #{GateWait.said(waits[loop.id], now)}"
+      alert(root, config, key, {old, figures, minutes, waiting}, now)
       :silent
     else
       Inbox.close(root, key)
@@ -114,18 +120,16 @@ defmodule Lagrange.Loop.NoOutput do
     |> Ash.read!()
   end
 
-  defp alert(root, config, key, {loops, figures, minutes}, now) do
+  defp alert(root, config, key, {loops, figures, minutes, waiting}, now) do
     last = last_events(root, Enum.map(loops, & &1.id))
 
     named =
       loops
       |> Enum.take(@shown)
       |> Enum.map(fn loop ->
-        line = "loop #{String.slice(loop.id, 0, 8)} (#{Enum.join(loop.changes, ", ")})"
-
         case last[loop.id] do
-          nil -> line <> ": no event"
-          e -> line <> ": last event #{e.kind} #{age(e.inserted_at, now)} ago"
+          nil -> named(loop) <> ": no event"
+          e -> named(loop) <> ": last event #{e.kind} #{age(e.inserted_at, now)} ago"
         end
       end)
 
@@ -134,7 +138,7 @@ defmodule Lagrange.Loop.NoOutput do
     reason =
       "#{length(loops)} loops ran through the last #{minutes} min with no task commit; " <>
         "#{figures.starts} task starts and #{figures.edited} coder turns with edits:\n" <>
-        Enum.join(named ++ rest, "\n")
+        Enum.join(named ++ rest ++ waiting, "\n")
 
     attrs = %{
       kind: "no_output",
@@ -156,6 +160,8 @@ defmodule Lagrange.Loop.NoOutput do
         Inbox.revise(root, key, reason, attrs.data)
     end
   end
+
+  defp named(loop), do: "loop #{String.slice(loop.id, 0, 8)} (#{Enum.join(loop.changes, ", ")})"
 
   defp last_events(_root, []), do: %{}
 
