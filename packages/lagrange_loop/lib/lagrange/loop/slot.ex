@@ -277,7 +277,8 @@ defmodule Lagrange.Loop.Slot do
   removed too (`own_build/2`), and each file of `deps/` another account owns
   replaced by this account's copy (`own_deps/2`): `:ok`, or `{:error, {:dirty, status}}` when
   `git status` is not clean. Option `:uid` is the account the trees must be
-  owned by (this process's).
+  owned by (this process's). A slot git cannot read is `{:error, {:unread, output}}`
+  and stays as it is (`coding-loop/FR-12300`).
 
   First every process whose working directory lies inside the slot, left
   by a loop that ended, is stopped: TERM, then KILL 2 s on
@@ -660,26 +661,32 @@ defmodule Lagrange.Loop.Slot do
 
   # A slot counts as placed only when it is a worktree of `repo` with its
   # admin dir still there: one left by a repository since removed (a
-  # rehearsal's scratch product made again at the same path) or by another
-  # repository is added again.
+  # scratch repository made again at the same path) or by another repository is
+  # added again. A git that fails is no answer and removes nothing (`coding-loop/FR-12300`).
   defp place(repo, path, from) do
-    if placed?(repo, path) do
-      :ok
-    else
-      _ = Git.run(repo, ["worktree", "prune"])
+    with {:ok, false} <- placed?(repo, path) do
       File.rm_rf!(path)
+      _ = Git.run(repo, ["worktree", "prune"])
 
       with {:ok, _} <- Git.run(repo, ["worktree", "add", "-q", "--detach", path, from]),
            do: :ok
+    else
+      {:ok, true} -> :ok
+      {:error, _} = error -> error
     end
   end
 
   defp placed?(repo, path) do
-    with true <- File.exists?(Path.join(path, ".git")),
-         {:ok, dir} <- common_dir(path),
-         {:ok, ^dir} <- common_dir(repo),
-         do: true,
-         else: (_ -> false)
+    with false <- Git.gone?(path),
+         {:ok, own} <- common_dir(repo) do
+      case common_dir(path) do
+        {:ok, dir} -> {:ok, dir == own}
+        {:error, {_status, out}} -> {:error, {:unread, out}}
+      end
+    else
+      true -> {:ok, false}
+      {:error, _} = error -> error
+    end
   end
 
   defp common_dir(dir),

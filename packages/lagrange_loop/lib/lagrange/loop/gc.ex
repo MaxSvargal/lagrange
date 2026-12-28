@@ -487,7 +487,7 @@ defmodule Lagrange.Loop.Gc do
   defp return_owned(root, path, base, loop_id) do
     case Slot.owner(path) do
       ^loop_id when is_binary(loop_id) ->
-        if File.dir?(path) and not File.exists?(Path.join(path, ".git")),
+        if File.dir?(path) and Git.gone?(path),
           do: set_aside(root, path, "is not a git worktree"),
           else: return_held(root, path, base, loop_id)
 
@@ -521,7 +521,7 @@ defmodule Lagrange.Loop.Gc do
 
     if run do
       ref = run.ref || "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
-      ref = if dirty?(path), do: keep_parked(path, run, ref), else: ref
+      ref = if File.dir?(path) and dirty?(path), do: keep_parked(path, run, ref), else: ref
 
       Ash.create!(
         Event,

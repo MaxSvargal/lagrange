@@ -3,7 +3,8 @@ defmodule Gatehouse.Worktrees do
   Which linked worktrees are finished (`testing/FR-1060`): the base holds
   their work and git sees them clean. The base is the remote-tracking ref
   of the base branch (its upstream, else `origin/<branch>`) when one exists,
-  else the local branch. `plan/1` judges each worktree of the
+  else the local branch. A slot of a loop's pool (a sibling file `POOL`) is never
+  finished (`coding-loop/FR-12300`). `plan/1` judges each worktree of the
   repository around `root`; `remove/2` takes one away with `git worktree
   remove` and `git branch -d`, never `--force` and never `-D`.
   """
@@ -105,10 +106,20 @@ defmodule Gatehouse.Worktrees do
   defp judge(root, base, current, wt) do
     verdict =
       cond do
-        wt.path == current -> {:keep, "the current directory"}
-        wt.locked -> {:keep, "locked"}
-        wt.prunable or not File.dir?(wt.path) -> {:keep, "its directory is gone"}
-        true -> held_and_clean(root, base, wt)
+        wt.path == current ->
+          {:keep, "the current directory"}
+
+        wt.locked ->
+          {:keep, "locked"}
+
+        File.exists?(Path.join(Path.dirname(wt.path), "POOL")) ->
+          {:keep, "a slot of a loop's pool"}
+
+        wt.prunable or not File.dir?(wt.path) ->
+          {:keep, "its directory is gone"}
+
+        true ->
+          held_and_clean(root, base, wt)
       end
 
     %{path: wt.path, branch: wt.branch, verdict: verdict}

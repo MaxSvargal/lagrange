@@ -53,6 +53,20 @@ defmodule Gatehouse.WorktreesPruneTest do
     assert result.removed == [one]
   end
 
+  @tag scenario: "coding-loop/FR-12300/S3"
+  test "coding-loop/FR-12300/S3 a clean slot of a loop's pool on a landed branch is kept", %{
+    repo: repo,
+    lanes: lanes
+  } do
+    slot = lane!(repo, lanes, "slot")
+    land!(repo, "slot")
+    File.write!(Path.join(lanes, "POOL"), "")
+
+    assert %{removed: [], kept: kept} = quiet(repo, [])
+    assert {slot, "a slot of a loop's pool"} in kept
+    assert File.exists?(slot)
+  end
+
   test "only never removes an unclean or an unmerged worktree", %{repo: repo, lanes: lanes} do
     unclean = lane!(repo, lanes, "unclean")
     unmerged = lane!(repo, lanes, "unmerged")
