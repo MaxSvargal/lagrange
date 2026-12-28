@@ -12,6 +12,8 @@ After `task_landed`, `batch_review/3` builds the reviewer prompt with `Finish.pr
 
 `TaskLedger` refuses a newly ticked task holding `{later:`, `{waits...:` or a note starting `Waits`. With `GATEHOUSE_TASK_GATE` naming `{"passed": [...]}` it refuses a tick whose `Caught-by:` path is not listed. The runner's front check (`:async`, `:end`) runs the ticked task's `Caught-by:` files through `FocusedTests.run/2` and writes the file to the worktree's git dir before the guards.
 
+`TaskLedger.to_prove/2` is the one selection for both sides: the `Caught-by:` paths of the behaviour tasks ticked in the working tree and open at HEAD. A tick already committed was proven by its own front check. The runner leaves out missing paths, as one of them ends the focused run unrun, and repeats a red list file by file. `lagrange-mix` puts the result file into the bundle's work tree and names it `@/PATH`, as it does standard input.
+
 ## D4. Duplicate patches
 
 `Steps.rebased?/2` compares the patch ids of the branch's own commits (`old..HEAD`, no merges) with those of `FIRST^..old`; any match forces `git rebase --force-rebase old`, where the copy becomes empty and is dropped. `git cherry` cannot see the copy once the branch merged main, as the copy is then on both sides.
@@ -30,7 +32,7 @@ Two-way door: each gate is one call or one clause and can be removed without a d
 
 ### Load and time budget
 
-One reviewer session per batch; one focused test run per front check of a tick; two `git log -p | git patch-id` per landing of a descending branch.
+One reviewer session per batch; one focused test run per front check of a tick, and one more per cited file when that run is red; two `git log -p | git patch-id` per landing of a descending branch.
 
 ### Complexity
 
@@ -54,7 +56,7 @@ n/a: loop tooling, no tenant data.
 
 ### Public interface
 
-`MainRepair.red_base/2`, `TaskLedger.gate_result/1`, `TaskLedger.caught_by/1`, `Steps.rebased?/2`; runner option `:focus`; env `GATEHOUSE_TASK_GATE`; events `batch_reviewed`, `batch_repair`.
+`MainRepair.red_base/2`, `TaskLedger.gate_result/1`, `TaskLedger.caught_by/1`, `TaskLedger.to_prove/2`, `Steps.rebased?/2`; runner option `:focus`; env `GATEHOUSE_TASK_GATE`; events `batch_reviewed`, `batch_repair`.
 
 ### Observability
 

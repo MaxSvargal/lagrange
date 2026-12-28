@@ -87,4 +87,104 @@ defmodule Lagrange.Loop.RunnerCaughtByTest do
     assert_received {:gate_result, []}
     assert events(loop, "closed") == []
   end
+
+  defp cites(paths) do
+    records = Enum.map_join(paths, "", &"  Caught-by: #{&1} -- \"a\"\n")
+
+    %{
+      write: %{
+        "lib/a.ex" => "a",
+        @tasks => tasks(["1.1 One"]) <> "  Fault-injection: lib/a.ex -- a broken\n" <> records
+      }
+    }
+  end
+
+  defp outside!(dir) do
+    repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+      config: @config,
+      gate_default: true,
+      files: %{"test/green_test.exs" => "g", "test/red_test.exs" => "r"}
+    )
+  end
+
+  # Only a run of `test/green_test.exs` files alone is green.
+  defp by_file(test) do
+    fn _dir, paths ->
+      send(test, {:focus, paths})
+      if Enum.all?(paths, &(&1 =~ "green")), do: 0, else: 1
+    end
+  end
+
+  @tag scenario: "verification/FR-10453/S6"
+  test "a tick citing a green test outside its diff closes; a red or a missing one is refused", %{
+    dir: dir
+  } do
+    test = self()
+
+    for {name, cited, closed} <- [
+          {"green", ["test/green_test.exs"], ["1.1"]},
+          {"red", ["test/red_test.exs"], []},
+          {"missing", ["test/missing_green_test.exs"], []}
+        ] do
+      {{:ok, _outcome, loop}, _} =
+        run_loop(outside!(Path.join(dir, name)), ["c"], [cites(cited)],
+          guard: guard(test),
+          focus: by_file(test)
+        )
+
+      assert Enum.map(events(loop, "closed"), & &1.data["task"]) == closed, name
+    end
+  end
+
+  @tag scenario: "verification/FR-10453/S7"
+  test "a red or missing file leaves the green one cited beside it proven", %{dir: dir} do
+    test = self()
+    cited = ["test/green_test.exs", "test/red_test.exs", "test/missing_green_test.exs"]
+
+    {{:ok, _outcome, loop}, _} =
+      run_loop(outside!(dir), ["c"], [cites(cited)], guard: guard(test), focus: by_file(test))
+
+    assert_received {:gate_result, ["test/green_test.exs"]}
+    assert events(loop, "closed") == []
+  end
+
+  @tag scenario: "verification/FR-10453/S8"
+  test "a tick closes beside an earlier one its branch holds and main does not", %{dir: dir} do
+    test = self()
+
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}},
+        config: @config,
+        gate_default: true
+      )
+
+    record =
+      &"  Fault-injection: lib/#{&1}.ex -- broken\n  Caught-by: test/#{&1}_test.exs -- \"a\"\n"
+
+    first = "One\n" <> record.("a") <> "- [ ] 1.2 Two\n"
+
+    steps = [
+      %{
+        write: %{
+          "lib/a.ex" => "a",
+          "test/a_test.exs" => "a",
+          @tasks => "## 1. Work\n\n- [ ] 1.1 " <> first
+        }
+      },
+      %{
+        write: %{
+          "lib/b.ex" => "b",
+          "test/b_test.exs" => "b",
+          @tasks => "## 1. Work\n\n- [x] 1.1 " <> first <> record.("b")
+        }
+      }
+    ]
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], steps, guard: guard(test), focus: focus(test, 0))
+
+    assert_received {:gate_result, ["test/a_test.exs"]}
+    assert_received {:gate_result, ["test/b_test.exs"]}
+    assert Enum.map(events(loop, "closed"), & &1.data["task"]) == ["1.1", "1.2"]
+  end
 end

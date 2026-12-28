@@ -180,6 +180,7 @@ fun Gatehouse.OpenSpec.TaskLedger.records/1
 fun Gatehouse.OpenSpec.TaskLedger.records/2
 fun Gatehouse.OpenSpec.TaskLedger.step/0
 fun Gatehouse.OpenSpec.TaskLedger.tasks/1
+fun Gatehouse.OpenSpec.TaskLedger.to_prove/2
 fun Gatehouse.OpenSpec.TaskLedger.unnoted/3
 fun Gatehouse.OpenSpec.TaskLedger.unnoted_once_ticked/4
 fun Gatehouse.OpenSpec.Tasks.current/2
