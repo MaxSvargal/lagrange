@@ -166,9 +166,14 @@ asset_dirs() {
     [ -z "${PREPUSH_ASSETS:-}" ] || printf '%s\n' "$PREPUSH_ASSETS"; } | grep -v -e '\.\.' -e '[^A-Za-z0-9._/-]' | sort -u || true
 }
 
-# Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules.
+# Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules. A tree a cut test
+# run left at mode 0555 is made writable first: `git clean` fails on it, and the run ended before its first check.
 clean_clone() {
   local d ex=()
+  git ls-files -o --directory -z | while IFS= read -r -d '' d; do
+    case "$d" in deps/ | */deps/ | _build/ | */_build/ | node_modules/ | */node_modules/) continue ;; esac
+    chmod -R u+rwX -- "./$d" 2> /dev/null || true
+  done
   while IFS= read -r d; do
     if [ "$d" = . ]; then ex+=(-e /node_modules); elif [ -n "$d" ]; then ex+=(-e "$d/node_modules"); fi
   done < <(asset_dirs)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `lagrange-prepush` makes the untracked files of its clone writable before `git clean`: a read-only tree a cut test run left ended each full check of main before its first step (2026-12-27 and 2026-12-28).
 - The playbook's Galaxy collections stay in the user's cache by the hash of `requirements.yml` (`testing/FR-1599`): a converge at a new platform commit built a fresh tree and stopped while galaxy.ansible.com was down.
 - A light gate in the warm checkout of `lagrange-mix` compares with the sender's `main` (`deployment/FR-2022`): the checkout kept the `main` it was cloned with, so `test_integrity` counted landings of others as the run's own removed assertions.
 - `mix lagrange.loop` takes no fallback slot of `lagrange-mix` (`coding-loop/FR-2170`): with busy seats its VM runs on the newest cached build, and `mix help` and its `status`, `inbox`, `metrics`, `results`, `roadmap` and `log` start at once, also outside a work tree. A slot held over `lagrange_loop_mix_slot_max_s` (7200) seconds no longer counts toward the cap; its holder runs on (`coding-loop/FR-2171`). Converge the loop hosts to apply it.

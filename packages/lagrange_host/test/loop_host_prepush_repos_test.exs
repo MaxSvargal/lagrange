@@ -250,5 +250,24 @@ esac
       assert File.dir?(Path.join(b, "node_modules"))
       refute Enum.any?(log_lines(dir), &(&1 =~ "npm ci")), Enum.join(log_lines(dir), "\n")
     end
+
+    test "a read-only tree a cut test run left is removed and the gate runs", %{tmp_dir: dir} do
+      multi = git(~w(rev-parse develop), cd: Path.join(dir, "srv/git/multi.git"))
+      {_, 0} = helper(dir, ["multi", "develop", multi])
+      File.rm!(wait_exit(dir, multi))
+      File.write!(Path.join(dir, "log"), "")
+
+      tmp = Path.join(clone(dir, "multi"), "apps/a/tmp")
+      kept = Path.join(tmp, "cache")
+      File.mkdir_p!(kept)
+      File.write!(Path.join(kept, "mix.exs"), "")
+      File.chmod!(kept, 0o555)
+      on_exit(fn -> File.chmod(kept, 0o755) end)
+
+      {_, 0} = helper(dir, ["multi", "develop", multi])
+      assert File.read!(wait_exit(dir, multi)) =~ "0"
+      refute File.exists?(tmp)
+      assert Enum.any?(log_lines(dir), &(&1 =~ "mix prepush")), Enum.join(log_lines(dir), "\n")
+    end
   end
 end
