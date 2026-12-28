@@ -125,7 +125,7 @@ defmodule LagrangeHost.LoopHostPrepushCanaryTest do
           &(&1 =~ ~r/^mix deps.get .* at #{sha} docker=unix:\/\/\/run\/user\//)
         )
 
-      gate = Enum.find_index(lines, &(&1 =~ ~r/^mix prepush .* at #{sha} docker=unix:/))
+      gate = Enum.find_index(lines, &(&1 =~ ~r/^mix gatehouse.run prepush .* at #{sha} docker=unix:/))
       assert deps && gate && deps < gate, Enum.join(lines, "\n")
       assert git(~w(rev-parse --abbrev-ref HEAD), cd: clone(dir)) == "HEAD"
       refute File.exists?(Path.join(clone(dir), "junk.txt"))
@@ -162,7 +162,7 @@ defmodule LagrangeHost.LoopHostPrepushCanaryTest do
       assert File.read!(settings(dir)) =~ "PREPUSH_MIRRORS=#{mirrors}\n"
 
       {_, 0} = helper(dir, ["develop"])
-      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* mirrors=#{mirrors} heavy=2$/))
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix gatehouse.run prepush .* mirrors=#{mirrors} heavy=2$/))
     end
   end
 
@@ -205,7 +205,7 @@ defmodule LagrangeHost.LoopHostPrepushCanaryTest do
       refute File.read!(settings(dir)) =~ "PREPUSH_CANARY_PRODUCTS"
       {_, 0} = helper(dir, ["develop"])
       lines = log_lines(dir)
-      assert Enum.any?(lines, &String.starts_with?(&1, "mix prepush "))
+      assert Enum.any?(lines, &String.starts_with?(&1, "mix gatehouse.run prepush "))
       refute Enum.any?(lines, &String.starts_with?(&1, "canary-products"))
     end
   end
@@ -229,7 +229,7 @@ defmodule LagrangeHost.LoopHostPrepushCanaryTest do
       assert File.read!(settings(dir)) =~ "PREPUSH_HEAVY_RUNS=2"
 
       {_, 0} = helper(dir, ["develop"])
-      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* heavy=2$/))
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix gatehouse.run prepush .* heavy=2$/))
     end
   end
 

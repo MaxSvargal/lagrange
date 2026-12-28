@@ -707,6 +707,15 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
       elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
       else mix "$(grep -Eq "^[[:space:]]*check:" mix.exs 2>/dev/null && echo check || echo prepush)" ${since:+--since "$since"}; fi
     }
+    # A run of main sets no refresh command (deployment/FR-416), so a main that moves while its checkout compiles
+    # refuses the gate before its first step. The compile is cached by then: the branches are fetched and the gate
+    # runs once more on the same commit, with minutes in place of the whole compile for main to move in.
+    run_moved() {
+      run_gate; ran=$?
+      [ "$ran" -ne 0 ] && [ "$branch" = main ] && grep -q "prepush refused before its first step: the base is not" "$log" || return "$ran"
+      echo "main moved while the run compiled: fetching it and running the gate once more"
+      git fetch -q --update-head-ok origin "+refs/heads/*:refs/heads/*" && run_gate
+    }
     # The 5-minute load, the second field of the reader; empty when it cannot be read (deployment/FR-395).
     load_now() {
       five=""
@@ -741,7 +750,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     { [ -z "$route_line" ] || printf "%s\n" "$route_line"
     start_wait
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
-      && { run_gate; ran=$?
+      && { run_moved; ran=$?
            # A run the host stopped (no room: 75, killed: 137) runs once more; its green steps are cached.
            case $ran in 75 | 137) echo "host: the run stopped with exit $ran; running it once more"; run_gate ;; *) (exit $ran) ;; esac; } \
       && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } )

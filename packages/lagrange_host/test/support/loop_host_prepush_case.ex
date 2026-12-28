@@ -36,7 +36,7 @@ if [ -n "$gate" ] && [ -n "$STUB_MAIN_MOVES" ]; then
   rc=$?; if [ "$rc" -ne 0 ]; then exit "$rc"; fi
 fi
 if [ -n "$gate" ]; then echo "base: main at $(git rev-parse -q --verify refs/heads/main)"; fi
-if [ "$1" = prepush ] && [ -e "$STUB_MIX_FAIL" ]; then echo "** (Mix) gate refused: boom error"; echo "all fine here"; exit 1; fi
+if [ -n "$gate" ] && [ -e "$STUB_MIX_FAIL" ]; then echo "** (Mix) gate refused: boom error"; echo "all fine here"; exit 1; fi
 |,
     "systemd-run" => ~S|#!/bin/sh
 while [ "${1#--}" != "$1" ]; do

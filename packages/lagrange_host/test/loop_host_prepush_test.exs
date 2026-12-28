@@ -291,9 +291,9 @@ defmodule LagrangeHost.LoopHostPrepushTest do
       {_, 0} = helper(dir, ["develop", sha, since])
       {_, 0} = helper(dir, ["develop", sha])
 
-      assert [with, without] = log_lines(dir) |> Enum.filter(&(&1 =~ "mix prepush"))
-      assert with =~ "mix prepush --since #{since} in", with
-      assert without =~ "mix prepush in", without
+      assert [with, without] = log_lines(dir) |> Enum.filter(&(&1 =~ "mix gatehouse.run prepush"))
+      assert with =~ "mix gatehouse.run prepush --json --since #{since} in", with
+      assert without =~ "mix gatehouse.run prepush --json in", without
     end
   end
 
@@ -397,7 +397,7 @@ defmodule LagrangeHost.LoopHostPrepushTest do
       assert run_exit(dir, s) == "0", log
       refute log =~ "refresh:", log
       assert git(~w(rev-parse HEAD), cd: clone(dir)) == s
-      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* at #{s} /))
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix gatehouse.run prepush .* at #{s} /))
       assert Enum.any?(log_lines(dir), &(&1 =~ "refresh-env LAGRANGE_PREPUSH_CONF="))
     end
 
@@ -414,7 +414,32 @@ defmodule LagrangeHost.LoopHostPrepushTest do
       refute log =~ "refresh:", log
       assert git(~w(rev-parse HEAD), cd: clone(dir)) == a
       assert log =~ "base: main at #{b}", log
-      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* at #{a} /))
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix gatehouse.run prepush .* at #{a} /))
+      refute Enum.any?(log_lines(dir), &(&1 =~ "refresh-env"))
+    end
+
+    @tag scenario: "deployment/FR-416/S4"
+    test "a run of main whose base moved while it compiled fetches it and proves the same commit",
+         %{tmp_dir: dir, mirror: mirror, sha: a} do
+      git(~w(update-ref refs/heads/main #{a}), cd: mirror)
+      b = commit_on(dir, mirror, a, "next", [{"b.txt", "b\n"}])
+      moves = Path.join(dir, "moves.sh")
+
+      # The first gate finds main moved and refuses as the real one does; the second starts.
+      File.write!(moves, """
+      [ -e #{dir}/moved ] && exit 0
+      touch #{dir}/moved
+      git --git-dir=#{mirror} update-ref refs/heads/main #{b}
+      echo "** (Mix) prepush refused before its first step: the base is not the mirror's"
+      exit 1
+      """)
+
+      {_, 0} = helper(dir, ["main", a], [{"STUB_MAIN_MOVES", moves}])
+
+      log = run_log(dir, a)
+      assert run_exit(dir, a) == "0", log
+      assert log =~ "base: main at #{b}", log
+      assert git(~w(rev-parse HEAD), cd: clone(dir)) == a
       refute Enum.any?(log_lines(dir), &(&1 =~ "refresh-env"))
     end
   end
