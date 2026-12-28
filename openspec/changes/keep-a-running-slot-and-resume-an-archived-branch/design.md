@@ -31,3 +31,61 @@
   before each task. A tree lost inside a step ends that run as a platform
   crash, which is started again.
 - D4: The merits already recorded for the five changes stay in the history.
+
+## Forward review
+
+### Related changes
+
+- `answer-in-a-slot-no-other-run-holds` gives an answered run a slot of its own; this change keeps that slot's tree in
+  place while the run lives.
+- `end-a-runs-processes-and-locks-with-it` clears what an ended run leaves in a slot. It is the opposite end of the same
+  life and does not touch a live run.
+- `free-a-change-its-held-loop-keeps` frees a change of a stopped loop; the resume of FR-12299 is what such a change then
+  meets at its start.
+- It extends `coding-loop/FR-447` (the warm pool), `coding-loop/FR-1541` (landing an archived branch) and
+  `testing/FR-1060` (the worktree prune).
+
+### Options
+
+Two-way door: no stored data and no public interface change; reverting the two commits restores the old behaviour.
+
+### Load and time budget
+
+One read of a `.git` file and one stat per task start; one `git cat-file` per archived change at a start. No hot path.
+
+### Complexity
+
+O(changes of a start) for the preflight and O(1) per task for the look at the tree.
+
+### Resource bounds
+
+It starts no process that lives on. A slot held as broken keeps its files until the slot sweep of `Lagrange.Loop.Gc`
+takes it, so the disk it uses is bounded by the pool's size.
+
+### Recursion and re-entry
+
+A replaced tree is looked at again before the next task. A tree lost again is replaced again, and each time costs one
+task start.
+
+### Failure and degraded mode
+
+When no new tree can be placed the run ends with the lost path, the branch and the reason; the branch keeps the work.
+When git cannot read a slot, the run takes another slot, and a pool with no free slot makes it wait as before.
+
+### Security and tenancy
+
+n/a: working trees of the loop host only; no secret and no tenant data.
+
+### Public interface
+
+A new event kind `worktree_replaced` with the lost path, the new path and the branch. Nothing else changes for a reader.
+
+### Observability
+
+The `worktree_replaced` events, and the absence of `refused_start` events with "Unknown item" for the three changes of
+the evidence.
+
+### Second and third step
+
+The next step is to name the remover: a `worktree_replaced` event gives the time to look at. At ten times the slots the
+cost per task stays the same.
