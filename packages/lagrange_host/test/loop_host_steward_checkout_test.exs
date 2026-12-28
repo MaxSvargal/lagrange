@@ -176,6 +176,50 @@ exit 0
     end
   end
 
+  # On 18.12.2026 a killed git left HEAD.lock in the steward's checkout: for ten days it stood on an old commit
+  # and its health pass wrote some 300 false alerts an hour. Run without a play, as the clone flags above.
+  test "a lock a killed git left does not hold a checkout, a fresh one does", %{tmp_dir: dir} do
+    seed_mirror(dir)
+    defaults = YamlElixir.read_from_file!(Path.join(@loop_host, "defaults/main.yml"))
+
+    repo =
+      Path.join(@loop_host, "tasks/repo.yml")
+      |> YamlElixir.read_from_file!()
+      |> Enum.find(&String.contains?(&1["name"], "fetched and put on the row's branch"))
+
+    scripts = [
+      steward: defaults["lagrange_steward_ff_script"],
+      account: Enum.at(repo["ansible.builtin.command"]["argv"], 5)
+    ]
+
+    clones =
+      for {name, script} <- scripts do
+        path = Path.join(dir, "locked-#{name}")
+        git(~w(clone -q --no-local #{mirror(dir)} #{path}))
+        lock = Path.join(path, ".git/HEAD.lock")
+        File.touch!(lock)
+        {path, lock, script}
+      end
+
+    work = Path.join(dir, "work")
+    git(~w(commit --allow-empty -m second), cd: work)
+    git(~w(push #{mirror(dir)} main), cd: work)
+    want = git(~w(rev-parse HEAD), cd: work)
+
+    for {path, lock, script} <- clones do
+      move = fn ->
+        System.cmd("sh", ["-c", script, "sh", path, "main"], stderr_to_stdout: true)
+      end
+
+      assert {"warn: " <> _, 0} = move.()
+      assert File.exists?(lock)
+
+      File.touch!(lock, System.os_time(:second) - 2 * 3600)
+      assert {"moved\n", 0} = move.()
+      assert git(~w(rev-parse HEAD), cd: path) == want
+    end
+  end
+
   @tag scenario: "deployment/FR-441/S3"
   test "the profile names the steward for the account whose database it writes only",
        %{tmp_dir: dir} do

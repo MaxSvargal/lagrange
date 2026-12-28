@@ -440,6 +440,8 @@ lagrange_steward_ff_script: |
   path=$1; branch=$2
   [ -e "$path/.git" ] || exit 0
   cd "$path" || exit 0
+  # A git that was killed leaves its lock, and every later move fails on it; no git here holds one for an hour.
+  find "$(git rev-parse --git-dir)" -maxdepth 1 -name '*.lock' -type f -mmin +60 -exec rm -f {} +
   err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
   want=$(git rev-parse --quiet --verify "refs/remotes/origin/$branch^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }

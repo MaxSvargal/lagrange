@@ -94,6 +94,8 @@
       - |
         path=$1; branch=$2
         cd "$path" || exit 0
+        # A lock a killed git left stops every later move; no git holds one for an hour.
+        find "$(git rev-parse --git-dir)" -maxdepth 1 -name '*.lock' -type f -mmin +60 -exec rm -f {} +
         err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
         [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
         up=refs/remotes/origin/$branch
