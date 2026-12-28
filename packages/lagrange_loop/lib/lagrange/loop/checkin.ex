@@ -95,7 +95,7 @@ defmodule Lagrange.Loop.Checkin do
   end
 
   defp load(opts) do
-    cpus = opts[:cpus] || System.schedulers_online()
+    cpus = opts[:cpus] || Gatehouse.HeavyRun.Seat.load_cpus()
     one = if reader = opts[:load], do: reader.(), else: one_minute()
 
     %{

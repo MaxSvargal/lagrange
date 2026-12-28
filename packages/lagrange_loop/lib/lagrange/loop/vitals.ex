@@ -546,7 +546,7 @@ defmodule Lagrange.Loop.Vitals do
 
   defp read(root, _config, facts) do
     seams = facts[:seams] || []
-    cpus = seams[:cpus] || Seat.cpus()
+    cpus = seams[:cpus] || Seat.load_cpus()
     load = (seams[:load] || fn -> Seat.loads().five end).()
     seats = (seams[:seats] || (&Seat.report/1)).(root)
     free_lanes = max(facts.limit - facts.running, 0)

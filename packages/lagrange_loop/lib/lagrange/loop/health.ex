@@ -177,7 +177,7 @@ defmodule Lagrange.Loop.Health do
   end
 
   defp usage(tick, opts) do
-    cores = opts[:cores] || System.schedulers_online()
+    cores = opts[:cores] || Gatehouse.HeavyRun.Seat.load_cpus()
     load = Keyword.get_lazy(opts, :load, &Limits.load/0)
     if is_nil(load), do: unread()
     max((load || 0) / cores, tick.flight / tick.limit)

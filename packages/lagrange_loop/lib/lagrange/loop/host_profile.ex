@@ -219,7 +219,9 @@ defmodule Lagrange.Loop.HostProfile do
 
     %{
       load: one_minute(linux?),
-      cores: System.schedulers_online(),
+      # The machine's own, not this VM's: a loop started with `+S 8` held a load
+      # of 55 on 64 cores against 8 and kept each check waiting for its limit.
+      cores: Gatehouse.HeavyRun.Seat.load_cpus(),
       proof: proof?(linux?),
       steal: stolen(linux?),
       aged: aged()

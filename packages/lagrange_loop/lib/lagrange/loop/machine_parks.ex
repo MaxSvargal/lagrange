@@ -232,7 +232,7 @@ defmodule Lagrange.Loop.MachineParks do
   # `coding-loop/FR-1946`: a harness park's cause is gone once the host's load is
   # under its cores and its disk over the floor; the watch retries it with no answer.
   defp cleared?(root, %{kind: "harness"}, load) do
-    is_number(load) and load < System.schedulers_online() and
+    is_number(load) and load < Gatehouse.HeavyRun.Seat.load_cpus() and
       match?(:ok, Gatehouse.Disk.status(:precommit, root: root))
   end
 

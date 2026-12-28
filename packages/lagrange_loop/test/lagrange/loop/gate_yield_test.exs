@@ -148,4 +148,13 @@ defmodule Lagrange.Loop.GateYieldTest do
 
     assert HostProfile.proof_unit?(cgroup)
   end
+
+  # The invariant: a loop VM with few schedulers still holds the machine's load
+  # against the machine's cores.
+  @tag scenario: "coding-loop/FR-673/S1"
+  test "the host reading gives the machine's cores, not this VM's schedulers" do
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_SEAT_CPUS" => "4096"})
+
+    assert HostProfile.reading().cores == 4096
+  end
 end
