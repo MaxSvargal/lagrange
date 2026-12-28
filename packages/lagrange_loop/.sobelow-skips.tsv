@@ -1,2 +1,3 @@
 check	file	line_text	reason
 Misc.BinToTerm	lib/lagrange/loop/warm.ex	{:ok, :erlang.binary_to_term(bytes)}	Reads a Mix manifest the seed copied into a loop slot on the same host from a build the loop ran itself; no outside input names or fills it.
+Misc.BinToTerm	lib/lagrange/loop/warm.ex	:erlang.binary_to_term(bytes, [:safe])	Reads the scm stamp Mix wrote in a build of the loop's own slot, decoded with :safe; an unreadable stamp counts as another build.
