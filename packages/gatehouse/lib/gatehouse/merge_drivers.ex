@@ -12,8 +12,8 @@ defmodule Gatehouse.MergeDrivers do
 
   `regenerate` keeps the base side so the merge goes on; `regenerate/2`
   then rewrites each such file from its writer on the merged tree and
-  commits it in the merge. The writer of a package snapshot is built in; any
-  other is the mix task `merge_writers:` in `.gatehouse.exs` names for the
+  commits it in the merge. The writer of a package snapshot and of a file with
+  a generated Ash region is built in; any other is the mix task `merge_writers:` in `.gatehouse.exs` names for the
   file's glob (`coding-loop/FR-2691`).
 
   `po` merges a gettext catalog by entry (`Gatehouse.MergeDrivers.Po`,
@@ -25,6 +25,8 @@ defmodule Gatehouse.MergeDrivers do
 
   @box ~r/\A(?<head>\s*- \[)(?<box>[ xX~])(?<tail>\].*)\z/s
   @writers %{"api.snapshot" => :api, "test_kit.snapshot" => :test_kit}
+  @ash_marker "<!-- ash-derived:start"
+  @ash_writer ["gatehouse.openspec.ash_sync"]
   @unset ["MIX_ENV", "MIX_DEPS_PATH", "MIX_BUILD_PATH", "MIX_BUILD_ROOT", "MIX_LOCKFILE"]
 
   @doc """
@@ -154,13 +156,14 @@ defmodule Gatehouse.MergeDrivers do
   def regenerate(dir, before, env \\ []) do
     with {:ok, paths} <- generated(dir, before),
          {built_in, rest} = Enum.split_with(paths, &Map.has_key?(@writers, Path.basename(&1))),
+         {sections, rest} = Enum.split_with(rest, &ash_section?(dir, &1)),
          :ok <- write_all(dir, built_in),
+         :ok <- write_sections(dir, sections, env),
          :ok <- run_writers(dir, rest, env) do
       commit(dir, paths, env)
     end
   end
 
-  @ash_marker "<!-- ash-derived:start"
   @ash_subject "specs: regenerate Ash sections"
   @snapshots ["*.snapshot"]
   @snapshot_subject "api: regenerate package snapshots"
@@ -176,7 +179,7 @@ defmodule Gatehouse.MergeDrivers do
   @spec ash_sections(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
   def ash_sections(dir, env \\ []) do
     with :ok <-
-           derived(dir, env, ["gatehouse.openspec.ash_sync"], ["*.md"], @ash_subject, fn ->
+           derived(dir, env, @ash_writer, ["*.md"], @ash_subject, fn ->
              match?({_, 0}, git(dir, ["grep", "-q", "-F", @ash_marker, "--", "*.md"], env))
            end) do
       derived(dir, env, ["gatehouse.api", "--write"], @snapshots, @snapshot_subject, fn ->
@@ -198,6 +201,17 @@ defmodule Gatehouse.MergeDrivers do
       {:halt, error} -> error
       _nothing_to_regenerate -> :ok
     end
+  end
+
+  # A file with an Ash region has a built-in writer, the task `ash_sections/2` runs.
+  defp ash_section?(dir, path), do: File.read!(Path.join(dir, path)) =~ @ash_marker
+
+  defp write_sections(_dir, [], _env), do: :ok
+
+  defp write_sections(dir, _paths, env) do
+    with {:cont, :ok} <- mix_writer(dir, @ash_writer, env),
+         do: :ok,
+         else: ({:halt, error} -> error)
   end
 
   defp run_writers(_dir, [], _env), do: :ok

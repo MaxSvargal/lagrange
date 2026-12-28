@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Gatehouse.MergeDrivers.regenerate/3` writes a file with a generated Ash region by `mix gatehouse.openspec.ash_sync`, so a product declares its `contract.md` files `merge=regenerate` and names no writer (`coding-loop/FR-2691`).
 - A gate step that takes the gate's VM over its memory ceiling is killed and red, and the steps after it run; the VM halted with 137 before (`verification/FR-10635`).
 - Credo runs in a child VM of at most 8 schedulers, over selected files too (`verification/FR-10636`): beside the tables a compile left in the gate's VM it passed the ceiling, and the gate ended with 137.
 - `source_rules` needs the compile step only when the project names or ships rule modules of its own, or a dependency's rule modules are not built (`deployment/FR-9364`).

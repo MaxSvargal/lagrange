@@ -17,7 +17,7 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
     File.write!(mix, """
     #!/bin/sh
     echo "$@" >> #{calls}
-    sed -i 's/stale/current/' #{@contract}
+    perl -pi -e 's/stale/current/' #{@contract}
     """)
 
     File.chmod!(mix, 0o755)
@@ -53,6 +53,35 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
     assert git(repo, ~w(rev-list --count HEAD)) == "2"
   end
 
+  # Two landings of 2026-12-28 stopped on sections both sides had regenerated.
+  test "sections both sides regenerated merge and are written on the merged tree",
+       %{repo: repo, mix: mix, calls: calls} do
+    section = &"<!-- ash-derived:start -->\n#{&1}\n<!-- ash-derived:end -->\n"
+
+    GitFixture.repo!(repo, %{
+      ".gitattributes" => "openspec/specs/*/contract.md merge=regenerate\n",
+      @contract => section.("stale"),
+      "mix.lock" => "lock\n"
+    })
+
+    git(repo, ~w(config user.email t@example.com))
+    git(repo, ~w(config user.name t))
+    MergeDrivers.register(repo, "tasks_merge.exs")
+    git(repo, ~w(branch -q other))
+    File.write!(Path.join(repo, @contract), section.("ours"))
+    git(repo, ~w(commit -qam ours))
+    before = git(repo, ~w(rev-parse HEAD))
+    git(repo, ~w(switch -q other))
+    File.write!(Path.join(repo, @contract), section.("theirs"))
+    git(repo, ~w(commit -qam theirs))
+    git(repo, ["merge", "-q", "--no-edit", before])
+
+    assert Config.with_scoped(:mix, mix, fn -> MergeDrivers.regenerate(repo, before) end) == :ok
+    assert File.read!(calls) == "gatehouse.openspec.ash_sync\n"
+    assert File.read!(Path.join(repo, @contract)) == section.("current")
+    assert git(repo, ~w(status --porcelain)) == ""
+  end
+
   test "a stale api.snapshot lands as its own derived commit", %{repo: repo, calls: calls} do
     GitFixture.repo!(repo, %{"packages/a/api.snapshot" => "stale\n", "mix.lock" => "lock\n"})
     git(repo, ~w(config user.email t@example.com))
@@ -64,7 +93,7 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
     File.write!(mix, """
     #!/bin/sh
     echo "$@" >> #{calls}
-    sed -i 's/stale/current/' packages/a/api.snapshot
+    perl -pi -e 's/stale/current/' packages/a/api.snapshot
     """)
 
     File.chmod!(mix, 0o755)
