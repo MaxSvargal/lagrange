@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
     reason:
       "sets LAGRANGE_LOOP_HOST and the turns limit, and the watch tick reads the :lagrange_loop application env other tests set"
 
-  alias Lagrange.Loop.{Decide, HostProfile, Limits, MainRepair, Slot, Status, Watch}
+  alias Lagrange.Loop.{HostProfile, Limits, MainRepair, Slot, Status, Watch}
   alias Lagrange.Loop.Store.{Loop, TaskRun}
 
   setup %{dir: dir} do
@@ -153,23 +153,6 @@ defmodule Lagrange.Loop.WatchSlotRoomTest do
     assert [{"c", reason}] = decision.waiting
     assert reason =~ "no free slot of #{pool.dir}"
     assert reason =~ "1 due to a waiting start"
-  end
-
-  # An ended loop's run whose answer is recorded.
-  defp answered!(root, change) do
-    loop = loop!(root, change)
-
-    run =
-      Ash.create!(
-        TaskRun,
-        %{loop_id: loop.id, repo_root: root, change: change, task: "1.1", branch: "loop/a/1"},
-        action: :start
-      )
-
-    run = Ash.update!(run, %{ask: "which sku?", ref: "refs/loop/a/1.1"}, action: :park)
-    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
-    {:ok, :decided, _} = Decide.decide(root, {:run, run.id}, "a", person: "ann", surface: "cli")
-    run
   end
 
   @tag scenario: "coding-loop/FR-10473/S2"

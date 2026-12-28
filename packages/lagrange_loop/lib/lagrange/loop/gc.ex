@@ -63,18 +63,7 @@ defmodule Lagrange.Loop.Gc do
         MapSet.new(for {kind, _, b} <- tree, kind in [:unclean, :aged], b, do: b)
       )
 
-    # A loop that ended holds no slot, parked or not: `return_slot/3` keeps a
-    # parked run's changes first (`coding-loop/FR-587`). A parked loop whose run
-    # an answer resumed holds the slot the answer took until its turn ends, and
-    # a slot whose taker lives is held from its take (`coding-loop/FR-836`).
-    holders =
-      MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome) or answering?(l), do: l.id)
-
-    slots =
-      for {path, owner} <- Slot.held(opts[:slots]),
-          not MapSet.member?(holders, owner),
-          not Slot.live?(path),
-          do: {:slot, path, base, owner}
+    slots = slots(root, base, opts[:slots])
 
     leaving =
       MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _, _} <- slots, do: p))
@@ -100,6 +89,40 @@ defmodule Lagrange.Loop.Gc do
 
     worktrees ++
       aged ++ unclean ++ slots ++ gone ++ Enum.map(interrupted, &{:interrupted, &1.id}) ++ held
+  end
+
+  @doc """
+  The `:slot` actions of `plan/3` alone: each slot of the pool directory `dir`
+  whose holder has ended. It reads the loops that hold a slot and asks git
+  nothing, so a watch may ask it every tick; `plan/3` also asks git for each
+  loop branch of the repository.
+  """
+  @spec slots(Path.t(), String.t(), Path.t() | nil) :: [tuple()]
+  def slots(root, base, dir) do
+    held = for {path, owner} <- Slot.held(dir), not Slot.live?(path), do: {path, owner}
+    owners = for {_, owner} <- held, uuid?(owner), uniq: true, do: owner
+
+    # A loop that ended holds no slot, parked or not: `return_slot/3` keeps a
+    # parked run's changes first (`coding-loop/FR-587`). A parked loop whose run
+    # an answer resumed holds the slot the answer took until its turn ends, and
+    # a slot whose taker lives is held from its take (`coding-loop/FR-836`).
+    {kept, _ended, interrupted} = sort(loops_of(root, owners), parked_runs(root))
+
+    holders =
+      MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome) or answering?(l), do: l.id)
+
+    for {path, owner} <- held,
+        not MapSet.member?(holders, owner),
+        do: {:slot, path, base, owner}
+  end
+
+  defp loops_of(_root, []), do: []
+
+  defp loops_of(root, ids) do
+    Loop
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.read!()
   end
 
   # Every worktree on a `plan/` or `loop/` branch, and the recorded worktree

@@ -3525,13 +3525,7 @@ defmodule Lagrange.Loop.Watch do
   # returns the slots of loops that ended and builds the seed of the base's lock key
   # when it is not whole (`:warm`, the options of `Lagrange.Loop.Warm.refresh/4`).
   defp return_slots(root, commit, opts) do
-    if pool = pool(opts) do
-      returned =
-        for {:slot, _, _, _} = a <- Gc.plan(root, commit, slots: pool.dir, worktrees: false),
-            do: a
-
-      Gc.apply(root, returned)
-    end
+    if pool = pool(opts), do: Gc.apply(root, Gc.slots(root, commit, pool.dir))
   end
 
   defp warm(root, commit, opts) do

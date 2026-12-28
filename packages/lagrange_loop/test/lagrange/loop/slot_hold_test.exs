@@ -74,4 +74,15 @@ defmodule Lagrange.Loop.SlotHoldTest do
     assert git!(a.slot, ["branch", "--show-current"]) == ""
     assert git!(a.slot, ["rev-parse", "HEAD"]) == git!(root, ["rev-parse", "main"])
   end
+
+  # Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- slots/3 lists the slots of plan/3, which asks git
+  test "the slots of ended loops are listed without git, as the watch asks each tick",
+       %{root: root, pool: pool} do
+    a = answering!(root, pool)
+    assert Gc.slots(root, "main", pool.dir) == []
+
+    File.write!(a.slot <> ".hold", "#{exited_pid()} Thu Jan 1 00:00:00 1970")
+    File.rename!(Path.join(root, ".git"), Path.join(root, ".git-away"))
+    assert Gc.slots(root, "main", pool.dir) == [{:slot, a.slot, "main", a.loop.id}]
+  end
 end
