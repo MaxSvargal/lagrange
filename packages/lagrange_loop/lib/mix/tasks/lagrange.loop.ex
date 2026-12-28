@@ -380,6 +380,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["deploy"] when staging ->
         with_repo(fn -> as_runner(fn -> deploy_staging(opts) end) end)
 
+      ["after_landing"] ->
+        with_repo(fn -> after_landing(opts) end)
+
       ["pause"] when provider != nil ->
         provider_pause(opts, profile)
 
@@ -658,6 +661,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
        pool_size: Map.fetch!(@pool_sizes, role),
        parameters: [application_name: "lagrange-loop:" <> name]
      ] ++ @stall_bounds}
+  end
+
+  # `coding-loop/FR-684`: the unit's command reads the head itself, the newest one.
+  defp after_landing(opts) do
+    root = cwd()
+    base = opts[:base] || Gatehouse.Base.ref(root)
+    commit = Lagrange.Loop.Git.run!(root, ["rev-parse", base <> "^{commit}"])
+    outcome = Lagrange.Loop.AfterLanding.run(root, Lagrange.Loop.Config.load(root), commit)
+    Mix.shell().info("after_landing: #{outcome} at #{String.slice(commit, 0, 12)}")
   end
 
   defp pin_raise(dep, opts) do

@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Watch do
 
   @answer_unit "lagrange-answer-"
   @staging_unit "lagrange-staging-"
+  @after_landing_unit "lagrange-after-landing-"
 
   require Ash.Query
   require Logger
@@ -286,7 +287,8 @@ defmodule Lagrange.Loop.Watch do
 
       beside(opts, "after_landing", fn ->
         step(root, "after_landing", fn ->
-          Lagrange.Loop.AfterLanding.start(root, config, commit)
+          detach = after_landing_detach(root, base, opts)
+          Lagrange.Loop.AfterLanding.start(root, config, commit, detach)
         end)
       end)
 
@@ -1009,19 +1011,39 @@ defmodule Lagrange.Loop.Watch do
   defp staging_detach(root, base, opts) do
     if opts[:start] == :unit do
       fn _green ->
-        name = @staging_unit <> Integer.to_string(:erlang.phash2(root), 36)
         command = ["deploy", "--staging", "--base", base, "--by", "rule:watch"]
 
-        cond do
-          active?(name, path(opts)) ->
-            {:waiting, "the staging deploy runs in #{name}"}
-
-          true ->
-            case systemd_run(root, {name, nil}, [], command, opts) do
-              {_, 0} -> {:started, name}
-              {out, code} -> {:waiting, "systemd-run exited #{code}: #{String.trim(out)}"}
-            end
+        case detached(root, @staging_unit, command, opts) do
+          {:running, name} -> {:waiting, "the staging deploy runs in #{name}"}
+          {:error, why} -> {:waiting, why}
+          started -> started
         end
+      end
+    end
+  end
+
+  # `coding-loop/FR-684`: a slow after-landing command holds no tick and outlives the watch.
+  defp after_landing_detach(root, base, opts) do
+    if opts[:start] == :unit do
+      fn ->
+        case detached(root, @after_landing_unit, ["after_landing", "--base", base], opts) do
+          {:error, why} -> raise "the after-landing commands did not start: #{why}"
+          {state, _name} -> state
+        end
+      end
+    end
+  end
+
+  # `mix lagrange.loop COMMAND` in the unit of `prefix` and this checkout, one at a time.
+  defp detached(root, prefix, command, opts) do
+    name = prefix <> Integer.to_string(:erlang.phash2(root), 36)
+
+    if active?(name, path(opts)) do
+      {:running, name}
+    else
+      case systemd_run(root, {name, nil}, [], command, opts) do
+        {_, 0} -> {:started, name}
+        {out, code} -> {:error, "systemd-run exited #{code}: #{String.trim(out)}"}
       end
     end
   end

@@ -224,6 +224,15 @@ defmodule Lagrange.Loop.Commands do
       usage: [{"deliver RUN [--agent-cli PATH]", "delivers the recorded answers of RUN"}]
     },
     %{
+      name: "after_landing",
+      takes: [:base],
+      mcp: false,
+      hidden: true,
+      usage: [
+        {"after_landing [--base REF]", "runs the after-landing commands at the newest base head"}
+      ]
+    },
+    %{
       name: "decide",
       takes: [:by, :agent_cli],
       usage: [

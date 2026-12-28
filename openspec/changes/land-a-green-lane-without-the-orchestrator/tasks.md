@@ -27,6 +27,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/after_landing_test.exs -- "each command runs once per base head, in order"
   Result: stopping the run at the first failing command failed "a failing command opens one item and the next command still runs" alone. The test calls `AfterLanding.run/3` directly; the call in `Watch.tick/2` is covered only by `watch_test.exs` staying green.
 
+- [x] 3.2 After SCR-002: write `coding-loop/FR-684/S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_after_landing_test.exs`, over `Watch.tick/2` with a stub `systemd-run`; red on the base, where no unit is started. Then start the commands through the unit helper the staging deploy uses, with the hidden command `mix lagrange.loop after_landing`. {after: 3.1} {tokens: 40000} {subject: Run the after-landing commands in a unit of their own}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_after_landing_test.exs test/lagrange/loop/after_landing_test.exs` green (5 tests).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `AfterLanding.start/4` got no detach, so the watch's own process ran the commands
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_after_landing_test.exs -- "a slow command runs in its own unit, the tick starts a change, the newest head runs once"
+  Result: red as well with the check of the running unit dropped (a second unit started) and with the recorded head ignored (a unit at a head already run).
+
 ## 4. The push guard
 
 - [x] 4.1 Write `coding-loop/FR-685/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs`, with a local bare `origin` and, for S2, `remote.origin.pushurl` set to `ssh://git@example.invalid/x.git`; S2 red on the base, where the push is tried. Then add the check of design D5 to `Lagrange.Loop.Land`. Oracle: a check of the fetch URL alone passes the pushurl of S2 and fails it. {tokens: 40000}
