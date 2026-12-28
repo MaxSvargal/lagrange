@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-28
+status: draft
+level: process
+metric: hand_unsticks_per_day lower
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: orchestrator
+priority: 1

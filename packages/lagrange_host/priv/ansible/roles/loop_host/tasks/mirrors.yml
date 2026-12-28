@@ -201,7 +201,8 @@
       {{ (lagrange_loop_repos | selectattr('forward', 'defined') | map(attribute='name') | list)
          + (lagrange_loop_repos | selectattr('canary', 'defined') | selectattr('canary') | map(attribute='name') | list)
          + (lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | list)
-         + (lagrange_loop_check_hosts | map(attribute='repos') | flatten) }}
+         + (lagrange_loop_check_hosts | map(attribute='repos') | flatten)
+         + [lagrange_loop_self_converge] }}
 
 # deployment/FR-2302: the converge prints each mirror's forward list and names each target its hook held and no longer
 # does. The lists are read from the hooks themselves, before and after rendering, so a target left by an older render

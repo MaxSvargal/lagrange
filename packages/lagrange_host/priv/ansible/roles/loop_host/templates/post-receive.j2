@@ -8,6 +8,7 @@
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
 # and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`),
 # and, for a row marked prepush, writes the sha a push moved main to as lagrange-check-request, which lagrange-check.path proves (`deployment/FR-9340`).
+# and, for the row lagrange_loop_self_converge names, asks root's lagrange-self-converge for it, when the pusher is the loop owner (`deployment/FR-12260`).
 # A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`),
 # and sends none to a target that advertises no push options (`deployment/FR-2047`).
 # With a fleet, a row of a product the fleet places here carries the fleet's next holder as its forward and nothing else,
@@ -30,6 +31,12 @@ while read -r _old new ref; do
     refs/heads/* | refs/tags/*) case "$new" in *[!0]*) ;; *) dels="$dels :$ref" ;; esac ;;
   esac
 done
+{% if item.name == lagrange_loop_self_converge %}
+requests={{ lagrange_loop_self_converge_state }}/request
+if [ -n "$landed" ] && [ -w "$requests" ]; then
+  printf '%s\n' "$landed" > "$requests/sha.$$" && mv "$requests/sha.$$" "$requests/sha"
+fi
+{% endif %}
 {% if item.canary | default(false) %}
 if [ -n "$landed" ]; then
   printf '%s\n' "$landed" > lagrange-canary-request.$$ && mv lagrange-canary-request.$$ lagrange-canary-request

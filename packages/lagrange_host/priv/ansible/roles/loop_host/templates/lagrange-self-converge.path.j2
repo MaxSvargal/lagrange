@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-12260); a hand edit is restored.
+[Unit]
+Description=Converge this host after a landing on the main of {{ lagrange_loop_self_converge }}
+
+[Path]
+PathChanged={{ lagrange_loop_self_converge_state }}/request/sha
+Unit=lagrange-self-converge.service
+
+[Install]
+WantedBy=paths.target

@@ -178,6 +178,14 @@ lagrange_loop_deploy_notice: ""
 # Whether this host deploys a green landing (deployment/FR-1496). A loop host whose staging runs on another host sets
 # false: each landing built a whole release there that nothing served.
 lagrange_loop_deploy_after_landing: true
+# The mirror whose landed main this host converges itself from, as root (`deployment/FR-12260`), by its row's name;
+# empty converges nothing. Whatever lands on that main then runs here as root.
+lagrange_loop_self_converge: ""
+lagrange_loop_self_converge_bin: /usr/local/sbin/lagrange-self-converge
+lagrange_loop_self_converge_kit: /etc/lagrange/self-converge
+lagrange_loop_self_converge_state: /var/lib/lagrange-self-converge
+lagrange_loop_self_converge_units: /etc/systemd/system
+lagrange_loop_self_converge_owner: root
 # The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
 # and ends, the reader, the stream in a directory of the loop group, and the unit that writes `lost` at boot.
 # Off, the writer, the reader and the boot unit are removed, so the gates record nothing, and the stream is kept.

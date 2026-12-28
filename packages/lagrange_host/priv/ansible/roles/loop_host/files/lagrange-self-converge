@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-12260).
+#
+# Converge this host from the landed main of its Lagrange mirror, as root:
+#   lagrange-self-converge MIRROR HOST
+#
+# The mirror's post-receive hook writes the sha a push moved main to in STATE/request/sha, a directory only the loop
+# owner writes. This takes the newest sha there. A sha the mirror's main does not hold, or one that does not descend
+# from the commit this host was last converged to, is refused. When neither the roles nor services.env differ between
+# the two commits, only the host's source record moves. Otherwise the roles of that commit, and nothing else of it,
+# are unpacked in STATE/src and the play the last operator converge left in KIT (its playbook, inventory, collections
+# and vars.json) runs here with them. Each request ends in one `converge` verdict row. A refused or failed one exits 1,
+# so the failed unit is an alert in the inbox (deployment/FR-1616), and the next landing starts from the same commit.
+set -uo pipefail
+
+[ $# -eq 2 ] || { printf 'usage: lagrange-self-converge MIRROR HOST\n' >&2; exit 2; }
+mirror="$1"
+host="$2"
+kit="${LAGRANGE_SELF_CONVERGE_KIT:-/etc/lagrange/self-converge}"
+state="${LAGRANGE_SELF_CONVERGE_STATE:-/var/lib/lagrange-self-converge}"
+source="${LAGRANGE_SOURCE_FILE:-/etc/lagrange/lagrange-source}"
+verdict="${LAGRANGE_VERDICT:-/usr/local/bin/lagrange-verdict}"
+paths=(':(glob)packages/*/priv/ansible/**' services.env)
+name="$(basename "$mirror" .git)"
+
+mgit() { git --git-dir="$mirror" "$@"; }
+row() { [ ! -x "$verdict" ] || "$verdict" "$@" || true; }
+
+# The play of commit $1 over the kit; its output goes to stdout.
+play() {
+  local sha="$1" roles="$kit/ansible/roles" collections="$kit/ansible/.collections" dir core
+  rm -rf "$state/src" && mkdir -p "$state/src" || return 1
+  mgit archive "$sha" -- "${paths[@]}" | tar -x -C "$state/src" || return 1
+  for dir in "$state"/src/packages/*/priv/ansible/roles; do roles="$roles:$dir"; done
+  core="$(cat "$kit/ansible/tools.pin" "$state/src/packages/lagrange_host/priv/ansible/tools.pin" 2>/dev/null \
+    | sed -n 's/^ANSIBLE_CORE=//p' | head -n 1)"
+  [ -n "$core" ] || { printf 'no ANSIBLE_CORE pin\n'; return 1; }
+  cd "$kit/ansible" && env ANSIBLE_NOCOLOR=1 ANSIBLE_ROLES_PATH="$roles" ANSIBLE_COLLECTIONS_PATH="$collections" \
+    LAGRANGE_HOST_ANSIBLE="$kit/ansible" LAGRANGE_SERVICES_FILE="$state/src/services.env" \
+    uvx --from "ansible-core==$core" ansible-playbook site.yml -i inventory/hosts.yml -l "$host" \
+    -e ansible_connection=local -e "@$kit/vars.json" \
+    -e "{\"lagrange_source\": {\"commit\": \"$sha\", \"ref\": \"main\", \"dirty\": false}}" --tags base,loop_host
+}
+
+# One request for $1.
+converge() {
+  local sha="$1" from run="${INVOCATION_ID:-$$}-${1:0:8}" log="$state/logs/converge-${1:0:8}.log" why
+  refuse() {
+    printf 'converge %s refused: %s\n' "${sha:0:8}" "$1" >&2
+    row end converge "$sha" "$run" 1 repo="$name" status=red failed="$2" note="$1"
+    return 1
+  }
+  mgit merge-base --is-ancestor "$sha" refs/heads/main 2>/dev/null \
+    || { refuse "the mirror's main does not hold it" main; return 1; }
+  from="$(cat "$state/done" 2>/dev/null || sed -n 's/^commit //p' "$source")"
+  mgit merge-base --is-ancestor "$from" "$sha" 2>/dev/null \
+    || { refuse "it does not descend from the converged ${from:0:8}" ancestry; return 1; }
+  if mgit diff --quiet "$from" "$sha" -- "${paths[@]}"; then
+    sed -i.old "s/^commit .*/commit $sha/" "$source" && rm -f "$source.old"
+    row end converge "$sha" "$run" 0 repo="$name" note="no role differs from ${from:0:8}"
+  else
+    mkdir -p "$state/logs"
+    row started converge "$sha" "$run" repo="$name" log="$log"
+    if ! (play "$sha") > "$log" 2>&1; then
+      why="$(grep -E '^(fatal|failed|ERROR)' "$log" | tail -n 1)"
+      refuse "$(printf '%s' "${why:-$(tail -n 1 "$log")}" | tr '"\\' "' " | cut -c 1-300); log $log" play
+      return 1
+    fi
+    row end converge "$sha" "$run" 0 repo="$name" log="$log" note="converged from ${from:0:8}"
+  fi
+  printf '%s\n' "$sha" > "$state/done.new" && mv "$state/done.new" "$state/done"
+  printf 'converge %s done\n' "${sha:0:8}"
+}
+
+status=0
+while sha="$(head -c 64 "$state/request/sha" 2>/dev/null | tr -d '[:space:]')" && [ -n "$sha" ]; do
+  rm -f "$state/request/sha"
+  case "$sha" in *[!0-9a-f]*) printf 'no sha in the request\n' >&2; status=1; continue ;; esac
+  if converge "$sha"; then status=0; else status=1; fi
+done
+exit "$status"

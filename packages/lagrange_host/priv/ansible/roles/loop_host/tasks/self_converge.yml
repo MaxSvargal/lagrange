@@ -1,0 +1,102 @@
+# The host converges itself from each landing on its Lagrange mirror's main (`deployment/FR-12260`, `FR-12261`):
+# root's own copy of the play that converged it last, the request directory only the loop owner writes, and the units.
+- name: Without a self-converging mirror, the path unit is stopped
+  ansible.builtin.command: systemctl disable --now lagrange-self-converge.path
+  register: lagrange_self_converge_off
+  changed_when: lagrange_self_converge_off.rc == 0
+  failed_when: false
+  when: lagrange_loop_self_converge | length == 0
+
+- name: Root's directories of the self converge
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default(lagrange_loop_self_converge_owner) }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ lagrange_loop_self_converge_kit }}", mode: "0755"}
+    - {path: "{{ lagrange_loop_self_converge_state }}", mode: "0755"}
+    - {path: "{{ lagrange_loop_self_converge_state }}/request", mode: "0755", owner: "{{ lagrange_loop_owner.name }}"}
+  loop_control:
+    label: "{{ item.path }}"
+  when: lagrange_loop_self_converge | length > 0
+
+# A self converge runs from the kit, so it has nothing to copy; a converge from elsewhere packs its own play here.
+- name: The play's playbook, inventory, pins and collections, as root's own copy
+  when:
+    - lagrange_loop_self_converge | length > 0
+    - playbook_dir != lagrange_loop_self_converge_kit ~ '/ansible'
+  block:
+    - name: The caller's copy of the play
+      ansible.builtin.tempfile:
+        suffix: .tar
+      delegate_to: localhost
+      become: false
+      register: lagrange_self_converge_tar
+      changed_when: false
+
+    - name: The caller packs the play
+      ansible.builtin.command:
+        argv: [tar, -cf, "{{ lagrange_self_converge_tar.path }}", -C, "{{ playbook_dir }}", "."]
+      environment: {COPYFILE_DISABLE: "1"}
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: The packed play on the host
+      ansible.builtin.copy:
+        src: "{{ lagrange_self_converge_tar.path }}"
+        dest: "{{ lagrange_loop_self_converge_kit }}/ansible.tar"
+        owner: "{{ lagrange_loop_self_converge_owner }}"
+        mode: "0600"
+      register: lagrange_self_converge_packed
+
+    - name: The play in the kit, with nothing an earlier one left
+      ansible.builtin.command: sh -c 'umask 022 && rm -rf ansible && mkdir ansible && tar -xf ansible.tar --no-same-owner -C ansible'
+      args:
+        chdir: "{{ lagrange_loop_self_converge_kit }}"
+      when: lagrange_self_converge_packed is changed
+      changed_when: true
+
+  always:
+    - name: The caller's copy is removed
+      ansible.builtin.file:
+        path: "{{ lagrange_self_converge_tar.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      when: lagrange_self_converge_tar.path is defined
+
+- name: The values the caller passed beside the inventory
+  ansible.builtin.copy:
+    content: >-
+      {{ {'lagrange_admin_verified': true, 'lagrange_loop_repos': lagrange_loop_repos}
+         | combine({'lagrange_fleet': lagrange_fleet} if lagrange_fleet is defined else {}) | to_nice_json }}
+    dest: "{{ lagrange_loop_self_converge_kit }}/vars.json"
+    owner: "{{ lagrange_loop_self_converge_owner }}"
+    mode: "0644"
+  when: lagrange_loop_self_converge | length > 0
+
+- name: The helper that converges this host from a landed commit
+  ansible.builtin.copy:
+    src: lagrange-self-converge
+    dest: "{{ lagrange_loop_self_converge_bin }}"
+    owner: "{{ lagrange_loop_self_converge_owner }}"
+    mode: "0755"
+  when: lagrange_loop_self_converge | length > 0
+
+- name: Its units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_loop_self_converge_units }}/{{ item }}"
+    owner: "{{ lagrange_loop_self_converge_owner }}"
+    mode: "0644"
+  loop: [lagrange-self-converge.path, lagrange-self-converge.service]
+  register: lagrange_self_converge_units_written
+  when: lagrange_loop_self_converge | length > 0
+
+- name: The path unit runs, now and after a reboot
+  ansible.builtin.command: sh -c 'systemctl daemon-reload && systemctl enable --now lagrange-self-converge.path'
+  when: lagrange_self_converge_units_written is changed
+  changed_when: true
