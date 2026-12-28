@@ -116,7 +116,7 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
     assert {_, 0} = run(host)
 
     assert plays(host) == []
-    assert File.read!(Path.join(dir, "source")) == "commit #{sha}\nref x\ntags base,loop_host\n"
+    assert File.read!(Path.join(dir, "source")) == "commit #{sha}\nref main\ntags base,loop_host\n"
     assert ended(host) == [{sha, "green", []}]
   end
 

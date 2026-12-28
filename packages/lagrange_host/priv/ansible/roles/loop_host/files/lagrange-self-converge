@@ -56,7 +56,7 @@ converge() {
   mgit merge-base --is-ancestor "$from" "$sha" 2>/dev/null \
     || { refuse "it does not descend from the converged ${from:0:8}" ancestry; return 1; }
   if mgit diff --quiet "$from" "$sha" -- "${paths[@]}"; then
-    sed -i.old "s/^commit .*/commit $sha/" "$source" && rm -f "$source.old"
+    sed -i.old -e "s/^commit .*/commit $sha/" -e "s/^ref .*/ref main/" "$source" && rm -f "$source.old"
     row end converge "$sha" "$run" 0 repo="$name" note="no role differs from ${from:0:8}"
   else
     mkdir -p "$state/logs"
