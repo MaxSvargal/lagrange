@@ -63,7 +63,8 @@
 #
 #   A command that reads only the source tree runs at once in the caller's own tree, on the build that tree has
 #   (deployment/FR-9364): `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only readonly, test_integrity,
-#   task_ledger and source_rules. It takes no seat, no room and no slot, and compiles nothing. One that cannot start so,
+#   task_ledger and source_rules. So does `gatehouse.seat.install`, which registers the repository in this account's own
+#   file. It takes no seat, no room and no slot, and compiles nothing. One that cannot start so,
 #   with no build of its task, a formatter plugin that is not built or rule modules the project compiles itself, goes to a
 #   seat as above.
 #
@@ -464,6 +465,7 @@ in_place() {
   case "$task" in
     format) ;;
     gatehouse.openspec.task) module=Gatehouse.Openspec.Task app=gatehouse_openspec ;;
+    gatehouse.seat.install) module=Gatehouse.Seat.Install ;;
     gatehouse.step)
       module=Gatehouse.Step
       [ -n "${args[1]:-}" ] || return 0

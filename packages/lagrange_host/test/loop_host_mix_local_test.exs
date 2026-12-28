@@ -586,6 +586,24 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
              ~r/Gatehouse\.Openspec\.Task c 1\.1 in #{Path.basename(work)} nice 19 run local only 1/
   end
 
+  @tag scenario: "deployment/FR-9364/S3"
+  test "the seat registration runs on this host's build, never on a seat", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    beam = "lib/gatehouse/ebin/Elixir.Mix.Tasks.Gatehouse.Seat.Install.beam"
+    built = Path.join([dir, "root/dev", beam])
+    File.mkdir_p!(Path.dirname(built))
+    File.write!(built, "")
+
+    env = [{"MIX_BUILD_ROOT", Path.join(dir, "root")} | seats_held(dir)]
+    {out, 4} = mix(dir, ~w(gatehouse.seat.install), env)
+    refute out =~ "busy", out
+
+    assert log(dir) =~
+             ~r/Gatehouse\.Seat\.Install in #{Path.basename(work)} nice 19 run local only 1/
+  end
+
   defp wait_again(path, tries) do
     Process.sleep(50)
     wait_for(path, tries - 1)

@@ -45,7 +45,7 @@ A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those o
 
 ### Requirement: `deployment/FR-9364` - a command that reads only the source tree runs in place, with no seat and no compile
 
-`lagrange-mix` SHALL run a command that reads only the source tree at once in the caller's own tree, on the build that tree has: `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only `readonly`, `test_integrity`, `task_ledger` and `source_rules`, each of the last two only while its step in the project's gates needs no compile. Such a run SHALL take no lane-gate seat, no fallback slot and no Mix build lock, SHALL call its Mix task by module so that no project alias runs before it, and SHALL compile nothing. `source_rules` SHALL need the compile only when the project names or ships rule modules of its own, or a dependency's rule modules are not built. A command that cannot start so, with no build of its task or a formatter plugin that is not built, SHALL say why in one line and go to a seat as `deployment/FR-1676` and `deployment/FR-2022` set.
+`lagrange-mix` SHALL run a command that reads only the source tree at once in the caller's own tree, on the build that tree has: `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only `readonly`, `test_integrity`, `task_ledger` and `source_rules`, each of the last two only while its step in the project's gates needs no compile. It SHALL run `gatehouse.seat.install`, which writes this account's own list of repositories, the same way. Such a run SHALL take no lane-gate seat, no fallback slot and no Mix build lock, SHALL call its Mix task by module so that no project alias runs before it, and SHALL compile nothing. `source_rules` SHALL need the compile only when the project names or ships rule modules of its own, or a dependency's rule modules are not built. A command that cannot start so, with no build of its task or a formatter plugin that is not built, SHALL say why in one line and go to a seat as `deployment/FR-1676` and `deployment/FR-2022` set.
 
 #### Scenario: a source-tree command runs beside held seats and a held build lock {#deployment/FR-9364/S1}
 - **GIVEN** every seat of the repository held, the tree's Mix build lock held, and a project whose alias compiles before `gatehouse.step`
@@ -56,3 +56,8 @@ A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those o
 - **GIVEN** the seats of S1 and a project that holds its own rule modules
 - **WHEN** `gatehouse.step source_rules` or `gatehouse.step credo` runs through the shim
 - **THEN** it does not run in place and goes to a seat or the warm checkout
+
+#### Scenario: the seat registration takes no seat {#deployment/FR-9364/S3}
+- **GIVEN** every seat of the repository held and a build of Gatehouse in the caller's tree
+- **WHEN** `gatehouse.seat.install` runs through the shim
+- **THEN** it runs at once on that build, on this host, and exits with the task's exit

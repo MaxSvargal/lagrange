@@ -17,3 +17,7 @@
   Fault-injection: drop the `in_place` call (S1 red); drop `MIX_OS_CONCURRENCY_LOCK=0` (S1 waits on the lock until its timeout); accept every step whatever it needs (S2 red); `built?` ignoring the project's modules (S2 red in gatehouse); empty `@diff_guards` (S1 red in ops).
   Caught-by: `deployment/FR-9364/S1`, `deployment/FR-9364/S2`.
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_mix_local_test.exs` green.
+- [x] 3.3 Write `deployment/FR-9364/S3` first in `packages/lagrange_host/test/loop_host_mix_local_test.exs`, red on the base, where `gatehouse.seat.install` waits for a seat; then add it to the commands `lagrange-mix` runs in place. {tokens: 10000} {tier: standard} {subject: Register a seat repository without a seat or a compile}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- the `gatehouse.seat.install` line of `in_place` dropped
+  Caught-by: packages/lagrange_host/test/loop_host_mix_local_test.exs -- "the seat registration runs on this host's build, never on a seat"
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_mix_local_test.exs` green (15 tests).
