@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: runtime
 origin: person
+metric: startable_changes_waiting_on_a_lock lower

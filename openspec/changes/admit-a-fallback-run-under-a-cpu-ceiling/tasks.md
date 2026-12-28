@@ -20,11 +20,11 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- keep the caller's `MIX_DEPS_PATH` for the run; drop the `reclaim` call of `room_here`.
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S7` (the shared deps path is logged) and `coding-loop/FR-1919/S8` (the old `.part` directory stays).
   Verify: as 1.1.
-- [x] 1.6 `admit_here` lets `gatehouse.seat.prune` run with neither room nor slot. Evidence: the daily cleanup of 130 timed out after an hour on 2026-12-24 ("all 4 fallback slots") and 2026-12-25 ("/tmp has 6690 MB free, under the floor of 8192 MB") while the disk filled to 98%. {tokens: 5000} {tier: standard}
+- [ ] 1.6 `admit_here` lets `gatehouse.seat.prune` run with neither room nor slot. Evidence: the daily cleanup of 130 timed out after an hour on 2026-12-24 ("all 4 fallback slots") and 2026-12-25 ("/tmp has 6690 MB free, under the floor of 8192 MB") while the disk filled to 98%. {tokens: 5000} {tier: standard}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- drop `makes_room` from `admit_here`.
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S9` (exit 75, "waited 0 s for a seat").
   Verify: as 1.1.
-- [x] 1.7 `room_here` holds a run while `MemAvailable` is under `LAGRANGE_MIX_MEM_FLOOR_KB` (8 GB). Evidence: on 178 the kernel killed 15 test runs of one lane account from 2026-12-27 to 2026-12-28, six of them within two hours at over five hours of CPU, on a host whose memory and swap were full; the room test read only CPU and disk. {tokens: 8000} {tier: standard}
+- [ ] 1.7 `room_here` holds a run while `MemAvailable` is under `LAGRANGE_MIX_MEM_FLOOR_KB` (8 GB). Evidence: on 178 the kernel killed 15 test runs of one lane account from 2026-12-27 to 2026-12-28, six of them within two hours at over five hours of CPU, on a host whose memory and swap were full; the room test read only CPU and disk. {tokens: 8000} {tier: standard}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- drop the memory test of `room_here`.
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S10` (the run falls back with 8191 MB available).
   Verify: as 1.1.

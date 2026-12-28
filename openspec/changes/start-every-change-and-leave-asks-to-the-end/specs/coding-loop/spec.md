@@ -59,6 +59,11 @@ which merges main into the branch.
 - **WHEN** the watch ticks
 - **THEN** both changes start in that tick and neither waits on a lock
 
+#### Scenario: a lapsed claim does not refuse {#coding-loop/FR-403/S3}
+- **GIVEN** A's claim lapsed
+- **WHEN** `mix lagrange.loop claim B` runs
+- **THEN** B is claimed
+
 ## REMOVED Requirements
 
 ### Requirement: `coding-loop/FR-402` - a lane's claim is derived from its change
