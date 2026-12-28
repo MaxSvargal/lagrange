@@ -583,7 +583,7 @@
       (lagrange_repo_unit_dropins is changed) or
       (lagrange_repo_profile_written is changed) or (lagrange_repo_profile_read is changed) or
       (lagrange_repo_profile_removed is changed) or (lagrange_repo_runtime_built is changed) or
-      (lagrange_repo_runtime_read is changed) or (lagrange_repo_runtime_removed is changed)
+      (lagrange_repo_runtime_read is changed)
 
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:

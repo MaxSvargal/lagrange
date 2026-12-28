@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The restart of a running watch no longer reads `lagrange_repo_runtime_removed`, a result no task registers: a converge printed two ignored failures for each loop row that had not moved.
 - A self converge runs its modules on the host's own Python (`ansible_python_interpreter=/usr/bin/python3`); it found the one of uvx in root's cache, so each task of another account ended with "Permission denied" (2026-12-28, the first landing that changed a role). The landed commit's copy of `lagrange-self-converge` now takes over before it converges, so a fix of the helper needs no operator converge. Converge the loop hosts once to apply both.
 - A self converge of a landing that changes no role writes `ref main` beside the commit in the host's source record; it kept the ref of the last operator converge, which named another commit.
 - The headless browser probe of a converge waits 120 s and asks again up to three times when it hits that limit; a browser that exits with an error still fails at once. On 2026-12-28 a start slower than 30 s under load 68 ended a whole converge.

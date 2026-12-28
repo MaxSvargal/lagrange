@@ -44,4 +44,23 @@ defmodule LagrangeHost.LoopHostDropinDriftTest do
 
     assert {"", 0} = System.cmd("sh", ["-c", script, "sh", Path.join(dir, "none.service")])
   end
+
+  # A name no task registers fails this condition, but only when nothing before it moved, so
+  # each converge of an unchanged row printed a failure (2026-12-28).
+  test "each result the restart of a watch reads is registered by the role" do
+    tasks = Path.join(LagrangeHost.package_roles(), "loop_host/tasks")
+
+    restart =
+      tasks
+      |> Path.join("repo.yml")
+      |> YamlElixir.read_from_file!()
+      |> Enum.find(&String.starts_with?(&1["name"], "With watch, a running unit is restarted"))
+
+    condition = Enum.find(restart["when"], &(&1 =~ "is changed"))
+    names = ~r/lagrange_repo_\w+/ |> Regex.scan(condition) |> List.flatten() |> Enum.uniq()
+    sources = tasks |> Path.join("*.yml") |> Path.wildcard() |> Enum.map_join(&File.read!/1)
+
+    assert "lagrange_repo_unit_dropins" in names
+    assert Enum.reject(names, &(sources =~ "register: #{&1}\n")) == []
+  end
 end
