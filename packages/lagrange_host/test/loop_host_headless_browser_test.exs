@@ -117,4 +117,42 @@ defmodule LagrangeHost.LoopHostHeadlessBrowserTest do
     assert out =~ ~r/The unpacker of the browser archives\] \*+\s+skipping/, out
     refute File.exists?(Path.join(dir, "opt")), out
   end
+
+  # A browser as one account sees it: the exit codes of its starts, in order, the last one kept.
+  defp start(dir, exits) do
+    chrome = Path.join(dir, "chrome")
+    File.write!(Path.join(dir, "exits"), Enum.join(exits, "\n") <> "\n")
+
+    File.write!(chrome, """
+    #!/bin/sh
+    echo start >> "#{dir}/starts"
+    n=$(wc -l < "#{dir}/starts")
+    exit "$(sed -n "${n}p;\\$p" "#{dir}/exits" | head -n 1)"
+    """)
+
+    as = Path.join(dir, "as")
+    File.write!(as, "#!/bin/sh\nshift 4\nexec \"$@\"\n")
+    File.chmod!(chrome, 0o755)
+    File.chmod!(as, 0o755)
+
+    {out, status} =
+      play(dir, "headless_browser_start.yml", %{
+        "lagrange_loop_as" => as,
+        "lagrange_headless_start_delay" => 0,
+        "lagrange_headless_browsers" => [%{"command" => chrome}],
+        "lagrange_loop_passwd" => %{"results" => [%{"rc" => 0, "item" => "dev1"}]}
+      })
+
+    {out, status, dir |> Path.join("starts") |> File.read!() |> String.split() |> length()}
+  end
+
+  test "a start that hits its time limit on a busy host is asked again", %{tmp_dir: dir} do
+    assert {_out, 0, 2} = start(dir, [124, 0])
+  end
+
+  test "a browser that exits with an error fails at its first start", %{tmp_dir: dir} do
+    {out, status, starts} = start(dir, [127, 0])
+    assert {status != 0, starts} == {true, 1}, out
+    assert out =~ "does not start as dev1 (exit 127)", out
+  end
 end

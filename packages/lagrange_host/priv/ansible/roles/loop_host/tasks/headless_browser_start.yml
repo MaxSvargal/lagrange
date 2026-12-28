@@ -1,0 +1,26 @@
+# deployment/FR-1610: each declared headless browser is started once as each loop account.
+- name: Started headless on a blank page
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', item.0.item, 'timeout', lagrange_headless_start_limit | string, item.1, '--headless', '--dump-dom', 'about:blank'] }}"
+  loop: "{{ lagrange_loop_passwd.results | selectattr('rc', 'equalto', 0) | product(lagrange_headless_browsers | map(attribute='command', default='chrome') | unique) | list }}"
+  loop_control:
+    label: "{{ item.0.item }} {{ item.1 }}"
+  register: lagrange_headless_started
+  # 124 is the time limit: a busy host, not a browser that cannot start, so it is asked again.
+  until: lagrange_headless_started.rc != 124
+  retries: 3
+  delay: "{{ lagrange_headless_start_delay }}"
+  changed_when: false
+  failed_when: false
+
+- name: Read-back, each headless browser starts with its sandbox as each account
+  ansible.builtin.assert:
+    that: item.rc == 0
+    fail_msg: >-
+      {{ item.item.1 }} does not start as {{ item.item.0.item }} (exit {{ item.rc }}):
+      {{ (item.stderr_lines | default([]) | last) | default('no output') }};
+      next: mix host.probe --loop --host {{ inventory_hostname }} names the missing library or the denied profile
+    quiet: true
+  loop: "{{ lagrange_headless_started.results }}"
+  loop_control:
+    label: "{{ item.item.0.item }} {{ item.item.1 }}"

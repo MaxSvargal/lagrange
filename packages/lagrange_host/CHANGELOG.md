@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The headless browser probe of a converge waits 120 s and asks again up to three times when it hits that limit; a browser that exits with an error still fails at once. On 2026-12-28 a start slower than 30 s under load 68 ended a whole converge.
 - A loop host converges itself from each landing on the main of the mirror `lagrange_loop_self_converge` names, as root (`deployment/FR-12260`, `deployment/FR-12261`): only when a role or `services.env` differs, with one `converge` verdict row, and a failure is an inbox alert. Off by default; name the mirror in the host repository and converge the host once to turn it on. Whatever lands on that main then runs there as root.
 - `lagrange-prepush` makes the untracked files of its clone writable before `git clean`: a read-only tree a cut test run left ended each full check of main before its first step (2026-12-27 and 2026-12-28).
 - The playbook's Galaxy collections stay in the user's cache by the hash of `requirements.yml` (`testing/FR-1599`): a converge at a new platform commit built a fresh tree and stopped while galaxy.ansible.com was down.
