@@ -85,4 +85,64 @@ defmodule Lagrange.Loop.FinishRerunTest do
     refute git!(root, ["rev-parse", "main"]) == head
     assert Path.wildcard(Path.join(root, "openspec/changes/archive/*-c")) != []
   end
+
+  defp known(dir, change) do
+    if File.dir?(Path.join(dir, "openspec/changes/#{change}")),
+      do: :ok,
+      else: {:error, "#{change} fails openspec validate --strict: Unknown item"}
+  end
+
+  @tag scenario: "coding-loop/FR-12299/S1"
+  test "coding-loop/FR-12299/S1 the start checks pass a change its branch archived and its landing goes on the moved base",
+       %{dir: dir} do
+    root = fixture(dir)
+    flag = Path.join(dir, "red")
+    File.write!(flag, "")
+
+    {{:ok, :waiting, parked}, _script} =
+      run_loop(root, ["c"], [], review: [verdict("pass")], check: check_red_while(flag))
+
+    LoopMove.finish(Ash.get!(Loop, parked.id), :stopped)
+    File.rm!(flag)
+    write!(root, "lib/other.ex", "ok\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "base moved"])
+
+    {{:ok, :converged, again}, script} =
+      run_loop(root, ["c"], [],
+        review: [verdict("pass")],
+        check: check_red_while(flag),
+        preflight: [validate: &known/2],
+        env: %{},
+        from: String.slice(parked.id, 0, 8)
+      )
+
+    assert ScriptedAgent.requests(script) == []
+    assert [_] = events(again, "landed")
+
+    assert git!(root, ["ls-tree", "-r", "--name-only", "main"]) =~
+             ~r{openspec/changes/archive/\S*-c/}
+
+    assert git!(root, ["ls-tree", "-r", "--name-only", "main"]) =~ "lib/other.ex"
+  end
+
+  @tag scenario: "coding-loop/FR-12299/S2"
+  test "coding-loop/FR-12299/S2 a change its branch neither holds nor archived is still refused", %{
+    dir: dir
+  } do
+    root = fixture(dir)
+    git!(root, ["switch", "-q", "-c", "loop/c/gone"])
+    git!(root, ["rm", "-rq", "openspec/changes/c"])
+    git!(root, ["commit", "-q", "-m", "c removed"])
+    git!(root, ["switch", "-q", "main"])
+
+    {{:refused, reasons}, _script} =
+      run_loop(root, ["c"], [],
+        preflight: [validate: &known/2],
+        env: %{},
+        from: %{"c" => "loop/c/gone"}
+      )
+
+    assert Enum.any?(reasons, &(&1 =~ "Unknown item"))
+  end
 end

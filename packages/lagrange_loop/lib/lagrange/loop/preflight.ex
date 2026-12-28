@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Preflight do
   The checks before a change's first coder turn (`coding-loop/FR-021`):
   each change validates strictly in an extract of the `openspec/` tree of
   the ref it starts from (`ref/2`) and the in-tree targets of its symlinks, never in the
-  checkout (`coding-loop/FR-315`), the base ref exists, the tools the
+  checkout (`coding-loop/FR-315`), but not one its own branch archived
+  (`coding-loop/FR-12299`), the base ref exists, the tools the
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides
@@ -34,7 +35,7 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{AccountState, Config, Git, Rehearsal, Skills, Tasks}
+  alias Lagrange.Loop.{AccountState, Blocked, Config, Git, Rehearsal, Skills, Tasks}
   alias Lagrange.Loop.Agent.Cli
 
   @rehearsal_ms 1_000
@@ -55,7 +56,9 @@ defmodule Lagrange.Loop.Preflight do
           extracted(
             start.root,
             ref,
-            &Enum.flat_map(changes, fn c -> error(validate.(&1, c)) end)
+            &Enum.flat_map(changes, fn c ->
+              if archived_there?(start, c), do: [], else: error(validate.(&1, c))
+            end)
           )
       ),
       for({_, {:error, reasons}} <- machine, do: reasons),
@@ -65,6 +68,14 @@ defmodule Lagrange.Loop.Preflight do
       providers(start, opts),
       placement(start)
     ])
+  end
+
+  # `coding-loop/FR-12299`: a branch that archived its change has only its landing left.
+  defp archived_there?(start, change) do
+    ref = Map.get(start[:from] || %{}, change)
+
+    ref != nil and Git.tree(start.root, ref, change) == nil and
+      Blocked.archived?(start.root, ref, change)
   end
 
   @doc "The ref `change` validates at: its branch in `start.from`, else `start.base`."
