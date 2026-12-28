@@ -94,6 +94,9 @@ defmodule Lagrange.Loop.TaskGate do
     dir = Path.join(Path.dirname(worktree), ".gate-" <> Path.basename(worktree))
 
     if File.exists?(Path.join(dir, ".git")) do
+      # A gate killed mid-checkout leaves its lock, and every later gate of the slot crashes on it.
+      # The run's one worker is the only git here, so no live command owns it.
+      Git.unlock(dir)
       Git.run!(dir, ["checkout", "-q", "--detach", "-f", sha])
       Git.run!(dir, ["clean", "-q", "-fd"])
     else

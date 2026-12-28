@@ -7124,8 +7124,15 @@ defmodule Lagrange.Loop.Runner do
 
     if c.class == "green",
       do: data,
-      else: Map.merge(data, GateClass.first_error(c, log, Map.get(check, :findings, []), touched))
+      else:
+        data
+        |> Map.merge(GateClass.first_error(c, log, Map.get(check, :findings, []), touched))
+        |> Map.merge(crash(check))
   end
+
+  # A gate whose process died wrote no log: the reason it died of is its first error.
+  defp crash(%{environment: :task_gate_crashed, reason: reason}), do: %{"first_error" => reason}
+  defp crash(_check), do: %{}
 
   defp gate_class(check, exit, log) do
     GateClass.of(%{

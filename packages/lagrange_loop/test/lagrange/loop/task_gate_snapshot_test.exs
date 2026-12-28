@@ -71,6 +71,17 @@ defmodule Lagrange.Loop.TaskGateSnapshotTest do
     assert File.read!(Path.join(snap, "deps/dep_b/mix.exs")) == "b\n"
   end
 
+  @tag subject: "Lagrange.Loop.TaskGate.snapshot/2"
+  test "a lock a killed git left in the snapshot does not crash the next gate",
+       %{root: root, sha: sha} do
+    snap = TaskGate.snapshot(root, sha)
+    lock = git!(snap, ["rev-parse", "--path-format=absolute", "--git-path", "index.lock"])
+    File.write!(String.trim(lock), "")
+
+    assert ^snap = TaskGate.snapshot(root, sha)
+    refute File.exists?(String.trim(lock))
+  end
+
   defp write!(root, path, body) do
     file = Path.join(root, path)
     File.mkdir_p!(Path.dirname(file))

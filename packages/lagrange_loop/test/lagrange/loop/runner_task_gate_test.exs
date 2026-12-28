@@ -121,6 +121,27 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     assert Enum.map(events(loop, "closed"), & &1.data["task"]) == ["1.1", "1.2", "1.3"]
   end
 
+  test "a gate that died names its reason in the event of its run", %{dir: dir} do
+    root = root!(dir, ["1.1 One", "1.2 Two"])
+
+    {{:ok, _outcome, loop}, _} =
+      run_loop(
+        root,
+        ["c"],
+        [
+          %{write: %{"lib/a.ex" => "a"}},
+          %{write: %{"lib/b.ex" => "b"}, run: fn _request -> await_verdict() end}
+        ],
+        guard: guard(self()),
+        check: gate(self(), fn _dir -> raise "index.lock is in the way" end)
+      )
+
+    assert [%{data: run} | _] =
+             Enum.filter(events(loop, "gate_run"), &(&1.data["cause"] == "task_gate_crashed"))
+
+    assert run["first_error"] =~ "index.lock is in the way"
+  end
+
   test "a gaming turn is refused by the guards in front", %{dir: dir} do
     root = root!(dir, ["1.1 One"])
     test = self()
