@@ -72,6 +72,7 @@ defmodule Gatehouse.Tests.Reach do
           node: :top,
           in_def: false,
           quoted: false,
+          pattern: false,
           refs: %{},
           mods: %{},
           impls: [],
@@ -505,7 +506,9 @@ defmodule Gatehouse.Tests.Reach do
     evaluates = if owner, do: ctx.mods[owner].paths[path].evals, else: ctx.scans[path].evals
 
     for file <- literal_files(ctx, path, literal) do
-      if evaluates and code?(ctx.scans[file]), do: {:source, file}, else: {file, :file}
+      if evaluates and Path.basename(file) != "mix.exs" and code?(ctx.scans[file], ctx),
+        do: {:source, file},
+        else: {file, :file}
     end
   end
 
@@ -524,10 +527,17 @@ defmodule Gatehouse.Tests.Reach do
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
   end
 
-  # An evaluated file that defines no module and makes no call is data, a leaf as in the
-  # module closure, and its literals and module names are values.
-  defp code?(nil), do: false
-  defp code?(scan), do: scan.unparsed or scan.evals or scan.calls or scan.mods != %{}
+  # An evaluated file that defines no module and whose calls reach nothing it names is data,
+  # a leaf as in the module closure, and its literals and module names are values.
+  defp code?(nil, _ctx), do: false
+
+  defp code?(scan, ctx) do
+    scan.unparsed or scan.evals or scan.calls or scan.mods != %{} or
+      Enum.any?(
+        scan.refs[:top] || [],
+        &(elem(&1, 0) == :call and resolve(&1, nil, nil, ctx) != [])
+      )
+  end
 
   defp bodies(mod, m), do: for({path, _} <- mod.paths, do: {path, {:body, m}})
 
@@ -759,7 +769,7 @@ defmodule Gatehouse.Tests.Reach do
 
     st =
       at(keep(st, node, ast), node, fn st ->
-        elem(w([head_args(head) | rest], env, %{st | in_def: true}), 1)
+        elem(w(rest, env, pattern(head_args(head), env, %{st | in_def: true})), 1)
       end)
 
     {env, st}
@@ -900,8 +910,15 @@ defmodule Gatehouse.Tests.Reach do
        when is_atom(name) and is_atom(ctx),
        do: {env, ref(st, {:local, name})}
 
+  defp w({op, _, [left, right]}, env, st) when op in [:->, :=, :<-],
+    do: {env, elem(w(right, env, pattern(left, env, st)), 1)}
+
+  defp w({name, _, args} = ast, env, %{pattern: true} = st)
+       when is_list(args) and name not in [:when | @data],
+       do: {env, %{elem(w(ast, env, %{st | pattern: false}), 1) | pattern: true}}
+
   defp w({{:., _, [target, fname]}, _, args}, env, st) when is_atom(fname) do
-    st = %{st | calls: true}
+    st = call(st, env, if(match?({:__aliases__, _, _}, target), do: args, else: [target | args]))
 
     st =
       cond do
@@ -938,8 +955,8 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w({name, _, args}, env, st) when is_atom(name) and is_list(args) do
-    call? = name not in @data and not String.starts_with?(Atom.to_string(name), "sigil_")
-    st = if call?, do: %{st | calls: true}, else: st
+    data? = name in @data or String.starts_with?(Atom.to_string(name), "sigil_")
+    st = if data?, do: st, else: call(st, env, args)
     w(args, env, ref(st, {:local, name}))
   end
 
@@ -972,12 +989,35 @@ defmodule Gatehouse.Tests.Reach do
   defp w(bin, env, st) when is_binary(bin) do
     cond do
       path_literal?(bin) or dir_literal?(bin) -> {env, ref(st, {:lit, bin})}
-      task_name?(bin) -> {env, ref(st, {:task, bin})}
+      task_name?(bin) and not st.pattern -> {env, ref(st, {:task, bin})}
       true -> {env, st}
     end
   end
 
   defp w(_other, env, st), do: {env, st}
+
+  # A string a pattern holds is compared, not run, until a call in it takes one.
+  defp pattern(ast, env, %{pattern: outer} = st),
+    do: %{elem(w(ast, env, %{st | pattern: true}), 1) | pattern: outer}
+
+  # Outside a module a call can run what the file names only when it is handed a name.
+  defp call(%{calls: false} = st, %{module: nil}, handed) do
+    {_, calls?} = Macro.prewalk(handed, false, &{&1, &2 or name?(&1)})
+    %{st | calls: calls?}
+  end
+
+  defp call(st, _env, _handed), do: st
+
+  defp name?({:__aliases__, _, _}), do: true
+  defp name?({name, _, ctx}) when is_atom(name) and is_atom(ctx), do: name != :_
+  defp name?({name, _, _}) when name in [:&, :fn], do: true
+
+  defp name?(bin) when is_binary(bin),
+    do:
+      path_literal?(bin) or dir_literal?(bin) or (String.contains?(bin, ".") and task_name?(bin))
+
+  defp name?(atom) when is_atom(atom), do: String.starts_with?(Atom.to_string(atom), "Elixir.")
+  defp name?(_ast), do: false
 
   # ⚠️ Outside a module an `import` or a `use` can bring any function into scope, so it
   # reaches all of the module.

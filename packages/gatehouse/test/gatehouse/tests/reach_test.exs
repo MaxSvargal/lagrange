@@ -222,6 +222,42 @@ defmodule Gatehouse.Tests.ReachTest do
     refute "lib/fx/d.ex" in closure
   end
 
+  test "a Mix task's name in a pattern runs nothing", %{tmp_dir: root} do
+    task = fn name, call ->
+      "defmodule Mix.Tasks.Fx.#{name} do\n  use Mix.Task\n  def run(_args), do: #{call}\nend\n"
+    end
+
+    project!(root, %{
+      "lib/mix/tasks/fx.up.ex" => task.("Up", "Fx.B.h()"),
+      "lib/mix/tasks/fx.down.ex" => task.("Down", "Fx.C.h()"),
+      "lib/mix/tasks/fx.sync.ex" => task.("Sync", "Fx.D.h()"),
+      "lib/fx/a.ex" => """
+      defmodule Fx.A do
+        def kind(["mix", "fx.up" | _]), do: :up
+        def kind(words), do: case(words, do: (["fx.up" = _name] -> :up; _ -> :other))
+
+        def run(name \\\\ "fx.down"), do: Mix.Task.run(name)
+
+        def sync(words) do
+          cond do
+            Mix.Task.run("fx.sync") -> words
+          end
+        end
+      end
+      """,
+      "lib/fx/b.ex" => leaf("B"),
+      "lib/fx/c.ex" => leaf("C"),
+      "lib/fx/d.ex" => leaf("D"),
+      @test => test_calling("(Fx.A.kind([]); Fx.A.run(); Fx.A.sync([]))")
+    })
+
+    closure = closure(root)
+    refute "lib/mix/tasks/fx.up.ex" in closure
+    refute "lib/fx/b.ex" in closure
+    assert "lib/fx/c.ex" in closure
+    assert "lib/fx/d.ex" in closure
+  end
+
   @tag scenario: "testing/FR-1296/S13"
   test "a dependency only for development and tests", %{tmp_dir: root} do
     project!(root, %{
@@ -379,6 +415,36 @@ defmodule Gatehouse.Tests.ReachTest do
              %{pairs: [], through: 1, files: [{"support/x.exs", 1}]}
   end
 
+  test "an evaluated file whose calls run nothing it names is data", %{tmp_dir: root} do
+    seat = ~s|if(match?({:unix, _}, :os.type()), do: "mac")|
+
+    closures =
+      for {name, body} <- [
+            data:
+              ~s|[gates: Fx.C, rule: ~r"lib/x.ex", home: System.get_env("HOME"), seat: #{seat}]|,
+            project: "[gates: Fx.C.k()]",
+            handed: "[gates: Enum.map([Fx.C], & &1.k())]",
+            applied: "[gates: apply(Fx.C, :k, [])]",
+            bound: "gates = Fx.C\n[gates: gates.k()]"
+          ],
+          into: %{} do
+        root = Path.join(root, Atom.to_string(name))
+
+        project!(root, %{
+          "lib/fx/a.ex" =>
+            ~s|defmodule Fx.A do\n  def f, do: Code.eval_file("support/s.exs")\nend\n|,
+          "support/s.exs" => body <> "\n",
+          "lib/fx/c.ex" => leaf("C"),
+          @test => test_calling("Fx.A.f()")
+        })
+
+        {name, closure(root)}
+      end
+
+    assert Enum.all?(closures, fn {_name, closure} -> "support/s.exs" in closure end)
+    assert for({name, closure} <- closures, "lib/fx/c.ex" not in closure, do: name) == [:data]
+  end
+
   test "an evaluated file that defines no module and makes no call is data", %{tmp_dir: root} do
     project!(root, %{
       "lib/fx/a.ex" => """
@@ -428,6 +494,26 @@ defmodule Gatehouse.Tests.ReachTest do
     assert "mix.exs" in closure
     assert "lib/fx/a.ex" in closure
     refute "lib/fx/b.ex" in closure
+  end
+
+  test "a mix.exs a test names is a leaf", %{tmp_dir: root} do
+    project!(root, %{
+      "mix.exs" => """
+      defmodule Fx.MixProject do
+        use Mix.Project
+        def project, do: [app: :fx, aliases: [gate: fn _ -> Fx.B.h() end]]
+      end
+      """,
+      "lib/fx/a.ex" => ~s|defmodule Fx.A do\n  def f, do: Code.eval_file("mix.exs")\nend\n|,
+      "lib/fx/b.ex" => leaf("B"),
+      @test => test_calling("Fx.A.f()")
+    })
+
+    graph = Closure.build(root, mode: :node)
+    assert "mix.exs" in Closure.closure_in(graph, @test)
+    refute "lib/fx/b.ex" in Closure.closure_in(graph, @test)
+    assert [{@test, _}] = Closure.affected_in(graph, ["mix.exs"])
+    assert [] == Closure.affected_in(graph, ["lib/fx/b.ex"])
   end
 
   @tag scenario: "testing/FR-1296/S11"

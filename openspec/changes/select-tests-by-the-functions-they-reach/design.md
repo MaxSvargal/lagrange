@@ -151,7 +151,11 @@ From a node's code:
   `function_exported?`/`apply(__MODULE__, :name, ...)` style call is kept;
 - a read `@name` reaches `{:attr, Module, name}`;
 - a string literal that names a file, or a glob without `**`, reaches the
-  matched files (Decision 4); `embed_templates` reaches its templates.
+  matched files (Decision 4); `embed_templates` reaches its templates;
+- a string literal equal to a Mix task's name reaches all of the task's
+  module (SCR-007), except in a pattern: a function head, or the left side
+  of `->`, `=` or `<-` (SCR-009). A guard and a default argument are not
+  patterns.
 
 "All of `M`" is `{:body, M}`, `{:docs, M}` and every public function of
 `M`; when `M` is driven (Decision 3) it is every node of `M`. Every
@@ -171,10 +175,12 @@ each protocol implementation for that module, and the module's
   `mix`, `elixir`, `iex`, `elixirc` or a command that is not a literal)
   treats the files its literals name as code: they reach their top-level
   code and all of their modules. A named file that defines no module and
-  makes no call (a remote call, an `import` or a `use`, or a local call
-  other than the forms that build a value) is data, a leaf as in the
-  module closure (SCR-001): `.gatehouse.exs`, which names 44 modules and
-  59 paths, would otherwise widen every closure that reaches the settings.
+  whose calls run nothing it names is data, a leaf as in the module
+  closure (SCR-001, SCR-009): `.gatehouse.exs`, which names 54 modules,
+  would otherwise widen every closure that reaches the settings. A call
+  runs something named when it goes to a function of the repository or is
+  handed a module, a variable, a capture, a function, a path or a task
+  name. A named `mix.exs` is a leaf in both modes.
 - A file the parser cannot read reaches, and is reached as, every node of
   that file, and `--explain` prints `unparsed: <path>`.
 - A test tagged `closure: :tree` keeps every source in its closure.
@@ -258,6 +264,16 @@ into each of 14 tasks) brought them to 7.6, 9.0 and 8.1 s at load
 average 53 to 109 (MEASURED 2026-11-17). The keys are byte for byte the
 same (228 sampled tests on `baf90dae`).
 
+After SCR-009 (task 1.7), MEASURED 2026-12-29 on the developer Mac (14
+schedulers, 3216 test files, load average 3 to 7, five rounds in
+alternating order, `855bf95f8b` with the change): `Closure.build/1` took
+4.8 to 5.8 s under the module mode; under the node mode building the
+graph took 5.6 to 10.3 s and every closure 2.7 to 9.2 s, together 1.71 to
+3.84 times the module build (2.87 to 4.86 before it). The host was quiet,
+so the 1.5 bound is missed and task 1.3 stays open. The node keys took
+28.8 to 29.4 s (64 to 79 s before), against 3.2 s for the module keys:
+`node_keys/4` walks the graph once per test.
+
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
@@ -337,6 +353,27 @@ worktree at `baf90dae` with `inert_uses: ["Boundary"]` in its settings
 
 The selection target is met (175 against 200); the own reach p50 (251)
 is recorded with no target (SCR-006).
+
+By 2026-12-29 the own reach had grown to p10 5, p50 8089, p90 8096, max
+8357 files over 3197 test files, and nothing had reported it (SCR-009).
+After task 1.7, MEASURED 2026-12-29 on the developer Mac at `855bf95f8b`
+with the change:
+
+- the own reach: p10 5, p50 450, p90 3730, max 6556 files; the full
+  closure p50 1449, without the globals 1181;
+- 24 commits of any kind, every 40th on `main`: 611 test files selected on
+  average under the module mode, 452 under the node mode; every test file
+  in 4 commits and in 2; the node mode selects more in 5 commits, by at
+  most 19;
+- 24 commits that change library code, every 23rd, before the pathspec
+  edit below: 1527 and 780 on average; every test file in 9 commits and in
+  none.
+
+An edit of one `tasks.md` selected 632 test files, because the loop runs
+`mix lagrange.ship` and `Ops.Ship` hands `openspec/changes/*/tasks.md` to
+`git diff`. The pathspec is now `openspec/changes/**/tasks.md`, the same
+paths to git and no file literal to the reach: 54 test files, 67 under the
+module mode.
 
 ### Decision 9. Soundness evidence
 

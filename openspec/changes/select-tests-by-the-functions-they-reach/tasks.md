@@ -49,6 +49,18 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `task_names/1` named each part with `String.downcase/1` in place of `Macro.underscore/1`
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:219 -- "a Mix task run by its name", its `fx_kit.down` clause
 
+- [x] 1.7 Keep a compared name and a settings file from reaching what they name (SCR-009): write the three tests first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs`, then the rules in `Gatehouse.Tests.Reach`. A Mix task's name in a pattern is no edge, an evaluated file is code only when its calls can run something it names, and a named `mix.exs` is a leaf. Done when `reach_test.exs` grades them green, the other selection tests still pass, and design.md Decisions 7 and 8 hold the new figures. Oracle: a reach that keeps the old rule for any of the three fails its test; one that makes every evaluated file data fails the `project`, `handed`, `applied` and `bound` clauses.
+  Note: the reach scan version is now 8, so every cached reach scan is parsed again once. `Ops.Ship` names its pathspec with `**`, which git reads the same and the reach does not follow.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/closure_mode_test.exs test/gatehouse/tests/closure_triggers_test.exs test/gatehouse/tests/settings_test.exs` (75 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a task's name in a pattern recorded as a task reference
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:225 -- "a Mix task's name in a pattern runs nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- every call in an evaluated file made it code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:418 -- "an evaluated file whose calls run nothing it names is data"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- no call made an evaluated file code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:418 -- "an evaluated file whose calls run nothing it names is data"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a named `mix.exs` followed as code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:499 -- "a mix.exs a test names is a leaf"
+
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
 - [x] 2.1 Write `testing/FR-1297/S1` to `S6` and `testing/FR-003/S6` first in `packages/gatehouse/test/gatehouse/tests/node_key_test.exs`, then add the node hash and the node key of Decision 6 behind `GATEHOUSE_CLOSURE=node`, with the module closure still the default. Done when `node_key_test.exs` grades them green and `closure_test.exs` passes in both modes. Oracle: a hash that keeps positions fails S1; a key over whole files fails S3 and `testing/FR-003/S6`; a hash that strips positions everywhere fails S6.

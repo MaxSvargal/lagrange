@@ -17,7 +17,8 @@ module's body. From a node's code:
 - a module used as a value SHALL reach all of it;
 - a string literal equal to the name of a Mix task that a module of the
   graph defines (`Mix.Tasks.A.B` is named `a.b`) SHALL reach all of that
-  module;
+  module, unless it stands in a pattern, which compares the name and
+  runs nothing;
 - a struct SHALL reach the module's body, and `use M` its body and its
   `__using__`;
 - a local call or capture, or an atom naming a local function, SHALL reach
@@ -26,10 +27,12 @@ module's body. From a node's code:
 - a read of `@name` SHALL reach that attribute;
 - a literal that names a file, or a glob without `**`, SHALL reach each
   matched file as a leaf with no out-edges, unless the naming code
-  evaluates or compiles files and the matched file defines a module or
-  makes a call (a remote call, an `import` or a `use`, or a local call other
-  than the forms that build a value), in which case it SHALL reach the
-  matched files' top-level code and all of their modules.
+  evaluates or compiles files and the matched file, not a `mix.exs`,
+  defines a module, evaluates files, has an `import` or a `use`, calls a
+  function of the repository, or makes a call handed something it can
+  run (a module, a variable, a capture, a function, a path or a task
+  name), in which case it SHALL reach the matched files' top-level code
+  and all of their modules.
 
 All of a module SHALL be its body, its docs and its public functions, and
 every node of the module when its body has a `use` of a module the
