@@ -612,6 +612,10 @@ defmodule Lagrange.Loop.Watch do
       load: opts[:host_load] && opts[:host_load].(),
       retries: config[:health][:machine_retries],
       backoff: config[:health][:machine_backoff_minutes],
+      host: %{
+        per_core: config[:load_per_core],
+        reading: opts[:load_reader] || (&Lagrange.Loop.HostProfile.reading/0)
+      },
       now: crash.now
     ]
 

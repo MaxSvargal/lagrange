@@ -18,7 +18,7 @@ defmodule Lagrange.Loop.Settle do
   require Ash.Query
   require Logger
 
-  alias Lagrange.Loop.{Blocked, Causes, Decide, Git, Inbox}
+  alias Lagrange.Loop.{Blocked, Causes, Decide, Git, Inbox, MachineCheck}
   alias Gatehouse.OpenSpec.Tasks, as: TaskLine
   alias Lagrange.Loop.Store.{Event, Item, Loop}
 
@@ -31,7 +31,7 @@ defmodule Lagrange.Loop.Settle do
     "harness fault:"
   ]
   @stale_kinds ~w(wait notice in_progress same_ask spend question ask)
-  @machine ~w(harness base_moved stale_approval wall_time)
+  @machine ~w(harness base_moved stale_approval wall_time) ++ MachineCheck.kinds()
   @min_age 15 * 60
   @merge_answers 2
   @limit "limit refused: "

@@ -99,6 +99,7 @@ defmodule Lagrange.Loop.Case do
           end,
           prepare: false,
           preflight: false,
+          load_reader: fn -> %{load: 0.0, cores: 1, proof: false} end,
           land: review != [],
           worktrees: Path.join(Path.dirname(root), "worktrees")
         ] ++ review,

@@ -68,6 +68,7 @@ defmodule Lagrange.Loop.Runner do
     PlanCheck,
     LaunchWindow,
     LimitHold,
+    MachineCheck,
     MainRepair,
     MainStatic,
     PlanRun,
@@ -770,6 +771,7 @@ defmodule Lagrange.Loop.Runner do
           ),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress],
+      load_reader: opts[:load_reader],
       stale: Keyword.get(opts, :stale, &Lagrange.Loop.Crashes.stale/0)
     }
 
@@ -3230,6 +3232,8 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-2241`: a slot's git deps meet its `mix.lock` before any turn.
   defp sync_deps(%{worktree: wt} = st, run, change) do
+    # `coding-loop/FR-2062`
+    if match?(%{kind: "slot_owner"}, run), do: Slot.own(wt)
     warm = with %{warm: warm} <- HostProfile.pool(st[:profile]), do: warm
 
     sources = SlotDeps.sources(wt, st.root, warm)
@@ -6614,7 +6618,8 @@ defmodule Lagrange.Loop.Runner do
         blocked_park(%{st | last_note: note}, run, task, b, ref)
 
       nil ->
-        park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+        ask = "blocked: task #{task.id}: #{reason}"
+        park_kept(%{st | last_note: note}, run, task, ask, ref, %{"blocked_kind" => nil})
 
       b ->
         blocked_park(%{st | last_note: note}, run, task, %{b | text: first_line(b.text)}, ref)
@@ -6832,7 +6837,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp park_kept(st, run, task, ask, ref, data \\ %{}) do
-    kind = park_kind(st, task, data)
+    {kind, ask, data} = machine_cause(st, park_kind(st, task, data), ask, data)
 
     # `coding-loop/FR-795`: the base commit the branch held when it parked.
     data =
@@ -6856,6 +6861,25 @@ defmodule Lagrange.Loop.Runner do
     )
 
     {%{st | session: nil, last_check: nil}, :waiting}
+  end
+
+  # `coding-loop/FR-2061`: a coder's stop off the escalation list whose cause the runner can
+  # check is the machine's, not a person's.
+  defp machine_cause(st, kind, ask, data) do
+    host = %{
+      wall_time: kind == "wall_time",
+      per_core: st.config[:load_per_core],
+      reading: Map.get(st, :load_reader) || (&HostProfile.reading/0)
+    }
+
+    stop? = Map.has_key?(data, "blocked_kind") and data["blocked_kind"] not in Blocked.kinds()
+
+    with true <- kind == "wall_time" or (kind == "agent" and stop?),
+         {:fail, cause, evidence} <- MachineCheck.run(st.worktree, host) do
+      {cause, "#{ask}; the runner's check: #{cause}: #{evidence}", Map.put(data, "cause", cause)}
+    else
+      _ -> {kind, ask, data}
+    end
   end
 
   # `coding-loop/FR-792`: the kind is read from the runner's facts, not the ask.
