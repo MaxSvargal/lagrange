@@ -127,9 +127,7 @@ defmodule Lagrange.Loop.FinishRerunTest do
   end
 
   @tag scenario: "coding-loop/FR-12299/S2"
-  test "coding-loop/FR-12299/S2 a change its branch neither holds nor archived is still refused", %{
-    dir: dir
-  } do
+  test "coding-loop/FR-12299/S2 a change its branch does not hold is refused", %{dir: dir} do
     root = fixture(dir)
     git!(root, ["switch", "-q", "-c", "loop/c/gone"])
     git!(root, ["rm", "-rq", "openspec/changes/c"])
