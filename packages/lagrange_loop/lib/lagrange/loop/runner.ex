@@ -510,26 +510,18 @@ defmodule Lagrange.Loop.Runner do
         )
 
       from = from(root, opts[:from], changes)
-      pool = opts[:slots] || HostProfile.pool(opts[:profile])
+      placing = placing(root, loop, config, opts)
 
       # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
-      case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-             prepare: Keyword.get(opts, :prepare, true),
-             steps: config[:prepare],
-             slots: pool,
-             owner: loop.id,
-             share: share_slot?(opts[:profile], config),
-             slot_waits:
-               slot_waits(
-                 root,
-                 loop,
-                 pool,
-                 config,
-                 Keyword.put(opts, :pool_profile, opts[:slots] == nil && opts[:profile])
-               )
+      case Worktree.create(
+             root,
+             worktree,
+             branches[first],
+             from[first] || opts[:start_at],
+             placing
            ) do
         {:error, :slot_timeout} ->
-          {:slot_timeout, pool}
+          {:slot_timeout, placing[:slots]}
 
         created when created == :ok or (is_tuple(created) and elem(created, 0) == :ok) ->
           worktree = if created == :ok, do: worktree, else: elem(created, 1)
@@ -545,6 +537,47 @@ defmodule Lagrange.Loop.Runner do
         other ->
           {:not_placed, other}
       end
+    end
+  end
+
+  defp placing(root, loop, config, opts) do
+    pool = opts[:slots] || HostProfile.pool(opts[:profile])
+    waits = Keyword.put(opts, :pool_profile, opts[:slots] == nil && opts[:profile])
+
+    [
+      prepare: Keyword.get(opts, :prepare, true),
+      steps: config[:prepare],
+      slots: pool,
+      owner: loop.id,
+      share: share_slot?(opts[:profile], config),
+      slot_waits: slot_waits(root, loop, pool, config, waits)
+    ]
+  end
+
+  # `coding-loop/FR-12301`: the loop goes on in a new tree on the branch of its change.
+  defp replaced(st) do
+    lost = st.worktree
+    branch = st.branches[st.change]
+    if Slot.slot?(lost), do: Gc.return_slot(st.root, lost, st.base, st.loop.id)
+    _ = Git.run(st.root, ["worktree", "prune"])
+
+    case Worktree.checkout(st.root, lost, branch, st.placing) do
+      {:error, reason} ->
+        {:error,
+         "the working tree #{lost} is gone and #{branch} got no new one: #{placed_reason(reason)}"}
+
+      placed ->
+        worktree = with :ok <- placed, do: lost, else: ({:ok, slot} -> slot)
+        loop = Ash.update!(st.loop, %{worktree: worktree}, action: :place)
+
+        record(st, nil, st.change, "worktree_replaced", %{
+          "lost" => lost,
+          "worktree" => worktree,
+          "branch" => branch,
+          "environment" => "the working tree was gone"
+        })
+
+        {:ok, %{st | loop: loop, worktree: worktree, session: nil, last_check: nil}}
     end
   end
 
@@ -693,6 +726,7 @@ defmodule Lagrange.Loop.Runner do
       run: run,
       mode: mode,
       worktree: worktree,
+      placing: placing(root, loop, config, opts),
       base: base,
       brings: opts[:start_at],
       config: config,
@@ -3488,9 +3522,19 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp switch(%{change: change} = st, change), do: {st, nil}
-
   defp switch(st, change) do
+    with true <- Map.has_key?(st, :placing) and Git.gone?(st.worktree),
+         {:ok, st} <- replaced(st) do
+      switch_to(st, change)
+    else
+      false -> switch_to(st, change)
+      {:error, _} = error -> error
+    end
+  end
+
+  defp switch_to(%{change: change} = st, change), do: {st, nil}
+
+  defp switch_to(st, change) do
     from = st.branches[st.change]
     to = st.branches[change]
     cut_from_dependency(st, change, to)
