@@ -1,6 +1,6 @@
 ## 1. One clone (`testing/FR-2057`)
 
-- [ ] 1.1 Write `testing/FR-2057/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tree_test.exs`, with a `cp` {tier: standard}
+- [x] 1.1 Write `testing/FR-2057/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tree_test.exs`, with a `cp` {tier: standard}
   shim on `PATH` for S2 and S3 as `packages/lagrange_loop/test/lagrange/loop/task_gate_snapshot_mtime_test.exs` does.
   Then `packages/gatehouse/priv/bin/gatehouse-clone-tree` (whole or nothing, flag by `uname -s`, `-p` always, the
   stamp) and `Gatehouse.Tree.clone/2`. {tokens: 30000}

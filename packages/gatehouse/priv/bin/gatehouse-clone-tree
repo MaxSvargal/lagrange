@@ -1,0 +1,62 @@
+#!/bin/sh
+# gatehouse-clone-tree [-H] FROM TO (testing/FR-2057)
+set -eu
+
+follow=
+if [ "${1:-}" = -H ]; then
+  follow=-H
+  shift
+fi
+if [ "$#" -ne 2 ]; then
+  echo "usage: gatehouse-clone-tree [-H] FROM TO" >&2
+  exit 64
+fi
+from=$1
+to=$2
+
+if [ ! -d "$from" ]; then
+  echo "gatehouse-clone-tree: $from is not a directory" >&2
+  exit 1
+fi
+if [ -e "$to" ] || [ -L "$to" ]; then
+  echo "gatehouse-clone-tree: $to already exists" >&2
+  exit 1
+fi
+
+parent=$(dirname -- "$to")
+mkdir -p -- "$parent"
+partial=$parent/.$(basename -- "$to").partial.$$
+trap 'rm -rf -- "$partial"' EXIT
+trap 'exit 130' HUP INT TERM
+
+case $(uname -s) in
+  Darwin) flag=-c ;;
+  Linux) flag=--reflink=auto ;;
+  *) flag= ;;
+esac
+
+copy() {
+  cp "$@" -p -R ${follow:+"$follow"} -- "$from" "$partial"
+}
+
+if [ -n "$flag" ] && copy "$flag"; then
+  used="$flag -p -R"
+else
+  rm -rf -- "$partial"
+  copy
+  used="-p -R"
+fi
+
+lock=$(dirname -- "$from")/mix.lock
+if [ "$(basename -- "$to")" = _build ] && [ -f "$lock" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    hash=$(sha256sum <"$lock")
+  else
+    hash=$(shasum -a 256 <"$lock")
+  fi
+  printf 'source=%s\nat=%s\nmix_lock_sha256=%s\n' \
+    "$from" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${hash%% *}" >"$partial/.gatehouse-clone"
+fi
+
+mv -- "$partial" "$to"
+echo "gatehouse-clone-tree: cp $used" >&2
