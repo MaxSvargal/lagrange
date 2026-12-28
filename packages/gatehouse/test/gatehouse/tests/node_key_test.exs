@@ -216,6 +216,31 @@ defmodule Gatehouse.Tests.NodeKeyTest do
     assert_received {:mix_shell, :info, ["  test/fx/a_test.exs  <- priv/rules.txt"]}
   end
 
+  test "a key over the test tree holds no library function", %{tmp_dir: root} do
+    project!(root, %{
+      @a => "defmodule Fx.A do\n  def f, do: :ok\nend\n",
+      "test/support/help.ex" => "defmodule Fx.Help do\n  def h, do: Fx.A.f()\nend\n",
+      ".gatehouse.exs" => String.replace(@settings, ~s("lib/**/*.ex"), ~s("{lib,test}/**/*.ex")),
+      @test => test_calling("Fx.Help.h()")
+    })
+
+    keys = fn ->
+      graph = Closure.build(root, mode: :node, ports: %{})
+      tree = Closure.keys_in(graph, [@test], &String.starts_with?(&1, "test/"))
+      {Closure.keys_in(graph, [@test])[@test], tree[@test]}
+    end
+
+    {full, tree} = keys.()
+
+    put!(root, @a, "defmodule Fx.A do\n  def f, do: :changed\nend\n")
+    {full_after, tree_after} = keys.()
+    assert full_after != full
+    assert tree_after == tree
+
+    put!(root, "test/support/help.ex", "defmodule Fx.Help do\n  def h, do: {Fx.A.f()}\nend\n")
+    assert elem(keys.(), 1) != tree
+  end
+
   test "GATEHOUSE_CLOSURE names the mode, the module closure by default" do
     assert Closure.mode(nil) == :module
     assert Closure.mode("module") == :module

@@ -271,8 +271,18 @@ alternating order, `855bf95f8b` with the change): `Closure.build/1` took
 graph took 5.6 to 10.3 s and every closure 2.7 to 9.2 s, together 1.71 to
 3.84 times the module build (2.87 to 4.86 before it). The host was quiet,
 so the 1.5 bound is missed and task 1.3 stays open. The node keys took
-28.8 to 29.4 s (64 to 79 s before), against 3.2 s for the module keys:
-`node_keys/4` walks the graph once per test.
+28.8 to 29.4 s (64 to 79 s before), against 3.2 s for the module keys.
+
+Half of the time of a serial sample went to sorting and hashing each
+test's 8,149 entries on average. The graph is now numbered once in the
+order of the entries, so a test's walk runs over integers and sorting its
+ids sorts its key; the path filter runs once per file, and each task takes
+every nth test. MEASURED 2026-12-29 on the same Mac (3217 test files, load
+average 7 to 8, five rounds): the node keys took 10.2 to 11.1 s, against
+3.5 to 3.8 s for the module keys. They are byte for byte the same (all
+2890 tests at `bbf267b70a`, the full key and the test-tree key). In the
+same rounds the node build and every closure took 3.32 to 4.10 times the
+module build, so task 1.3 stays open.
 
 ### Decision 8. The targets
 
