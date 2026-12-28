@@ -243,7 +243,7 @@ defmodule Lagrange.Loop.MachineParks do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.sort([inserted_at: :desc, seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do

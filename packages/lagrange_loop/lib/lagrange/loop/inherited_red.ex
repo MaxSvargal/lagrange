@@ -41,7 +41,7 @@ defmodule Lagrange.Loop.InheritedRed do
         data[:gate] == ^gate and data[:outcome] not in ["harness", "capped"] and
         (is_nil(change) or change != ^mine or data[:task] == "base")
     )
-    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.sort([seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read!()
     |> case do
