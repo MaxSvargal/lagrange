@@ -9,7 +9,8 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
   @role Path.join(LagrangeHost.priv(), "ansible/roles/loop_host")
   @helper Path.join(@role, "files/lagrange-self-converge")
   @verdict Path.join(@role, "files/lagrange-verdict")
-  @role_file "packages/lagrange_host/priv/ansible/roles/loop_host/files/wrapper"
+  @role_dir "packages/lagrange_host/priv/ansible/roles/loop_host"
+  @role_file @role_dir <> "/files/wrapper"
 
   # The play: records its argv and the role file it would install, and moves the request on when told to.
   @uvx ~S"""
@@ -56,8 +57,8 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
 
   defp ask(host, sha), do: File.write!(Path.join(host.dir, "state/request/sha"), sha <> "\n")
 
-  defp run(%{dir: dir} = host, env \\ []) do
-    System.cmd("bash", [@helper, host.mirror, "demo"],
+  defp run(%{dir: dir} = host, env \\ [], helper \\ @helper) do
+    System.cmd("bash", [helper, host.mirror, "demo"],
       stderr_to_stdout: true,
       env:
         [
@@ -100,12 +101,38 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
              ~r{^two \S*/kit/ansible --from ansible-core==9\.9\.9 ansible-playbook site\.yml}
 
     assert play =~ "-l demo"
+
+    # Not the first Python on uvx's PATH, which is in root's cache and fails each `become_user` task.
+    assert play =~ "ansible_python_interpreter=/usr/bin/python3"
     assert play =~ "--tags base,loop_host"
     assert play =~ ~s("commit": "#{sha}")
     assert ended(host) == [{sha, "green", []}]
     assert File.read!(Path.join(dir, "state/done")) == sha <> "\n"
     refute File.exists?(Path.join(dir, "state/request/sha"))
     refute File.exists?(Path.join(dir, "state/src/lib"))
+  end
+
+  @tag scenario: "deployment/FR-12260/S1"
+  test "a landed fix of the helper itself runs that landing", %{tmp_dir: dir} do
+    host = host(dir)
+    installed = Path.join(dir, "bin/lagrange-self-converge")
+    File.cp!(@helper, installed)
+
+    fixed =
+      String.replace(
+        File.read!(@helper),
+        "ansible-playbook site.yml",
+        "ansible-playbook fixed.yml"
+      )
+
+    sha =
+      land(host, %{@role_file => "two", (@role_dir <> "/files/lagrange-self-converge") => fixed})
+
+    assert {_, 0} = run(host, [], installed)
+    assert [play] = plays(host)
+    assert play =~ "ansible-playbook fixed.yml"
+    assert ended(host) == [{sha, "green", []}]
+    assert File.read!(installed) == fixed
   end
 
   @tag scenario: "deployment/FR-12260/S2"
@@ -116,7 +143,10 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
     assert {_, 0} = run(host)
 
     assert plays(host) == []
-    assert File.read!(Path.join(dir, "source")) == "commit #{sha}\nref main\ntags base,loop_host\n"
+
+    assert File.read!(Path.join(dir, "source")) ==
+             "commit #{sha}\nref main\ntags base,loop_host\n"
+
     assert ended(host) == [{sha, "green", []}]
   end
 

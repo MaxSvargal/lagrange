@@ -26,7 +26,16 @@ name="$(basename "$mirror" .git)"
 mgit() { git --git-dir="$mirror" "$@"; }
 row() { [ ! -x "$verdict" ] || "$verdict" "$@" || true; }
 
-# The play of commit $1 over the kit; its output goes to stdout.
+# The landed commit's own copy of this helper takes over before it converges, so a fix of this file needs no operator.
+renew() {
+  mgit cat-file blob "$1:packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-self-converge" \
+    > "$state/helper.new" 2>/dev/null && ! cmp -s "$state/helper.new" "$0" && bash -n "$state/helper.new" || return 0
+  [ -s "$state/request/sha" ] || printf '%s\n' "$1" > "$state/request/sha"
+  install -m 0755 "$state/helper.new" "$0.new" && mv "$0.new" "$0" && exec "$0" "$mirror" "$host"
+}
+
+# The play of commit $1 over the kit; its output goes to stdout. The host's own Python runs its modules: a local
+# connection would find uvx's first, in root's cache, which no `become_user` task may execute.
 play() {
   local sha="$1" roles="$kit/ansible/roles" collections="$kit/ansible/.collections" dir core
   rm -rf "$state/src" && mkdir -p "$state/src" || return 1
@@ -38,7 +47,7 @@ play() {
   cd "$kit/ansible" && env ANSIBLE_NOCOLOR=1 ANSIBLE_ROLES_PATH="$roles" ANSIBLE_COLLECTIONS_PATH="$collections" \
     LAGRANGE_HOST_ANSIBLE="$kit/ansible" LAGRANGE_SERVICES_FILE="$state/src/services.env" \
     uvx --from "ansible-core==$core" ansible-playbook site.yml -i inventory/hosts.yml -l "$host" \
-    -e ansible_connection=local -e "@$kit/vars.json" \
+    -e ansible_connection=local -e ansible_python_interpreter=/usr/bin/python3 -e "@$kit/vars.json" \
     -e "{\"lagrange_source\": {\"commit\": \"$sha\", \"ref\": \"main\", \"dirty\": false}}" --tags base,loop_host
 }
 
@@ -55,6 +64,7 @@ converge() {
   from="$(cat "$state/done" 2>/dev/null || sed -n 's/^commit //p' "$source")"
   mgit merge-base --is-ancestor "$from" "$sha" 2>/dev/null \
     || { refuse "it does not descend from the converged ${from:0:8}" ancestry; return 1; }
+  renew "$sha"
   if mgit diff --quiet "$from" "$sha" -- "${paths[@]}"; then
     sed -i.old -e "s/^commit .*/commit $sha/" -e "s/^ref .*/ref main/" "$source" && rm -f "$source.old"
     row end converge "$sha" "$run" 0 repo="$name" note="no role differs from ${from:0:8}"

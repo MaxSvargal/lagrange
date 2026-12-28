@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A self converge runs its modules on the host's own Python (`ansible_python_interpreter=/usr/bin/python3`); it found the one of uvx in root's cache, so each task of another account ended with "Permission denied" (2026-12-28, the first landing that changed a role). The landed commit's copy of `lagrange-self-converge` now takes over before it converges, so a fix of the helper needs no operator converge. Converge the loop hosts once to apply both.
 - A self converge of a landing that changes no role writes `ref main` beside the commit in the host's source record; it kept the ref of the last operator converge, which named another commit.
 - The headless browser probe of a converge waits 120 s and asks again up to three times when it hits that limit; a browser that exits with an error still fails at once. On 2026-12-28 a start slower than 30 s under load 68 ended a whole converge.
 - A loop host converges itself from each landing on the main of the mirror `lagrange_loop_self_converge` names, as root (`deployment/FR-12260`, `deployment/FR-12261`): only when a role or `services.env` differs, with one `converge` verdict row, and a failure is an inbox alert. Off by default; name the mirror in the host repository and converge the host once to turn it on. Whatever lands on that main then runs there as root.
