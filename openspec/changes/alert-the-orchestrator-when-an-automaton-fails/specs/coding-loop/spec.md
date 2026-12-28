@@ -10,8 +10,8 @@ cause line, the path of its evidence and a suggested act:
   rows that `failed`, and `steward:no_success` when no `result` row was `ok` for
   24 hours while it kept acting; an unreadable log is `steward:unread`;
 - failed units: one `unit:SCOPE:FAMILY` per scope (`system` or a loop account)
-  and unit family, where a transient unit's run suffix (`lagrange-answer-41b6b63d`)
-  folds into its family, read from the collector's `failed-SCOPE.txt` in DIR;
+  and unit family, where a transient unit's run suffix (`lagrange-answer-41b6b63d`,
+  or the `run-r…` name systemd-run gives) folds into its family, read from the collector's `failed-SCOPE.txt` in DIR;
   a scope the collector could not read is `health:unread:SCOPE`, and a DIR with
   no file newer than 600 s is `health:units`;
 - a watch whose last recorded tick is older than 3 of its periods,
@@ -29,9 +29,9 @@ cause line, the path of its evidence and a suggested act:
 - **THEN** it finds `steward:failing`, naming 6 results and the last reason, and `steward:no_success`, both with the log as evidence; a log ending in `ok`, or in 4 failures, gives neither
 
 #### Scenario: failed units fold by scope and family {#coding-loop/FR-1616/S2}
-- **GIVEN** a units directory where `system` has `lagrange-scratch@dev1.service` failed and `dev1` has two failed `lagrange-answer-*` units and one `lagrange-decide-*` unit
+- **GIVEN** a units directory where `system` has `lagrange-scratch@dev1.service` failed and `dev1` has two failed `lagrange-answer-*` units and one `lagrange-decide-*` unit, and `dev2` has two failed `run-r….scope` units
 - **WHEN** the health pass runs
-- **THEN** it finds exactly `unit:system:lagrange-scratch@dev1.service`, `unit:dev1:lagrange-answer` (2 failed units) and `unit:dev1:lagrange-decide`, each naming `reset-failed`; a directory last written 11 minutes ago is `health:units`
+- **THEN** it finds exactly `unit:system:lagrange-scratch@dev1.service`, `unit:dev1:lagrange-answer` (2 failed units), `unit:dev1:lagrange-decide` and `unit:dev2:run`, each naming `reset-failed`; a directory last written 11 minutes ago is `health:units`
 
 #### Scenario: a stale watch tick {#coding-loop/FR-1616/S3}
 - **GIVEN** a watch of ROOT that recorded a tick with an interval of 60 s at 09:00

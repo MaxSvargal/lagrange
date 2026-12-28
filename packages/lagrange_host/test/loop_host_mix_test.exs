@@ -256,6 +256,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"LAGRANGE_MIX_STAT", stat(dir, 80)},
           {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
           {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
+          {"LAGRANGE_MIX_MEM_FLOOR_KB", "0"},
           {"LAGRANGE_MIX_SELF", "130"},
           {"LAGRANGE_MIX_RUN", nil},
           {"LANE_GATE_EXIT", nil},
@@ -907,6 +908,35 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert out =~ "stopped"
     refute out =~ "build:fallback"
     refute log(dir) =~ "local mix"
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S10"
+  test "memory under the floor holds the fallback: the run waits, and starts once it frees", %{
+    tmp_dir: dir
+  } do
+    meminfo = Path.join(dir, "meminfo")
+
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+      {"LAGRANGE_MIX_MEMINFO", meminfo},
+      {"LAGRANGE_MIX_MEM_FLOOR_KB", nil},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "1"}
+    ]
+
+    File.write!(meminfo, "MemTotal: 64000000 kB\nMemAvailable: 8388607 kB\n")
+    {out, 75} = mix(dir, ["test"], env)
+
+    assert out =~
+             "this host has 8191 MB of memory available, under the floor of 8192 MB; this run waits"
+
+    refute out =~ "build:fallback"
+    refute log(dir) =~ "local mix"
+
+    File.write!(meminfo, "MemTotal: 64000000 kB\nMemAvailable: 8388608 kB\n")
+    {out, _} = mix(dir, ["test"], env)
+    assert out =~ "build:fallback:130"
+    assert log(dir) =~ "local mix"
   end
 
   @tag scenario: "coding-loop/FR-1919/S9"

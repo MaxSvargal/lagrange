@@ -169,6 +169,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"LAGRANGE_MIX_STAT", stat(dir, 80)},
             {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
             {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
+            {"LAGRANGE_MIX_MEM_FLOOR_KB", "0"},
             {"LANE_GATE_EXIT", nil},
             {"LANE_GATE_RUN", nil},
             {"LAGRANGE_MIX_RUN", nil},

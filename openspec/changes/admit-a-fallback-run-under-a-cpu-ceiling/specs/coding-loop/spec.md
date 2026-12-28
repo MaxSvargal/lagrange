@@ -15,8 +15,9 @@ host's lane gate refuses while its CPU is at or over its ceiling
 A host has room while its CPU busy share, the user, nice, system, irq,
 softirq and steal ticks over all ticks between two readings of `/proc/stat`
 `LAGRANGE_MIX_CPU_SAMPLE_S` (1) seconds apart, is under
-`LAGRANGE_MIX_CPU_CEIL_PCT` (80), and its temp directory and the work tree
-each have `LAGRANGE_MIX_DISK_FLOOR_KB` (8 GB) free; the load average is no
+`LAGRANGE_MIX_CPU_CEIL_PCT` (80), its available memory (`MemAvailable`) is
+at least `LAGRANGE_MIX_MEM_FLOOR_KB` (8 GB), and its temp directory and the
+work tree each have `LAGRANGE_MIX_DISK_FLOOR_KB` (8 GB) free; the load average is no
 test. A run on the loop host SHALL hold one of the host's
 `LAGRANGE_MIX_LOCAL_SLOTS` fallback slots (the cores divided by 4, at least
 1), taken only once the room test passes, and SHALL run at the lowest
@@ -81,6 +82,11 @@ floor are role settings.
 - **GIVEN** no check host that answers, a disk floor over the free space and no fallback slot
 - **WHEN** `mix gatehouse.seat.prune` runs
 - **THEN** it runs on this host at once, at the lowest priority, and says nothing of the floor
+
+#### Scenario: memory under the floor holds the fallback {#coding-loop/FR-1919/S10}
+- **GIVEN** a check host that does not answer, a loop host whose CPU is 79% busy and 8191 MB of memory available
+- **WHEN** a mix command runs, then again with 8192 MB available
+- **THEN** the first says the memory is under the floor of 8192 MB, waits and never runs on the loop host; the second runs there as a fallback
 
 ### Requirement: `coding-loop/FR-1920` - the health pass raises a build on the loop host and a fallback
 

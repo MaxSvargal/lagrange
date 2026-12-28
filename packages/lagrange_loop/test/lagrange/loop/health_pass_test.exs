@@ -91,13 +91,17 @@ defmodule Lagrange.Loop.HealthPassTest do
       lagrange-decide-0a1b2c3d.service loaded failed failed lagrange-decide-0a1b2c3d.service
       """)
 
-      File.write!(Path.join(ctx.units, "failed-dev2.txt"), "")
+      File.write!(Path.join(ctx.units, "failed-dev2.txt"), """
+      run-r0f2899ee7e0145b5b40979c5ac0da7c6.scope loaded failed failed nice -n 19 mix test
+      run-r31d73ad261734c0d8fd084285038668e.scope loaded failed failed nice -n 19 mix test
+      """)
 
       findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
 
       assert keys(findings) == [
                "unit:dev1:lagrange-answer",
                "unit:dev1:lagrange-decide",
+               "unit:dev2:run",
                "unit:system:lagrange-scratch@dev1.service"
              ]
 

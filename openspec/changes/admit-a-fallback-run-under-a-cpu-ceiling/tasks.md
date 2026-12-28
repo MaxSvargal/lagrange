@@ -24,6 +24,10 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- drop `makes_room` from `admit_here`.
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S9` (exit 75, "waited 0 s for a seat").
   Verify: as 1.1.
+- [x] 1.7 `room_here` holds a run while `MemAvailable` is under `LAGRANGE_MIX_MEM_FLOOR_KB` (8 GB). Evidence: on 178 the kernel killed 15 test runs of one lane account from 2026-12-27 to 2026-12-28, six of them within two hours at over five hours of CPU, on a host whose memory and swap were full; the room test read only CPU and disk. {tokens: 8000} {tier: standard}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- drop the memory test of `room_here`.
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S10` (the run falls back with 8191 MB available).
+  Verify: as 1.1.
 
 ## 2. The routing-fault alert (`coding-loop/FR-1920`)
 
