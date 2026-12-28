@@ -171,7 +171,7 @@ defmodule Lagrange.Loop.Watch.Beside do
 
   defp worker(callers) do
     spawn_link(fn ->
-      Process.put(:"$callers", callers)
+      Lagrange.Owner.adopt(callers)
       work()
     end)
   end
