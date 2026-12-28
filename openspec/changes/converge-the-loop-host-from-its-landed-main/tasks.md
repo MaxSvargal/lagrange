@@ -9,5 +9,5 @@
 
 ## 2. Gates and the live proof
 
-- [ ] 2.1 Run `mix openspec.check` and `mix gatehouse.openspec.ids`. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 5000}
-- [ ] 2.2 Name the `lagrange` mirror in the host repository of 178, converge it once, and land a commit that changes a role. Verify: `/etc/lagrange/lagrange-source` names the landed commit with nobody acting, and the verdict stream holds its green `converge` row. {after: 2.1} {no-behavior: live proof on the host} {tokens: 10000}
+- [ ] 2.1 Run `mix openspec.check` and `mix gatehouse.openspec.ids`. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 5000} {tier: gate}
+- [ ] 2.2 Name the `lagrange` mirror in the host repository of 178, converge it once, and land a commit that changes a role. Verify: `/etc/lagrange/lagrange-source` names the landed commit with nobody acting, and the verdict stream holds its green `converge` row. {after: 2.1} {no-behavior: live proof on the host} {tokens: 10000} {tier: standard}
