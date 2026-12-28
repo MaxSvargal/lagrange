@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.CodeIdentityTest do
 
   import ExUnit.CaptureIO
 
-  alias Lagrange.Loop.{CodeIdentity, Git, NextBuild}
+  alias Lagrange.Loop.{Build, CodeIdentity, Crashes, Git, NextBuild}
   alias Lagrange.Loop.Store.Loop
 
   @pin String.duplicate("1", 40)
@@ -182,6 +182,71 @@ defmodule Lagrange.Loop.CodeIdentityTest do
     assert_received {:ticked, last}
     assert last - from < 30_000
     assert System.monotonic_time(:millisecond) - last >= 300
+  end
+
+  describe "a build of the same commit made in another directory" do
+    # guards: coding-loop/FR-310 a restart of the watch at every landing of a product
+    # whose pin did not move: `NextBuild.swap/1` brings the same code with other paths.
+    test "is the code this watch runs, and an edit in place is not", %{clone: clone} do
+      module = Module.concat([CodeIdentityFixture, "Built#{System.unique_integer([:positive])}"])
+      on_exit(fn -> unload(module) end)
+
+      compiled!(clone, "here", module, 1)
+      assert module.run() == {1, Path.join([clone, "here", "built.ex"])}
+      assert Crashes.stale([module]) == []
+
+      compiled!(clone, "next", module, 1)
+      assert stale(module) == [module], "the path is part of the object file"
+      assert Crashes.stale([module]) == []
+
+      compiled!(clone, "here", module, 2)
+      assert Crashes.stale([module]) == [module]
+    end
+
+    test "is other code when its commit is another one or unknown", %{clone: clone} do
+      module = Module.concat([CodeIdentityFixture, "Built#{System.unique_integer([:positive])}"])
+      on_exit(fn -> unload(module) end)
+
+      compiled!(clone, "here", module, 1)
+      assert module.run() |> elem(0) == 1
+      compiled!(clone, "next", module, 2)
+
+      assert Build.moved?(module, Build.commit())
+      refute Build.moved?(module, String.duplicate("0", 40))
+      refute Build.moved?(module, nil)
+    end
+
+    test "carries no directory of its own", %{clone: clone} do
+      source = Build.module_info(:compile)[:source] |> to_string()
+      {:ok, {_, [{~c"LitT", literals}]}} = :beam_lib.chunks(:code.which(Build), [~c"LitT"])
+      refute literals =~ Path.dirname(source)
+      refute File.cd!(clone, fn -> Git.commit(File.cwd!(), "HEAD") end) == Build.commit()
+      assert File.cd!(clone, &Build.__mix_recompile__?/0)
+      refute File.cd!(Path.dirname(source), &Build.__mix_recompile__?/0)
+    end
+  end
+
+  # `module` of `dir/built.ex`, compiled from there into the clone's `ebin`.
+  defp compiled!(clone, dir, module, version) do
+    file = Path.join([clone, dir, "built.ex"])
+    File.mkdir_p!(Path.dirname(file))
+
+    File.write!(file, """
+    defmodule #{inspect(module)} do
+      def run, do: {#{version}, __ENV__.file}
+    end
+    """)
+
+    code =
+      "Kernel.ParallelCompiler.compile_to_path([hd(System.argv())], List.last(System.argv()))"
+
+    {out, 0} =
+      System.cmd("elixir", ["-e", code, file, ebin(clone)],
+        env: Gatehouse.Tests.ChildEnv.env([]),
+        stderr_to_stdout: true
+      )
+
+    out
   end
 
   test "a lane that exits ends the watch with its reason", %{clone: clone} do

@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Crashes do
 
   require Ash.Query
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Build, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
 
   @limit 3
@@ -142,10 +142,11 @@ defmodule Lagrange.Loop.Crashes do
   differs from the loaded code, sorted (`coding-loop/FR-1916`): `[]` while this
   BEAM runs the installed build.
   """
-  @spec stale() :: [module()]
-  def stale do
-    mine = Enum.flat_map(@apps, &(Application.spec(&1, :modules) || []))
-    Enum.sort(for {module, :modified} <- :code.module_status(mine), do: module)
+  @spec stale([module()]) :: [module()]
+  def stale(mine \\ Enum.flat_map(@apps, &(Application.spec(&1, :modules) || []))) do
+    for({module, :modified} <- :code.module_status(mine), do: module)
+    |> Enum.reject(&Build.moved?/1)
+    |> Enum.sort()
   end
 
   @doc """

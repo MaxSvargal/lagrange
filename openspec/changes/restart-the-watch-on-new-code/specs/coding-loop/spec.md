@@ -8,7 +8,10 @@ checkout's `mix.lock`, and the loaded modules of the applications built
 from a path or git source. Before each tick the watch SHALL compare the
 identity on disk with the one it recorded; the code has changed when the
 lock digest differs or any of those loaded modules reads `modified` by
-`:code.module_status/1`. From the first check that sees a change the
+`:code.module_status/1`. A module whose object file was compiled from the
+running Lagrange commit in another directory is not changed: a product's
+landing swaps in such a build, and only the source path in it differs.
+From the first check that sees a change the
 watch SHALL run no tick: it SHALL fetch nothing and start no loop, no
 plan run and no staging deploy. The watch SHALL print one line naming
 the old and the new lock digest, the count of modified modules and the
