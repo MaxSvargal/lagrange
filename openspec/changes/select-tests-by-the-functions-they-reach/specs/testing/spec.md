@@ -9,21 +9,12 @@ non-code file. A module's body SHALL hold its code outside definitions,
 its `defstruct` and its reserved attributes other than docs and types
 (`@behaviour`, the compile hooks, `@derive`, `@compile`, `@enforce_keys`,
 `@external_resource` and the rest). Every function node SHALL reach its
-module's body. From a node's code:
+module's body. From a node's code, the links to functions, bodies and
+modules SHALL be those of `testing/FR-12202` and `testing/FR-12204`, and
+those of `testing/FR-12205` for a file with no compiler record. The text
+SHALL give the links to an attribute, to the docs and to a file named in a
+literal, by the rules below:
 
-- a remote call or capture of `M.f` SHALL reach `M`'s function `f`, or all
-  of `M` when `M` defines no `f`, or all of the longest defined prefix of
-  an unknown `M`;
-- a module used as a value SHALL reach all of it;
-- a string literal equal to the name of a Mix task that a module of the
-  graph defines (`Mix.Tasks.A.B` is named `a.b`) SHALL reach all of that
-  module, unless it stands in a pattern, which compares the name and
-  runs nothing;
-- a struct SHALL reach the module's body, and `use M` its body and its
-  `__using__`;
-- a local call or capture, or an atom naming a local function, SHALL reach
-  that function, or that name in each module the caller imports directly
-  or through a `use`;
 - a read of `@name` SHALL reach that attribute;
 - a literal that names a file, or a glob without `**`, SHALL reach each
   matched file as a leaf with no out-edges, unless the naming code

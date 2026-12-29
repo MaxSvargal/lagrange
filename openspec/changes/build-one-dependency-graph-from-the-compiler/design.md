@@ -196,11 +196,10 @@ that adds a rule. No new gate step.
 - `select-tests-by-the-functions-they-reach` defines the nodes, the key, the
   replay and the way back. It keeps them. Its links between code come from
   here, and its tasks 1.3, 4.1, 5.2 and 6.1 wait for task 2.3
-  (its `scr/011`, proposed).
+  (its `scr/011`, accepted).
 - `select-tests-by-what-they-cover` uses recorded runs to choose tests. This
-  change needs its recorder and not its selection (its `scr/001`, proposed).
-  Tasks 3.1 and 3.2 here wait for its task 1.4. If the SCR is refused, both
-  can stand: the recorder serves both.
+  change needs its recorder and not its selection (its `scr/001`, accepted).
+  Tasks 3.1 and 3.2 here wait for its task 1.4.
 - `key-tests-over-the-lock-rows-they-reach` takes the packages of a test from
   the files in its closure, so it follows the graph with no edit. It reads
   `mix.exs` and the lock, which the compiler does not record. No SCR.

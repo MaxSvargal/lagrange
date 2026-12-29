@@ -131,6 +131,12 @@ extra files into closures that today's closure does not hold.
 
 ### Decision 2. The edges
 
+SCR-011: the links to functions, bodies and modules come from
+`build-one-dependency-graph-from-the-compiler` (`testing/FR-12202`,
+`testing/FR-12204`, `testing/FR-12205`). The rules below for `@name` and for
+literals that name a file stay. The others describe the parser's links, which
+stand until task 2.3 of that change replaces them.
+
 From a node's code:
 
 - a remote call `M.f(...)`, a capture `&M.f/n` or a pipe into `M.f`
@@ -164,6 +170,10 @@ each protocol implementation for that module, and the module's
 `.html.heex` sibling.
 
 ### Decision 3. Fail wide where the parser cannot decide
+
+SCR-011: for a file with a compiler record the links decide, and the widening
+of `testing/FR-12205` holds for a file without one. The rules on evaluated
+files, on a file the parser cannot read and on `closure: :tree` stay.
 
 - A module is driven when its body has a `use`, a `@before_compile`, or a
   call to `Module` (`Module.register_attribute/3`, `Module.put_attribute/3`

@@ -1,6 +1,6 @@
 # SCR-011: links between code come from the compiler
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; keep the nodes, the key, the replay and the way back, and take the links between code from `testing/FR-12202`.
 
@@ -66,9 +66,9 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/testing/spec.md (the paragraph and bullets above)
-- [ ] design.md (Decisions 2 and 3)
-- [ ] tasks.md (1.3, 4.1, 5.2 and 6.1 wait for
+- [x] specs/testing/spec.md (the paragraph and bullets above)
+- [x] design.md (Decisions 2 and 3)
+- [x] tasks.md (1.3, 4.1, 5.2 and 6.1 wait for
   `build-one-dependency-graph-from-the-compiler#2.3`)
 
 ## Alternatives considered
@@ -81,3 +81,9 @@ Capabilities affected: testing
 
 The default waits for the graph. The links need a compiled tree, and a file
 with no record is widened to the module links.
+
+## Decision
+
+By: the owner, in chat
+Date: 2026-12-29
+Rationale: approved with the dependency graph change; the default mode does not move, and the replay of task 4.1 still has to report no miss.

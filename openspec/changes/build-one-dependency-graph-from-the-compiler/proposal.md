@@ -73,6 +73,6 @@ read beside it, since a graph that links everything misses nothing.
   `mix gatehouse.reach`.
 - `packages/lagrange_resource`: new `Lagrange.Discovery`; its callers in
   `lagrange_kernel` and `lagrange_test_kit`.
-- Two approved changes get a proposed SCR each:
+- Two approved changes have an accepted SCR each:
   `select-tests-by-the-functions-they-reach` (`scr/011`) and
   `select-tests-by-what-they-cover` (`scr/001`).
