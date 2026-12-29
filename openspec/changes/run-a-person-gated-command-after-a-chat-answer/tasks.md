@@ -37,7 +37,8 @@
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs -- "a path cannot hide its repository"
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/contract-guard.sh -- the scope's answer ignored
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs -- "a foreign contract is not guarded"
-- [ ] 2.2 Add a "Path lists and their repository" section to `docs/agents/conventions.md` stating that a product's guard calls `path-in-repo.sh` before matching, with the command; verify `rg -n "path-in-repo" docs/agents/conventions.md` finds it and `mix docs.rules` passes. Oracle: a section without the command leaves the rule unenforced and `docs.rules` counts it.
+- [x] 2.2 Add a "Path lists and their repository" section to `docs/agents/conventions.md` stating that a product's guard calls `path-in-repo.sh` before matching, with the command; verify `rg -n "path-in-repo" docs/agents/conventions.md` finds it and `mix docs.rules` passes. Oracle: a section without the command leaves the rule unenforced and `docs.rules` counts it.
+  Verify: `rg -n "path-in-repo" docs/agents/conventions.md` finds the command; `mix docs.rules` exits 0.
 
 ## 3. The orchestrator
 
