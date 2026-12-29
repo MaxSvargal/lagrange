@@ -56,6 +56,8 @@ defmodule Gatehouse.BaseSourceTest do
     assert output =~ "base: develop (from GATEHOUSE_BASE)"
     assert output =~ ~r/warning:.*GATEHOUSE_BASE=develop.*main/
 
+    Gatehouse.Config.put_scoped(:base, "develop")
+
     assert %{"base" => "develop", "base_source" => "GATEHOUSE_BASE"} =
              Verdicts.fetch(repo, tree, "precommit")
   end
