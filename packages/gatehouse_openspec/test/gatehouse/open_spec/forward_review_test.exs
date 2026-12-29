@@ -187,7 +187,10 @@ defmodule Gatehouse.OpenSpec.ForwardReviewTest do
              Approve.approve(root, ["no-design", "with-design"], actor: :person, check: true)
 
     assert [{"no-design", reason}] = refused
-    assert reason =~ "Forward review"
+
+    for heading <- ["Options", "Recursion and re-entry", "Security and tenancy"],
+        do: assert(reason =~ "Forward review `#{heading}` is missing")
+
     assert "approve.forward_review" in fixes
   end
 

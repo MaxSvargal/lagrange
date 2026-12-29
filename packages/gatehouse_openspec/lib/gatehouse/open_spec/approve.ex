@@ -370,10 +370,11 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
+  # Every gap at once: a design repaired heading by heading costs an approval run per heading.
   defp forward_refusal(root, change) do
     case ForwardReview.findings(root, change: change.id) do
       [] -> nil
-      [finding | _] -> {"approve.forward_review", finding.message}
+      findings -> {"approve.forward_review", Enum.map_join(findings, "; ", & &1.message)}
     end
   end
 
