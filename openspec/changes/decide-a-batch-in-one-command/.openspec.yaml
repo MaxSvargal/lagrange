@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: draft
+metric: person_files_handed_over_per_day lower
+level: process
+depends_on: [pass-an-approval-through-the-readonly-step]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: person

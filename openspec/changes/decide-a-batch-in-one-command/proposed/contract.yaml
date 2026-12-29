@@ -1,0 +1,46 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9170/S1
+    test: test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9170/S2
+    test: test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9170/S3
+    test: test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9171/S1
+    test: test/gatehouse/open_spec/proposed_contract_amendment_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9171/S2
+    test: test/gatehouse/open_spec/proposed_contract_amendment_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9172/S1
+    test: test/gatehouse/open_spec/approve_batch_commit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9172/S2
+    test: test/gatehouse/open_spec/approve_batch_commit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9172/S3
+    test: test/gatehouse/open_spec/approve_batch_commit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9172/S4
+    test: test/gatehouse/open_spec/approve_batch_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2163/S1
+    test: test/gatehouse/person_runbook_batch_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-2163/S2
+    test: test/gatehouse/person_runbook_batch_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-2163/S3
+    test: test/gatehouse/person_runbook_batch_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-2163/S4
+    test: test/gatehouse/person_runbook_batch_test.exs
+    app: gatehouse
