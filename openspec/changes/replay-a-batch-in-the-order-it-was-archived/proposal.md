@@ -1,6 +1,6 @@
 ## Why
 
-The `readonly` step replays the archives of a diff to prove that they, and nobody else, wrote the living specs (`verification/FR-9155`, `verification/FR-9202`). On 304e047cf3, which archives 359 open changes at once, it reported all 27 files of `openspec/specs/`, for two reasons:
+The `readonly` step replays the archives of a diff to prove that they, and nobody else, wrote the living specs (`verification/FR-9155`, `verification/FR-9202`). On 304e047cf3, which archives 359 open changes at once, it reported all 27 files of `openspec/specs/` (the design's `## Evidence`), for two reasons:
 
 - It archives in the order of the change names. 7 of the 359 modify or remove a requirement that a later-named change adds, so the replay stopped at the first of them and explained nothing.
 - For a commit it counts every change with a deleted file as archived: 364 changes in that commit, of which 359 left `openspec/changes/`.
