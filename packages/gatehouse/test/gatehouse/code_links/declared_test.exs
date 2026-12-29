@@ -46,7 +46,7 @@ defmodule Gatehouse.CodeLinks.DeclaredTest do
     ]
 
     assert {_out, 0} = CodeLinks.compile(["mix", "compile"], root: root, cd: root, env: env)
-    graph = root |> Closure.build(mode: :node) |> CodeLinks.graph([])
+    graph = Closure.build(root, mode: :node).links
     assert graph.unrecorded == MapSet.new()
     graph
   end
@@ -197,7 +197,11 @@ defmodule Gatehouse.CodeLinks.DeclaredTest do
           "defmodule <%= @module %>.Install do\n  def run(igniter), do: Installer.run(igniter)\nend\n",
         "priv/templates/ext/readme.md" => "Installer.other/0\n",
         "test/gen_test.ex" => module("GenTest", "def run, do: Gen.run()"),
-        "test/other_test.ex" => module("OtherTest", ~S|def run, do: "Installer"|)
+        "test/other_test.ex" => module("OtherTest", ~S|def run, do: "Installer"|),
+        "lib/fx/x.ex" => module("Fx.X", "def run, do: :ok"),
+        "lib/fx/y.ex" => module("Fx.Y", "def run, do: :ok"),
+        "test/source_test.ex" =>
+          module("SourceTest", ~S|def run, do: "defmodule Z do\n  use Fx.X\nend\n"|)
       })
 
     template = {"priv/templates/ext/install.ex", :file}
@@ -211,5 +215,8 @@ defmodule Gatehouse.CodeLinks.DeclaredTest do
 
     # A whole module name in a string of a test file.
     assert reached(graph, "test/other_test.ex") == ["lib/installer.ex"]
+
+    # The source of a module that the test file compiles.
+    assert reached(graph, "test/source_test.ex") == ["lib/fx/x.ex"]
   end
 end

@@ -9,6 +9,7 @@ defmodule Gatehouse.CodeLinks do
 
   alias Gatehouse.CodeLinks.Graph
   alias Gatehouse.CodeLinks.Record
+  alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
 
   @doc "The directory of the records beside the pass store `store`."
@@ -16,16 +17,91 @@ defmodule Gatehouse.CodeLinks do
   def dir(store), do: Store.beside(store, "code-links")
 
   @doc """
-  The links between the nodes of the node closure `closure`, by the records
-  beside the pass store (`store:`, else the repository's), with `links:` from
-  elsewhere, each `{from, to, source}` in the terms of a record.
+  The links between the nodes of the node closure `closure`, whose reach
+  holds the links of the text, by the records beside the pass store
+  (`store:`, else the repository's), with `links:` from elsewhere, each
+  `{from, to, source}` in the terms of a record. With `compile: true` a
+  recorded app with a source no record is of is compiled first; one that
+  does not compile keeps the records it has.
   """
   @spec graph(%Gatehouse.Tests.Closure.Graph{}, keyword()) :: Graph.t()
   def graph(closure, opts) do
-    store = opts[:store] || Store.default(closure.root)
+    store = opts[:store] || store(closure.root)
     projects = for test <- closure.tests, uniq: true, do: Graph.project(closure, test)
     paths = Map.keys(closure.reach.scans) ++ projects
-    Graph.build(closure, Record.read(closure.root, dir(store), paths), opts[:links] || [])
+    records = if store, do: Record.read(closure.root, dir(store), paths), else: %{}
+
+    records =
+      if store && opts[:compile], do: renewed(records, closure, store), else: records
+
+    Graph.build(closure, records, opts[:links] || [])
+  end
+
+  # The records after a compile of each app that has some and has changed. A
+  # test tree also holds fixtures that no compile of the app takes.
+  defp renewed(records, %{root: root, settings: settings} = closure, store) do
+    app = &Settings.app_dir(settings, &1)
+    recorded = for {path, _record} <- records, Path.extname(path) == ".ex", do: path
+    apps = MapSet.new(recorded, app)
+    dirs = MapSet.new(recorded, &Path.dirname/1)
+
+    lost =
+      for {path, _scan} <- closure.reach.scans,
+          Path.extname(path) == ".ex",
+          not is_map_key(records, path),
+          app.(path) in apps,
+          Path.dirname(path) in dirs or not Settings.test_tree?(settings, path),
+          do: path
+
+    changed = root |> Record.changed(dir(store), lost) |> Enum.map(app)
+
+    lost
+    |> Enum.group_by(app)
+    |> Map.take(changed)
+    |> Task.async_stream(fn {app, paths} -> renew(app, paths, root, store) end,
+      max_concurrency: 2,
+      timeout: :infinity
+    )
+    |> Enum.reduce(records, fn {:ok, renewed}, records -> Map.merge(records, renewed) end)
+  end
+
+  # A source that a compile without the tracer took is up to date to Mix, so
+  # it is loaded again for its events.
+  defp renew(app, paths, root, store) do
+    cd = Path.join(root, app)
+    deps = Path.join(root, "deps")
+    shared? = File.dir?(deps) and not File.dir?(Path.join(cd, "deps"))
+
+    env = [
+      {"MIX_ENV", "test"},
+      {"MIX_DEPS_PATH", if(shared?, do: deps)},
+      {"MIX_BUILD_PATH", nil},
+      {"MIX_BUILD_ROOT", nil}
+    ]
+
+    opts = [root: root, cd: cd, env: env, store: store]
+    read = fn -> Record.read(root, dir(store), paths) end
+
+    case compile(["mix", "compile"], opts) do
+      {_out, 0} ->
+        records = read.()
+
+        case Enum.reject(paths, &is_map_key(records, &1)) do
+          [] ->
+            records
+
+          left ->
+            load = "{:ok, _, _} = Kernel.ParallelCompiler.require(System.argv())"
+            files = Enum.map(left, &Path.relative_to(&1, app))
+            compile(["mix", "run", "--no-start", "-e", load | files], [{:loads, left} | opts])
+            read.()
+        end
+
+      {out, _status} ->
+        why = out |> String.split("\n", trim: true) |> List.last()
+        IO.puts(:stderr, "code links: #{app} does not compile: #{why}")
+        read.()
+    end
   end
 
   # A `mix` that is a script of another language is run as it is.
@@ -44,8 +120,9 @@ defmodule Gatehouse.CodeLinks do
   Runs `command`, a `mix` compile, with the tracer loaded and records each
   file it compiled. Returns the output and status of the command, which no
   failure to record changes. `opts`: `root:` the repository, `cd:`, `env:`,
-  and `store:` the pass store, else the repository's. A tree outside git
-  has none and is compiled untraced.
+  `store:` the pass store, else the repository's, and `loads:` the sources
+  the command loads once more, recorded when it succeeds. A tree outside git
+  has no store and is compiled untraced.
   """
   @spec compile([String.t()], keyword()) :: {String.t(), non_neg_integer()}
   def compile(command, opts) do
@@ -66,7 +143,8 @@ defmodule Gatehouse.CodeLinks do
           stderr_to_stdout: true
         )
 
-      if File.regular?(out), do: reporting(fn -> record(out, store) end)
+      loads = if match?({_out, 0}, result), do: opts[:loads] || [], else: []
+      if File.regular?(out), do: reporting(fn -> record(out, store, loads) end)
 
       result
     end)
@@ -101,8 +179,12 @@ defmodule Gatehouse.CodeLinks do
     error -> report(error)
   end
 
-  defp record(out, store),
-    do: out |> File.read!() |> :erlang.binary_to_term() |> Record.write(dir(store), :compiled)
+  defp record(out, store, loads) do
+    out
+    |> File.read!()
+    |> :erlang.binary_to_term()
+    |> Record.write(dir(store), {:compiled, loads})
+  end
 
   defp reporting(fun) do
     fun.()

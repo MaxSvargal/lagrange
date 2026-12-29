@@ -59,16 +59,14 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     root
   end
 
-  defp closure(root, ports \\ %{}), do: Closure.build(root, mode: :node, ports: ports)
+  defp closure(root, opts \\ []),
+    do: Closure.build(root, Keyword.merge([mode: :node, ports: %{}], opts))
+
   defp links(graph, node), do: Map.get(graph.links, node, %{})
 
-  defp explained(root, closure, given \\ []) do
+  defp explained(root, closure) do
     assert {:run, %{tests: [@test_a]}} =
-             Affected.select(root, ["--since", "HEAD", "--explain"],
-               graph: closure,
-               links: given,
-               shared: nil
-             )
+             Affected.select(root, ["--since", "HEAD", "--explain"], graph: closure, shared: nil)
 
     printed()
   end
@@ -101,7 +99,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     compile!(root)
     given = [{{A, {:one, 0}}, {B, :all}, :declared}]
 
-    assert explained(root, closure(root, %{A => B}), given) == [
+    assert explained(root, closure(root, ports: %{A => B}, links: given)) == [
              "1 of 1 test files selected",
              "  test/a_test.ex  <- lib/b.ex: B.run",
              "    test/a_test.ex -> test/a_test.ex: ATest.run  compiler",
@@ -120,7 +118,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
 
     given = [{{A, {:one, 0}}, {B, {:run, 0}}, :recorded}]
 
-    assert links(CodeLinks.graph(closure(root), links: given), {"lib/a.ex", {:fun, [:A], :one}}) ==
+    assert links(closure(root, links: given).links, {"lib/a.ex", {:fun, [:A], :one}}) ==
              %{
                {"lib/a.ex", {:body, [:A]}} => [:compiler],
                {"lib/b.ex", {:fun, [:B], :run}} => [:compiler, :recorded]
@@ -147,7 +145,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     compile_only_c!(root)
 
     closure = closure(root)
-    graph = CodeLinks.graph(closure, [])
+    graph = closure.links
 
     assert graph.unrecorded == MapSet.new(["lib/b.ex"])
 
@@ -193,6 +191,72 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     File.write!(path, edited)
   end
 
+  describe "a selection with no compile after the edit" do
+    setup %{tmp_dir: root} do
+      project!(root, %{
+        "lib/a.ex" => module("A", "def one, do: 1\ndef two, do: 1"),
+        "test/one_test.ex" => module("OneTest", "def run, do: A.one()"),
+        "test/two_test.ex" => module("TwoTest", "def run, do: A.two()")
+      })
+
+      :ok
+    end
+
+    @select """
+    alias Gatehouse.Tests.{Affected, Store}
+    root = File.cwd!()
+    for {test, cause} <- root |> Affected.graph(Store.default(root)) |> Affected.since("HEAD"),
+        do: IO.puts(test <> " <- " <> cause)
+    """
+
+    # What a `GATEHOUSE_CLOSURE=node` run selects, as its own VM.
+    defp selected(root) do
+      ebin = Path.dirname(to_string(:code.which(CodeLinks)))
+
+      {out, 0} =
+        System.cmd("elixir", ["-pa", ebin, "-e", @select],
+          cd: root,
+          env: Gatehouse.Tests.ChildEnv.env([{"GATEHOUSE_CLOSURE", "node"}]),
+          stderr_to_stdout: true
+        )
+
+      String.split(out, "\n", trim: true)
+    end
+
+    defp plain_compile!(root) do
+      assert {_out, 0} =
+               System.cmd("mix", ["compile"],
+                 cd: root,
+                 env: Gatehouse.Tests.ChildEnv.env([{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", nil}]),
+                 stderr_to_stdout: true
+               )
+    end
+
+    # Mix sees an edit in the second of its last compile by the size of the file alone.
+    test "compiles the changed package and selects what reaches the function", %{tmp_dir: root} do
+      GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1"))
+      assert selected(root) == ["test/one_test.ex <- lib/a.ex: A.one"]
+    end
+
+    test "reads the links of a source an untraced compile has taken", %{tmp_dir: root} do
+      GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1"))
+      plain_compile!(root)
+      assert selected(root) == ["test/one_test.ex <- lib/a.ex: A.one"]
+    end
+
+    test "keeps the module links of a source that does not compile", %{tmp_dir: root} do
+      GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: gone()\ndef two, do: 1"))
+
+      assert ["code links: " <> why | selected] = selected(root)
+      assert why =~ "does not compile"
+
+      assert selected == [
+               "test/one_test.ex <- lib/a.ex: A.one",
+               "test/two_test.ex <- lib/a.ex: A.one"
+             ]
+    end
+  end
+
   @tag scenario: "testing/FR-12205/S2"
   test "testing/FR-12205/S2 a place that lists modules or evaluates a text is listed and widens nothing",
        %{tmp_dir: root} do
@@ -229,8 +293,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
            ]
 
     reached = fn ->
-      graph = CodeLinks.graph(closure(root), [])
-      reached(graph, [{:source, @test_a}], MapSet.new())
+      reached(closure(root).links, [{:source, @test_a}], MapSet.new())
     end
 
     with_the_line = reached.()
@@ -292,8 +355,13 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     {"the same name when all of the module is reached", "@size B\ndef go, do: 1", :all,
      [b_all: :compiler, docs: :source, go: :compiler]},
     {"a name a `use` in the body can use", "use U, with: B\ndef go, do: 1", :body,
-     [b_all: :compiler, docs: :source, u_using: :compiler]},
-    {"a call the body runs", "@size B.run()\ndef go, do: 1", :body, [b_run: :compiler]},
+     [b_all: :compiler, docs: :source, go: :source, u_using: :compiler]},
+    {"a call the body runs", "B.run()\ndef go, do: 1", :body, [b_run: :compiler]},
+    {"a call an attribute's value runs", "@size B.run()\ndef go, do: 1", :size,
+     [b_run: :compiler]},
+    {"a call of a value nothing reads", "@size B.run()\ndef go, do: 1", :body, []},
+    {"a call of a value a driven body can read", "use U\n@size B.run()\ndef go, do: 1", :body,
+     [b_run: :compiler, docs: :source, go: :source, size: :source, u_using: :compiler]},
     {"code outside a module", "end\nB.run()\nif true do", :top, [b_run: :compiler]}
   ]
 
@@ -316,7 +384,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     rows = for {row, n} <- Enum.with_index(@rows), do: {row, "lib/row#{n}.ex", :"Row#{n}"}
     files = for {{_, body, _, _}, path, name} <- rows, into: %{}, do: {path, module(name, body)}
     project!(root, Map.merge(@support, files))
-    graph = CodeLinks.graph(closure(root), [])
+    graph = closure(root).links
     assert graph.unrecorded == MapSet.new()
 
     for {{kind, _body, node, expected}, path, name} <- rows do
@@ -327,20 +395,21 @@ defmodule Gatehouse.CodeLinks.GraphTest do
         for {to, source} <- expected, into: %{}, do: {row_node(to, path, [name]), [source]}
 
       assert {kind, Map.delete(links(graph, from), body)} == {kind, expected}
-      if node not in [:body, :top], do: assert(links(graph, from)[body] == [:compiler])
+      if node not in [:body, :size, :top], do: assert(links(graph, from)[body] == [:compiler])
     end
   end
 
   test "an implementation, a port and a configured module have the links of their kind", %{
     tmp_dir: root
   } do
-    project!(root, @support)
+    settings = String.replace(@project[".gatehouse.exs"], "sources: [", ~S|sources: ["mix.exs", |)
+    project!(root, Map.put(@support, ".gatehouse.exs", settings))
     app = :code_links_graph_fixture
     :ok = :application.load({:application, app, env: [worker: B], vsn: ~c"1.0.0"})
     on_exit(fn -> :application.unload(app) end)
     Record.configuration(root, CodeLinks.dir(Store.default(root)), "mix.exs", [])
 
-    graph = CodeLinks.graph(closure(root, %{Port => M}), [])
+    graph = closure(root, ports: %{Port => M}).links
     impl = &{"lib/impl.ex", {:all, &1}}
 
     assert links(graph, {"lib/s.ex", {:body, [:S]}}) == %{impl.([:P, :S]) => [:compiler]}

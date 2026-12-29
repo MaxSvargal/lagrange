@@ -45,16 +45,17 @@ defmodule Gatehouse.CodeLinks.Graph do
   """
   @spec build(%Closure.Graph{}, map(), [tuple()]) :: t()
   def build(%{reach: reach} = closure, records, given) do
-    {code, projects} = Map.split(records, Map.keys(reach.scans))
-    bare = Map.drop(reach.scans, Map.keys(code))
+    projects = Map.take(records, Enum.map(closure.tests, &project(closure, &1)))
+    code = Map.drop(records, Map.keys(projects))
+    bare = Map.drop(reach.scans, Map.keys(records))
     places = places(reach, code, bare)
     finders = Declared.finders(code)
 
     links =
       Enum.concat([
-        Enum.flat_map(code, &recorded(&1, places, closure.settings.inert_uses)),
+        Enum.flat_map(code, &recorded(&1, places, reach.scans, closure.settings.inert_uses)),
         Enum.flat_map(bare, &unrecorded(&1, places)),
-        text(reach),
+        for({from, tos} <- reach.edges, to <- tos, do: {from, to, :source}),
         configured(closure, projects, places),
         for(
           {from, path, module} <- Declared.found(code, finders),
@@ -148,16 +149,19 @@ defmodule Gatehouse.CodeLinks.Graph do
     end
   end
 
-  defp recorded({path, record}, places, inert_uses) do
+  defp recorded({path, record}, places, scans, inert_uses) do
+    values = scans[path].values
+    links = for {from, kind, to, line} <- record.links, do: {value(from, line, values), kind, to}
+
     driven =
-      for {{module, :body}, kind, {to, _}, _} <- record.links,
+      for {{module, :body}, kind, {to, _}} <- links,
           kind in [:call, :macro],
           to not in @inert and inspect(to) not in inert_uses,
           into: MapSet.new(),
           do: module
 
     links =
-      for {from, kind, to, _line} <- record.links,
+      for {from, kind, to} <- links,
           kind != :find,
           from <- from(from, kind, driven),
           node <- code_node(from, path),
@@ -169,9 +173,29 @@ defmodule Gatehouse.CodeLinks.Graph do
       [{{:source, path}, {path, :top}, :compiler}]
   end
 
+  # What a body runs on the lines of an attribute's value belongs to the attribute.
+  defp value({module, :body} = from, line, values) when module != nil and line != nil do
+    parts = parts(module)
+
+    Enum.find_value(values, from, fn {owner, name, lines} ->
+      if owner == parts and line in lines, do: {module, {:attr, name}}
+    end)
+  end
+
+  defp value(from, _line, _values), do: from
+
   # `__impl__/1` names the protocol and the type and runs neither.
   defp from({_module, {:__impl__, 1}}, _kind, _driven), do: []
   defp from({:application, _app}, _kind, _driven), do: []
+
+  # A driven body can read any attribute, and any other reaches a value's names through what reads it.
+  defp from({module, {:attr, name}}, kind, driven) do
+    cond do
+      module in driven -> from({module, :body}, kind, driven)
+      kind == :name -> [{module, :all}]
+      true -> [{module, {:attr, name}}]
+    end
+  end
 
   # D3: a module a body names is linked when the body can use it, or with all of the module.
   defp from({module, :body}, :name, driven) when module != nil do
@@ -182,6 +206,10 @@ defmodule Gatehouse.CodeLinks.Graph do
 
   defp code_node({nil, :body}, path), do: [{path, :top}]
   defp code_node({module, what}, path) when is_atom(what), do: [{path, {what, parts(module)}}]
+
+  defp code_node({module, {:attr, name}}, path) when is_atom(name),
+    do: [{path, {:attr, parts(module), name}}]
+
   defp code_node({module, {name, _}}, path), do: [{path, {:fun, parts(module), name}}]
 
   defp inside(%{name: name} = module, path, places) do
@@ -244,19 +272,6 @@ defmodule Gatehouse.CodeLinks.Graph do
     shorter = for length <- (length(parts) - 1)..2//-1, do: Enum.take(parts, length)
     Enum.find([parts | shorter], &is_map_key(places, &1))
   end
-
-  defp text(reach) do
-    for {from, tos} <- reach.edges,
-        to <- tos,
-        text?(to),
-        do: {if(match?({:all, _}, from), do: {elem(to, 0), from}, else: from), to, :source}
-  end
-
-  defp text?({:source, _path}), do: true
-  defp text?({_path, :file}), do: true
-  defp text?({_path, {kind, _module, _name}}), do: kind == :attr
-  defp text?({_path, {kind, _module}}), do: kind == :docs
-  defp text?(_code), do: false
 
   # The modules a configuration names, for each test of its project, and the ports.
   defp configured(closure, projects, places) do

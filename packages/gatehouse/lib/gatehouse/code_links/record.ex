@@ -45,10 +45,11 @@ defmodule Gatehouse.CodeLinks.Record do
 
   @doc """
   Writes into `dir` the record of each file in the tracer's `facts`: for
-  `:compiled` the files of the builds the traced compile wrote, for
-  `:loaded` the scripts a test run loaded, which no build holds.
+  `{:compiled, again}` the files of the builds the traced compile wrote, with
+  the files `again` of a build that it loaded once more, for `:loaded` the
+  scripts a test run loaded, which no build holds.
   """
-  @spec write(map(), Path.t(), :compiled | :loaded) :: :ok
+  @spec write(map(), Path.t(), {:compiled, [Path.t()]} | :loaded) :: :ok
   def write(facts, dir, scope) do
     root = facts.root
     built = built(facts)
@@ -68,9 +69,13 @@ defmodule Gatehouse.CodeLinks.Record do
     late = late(sources, for(path <- config, do: {path, nil, facts.started - 1}), root)
 
     files =
-      if scope == :loaded,
-        do: Map.keys(loaded),
-        else: for({file, %{fresh?: true}} <- built, do: file)
+      case scope do
+        :loaded ->
+          Map.keys(loaded)
+
+        {:compiled, again} ->
+          for {file, %{fresh?: fresh?}} <- built, fresh? or file in again, do: file
+      end
 
     records =
       for file <- files,
@@ -131,6 +136,13 @@ defmodule Gatehouse.CodeLinks.Record do
       end)
 
     for {path, %__MODULE__{} = record} <- found, into: %{}, do: {path, record}
+  end
+
+  @doc "Those of `paths` whose text no record in `dir` is of."
+  @spec changed(Path.t(), Path.t(), [Path.t()]) :: [Path.t()]
+  def changed(root, dir, paths) do
+    state = state(root, dir, %{})
+    Enum.reject(paths, &is_map_key(state.names, head(&1, state)))
   end
 
   # Another checkout reads the record under the same key.

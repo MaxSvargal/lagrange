@@ -2,6 +2,7 @@
 defmodule Gatehouse.Tests.AffectedSinceBaseTest do
   use ExUnit.Case, async: true
 
+  alias Gatehouse.CodeLinksFixture
   alias Gatehouse.Config
   alias Gatehouse.Fixture
   alias Gatehouse.GitFixture
@@ -37,7 +38,7 @@ defmodule Gatehouse.Tests.AffectedSinceBaseTest do
   end
 
   defp run(ctx, args, base \\ :unset, mode \\ :module) do
-    graph = Closure.build(ctx.root, mode: mode, ports: Fixture.ports())
+    graph = Closure.build(ctx.root, mode: mode, ports: Fixture.ports(), store: ctx.store)
 
     Config.with_scoped(:base_env, base, fn ->
       Affected.select(ctx.root, args, graph: graph, store: ctx.store)
@@ -103,14 +104,14 @@ defmodule Gatehouse.Tests.AffectedSinceBaseTest do
     GitFixture.put!(ctx.root, "lib/shop/pair.ex", pair.(2, 1))
     GitFixture.commit!(ctx.root, "branch changes f")
     on_branch!(ctx.root, "main", "lib/shop/pair.ex", pair.(1, 3))
+    CodeLinksFixture.record(ctx.root, ctx.store)
 
     assert run(ctx, ["--since-base", "--explain", "--dry-run"], :unset, :node) == [
              "base: main (fork #{fork})",
              "1 of 5 test files selected",
              "  test/shop/pair_f_test.exs  <- lib/shop/pair.ex: Shop.Pair.f",
-             "    test/shop/pair_f_test.exs -> lib/shop/pair.ex: Shop.Pair  module (no compiler record)",
-             "    lib/shop/pair.ex: Shop.Pair -> lib/shop/pair.ex  module (no compiler record)",
-             "    lib/shop/pair.ex -> lib/shop/pair.ex: Shop.Pair.f  module (no compiler record)"
+             "    test/shop/pair_f_test.exs -> test/shop/pair_f_test.exs: Shop.PairFTest.test f  compiler",
+             "    test/shop/pair_f_test.exs: Shop.PairFTest.test f -> lib/shop/pair.ex: Shop.Pair.f  compiler"
            ]
   end
 
