@@ -54,7 +54,7 @@ defmodule Lagrange.Loop.Watch do
     Handback
   }
 
-  alias Lagrange.Loop.{GateWait, HarnessVerdict, Inbox, Locks}
+  alias Lagrange.Loop.{GateWait, HarnessVerdict, Inbox, Locks, Sessions}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.{MachineParks, PushedClaims}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
@@ -282,7 +282,7 @@ defmodule Lagrange.Loop.Watch do
 
       # A base that waits for its next build is not moved before it (`coding-loop/FR-741`).
       if fetched != :waits,
-        do: step(root, "land_follow", fn -> Lagrange.Loop.Land.follow(root, base, push) end)
+        do: step(root, "land_follow", fn -> land_follow(root, base, push) end)
 
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
 
@@ -575,7 +575,9 @@ defmodule Lagrange.Loop.Watch do
       identity: fn -> Keyword.get_lazy(opts, :identity, &Crashes.identity/0) end
     }
 
-    step(root, "silent", fn -> silent(root, live, config[:silent_after], crash.now) end)
+    step(root, "silent", fn ->
+      silent(root, live, config[:silent_after], crash.now, sessions_dir(opts))
+    end)
 
     {ran, resume, exhausted, ended, newest} =
       ran(root, config[:health][:unit_retries], crash)
@@ -1687,8 +1689,9 @@ defmodule Lagrange.Loop.Watch do
   # `coding-loop/FR-886`: one notice per live loop whose last event is older than
   # `silent_after` seconds, closed once the loop records an event again; a loop
   # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`), and
-  # the loops that wait for the host to have room share one item.
-  defp silent(root, live, silent_after, now) do
+  # the loops that wait for the host to have room share one item. A turn's
+  # session record is read as well (`coding-loop/FR-12416`).
+  defp silent(root, live, silent_after, now, sessions) do
     waits = GateWait.open(now)
 
     late =
@@ -1696,6 +1699,7 @@ defmodule Lagrange.Loop.Watch do
           event <- List.wrap(last_event(root, loop)),
           age = DateTime.diff(now, event.inserted_at),
           age > silent_after,
+          not writing?(sessions, loop, silent_after, now),
           do: {loop, event, age}
 
     {roomless, late} = Enum.split_with(late, &roomless?/1)
@@ -1728,6 +1732,13 @@ defmodule Lagrange.Loop.Watch do
       end
 
     for prefix <- ["silent:", "seat_wait:"], do: Inbox.close(root, prefix, keys)
+  end
+
+  defp writing?(sessions, loop, silent_after, now) do
+    case Sessions.wrote(sessions, loop.worktree) do
+      nil -> false
+      at -> DateTime.diff(now, at) <= silent_after
+    end
   end
 
   defp roomless?({loop, %{kind: "turn_waiting", data: %{"source" => "load"}}, _age}),
@@ -3009,6 +3020,32 @@ defmodule Lagrange.Loop.Watch do
     Inbox.close(root, "diverged:")
   end
 
+  # coding-loop/FR-12415: a base `diverged/5` already named gets no second item;
+  # one it cannot judge (no upstream set) is named here until it follows again.
+  defp land_follow(root, base, push) do
+    followed = Lagrange.Loop.Land.follow(root, base, push)
+
+    items =
+      with {:error, :push, reason} <- followed,
+           nil <- Inbox.keyed(root, "diverged:" <> base),
+           nil <- Inbox.keyed(root, "heal_unpushed:" <> base) do
+        [
+          %{
+            kind: "unpushed",
+            addressee: "orchestrator",
+            key: "unfollowed:" <> base,
+            reason: reason,
+            evidence: "git log --oneline origin/#{base}..#{base}"
+          }
+        ]
+      else
+        _ -> []
+      end
+
+    Inbox.sync(root, "unfollowed:", items)
+    followed
+  end
+
   # `deployment/FR-1936`: the public `main`, fetched read only into
   # `refs/public/main`; commits the mirror's `main` lacks keep one item and are
   # pushed once as `train/public-SHA12` for the train to merge through its gates.
@@ -3193,14 +3230,13 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # coding-loop/FR-1645: a non-merge commit is the runner's only with its
-  # `Loop-Run:` trailer, a task commit with its `Change:` as well, a watch
-  # commit (`Loop-Run: watch`) without; a merge's local-only parents are
-  # listed and tested on their own.
+  # coding-loop/FR-1645, coding-loop/FR-12415: a non-merge commit is the
+  # runner's only with its `Loop-Run:` trailer; a merge's local-only parents
+  # are listed and tested on their own.
   defp runner_commit?(commit, email) do
     is_binary(email) and String.ends_with?(commit.author, "<#{email}>") and
       commit.approved -- ["runner"] == [] and
-      (commit.merge or commit.run == ["watch"] or (commit.change != [] and commit.run != []))
+      (commit.merge or commit.run != [])
   end
 
   # coding-loop/FR-1644: a heal on a host whose landings do not push would
@@ -4639,6 +4675,9 @@ defmodule Lagrange.Loop.Watch do
   def run(root, "code", changes, opts), do: Lagrange.Loop.Runner.run(root, changes, opts)
   def run(root, "plan", [change], opts), do: Lagrange.Loop.PlanRun.run(root, change, opts)
   def run(root, "deliver", _changes, opts), do: Delivery.deliver(root, opts[:run], opts)
+
+  defp sessions_dir(opts),
+    do: opts[:sessions] || (opts[:profile] && Path.join(opts[:profile].root, "sessions"))
 
   # The profile's worktrees directory (`coding-loop/FR-140`), else beside the checkout.
   defp worktrees_dir(root, nil), do: Path.join(Path.dirname(root), Path.basename(root) <> ".loop")

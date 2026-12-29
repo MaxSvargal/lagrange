@@ -185,9 +185,9 @@ defmodule Lagrange.Loop.Land do
   With a pushing `push` (`true`, `:main` or `:main_and_green`), fetches
   `origin` and moves the local `base` forward onto `origin`'s; a local
   `base` ahead of it stays, its merges going with the next push, and one
-  whose merges `origin` lacks while `origin` moved on stays too, named by an
-  `unpushed` item (`coding-loop/FR-10393`). `:ok`, or the error of a
-  checkout that blocks the move or of the diverged base.
+  whose merges `origin` lacks while `origin` moved on stays too
+  (`coding-loop/FR-10393`). `:ok`, or the error of a checkout that blocks the
+  move or of the diverged base, which the watch names in one item.
   """
   @spec follow(Path.t(), String.t(), push()) :: :ok | {:error, atom(), term()}
   def follow(root, base, push) when push in @pushing do
@@ -205,7 +205,7 @@ defmodule Lagrange.Loop.Land do
         cond do
           ancestor?(root, old, fetched) -> with :moved <- swap(root, base, fetched, old), do: :ok
           ancestor?(root, fetched, old) -> :ok
-          true -> diverged(root, base, old, fetched)
+          true -> {:error, :push, diverged(base, old, fetched)}
         end
     end
   end
@@ -215,20 +215,9 @@ defmodule Lagrange.Loop.Land do
   defp ancestor?(root, a, b),
     do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", a, b]))
 
-  defp diverged(root, base, old, fetched) do
-    reason =
-      "the local #{base} at #{old} holds merges origin's #{base} at #{fetched} lacks, " <>
-        "and origin moved on: merge origin's #{base} into it and push"
-
-    Lagrange.Loop.Inbox.open(root, %{
-      kind: "unpushed",
-      addressee: "orchestrator",
-      key: "unpushed:" <> old,
-      reason: reason,
-      data: %{"local" => old, "origin" => fetched}
-    })
-
-    {:error, :push, reason}
+  defp diverged(base, old, fetched) do
+    "the local #{base} at #{old} holds merges origin's #{base} at #{fetched} lacks, " <>
+      "and origin moved on: merge origin's #{base} into it and push"
   end
 
   # `coding-loop/FR-10308`: M of the graded tree carries the grade's precommit pass in the

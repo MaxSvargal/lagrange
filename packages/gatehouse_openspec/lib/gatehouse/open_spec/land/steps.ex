@@ -155,7 +155,11 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
          {:ok, changed} when changed != "" <-
            git(lane, ["status", "--porcelain", "--untracked-files=no"]),
          {:ok, _} <-
-           git(lane, ["commit", "-q", "-a", "-m", "Format the landing"], env: @runner_env) do
+           git(
+             lane,
+             ["commit", "-q", "-a", "-m", "Format the landing", "--trailer", "Loop-Run: land"],
+             env: @runner_env
+           ) do
       :ok
     else
       {:error, out} -> {:error, "format", out}

@@ -193,7 +193,9 @@ defmodule Gatehouse.MergeDrivers do
          {:cont, :ok} <- mix_writer(dir, task, env),
          {_, 0} <- git(dir, ["add", "-u", "--" | pathspec], env),
          {_, 1} <- git(dir, ["diff", "--cached", "--quiet"], env) do
-      case git(dir, ["commit", "-q", "-m", subject], env ++ [{"GATEHOUSE_ACTOR", "runner"}]) do
+      args = ["commit", "-q", "-m", subject | run_trailer(env)]
+
+      case git(dir, args, env ++ [{"GATEHOUSE_ACTOR", "runner"}]) do
         {_, 0} -> :ok
         {out, _} -> {:error, "committing `#{subject}` failed in #{dir}:\n" <> out}
       end
@@ -202,6 +204,10 @@ defmodule Gatehouse.MergeDrivers do
       _nothing_to_regenerate -> :ok
     end
   end
+
+  defp run_trailer(env),
+    do:
+      for({"GATEHOUSE_LOOP_RUN", run} <- env, arg <- ["--trailer", "Loop-Run: " <> run], do: arg)
 
   # A file with an Ash region has a built-in writer, the task `ash_sections/2` runs.
   defp ash_section?(dir, path), do: File.read!(Path.join(dir, path)) =~ @ash_marker
@@ -311,7 +317,12 @@ defmodule Gatehouse.MergeDrivers do
         args =
           if length(String.split(parents)) > 2,
             do: ["commit", "-q", "--amend", "--no-edit"],
-            else: ["commit", "-q", "-m", "Regenerate #{Enum.join(paths, ", ")}"]
+            else: [
+              "commit",
+              "-q",
+              "-m",
+              "Regenerate #{Enum.join(paths, ", ")}" | run_trailer(env)
+            ]
 
         case git(dir, args, env) do
           {_, 0} -> :ok
