@@ -27,7 +27,7 @@ See proposal.md, Why.
 
 ### Options
 
-A separate unit for check hosts would be a copy of the same steps. Installing the scripts in the hook would need root there.
+Two-way door: the change can be taken back by one commit. A separate unit for check hosts would be a copy of the same steps. Installing the scripts in the hook would need root there.
 
 ### Load and time budget
 

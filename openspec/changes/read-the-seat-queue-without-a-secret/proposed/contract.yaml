@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12271/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_ticket_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12271/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_ticket_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12271/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_ticket_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12421/S1
+    test: packages/lagrange_loop/test/lagrange/loop/checkin_tick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12421/S2
+    test: packages/lagrange_loop/test/lagrange/loop/checkin_tick_test.exs
+    app: lagrange_loop

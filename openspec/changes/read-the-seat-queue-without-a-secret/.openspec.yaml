@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: commands_that_name_why_a_seat_run_waits higher
