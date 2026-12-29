@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.Steward.Repository do
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.Git
   alias Lagrange.Loop.Store.Loop
 
@@ -51,13 +53,13 @@ defmodule Lagrange.Loop.Steward.Repository do
   @spec loop_checkouts(String.t()) :: [Path.t()]
   def loop_checkouts(name) do
     Loop
+    |> Ash.Query.filter(fragment("? LIKE '%/' || ?", repo_root, ^name))
     |> Ash.Query.distinct(:repo_root)
     |> Ash.Query.distinct_sort(inserted_at: :desc)
-    |> Ash.Query.select([:repo_root, :inserted_at])
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.select([:repo_root])
     |> Ash.read!()
-    |> Enum.sort_by(& &1.inserted_at, {:desc, DateTime})
     |> Enum.map(& &1.repo_root)
-    |> Enum.filter(&(File.dir?(&1) and name(&1) == name))
   end
 
   @doc "Whether the checkout at `root` has a remote `origin`."

@@ -313,7 +313,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   defp alert(root, opts, attrs) do
     case opts[:alert] do
       nil ->
-        Inbox.alert(List.first((opts[:checkouts] || []) -- [root], root), opts[:config], attrs)
+        Inbox.alert(List.first(trees(root, opts) -- [root], root), opts[:config], attrs)
 
       fun ->
         fun.(attrs)
