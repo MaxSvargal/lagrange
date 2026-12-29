@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-30
-status: draft
+status: approved
 metric: watch_tick_ms lower
 level: process
 depends_on: []
