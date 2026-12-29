@@ -174,4 +174,65 @@ defmodule Gatehouse.OpenSpec.ApproveBatchCommitTest do
     assert {:ok, %{approved: ~w(a b), refused: []}} = approve(root, ~w(a b))
     assert out(root, ~w(status --porcelain)) == "A  notes.md\n"
   end
+
+  test "one runbook approves the three, rehearsed first, in one commit of the real command",
+       ctx do
+    %{root: root, runs: runs, tmp_dir: tmp} = ctx
+    for {id, n} <- [{"a", 1}, {"b", 2}, {"c", 3}], do: propose(root, id, n)
+    hook(root, runs, "[ $n -ne 3 ]")
+    mix(tmp)
+    before = state(root)
+
+    assert {{:stopped, 1, 0, "approve", 1}, _, output} = runbook(root, "a b", dry_run: true)
+    assert output =~ "the gate counts 2 contracts"
+    assert {{:ok, 1}, _, _} = runbook(root, "a b c", dry_run: true)
+    assert state(root) == before
+
+    File.rm!(runs)
+    assert {{:ok, 1}, _, _} = runbook(root, "a b c", [])
+    assert File.read!(runs) == "run\n"
+    assert out(root, ~w(log --format=%s)) == "Approve a, b, c\nPropose a, b, c\nbase\n"
+
+    assert {{:ok, 1}, ["step 1 approve skipped" | _], _} = runbook(root, "a b c", [])
+
+    put(root, "openspec/changes/a/proposed/contract.yaml", "scenarios: []\n")
+    commit(root, "an amendment")
+    assert {_, ["step 1 approve exit " <> _ | _], _} = runbook(root, "a b c", dry_run: true)
+  end
+
+  # `mix TASK ARG...` of a runbook step: this package's task, run in the step's directory.
+  defp mix(tmp) do
+    put(tmp, "bin/mix", """
+    #!/bin/sh
+    export FIXTURE_ROOT="$PWD" MIX_ENV=test; cd '#{Path.expand("../../..", __DIR__)}'
+    exec '#{System.find_executable("mix")}' run --no-start --no-compile --no-deps-check -e \\
+      'File.cd!(System.fetch_env!("FIXTURE_ROOT")); [task | argv] = System.argv(); Mix.Task.run(task, argv)' -- "$@"
+    """)
+
+    File.chmod!(Path.join(tmp, "bin/mix"), 0o755)
+    path = Path.join(tmp, "bin") <> ":" <> System.get_env("PATH")
+    Gatehouse.Config.put_scoped(:env, %{"PATH" => path, "GATEHOUSE_ACTOR" => nil})
+  end
+
+  defp runbook(root, changes, opts) do
+    path = Path.join(Path.dirname(root), "steps.runbook")
+    File.write!(path, "in #{root}\napprove #{changes}\n")
+    me = self()
+
+    output =
+      ExUnit.CaptureIO.capture_io(fn ->
+        send(me, {:result, Gatehouse.Person.Runbook.run(path, &send(me, {:line, &1}), opts)})
+      end)
+
+    assert_received {:result, result}
+    {result, lines(), output}
+  end
+
+  defp lines do
+    receive do
+      {:line, line} -> [line | lines()]
+    after
+      0 -> []
+    end
+  end
 end

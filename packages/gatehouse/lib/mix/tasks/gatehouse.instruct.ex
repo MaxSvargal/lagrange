@@ -19,10 +19,9 @@ defmodule Mix.Tasks.Gatehouse.Instruct do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _rest, _invalid} = OptionParser.parse(argv, strict: [covers: :string, words: :string])
-    covers = String.split(opts[:covers] || "", ",", trim: true) |> Enum.map(&String.trim/1)
+    {words, covers} = Gatehouse.Instruct.options(argv)
 
-    case Gatehouse.Instruct.record(Gatehouse.Config.root(), opts[:words] || "", covers,
+    case Gatehouse.Instruct.record(Gatehouse.Config.root(), words, covers,
            actor: Gatehouse.Actor.current()
          ) do
       {:ok, sha} ->
