@@ -563,6 +563,47 @@ node default) waits. SCR-007 proposes an edge for a Mix task named by a
 string, and SCR-008 a second run of each missed test file under the
 fault before it counts.
 
+MEASURED 2026-12-29 on the developer Mac at tree `12009abe`, two checks in
+a scratch copy. The first injected 24 faults into random functions and ran
+the test files the module selection takes and the node selection skips:
+5,081 of 5,106 pairs of a fault and a test file ran to the end, 25 did not.
+The second recorded every repository function each test file called and
+compared the calls with the file's node reach: 326 of 3,217 test files.
+
+The faults found one miss, confirmed by running the file alone with and
+without the fault: `host_rehearse_lock_test` skips
+`Gatehouse.Seat.reservation`. The calls found 29 test files (9 percent)
+that call a function outside their node reach whose file the module closure
+holds. One of them was checked with a fault of its own and fails:
+`one_tenants_convergence_failure_does_not_stop_another_test` skips
+`Lagrange.Engine.Test.Generators.given_project`. The causes read so far:
+
+- A call written inside a `~H` template. The scan reads a template as a
+  plain string, so `Format.datetime(...)` in one makes no edge. 59 library
+  files hold a template.
+- A module or function that only a package's `config/config.exs` or
+  `mix.exs` names, such as an engine's model port or a generator given as
+  `{Module, :function}`.
+- Code held in a string and run in a child process with `elixir -e`.
+
+A prototype of the first two rules, not kept, on the same tree:
+
+| Selection | Test files with such a call | Tests per library file, mean |
+|---|---|---|
+| node, as it is | 29 | 1,109 |
+| node, templates read | 28 | 1,110 |
+| node, templates and configuration read | 13 | 1,131 |
+| module | 0 by definition | 1,818 |
+
+Reading every string for calls was tried too. It left 12 test files and a
+whole-file change then selected 2,470 tests on average over 47 library
+files, against 1,632 under the module mode, since messages and documents
+name functions, so a rule for code in a string has to be narrower.
+
+"No miss" is not met, so the default stays `module`. The two cheap rules
+keep most of the gain, but 13 test files remain, their causes unread, and
+nine in ten test files have not been traced.
+
 ## Risks
 
 - A dependency the parser does not see: a module name built from a
