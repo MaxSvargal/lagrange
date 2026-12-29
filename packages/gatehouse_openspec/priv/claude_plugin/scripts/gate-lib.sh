@@ -247,3 +247,21 @@ kit_export() {
   if kit=$(kit_path "$1"); then export LAGRANGE_PATH=$kit; fi
   return 0
 }
+
+# Copies tree $1 to the absent $2 by gatehouse's one clone script
+# (testing/FR-2057), found beside this plugin, in the project ($dir) or in the
+# checkout holding $1. Quiet on success; fails with the reason on stderr.
+clone_tree() {
+  local base script out
+  for base in "$(dirname "${BASH_SOURCE[0]}")/../../../.." \
+    "${dir:-.}"/{packages,deps,deps/lagrange/packages} \
+    "$(dirname "$1")"/{packages,deps,deps/lagrange/packages}; do
+    script="$base/gatehouse/priv/bin/gatehouse-clone-tree"
+    [ -x "$script" ] || continue
+    out=$("$script" "$1" "$2" 2>&1) && return 0
+    printf '%s\n' "$out" >&2
+    return 1
+  done
+  echo "gatehouse-clone-tree not found; $1 was not copied" >&2
+  return 1
+}

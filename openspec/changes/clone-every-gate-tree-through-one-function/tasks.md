@@ -1,6 +1,6 @@
 ## 1. One clone (`testing/FR-2057`)
 
-- [ ] 1.1 Write `testing/FR-2057/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tree_test.exs`, with a `cp` {tier: standard}
+- [x] 1.1 Write `testing/FR-2057/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tree_test.exs`, with a `cp` {tier: standard}
   shim on `PATH` for S2 and S3 as `packages/lagrange_loop/test/lagrange/loop/task_gate_snapshot_mtime_test.exs` does.
   Then `packages/gatehouse/priv/bin/gatehouse-clone-tree` (whole or nothing, flag by `uname -s`, `-p` always, the
   stamp) and `Gatehouse.Tree.clone/2`. {tokens: 30000}
@@ -11,7 +11,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tree_test.exs -- "a failed copy leaves nothing" (testing/FR-2057/S3)
   Fault-injection: packages/gatehouse/priv/bin/gatehouse-clone-tree -- hash the target's `mix.lock` path instead of the source's
   Caught-by: packages/gatehouse/test/gatehouse/tree_test.exs -- "a clone keeps mtimes and stamps the build" (testing/FR-2057/S1)
-- [ ] 1.2 Move the nine sites onto it: `Gatehouse.Tree.clone/2` in `commit_gate.ex`, `handback.ex`, `tests/repeat.ex`,
+- [x] 1.2 Move the nine sites onto it: `Gatehouse.Tree.clone/2` in `commit_gate.ex`, `handback.ex`, `tests/repeat.ex`,
   `worktrees/add.ex`, `lane_new.ex` (with `-H`) and `task_gate.ex`; the script in `prepare_deps.exs`, and through one
   `clone_tree` in `gate-lib.sh` for `gate-worker.sh` and `session-start.sh`; `lagrange.upgrade.ex` as the open question
   decides. Delete each site's own flag list. {tokens: 40000}
@@ -22,7 +22,7 @@
 
 ## 2. The rule (`testing/FR-2058`)
 
-- [ ] 2.1 Write `testing/FR-2058/S1` to `S3` first in {tier: standard}
+- [x] 2.1 Write `testing/FR-2058/S1` to `S3` first in {tier: standard}
   `packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs`, then the rule for shell files in
   `Gatehouse.SourceRules.Shell` and for `.ex`/`.exs` sources beside it, exempting only the script. After 1.2 the
   repository has no finding. {tokens: 25000}
@@ -30,10 +30,12 @@
   source_rules` reports no `deps`/`_build` copy.
   Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- match only `-R`, not `-r`
   Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "a shell copy of `deps` is refused and the clone script is not" (testing/FR-2058/S2)
-  Fault-injection: the Elixir rule -- report every `File.cp_r` call
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- report every `File.cp_r` call
   Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "another recursive copy passes" (testing/FR-2058/S3)
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- ignore the piped source of a `File.cp_r`
+  Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "an Elixir copy of `_build` is refused and names the clone" (testing/FR-2058/S1)
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
+- [x] 3.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
   clone-every-gate-tree-through-one-function --strict`. Verify each exits 0. {tokens: 10000}

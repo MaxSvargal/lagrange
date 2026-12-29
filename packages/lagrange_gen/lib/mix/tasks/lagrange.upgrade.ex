@@ -86,6 +86,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @step_timeout 600
   @fetching ~w(deps.update deps.get restore)
   @linked ~w(deps _build)
+  @packages Path.expand("../../../..", __DIR__)
   @git_env [
     {"GIT_TERMINAL_PROMPT", "0"},
     {"GIT_HTTP_LOW_SPEED_LIMIT", "1000"},
@@ -245,8 +246,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       shared = resolved(at(name))
 
       if replace? do
-        File.rm!(at(name))
-        if shared, do: copy(shared, at(name))
+        if shared, do: own(shared, name), else: File.rm!(at(name))
       end
 
       %{
@@ -270,14 +270,29 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  defp copy(from, to) do
-    copied? =
-      Enum.any?([["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]], fn flags ->
-        File.rm_rf!(to)
-        match?({_, 0}, System.cmd(executable("cp"), flags ++ [from, to], stderr_to_stdout: true))
-      end)
+  # The clone script may lie behind the link it replaces, so the copy is made first.
+  defp own(shared, name) do
+    staged = at(".lagrange-upgrade-#{System.pid()}")
 
-    copied? || Mix.raise("could not copy #{from} to #{to}")
+    try do
+      case System.cmd(clone_tree(), [shared, Path.join(staged, name)], stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {out, _} -> Mix.raise("could not copy #{shared} to #{at(name)}: #{String.trim(out)}")
+      end
+
+      File.rm!(at(name))
+      File.rename!(Path.join(staged, name), at(name))
+    after
+      File.rm_rf!(staged)
+    end
+  end
+
+  defp clone_tree do
+    script = "gatehouse/priv/bin/gatehouse-clone-tree"
+    paths = [Path.join(@packages, script), Path.join([checkout(), "packages", script])]
+
+    Enum.find(paths, &File.exists?/1) ||
+      Mix.raise("gatehouse's clone script is at none of " <> Enum.join(paths, ", "))
   end
 
   defp failed?(steps), do: Enum.any?(steps, &(&1.result == "failed"))

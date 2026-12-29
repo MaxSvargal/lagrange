@@ -122,16 +122,6 @@ elif [ $? -eq 2 ]; then
   context "$(kit_file "$dir") names $(head -n 1 "$(kit_file "$dir")"), which is not a directory, so this session keeps LAGRANGE_PATH=${LAGRANGE_PATH:-(unset)}. Write the kit checkout's absolute path there, or remove the file."
 fi
 
-# Copy-on-write where the disk allows: clonefile on macOS, a reflink on Linux.
-clone() {
-  if [ "$(uname -s)" = Darwin ]; then
-    cp -c -p -R "$1" "$2" 2>/dev/null && return 0
-  else
-    cp --reflink=auto -p -R "$1" "$2" 2>/dev/null && return 0
-  fi
-  rm -rf "$2" && cp -p -R "$1" "$2"
-}
-
 # testing/FR-1307: _build first, so the stamp removed is this checkout's
 # own and never the link target's.
 for link in _build deps; do
@@ -139,9 +129,10 @@ for link in _build deps; do
   target=$(readlink "$link")
   shared=$(cd -P "$link" 2>/dev/null && pwd) || shared=""
   rm -f "$link"
-  if [ -n "$shared" ]; then
-    clone "$shared" "$link"
+  if [ -n "$shared" ] && clone_tree "$shared" "$link"; then
     context "$dir/$link linked to $shared; this session builds in a copy of its own there, and $shared is left as it was."
+  elif [ -n "$shared" ]; then
+    context "$dir/$link linked to $shared, which could not be copied; the link is removed and $link starts empty."
   else
     context "$dir/$link linked to $target, which does not exist; the link is removed and $link starts empty."
   fi
@@ -161,7 +152,7 @@ if [ -n "$common" ] && [ "$(basename "$common")" = .git ] &&
   for seed in _build deps $modules; do
     [ -e "$seed" ] || [ -L "$seed" ] || [ ! -d "$main/$seed" ] && continue
     mkdir -p "$(dirname "$seed")"
-    clone "$main/$seed" "$seed" || continue
+    clone_tree "$main/$seed" "$seed" || continue
     if [ "$seed" = _build ]; then
       rm -f "$stamp"
       find _build -path '*/.mix/compile.erlang' -type f -delete 2>/dev/null
