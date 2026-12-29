@@ -36,6 +36,34 @@ defmodule Lagrange.Loop.HandbacksTest do
     git!(root, ["rev-parse", branch]) |> String.trim()
   end
 
+  # guards: coding-loop/FR-10012 a hand-back git did not answer about in time that
+  # opens an alert, or closes the one it has.
+  test "a hand-back with no answer yet opens no item and keeps an open one", %{
+    dir: dir,
+    root: root
+  } do
+    head = handback(root, "lane/fix-1", "fix-it", 45)
+    Handbacks.tick(root, [], nil, @now)
+    assert [%{reason: reason}] = Inbox.rows(root)
+
+    write!(root, "lib/fix-1.ex", "main's own")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "--no-verify", "-m", "Main"])
+    git!(root, ["push", "-q", "origin", "main"])
+    handback(root, "lane/new-1", "new-it", 45)
+
+    git = Path.join(dir, "no-git")
+    File.write!(git, "#!/bin/sh\nexit 3\n")
+    File.chmod!(git, 0o755)
+    Gatehouse.Config.put_scoped(:git, git)
+
+    Handbacks.tick(root, [], nil, @now)
+    assert [%{key: "handback:fix-it", reason: ^reason}] = Inbox.rows(root)
+
+    assert ("handback lane/fix-1: #{String.slice(head, 0, 12)}, 45 min old, fix-it, " <>
+              "not known yet whether main holds it") in Handbacks.lines(root, @now)
+  end
+
   defp handback_keys(root),
     do: for(i <- Inbox.rows(root), String.starts_with?(i.key || "", "handback:"), do: i.key)
 
