@@ -39,7 +39,9 @@ defmodule Ops.Tiers do
           "packages/lagrange_browser" => ["packages/lagrange_browser/priv/**"],
           "ops" => [
             "packages/lagrange_host/priv/ansible/roles/**",
-            "packages/lagrange_host/priv/molecule/**"
+            "packages/lagrange_host/priv/molecule/**",
+            "packages/lagrange_billing/**",
+            "ops/test/support/platform_laws_fixture/**"
           ]
         },
         preflight: %{"packages/lagrange_host" => @host_preflight, "ops" => @host_preflight}
