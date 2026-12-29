@@ -189,7 +189,7 @@
 
 ## 46. Moved from serve-the-edge-without-owning-the-host
 
-- [ ] 46.1 Person task `person/001-confirm-the-static-site-row.md`: the host owner reads the hand-made static site file on dev1, confirms the row (`name`, `domains`, `root`, `encode`, `header_remove`, `adopt: true`) in the product inventory, and runs the converge. {no-behavior: a decision and a recorded run on a real host} {tier: standard} (from serve-the-edge-without-owning-the-host 4.5)
+- [ ] 46.1 Person task `person/015-confirm-the-static-site-row.md`: the host owner reads the hand-made static site file on dev1, confirms the row (`name`, `domains`, `root`, `encode`, `header_remove`, `adopt: true`) in the product inventory, and runs the converge. {no-behavior: a decision and a recorded run on a real host} {tier: standard} (from serve-the-edge-without-owning-the-host 4.5)
 
 ## 47. Moved from steady-the-load-flakes-seen-on-1126
 

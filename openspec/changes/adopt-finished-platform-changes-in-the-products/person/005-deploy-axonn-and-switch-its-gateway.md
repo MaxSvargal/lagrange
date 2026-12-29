@@ -1,4 +1,4 @@
-Recommended: run it once, after Axonn's `deploy-axonn-with-the-framework-scripts` 1.1 pins a Lagrange commit that carries this change and `lagrange-hosting-owns-its-gateway`, so one run closes this task and that change's 5.1
+Recommended: run it once, after Axonn's `deploy-axonn-with-the-framework-scripts` 1.1 pins a Lagrange commit that carries `deploy-every-product-with-the-framework-scripts` and `lagrange-hosting-owns-its-gateway`, so one run closes this task and 11.1
 Blast-radius: critical
 Command: cd ~/Documents/Projects/axonn-elixir && mix host.deploy && mix host.gateway && mix host.status
 
@@ -6,7 +6,7 @@ Command: cd ~/Documents/Projects/axonn-elixir && mix host.deploy && mix host.gat
 
 Task 8.1 of tasks.md, and Axonn's `deploy-axonn-with-the-framework-scripts` 4.1. Axonn's inventory names one host, `axonn-prod` (130.17.18.224), which also serves Reelsberry, so this is a production deploy and only a person runs it.
 
-Before: `git -C ~/Documents/Projects/axonn-elixir ls-files 'ops/host/*.sh'` prints nothing, and the pin in Axonn's `mix.lock` is a Lagrange commit at or after this change's archive.
+Before: `git -C ~/Documents/Projects/axonn-elixir ls-files 'ops/host/*.sh'` prints nothing, and the pin in Axonn's `mix.lock` is a Lagrange commit at or after the archive of `deploy-every-product-with-the-framework-scripts`.
 
 Run the command above, then read the result:
 
