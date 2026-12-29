@@ -84,6 +84,46 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert git_out(root, ~w(status --porcelain)) == ""
   end
 
+  test "a commit the hook refuses leaves the draft as it was, and the next run commits it", %{
+    tmp_dir: root
+  } do
+    config(root, proposed_contract: "proposed/contract.yaml")
+    valid(root, "a", %{"proposed/contract.yaml" => "status: draft\nversion: 1\n"})
+    git_init(root)
+    commit(root, "fixture")
+    git_out(root, ~w(config core.hooksPath .git/hooks))
+    hook = Path.join(root, ".git/hooks/pre-commit")
+    File.mkdir_p!(Path.dirname(hook))
+    File.write!(hook, "#!/bin/sh\nexit 1\n")
+    File.chmod!(hook, 0o755)
+
+    assert_raise RuntimeError, ~r/git commit/, fn ->
+      Approve.approve(root, ~w(a), commit: true, actor: :person)
+    end
+
+    assert git_out(root, ~w(status --porcelain)) == ""
+    assert status(root, "a") == "status: draft\n"
+    File.rm!(hook)
+
+    assert {:ok, %{approved: ["a"], commit: sha, uncommitted: []}} =
+             Approve.approve(root, ~w(a), commit: true, actor: :person)
+
+    assert git_out(root, ~w(rev-parse HEAD)) == sha <> "\n"
+    assert git_out(root, ~w(ls-tree -r --name-only HEAD)) =~ "changes/a/contract.yaml"
+  end
+
+  test "an approval left uncommitted by a run cut off is named and fails", %{tmp_dir: root} do
+    fixture(root, ~w(a))
+    assert {:ok, %{commit: nil}} = Approve.approve(root, ~w(a), actor: :person)
+
+    assert {:ok, %{approved: ["a"], commit: nil, uncommitted: ["a"]}} =
+             Approve.approve(root, ~w(a), commit: true, actor: :person)
+
+    assert {output, status} = approve_task(root, "person")
+    assert status != 0
+    assert output =~ "no commit made, but uncommitted files stand in: a"
+  end
+
   @tag scenario: "verification/FR-1008/S2"
   test "a draft the validator refuses is named with its reason and stays a draft, the rest approved",
        %{tmp_dir: root} do

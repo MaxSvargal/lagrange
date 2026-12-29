@@ -54,6 +54,10 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   change it would approve or leave and why, writes and commits nothing,
   and exits non-zero when one would not be approved.
 
+  A commit the hook refuses puts the approval's files back, so the next run
+  decides again. With `--commit`, a change already approved in the working tree
+  but not in a commit is named, and the run exits non-zero.
+
   Each refusal appends a row to the friction ledger (`Gatehouse.Friction`,
   `verification/FR-1106`).
 
@@ -121,7 +125,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            commit: commit,
            ready: ready,
            unbacked: unbacked,
-           guards: guards
+           guards: guards,
+           uncommitted: uncommitted
          },
          check?
        ) do
@@ -137,6 +142,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
     for line <- unbacked, do: Mix.shell().info("unbacked: " <> line)
 
     if commit, do: Mix.shell().info("committed #{String.slice(commit, 0, 12)}")
+
+    if uncommitted != [],
+      do:
+        Mix.raise("""
+        openspec approve: nothing to approve and no commit made, but uncommitted files stand in: #{Enum.join(uncommitted, ", ")}
+        If an earlier run was cut off, restore each change's `.openspec.yaml` and contract to the last commit, with the proposed contract back in place, and approve again.
+        """)
 
     case refused do
       [] ->

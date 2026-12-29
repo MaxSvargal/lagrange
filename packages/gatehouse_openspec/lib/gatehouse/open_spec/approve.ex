@@ -33,8 +33,10 @@ defmodule Gatehouse.OpenSpec.Approve do
   change may narrow, else `approve.narrow_actor`,
   and `check:` (`false`): with `true` it decides the same way for any
   actor, writes nothing and commits nothing, so `approved:` names what
-  would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
-  commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
+  would be approved. A refused commit puts the approval's files back, so the
+  next run decides again. It returns `{:ok, %{approved:, refused:, fixes:,
+  commit:, uncommitted:}}`, `uncommitted:` naming the approved changes a run with
+  `commit: true` had nothing to write for while their directory holds uncommitted files, `fixes:` holding the `Gatehouse.Refusal` key of each refused
   change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
   findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
   their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
@@ -80,7 +82,8 @@ defmodule Gatehouse.OpenSpec.Approve do
           ready: [Ready.finding()],
           unbacked: [String.t()],
           guards: %{optional(String.t()) => [String.t()]},
-          commit: String.t() | nil
+          commit: String.t() | nil,
+          uncommitted: [String.t()]
         }
 
   @doc "Approves the changes `names` in `root`; the module documentation lists the options."
@@ -117,6 +120,8 @@ defmodule Gatehouse.OpenSpec.Approve do
       guards =
         for c <- approved, ids = Guards.touched(root, c), ids != [], into: %{}, do: {c.id, ids}
 
+      before = if opts[:commit], do: contents(root, approved), else: %{}
+
       paths =
         if check?,
           do: [],
@@ -134,9 +139,15 @@ defmodule Gatehouse.OpenSpec.Approve do
               approved,
               by,
               person,
-              amends(approved, plans) ++ Keyword.get(opts, :trailers, [])
+              amends(approved, plans) ++ Keyword.get(opts, :trailers, []),
+              before
             ),
           else: nil
+
+      uncommitted =
+        if opts[:commit] && commit == nil,
+          do: for(c <- approved, dirty?(root, c.dir), do: c.id),
+          else: []
 
       {:ok,
        %{
@@ -146,7 +157,8 @@ defmodule Gatehouse.OpenSpec.Approve do
          ready: Enum.flat_map(approved, &Ready.change(root, &1.id)),
          unbacked: unbacked(tree, settings, approved),
          guards: guards,
-         commit: commit
+         commit: commit,
+         uncommitted: uncommitted
        }}
     end
   end
@@ -195,7 +207,8 @@ defmodule Gatehouse.OpenSpec.Approve do
            ready: [],
            unbacked: [],
            guards: %{},
-           commit: nil
+           commit: nil,
+           uncommitted: []
          }},
       else: :ok
   end
@@ -391,6 +404,18 @@ defmodule Gatehouse.OpenSpec.Approve do
     yaml ++ applied ++ tiered
   end
 
+  defp commit(root, changes, by, person, extra, before) do
+    written = contents(root, changes)
+
+    try do
+      commit(root, changes, by, person, extra)
+    rescue
+      error ->
+        put_back(root, changes, before, written)
+        reraise error, __STACKTRACE__
+    end
+  end
+
   defp commit(root, changes, by, person, extra) do
     dirs = Enum.map(changes, & &1.dir)
     git!(root, ["add", "-A", "--" | dirs])
@@ -408,6 +433,39 @@ defmodule Gatehouse.OpenSpec.Approve do
     git!(root, ["commit", "-q", "-m", message, "--" | dirs], [{"GATEHOUSE_PERSON_TASK", "1"}])
     git!(root, ["rev-parse", "HEAD"]) |> String.trim()
   end
+
+  defp contents(root, changes) do
+    for change <- changes,
+        path <- Path.wildcard(Path.join([root, change.dir, "**"]), match_dot: true),
+        File.regular?(path),
+        into: %{},
+        do: {path, File.read!(path)}
+  end
+
+  # A file edited while the hook ran holds neither text and stays as it is.
+  defp put_back(root, changes, before, written) do
+    for path <- Map.keys(Map.merge(before, written)),
+        before[path] != written[path],
+        read(path) == written[path] do
+      if before[path] do
+        File.mkdir_p!(Path.dirname(path))
+        File.write!(path, before[path])
+      else
+        File.rm!(path)
+      end
+    end
+
+    git!(root, ["reset", "-q", "--" | Enum.map(changes, & &1.dir)])
+  end
+
+  defp read(path) do
+    case File.read(path) do
+      {:ok, text} -> text
+      {:error, _} -> nil
+    end
+  end
+
+  defp dirty?(root, dir), do: git!(root, ["status", "--porcelain", "--", dir]) != ""
 
   # ⚠️ The commit-msg hook holds a subject to 72 characters: ids that do not fit are
   # counted in the subject and listed one per line in the body.

@@ -94,9 +94,10 @@ Decision 1 now puts every reserved attribute in the module body, and the
 table above is the rerun. (c) is kept as a cross-check of (a) (Decision
 9), not as the base.
 
-**Chosen: (a), function-level reach with a node key.** It is the only
-option that is sound by construction, it meets the selection target, and
-it subsumes the sound part of (b).
+**Chosen: (a), function-level reach with a node key.** It meets
+the selection target and subsumes the sound part of (b). Read from source text
+it is not sound: traced runs on 2026-12-29 made calls its closure did not hold,
+so its links between code come from the compiler (`scr/011`).
 
 ## Decisions
 
