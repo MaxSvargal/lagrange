@@ -777,11 +777,11 @@ defmodule Gatehouse.Tests.Lanes do
 
             command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
-            if slot == :stopped or :atomics.get(stop, 1) != 0 or
+            if not match?({:slot, _cases}, slot) or :atomics.get(stop, 1) != 0 or
                  (scenarios && FailFast.red()) do
-              if slot != :stopped, do: send(slots, {:give, self()})
+              if match?({:slot, _cases}, slot), do: send(slots, {:give, self()})
               if totals, do: LaneTotals.merge(totals, name, :stopped)
-              :not_started
+              held_back(slot, log)
             else
               {env, partition} = take_partition(partitions, index, app_dir, env)
               # testing/FR-1419: the cases the lane starts with, after its resize.
@@ -1484,16 +1484,32 @@ defmodule Gatehouse.Tests.Lanes do
 
   # testing/FR-1328: a lane that waits for its slot is withdrawn from the pool
   # the moment the run stops, and one that finds the stop set asks for none.
-  # `{:slot, cases}` once admitted, `:stopped` when it will not run.
+  # `{:slot, cases}` once admitted, `:stopped` when it will not run, and
+  # `{:pool_down, reason}` when the pool ended, so no lane waits on a dead one.
   @doc false
   def await_slot(before, slots, take, stop) do
     with :ok <- take_after(before, slots, take, stop) do
-      receive do
-        {:slot, cases} -> {:slot, cases}
-        {:lane_stop, :withdrawn} -> :stopped
-      end
+      pool = Process.monitor(slots)
+
+      slot =
+        receive do
+          {:slot, cases} -> {:slot, cases}
+          {:lane_stop, :withdrawn} -> :stopped
+          {:DOWN, ^pool, :process, _pid, reason} -> {:pool_down, reason}
+        end
+
+      Process.demonitor(pool, [:flush])
+      slot
     end
   end
+
+  # The status of a lane that did not run: failed when its pool ended.
+  defp held_back({:pool_down, reason}, log) do
+    File.write!(log, "not run: the lane pool ended: #{inspect(reason)}\n")
+    1
+  end
+
+  defp held_back(_slot, _log), do: :not_started
 
   # ⚠️ The pool is shared: these pids are this run's own.
   defp withdraw_waiters(waiters, slots) do
@@ -2150,12 +2166,14 @@ defmodule Gatehouse.Tests.Lanes do
   @doc false
   def with_slot(table, fun, kind \\ "lane", wait \\ :infinity, pool \\ nil) do
     slots = lane_slots(table, pool)
+    ref = Process.monitor(slots)
     send(slots, {:take, self(), Gatehouse.Budget.cost(kind)})
 
     receive do
-      :slot -> :ok
+      :slot -> Process.demonitor(ref, [:flush])
+      {:DOWN, ^ref, :process, _pid, reason} -> pool_down!(kind, reason)
     after
-      wait -> withdraw(slots, kind, wait)
+      wait -> withdraw(slots, kind, wait, ref)
     end
 
     try do
@@ -2167,12 +2185,12 @@ defmodule Gatehouse.Tests.Lanes do
 
   # ⚠️ The pool answers a withdrawal after every message before it, so a slot it gave
   # meanwhile is already here to hand back.
-  defp withdraw(slots, kind, wait) do
-    ref = make_ref()
+  defp withdraw(slots, kind, wait, ref) do
     send(slots, {:withdraw, self(), ref})
 
     receive do
-      {^ref, :withdrawn} -> :ok
+      {^ref, :withdrawn} -> Process.demonitor(ref, [:flush])
+      {:DOWN, ^ref, :process, _pid, reason} -> pool_down!(kind, reason)
     end
 
     receive do
@@ -2183,6 +2201,9 @@ defmodule Gatehouse.Tests.Lanes do
 
     Mix.raise("waited #{div(wait, 1000)} s for a #{kind} slot")
   end
+
+  defp pool_down!(kind, reason),
+    do: Mix.raise("the lane pool ended while a #{kind} waited for a slot: #{inspect(reason)}")
 
   @doc "Runs `fun` on each of `items` side by side, each under a slot of `kind`; the results in order."
   def side_by_side(items, kind, fun) do
@@ -2514,7 +2535,7 @@ defmodule Gatehouse.Tests.Lanes do
 
         case room(state, cost, scenarios) do
           {:ok, cases, grant} ->
-            state = past_hold(state, now)
+            state = past_hold(state, lane, now)
             send(lane, if(sized?, do: {:slot, cases}, else: :slot))
             held = map_size(state.held) + 1
 
@@ -2553,12 +2574,19 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp past_hold(%{over: nil} = state, _now), do: state
+  defp past_hold(%{over: nil} = state, _lane, _now), do: state
 
-  defp past_hold(state, now) do
-    Mix.shell().info(
-      "lanes: #{state.over} held a lane #{div(now - state.load_since, 1000)} s; starting it"
-    )
+  # ⚠️ The steps share the pool, and the output of the step that started it ends with that step:
+  # the line goes to the admitted lane's, from a process whose end leaves the pool running.
+  defp past_hold(state, lane, now) do
+    text = "lanes: #{state.over} held a lane #{div(now - state.load_since, 1000)} s; starting it"
+
+    with {:group_leader, output} <- Process.info(lane, :group_leader) do
+      spawn(fn ->
+        Process.group_leader(self(), output)
+        Mix.shell().info(text)
+      end)
+    end
 
     %{state | load_since: nil}
   end

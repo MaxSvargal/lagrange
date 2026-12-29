@@ -32,7 +32,7 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
 
   # Runs in a task; returns the run's outcome and the held-back count it recorded.
   defp start(lanes, root, opts \\ []) do
-    opts = [slots: self()] ++ Keyword.put_new(opts, :keep_going, false)
+    opts = Keyword.merge([slots: self(), keep_going: false], opts)
 
     Task.async(fn ->
       result =
@@ -116,6 +116,29 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
 
     assert :stopped == Task.await(waiting, 1_000)
     refute_received {:take, _, _, _, _, _}
+  end
+
+  test "a waiting lane ends when its pool does", %{root: root} do
+    pool = spawn(fn -> receive do: (:end -> exit(:broken)) end)
+    stop = :atomics.new(1, [])
+    waiting = Task.async(fn -> Lanes.await_slot(nil, pool, {1, nil, nil}, stop) end)
+    lanes = [script(root, "one.sh", "exit 0\n"), script(root, "two.sh", "exit 0\n")]
+    run = start(lanes, root, slots: pool)
+
+    unit =
+      Task.async(fn ->
+        assert_raise Mix.Error, ~r/pool ended.*broken/, fn ->
+          Lanes.with_slot(nil, fn -> :ran end, "lane", :infinity, pool)
+        end
+      end)
+
+    refute Task.yield(waiting, 200)
+    send(pool, :end)
+
+    assert {:pool_down, :broken} = Task.await(waiting, 1_000)
+    assert %Mix.Error{} = Task.await(unit, 1_000)
+    assert {{:raised, message}, _} = Task.await(run, 20_000)
+    assert message =~ "one"
   end
 
   @tag scenario: "testing/FR-1328/S3"
