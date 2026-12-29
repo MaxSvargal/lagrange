@@ -22,7 +22,7 @@
 
 ## 2. The rule (`testing/FR-2058`)
 
-- [ ] 2.1 Write `testing/FR-2058/S1` to `S3` first in {tier: standard}
+- [x] 2.1 Write `testing/FR-2058/S1` to `S3` first in {tier: standard}
   `packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs`, then the rule for shell files in
   `Gatehouse.SourceRules.Shell` and for `.ex`/`.exs` sources beside it, exempting only the script. After 1.2 the
   repository has no finding. {tokens: 25000}
@@ -30,7 +30,7 @@
   source_rules` reports no `deps`/`_build` copy.
   Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- match only `-R`, not `-r`
   Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "a shell copy of `deps` is refused and the clone script is not" (testing/FR-2058/S2)
-  Fault-injection: the Elixir rule -- report every `File.cp_r` call
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- report every `File.cp_r` call
   Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "another recursive copy passes" (testing/FR-2058/S3)
 
 ## 3. Gates
