@@ -164,9 +164,12 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     refute_received {:alert, _}
   end
 
-  test "a report the account cannot read stops no other hand-back", ctx do
+  test "a report the account cannot read or write stops no other hand-back", ctx do
     report(ctx, "locked", ["locked-DONE abc1234"])
     File.chmod!(Path.join(ctx.reports, "locked.report"), 0)
+    report(ctx, "readable", ["readable-DONE #{ctx.tip}"])
+    File.chmod!(Path.join(ctx.reports, "readable.report"), 0o444)
+    git(~w(push -q origin lane/one:lane/readable), ctx.root)
     report(ctx, "one", ["one-DONE #{ctx.tip}"])
 
     assert [{"one", _}] =
