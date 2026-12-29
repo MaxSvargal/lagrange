@@ -1,0 +1,343 @@
+defmodule Gatehouse.CodeLinks.Record do
+  @moduledoc """
+  What the compiler found in one source file (`testing/FR-12202`): its
+  modules with their functions and behaviours, and its links. A record is a
+  file whose name is its key: the format, the Elixir and OTP versions, the
+  lock and the source file, then the paths in `deps`, then what they hold.
+  """
+
+  alias Gatehouse.CodeLinks.Definitions
+
+  @format 1
+
+  @enforce_keys [:file]
+  defstruct [:file, deps: [], modules: [], links: []]
+
+  @typedoc "`{nil, :body}` is code outside a module, `{:application, app}` a configuration."
+  @type from :: {module() | nil, {atom(), arity()} | :body} | {:application, atom()}
+  @typedoc "`:name` is a module named as a value."
+  @type link ::
+          {from(), :call | :macro, {module(), {atom(), arity()}}, non_neg_integer() | nil}
+          | {from(), :struct, {module(), :body}, non_neg_integer() | nil}
+          | {from(), :name, {module(), :all}, non_neg_integer() | nil}
+  @typedoc """
+  `deps` are the files `file` depends on at compile time; of a file it only
+  imports functions from, the public functions count.
+  """
+  @type t :: %__MODULE__{
+          file: Path.t(),
+          deps: [{Path.t(), :content | :functions}],
+          modules: [
+            %{
+              name: module(),
+              functions: [{:def | :defp | :defmacro | :defmacrop, atom(), arity()}],
+              behaviours: [module()]
+            }
+          ],
+          links: [link()]
+        }
+
+  @doc """
+  Writes into `dir` the record of each file in the tracer's `facts`: for
+  `:compiled` the files of the builds the traced compile wrote, for
+  `:loaded` the scripts a test run loaded, which no build holds.
+  """
+  @spec write(map(), Path.t(), :compiled | :loaded) :: :ok
+  def write(facts, dir, scope) do
+    root = facts.root
+    built = built(facts)
+    events = Enum.group_by(facts.events, fn {event, _} -> rel(elem(event, 0), root) end)
+    modules = Enum.group_by(facts.modules, &rel(elem(&1, 0), root), &{elem(&1, 1), elem(&1, 2)})
+    failed = MapSet.new(facts.failed, &rel(&1, root))
+
+    loaded =
+      for path <- facts.loaded,
+          file = rel(path, root),
+          not is_map_key(built, file),
+          into: %{},
+          do: {file, loaded(Map.get(events, file, []), Map.get(modules, file, []), facts.started)}
+
+    sources = Map.merge(loaded, built)
+    late = late(sources, root)
+
+    files =
+      if scope == :loaded,
+        do: Map.keys(loaded),
+        else: for({file, %{fresh?: true}} <- built, do: file)
+
+    records =
+      for file <- files,
+          file not in failed,
+          file not in late,
+          record = record(file, Map.get(modules, file, []), Map.get(events, file, [])),
+          into: %{},
+          do: {file, record}
+
+    owners =
+      for {file, source} <- sources, module <- source.modules, into: %{}, do: {module, file}
+
+    config = Enum.map(facts.project.config, &rel(&1, root))
+
+    Enum.reduce(records, state(root, dir, records), fn {file, record}, state ->
+      held = held(file, sources, owners, config)
+
+      if Enum.any?(held, &(&1 in late)) do
+        state
+      else
+        imported = imported(Map.get(events, file, []), owners) -- [file | held]
+        {imports, state} = Enum.map_reduce(imported, state, &import_dep/2)
+        put(%{record | deps: Enum.sort(Enum.map(held, &{&1, :content}) ++ imports)}, dir, state)
+      end
+    end)
+
+    :ok
+  end
+
+  @doc """
+  Writes into `dir`, as the record of the project file `file`, the modules
+  the environment of each loaded application names; `deps` are the
+  configuration files. No other value of a configuration is kept.
+  """
+  @spec configuration(Path.t(), Path.t(), Path.t(), [Path.t()]) :: :ok
+  def configuration(root, dir, file, deps) do
+    links =
+      for {app, _description, _version} <- Application.loaded_applications(),
+          module <- app |> Application.get_all_env() |> Definitions.modules(),
+          do: {{:application, app}, :name, {module, :all}, nil}
+
+    record = %__MODULE__{
+      file: file,
+      deps: deps |> Enum.sort() |> Enum.map(&{&1, :content}),
+      links: Enum.uniq(links)
+    }
+
+    put(record, dir, state(root, dir, %{}))
+    :ok
+  end
+
+  @doc "The records in `dir` whose keys hold for the tree at `root`, by path. A path with none is absent."
+  @spec read(Path.t(), Path.t(), [Path.t()]) :: %{Path.t() => t()}
+  def read(root, dir, paths) do
+    {found, _state} =
+      Enum.map_reduce(paths, state(root, dir, %{}), fn path, state ->
+        {record, state} = find(path, state)
+        {{path, record}, state}
+      end)
+
+    for {path, %__MODULE__{} = record} <- found, into: %{}, do: {path, record}
+  end
+
+  defp record(_file, [], []), do: nil
+
+  defp record(file, modules, events) do
+    decoded = for {module, chunk} <- Enum.sort(modules), do: {module, Definitions.decode(chunk)}
+
+    unless List.keymember?(decoded, nil, 1) do
+      by_module = Enum.group_by(events, fn {{_file, {module, _}, _, _, _}, _} -> module end)
+      {inside, outside} = Map.split(by_module, Enum.map(decoded, &elem(&1, 0)))
+
+      links =
+        for {module, map} <- decoded,
+            link <- Definitions.links(module, map, Map.get(inside, module, [])),
+            do: link
+
+      outside = outside |> Map.values() |> Enum.concat() |> Definitions.body_links({nil, :body})
+
+      %__MODULE__{
+        file: file,
+        modules: for({module, map} <- decoded, do: Definitions.module(module, map)),
+        links: Enum.sort(Enum.uniq(outside ++ links))
+      }
+    end
+  end
+
+  # Mix's own record of what each source of a build depends on. A traced
+  # compile wrote a manifest that is no older than its start.
+  defp built(%{project: project, root: root, started: started}) do
+    for {app, dir} <- project.apps,
+        manifest = Path.join([project.build, "lib", "#{app}", ".mix/compile.elixir"]),
+        {:ok, %{mtime: written}} <- [File.stat(manifest, time: :posix)],
+        {_modules, sources} = Mix.Compilers.Elixir.read_manifest(manifest),
+        {path, source} <- sources,
+        into: %{} do
+      {:source, _size, _mtime, _digest, compile, _export, runtime, env, external, _, _, modules} =
+        source
+
+      {path |> Path.expand(dir) |> rel(root),
+       %{
+         compile: compile,
+         refs: compile ++ runtime,
+         configured?: env != [],
+         external: for({path, _, _} <- external, do: path |> Path.expand(dir) |> rel(root)),
+         modules: modules,
+         fresh?: written >= started,
+         started: max(written, started)
+       }}
+    end
+  end
+
+  defp loaded(events, modules, started) do
+    compile =
+      for {{_, {_, from}, kind, {module, _}, _}, _} <- events,
+          kind in [:remote_macro, :imported_macro] or
+            (from == :body and kind in [:remote_function, :imported_function]),
+          uniq: true,
+          do: module
+
+    %{
+      compile: compile,
+      refs: Enum.uniq(for {{_, _, _, to, _}, _} <- events, do: target(to)),
+      configured?: Enum.any?(events, &match?({{_, _, :compile_env, _, _}, _}, &1)),
+      external: [],
+      modules: for({module, _} <- modules, do: module),
+      started: started
+    }
+  end
+
+  defp target({module, _function}), do: module
+  defp target(module), do: module
+
+  # What Mix compiles a file again for: the modules it runs at compile time
+  # and all they reach, with the files and configuration those read.
+  defp held(file, sources, owners, config) do
+    reached = reach(sources[file].compile, MapSet.new(), sources, owners)
+
+    for path <- [file | MapSet.to_list(reached)],
+        source = sources[path],
+        held <- [path | source.external] ++ if(source.configured?, do: config, else: []),
+        held != file,
+        uniq: true,
+        do: held
+  end
+
+  defp reach(modules, seen, sources, owners) do
+    Enum.reduce(modules, seen, fn module, seen ->
+      case owners do
+        %{^module => path} ->
+          if path in seen,
+            do: seen,
+            else: reach(sources[path].refs, MapSet.put(seen, path), sources, owners)
+
+        _ ->
+          seen
+      end
+    end)
+  end
+
+  defp imported(events, owners) do
+    for {{_, _, :import, module, _}, _} <- events,
+        path = owners[module],
+        uniq: true,
+        do: path
+  end
+
+  defp import_dep(path, state) do
+    {record, state} = find(path, state)
+    {{path, if(record, do: :functions, else: :content)}, state}
+  end
+
+  # A file written since the compile started may not be the text it read.
+  # Mix gives its manifest, and each source it compiles again for another, the time it started.
+  defp late(sources, root) do
+    for {path, source} <- sources,
+        file <- [path | source.external],
+        {:ok, %{mtime: mtime}} <- [File.stat(Path.join(root, file), time: :posix)],
+        mtime > source.started,
+        into: MapSet.new(),
+        do: file
+  end
+
+  defp put(record, dir, state) do
+    {held, state} = held_hash(record.deps, state)
+    path = Path.join(dir, Enum.join([head(record.file, state), hash(record.deps), held], "-"))
+    Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary(record, [:compressed]))
+    state
+  end
+
+  defp state(root, dir, records) do
+    names =
+      case File.ls(dir) do
+        {:ok, names} -> Enum.group_by(names, &(&1 |> String.split("-") |> hd()))
+        {:error, _} -> %{}
+      end
+
+    common = {@format, System.version(), System.otp_release(), content(root, "mix.lock")}
+    %{root: root, dir: dir, common: hash(common), names: names, records: records, contents: %{}}
+  end
+
+  defp find(path, %{records: records} = state) when is_map_key(records, path),
+    do: {records[path], state}
+
+  defp find(path, state) do
+    names = Map.get(state.names, head(path, state), [])
+    # A file whose imports lead back to it reads no record.
+    state = put_in(state.records[path], nil)
+
+    {record, state} =
+      names
+      |> Enum.uniq_by(&(&1 |> String.split("-") |> Enum.at(1)))
+      |> Enum.reduce_while({nil, state}, fn name, {nil, state} ->
+        [head, deps, _held] = String.split(name, "-")
+        {held, state} = held_hash(load(name, state).deps, state)
+        current = Enum.join([head, deps, held], "-")
+
+        if current in names,
+          do: {:halt, {load(current, state), state}},
+          else: {:cont, {nil, state}}
+      end)
+
+    {record, put_in(state.records[path], record)}
+  end
+
+  defp load(name, state) do
+    path = Path.join(state.dir, name)
+    File.touch(path)
+    path |> File.read!() |> :erlang.binary_to_term()
+  end
+
+  defp held_hash(deps, state) do
+    {hashes, state} = Enum.map_reduce(deps, state, &dep_hash/2)
+    {hash(hashes), state}
+  end
+
+  defp dep_hash({path, :content}, state) do
+    case state.contents do
+      %{^path => hash} ->
+        {hash, state}
+
+      _ ->
+        hash = content(state.root, path)
+        {hash, put_in(state.contents[path], hash)}
+    end
+  end
+
+  defp dep_hash({path, :functions}, state) do
+    {record, state} = find(path, state)
+
+    public =
+      for %{name: module, functions: functions} <- if(record, do: record.modules, else: []),
+          {kind, name, arity} <- functions,
+          kind in [:def, :defmacro],
+          do: {module, kind, name, arity}
+
+    {hash(record && public), state}
+  end
+
+  defp head(path, state), do: hash({state.common, path, content(state.root, path)})
+
+  defp content(root, path) do
+    case File.read(Path.join(root, path)) do
+      {:ok, bytes} -> hash(bytes)
+      {:error, _} -> nil
+    end
+  end
+
+  defp hash(term) do
+    :sha256
+    |> :crypto.hash(:erlang.term_to_binary(term))
+    |> binary_part(0, 16)
+    |> Base.encode16(case: :lower)
+  end
+
+  defp rel(path, root), do: Path.relative_to(path, root, force: true)
+end

@@ -2943,11 +2943,10 @@ defmodule Gatehouse.Tests.Lanes do
     marked = DepBuilds.mark_stale(Path.expand(app_dir, root), env)
     force = if Enum.any?(marked, fn {_lib, apps} -> apps != [] end), do: ["--force"], else: []
 
-    # ⚠️ Through the shell, so `mix` is the one the lane's own PATH finds.
-    case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | force ++ strict],
+    case Gatehouse.CodeLinks.compile(["mix", "compile" | force ++ strict],
+           root: root,
            cd: Path.expand(app_dir, root),
-           env: env,
-           stderr_to_stdout: true
+           env: env
          ) do
       {_out, 0} ->
         []

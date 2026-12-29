@@ -64,6 +64,9 @@ defmodule Gatehouse.Tests.Affected do
 
       steps = Store.beside(store, "steps")
       Mix.shell().info("Pruned #{Store.prune(steps, @prune_days)} recorded step keys")
+
+      links = Gatehouse.CodeLinks.dir(store)
+      Mix.shell().info("Pruned #{Store.prune(links, @prune_days)} recorded code links")
     end
 
     if args == ["--prune"] do
