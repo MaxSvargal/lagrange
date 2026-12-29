@@ -117,8 +117,8 @@ defmodule Gatehouse.OpenSpec.PrePushTreeCheckTest do
     assert {"", 0} = System.cmd("git", ["status", "--porcelain"], cd: ctx.repo)
   end
 
-  # guards: verification/FR-10637
-  @tag scenario: "verification/FR-10637/S1"
+  # guards: verification/FR-12276
+  @tag scenario: "verification/FR-12276/S1"
   test "the scope base is the newer of the ref and its upstream", %{tmp_dir: dir} = ctx do
     git = &TreeFixture.git(ctx.repo, &1)
     git.(["fetch", "-q", "origin"])

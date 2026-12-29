@@ -1,3 +1,6 @@
+Recommended: apply
+Blast-radius: contained
+
 --- a/.gatehouse.exs
 +++ b/.gatehouse.exs
 @@ -117,6 +117,8 @@

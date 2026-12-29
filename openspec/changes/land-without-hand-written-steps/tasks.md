@@ -8,9 +8,9 @@
 - [ ] 2.1 Name the run in each commit a landing makes, heal each such commit, and keep one item; `coding-loop/FR-12435/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs`. {tokens: 30000} {tier: standard}
 - [ ] 2.2 Read the session's record before a run counts as silent; `coding-loop/FR-12434/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/silent_run_test.exs`. {tokens: 20000} {tier: standard}
 
-## 3. The tree check (`verification/FR-10637`)
+## 3. The tree check (`verification/FR-12276`)
 
-- [ ] 3.1 Take the newer base; `verification/FR-10637/S1` in `packages/gatehouse_openspec/test/gatehouse/open_spec/pre_push_tree_check_test.exs`. {tokens: 10000} {tier: standard}
+- [ ] 3.1 Take the newer base; `verification/FR-12276/S1` in `packages/gatehouse_openspec/test/gatehouse/open_spec/pre_push_tree_check_test.exs`. {tokens: 10000} {tier: standard}
 
 ## 4. Gates
 

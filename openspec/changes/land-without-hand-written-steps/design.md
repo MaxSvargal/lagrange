@@ -21,9 +21,7 @@ A landing runs from three commands (`mix gatehouse.hotfix.land`, `mix lagrange.s
 
 ### Options
 
-- Two-way door: extend `hotfix.land`, which every product has. Chosen. Taking it back is one revert.
-- Two-way door: a new landing command. Rejected: a fourth way to land.
-- Two-way door: refuse a clone without hooks. Rejected: a refusal is one more step written by hand.
+Two-way door: extend `hotfix.land`, which every product has; taking it back is one revert. Rejected: a new landing command, which would be a fourth way to land, and a refusal of a clone without hooks, which is one more step written by hand.
 
 ### Load and time budget
 

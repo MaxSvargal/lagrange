@@ -14,7 +14,7 @@ A landing still needs steps a person writes by hand:
 - `mix gatehouse.hotfix.land BRANCH... --dry-run` answers with one line per branch; a red branch is left out and the others land; a branch is judged by patch id (`landing/FR-011`).
 - Every commit a landing makes names its run, the heal takes each such commit, and one item names a base the loop cannot heal (`coding-loop/FR-12435`). It replaces the item key `unpushed:SHA` of `coding-loop/FR-10393` and the `Change:` test of `coding-loop/FR-1645`.
 - A run is silent only when its session record is quiet as well (`coding-loop/FR-12434`).
-- `tree_check` takes the newer of the ref and its upstream (`verification/FR-10637`).
+- `tree_check` takes the newer of the ref and its upstream (`verification/FR-12276`).
 
 ## Non-Goals
 
@@ -33,4 +33,4 @@ None.
 
 - `landing`: `landing/FR-010` (hooks and guards of the range), `landing/FR-011` (one line per branch).
 - `coding-loop`: `coding-loop/FR-12435` (the heal and its one item), `coding-loop/FR-12434` (the session's record).
-- `verification`: `verification/FR-10637` (the scope base).
+- `verification`: `verification/FR-12276` (the scope base).

@@ -8,7 +8,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
   working tree (`testing/FR-1403`). Changes no file and writes no pass.
   A status finding counts only in what SHA changed since it left the base,
   `--base REF` or `Gatehouse.Base.ref/1`, the newer of its upstream and
-  the ref; a ref that holds SHA itself is no base (`verification/FR-10637`);
+  the ref; a ref that holds SHA itself is no base (`verification/FR-12276`);
   `--all` counts every one (`verification/FR-9200`).
 
       mix gatehouse.openspec.tree_check SHA [--base REF | --all]
