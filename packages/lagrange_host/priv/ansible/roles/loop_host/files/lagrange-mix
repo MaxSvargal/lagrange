@@ -77,7 +77,7 @@
 #   it never takes Mix's build lock (coding-loop/FR-2130). With LAGRANGE_MIX_COMMITTED=1 that tree is HEAD's, and the
 #   work tree is not read. It takes no fallback slot (coding-loop/FR-2170): when no seat compiles its build, busy or not
 #   answering, it runs on the newest cached build of the repository and waits for a seat only when there is none.
-#   `mix gatehouse.lane.push` runs on a seat's build too, since it reads
+#   `mix gatehouse.lane.push` and `mix gatehouse.handback --cheap` run on a seat's build too, since each reads
 #   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help` and `mix lagrange.loop` with
 #   status, inbox, metrics, results, roadmap or log run at once with no seat, room or slot, in or outside a work tree, on
 #   that newest cached build, else with the real mix at nice 19. `mix -v`, `mix --version`,
@@ -554,7 +554,7 @@ esac
 urgent=""
 [ "${LAGRANGE_MIX_URGENT:-}" != 1 ] || [ "$class" != land ] || urgent=--urgent
 vm=""
-case "$task" in lagrange.loop | gatehouse.lane.push) vm=1 ;; esac
+case "$task: ${args[*]-} " in lagrange.loop:* | gatehouse.lane.push:* | gatehouse.handback:*" --cheap "*) vm=1 ;; esac
 light=1
 case "$task: ${args[*]-} " in lagrange.loop:* | *" prepush "* | *" gatehouse.heavy "*) light="" ;; esac
 

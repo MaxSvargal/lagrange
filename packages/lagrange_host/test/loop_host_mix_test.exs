@@ -1197,13 +1197,18 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   @tag scenario: "deployment/FR-1676/S4"
-  test "the lane push runs here on a seat build, in this checkout on its branch", %{tmp_dir: dir} do
-    {out, 0} = mix(dir, ["gatehouse.lane.push"])
-    assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
-    refute log(dir) =~ "seat mix gatehouse.lane.push"
+  test "the lane push and the cheap hand-back run here on a seat build, in this checkout on its branch",
+       %{tmp_dir: dir} do
+    for args <- [["gatehouse.lane.push"], ["gatehouse.handback", "--cheap"]] do
+      Enum.each(Path.wildcard(Path.join(dir, "cache/demo/build-*-dev")), &File.rm_rf!/1)
+      File.write!(Path.join(dir, "stub.log"), "")
+      {out, 0} = mix(dir, args)
+      assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
+      refute log(dir) =~ "seat mix #{hd(args)}"
 
-    assert log(dir) =~
-             ~r/^local mix do deps\.loadpaths --no-deps-check --no-compile \+ gatehouse\.lane\.push run local-vm build /m
+      assert log(dir) =~
+               ~r/^local mix do deps\.loadpaths --no-deps-check --no-compile \+ #{Enum.join(args, " ")} run local-vm build /m
+    end
   end
 
   @tag scenario: "coding-loop/FR-2130/S1"

@@ -17,6 +17,10 @@ defmodule Gatehouse.Handback do
   T2), `mix gatehouse.run prepush --json`, then the seed repeat
   (`testing/FR-009`) of each package whose test files the lane changed.
   With a loop host (`run/2`) the workstation runs only the fast checks.
+
+  With `cheap:` a lane runs it itself (`gates/FR-082`): the base is the remote's, fetched, the
+  checks are `mix gatehouse.static` alone, every red is printed with its fix, and the verdict's
+  gate is `handback-cheap`.
   """
   @moduledoc tier: :public
 
@@ -27,6 +31,7 @@ defmodule Gatehouse.Handback do
 
   @tail 40
   @seeds 3
+  @cheap ["mix", "gatehouse.static", "--format", "json"]
   @fast ["mix", "gatehouse.run", "precommit", "--all", "--json"]
 
   @doc """
@@ -49,17 +54,47 @@ defmodule Gatehouse.Handback do
       if Application.get_env(:gatehouse, :reap_worktrees, true),
         do: Gatehouse.Handback.Reap.run(root)
 
-      hand_back(root, opts[:base] || Base.ref(root), opts)
+      with {:ok, base} <- base(root, opts), do: hand_back(root, base, opts)
     end)
+  end
+
+  defp base(root, opts) do
+    cond do
+      opts[:base] -> {:ok, opts[:base]}
+      opts[:cheap] -> remote_base(root)
+      true -> {:ok, Base.ref(root)}
+    end
+  end
+
+  @doc """
+  The base branch as the remote of `handback: [remote:]` (default `server`) holds it, fetched
+  first: `{:ok, "REMOTE/BRANCH"}`, or `{:error, reason}` when the fetch fails (`gates/FR-083`).
+  """
+  @spec remote_base(Path.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def remote_base(root) do
+    remote = Keyword.get(Config.section(:handback, root), :remote, "server")
+    branch = :base |> Config.get("main", root) |> String.replace(~r{^(origin|#{remote})/}, "")
+    ref = "#{remote}/#{branch}"
+
+    case git(root, ["fetch", "-q", remote, "+refs/heads/#{branch}:refs/remotes/#{ref}"]) do
+      {:ok, _} ->
+        {:ok, ref}
+
+      :error ->
+        {:error,
+         "hand-back: #{remote} did not give its #{branch}, so there is no current base to merge\n" <>
+           "fix: git fetch #{remote} #{branch}"}
+    end
   end
 
   defp hand_back(root, base, opts) do
     with :ok <- clean(root),
          :ok <- installed(root),
-         {:ok, host} <- loop_host(root),
+         {:ok, host} <- if(opts[:cheap], do: {:ok, nil}, else: loop_host(root)),
          {:ok, head} <- git(root, ["rev-parse", "HEAD"]),
-         {:ok, _} <- git(root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]) do
-      trial(root, head, base, Keyword.put(opts, :loop_host, host), _renumbered = false)
+         {:ok, tip} <- git(root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]) do
+      opts = Keyword.merge(opts, loop_host: host, tip: tip)
+      trial(root, head, base, opts, _renumbered = false)
     else
       {:error, message} -> {:error, message}
       :error -> {:error, "hand-back: no base #{base} to merge"}
@@ -229,6 +264,33 @@ defmodule Gatehouse.Handback do
         for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
             do: {name, nil}
 
+    if opts[:cheap],
+      do: cheap(root, dir, verdict, env, opts),
+      else: whole(root, dir, verdict, env, opts)
+  end
+
+  defp cheap(root, dir, verdict, env, opts) do
+    {out, status} = Keyword.get(opts, :cmd, &Checks.run/3).(@cheap, dir, env)
+    failed = if status == 0, do: [], else: failed(out, Enum.join(@cheap, " "))
+    status = if failed == [], do: "ok", else: "failed"
+    gate = %{"gate" => "handback-cheap", "base" => opts[:tip], "status" => status}
+    verdict = verdict |> Map.merge(gate) |> Map.put("failed", failed)
+    Verdicts.record(root, verdict)
+
+    if failed == [],
+      do: {:ok, verdict},
+      else:
+        {:error,
+         "hand-back: #{length(failed)} cheap checks are red on the merge with #{opts[:tip]}:\n" <>
+           Enum.map_join(failed, "\n", &cheap_line/1)}
+  end
+
+  defp cheap_line(%{"fix" => fix} = red) when is_binary(fix),
+    do: "  #{red["step"]}: #{red["finding"]}; fix: #{fix}"
+
+  defp cheap_line(red), do: "  #{red["step"]}: #{red["finding"]}"
+
+  defp whole(root, dir, verdict, env, opts) do
     host = opts[:loop_host]
     say_split(root, host)
     argv = Keyword.get_lazy(opts, :command, fn -> command(host) end)
@@ -399,12 +461,16 @@ defmodule Gatehouse.Handback do
   defp failed(out, command) do
     steps =
       for line <- String.split(out, "\n"),
-          {:ok, %{"name" => name, "status" => status} = row} <- [JSON.decode(line)],
-          status in ["failed", "blocked"],
-          do: %{"step" => name, "finding" => first_finding(row["findings"])}
+          {:ok, %{"status" => status} = row} when status in ["failed", "blocked"] <-
+            [JSON.decode(line)],
+          name = row["name"] || row["step"],
+          do: Map.merge(%{"step" => name, "finding" => first_finding(row["findings"])}, fix(row))
 
     if steps != [], do: steps, else: [%{"step" => command, "finding" => first_line(out)}]
   end
+
+  defp fix(%{"findings" => [%{"fix" => fix} | _]}) when is_binary(fix), do: %{"fix" => fix}
+  defp fix(_row), do: %{}
 
   defp first_finding([%{"message" => message} = finding | _]) do
     where = Enum.reject([finding["file"], finding["line"]], &is_nil/1)
@@ -466,12 +532,12 @@ defmodule Gatehouse.Handback do
   end
 
   @doc """
-  Runs the hand-back `argv` names (`[--base REF]`) for the checkout at
+  Runs the hand-back `argv` names (`[--cheap] [--base REF]`) for the checkout at
   `root`, printing the verdict, or raises with the refusal or the failure.
   """
   @spec main([String.t()], Path.t(), keyword()) :: :ok
   def main(argv, root \\ Config.root(), opts \\ []) do
-    {parsed, _args} = OptionParser.parse!(argv, strict: [base: :string])
+    {parsed, _args} = OptionParser.parse!(argv, strict: [base: :string, cheap: :boolean])
 
     case Report.stoppable(root, fn -> run(root, Keyword.merge(opts, parsed)) end) do
       {:ok, verdict} -> Mix.shell().info("hand-back: ok on merged tree #{verdict["tree"]}")

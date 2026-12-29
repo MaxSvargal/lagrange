@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LanePushSkillTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: coding-loop/FR-496
+  # protects: coding-loop/FR-496, gates/FR-082, gates/FR-083
 
   @skills Path.expand("../../priv/claude_plugin/skills", __DIR__)
 
@@ -40,5 +40,18 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LanePushSkillTest do
       refute line =~ ~r/run\s+`?git(\s+-C\s+\S+)?\s+push/i,
              "lanes.md tells the orchestrator to push by hand: #{line}"
     end
+  end
+
+  test "the skills name the cheap hand-back as the lane's checks, and no list of their own" do
+    for path <-
+          ~w(lagrange-lane-protocol/SKILL.md lagrange-lane-protocol/references/handback.md
+                   lagrange-orchestrator/references/lanes.md lagrange-reviewer/references/checks.md) do
+      text = read(path)
+      assert text =~ "mix gatehouse.handback --cheap", path
+      refute text =~ "mix gatehouse.openspec.check", path
+    end
+
+    assert "lagrange-lane-protocol/SKILL.md" |> read() |> String.replace(~r/\s+/, " ") =~
+             "`mix gatehouse.lane.push` refuses a head without its green verdict"
   end
 end

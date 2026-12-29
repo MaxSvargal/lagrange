@@ -17,6 +17,7 @@ defmodule Mix.Tasks.Gatehouse.Handback do
 
       mix gatehouse.handback
       mix gatehouse.handback --base develop
+      mix gatehouse.handback --cheap   # a lane's own: the static steps and `handback: [cheap: [STEP]]`, no suite
   """
   use Mix.Task
 

@@ -7,7 +7,9 @@ defmodule Gatehouse.OpenSpec.LanePush do
   or flag, never forces, never rebases, and skips the push when `server`
   already holds HEAD. Each refusal names its fix and pushes nothing. A
   push records HEAD and the sha the remote holds as the hand-back record's
-  `landing` tip (`coding-loop/FR-955`).
+  `landing` tip (`coding-loop/FR-955`). The push sets the hooks of a clone
+  that names none (`landing/FR-010`). It needs an `ok` `handback-cheap`
+  verdict of HEAD on a merge with the remote base's current tip (`gates/FR-083`).
   """
 
   alias Gatehouse.Verdicts
@@ -27,6 +29,8 @@ defmodule Gatehouse.OpenSpec.LanePush do
          :ok <- clean(path, git),
          {:ok, head} <- green(path, git),
          :ok <- remote(path, git),
+         :ok <- cheap(path, head),
+         _set_or_kept = Gatehouse.Githooks.install(path),
          :ok <- claim_deferred(path, branch, git),
          :ok <- send_head(path, branch, head, git) do
       {:ok, block(path, branch, head)}
@@ -87,6 +91,38 @@ defmodule Gatehouse.OpenSpec.LanePush do
            "fix: run `mix precommit` on this commit, or a seat's precommit that records its verdict, then run this again"}
     end
   end
+
+  @cheap "fix: run `mix gatehouse.handback --cheap`, then run this again"
+
+  defp cheap(path, head) do
+    with {:ok, ref} <- Gatehouse.Handback.remote_base(path),
+         {tip, 0} <- git(path, ["rev-parse", ref], "git") do
+      tip = String.trim(tip)
+
+      path
+      |> Verdicts.all()
+      |> Enum.filter(&(&1["gate"] == "handback-cheap" and &1["commit"] == head))
+      |> List.last()
+      |> judged(tip)
+    else
+      {:error, reason} -> {:error, reason <> "; nothing pushed"}
+      {out, _} -> {:error, "cannot read the remote base; nothing pushed:\n" <> String.trim(out)}
+    end
+  end
+
+  defp judged(%{"status" => "ok", "base" => tip}, tip), do: :ok
+
+  defp judged(%{"status" => "ok", "base" => base}, tip) do
+    {:error,
+     "the cheap checks passed on a merge with #{base}, and the base is now #{tip}; nothing pushed\n" <>
+       @cheap}
+  end
+
+  defp judged(%{} = row, _tip),
+    do: {:error, "nothing pushed: " <> Verdicts.describe(row) <> "\n" <> @cheap}
+
+  defp judged(nil, _tip),
+    do: {:error, "HEAD's merge with the base has no cheap verdict; nothing pushed\n" <> @cheap}
 
   defp remote(path, git) do
     case git(path, ["remote", "get-url", @remote], git) do

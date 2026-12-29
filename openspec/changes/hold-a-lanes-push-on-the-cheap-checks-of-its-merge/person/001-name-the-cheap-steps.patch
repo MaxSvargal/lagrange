@@ -1,0 +1,11 @@
+--- a/.gatehouse.exs
++++ b/.gatehouse.exs
+@@ -117,6 +117,8 @@
+       "ops/baselines/memory.tsv" => "mix gatehouse.memory --write"
+     }
+   ],
++  # The steps a lane's `mix gatehouse.handback --cheap` adds to the static ones (gates/FR-082).
++  handback: [cheap: ["openspec.check", "ash_codegen", "ash sync", "ceilings"]],
+   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
+   memory: [baseline: "ops/baselines/memory.tsv"],
+   # A step declares what it reads, or is in this shrinking baseline (gates/FR-032).
