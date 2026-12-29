@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-29
-status: draft
+status: approved
 metric: lane_branches_landed_per_landing_run higher
 level: process
 depends_on: []
