@@ -122,7 +122,8 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
         args: ["-A", "-o", "pid=,ppid=,time="]
       ])
 
-    self_pid = port |> Port.info(:os_pid) |> elem(1) |> Integer.to_string()
+    # ⚠️ A `ps` that ended first has closed its port: no pid to leave out.
+    self_pid = with {:os_pid, pid} <- Port.info(port, :os_pid), do: Integer.to_string(pid)
 
     case collect(port, []) do
       {out, 0} ->
