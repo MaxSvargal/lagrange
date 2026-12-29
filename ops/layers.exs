@@ -54,6 +54,11 @@
       {[Gatehouse.StaleDependents],
        "the test template marks its stale dependency builds where Gatehouse is loaded; the " <>
          "kernel has Gatehouse only in test, so a dependency here would diverge from its `only:`"},
+    "packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.check.ex" =>
+      {[Gatehouse.Base],
+       "the check reads the base of the precommit where Gatehouse is loaded, else the local " <>
+         "`main`; the kernel has Gatehouse only in test, so a dependency here would diverge " <>
+         "from its `only:`"},
     "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
       {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>

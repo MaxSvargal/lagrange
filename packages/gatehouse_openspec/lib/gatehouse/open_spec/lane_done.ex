@@ -2,7 +2,8 @@ defmodule Gatehouse.OpenSpec.LaneDone do
   @moduledoc """
   Removes a landed lane (`coding-loop/FR-257`): the worktree that
   `Gatehouse.OpenSpec.LaneNew` made for NAME, or the one at a PATH, and its
-  branch, only when the branch is an ancestor of the local `origin/main`.
+  branch, only when the branch is an ancestor of the base's mirror ref (`Gatehouse.Base`:
+  `origin/main` with no setting, `testing/FR-1556`).
   An unmerged branch is refused with its commits named and nothing removed.
   A worktree with uncommitted or untracked files, as `git status
   --porcelain` lists them, is kept and each path named. `git worktree
@@ -12,8 +13,6 @@ defmodule Gatehouse.OpenSpec.LaneDone do
   """
 
   alias Gatehouse.OpenSpec.LaneNew
-
-  @base "origin/main"
 
   @doc """
   Removes the lane `target` of checkout `root`: a NAME (the worktree
@@ -79,20 +78,25 @@ defmodule Gatehouse.OpenSpec.LaneDone do
     do:
       match?({_, 0}, git(root, ["show-ref", "--verify", "--quiet", "refs/heads/" <> branch], git))
 
+  # A branch only the local base holds is not landed (`coding-loop/FR-257`).
+  defp mirror(ref), do: if(ref =~ "/", do: ref, else: "origin/" <> ref)
+
   defp merged(root, branch, git) do
-    case git(root, ["merge-base", "--is-ancestor", "refs/heads/" <> branch, @base], git) do
+    base = root |> Gatehouse.Base.ref() |> mirror()
+
+    case git(root, ["merge-base", "--is-ancestor", "refs/heads/" <> branch, base], git) do
       {_, 0} ->
         :ok
 
       {_, 1} ->
-        {commits, 0} = git(root, ["log", "--oneline", "#{@base}..refs/heads/#{branch}"], git)
+        {commits, 0} = git(root, ["log", "--oneline", "#{base}..refs/heads/#{branch}"], git)
 
         {:error,
-         "#{branch} has commits #{@base} lacks; nothing removed:\n#{String.trim(commits)}\n" <>
+         "#{branch} has commits #{base} lacks; nothing removed:\n#{String.trim(commits)}\n" <>
            "fix: land them first, then run this again"}
 
       {out, _} ->
-        {:error, "cannot compare #{branch} with #{@base}; nothing removed:\n" <> String.trim(out)}
+        {:error, "cannot compare #{branch} with #{base}; nothing removed:\n" <> String.trim(out)}
     end
   end
 

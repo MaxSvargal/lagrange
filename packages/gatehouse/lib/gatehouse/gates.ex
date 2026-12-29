@@ -1330,6 +1330,9 @@ defmodule Gatehouse.Gates do
   end
 
   defp run_gate(:precommit, config, opts) do
+    if why = Gatehouse.Base.disagreement(Config.root()),
+      do: Mix.raise("precommit refused before its first step: " <> why)
+
     tree = if !opts[:all] and !opts[:base], do: tree_hash(Config.root())
 
     case tree && Gatehouse.Verdicts.fetch(Config.root(), tree, "precommit") do

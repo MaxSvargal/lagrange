@@ -83,6 +83,7 @@ defmodule Ops.Gates.CommentBudgetTest do
     assert [{^path, 2}] = lines(dir)
   end
 
+  @tag scenario: "testing/FR-12199/S1"
   test "a long moduledoc is reported once its file is touched, unless it shows a code example",
        %{tmp_dir: dir} do
     guide = fn body -> String.replace(moduledoc(9), "  line 9", "\n" <> body) end

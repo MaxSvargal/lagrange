@@ -10,7 +10,7 @@ The steward's timer already runs per repository; a `backlog` entry of the policy
 
 ### D2. Duplicates by name and by score
 
-A pair is reported when the names share a leading run of three or more hyphen words, or when `Related` scores one change's proposal against the other above `pair_threshold` (default 6.0, read from the repository's openspec settings). Each pair is printed once with both scores. Stale: no commit touching the directory (`git log -1 -- DIR`) and no run row naming it for 30 days.
+A pair is reported when the names share a leading run of three or more hyphen words, or when `Related` scores one change's proposal against the other above `pair_threshold` (default 30.0, SCR-001, read from the repository's openspec settings). Each pair is printed once with both scores. Stale: no commit touching the directory (`git log -1 -- DIR`) and no run row naming it for 30 days.
 
 ### D3. Archive by the loop's commit
 

@@ -8,7 +8,9 @@ defmodule Lagrange.Loop.Steward.Policy do
   `roles` for a converge, `answer` or `options` for an answer,
   `duplicate_ratio` for an approval of a draft (`coding-loop/FR-594`), and `rule`
   (with `per_run`, and `hold_days` for `waits_on_change`) for an answer or a close by a rule of
-  `Lagrange.Loop.Steward.AskRules` (`coding-loop/FR-1653`, `FR-1654`). A file
+  `Lagrange.Loop.Steward.AskRules` (`coding-loop/FR-1653`, `FR-1654`). `backlog`
+  names the repositories whose finished changes the daily backlog pass
+  archives (`Lagrange.Loop.Steward.Backlog`). A file
   that is missing, does not parse, holds anything but literals, or holds
   an unknown key or action is an error, and the steward allows nothing.
   """
@@ -33,6 +35,7 @@ defmodule Lagrange.Loop.Steward.Policy do
   @type t :: %{
           caps: %{atom() => number() | nil},
           entries: [entry()],
+          backlog: [String.t()],
           wakes: %{
             orchestrator: [String.t()],
             wakes_per_day_floor: number() | nil,
@@ -50,11 +53,12 @@ defmodule Lagrange.Loop.Steward.Policy do
     with {:ok, text} <- file(path),
          {:ok, ast} <- quoted(text),
          {:ok, data} <- literal(ast),
-         {:ok, top} <- keyword(data, "the file", [:caps, :allow, :wakes]),
+         {:ok, top} <- keyword(data, "the file", [:caps, :allow, :wakes, :backlog]),
          {:ok, caps} <- caps(Keyword.get(top, :caps, [])),
          {:ok, entries} <- entries(Keyword.get(top, :allow, [])),
-         {:ok, wakes} <- wakes(Keyword.get(top, :wakes, [])) do
-      {:ok, %{caps: caps, entries: entries, wakes: wakes}}
+         {:ok, wakes} <- wakes(Keyword.get(top, :wakes, [])),
+         {:ok, backlog} <- backlog(Keyword.get(top, :backlog, [])) do
+      {:ok, %{caps: caps, entries: entries, wakes: wakes, backlog: backlog}}
     end
   end
 
@@ -143,6 +147,12 @@ defmodule Lagrange.Loop.Steward.Policy do
           {:ok, Map.new(@wake_floors, &{&1, w[&1]}) |> Map.put(:orchestrator, sessions)}
       end
     end
+  end
+
+  defp backlog(repos) do
+    if is_list(repos) and Enum.all?(repos, &is_binary/1),
+      do: {:ok, repos},
+      else: {:error, "backlog is #{inspect(repos)}, not a list of repository names"}
   end
 
   defp caps(data) do

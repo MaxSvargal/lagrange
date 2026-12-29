@@ -88,6 +88,44 @@ defmodule Gatehouse.OpenSpec.LaterTest do
     assert File.read!(Path.join(root, "docs/measurements.md")) == "# Measurements\n"
   end
 
+  @tag scenario: "verification/FR-10633/S3"
+  test "verification/FR-10633/S3 a moved task takes its person file along", %{tmp_dir: root} do
+    held(root)
+    action = "Recommended: run it\nBlast-radius: contained\nCommand: true\n\nTask 1.4.\n"
+    put(root, "openspec/changes/c17/person/001-run-it.md", action)
+    put(root, "openspec/changes/c17/person/002-apply-it.patch", "Recommended: apply\n")
+    put(root, "openspec/changes/c40/person/001-run-it.md", "c40's own\n")
+
+    File.write!(
+      Path.join(root, "openspec/changes/c17/tasks.md"),
+      """
+      - [ ] 1.4 Run `person/001-run-it.md` {later: c40}
+        {person: person/001-run-it.md}
+      - [ ] 1.5 Apply it {later: c40} {person: person/002-apply-it.patch}
+      """,
+      [:append]
+    )
+
+    saved = Later.move(root, "c17")
+    target = File.read!(Path.join(root, "openspec/changes/c40/tasks.md"))
+
+    assert target =~
+             "- [ ] 2.2 Run `person/002-run-it.md` (from c17 1.4)\n  {person: person/002-run-it.md}\n"
+
+    assert target =~ "{person: person/003-apply-it.patch} (from c17 1.5)"
+
+    person = &Path.join([root, "openspec/changes", &1, "person", &2])
+    assert File.read!(person.("c40", "001-run-it.md")) == "c40's own\n"
+    moved = File.read!(person.("c40", "002-run-it.md"))
+    assert String.starts_with?(moved, action)
+    assert moved =~ "from task 1.4 of `c17`"
+    assert File.read!(person.("c40", "003-apply-it.patch")) == "Recommended: apply\n"
+    assert File.read!(person.("c17", "001-run-it.md")) == action
+
+    Later.restore(saved)
+    assert File.ls!(Path.dirname(person.("c40", "x"))) == ["001-run-it.md"]
+  end
+
   @tag scenario: "verification/FR-10633/S2"
   test "verification/FR-10633/S2 a change with other open work moves nothing", %{tmp_dir: root} do
     held(root)
