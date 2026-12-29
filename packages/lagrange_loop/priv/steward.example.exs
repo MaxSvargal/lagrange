@@ -78,6 +78,9 @@
     #   limits: [duplicate_ratio: 0.6]
     # ]
   ],
+  # verification/FR-9126: once a day archive the finished changes of these
+  # repositories and list the ones that stay open with their reasons.
+  backlog: ["lagrange"],
   # coding-loop/FR-369: the sessions that are the orchestrator, whose turns
   # a host event started are wakes, and the floors the weekly metrics item
   # stops at. Set the first floors from a measured week (task 5.3).
