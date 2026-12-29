@@ -11,7 +11,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   pass N`; a second conflict, a red or a failed relaunch opens one
   orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`. A report
   whose last line is `NAME-FAILED REASON` opens one orchestrator item
-  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`.
+  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`. A report the account cannot
+  write is left out, and the pass goes on with the others.
 
   A lane that still works (`coding-loop/FR-12414`) is offered too: `lane/NAME`
   checked out in a worktree of the repository, its report unended, its tip
@@ -49,7 +50,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {name, finish(root, dir, name, outcome, opts)}
       end
 
-    failed = Enum.map(failed(dir), &seen(root, dir, &1, opts))
+    failed =
+      for {name, why} <- failed(dir), ours?(root, name), do: seen(root, dir, {name, why}, opts)
+
     offered = for {name, tip} <- working(root, dir, opts), do: offer(root, dir, name, tip, opts)
     ended ++ failed ++ offered
   end
@@ -124,8 +127,13 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   end
 
   defp last_match(path, regex) do
-    last = path |> File.read!() |> String.split("\n", trim: true) |> List.last()
-    (last && Regex.run(regex, last)) || nil
+    with {:ok, %{access: :read_write}} <- File.stat(path),
+         {:ok, text} <- File.read(path),
+         last when is_binary(last) <- text |> String.split("\n", trim: true) |> List.last() do
+      Regex.run(regex, last)
+    else
+      _ -> nil
+    end
   end
 
   defp seen(root, dir, {name, why}, opts) do
@@ -151,6 +159,15 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   defp lane?(root, name),
     do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "origin/lane/" <> name]))
+
+  # A lane that failed may never have pushed its branch.
+  defp ours?(root, name),
+    do:
+      lane?(root, name) or
+        match?(
+          {:ok, _},
+          Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/lane/" <> name])
+        )
 
   defp landed?(root, sha),
     do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", sha, "origin/main"]))
