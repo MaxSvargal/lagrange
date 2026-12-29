@@ -23,12 +23,15 @@ that passed.
 
 The health pass SHALL run each check so that a raise in it is one critical
 finding `health-check:NAME` naming the check, and every other check SHALL
-still run.
+still run. A pass SHALL NOT close an item a raised check found before: it
+stays open until that check runs and no longer finds it. While any check
+raised, an item whose finding check is not recorded SHALL stay open too.
 
 #### Scenario: one check raises alone {#coding-loop/FR-10325/S1}
 - **GIVEN** a pass whose disk check finds a path under its floor
 - **WHEN** each check in turn raises
 - **THEN** each gives one finding naming it and the disk finding is still made
+- **AND** an item the raised check found before stays open, the same row, until a pass in which that check runs and no longer finds it
 
 ### Requirement: `coding-loop/FR-10326` - every hold carries an until
 
