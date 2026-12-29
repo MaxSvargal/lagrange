@@ -6972,6 +6972,8 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp stable(_st, _run, _task, nil, _ref), do: nil
+  # A repair task has no line in `tasks.md` a stable part could go under.
+  defp stable(_st, _run, %{line: nil}, _note, _ref), do: nil
 
   defp stable(st, run, task, note, ref) do
     progress = "openspec/changes/#{task.change}/tasks.md"

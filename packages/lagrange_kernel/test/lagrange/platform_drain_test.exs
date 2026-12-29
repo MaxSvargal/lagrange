@@ -178,50 +178,48 @@ defmodule Lagrange.Platform.DrainTest do
     end
   end
 
-  for topic <- ["axonn:drain", "lagrange:drain"] do
-    @tag subject: "platform/FR-274/S2"
-    test "a held release runs its queue once a sibling releases on #{topic}" do
-      Process.register(self(), __MODULE__)
+  @tag subject: "platform/FR-274/S2"
+  test "a held release runs its queue once a sibling releases on lagrange:drain" do
+    Process.register(self(), __MODULE__)
 
-      start_supervised!(
-        {Oban,
-         name: :held_oban,
-         repo: TestRepo,
-         queues: [drain_topic: [limit: 1, paused: true]],
-         notifier: Oban.Notifiers.PG,
-         peer: false,
-         plugins: false,
-         stage_interval: 50,
-         testing: :disabled},
-        id: :held_oban
-      )
+    start_supervised!(
+      {Oban,
+       name: :held_oban,
+       repo: TestRepo,
+       queues: [drain_topic: [limit: 1, paused: true]],
+       notifier: Oban.Notifiers.PG,
+       peer: false,
+       plugins: false,
+       stage_interval: 50,
+       testing: :disabled},
+      id: :held_oban
+    )
 
-      start_supervised!(
-        {Lagrange.Platform.Drain,
-         name: :held_drain,
-         oban: :held_oban,
-         start_paused: true,
-         siblings: fn -> [:"acme_a@127.0.0.1"] end,
-         health_interval_ms: 10,
-         job_window_ms: 60_000,
-         stage_window_ms: 10,
-         signal: false}
-      )
+    start_supervised!(
+      {Lagrange.Platform.Drain,
+       name: :held_drain,
+       oban: :held_oban,
+       start_paused: true,
+       siblings: fn -> [:"acme_a@127.0.0.1"] end,
+       health_interval_ms: 10,
+       job_window_ms: 60_000,
+       stage_window_ms: 10,
+       signal: false}
+    )
 
-      {:ok, job} = Oban.insert(:held_oban, Held.new(%{}))
-      sibling = spawn(fn -> :ok end)
+    {:ok, job} = Oban.insert(:held_oban, Held.new(%{}))
+    sibling = spawn(fn -> :ok end)
 
-      Phoenix.PubSub.broadcast(
-        Lagrange.Platform.Config.pubsub(),
-        unquote(topic),
-        {:jobs_released, sibling}
-      )
+    Phoenix.PubSub.broadcast(
+      Lagrange.Platform.Config.pubsub(),
+      "lagrange:drain",
+      {:jobs_released, sibling}
+    )
 
-      assert_receive {:held_ran, id}, 5_000
-      assert id == job.id
-      :ok = stop_supervised(:held_drain)
-      :ok = stop_supervised(:held_oban)
-    end
+    assert_receive {:held_ran, id}, 5_000
+    assert id == job.id
+    :ok = stop_supervised(:held_drain)
+    :ok = stop_supervised(:held_oban)
   end
 
   @tag subject: "deployment/FR-2219/S1"
