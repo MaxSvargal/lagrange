@@ -91,6 +91,7 @@ defmodule Lagrange.Loop.Runner do
     Train,
     TrainReview,
     Turn,
+    Unpushed,
     Verdict,
     Weights,
     Worktree
@@ -1986,14 +1987,11 @@ defmodule Lagrange.Loop.Runner do
     check
   end
 
-  defp finish_gated(st, wt, change),
-    do:
-      gated(
-        st,
-        wt,
-        st.config[:finish_gate],
-        gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"]
-      )
+  defp finish_gated(st, wt, change) do
+    ahead = Unpushed.env(st.root, Land.branch_of(st.root, st.base))
+    opts = st |> gate_opts(change, nil) |> Keyword.update!(:env, &(&1 ++ ahead))
+    gated(st, wt, st.config[:finish_gate], opts ++ [route: true, prepush_by: "loop-verdict"])
+  end
 
   # `coding-loop/FR-10312`: a red whose every failure the base has lands, with one
   # `inherited_red` event and the base's red item kept open; any other red stays the change's.

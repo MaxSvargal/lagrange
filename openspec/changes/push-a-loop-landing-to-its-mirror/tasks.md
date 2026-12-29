@@ -3,4 +3,6 @@
 - [x] 1.1 (`coding-loop/FR-1545`) `HostProfile` takes `push:`; the `loop_host` role writes it from the account row, `true` by default when `origin` is the host's mirror. Test: a profile with `push: true` and a landing that records `pushed=true`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/config.ex:863 -- the host profile's push never reaches the settings
   Caught-by: packages/lagrange_loop/test/lagrange/loop/host_profile_push_test.exs:48 -- the landing records pushed=false
-- [ ] 1.2 (`coding-loop/FR-1546`) A landing prepush accepts a base ahead of the mirror only by this host's unpushed `landed` merges, and the next push carries them. Test: one unpushed landing, then another loop's landing.
+- [x] 1.2 (`coding-loop/FR-1546`) A landing prepush accepts a base ahead of the mirror only by this host's unpushed `landed` merges, and the next push carries them. Test: one unpushed landing, then another loop's landing.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/unpushed.ex:26 -- any commit ahead of the mirror is accepted
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/landing_ahead_test.exs:101 -- a landing over a hand commit converges
