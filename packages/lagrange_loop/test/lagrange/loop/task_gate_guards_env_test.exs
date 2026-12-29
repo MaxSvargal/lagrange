@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
 
   alias Lagrange.Loop.TaskGate
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "the guards run with MIX_ENV=test when the runner env says dev", %{tmp_dir: dir} do
     log = Path.join(dir, "envs")

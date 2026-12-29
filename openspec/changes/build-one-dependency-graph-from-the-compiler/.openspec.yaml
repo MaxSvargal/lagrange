@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: approved
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent
+metric: calls_the_graph_missed lower

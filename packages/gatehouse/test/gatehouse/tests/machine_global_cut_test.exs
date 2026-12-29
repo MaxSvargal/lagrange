@@ -156,6 +156,7 @@ defmodule Gatehouse.Tests.MachineGlobalCutTest do
       for {name, dir, args, lane_env} <- [plain | items], do: {name, dir, args, lane_env ++ env}
 
     Gatehouse.Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
+    Gatehouse.Config.put_scoped(:machine_slots_env, "4")
     pool = Lanes.slot_pool(units: 4, free: fn -> nil end)
     on_exit(fn -> Process.exit(pool, :kill) end)
 

@@ -174,6 +174,8 @@ killed template build left and templates idle for three hours, but the three
 last used, are reaped, and the least recently used templates go
 before a clone when space is short. A full server that refuses connections
 and has no run connected is replaced by the next run (`testing/FR-12196`).
+Where Docker does not answer, the server is the installed PostgreSQL of the
+image's major version (`testing/FR-12209`): `brew install postgresql@18`.
 
 **A run gets its own server only when it reaches the cluster**:
 `:machine_global` files not excluded, or `LAGRANGE_MACHINE_GLOBAL=1` or

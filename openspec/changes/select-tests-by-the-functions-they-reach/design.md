@@ -94,9 +94,10 @@ Decision 1 now puts every reserved attribute in the module body, and the
 table above is the rerun. (c) is kept as a cross-check of (a) (Decision
 9), not as the base.
 
-**Chosen: (a), function-level reach with a node key.** It is the only
-option that is sound by construction, it meets the selection target, and
-it subsumes the sound part of (b).
+**Chosen: (a), function-level reach with a node key.** It meets
+the selection target and subsumes the sound part of (b). Read from source text
+it is not sound: traced runs on 2026-12-29 made calls its closure did not hold,
+so its links between code come from the compiler (`scr/011`).
 
 ## Decisions
 
@@ -131,6 +132,12 @@ extra files into closures that today's closure does not hold.
 
 ### Decision 2. The edges
 
+SCR-011: the links to functions, bodies and modules come from
+`build-one-dependency-graph-from-the-compiler` (`testing/FR-12202`,
+`testing/FR-12204`, `testing/FR-12205`). The rules below for `@name` and for
+literals that name a file stay. The others describe the parser's links, which
+stand until task 2.3 of that change replaces them.
+
 From a node's code:
 
 - a remote call `M.f(...)`, a capture `&M.f/n` or a pipe into `M.f`
@@ -151,7 +158,11 @@ From a node's code:
   `function_exported?`/`apply(__MODULE__, :name, ...)` style call is kept;
 - a read `@name` reaches `{:attr, Module, name}`;
 - a string literal that names a file, or a glob without `**`, reaches the
-  matched files (Decision 4); `embed_templates` reaches its templates.
+  matched files (Decision 4); `embed_templates` reaches its templates;
+- a string literal equal to a Mix task's name reaches all of the task's
+  module (SCR-007), except in a pattern: a function head, or the left side
+  of `->`, `=` or `<-` (SCR-009). A guard and a default argument are not
+  patterns.
 
 "All of `M`" is `{:body, M}`, `{:docs, M}` and every public function of
 `M`; when `M` is driven (Decision 3) it is every node of `M`. Every
@@ -160,6 +171,10 @@ each protocol implementation for that module, and the module's
 `.html.heex` sibling.
 
 ### Decision 3. Fail wide where the parser cannot decide
+
+SCR-011: for a file with a compiler record the links decide, and the widening
+of `testing/FR-12205` holds for a file without one. The rules on evaluated
+files, on a file the parser cannot read and on `closure: :tree` stay.
 
 - A module is driven when its body has a `use`, a `@before_compile`, or a
   call to `Module` (`Module.register_attribute/3`, `Module.put_attribute/3`
@@ -171,10 +186,12 @@ each protocol implementation for that module, and the module's
   `mix`, `elixir`, `iex`, `elixirc` or a command that is not a literal)
   treats the files its literals name as code: they reach their top-level
   code and all of their modules. A named file that defines no module and
-  makes no call (a remote call, an `import` or a `use`, or a local call
-  other than the forms that build a value) is data, a leaf as in the
-  module closure (SCR-001): `.gatehouse.exs`, which names 44 modules and
-  59 paths, would otherwise widen every closure that reaches the settings.
+  whose calls run nothing it names is data, a leaf as in the module
+  closure (SCR-001, SCR-009): `.gatehouse.exs`, which names 54 modules,
+  would otherwise widen every closure that reaches the settings. A call
+  runs something named when it goes to a function of the repository or is
+  handed a module, a variable, a capture, a function, a path or a task
+  name. A named `mix.exs` is a leaf in both modes.
 - A file the parser cannot read reaches, and is reached as, every node of
   that file, and `--explain` prints `unparsed: <path>`.
 - A test tagged `closure: :tree` keeps every source in its closure.
@@ -258,6 +275,26 @@ into each of 14 tasks) brought them to 7.6, 9.0 and 8.1 s at load
 average 53 to 109 (MEASURED 2026-11-17). The keys are byte for byte the
 same (228 sampled tests on `baf90dae`).
 
+After SCR-009 (task 1.7), MEASURED 2026-12-29 on the developer Mac (14
+schedulers, 3216 test files, load average 3 to 7, five rounds in
+alternating order, `855bf95f8b` with the change): `Closure.build/1` took
+4.8 to 5.8 s under the module mode; under the node mode building the
+graph took 5.6 to 10.3 s and every closure 2.7 to 9.2 s, together 1.71 to
+3.84 times the module build (2.87 to 4.86 before it). The host was quiet,
+so the 1.5 bound is missed and task 1.3 stays open. The node keys took
+28.8 to 29.4 s (64 to 79 s before), against 3.2 s for the module keys.
+
+Half of the time of a serial sample went to sorting and hashing each
+test's 8,149 entries on average. The graph is now numbered once in the
+order of the entries, so a test's walk runs over integers and sorting its
+ids sorts its key; the path filter runs once per file, and each task takes
+every nth test. MEASURED 2026-12-29 on the same Mac (3217 test files, load
+average 7 to 8, five rounds): the node keys took 10.2 to 11.1 s, against
+3.5 to 3.8 s for the module keys. They are byte for byte the same (all
+2890 tests at `bbf267b70a`, the full key and the test-tree key). In the
+same rounds the node build and every closure took 3.32 to 4.10 times the
+module build, so task 1.3 stays open.
+
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
@@ -337,6 +374,27 @@ worktree at `baf90dae` with `inert_uses: ["Boundary"]` in its settings
 
 The selection target is met (175 against 200); the own reach p50 (251)
 is recorded with no target (SCR-006).
+
+By 2026-12-29 the own reach had grown to p10 5, p50 8089, p90 8096, max
+8357 files over 3197 test files, and nothing had reported it (SCR-009).
+After task 1.7, MEASURED 2026-12-29 on the developer Mac at `855bf95f8b`
+with the change:
+
+- the own reach: p10 5, p50 450, p90 3730, max 6556 files; the full
+  closure p50 1449, without the globals 1181;
+- 24 commits of any kind, every 40th on `main`: 611 test files selected on
+  average under the module mode, 452 under the node mode; every test file
+  in 4 commits and in 2; the node mode selects more in 5 commits, by at
+  most 19;
+- 24 commits that change library code, every 23rd, before the pathspec
+  edit below: 1527 and 780 on average; every test file in 9 commits and in
+  none.
+
+An edit of one `tasks.md` selected 632 test files, because the loop runs
+`mix lagrange.ship` and `Ops.Ship` hands `openspec/changes/*/tasks.md` to
+`git diff`. The pathspec is now `openspec/changes/**/tasks.md`, the same
+paths to git and no file literal to the reach: 54 test files, 67 under the
+module mode.
 
 ### Decision 9. Soundness evidence
 
@@ -515,6 +573,47 @@ The run does not meet "no miss", so task 4.1 stays open and task 5.2 (the
 node default) waits. SCR-007 proposes an edge for a Mix task named by a
 string, and SCR-008 a second run of each missed test file under the
 fault before it counts.
+
+MEASURED 2026-12-29 on the developer Mac at tree `12009abe`, two checks in
+a scratch copy. The first injected 24 faults into random functions and ran
+the test files the module selection takes and the node selection skips:
+5,081 of 5,106 pairs of a fault and a test file ran to the end, 25 did not.
+The second recorded every repository function each test file called and
+compared the calls with the file's node reach: 326 of 3,217 test files.
+
+The faults found one miss, confirmed by running the file alone with and
+without the fault: `host_rehearse_lock_test` skips
+`Gatehouse.Seat.reservation`. The calls found 29 test files (9 percent)
+that call a function outside their node reach whose file the module closure
+holds. One of them was checked with a fault of its own and fails:
+`one_tenants_convergence_failure_does_not_stop_another_test` skips
+`Lagrange.Engine.Test.Generators.given_project`. The causes read so far:
+
+- A call written inside a `~H` template. The scan reads a template as a
+  plain string, so `Format.datetime(...)` in one makes no edge. 59 library
+  files hold a template.
+- A module or function that only a package's `config/config.exs` or
+  `mix.exs` names, such as an engine's model port or a generator given as
+  `{Module, :function}`.
+- Code held in a string and run in a child process with `elixir -e`.
+
+A prototype of the first two rules, not kept, on the same tree:
+
+| Selection | Test files with such a call | Tests per library file, mean |
+|---|---|---|
+| node, as it is | 29 | 1,109 |
+| node, templates read | 28 | 1,110 |
+| node, templates and configuration read | 13 | 1,131 |
+| module | 0 by definition | 1,818 |
+
+Reading every string for calls was tried too. It left 12 test files and a
+whole-file change then selected 2,470 tests on average over 47 library
+files, against 1,632 under the module mode, since messages and documents
+name functions, so a rule for code in a string has to be narrower.
+
+"No miss" is not met, so the default stays `module`. The two cheap rules
+keep most of the gain, but 13 test files remain, their causes unread, and
+nine in ten test files have not been traced.
 
 ## Risks
 

@@ -34,7 +34,9 @@ defmodule Gatehouse.Tests.Recorder do
   caller's git environment (`Gatehouse.Tests.GitEnv`): no variable names a
   repository (`testing/FR-9160`), and every `git` the VM starts reads, in
   place of the host's user, XDG and system config, only
-  `priv/test_gitconfig`, a fixed identity (`testing/FR-1443`).
+  `priv/test_gitconfig`, a fixed identity (`testing/FR-1443`). With
+  `GATEHOUSE_COVERAGE_DIR` set, it also starts the coverage recording
+  (`Gatehouse.Tests.CoverageRecorder.attach/2`).
   """
   def attach do
     Gatehouse.Tests.CallerEnv.clear()
@@ -50,7 +52,12 @@ defmodule Gatehouse.Tests.Recorder do
         formatters: formatters ++ [__MODULE__],
         exclude: Keyword.get(configuration, :exclude, []) ++ Derived.exclude(run)
       )
+
+      Gatehouse.CodeLinks.attach(run)
     end
+
+    if dir = Gatehouse.Config.env("GATEHOUSE_COVERAGE_DIR"),
+      do: Gatehouse.Tests.CoverageRecorder.attach(dir, Gatehouse.Config.root())
 
     :ok
   end

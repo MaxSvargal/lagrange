@@ -119,7 +119,10 @@ defmodule Gatehouse.OpenSpec.DepsCache do
   rm -rf "$t"
   cp -pRH "$1" "$t" || exit 1
   rm -f "$t/.gatehouse_deps_cache"
-  chmod -R a-w,a+rX "$t" && mv "$t" "$2"
+  chmod -R a-w,a+rX "$t" && mv "$t" "$2" 2>/dev/null && exit 0
+  chmod -R u+w "$t"
+  rm -rf "$t"
+  [ -d "$2" ]
   """
 
   defp make(cache, source) do

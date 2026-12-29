@@ -1,17 +1,18 @@
 defmodule Gatehouse.Tests.Reach do
   @moduledoc """
-  The node graph of `testing/FR-1296`: a test reaches the functions it can
-  run, not every function of a module it names.
+  The nodes of `testing/FR-1296`, each node's hash, and its links to
+  attributes, docs and files. `Gatehouse.CodeLinks` links code to code.
 
-  A node is `{path, local}`, `local` being `{:fun, module, name}`,
-  `{:body, module}`, `{:attr, module, name}`, `{:docs, module}`, `:top` (a
-  file's code outside any module) or `:file` (a file read as data, a leaf).
-  `{:all, module}` (all of a module) and `{:source, path}` (a file as code)
-  join nodes and belong to no file of their own.
+  A node is `{path, local}`, `local` being `{:fun, module, name}`, `{:body, module}`,
+  `{:attr, module, name}`, `{:docs, module}`, `:top` (a file's code outside any module) or
+  `:file` (a file read as data, a leaf). `{path, {:all, module}}` (all of a module) and
+  `{:source, path}` (a file as code) join nodes.
   """
   @moduledoc tier: :public
 
-  defstruct root: nil, edges: %{}, mods: %{}, scans: %{}
+  alias Gatehouse.RawFile
+
+  defstruct root: nil, files: MapSet.new(), edges: %{}, mods: %{}, scans: %{}, wiring: %{}
 
   @defs [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp, :defn, :defnp]
   @public [:def, :defmacro, :defguard, :defn]
@@ -56,14 +57,15 @@ defmodule Gatehouse.Tests.Reach do
     :require,
     :compile
   ]
-  @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses, :drivers]
+  @sets [:names, :public, :attrs, :drivers]
   # The forms that build a value and call nothing.
   @data [:{}, :%{}, :<<>>, :"::", :-, :+, :.., :..//, :<>, :++, :|, :fn, :->, :=]
 
   @doc """
   The scan of one source at `path`: each node's raw references, the modules
-  it defines and its protocol implementations, or an unparsed scan whose
-  `:top` holds every module name and path literal of the text.
+  it defines, its protocol implementations and the lines of each attribute's
+  value, or an unparsed scan whose `:top` holds every module name and path
+  literal of the text.
   """
   def parse(source, path) do
     case Code.string_to_quoted(source, emit_warnings: false) do
@@ -71,10 +73,12 @@ defmodule Gatehouse.Tests.Reach do
         st = %{
           node: :top,
           in_def: false,
-          quoted: false,
+          pattern: false,
+          step: nil,
           refs: %{},
           mods: %{},
           impls: [],
+          values: [],
           evals: false,
           calls: false,
           asts: %{}
@@ -88,6 +92,7 @@ defmodule Gatehouse.Tests.Reach do
           refs: st.refs,
           mods: st.mods,
           impls: st.impls,
+          values: st.values,
           evals: st.evals,
           calls: st.calls,
           hashes: hashes(st)
@@ -123,6 +128,7 @@ defmodule Gatehouse.Tests.Reach do
       refs: %{top: values ++ literals},
       mods: modules,
       impls: [],
+      values: [],
       evals: true,
       calls: true,
       hashes: %{top: :crypto.hash(:sha256, source) |> Base.encode16(case: :lower)}
@@ -177,81 +183,53 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   @doc """
-  The node graph over `input`: `root`, `files` (the listed project files),
-  `scans` (`%{path => parse/2}`) and `wiring` (`%{module => [module]}`, the
+  The links the text gives over `input`: `root`, `files` (the listed project
+  files), `scans` (`%{path => parse/2}`), `wiring` (`%{module => [module]}`, the
   ports and configuration edges) and `inert_uses` (the module names whose
   `use` does not drive the module that has it). A file a node evaluates is
   parsed here when `scans` lacks it.
   """
   def graph(%{root: root, scans: scans} = input) do
     listed = MapSet.new(Map.get(input, :files, Map.keys(scans)))
-    scans = with_evaluated(root, scans, listed)
+    base = %{root: Path.expand(root), listed: listed, literals: %{}}
+    {scans, literals} = with_evaluated(scans, scans, base)
     mods = modules(scans, inert(Map.get(input, :inert_uses, [])))
-
-    ctx = %{
-      root: Path.expand(root),
-      listed: listed,
-      mods: mods,
-      tasks: task_names(mods),
-      scans: scans,
-      wiring: Map.get(input, :wiring, %{}),
-      imports:
-        for(
-          {m, mod} <- mods,
-          {path, entry} <- mod.paths,
-          into: %{},
-          do: {{m, path}, imports(mods, entry)}
-        )
-    }
-
-    edges = ctx |> code_edges() |> module_edges(ctx) |> source_edges(ctx)
+    ctx = Map.merge(base, %{literals: literals, mods: mods, scans: scans})
+    edges = Enum.reduce(scans, %{}, &file_edges(&1, &2, ctx))
 
     %__MODULE__{
       root: root,
+      files: listed,
       edges: Map.new(edges, fn {node, out} -> {node, Enum.uniq(out)} end),
       mods: mods,
-      scans: scans
+      scans: scans,
+      wiring: Map.get(input, :wiring, %{})
     }
   end
 
-  defp code_edges(ctx) do
-    for {path, scan} <- ctx.scans, {local, refs} <- scan.refs, reduce: %{} do
-      acc ->
-        out = refs |> Enum.uniq() |> Enum.flat_map(&resolve(&1, owner(local), path, ctx))
-        add(acc, {path, local}, out)
-    end
-  end
-
-  defp module_edges(edges, ctx) do
-    impls =
-      for {_path, scan} <- ctx.scans, {target, impl} <- scan.impls, reduce: %{} do
-        acc -> Map.update(acc, target, [impl], &[impl | &1])
+  defp file_edges({path, scan}, edges, ctx) do
+    edges =
+      for {local, refs} <- scan.refs, reduce: edges do
+        acc -> add(acc, {path, local}, Enum.flat_map(refs, &resolve(&1, owner(local), path, ctx)))
       end
 
-    Enum.reduce(ctx.mods, edges, fn {m, mod}, acc ->
-      wired =
-        for target <- Map.get(ctx.wiring, m, []),
-            node <- resolve({:value, target}, nil, nil, ctx),
-            do: node
+    for m <- Map.keys(scan.mods), entry = ctx.mods[m].paths[path], reduce: edges do
+      acc ->
+        docs = if entry.unparsed, do: [], else: [{path, {:docs, m}}]
 
-      extra = wired ++ Enum.map(Map.get(impls, m, []), &{:all, &1})
+        driven =
+          for {kind, names} <- [attr: entry.attrs, fun: entry.names],
+              entry.driven,
+              name <- names,
+              do: {path, {kind, m, name}}
 
-      Enum.reduce(mod.paths, add(acc, {:all, m}, all_of(m, mod)), fn {path, entry}, acc ->
-        body = {path, {:body, m}}
-        driven = if entry.driven, do: all_in(m, path, entry), else: []
-        acc = Enum.reduce(entry.names, acc, &add(&2, {path, {:fun, m, &1}}, [body]))
-        add(acc, body, driven ++ extra ++ sibling(path, ctx.listed))
-      end)
-    end)
-  end
+        body = if entry.driven, do: docs ++ driven, else: []
 
-  defp source_edges(edges, ctx) do
-    Enum.reduce(ctx.scans, edges, fn {path, scan}, acc ->
-      all =
-        for m <- Map.keys(scan.mods), node <- all_in(m, path, ctx.mods[m].paths[path]), do: node
-
-      add(acc, {:source, path}, [{path, :top} | all])
-    end)
+        acc
+        |> add({path, {:body, m}}, body ++ sibling(path, ctx.listed))
+        |> add({path, {:all, m}}, docs)
+        |> add({:source, path}, docs)
+    end
   end
 
   @doc "The nodes reached from `starts`, the starts included."
@@ -353,10 +331,9 @@ defmodule Gatehouse.Tests.Reach do
     |> MapSet.new()
   end
 
-  @doc "The file a node lives in, or none for `{:all, module}`."
+  @doc "The file a node lives in, in a list."
   def file_of({:source, path}), do: [path]
-  def file_of({path, _local}) when is_binary(path), do: [path]
-  def file_of(_join), do: []
+  def file_of({path, _local}), do: [path]
 
   @doc "The module names a scan references."
   def names(scan) do
@@ -385,24 +362,6 @@ defmodule Gatehouse.Tests.Reach do
   defp owner({:docs, m}), do: m
   defp owner(:top), do: nil
 
-  defp all_of(m, mod),
-    do: Enum.flat_map(mod.paths, fn {path, entry} -> all_in(m, path, entry) end)
-
-  defp all_in(m, path, entry) do
-    cond do
-      entry.unparsed ->
-        [{path, :top}]
-
-      entry.driven ->
-        [{path, {:body, m}}, {path, {:docs, m}}] ++
-          Enum.map(entry.names, &{path, {:fun, m, &1}}) ++
-          Enum.map(entry.attrs, &{path, {:attr, m, &1}})
-
-      true ->
-        [{path, {:body, m}}, {path, {:docs, m}} | Enum.map(entry.public, &{path, {:fun, m, &1}})]
-    end
-  end
-
   defp sibling(path, listed) do
     heex = Path.rootname(path) <> ".html.heex"
     if MapSet.member?(listed, heex), do: [{heex, :file}], else: []
@@ -411,15 +370,9 @@ defmodule Gatehouse.Tests.Reach do
   defp modules(scans, inert) do
     for {path, scan} <- scans, {m, entry} <- scan.mods, reduce: %{} do
       acc ->
-        mod = Map.get(acc, m, %{paths: %{}, names: MapSet.new()})
         entry = Map.merge(entry(), entry)
         entry = %{entry | driven: entry.driven or driven_by?(entry.drivers, inert)}
-
-        Map.put(acc, m, %{
-          mod
-          | paths: Map.put(mod.paths, path, entry),
-            names: MapSet.union(mod.names, entry.names)
-        })
+        Map.update(acc, m, %{paths: %{path => entry}}, &put_in(&1.paths[path], entry))
     end
   end
 
@@ -429,69 +382,6 @@ defmodule Gatehouse.Tests.Reach do
 
   defp inert(names),
     do: MapSet.new(names, fn name -> name |> String.split(".") |> Enum.map(&String.to_atom/1) end)
-
-  defp imports(mods, entry) do
-    uses = used(mods, MapSet.to_list(entry.uses), MapSet.new())
-
-    uses
-    |> Enum.reduce(entry.imports, &MapSet.union(&2, modules_in(mods, &1, :ximports)))
-    |> Enum.filter(&Map.has_key?(mods, &1))
-  end
-
-  defp modules_in(mods, m, field) do
-    mods[m].paths
-    |> Map.values()
-    |> Enum.map(&Map.fetch!(&1, field))
-    |> Enum.reduce(MapSet.new(), &MapSet.union/2)
-  end
-
-  defp used(_mods, [], seen), do: seen
-
-  defp used(mods, [u | rest], seen) do
-    if MapSet.member?(seen, u) or not Map.has_key?(mods, u),
-      do: used(mods, rest, seen),
-      else: used(mods, MapSet.to_list(modules_in(mods, u, :xuses)) ++ rest, MapSet.put(seen, u))
-  end
-
-  defp funs(mod, m, name) do
-    for {path, entry} <- mod.paths, MapSet.member?(entry.names, name), do: {path, {:fun, m, name}}
-  end
-
-  defp resolve({:call, parts, name}, _owner, _path, ctx) do
-    case ctx.mods do
-      %{^parts => mod} ->
-        if MapSet.member?(mod.names, name), do: funs(mod, parts, name), else: [{:all, parts}]
-
-      _ ->
-        prefix(parts, ctx)
-    end
-  end
-
-  defp resolve({:value, parts}, _owner, _path, ctx) do
-    if Map.has_key?(ctx.mods, parts), do: [{:all, parts}], else: prefix(parts, ctx)
-  end
-
-  defp resolve({:use, parts}, _owner, _path, ctx) do
-    case ctx.mods do
-      %{^parts => mod} -> bodies(mod, parts) ++ funs(mod, parts, :__using__)
-      _ -> prefix(parts, ctx)
-    end
-  end
-
-  defp resolve({:struct, parts}, _owner, _path, ctx) do
-    case ctx.mods do
-      %{^parts => mod} -> bodies(mod, parts)
-      _ -> prefix(parts, ctx)
-    end
-  end
-
-  defp resolve({:local, _name}, nil, _path, _ctx), do: []
-
-  defp resolve({:local, name}, owner, path, ctx) do
-    if MapSet.member?(ctx.mods[owner].paths[path].names, name),
-      do: [{path, {:fun, owner, name}}],
-      else: Enum.flat_map(ctx.imports[{owner, path}], &funs(ctx.mods[&1], &1, name))
-  end
 
   defp resolve({:attr, _name}, nil, _path, _ctx), do: []
 
@@ -504,15 +394,10 @@ defmodule Gatehouse.Tests.Reach do
   defp resolve({:lit, literal}, owner, path, ctx) do
     evaluates = if owner, do: ctx.mods[owner].paths[path].evals, else: ctx.scans[path].evals
 
-    for file <- literal_files(ctx, path, literal) do
-      if evaluates and code?(ctx.scans[file]), do: {:source, file}, else: {file, :file}
-    end
-  end
-
-  defp resolve({:task, name}, _owner, _path, ctx) do
-    case ctx.tasks do
-      %{^name => m} -> [{:all, m}]
-      _ -> []
+    for file <- ctx.literals[{Path.dirname(path), literal}] do
+      if evaluates and Path.basename(file) != "mix.exs" and code?(ctx.scans[file], ctx),
+        do: {:source, file},
+        else: {file, :file}
     end
   end
 
@@ -520,41 +405,45 @@ defmodule Gatehouse.Tests.Reach do
     ctx.root
     |> Path.join(Path.dirname(path))
     |> Path.join(pattern <> ".heex")
-    |> Path.wildcard()
+    |> RawFile.wildcard()
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
   end
 
-  # An evaluated file that defines no module and makes no call is data, a leaf as in the
-  # module closure, and its literals and module names are values.
-  defp code?(nil), do: false
-  defp code?(scan), do: scan.unparsed or scan.evals or scan.calls or scan.mods != %{}
+  # `Gatehouse.CodeLinks` links what the others name.
+  defp resolve(_ref, _owner, _path, _ctx), do: []
 
-  defp bodies(mod, m), do: for({path, _} <- mod.paths, do: {path, {:body, m}})
+  # An evaluated file that defines no module and whose calls reach nothing it names is data,
+  # a leaf as in the module closure, and its literals and module names are values.
+  defp code?(nil, _ctx), do: false
 
-  defp prefix(parts, ctx) do
-    case Enum.find(prefixes(parts), &Map.has_key?(ctx.mods, &1)) do
-      nil -> []
-      m -> [{:all, m}]
-    end
+  defp code?(scan, ctx) do
+    scan.unparsed or scan.evals or scan.calls or scan.mods != %{} or
+      Enum.any?(
+        scan.refs[:top] || [],
+        &(elem(&1, 0) == :call and defined?(elem(&1, 1), ctx))
+      )
   end
 
+  defp defined?(parts, ctx), do: Enum.any?([parts | prefixes(parts)], &is_map_key(ctx.mods, &1))
   defp prefixes(parts), do: for(l <- (length(parts) - 1)..2//-1, l >= 2, do: Enum.take(parts, l))
 
   # ⚠️ A listed file is a regular file, so the file system is asked only for a glob, or when
   # an unlisted file near the code could shadow a listed one at the root.
-  defp literal_files(ctx, path, literal) do
-    dir = Path.dirname(Path.join(ctx.root, path))
+  defp literal_files(ctx, dir, literal) do
+    dir = Path.join(ctx.root, dir)
     [near, far] = [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
 
     if String.contains?(literal, "*") do
       [near, far]
       |> Enum.find_value([], fn full ->
-        case full |> wildcard() |> Enum.filter(&File.regular?/1) do
-          [] -> nil
-          files -> files
-        end
+        files =
+          for path <- wildcard(full),
+              file = String.replace_prefix(path, ctx.root <> "/", ""),
+              MapSet.member?(ctx.listed, file) or RawFile.regular?(path),
+              do: file
+
+        if files != [], do: files
       end)
-      |> Enum.map(&Path.relative_to(&1, ctx.root))
       |> Enum.filter(&MapSet.member?(ctx.listed, &1))
     else
       [rel_near, rel_far] = Enum.map([near, far], &Path.relative_to(&1, ctx.root))
@@ -563,7 +452,7 @@ defmodule Gatehouse.Tests.Reach do
         dir_literal?(literal) -> dir_files(ctx.listed, [rel_near, rel_far])
         MapSet.member?(ctx.listed, rel_near) -> [rel_near]
         near == far or not MapSet.member?(ctx.listed, rel_far) -> []
-        File.regular?(near) -> []
+        RawFile.regular?(near) -> []
         true -> [rel_far]
       end
     end
@@ -589,42 +478,62 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp wildcard(pattern) do
-    Path.wildcard(pattern)
+    RawFile.wildcard(pattern)
   rescue
     ErlangError -> []
   end
 
-  defp with_evaluated(root, scans, listed, fresh \\ nil) do
-    ctx = %{root: Path.expand(root), listed: listed}
+  # The scans with the files an evaluated literal of `fresh` names, and the
+  # files each literal names from the directory of its file.
+  defp with_evaluated(fresh, scans, ctx) do
+    keys =
+      for {path, scan} <- fresh,
+          dir = Path.dirname(path),
+          {_local, refs} <- scan.refs,
+          {:lit, literal} <- refs,
+          key = {dir, literal},
+          not is_map_key(ctx.literals, key),
+          uniq: true,
+          do: key
+
+    # ⚠️ Whole chunks, for each task copies the listed files.
+    literals =
+      keys
+      |> Enum.chunk_every(100)
+      |> Task.async_stream(
+        &for({dir, literal} = key <- &1, do: {key, literal_files(ctx, dir, literal)}),
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.reduce(ctx.literals, fn {:ok, found}, known -> Enum.into(found, known) end)
 
     missing =
-      for {path, scan} <- fresh || scans,
+      for {path, scan} <- fresh,
           {local, refs} <- scan.refs,
           evaluates?(scan, local),
           {:lit, literal} <- refs,
-          file <- literal_files(ctx, path, literal),
+          file <- literals[{Path.dirname(path), literal}],
           Path.extname(file) in [".ex", ".exs"],
           not is_map_key(scans, file),
           uniq: true,
           do: file
 
-    case missing do
-      [] ->
-        scans
+    if missing == [] do
+      {scans, literals}
+    else
+      parsed =
+        Map.new(missing, fn file ->
+          {file, file |> then(&File.read!(Path.join(ctx.root, &1))) |> parse(file)}
+        end)
 
-      files ->
-        parsed =
-          Map.new(files, fn file ->
-            {file, file |> then(&File.read!(Path.join(root, &1))) |> parse(file)}
-          end)
-
-        with_evaluated(root, Map.merge(scans, parsed), listed, parsed)
+      with_evaluated(parsed, Map.merge(scans, parsed), %{ctx | literals: literals})
     end
   end
 
-  defp evaluates?(scan, :top), do: scan.evals
+  @doc false
+  def evaluates?(scan, :top), do: scan.evals
 
-  defp evaluates?(scan, local) do
+  def evaluates?(scan, local) do
     case scan.mods[owner(local)] do
       %{evals: evals} -> evals
       nil -> false
@@ -662,6 +571,16 @@ defmodule Gatehouse.Tests.Reach do
     end)
   end
 
+  defp last_line(ast, line) do
+    {_, last} =
+      Macro.prewalk(ast, line, fn
+        {_, meta, _} = ast, last when is_list(meta) -> {ast, max(last, meta[:line] || last)}
+        ast, last -> {ast, last}
+      end)
+
+    last
+  end
+
   defp at(st, node, fun) do
     {node0, in_def} = {st.node, st.in_def}
     st = fun.(%{st | node: node})
@@ -672,15 +591,10 @@ defmodule Gatehouse.Tests.Reach do
     %{
       names: MapSet.new(),
       public: MapSet.new(),
-      protocol: false,
       driven: false,
       evals: false,
       unparsed: false,
       attrs: MapSet.new(),
-      imports: MapSet.new(),
-      uses: MapSet.new(),
-      ximports: MapSet.new(),
-      xuses: MapSet.new(),
       drivers: MapSet.new()
     }
   end
@@ -707,10 +621,7 @@ defmodule Gatehouse.Tests.Reach do
     m = nested_name(raw, env)
     body = args |> Enum.filter(&is_list/1) |> Enum.concat()
     outer = nest_alias(raw, env)
-    st = touch(st, m)
-    st = if kind == :defprotocol, do: reg(st, m, :protocol, true), else: st
-
-    st = at(st, {:body, m}, &do_body(body, %{outer | module: m}, %{&1 | in_def: false}))
+    st = at(touch(st, m), {:body, m}, &do_body(body, %{outer | module: m}, %{&1 | in_def: false}))
     {outer, st}
   end
 
@@ -759,7 +670,7 @@ defmodule Gatehouse.Tests.Reach do
 
     st =
       at(keep(st, node, ast), node, fn st ->
-        elem(w([head_args(head) | rest], env, %{st | in_def: true}), 1)
+        elem(w(rest, env, pattern(head_args(head), env, %{st | in_def: true})), 1)
       end)
 
     {env, st}
@@ -783,7 +694,7 @@ defmodule Gatehouse.Tests.Reach do
     {env, st}
   end
 
-  defp w({:@, _, [{name, _, [value]}]} = ast, env, %{in_def: false} = st)
+  defp w({:@, meta, [{name, _, [value]}]} = ast, env, %{in_def: false} = st)
        when is_atom(name) and env.module != nil do
     m = env.module
 
@@ -801,6 +712,7 @@ defmodule Gatehouse.Tests.Reach do
 
       true ->
         st = reg(st, m, :attrs, name)
+        st = %{st | values: [{m, name, meta[:line]..last_line(value, meta[:line])} | st.values]}
         {env, at(keep(st, {:attr, m, name}, ast), {:attr, m, name}, &elem(w(value, env, &1), 1))}
     end
   end
@@ -809,9 +721,9 @@ defmodule Gatehouse.Tests.Reach do
     do: {env, ref(st, {:attr, name})}
 
   defp w({:quote, _, args}, env, st) do
-    {in_def, quoted} = {st.in_def, st.quoted}
-    {_e, st} = w(args, env, %{st | in_def: true, quoted: true})
-    {env, %{st | in_def: in_def, quoted: quoted}}
+    in_def = st.in_def
+    {_e, st} = w(args, env, %{st | in_def: true})
+    {env, %{st | in_def: in_def}}
   end
 
   defp w({directive, _, [{{:., _, [base, :{}]}, _, suffixes} | _]}, env, st)
@@ -886,6 +798,12 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
+  defp w({:sigil_w, _, [{:<<>>, _, [text]}, _]}, env, st) when is_binary(text) do
+    words = String.split(text)
+    {env, st} = w(text, env, st)
+    {env, Enum.reduce(words, commands(st, words), &string(&2, &1))}
+  end
+
   defp w({:%, _, [target, map]}, env, st) do
     st =
       case expand(target, env) do
@@ -896,12 +814,15 @@ defmodule Gatehouse.Tests.Reach do
     w(map, env, st)
   end
 
-  defp w({:&, _, [{:/, _, [{name, _, ctx}, _arity]}]}, env, st)
-       when is_atom(name) and is_atom(ctx),
-       do: {env, ref(st, {:local, name})}
+  defp w({op, _, [left, right]}, env, st) when op in [:->, :=, :<-],
+    do: {env, elem(w(right, env, pattern(left, env, st)), 1)}
+
+  defp w({name, _, args} = ast, env, %{pattern: true} = st)
+       when is_list(args) and name not in [:when | @data],
+       do: {env, %{elem(w(ast, env, %{st | pattern: false}), 1) | pattern: true}}
 
   defp w({{:., _, [target, fname]}, _, args}, env, st) when is_atom(fname) do
-    st = %{st | calls: true}
+    st = call(st, env, if(match?({:__aliases__, _, _}, target), do: args, else: [target | args]))
 
     st =
       cond do
@@ -922,7 +843,13 @@ defmodule Gatehouse.Tests.Reach do
         full -> st |> ref({:call, full, fname}) |> ref({:call, env.scope ++ full, fname})
       end
 
-    w(args, env, st)
+    st =
+      if match?({:step, [name | _]} when is_atom(name), {fname, args}) and
+           expand(target, env) == [:Gatehouse, :Steps],
+         do: string(st, Atom.to_string(hd(args))),
+         else: st
+
+    arguments(args, env, st)
   end
 
   defp w({:__aliases__, _, _} = node, env, st) do
@@ -933,14 +860,10 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
-  defp w({:__MODULE__, _, ctx}, env, st) when is_atom(ctx) do
-    if env.module, do: {env, ref(st, {:value, env.module})}, else: {env, st}
-  end
-
   defp w({name, _, args}, env, st) when is_atom(name) and is_list(args) do
-    call? = name not in @data and not String.starts_with?(Atom.to_string(name), "sigil_")
-    st = if call?, do: %{st | calls: true}, else: st
-    w(args, env, ref(st, {:local, name}))
+    data? = name in @data or String.starts_with?(Atom.to_string(name), "sigil_")
+    st = if data?, do: st, else: call(st, env, args)
+    arguments(args, env, st)
   end
 
   defp w({form, _, args}, env, st) do
@@ -956,7 +879,7 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w(list, env, st) when is_list(list) do
-    {env, Enum.reduce(list, st, fn x, st -> elem(w(x, env, st), 1) end)}
+    {env, Enum.reduce(list, commands(st, list), fn x, st -> elem(w(x, env, st), 1) end)}
   end
 
   defp w(atom, env, st) when is_atom(atom) do
@@ -965,19 +888,105 @@ defmodule Gatehouse.Tests.Reach do
         {env, ref(st, {:value, n |> String.split(".") |> Enum.map(&String.to_atom/1)})}
 
       _ ->
-        {env, ref(st, {:local, atom})}
+        {env, st}
     end
   end
 
   defp w(bin, env, st) when is_binary(bin) do
-    cond do
-      path_literal?(bin) or dir_literal?(bin) -> {env, ref(st, {:lit, bin})}
-      task_name?(bin) -> {env, ref(st, {:task, bin})}
-      true -> {env, st}
-    end
+    if path_literal?(bin) or dir_literal?(bin),
+      do: {env, ref(st, {:lit, bin})},
+      else: {env, string(st, bin)}
   end
 
   defp w(_other, env, st), do: {env, st}
+
+  # The arguments of a call or a literal that declares a gate step, by its literal name and a
+  # `run:`, name what that step runs (`testing/FR-12204`).
+  defp arguments(args, env, %{step: nil} = st) do
+    {env, st} = w(args, env, %{st | step: step_name(args)})
+    {env, %{st | step: nil}}
+  end
+
+  defp arguments(args, env, st), do: w(args, env, st)
+
+  defp step_name([name, {:mix, [_ | _]}, _opts]), do: literal_name(name)
+
+  defp step_name(args) do
+    cond do
+      run?(args) -> Enum.find_value(args, &(match?({:name, _}, &1) and literal_name(elem(&1, 1))))
+      run?(List.last(args)) -> literal_name(hd(args))
+      true -> nil
+    end
+  end
+
+  defp run?(opts), do: is_list(opts) and Enum.any?(opts, &match?({:run, _}, &1))
+
+  defp literal_name(name) when is_binary(name), do: name
+  defp literal_name(name) when is_atom(name) and name != nil, do: Atom.to_string(name)
+  defp literal_name(_name), do: nil
+
+  defp string(%{pattern: true} = st, _bin), do: st
+
+  defp string(st, bin) do
+    cond do
+      not task_name?(bin) -> Enum.reduce(names_in(bin), st, &ref(&2, {:string, &1}))
+      st.step -> ref(st, {:step, st.step, bin})
+      true -> ref(st, {:task, bin})
+    end
+  end
+
+  # A string of words as it is, and each module name inside any string.
+  defp names_in(bin) do
+    modules = for [name] <- Regex.scan(~r/\b[A-Z]\w*(?:\.[A-Z]\w*)+/, bin), do: name
+    Enum.uniq(if(words?(bin), do: [bin | modules], else: modules))
+  end
+
+  defp words?(bin),
+    do: byte_size(bin) < 100 and Regex.match?(~r"\A[\w.-]+([ /][\w.-]+){0,4}\z", bin)
+
+  # The task a command line runs, and the steps `gatehouse.step` does.
+  defp commands(%{pattern: true} = st, _list), do: st
+
+  defp commands(st, list) do
+    case Enum.drop_while(list, &(&1 not in ["mix", "gatehouse.step"])) do
+      [command, next | rest] ->
+        kind = if command == "mix", do: :run, else: :run_step
+        name = first(next)
+        st = if name, do: ref(st, {kind, name}), else: st
+        commands(st, [next | rest])
+
+      _ ->
+        st
+    end
+  end
+
+  defp first(name) when is_binary(name), do: name
+  defp first([head | _]), do: first(head)
+  defp first({:|, _, [head, _]}), do: first(head)
+  defp first(_ast), do: nil
+
+  # A string a pattern holds is compared, not run, until a call in it takes one.
+  defp pattern(ast, env, %{pattern: outer} = st),
+    do: %{elem(w(ast, env, %{st | pattern: true}), 1) | pattern: outer}
+
+  # Outside a module a call can run what the file names only when it is handed a name.
+  defp call(%{calls: false} = st, %{module: nil}, handed) do
+    {_, calls?} = Macro.prewalk(handed, false, &{&1, &2 or name?(&1)})
+    %{st | calls: calls?}
+  end
+
+  defp call(st, _env, _handed), do: st
+
+  defp name?({:__aliases__, _, _}), do: true
+  defp name?({name, _, ctx}) when is_atom(name) and is_atom(ctx), do: name != :_
+  defp name?({name, _, _}) when name in [:&, :fn], do: true
+
+  defp name?(bin) when is_binary(bin),
+    do:
+      path_literal?(bin) or dir_literal?(bin) or (String.contains?(bin, ".") and task_name?(bin))
+
+  defp name?(atom) when is_atom(atom), do: String.starts_with?(Atom.to_string(atom), "Elixir.")
+  defp name?(_ast), do: false
 
   # ⚠️ Outside a module an `import` or a `use` can bring any function into scope, so it
   # reaches all of the module.
@@ -986,20 +995,14 @@ defmodule Gatehouse.Tests.Reach do
   defp directive(st, d, full, %{module: nil}) when d in [:import, :use],
     do: ref(%{st | calls: true}, {:value, full})
 
-  defp directive(st, d, _full, _env) when d in [:alias, :require], do: st
-
-  defp directive(%{quoted: true} = st, :import, full, env),
-    do: reg(st, env.module, :ximports, full)
-
-  defp directive(%{quoted: true} = st, :use, full, env),
-    do: st |> reg(env.module, :xuses, full) |> ref({:use, full})
-
-  defp directive(st, :import, full, env), do: reg(st, env.module, :imports, full)
+  defp directive(st, :import, full, _env), do: ref(st, {:value, full})
 
   defp directive(st, :use, full, env) do
-    st = st |> reg(env.module, :uses, full) |> ref({:use, full})
+    st = ref(st, {:use, full})
     if st.in_def, do: st, else: reg(st, env.module, :drivers, full)
   end
+
+  defp directive(st, _alias, _full, _env), do: st
 
   defp evals?({:__aliases__, _, [:Code]}, f, _args), do: f in @evals
   defp evals?({:__aliases__, _, [:Mix, :Task]}, f, _args), do: f in [:run, :rerun]
@@ -1023,7 +1026,8 @@ defmodule Gatehouse.Tests.Reach do
       byte_size(binary) < 100 and
         Regex.match?(~r/\A[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*\z/, binary)
 
-  defp task_names(mods) do
+  @doc false
+  def task_names(mods) do
     for [:Mix, :Tasks | [_ | _] = rest] = m <- Map.keys(mods),
         into: %{},
         do: {Enum.map_join(rest, ".", &Macro.underscore(Atom.to_string(&1))), m}

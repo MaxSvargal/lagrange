@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.PinDepsGetTest do
 
   alias Lagrange.Loop.Pin
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp toolchain!(dir, files) do
     bin = Path.join(dir, "bin")

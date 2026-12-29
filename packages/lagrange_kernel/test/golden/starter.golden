@@ -51,7 +51,7 @@ in dev and test.
 mix test
 ```
 
-The tests need PostgreSQL: Docker, or `DATABASE_URL`.
+The tests need PostgreSQL: Docker, an installed PostgreSQL 18, or `DATABASE_URL`.
 
 A real model answers in dev when `ANTHROPIC_API_KEY` is set in the
 environment (`config/runtime.exs`).
@@ -359,7 +359,7 @@ defmodule ShopFloor.MixProject do
     ]
   end
 
-  def cli, do: [preferred_envs: [precommit: :test, prepush: :test]]
+  def cli, do: [preferred_envs: [precommit: :test, check: :test]]
 
   def application do
     [
@@ -374,7 +374,7 @@ defmodule ShopFloor.MixProject do
   defp aliases do
     [
       precommit: ["gatehouse.run precommit"],
-      prepush: ["gatehouse.run prepush"],
+      check: ["gatehouse.run prepush"],
       test: "test --no-start"
     ]
   end

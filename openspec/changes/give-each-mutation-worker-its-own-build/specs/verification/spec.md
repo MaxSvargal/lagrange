@@ -16,7 +16,7 @@ When `mix gatehouse.mutate` runs with more than one job, each worker SHALL run i
 
 ### Requirement: `verification/FR-9119` - an infrastructure failure or a kill that does not repeat is not a kill
 
-A mutant run that exits non-zero, other than the invalid-mutant status, with no failed test recorded in its catch file SHALL be re-run once alone; if it fails the same way again it SHALL end `infra` with its log tail, and if the re-run fails a test it SHALL end `killed`. A mutant killed while more than one job ran SHALL be confirmed by re-running its catching test file alone; a kill that does not repeat SHALL end `flaky`. The report SHALL count `infra` and `flaky` apart from `killed` and `survived`, and neither SHALL count as killed.
+A mutant run that exits non-zero, other than the invalid-mutant status, with no failed test recorded in its catch file SHALL be re-run once alone; if it fails the same way again it SHALL end `infra` with its log tail, and if the re-run fails a test it SHALL end `killed`. A mutant killed while more than one job ran SHALL be confirmed by re-running its catching test file alone; a kill that does not repeat SHALL end `flaky`. The report SHALL count `infra` and `flaky` apart from `killed` and `survived`, and neither SHALL count as killed. Each kill SHALL name what made it: an `assertion` of the catching test, a `raise` (any other failure of that test) or `setup` (its module's `setup_all` failed, so the test never ran), and the summary and the report SHALL count the three apart.
 
 #### Scenario: a build error is infra, not a kill {#verification/FR-9119/S1}
 - **GIVEN** a fixture mutant whose child exits 1 after writing a `File.Error` on a build path and before any test fails, on both runs

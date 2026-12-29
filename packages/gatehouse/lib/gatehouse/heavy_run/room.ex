@@ -361,6 +361,9 @@ defmodule Gatehouse.HeavyRun.Room do
 
   defp alive?(name) do
     pid = name |> String.split("-") |> List.last()
-    :os.type() != {:unix, :linux} or File.exists?("/proc/" <> pid)
+
+    if :os.type() == {:unix, :linux},
+      do: File.exists?("/proc/" <> pid),
+      else: Gatehouse.HeavyRun.Records.alive?(pid)
   end
 end

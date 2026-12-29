@@ -1,16 +1,23 @@
 defmodule Gatehouse.Tests.ReachReport do
   @moduledoc """
   What `mix gatehouse.reach` prints (`testing/FR-1296`): the pairs a node
-  closure adds to the module closure, and the spread of the own reach and of
-  the full closure over the test files not tagged `closure: :tree`.
+  closure adds to the module closure, the spread of the own reach and of
+  the full closure over the test files not tagged `closure: :tree`, and how
+  many of those each library file selects (`testing/FR-12207`).
   """
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Reach
+  alias Gatehouse.Tests.Settings
 
   # The prefix of a marker leaf: no project path starts with a NUL byte.
   @mark <<0>>
+
+  @selected "tests per changed library file, "
+
+  @typedoc "The mean and the median number of tests a library file selects, by package."
+  @type selected :: %{Path.t() => {float(), non_neg_integer()}}
 
   @doc """
   The `{test, file}` pairs whose file is in the node closure of `nodes` and
@@ -91,6 +98,50 @@ defmodule Gatehouse.Tests.ReachReport do
        Enum.map(tests, &MapSet.size(MapSet.difference(full[&1], globals)))}
     ]
     |> Enum.map(fn {label, counts} -> line(label, Enum.sort(counts)) end)
+  end
+
+  @doc "The mean and the median number of tests a changed file of each package's `lib` selects, the globals left out."
+  @spec selected(%Closure.Graph{}) :: selected()
+  def selected(%Closure.Graph{mode: :node, settings: settings} = graph) do
+    reached = graph |> Closure.closures_in(measured(graph)) |> Enum.flat_map(&elem(&1, 1))
+    tests = Enum.frequencies(reached)
+
+    for(
+      path <- Map.keys(graph.reach.scans) -- graph.globals,
+      app = Settings.app_dir(settings, path),
+      String.starts_with?(path, Settings.in_app(app, "lib/")),
+      do: {if(app == "", do: ".", else: app), Map.get(tests, path, 0)}
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {app, counts} ->
+      {app, {Float.round(Enum.sum(counts) / length(counts), 2), rank(Enum.sort(counts), 0.5)}}
+    end)
+  end
+
+  @doc "A line for each package of `selected`, which `read/1` reads again."
+  @spec selected_lines(selected()) :: [String.t()]
+  def selected_lines(selected) do
+    for {package, {mean, median}} <- Enum.sort(selected),
+        do:
+          "#{@selected}#{package}: mean #{:erlang.float_to_binary(mean, decimals: 2)}, median #{median}"
+  end
+
+  @doc "The figures in the output of a run that printed `selected_lines/1`."
+  @spec read(String.t()) :: selected()
+  def read(output) do
+    for [_, package, mean, median] <-
+          Regex.scan(~r/^#{@selected}(.+): mean ([\d.]+), median (\d+)$/m, output),
+        into: %{},
+        do: {package, {String.to_float(mean), String.to_integer(median)}}
+  end
+
+  @doc "The packages whose mean in `tree` is more than 5 % above that in `base`."
+  @spec wider(selected(), selected()) :: [Path.t()]
+  def wider(base, tree) do
+    for {package, {mean, _}} <- Enum.sort(tree),
+        {before, _} <- List.wrap(base[package]),
+        round(mean * 100) * 100 > round(before * 100) * 105,
+        do: package
   end
 
   defp measured(graph), do: graph.tests -- graph.tree

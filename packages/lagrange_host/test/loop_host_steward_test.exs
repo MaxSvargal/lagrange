@@ -264,14 +264,14 @@ exit 0
 
     # The role copied under `dir/roles` with a main.yml of the steward's lines of the shipped
     # one, its include with or without `apply:`, imported with `tags: [loop_host]`.
-    defp tagged_converge(dir, apply?) do
+    defp tagged_converge(dir, apply?, tag \\ "loop_host") do
       role = Path.join(dir, "roles/loop_host")
       File.mkdir_p!(Path.dirname(role))
       File.cp_r!(Path.join(LagrangeHost.package_roles(), "loop_host"), role)
 
       [lines] =
         Regex.run(
-          ~r/^- name: The steward's account, policy.*?(?=^- name: The health pass)/ms,
+          ~r/^- name: The steward's checkout alone.*?(?=^- name: The health pass)/ms,
           File.read!(@main)
         )
 
@@ -286,7 +286,7 @@ exit 0
         Map.put(vars, "lagrange_steward_enabled", true),
         [%{"ansible.builtin.import_role" => %{"name" => "loop_host"}, "tags" => ["loop_host"]}],
         [{"ANSIBLE_ROLES_PATH", Path.dirname(role)} | env],
-        ~w(--tags loop_host)
+        ["--tags", tag]
       )
     end
 
@@ -314,6 +314,17 @@ exit 0
 
       assert git(~w(rev-parse HEAD), cd: checkout(dir)) ==
                git(~w(rev-parse main), cd: Path.join(dir, "work"))
+    end
+
+    @tag scenario: "deployment/FR-12260/S2"
+    test "a landing that changes no role runs the checkout's tasks and no other of the steward",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+
+      {out, 0} = tagged_converge(dir, true, "steward_checkout")
+
+      assert File.dir?(Path.join(checkout(dir), ".git")), out
+      refute out =~ "The steward's policy", out
     end
   end
 

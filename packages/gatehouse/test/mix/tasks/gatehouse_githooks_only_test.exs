@@ -1,6 +1,6 @@
 # protects: verification/FR-1425 mix gatehouse.githooks --only commit-msg installs the message hooks and no pre-push
 defmodule Mix.Tasks.Gatehouse.GithooksOnlyTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -18,8 +18,7 @@ defmodule Mix.Tasks.Gatehouse.GithooksOnlyTest do
   end
 
   defp run_task(root, args) do
-    Mix.Task.reenable("gatehouse.githooks")
-    Gatehouse.Config.with_scoped(:root, root, fn -> Mix.Task.run("gatehouse.githooks", args) end)
+    Gatehouse.Config.with_scoped(:root, root, fn -> Mix.Tasks.Gatehouse.Githooks.run(args) end)
   end
 
   @tag scenario: "verification/FR-1425/S1"

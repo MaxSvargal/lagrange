@@ -1,6 +1,6 @@
 defmodule Gatehouse.FrictionChecksTest do
   # protects: verification/FR-9191 the friction report survives a gates module without steps/1 and lists per check its refusals, minutes lost and real catches over 14 days
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Gatehouse.GitFixture
 
@@ -56,7 +56,6 @@ defmodule Gatehouse.FrictionChecksTest do
   test "a gates module without steps/1 does not crash the report", %{tmp_dir: root} do
     repo!(root, %{"README" => "x\n"})
     Config.put_scoped(:root, root)
-    Mix.shell(Mix.Shell.Process)
 
     Gatehouse.Report.main(["--friction"], gates: NoSteps)
 

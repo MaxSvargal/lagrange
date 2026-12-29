@@ -3,8 +3,11 @@
 ## Unreleased
 
 - A configuration section may answer `lane_changes/2`, the changes the host's lane queue names for a lane (`coding-loop/FR-403`).
+- A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`). A second pair `named:`, the end of the names, is left out of the link.
+- `GATEHOUSE_CLOSURE=node` takes the links between code from the compiler's records (`testing/FR-12202`) in place of the text, and a selection first compiles each recorded package with a changed source. A file with no record keeps the links of its modules. `module` stays the default.
 - `Gatehouse.Clone.with_checkout/2` gives the commands run on its clone the checkout's real `deps` as `MIX_DEPS_PATH`: through the clone's link a product with the platform as a git dependency saw every Hex package as not locked, so no rehearsal of a runbook with a `mix` step passed (`coding-loop/FR-2163`).
 - `source_rules` asks for no compile while each rule module `.gatehouse.exs` names is built from its application's sources as they are (`deployment/FR-9364`).
+- `mix gatehouse.reach --stats` prints, for each package, the mean and the median number of tests a changed library file selects, and `--stats --base REF` prints the same at `REF` and exits non-zero when the mean of a package rises by more than 5 % (`testing/FR-12207`).
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).
 - A runbook of `mix gatehouse.person` takes `approve ARG...` and `instruct ARG...`, a person's alone; `--dry-run` runs every step but `push` on a throwaway clone, and a step whose result the tree already holds is `skipped`, so a second run goes on where the first stopped (`coding-loop/FR-2163`). A `commit` with nothing to commit is so `skipped`, where it stopped the run before.
 - `Gatehouse.Clone.with_checkout/2` runs a function on a throwaway clone of a checkout: the same refs, index, hooks and uncommitted files, a warm build and no remote that takes a push.

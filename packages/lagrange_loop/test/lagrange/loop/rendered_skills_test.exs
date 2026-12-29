@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.RenderedSkillsTest do
 
   alias Lagrange.Loop.{RenderedSkill, Skills}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp source!(dir, text \\ "Code the task, then write the closing note.") do
     src = Path.join([dir, "source", "lagrange-coder"])

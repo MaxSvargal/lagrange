@@ -346,7 +346,7 @@ defmodule Ops.Ship do
 
   defp tasks_files(root, from, to) do
     {out, 0} =
-      cmd(root, ["diff", "--name-only", from, to, "--", "openspec/changes/*/tasks.md"], [])
+      cmd(root, ["diff", "--name-only", from, to, "--", "openspec/changes/**/tasks.md"], [])
 
     out |> String.split("\n", trim: true) |> MapSet.new()
   end

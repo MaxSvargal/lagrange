@@ -32,9 +32,12 @@ defmodule LagrangeTestKit.Database do
   On Linux a server's socket directory is a host directory (`socket_dir/1`),
   and a run reaches the server through its Unix socket, the URL's `socket`
   parameter, when the socket answers; else over the published TCP port
-  (`testing/FR-9172`).
+  (`testing/FR-9172`). Where Docker does not answer, the server is the installed
+  PostgreSQL of the image's major version (`testing/FR-12209`).
   """
   @moduledoc tier: :public
+
+  alias LagrangeTestKit.NativeServer
 
   @shared_name "lagrange-test-pg"
   @server_label "lagrange.test.server"
@@ -94,11 +97,11 @@ defmodule LagrangeTestKit.Database do
     end)
   end
 
-  @doc "The line a run stops with when there is no server and no Docker."
+  @doc "The line a run stops with when there is no server and nothing to start one with."
   @spec unavailable() :: String.t()
   def unavailable do
-    "no test database: install Docker so the test kit can start one, " <>
-      "or set DATABASE_URL (or LAGRANGE_DB_HOST) to a PostgreSQL server you run"
+    "no test database: start Docker, or install PostgreSQL in the major version services.env " <>
+      "pins, so the test kit can start one, or set DATABASE_URL (or LAGRANGE_DB_HOST) to a PostgreSQL server you run"
   end
 
   @doc """
@@ -148,7 +151,7 @@ defmodule LagrangeTestKit.Database do
         {:named, named_url(env, host, name)}
 
       true ->
-        ensure_docker!()
+        native = native_bin!()
 
         roles = roles(opts[:roles])
 
@@ -162,13 +165,45 @@ defmodule LagrangeTestKit.Database do
               )
 
         build = opts[:build] && two_roles(opts[:build], roles, opts[:grants])
-        reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
+        live = Keyword.get(opts, :live, fn -> MapSet.new([template]) end)
+        if native, do: sweep(native_probe(), live), else: reap(live)
         own? = Keyword.get(opts, :own, env["LAGRANGE_TEST_FRESH_SERVER"] == "1")
-        restart = if own?, do: fn -> own_server(env) end, else: fn -> shared_server(env) end
+
+        restart =
+          case {native, own?} do
+            {nil, true} -> fn -> own_server(env) end
+            {nil, false} -> fn -> shared_server(env) end
+            {bin, true} -> fn -> own_native(bin) end
+            {bin, false} -> fn -> shared_native(bin, env) end
+          end
+
         server = restart.()
         {server, database} = clone_with_retry(server, template, build, name, restart, roles)
         {:run, %{url: url(server, database), database: database, server: server}}
     end
+  end
+
+  defp shared_native(bin, env) do
+    with :error <- native_probe() do
+      native = NativeServer.start_shared(bin, @settings, idle: idle_minutes([], env))
+      native_server(native) || not_accepting!(@shared_name)
+    end
+  end
+
+  defp own_native(bin) do
+    native = NativeServer.start(bin, @settings)
+    server = native_server(native) || not_accepting!(@shared_name)
+    Map.put(server, :own_native, {bin, native})
+  end
+
+  defp native_probe do
+    with {:ok, native} <- NativeServer.shared(), do: native_server(native) || :error
+  end
+
+  defp native_server(%{port: port}) do
+    with {:ok, conn} <- connect(port),
+         do: %{id: nil, port: port, conn: conn, socket: nil},
+         else: (_ -> nil)
   end
 
   @doc """
@@ -181,6 +216,11 @@ defmodule LagrangeTestKit.Database do
     stop_conn(server)
     if length(pooled(pool.account)) > pool.size, do: remove_server(server.id)
     :ok
+  end
+
+  def close(%{server: %{own_native: {bin, native}} = server}) do
+    stop_conn(server)
+    NativeServer.stop(bin, native)
   end
 
   def close(%{server: server, database: database}) do
@@ -1245,20 +1285,24 @@ defmodule LagrangeTestKit.Database do
   @doc false
   def reap(live, run) do
     reap_servers(run)
-
-    with {:ok, server} <- probe(@shared_name, run) do
-      try do
-        reap_databases(server, live)
-      after
-        stop_conn(server)
-      end
-    end
-
+    with {:ok, server} <- probe(@shared_name, run), do: sweep(server, live)
     :ok
   rescue
     _ -> :ok
   catch
     :exit, _ -> :ok
+  end
+
+  defp sweep(:error, _live), do: :ok
+
+  defp sweep(server, live) do
+    reap_databases(server, live)
+  rescue
+    _ -> :ok
+  catch
+    :exit, _ -> :ok
+  after
+    stop_conn(server)
   end
 
   @doc false
@@ -1447,6 +1491,8 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
+  defp free_bytes(%{id: nil}), do: nil
+
   defp free_bytes(server) do
     with {:ok, out} <-
            docker(["exec", server.id, "df", "-Pk", "/var/lib/postgresql"], &System.cmd/3),
@@ -1529,14 +1575,30 @@ defmodule LagrangeTestKit.Database do
     _ -> :error
   end
 
-  defp ensure_docker! do
-    if is_nil(System.find_executable("docker")), do: Mix.raise(unavailable())
+  # `nil` where Docker answers, else the installed binaries' directory.
+  defp native_bin! do
+    case docker_info() do
+      :ok ->
+        pull_image()
+        nil
 
-    case System.cmd("docker", ["info", "--format", "{{.ServerVersion}}"], stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {out, status} -> Mix.raise("the docker daemon is not responding (#{status}):\n\n#{out}")
+      {:error, reason} ->
+        NativeServer.bin(image()) || Mix.raise(unavailable() <> reason)
     end
+  end
 
+  defp docker_info do
+    with docker when is_binary(docker) <- System.find_executable("docker"),
+         {out, status} when status != 0 <-
+           System.cmd(docker, ["info", "--format", "{{.ServerVersion}}"], stderr_to_stdout: true) do
+      {:error, "\n\nthe docker daemon is not responding (#{status}):\n\n#{out}"}
+    else
+      nil -> {:error, ""}
+      {_, 0} -> :ok
+    end
+  end
+
+  defp pull_image do
     case System.cmd("docker", ["image", "inspect", image()], stderr_to_stdout: true) do
       {_, 0} ->
         :ok

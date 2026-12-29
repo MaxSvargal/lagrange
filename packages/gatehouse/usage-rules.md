@@ -306,6 +306,16 @@
   root key of a `config` call on an app that holds an `api.snapshot`, or a key
   that names a framework module under any other app. A keyword `gates:` entry
   `:connection` runs it on `connection.ceiling`; it belongs in `prepush`.
+- The coverage map (`testing/FR-1381`) records which repository modules
+  each test file ran. `Gatehouse.Tests.Coverage.new/1`,
+  `Gatehouse.Tests.Coverage.step/3`, `Gatehouse.Tests.Coverage.part/1` and
+  `Gatehouse.Tests.Coverage.merge/1` attribute cover readings to test files;
+  `Gatehouse.Tests.Coverage.publish/3` writes the merged map as the one
+  commit under `refs/gatehouse/coverage`, and
+  `Gatehouse.Tests.Coverage.read/1` reads it back or names why it cannot.
+  `mix gatehouse.coverage.record [--publish]` runs every lane with
+  `GATEHOUSE_COVERAGE_DIR` set and merges the parts. It runs the full suite,
+  so a lane or agent cannot run it.
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.

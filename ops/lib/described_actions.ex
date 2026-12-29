@@ -56,11 +56,24 @@ defmodule Ops.DescribedActions do
         module <- modules,
         Code.ensure_loaded?(module),
         Spark.Dsl.is?(module, Ash.Resource),
-        file = Path.relative_to(source(module), root),
-        String.starts_with?(file, "packages/#{dir}/lib/") do
+        file = file(source(module), dir) do
       {module, file}
     end
     |> Enum.sort()
+  end
+
+  @doc """
+  The path from the root of the file `source` names, or nil outside `lib/` of
+  package `dir`. A lane's build is a copy, so `source` may lie in another worktree.
+  """
+  @spec file(String.t(), String.t()) :: String.t() | nil
+  def file(source, dir) do
+    lib = "packages/#{dir}/lib/"
+
+    case String.split(source, "/" <> lib, parts: 2) do
+      [_root, rest] -> lib <> rest
+      _ -> nil
+    end
   end
 
   defp loaded(:ok), do: :ok

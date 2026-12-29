@@ -8,9 +8,10 @@
 # A connection of its own (`Postgrex.start_link`) works outside the test's
 # sandbox, so the locks it takes reach every other test's transaction; an
 # `ALTER TABLE` inside the sandbox waits on every transaction that read the table.
-# The code path, the logger's handlers and the environment belong to the whole node too.
+# The code path, the logger's handlers and the environment belong to the whole node too,
+# and so does the trace that counts the node's git processes.
 node_wide =
-  ~r/File\.cd|Mix\.Tasks\.Lagrange\.Loop\.run|Gatehouse\.Config\.put_override|capture_io\(:stderr|Postgrex\.start_link|ALTER TABLE|:code\.add_path|:logger\.\w+_handler\(|System\.(put|delete)_env\(/
+  ~r/File\.cd|Mix\.Tasks\.Lagrange\.Loop\.run|Gatehouse\.Config\.put_override|capture_io\(:stderr|Postgrex\.start_link|ALTER TABLE|:code\.add_path|:logger\.\w+_handler\(|System\.(put|delete)_env\(|GIT_TRACE2_EVENT/
 
 loop_tests = ["packages/lagrange_loop/test/**/*_test.exs"]
 

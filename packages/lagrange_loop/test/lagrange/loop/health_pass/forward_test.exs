@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.HealthPass.ForwardTest do
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.Loop.HealthPass
   alias Lagrange.Loop.HealthPass.Units

@@ -22,6 +22,8 @@ defmodule Lagrange.Loop.PauseEveryStartTest do
     )
 
     with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", "")})
+    path = String.to_charlist(Lagrange.Env.get("PATH"))
+    assert :os.find_executable(~c"systemd-run", path) == ~c"#{bin}/systemd-run"
     {:ok, bin: bin}
   end
 
@@ -123,6 +125,7 @@ defmodule Lagrange.Loop.PauseEveryStartTest do
     assert units(bin) == ["train-review"]
   end
 
+  if System.find_executable("flock") == nil, do: @tag(skip: "the review's lock is flock(1)")
   @tag scenario: "coding-loop/FR-12296/S3"
   test "a review running at the pause starts no repair of its train and keeps the finding",
        %{dir: dir, bin: bin} do

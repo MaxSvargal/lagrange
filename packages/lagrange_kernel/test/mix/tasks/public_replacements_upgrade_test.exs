@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.PublicReplacementsUpgradeTest do
   @moduledoc "The kernel upgrader moves a product's calls of four internals onto their public replacements."
-  # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Igniter.Test, only: [test_project: 1]
 

@@ -101,7 +101,13 @@ defmodule Gatehouse.Tests.LanesRerunCompileTest do
     passing(root, "c")
 
     assert {:warned, _} =
-             Lanes.run(lanes(path), nil, root: root, compile: false, alone_reruns: 3, slots: pool)
+             Lanes.run(lanes(path), nil,
+               root: root,
+               compile: false,
+               alone_reruns: 3,
+               slots: pool,
+               keep_going: false
+             )
 
     # b and c were held back by the red a and ran in the rerun.
     assert Enum.any?(shell_lines(), &(&1 =~ "starting b, c"))

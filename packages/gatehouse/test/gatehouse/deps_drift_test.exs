@@ -185,7 +185,7 @@ defmodule Gatehouse.DepsDriftTest do
   end
 
   @tag scenario: "testing/FR-1385/S3"
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a test's fixture project is asked for no bump", %{tmp_dir: root} do
     for dir <- [".", "packages/a", "packages/a/test/fixtures/host"],
         file <- ~w(mix.exs mix.lock) do

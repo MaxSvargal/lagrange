@@ -12,17 +12,18 @@
 ## What Changes
 
 - **One build folder per worker (`verification/FR-9118`).** With more than one job, each worker runs its `mix test` children with its own `MIX_BUILD_PATH`, seeded once per run from the app's warm test build by hard links, so no two concurrent children write one folder. One job keeps today's shared build.
-- **Infrastructure failures are not kills (`verification/FR-9119`).** A run that exits non-zero without a failed test (the catch file is empty) ends `infra` with its log tail, is re-run once alone, and keeps `infra` only if the re-run fails the same way. A kill seen under more than one job is confirmed by re-running the catching test file alone; a kill that does not repeat ends `flaky`. The summary counts `infra` and `flaky` apart and never as killed.
+- **Infrastructure failures are not kills (`verification/FR-9119`).** A run that exits non-zero without a failed test (the catch file is empty) ends `infra` with its log tail, is re-run once alone, and keeps `infra` only if the re-run fails the same way. A kill seen under more than one job is confirmed by re-running the catching test file alone; a kill that does not repeat ends `flaky`. The summary counts `infra` and `flaky` apart and never as killed. Each kill also names what made it, an assertion, a raise or a failed `setup_all`, and the summary and report count the three apart (SCR-001): only the first shows that a test checks the behaviour.
 - **Select tests by tag (`verification/FR-9120`).** `--tests-tag TAG` (repeatable) and `--exclude-tag TAG` pass `--only` and `--exclude` to every child, so `--tests-tag derived` mutates against the mounted derived suites without a hand script, and `--exclude-tag derived` against the hand tests alone.
 
 ## Non-Goals
 
 - Changing the operators, the scope, the cache or the weekly run of `run-mutation-testing-on-demand-and-weekly`.
 - A mutation score target or any gate on mutation results (`verification/FR-020`).
+- A new score. `verification/FR-027` keeps its formula; a raise and a failed setup stay kills.
 
 ## Impact
 
-`packages/gatehouse`: `Gatehouse.Mutation.Runner` (worker builds, `infra` and `flaky` outcomes, tag flags to the child), `Gatehouse.Mutation.Mutant` (two outcomes), `Gatehouse.Mutation.CLI` (`--tests-tag`, `--exclude-tag`), `Gatehouse.Mutation.Report` (the two counts). No resource changes.
+`packages/gatehouse`: `Gatehouse.Mutation.Runner` (worker builds, `infra` and `flaky` outcomes, tag flags to the child), `Gatehouse.Mutation.Mutant` (two outcomes), `Gatehouse.Mutation.Catch` (what made the kill), `Gatehouse.Mutation.CLI` (`--tests-tag`, `--exclude-tag`), `Gatehouse.Mutation.Report` (the two counts, and the three kinds of kill). No resource changes.
 
 ## Consumers
 

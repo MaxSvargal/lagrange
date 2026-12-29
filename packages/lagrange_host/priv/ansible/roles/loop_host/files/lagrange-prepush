@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-9340, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-408, deployment/FR-410, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-9340, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-408, deployment/FR-410, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-430, deployment/FR-431, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
 #
 # Run the full proof for a branch in a free seat's prepush clone, detached: `mix check` where the clone's mix.exs defines
 # a `check:` alias, else `mix prepush` (deployment/FR-9340); below, `mix prepush` names that command:
@@ -10,6 +10,10 @@
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
 #                                         `mix prepush` and then `mix test.tiers` where `mix help test.tiers` exits 0,
 #                                         else logs `tiers: none defined` and exits with the exit of `mix prepush`
+#                                         a passed --nightly then records the coverage map in its clone and pushes
+#                                         refs/gatehouse/coverage to the mirror, writing `recorded` or the reason to
+#                                         prepush-SHORTSHA.coverage after the exit file (deployment/FR-430);
+#                                         a coverage run over 4 hours is stopped and reads as failed with 124
 #                                         The unit's GATEHOUSE_KEEP_GOING is PREPUSH_KEEP_GOING, 1 when the settings
 #                                         hold none, so the proof runs past a red (testing/FR-1832); 0 stops it there.
 #                                         --keep-going, and every --nightly run, sets 1; a queued run keeps --keep-going
@@ -616,7 +620,8 @@ done_file="$PREPUSH_LOGS/prepush-$s.exit"
 
 mkdir -p "$PREPUSH_LOGS"
 stem="$PREPUSH_LOGS/prepush-$s"
-rm -f "$log" "$done_file" "$stem.run" "$stem.refreshed" "$stem.stale" "$stem.records.patch" "$stem.tree"
+rm -f "$log" "$done_file" "$stem.run" "$stem.refreshed" "$stem.stale" "$stem.records.patch" "$stem.tree" \
+  "$stem.coverage" "$stem.coverage.log"
 vfile="$PREPUSH_LOGS/prepush-$s.verdict"
 echo "$seat" > "$PREPUSH_LOGS/prepush-$s.seat"
 echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
@@ -821,6 +826,23 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     [ -z "$note" ] || set -- "$@" note="$note"
     [ -z "$lost" ] || set -- "$@" status=lost
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
+    # A passed nightly records the coverage map in this clone while the unit still holds the seat, after the exit file
+    # and the verdict; lagrange-green reads the .coverage file (deployment/FR-430).
+    if [ -n "$nightly" ] && [ "$code" -eq 0 ]; then
+      cov="$stem.coverage" reason=""
+      if ! mix help gatehouse.coverage.record > /dev/null 2>&1; then
+        reason="refused: the product has no mix gatehouse.coverage.record"
+      else
+        timeout -k 30 4h mix gatehouse.coverage.record --publish > "$cov.log" 2>&1
+        c=$?
+        if [ "$c" -ne 0 ]; then
+          reason="mix gatehouse.coverage.record failed with $c; log $cov.log"
+        elif ! git push -q origin +refs/gatehouse/coverage:refs/gatehouse/coverage >> "$cov.log" 2>&1; then
+          reason="the push of refs/gatehouse/coverage to the mirror failed; log $cov.log"
+        fi
+      fi
+      printf "%s\n" "${reason:-recorded}" > "$cov.tmp" && mv "$cov.tmp" "$cov"
+    fi
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "$wrap" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
   "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line" "$drift" || started=$?
 # A unit the user manager never took fails closed (deployment/FR-256): with the manager unreachable the run's files go,

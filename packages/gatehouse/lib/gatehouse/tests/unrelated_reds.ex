@@ -6,7 +6,8 @@ defmodule Gatehouse.Tests.UnrelatedReds do
   whose diffs both miss it is quarantined (`quarantined`, one record per
   file with the two trees, their messages and the tracked item
   `unrelated-red/<file>`) and no longer counts red while unreached; removing
-  the record closes the item. A reached red always counts.
+  the record closes the item. A reached red always counts, and an empty diff
+  reaches every file.
   """
   @moduledoc tier: :internal
 
@@ -64,12 +65,13 @@ defmodule Gatehouse.Tests.UnrelatedReds do
 
   @doc """
   The files of `files` whose closure the diff of `root` from `base` reaches;
-  every file when the diff cannot be read, so nothing is quarantined blind.
+  every file when the diff is empty, as on the base's own tree, or cannot be
+  read.
   """
   @spec reached(Path.t(), [Path.t()], String.t()) :: MapSet.t()
   def reached(root, files, base) do
     case Gatehouse.Base.changes(root, base) do
-      {:ok, changes} ->
+      {:ok, [_ | _] = changes} ->
         changed = MapSet.new(changes, &elem(&1, 1))
         graph = Closure.build(root)
 
@@ -78,7 +80,7 @@ defmodule Gatehouse.Tests.UnrelatedReds do
             into: MapSet.new(),
             do: file
 
-      {:error, _} ->
+      _empty_or_unread ->
         MapSet.new(files)
     end
   end

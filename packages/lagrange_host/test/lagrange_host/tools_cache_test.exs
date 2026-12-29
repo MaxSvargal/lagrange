@@ -4,7 +4,7 @@ defmodule LagrangeHost.ToolsCacheTest do
 
   alias LagrangeHost.Tools
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp} do
     counter = :counters.new(1, [])
