@@ -771,6 +771,12 @@ coding-loop/FR-10151	5bf19b282e2b
 coding-loop/FR-10152	25f05db214fd
 	coding-loop/FR-10152/S1	bdac8cca6858
 	coding-loop/FR-10152/S2	f52916cc7a40
+coding-loop/FR-10156	186044b9967a
+	coding-loop/FR-10156/S1	dc57f628ebe9
+	coding-loop/FR-10156/S2	6f1551111171
+coding-loop/FR-10157	0e7e604f8210
+	coding-loop/FR-10157/S1	9477c0ca1b41
+	coding-loop/FR-10157/S2	65c2b48738d7
 coding-loop/FR-10158	be3eadf912cd
 	coding-loop/FR-10158/S1	d8d4e4e8d307
 	coding-loop/FR-10158/S2	647dd645761e
@@ -4105,6 +4111,13 @@ gates/FR-1580	46b3037bba04
 	gates/FR-1580/S2	cc3794399d2b
 	gates/FR-1580/S3	efb872cbeb39
 	gates/FR-1580/S4	4397fe9765bf
+gates/FR-1594	8f788c2df11d
+	gates/FR-1594/S1	9ef1b0361b4f
+	gates/FR-1594/S2	432120b19f0e
+	gates/FR-1594/S3	cb1fc0dd61f4
+	gates/FR-1594/S4	963503ae9cdf
+	gates/FR-1594/S5	2877d78619be
+	gates/FR-1594/S6	e05d05907e9f
 gates/FR-1991	860a16bf1b33
 	gates/FR-1991/S1	177e769b5d75
 	gates/FR-1991/S2	43d50d6f1074

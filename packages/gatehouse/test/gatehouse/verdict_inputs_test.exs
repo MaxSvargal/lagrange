@@ -19,7 +19,7 @@ defmodule Gatehouse.VerdictInputsTest do
     File.mkdir_p!(repo)
 
     repo!(repo, %{
-      ".gatehouse.exs" => "[base: System.get_env(\"#{var}\") || \"main\"]\n",
+      ".gatehouse.exs" => "[base: \"main\", table: System.get_env(\"#{var}\") || \"gates.md\"]\n",
       "mix.lock" => "%{}\n",
       "a.txt" => "a\n"
     })
@@ -43,7 +43,7 @@ defmodule Gatehouse.VerdictInputsTest do
 
   @tag scenario: "gates/FR-1594/S3"
   test "S3: other settings do not reuse it", ctx do
-    System.put_env(ctx.var, "release")
+    System.put_env(ctx.var, "other.md")
     assert Verdicts.fetch(ctx.repo, ctx.tree, "precommit") == nil
   end
 
@@ -72,13 +72,14 @@ defmodule Gatehouse.VerdictInputsTest do
     put!(
       fx.project,
       ".gatehouse.exs",
-      "[base: System.get_env(\"#{ctx.var}\") || \"main\", gates: FixtureGate]\n"
+      "[base: \"main\", table: System.get_env(\"#{ctx.var}\") || \"gates.md\", gates: FixtureGate]\n"
     )
 
-    git!(fx.project, ["add", ".gatehouse.exs"])
+    for name <- ["gates.md", "other.md"], do: put!(fx.project, name, "")
+    git!(fx.project, ["add", ".gatehouse.exs", "gates.md", "other.md"])
     tree = CommitGateFixture.stage(fx, CommitGateFixture.source(:fixed))
     :ok = Verdicts.record(fx.project, %{tree: tree, gate: "precommit", status: "ok"})
-    System.put_env(ctx.var, "lane/one")
+    System.put_env(ctx.var, "other.md")
 
     assert {out, 0} = CommitGateFixture.commit(fx, "orchestrator")
 
