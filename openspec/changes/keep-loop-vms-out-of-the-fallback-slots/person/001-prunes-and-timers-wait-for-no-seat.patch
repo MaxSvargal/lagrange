@@ -1,0 +1,51 @@
+--- a/openspec/changes/keep-loop-vms-out-of-the-fallback-slots/contract.yaml
++++ b/openspec/changes/keep-loop-vms-out-of-the-fallback-slots/contract.yaml
+@@ -13,6 +13,12 @@
+   - id: coding-loop/FR-2170/S2
+     test: packages/lagrange_host/test/loop_host_mix_test.exs
+     app: lagrange_host
++  - id: coding-loop/FR-2170/S3
++    test: packages/lagrange_host/test/loop_host_mix_test.exs
++    app: lagrange_host
++  - id: coding-loop/FR-2170/S4
++    test: packages/lagrange_host/test/loop_host_mix_test.exs
++    app: lagrange_host
+   - id: coding-loop/FR-2171/S1
+     test: packages/lagrange_host/test/loop_host_mix_test.exs
+     app: lagrange_host
+--- a/openspec/changes/keep-loop-vms-out-of-the-fallback-slots/specs/coding-loop/spec.md
++++ b/openspec/changes/keep-loop-vms-out-of-the-fallback-slots/specs/coding-loop/spec.md
+@@ -11,7 +11,15 @@
+ `status`, `inbox`, `metrics`, `results`, `roadmap` or `log` SHALL run at
+ once, in or outside a git work tree, on the newest cached build of the
+ repository when one exists, else with the real mix here at nice 19, and
+-SHALL neither take a slot nor ask a seat.
++SHALL neither take a slot nor ask a seat. `mix gatehouse.seat.prune` and the
++`mix gatehouse.lanes.prune` it starts in each registered repository act on
++this machine's own files, so they SHALL ask no seat, take no slot, run at
++once on the newest cached build of the repository, else with the real mix
++here at nice 19, and SHALL never compile into the cached build their caller
++runs on. A systemd timer's unit that starts `mix lagrange.loop` SHALL set
++`LAGRANGE_MIX_MAX_WAIT_S=0`, so a run that finds no build ends at once,
++names the wait and is green; the health pass alone ends red then, since
++nothing else would report the host unwatched.
+ 
+ #### Scenario: a watch VM with busy seats holds no slot {#coding-loop/FR-2170/S1}
+ - **GIVEN** a loop host with one fallback slot, a check host that refuses for busy seats and an older cached build of the repository
+@@ -23,6 +31,16 @@
+ - **WHEN** `mix lagrange.loop metrics` and `mix help` run there
+ - **THEN** each runs at once, says nothing about slots, and no bundle is sent
+ 
++#### Scenario: a prune of this machine waits for nothing {#coding-loop/FR-2170/S3}
++- **GIVEN** a check host that refuses for busy seats, every fallback slot held and an older cached build of the repository
++- **WHEN** `mix gatehouse.seat.prune` and `mix gatehouse.lanes.prune` run in a work tree, then again with no cached build
++- **THEN** each runs at once, on the older build and then here with none, asks no seat, waits for no slot and leaves its caller's build untouched
++
++#### Scenario: a timer ends instead of waiting for a seat {#coding-loop/FR-2170/S4}
++- **GIVEN** the unit of each timer of the `loop_host` role that starts `mix lagrange.loop`
++- **WHEN** the role writes it
++- **THEN** it sets `LAGRANGE_MIX_MAX_WAIT_S=0`, and each but the health pass counts exit 75 as success
++
+ ### Requirement: `coding-loop/FR-2171` - a fallback slot is a lease with a maximum age
+ 
+ A process holding a fallback slot SHALL write its pid, its start time in

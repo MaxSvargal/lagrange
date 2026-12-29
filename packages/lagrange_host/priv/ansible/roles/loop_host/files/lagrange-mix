@@ -32,7 +32,9 @@
 #   caller (deployment/FR-2640). A fallback run, here or on another host, says "build:fallback:HOST REASON" on
 #   stderr once and appends a row to $XDG_STATE_HOME/lagrange/build-fallback.log (coding-loop/FR-1920); HOST is
 #   LAGRANGE_MIX_SELF (the short host name) for a run here.
-#   `mix gatehouse.seat.prune` here waits for neither room nor a slot: it frees the disk the floor measures.
+#   `mix gatehouse.seat.prune` and `mix gatehouse.lanes.prune` clean this machine, so they ask no seat and wait for neither
+#   room nor a slot: they run here at once, on the newest cached build of the repository when it has one
+#   (coding-loop/FR-2170).
 #   A run here uses the deps of its tree's mix.lock, fetched once per lock and directory into
 #   LAGRANGE_MIX_CACHE/REPO/deps-LOCK, never a deps directory the caller names. Before its disk test the shim removes its own
 #   stale-* and *.part directories under LAGRANGE_MIX_CACHE older than an hour.
@@ -266,9 +268,9 @@ nested() {
   esac
 }
 
-# The seat's own cleanup frees the disk the floor measures: held by the floor or by a slot it would wait for the room
-# only it can make.
-makes_room() { [ "$task" = gatehouse.seat.prune ]; }
+# A cleanup of this machine's own worktrees frees the disk the floor measures: held by the floor or by a slot it would wait
+# for the room only it can make, and a check seat would clean its own clone instead.
+makes_room() { case "$task" in gatehouse.seat.prune | gatehouse.lanes.prune) ;; *) return 1 ;; esac; }
 
 # A run may start here: room first, then a slot; a nested one has both, the seat's cleanup needs neither, and the loop's
 # own VM never takes a slot (coding-loop/FR-2170).
@@ -314,6 +316,8 @@ behind() {
 run_here() {
   fell "$self" "$1"
   cleanup
+  # A cached build this shim gave the beam that started this mix is that run's alone: a compile here would write into it.
+  case "${MIX_BUILD_PATH:-}" in "$cache"/*) unset MIX_BUILD_PATH ;; esac
   # The loop's VM holds no slot, so a mix it starts must not count as nested in one.
   local mode=fallback
   [ "$task" != lagrange.loop ] || mode=local-vm
@@ -543,6 +547,10 @@ head="$(git rev-parse -q --verify 'HEAD^{commit}')" || fallback "$top has no com
 prefix="$(git rev-parse --show-prefix)"
 repo="$(repo_name)"
 case "$repo" in '' | *[!A-Za-z0-9._-]*) fallback "no repository name for $top" ;; esac
+if makes_room; then
+  build="$(newest_build "$repo")" && on_build "$build"
+  fallback "$repo has no cached build here"
+fi
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/lagrange-mix.XXXXXX")"
 snap=(env GIT_AUTHOR_NAME=lagrange-mix GIT_AUTHOR_EMAIL=lagrange-mix@localhost GIT_COMMITTER_NAME=lagrange-mix

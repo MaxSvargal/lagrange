@@ -798,6 +798,54 @@ defmodule LagrangeHost.LoopHostMixTest do
     Task.await(holder)
   end
 
+  @tag scenario: "coding-loop/FR-2170"
+  test "a prune of this machine asks no seat, holds no slot and runs on the older build at once",
+       %{
+         tmp_dir: dir
+       } do
+    {_pid, held, holder} = hold_slot(dir, 600)
+    build = cached_build(dir)
+
+    for task <- ~w(gatehouse.seat.prune gatehouse.lanes.prune) do
+      assert {"", 0} = mix(dir, [task], one_slot(dir))
+      assert log(dir) =~ "+ #{task} run local-vm build #{build}/_build/dev only 1\n"
+    end
+
+    refute log(dir) =~ "ssh"
+    File.rm!(held)
+    Task.await(holder)
+  end
+
+  @tag scenario: "coding-loop/FR-2170"
+  test "a prune with no cached build runs here at once and never compiles into its caller's", %{
+    tmp_dir: dir
+  } do
+    caller = Path.join(dir, "cache/other/build-old-dev/_build/dev")
+
+    assert {_, 0} =
+             mix(dir, ["gatehouse.lanes.prune"], [{"MIX_BUILD_PATH", caller} | one_slot(dir)])
+
+    assert log(dir) =~ "local mix gatehouse.lanes.prune run fallback build none only 1\n"
+    refute log(dir) =~ "ssh"
+  end
+
+  @tag scenario: "coding-loop/FR-2170"
+  test "every timer's unit that may need a seat's build ends its run instead of waiting for one" do
+    units =
+      for path <- Path.wildcard(Path.join(@role, "templates/*.service.j2")),
+          File.exists?(String.replace_suffix(path, ".service.j2", ".timer.j2")),
+          text = File.read!(path),
+          text =~ "mix lagrange.loop",
+          do: {Path.basename(path, ".service.j2"), text}
+
+    assert length(units) >= 6
+
+    for {name, text} <- units do
+      assert text =~ ~r/^Environment=LAGRANGE_MIX_MAX_WAIT_S=0$/m, name
+      assert text =~ ~r/^SuccessExitStatus=75$/m == (name != "lagrange-health"), name
+    end
+  end
+
   @tag scenario: "coding-loop/FR-2171/S1"
   test "a slot past its lease is taken over, said and logged once, and its holder lives", %{
     tmp_dir: dir

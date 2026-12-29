@@ -32,6 +32,8 @@ ExecStartPre=+{{ lagrange_health_trainq_script }} {{ lagrange_health_units_dir }
 {% endif %}
 ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }}{% if lagrange_agent_share_enabled | bool %} --agent-share{% endif %} --disk {{ lagrange_health_disk_paths | join(":") }} --disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb {{ lagrange_health_seat_max_gb }} --seat-garbage-mb {{ lagrange_health_seat_garbage_mb }}{% for r in lagrange_loop_repos %}{{ ' --mirrors ' if loop.first else ':' }}{{ lagrange_loop_mirror_root }}/{{ r.name }}.git{% endfor %} --slo{% if lagrange_hourly_canary_repo %} --canary {{ lagrange_hourly_canary_checkout }}:{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git{% endif %}'
 ExecStopPost=/bin/sh -c 'echo "$$SERVICE_RESULT" > {{ lagrange_health_units_dir }}/.pass-result'
+# With no cached build and no free check seat the pass fails at once: nothing watches the host then (coding-loop/FR-2170).
+Environment=LAGRANGE_MIX_MAX_WAIT_S=0
 TimeoutStartSec={{ lagrange_health_wall }}
 Nice=10
 IOSchedulingClass=idle
