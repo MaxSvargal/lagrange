@@ -276,6 +276,13 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert {"", 0} = session(ctx, ctx.worktree)
     refute File.exists?(ctx.log)
     assert String.trim(git(ctx.worktree, ["config", "core.hooksPath"])) == own
+
+    File.rm!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+    assert {"", 0} = session(ctx, ctx.worktree)
+    assert File.read!(ctx.log) == "wt test deps.get\nwt test compile\n"
+
+    assert File.read!(Path.join(ctx.worktree, "_build/gatehouse_prepared")) ==
+             lock_hash(ctx.worktree) <> " test #{@steps}\n"
   end
 
   @tag scenario: "testing/FR-1003/S6"
