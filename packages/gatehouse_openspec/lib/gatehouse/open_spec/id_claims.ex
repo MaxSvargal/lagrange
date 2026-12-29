@@ -10,6 +10,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   @moduledoc tier: :public
 
   @timeout 10_000
+  @group 200
   @prefix "refs/ids/"
 
   @doc "The remote named by the `id_remote:` setting under `root`, or nil when the clone has none."
@@ -191,6 +192,34 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     end
   end
 
+  @doc """
+  Replaces each of `claims`, `{id, branch, sha, fields}` as `replace/7`
+  takes them, by one push per #{@group} claims (`coding-loop/FR-12410`): each
+  ref is under a lease on its `sha`, and one that moved keeps its new object
+  while the others are replaced.
+  """
+  @spec replace_all(
+          Path.t(),
+          String.t(),
+          [{String.t(), String.t(), String.t(), keyword()}],
+          String.t()
+        ) :: :ok
+  def replace_all(root, remote, claims, prefix) do
+    for group <- Enum.chunk_every(claims, @group),
+        {:ok, blobs} <- [blobs(root, for({_, branch, _, fields} <- group, do: {branch, fields}))] do
+      {leases, specs} =
+        group
+        |> Enum.zip_with(blobs, fn {id, _, sha, _}, new ->
+          {"--force-with-lease=#{prefix}#{id}:#{sha}", "#{new}:#{prefix}#{id}"}
+        end)
+        |> Enum.unzip()
+
+      git(root, ["push", "-q"] ++ leases ++ [remote | specs])
+    end
+
+    :ok
+  end
+
   @doc "The branch that holds `id`, or nil."
   @spec holder_branch(Path.t(), String.t(), String.t()) :: String.t() | nil
   def holder_branch(root, remote, id) do
@@ -217,31 +246,44 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   # A blob that differs per claimant: pushing one object twice would
   # succeed twice.
   defp blob(root, branch, fields) do
-    host = Keyword.get_lazy(fields, :host, fn -> System.cmd("hostname", []) |> elem(0) end)
-    nonce = Base.encode16(:crypto.strong_rand_bytes(8))
-    time = DateTime.utc_now() |> DateTime.to_iso8601()
+    with {:ok, [sha]} <- blobs(root, [{branch, fields}]), do: {:ok, sha}
+  end
 
-    text =
-      Enum.join(
-        [
-          branch,
-          String.trim(host),
-          Keyword.get_lazy(fields, :checkout, fn -> Path.expand(root) end),
-          time,
-          nonce,
-          Keyword.get_lazy(fields, :pid, &System.pid/0)
-        ] ++ commits(fields) ++ (fields[:locks] || []),
-        "\n"
-      ) <> "\n"
-
-    file = Path.join(System.tmp_dir!(), "id-claim-#{nonce}")
+  defp blobs(root, claims) do
+    dir = Path.join(System.tmp_dir!(), "id-claims-#{nonce()}")
+    File.mkdir_p!(dir)
 
     try do
-      File.write!(file, text)
-      git(root, ["hash-object", "-w", file])
+      files =
+        for {{branch, fields}, n} <- Enum.with_index(claims) do
+          file = Path.join(dir, "#{n}")
+          File.write!(file, text(root, branch, fields))
+          file
+        end
+
+      with {:ok, out} <- git(root, ["hash-object", "-w" | files]), do: {:ok, String.split(out)}
     after
-      File.rm(file)
+      File.rm_rf(dir)
     end
+  end
+
+  defp nonce, do: Base.encode16(:crypto.strong_rand_bytes(8))
+
+  defp text(root, branch, fields) do
+    host = Keyword.get_lazy(fields, :host, fn -> System.cmd("hostname", []) |> elem(0) end)
+    time = DateTime.utc_now() |> DateTime.to_iso8601()
+
+    Enum.join(
+      [
+        branch,
+        String.trim(host),
+        Keyword.get_lazy(fields, :checkout, fn -> Path.expand(root) end),
+        time,
+        nonce(),
+        Keyword.get_lazy(fields, :pid, &System.pid/0)
+      ] ++ commits(fields) ++ (fields[:locks] || []),
+      "\n"
+    ) <> "\n"
   end
 
   # The commit lines come before the locks, so a claim with locks always

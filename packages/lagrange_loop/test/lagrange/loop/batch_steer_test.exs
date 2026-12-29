@@ -175,8 +175,8 @@ defmodule Lagrange.Loop.BatchSteerTest do
 
     error = refused!(host, ["release", "--branch", "lane/x", "a", "b"])
     assert error.message =~ "b is claimed by lane/y on elsewhere-host, not lane/x"
-    assert error.message =~ "nothing dropped"
-    assert claim_ref(remote, "a") != ""
+    assert claim_ref(remote, "a") == ""
+    assert claim_ref(remote, "b") != ""
 
     out = loop!(host, ["release", "--force", "a", "b"])
     assert out =~ "dropped the claim on b held by lane/y on elsewhere-host"
