@@ -158,7 +158,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(.stamp-disk .stamp-probe agents-host.txt bare-dev1.txt builds-host.txt checkhost-gate@ci.txt checkload-gate@ci.txt checkout-dev1.txt failed-dev1.txt failed-system.txt fallback-host.txt forward-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt restarts-system.txt seats-host.txt slow-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
+             ~w(.stamp-disk .stamp-probe agents-host.txt bare-dev1.txt builds-host.txt checkhost-gate@ci.txt checkload-gate@ci.txt checkout-dev1.txt failed-dev1.txt failed-system.txt fallback-host.txt forward-host.txt heartbeat.txt killed-host.txt lasterr-system.txt lastwarn-system.txt restarts-dev1.txt restarts-system.txt seats-host.txt slow-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -238,6 +238,59 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
     assert File.read!(Path.join(out, "lasterr-system.txt")) ==
              "lagrange-system-x.service\t** (File.Error) permission denied\n"
+  end
+
+  test "each failed lagrange unit of the system reaches the pass with the warnings of its last run",
+       %{tmp_dir: dir} do
+    systemctl = """
+    #!/bin/sh
+    case "$*" in
+      *list-units*--failed*)
+        echo "lagrange-keeper.service loaded failed failed Keeper"
+        echo "lagrange-plain.service loaded failed failed Plain"
+        echo "lagrange-logged.service loaded failed failed Logged"
+        echo "postgres.service loaded failed failed Not ours" ;;
+      *InvocationID*keeper*) echo aa ;;
+      *InvocationID*) echo bb ;;
+    esac
+    """
+
+    journalctl = """
+    #!/bin/sh
+    case "$*" in
+      *warning*=aa) printf 'keeper: apt cache failed\\nkeeper: free 9%% of /, under the floor\\n' ;;
+      *warning*) ;;
+      *=bb) echo "out of cheese" ;;
+    esac
+    """
+
+    log = Path.join(dir, "logged.log")
+    File.write!(log, "from its own log\n")
+    out = Path.join(dir, "units")
+
+    for {name, body} <- [{"systemctl", systemctl}, {"journalctl", journalctl}] do
+      File.write!(Path.join(dir, name), body)
+      File.chmod!(Path.join(dir, name), 0o755)
+    end
+
+    for mode <- [["--probe"], []] do
+      {_, 0} =
+        System.cmd(@collector, mode ++ [out],
+          env: [
+            {"LAGRANGE_SYSTEMCTL", Path.join(dir, "systemctl")},
+            {"LAGRANGE_JOURNALCTL", Path.join(dir, "journalctl")},
+            {"LAGRANGE_MIX_CONF", Path.join(dir, "none.env")},
+            {"LAGRANGE_UNIT_LOGS", "lagrange-logged.service=#{log}"}
+          ],
+          stderr_to_stdout: true
+        )
+    end
+
+    assert File.read!(Path.join(out, "lasterr-system.txt")) == """
+           lagrange-logged.service\tfrom its own log
+           lagrange-keeper.service\tkeeper: apt cache failed; keeper: free 9% of /, under the floor
+           lagrange-plain.service\tout of cheese
+           """
   end
 
   @tag scenario: "coding-loop/FR-1920/S1"
