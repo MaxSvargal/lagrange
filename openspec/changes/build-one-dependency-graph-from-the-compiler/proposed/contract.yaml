@@ -1,0 +1,66 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-12202/S1
+    test: test/gatehouse/code_links/record_test.exs
+    app: gatehouse
+  - id: testing/FR-12202/S2
+    test: test/gatehouse/code_links/record_test.exs
+    app: gatehouse
+  - id: testing/FR-12202/S3
+    test: test/gatehouse/code_links/record_test.exs
+    app: gatehouse
+  - id: testing/FR-12202/S4
+    test: test/gatehouse/code_links/record_test.exs
+    app: gatehouse
+  - id: testing/FR-12203/S1
+    test: test/gatehouse/code_links/graph_test.exs
+    app: gatehouse
+  - id: testing/FR-12203/S2
+    test: test/gatehouse/code_links/graph_test.exs
+    app: gatehouse
+  - id: testing/FR-12204/S1
+    test: test/gatehouse/code_links/declared_test.exs
+    app: gatehouse
+  - id: testing/FR-12204/S2
+    test: test/gatehouse/code_links/declared_test.exs
+    app: gatehouse
+  - id: testing/FR-12204/S3
+    test: test/gatehouse/code_links/declared_test.exs
+    app: gatehouse
+  - id: testing/FR-12204/S4
+    test: test/lagrange/discovery_test.exs
+    app: lagrange_resource
+  - id: testing/FR-12205/S1
+    test: test/gatehouse/code_links/graph_test.exs
+    app: gatehouse
+  - id: testing/FR-12205/S2
+    test: test/gatehouse/code_links/graph_test.exs
+    app: gatehouse
+  - id: testing/FR-12206/S1
+    test: test/gatehouse/code_links/runs_test.exs
+    app: gatehouse
+  - id: testing/FR-12206/S2
+    test: test/gatehouse/code_links/runs_test.exs
+    app: gatehouse
+  - id: testing/FR-12206/S3
+    test: test/gatehouse/code_links/runs_test.exs
+    app: gatehouse
+  - id: testing/FR-12206/S4
+    test: test/gatehouse/code_links/runs_test.exs
+    app: gatehouse
+  - id: testing/FR-12207/S1
+    test: test/gatehouse/code_links/rules_test.exs
+    app: gatehouse
+  - id: testing/FR-12207/S2
+    test: test/gatehouse/code_links/rules_test.exs
+    app: gatehouse
+  - id: testing/FR-12208/S1
+    test: test/gatehouse/code_links/bytecode_test.exs
+    app: gatehouse
+  - id: testing/FR-12208/S2
+    test: test/gatehouse/code_links/bytecode_test.exs
+    app: gatehouse
