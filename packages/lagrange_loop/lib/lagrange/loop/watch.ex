@@ -522,7 +522,8 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, clock: clock} = at
     beside? = opts[:beside] != nil
     live = live(root, pool(opts))
-    lapse = [lapse_hours: config[:claim_lapse_hours]]
+    reports = opts[:profile] && opts[:profile].lane_reports
+    lapse = [lapse_hours: config[:claim_lapse_hours], lane_reports: reports]
     stopped = stopped(root)
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)

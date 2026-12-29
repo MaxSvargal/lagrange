@@ -5,9 +5,10 @@ defmodule Lagrange.Loop.Claims do
   requirement id claims, pushed without force, so a loop and a lane never
   both start one change. Each take and refresh records the holder branch's
   commit as `head` and the remote's `main` at the first take as `base`.
-  A claim lapses and counts as none for every reader: `merged` once the
-  remote's `main` holds its `head` (`Gatehouse.OpenSpec.Carried.landed?/4`)
-  and it is not its `base`
+  A claim lapses and counts as none for every reader: `merged` when the
+  remote's `main` holds its `head` (`Gatehouse.OpenSpec.Carried.landed?/4`),
+  it is not its `base`, and its lane has ended (`Lagrange.Loop.LaneReports`)
+  or its time has: a landed hand-back alone frees nothing
   (`coding-loop/FR-611`), `idle` when not refreshed for `claim_lapse_hours`
   (`coding-loop/FR-344`) by its holder or by the watch on its heartbeat,
   and `gone` when older than an hour, held on this
@@ -19,7 +20,7 @@ defmodule Lagrange.Loop.Claims do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.{Carried, IdClaims, Tasks}
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{Git, LaneReports}
 
   @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
 
@@ -34,7 +35,7 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   The live claims of `root`'s remote with their holders, `%{change =>
   holder}`; none when it does not answer. `:lapse_hours` overrides the
-  idle lapse.
+  idle lapse; `:lane_reports` is the directory whose reports end a lane.
   """
   @spec read(Path.t(), keyword()) :: %{String.t() => String.t()}
   def read(root, opts \\ []), do: for(c <- live(root, opts), into: %{}, do: {c.change, c.holder})
@@ -43,7 +44,7 @@ defmodule Lagrange.Loop.Claims do
   The live claims of `root`'s remote with their holders, and the holder's `branch`, `host` and the
   `time` of the last take or refresh (`coding-loop/FR-392`), by change,
   with `ends`, when the claim lapses unless refreshed;
-  none when it does not answer. `:lapse_hours` as for `read/2`.
+  none when it does not answer. Options as for `read/2`.
   """
   @spec live(Path.t(), keyword()) :: [
           %{
@@ -100,21 +101,19 @@ defmodule Lagrange.Loop.Claims do
 
         Enum.flat_map(infos, fn {change, info} ->
           reason = lapse(info, merged?, opts)
-          beat = reason != :merged and beats?(info) and beat(info, alive)
+          done? = LaneReports.finished?(opts[:lane_reports], info.branch)
+          beat = not done? and beats?(info) and beat(info, alive)
 
           cond do
             info.branch == mine and info.host == host() ->
               refresh(root, remote, change, info)
               []
 
-            reason == :merged ->
-              dropped(root, remote, change, info, reason)
-
             beat ->
               refresh(root, remote, change, info, beat)
               []
 
-            reason == :idle ->
+            reason in [:merged, :idle] ->
               dropped(root, remote, change, info, reason)
 
             true ->
@@ -485,19 +484,24 @@ defmodule Lagrange.Loop.Claims do
   defp lapse(info, merged?, opts) do
     age = if t = info[:time], do: DateTime.diff(DateTime.utc_now(), t)
     hours = opts[:lapse_hours] || @idle_hours
+    idle? = is_integer(age) and age > hours * 3600
+    ended? = idle? or LaneReports.finished?(opts[:lane_reports], info.branch)
 
     cond do
-      info[:head] && info[:base] && info.head != info.base && merged?.(info.head) -> :merged
-      is_integer(age) and age > hours * 3600 -> :idle
+      ended? and own_head?(info) and merged?.(info.head) -> :merged
+      idle? -> :idle
       is_integer(age) and age > @gone and info.host == host() and gone?(info) -> :gone
       true -> nil
     end
   end
 
+  defp own_head?(info),
+    do: is_binary(info[:head]) and is_binary(info[:base]) and info.head != info.base
+
   # One read of the remote's `main`, only when some claim has a commit of
   # its own to test against it.
   defp merged_test(root, remote, infos) do
-    if Enum.any?(infos, &(&1[:head] && &1[:base] && &1.head != &1.base)) do
+    if Enum.any?(infos, &own_head?/1) do
       main = fetched_main(root, remote)
 
       fn head -> main != nil and Carried.landed?(root, main, head, []) end

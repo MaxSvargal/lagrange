@@ -23,6 +23,9 @@
 {% endfor %}
   ],
 {% endif %}
+{% if acct.lane_reports is defined %}
+  lane_reports: {{ acct.lane_reports | to_json }},
+{% endif %}
 {% if acct.plan is defined %}
   plan: :{{ acct.plan }},
 {% endif %}

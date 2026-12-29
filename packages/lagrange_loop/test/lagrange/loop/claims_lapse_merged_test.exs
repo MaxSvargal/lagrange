@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
   # the change with no person releasing anything.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Claims, Inbox}
+  alias Lagrange.Loop.{Claims, HostProfile, Inbox}
   alias Lagrange.Loop.Store.Event
 
   defp shared!(dir, root) do
@@ -39,6 +39,17 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
     git!(dir, ["--git-dir", remote, "update-ref", "refs/claims/#{change}", sha])
   end
 
+  defp reported(dir, text) do
+    write!(dir, "reports/x.report", text)
+
+    [
+      profile: %{
+        HostProfile.load!(dir, %{"HOME" => dir})
+        | lane_reports: Path.join(dir, "reports")
+      }
+    ]
+  end
+
   defp lapsed(root),
     do: Event |> Ash.read!() |> Enum.filter(&(&1.repo_root == root and &1.kind == "claim_lapsed"))
 
@@ -53,7 +64,7 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
     git!(lane, ["push", "-q", "server", "lane/x:main"])
     plant!(dir, remote, "c", "lane/x", 5, h1, m0)
 
-    decision = tick(root)
+    decision = tick(root, reported(dir, "x-READY #{h1}\nx-DONE #{h1}\n"))
 
     assert decision.start == [["c"]]
     refute Claims.read(root)["c"] =~ "lane/x"
@@ -62,6 +73,26 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
     assert event.data["holder"] =~ "lane/x"
     assert event.data["reason"] == "merged"
     assert event.data["head"] == h1
+    assert lapse_items(root) == []
+  end
+
+  test "a landed hand-back keeps the claim of a lane that works on, until its time", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    m0 = git!(root, ["rev-parse", "HEAD"])
+    h1 = commit!(lane, "h1")
+    git!(lane, ["push", "-q", "server", "lane/x:main"])
+
+    for reports <- [[], reported(dir, "x-DONE #{m0}\nx-RELAUNCHED pass 2\nx-READY #{h1}\n")] do
+      plant!(dir, remote, "c", "lane/x", 5, h1, m0)
+      assert tick(root, reports).start == []
+      assert Claims.read(root)["c"] == "lane/x on laptop"
+      assert lapsed(root) == []
+    end
+
+    plant!(dir, remote, "c", "lane/x", 7 * 60, h1, m0)
+    assert tick(root).start == [["c"]]
+    assert [%{data: %{"reason" => "merged"}}] = lapsed(root)
     assert lapse_items(root) == []
   end
 
