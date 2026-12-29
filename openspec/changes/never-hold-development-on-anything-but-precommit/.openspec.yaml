@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-14
-status: draft
+status: approved
 level: process
 depends_on: [make-the-loops-self-healing, make-the-land-queue-the-one-landing-path]
 blast_radius: coupled

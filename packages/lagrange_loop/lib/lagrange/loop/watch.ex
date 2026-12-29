@@ -4022,7 +4022,7 @@ defmodule Lagrange.Loop.Watch do
     end)
   end
 
-  defp path(opts), do: opts[:path] || System.get_env("PATH", "")
+  defp path(opts), do: opts[:path] || Lagrange.Env.get("PATH", "")
 
   defp find(name, path) do
     case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do

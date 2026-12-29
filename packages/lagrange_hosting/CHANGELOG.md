@@ -8,6 +8,7 @@
 
 ### Changes
 
+- A start or restart inside an open merge whose conflicted files still hold markers runs the environment's proven commit, or `HEAD` when none is proven, in slot `"a"` on the same address; the workspace and its merge stay as they were, and the first start after the merge is resolved runs the workspace again (`sandbox/FR-1593`). `Lagrange.Hosting.site_facts/1` and `/2` name it as `open_merge: %{commit: sha, paths: [path]}`, else `nil` (`sandbox/FR-1594`).
 - The `builder_storage` and `gateway` roles' includes hand their role's tag to the tasks they load (`builder_storage`, `gateway_prewarm`), so a converge under that tag runs them (`deployment/FR-444`).
 - Depends on `lagrange_boundary` at compile time: the `Lagrange.Hosting` domain, `Lagrange.Hosting.Release` and the install task have Boundary's checks on, no longer opted out, and export the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 - Each wake is measured from the cold start a request queued to the application's first answer: `[:lagrange, :hosting, :wake, :sandbox_running]` and `[:lagrange, :hosting, :wake, :ready]` carry `duration_ms`, `environment_id`, `cause` (`visitor`, `owed`, `warm`) and `waited`, and a successful `:start` operation record with detail `wake:<cause>` keeps the duration. `Wakes.summary/1` gives the p50 and p95 of the last 7 days and whether the p95 is under the 25 s webhook bound, `Wakes.line/1` its status line (`sandbox/FR-333`, `sandbox/FR-349`).

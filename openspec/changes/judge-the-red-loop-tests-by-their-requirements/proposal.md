@@ -1,6 +1,6 @@
 ## Why
 
-Thirteen tests of `lagrange_loop` and `gatehouse_openspec` are red on main 4a73be73 on Linux. A lane that runs them cannot tell its own fault from an old one. Eight scenarios have a test that carries no tag, so the scenario links count them as unproven.
+Thirteen tests of `lagrange_loop` and `gatehouse_openspec` are red on main 4a73be73 on Linux; the loop's seven files are listed at `openspec/changes/judge-the-red-loop-tests-by-their-requirements/tasks.md:3`. A lane that runs them cannot tell its own fault from an old one. Eight scenarios have a test that carries no tag, so the scenario links count them as unproven.
 
 ## Evidence
 

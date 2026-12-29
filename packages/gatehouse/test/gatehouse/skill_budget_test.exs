@@ -25,7 +25,7 @@ defmodule Gatehouse.SkillBudgetTest do
     end
 
     @tag scenario: "verification/FR-9169/S1"
-    @tag subject: "Gatehouse.SkillBudget/descriptions-within-ceiling"
+    @tag subject: ["Gatehouse.SkillBudget/descriptions-within-ceiling", "verification/FR-9169/S1"]
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "model-invoked descriptions past the ceiling are named; typed ones are free", %{
       tmp_dir: dir
@@ -51,7 +51,7 @@ defmodule Gatehouse.SkillBudgetTest do
     end
 
     @tag scenario: "verification/FR-9169/S2"
-    @tag subject: "Gatehouse.SkillBudget/router-names-typed-skills"
+    @tag subject: ["Gatehouse.SkillBudget/router-names-typed-skills", "verification/FR-9169/S2"]
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a typed skill the router does not name, and a model-invoked router, are named", %{
       tmp_dir: dir

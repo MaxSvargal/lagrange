@@ -33,7 +33,7 @@ What the console is given today cannot answer it:
   (`apps/lagrange_console/lib/lagrange_console/waits.ex:8`).
 - `monitoring-console/FR-003` asks for forecast order and waiting or ready
   marks, not for the loop's order
-  (`openspec/changes/watch-the-platform-from-a-console-app/specs/monitoring-console/spec.md:60`).
+  (`openspec/changes/archive/2026-12-29-watch-the-platform-from-a-console-app/specs/monitoring-console/spec.md:60`).
 
 ## Evidence
 

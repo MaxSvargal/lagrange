@@ -50,7 +50,7 @@ When a proof of `lagrange-green` (`deployment/FR-9340`) fails with an exit other
 
 ## REMOVED Requirements
 
-### Requirement: `deployment/FR-295` - a landed main is proved since green, and whole each night
+### Requirement: `deployment/FR-295` - a landed main is proved since green, and whole on request
 
 **Reason**: the full proof is `mix check`, run by the host on every main move and coalesced onto the newest tip, with every tier each night (owner, 2026-12-12); a proof since green and a nightly whole-proof request are a second mechanism.
 

@@ -70,8 +70,11 @@ if [ -n "$trunk_heads" ]; then
       mix gatehouse.passed precommit "$head"
     fi
     # testing/FR-1403: the pushed commit's own ids and statuses, whatever pass is recorded or imported.
-    echo "pre-push: mix gatehouse.openspec.tree_check $head"
-    mix gatehouse.openspec.tree_check "$head"
+    base=""
+    git cat-file -e "$was^{commit}" 2>/dev/null && base="--base $was"
+    echo "pre-push: mix gatehouse.openspec.tree_check $head${base:+ $base}"
+    # shellcheck disable=SC2086 # two words or none
+    mix gatehouse.openspec.tree_check "$head" $base
   done
   exit 0
 fi

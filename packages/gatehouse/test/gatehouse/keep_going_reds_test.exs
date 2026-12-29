@@ -124,6 +124,22 @@ defmodule Gatehouse.KeepGoingRedsTest do
     assert rows(messages)["three"] =~ "not run: cheap red in one"
   end
 
+  @tag scenario: "testing/FR-1308/S3"
+  test "--stop-at-first-red stops a run whose environment keeps going", %{dir: dir} do
+    Config.put_scoped(:env, %{"GATEHOUSE_KEEP_GOING" => "1"})
+    Config.put_scoped(:cheap_env, nil)
+    File.write!(Path.join(dir, ".gatehouse.exs"), "[gates: #{inspect(Gate)}]\n")
+    :persistent_term.put(Gate, three())
+
+    assert_raise Mix.Error, fn ->
+      Mix.Tasks.Gatehouse.Run.run(["prepush", "--stop-at-first-red"])
+    end
+
+    messages = drain([])
+    assert started(messages) == ["one"]
+    assert rows(messages)["two"] =~ "not run: cheap red in one"
+  end
+
   @tag scenario: "testing/FR-1833/S1"
   test "a red is said and recorded before the run ends", %{dir: dir} do
     test = self()

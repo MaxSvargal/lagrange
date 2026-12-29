@@ -95,7 +95,7 @@
 
 ## 4. Evidence on this tree
 
-- [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
+- [x] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
   {no-behavior: a measurement; no logic}
   Note: decided by the orchestrator on 2026-11-16 (standing permission 13), the replay first gets a time limit per `mix test` run like `mix gatehouse.mutate`'s (`Gatehouse.Mutation.Runner.mix_test/6`): `--baseline-timeout` (30 minutes) and `--timeout` (ten times the run without a fault, at least 30 seconds). A fault whose run times out runs again over its unselected test files only; when that times out too, the replay names them and exits non-zero. It prints one line per function: the test files run, selected and failed.
   Note: SCR-005 (accepted 2026-11-17): the replay runs after task 1.5, with `inert_uses: ["Boundary"]` in `.gatehouse.exs`, so a miss it finds counts against the list.

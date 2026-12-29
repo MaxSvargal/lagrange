@@ -312,7 +312,8 @@ success, however many times it is recorded, including by concurrent
 transactions.
 
 A failing effect SHALL be retried up to its declared count. Each attempt
-and its last error SHALL be recorded where an operator can read them. The
+and its last error SHALL be recorded on the job that runs the effect,
+where an operator can read them through the effect's receipt. The
 action's result SHALL NOT depend on the effect: once the action has
 committed, it has succeeded.
 
@@ -326,7 +327,7 @@ committed, it has succeeded.
 
 #### Scenario: a failing effect retries and records its error {#platform/FR-021/S3}
 - **WHEN** an invitation is created and its mail effect fails twice
-- **THEN** the invitation was created, and the effect's run shows two attempts, the last error, and a state that is neither done nor discarded
+- **THEN** the invitation was created, and the effect's job shows two attempts, the last error, and a state that is neither completed nor discarded, which its receipt reads
 
 ### Requirement: `platform/FR-022` — tests capture effects instead of running them
 
@@ -448,7 +449,9 @@ The tenant SDK SHALL ship what writes an application and what a written
 application names as two packages. `lagrange_gen` SHALL hold the generators,
 the catalog items and the plan they apply, and an application SHALL list it
 for development and test only. `lagrange_app` SHALL hold every SDK module that
-generated code, or a check the platform runs inside an application, names.
+generated code, or a check the platform runs inside an application, names,
+except the `Lagrange.Resource` extension, which `lagrange_resource` holds and
+the generated application lists as a dependency (`platform/FR-251`).
 `lagrange_app` SHALL NOT depend on Igniter or on `lagrange_gen`. Neither package
 SHALL depend on an Axonn package or name an `Axonn.` module, and each SHALL
 define modules only under its own root (`LagrangeGen`, `LagrangeApp`). The
@@ -458,7 +461,7 @@ gates run in development and test only (`verification/FR-066`).
 
 #### Scenario: generated code names only the runtime library {#platform/FR-014/S1}
 - **WHEN** an application with an entity and an operation is generated, and the SDK names in its files are collected
-- **THEN** none outside `.gatehouse.exs` is an `AxonnKit.` or `LagrangeGen.` name, and each `LagrangeApp.` name is a module `lagrange_app` defines
+- **THEN** none outside `.gatehouse.exs` is an `AxonnKit.` or `LagrangeGen.` name, and each `LagrangeApp.` name is a module `lagrange_app` defines, and a `Lagrange.Resource` name is the one name outside `LagrangeApp.` that generated files may carry
 
 #### Scenario: the runtime library has no Igniter dependency {#platform/FR-014/S2}
 - **WHEN** `lagrange_app`'s dependencies and source are read
@@ -2009,7 +2012,7 @@ when the check fails. Once it has moved the pin, it SHALL refresh the
 product's `mix.lock` for the dependencies the new ref's packages pin before
 it runs the upgraders, and each entry of that lock for a dependency the
 product's `mix.exs` files do not declare SHALL take the new ref's `mix.lock`
-entry before `mix deps.update lagrange` and again before `mix deps.get`. The kernel's upgrade SHALL add the step to the
+entry before `mix deps.update lagrange` and again before `mix deps.get`, except an entry that both locks hold from hex and the product's lock holds at a higher version, which SHALL stay (`platform/FR-108/S2`). The kernel's upgrade SHALL add the step to the
 product's `precommit` gate.
 
 #### Scenario: a restated pin fails and names the fix {#platform/FR-105/S1}
@@ -2039,6 +2042,10 @@ product's `precommit` gate.
 #### Scenario: a dependency moved from hex to git keeps its children at Lagrange's versions {#platform/FR-105/S7}
 - **WHEN** the new ref's package takes a dependency by `git:` that the product's `mix.lock` holds from hex, and a hex child of it has a newer release than the one the new ref's `mix.lock` holds
 - **THEN** after `mix lagrange.upgrade` the product's `mix.lock` holds the dependency from git and the child at the new ref's version
+
+#### Scenario: an undeclared dependency the product holds ahead keeps its version {#platform/FR-105/S8}
+- **WHEN** the product's `mix.lock` holds `playwright_ex` 0.15.0 from hex as a child of a dependency it declares, its `mix.exs` files do not declare `playwright_ex`, and the new ref's `mix.lock` holds 0.9.0
+- **THEN** after `mix lagrange.upgrade` the product's `mix.lock` still holds 0.15.0 and `mix deps.get` resolves
 
 ### Requirement: `platform/FR-130` — a pin bump runs the new ref's task
 
@@ -3091,3 +3098,814 @@ product whose pin is a path dependency.
 - **GIVEN** a product pinned to a commit of `origin/main`, and another pinned by `path:`
 - **WHEN** the `framework_pin` step runs for each
 - **THEN** both pass
+
+### Requirement: `platform/FR-344` - `mail` and `sms` are catalog items, and a text with no provider is recorded and not sent
+
+`lagrange_hosting` SHALL declare `mail` and `sms` items of `kind:
+integration`. An environment of a project with the `sms` item SHALL
+receive `SMS_URL` and `SMS_TOKEN`. A text posted there SHALL be
+validated as the kernel's `:sms` direction validates it. With no active
+`:sms` connection for the project's organization, the text SHALL be
+recorded with outcome `not_sent` and the reason that no SMS provider is
+connected, and no request SHALL leave the platform. With one, the text
+SHALL be delivered through it.
+
+#### Scenario: the catalog lists both items {#platform/FR-344/S1}
+- **WHEN** a product reads the item declarations of its installed packages
+- **THEN** `mail` and `sms` are listed with `kind: integration`
+
+#### Scenario: a text with no provider is recorded only {#platform/FR-344/S2}
+- **GIVEN** a project with the `sms` item and no `:sms` connection
+- **WHEN** the application posts `{to: "+15550100", text: "Your order is ready"}` with its token
+- **THEN** the answer is 202 and one outcome row reads `not_sent` with the reason
+- **AND** no outside request is made
+
+#### Scenario: an invalid text is refused with the direction's reason {#platform/FR-344/S3}
+- **WHEN** the application posts a text with an empty phone
+- **THEN** the answer is 422 naming "an SMS names no phone", and no row is written
+
+### Requirement: `platform/FR-362` - payments and sign-in providers are connections of their organization
+
+The kernel SHALL declare the directions `:payments` and `:sign_in`, used
+by call. A product SHALL declare the providers it offers for each, and an
+organization SHALL connect them under `platform/FR-289` to
+`platform/FR-293`: a check before activation, one default per direction,
+credentials no member reads. `Lagrange.Integrations.use/3` SHALL hand a
+provider the context of the organization's connection, and every call it
+makes SHALL be logged masked.
+
+#### Scenario: a payment starts with the organization's own keys {#platform/FR-362/S1}
+- **GIVEN** organization O with an active `:payments` connection to the fake provider holding key "sk-o"
+- **WHEN** a payment is started through `use(O, :payments, fun)`
+- **THEN** the provider receives "sk-o", the exchange log holds the call with "sk-o" masked, and organization P's connection is never read
+
+#### Scenario: an unchecked payments connection is not used {#platform/FR-362/S2}
+- **WHEN** an owner creates a `:payments` connection whose check answers "invalid key" and a payment is asked through it
+- **THEN** the connection stays a draft and the payment is refused as "no connection"
+
+### Requirement: `platform/FR-363` - a product learns what a need lacks and which providers would meet it
+
+`Lagrange.Integrations.missing/2` SHALL answer, for each need (a
+direction, features and an optional currency) that no active connection
+of the organization meets, the declared providers whose stated features
+and currencies meet it, and nothing for a need already met. A stub
+provider SHALL NOT be offered in production (`platform/FR-289`).
+
+#### Scenario: rubles need a ruble provider {#platform/FR-363/S1}
+- **GIVEN** a product declaring Stripe and Tochka for `:payments`, and an organization with no payments connection
+- **WHEN** `missing/2` is asked for `%{direction: :payments, features: [:one_time], currency: "RUB"}`
+- **THEN** it answers that need with the providers whose currencies include RUB
+
+#### Scenario: a met need answers nothing {#platform/FR-363/S2}
+- **WHEN** the organization activates a connection meeting the need and asks again
+- **THEN** `missing/2` answers an empty list
+
+#### Scenario: a recurring need skips one-time providers {#platform/FR-363/S3}
+- **WHEN** a need asks for `[:recurring]` and the organization's only connection is to a provider without it
+- **THEN** the need is answered with the declared providers that state `:recurring`
+
+### Requirement: `platform/FR-364` - a provider's callback is read through its connection and never trusted
+
+An inbound callback SHALL be routed by the connection id in its path. The
+provider SHALL verify it with that connection's credentials, and the
+payment SHALL be fetched again through the same connection before any
+state changes. A callback for an unknown, archived or other
+organization's connection SHALL change nothing and SHALL be answered with
+the provider's refused status.
+
+#### Scenario: a forged paid callback changes nothing {#platform/FR-364/S1}
+- **WHEN** a callback claims payment "p1" paid and the fetch through the connection answers it pending
+- **THEN** nothing is marked paid and the fetch is logged
+
+#### Scenario: a callback names another organization's connection {#platform/FR-364/S2}
+- **WHEN** a callback on organization O's host names organization P's connection
+- **THEN** it is refused as unknown and nothing of P is read
+
+### Requirement: `platform/FR-239` - a submitted form returns the person to the address they sent it from
+
+After a person submits a form on a generated page, saved or refused,
+they SHALL land on the address they submitted it from, path and query,
+in both renders. A plain form SHALL return only to an address the
+application serves; any other address SHALL fall back to the page the
+form belongs to.
+
+#### Scenario: a searched list stays searched {#platform/FR-239/S1}
+- **GIVEN** a plain page with a searched and paged list at `/?q=milk&page=2`
+- **WHEN** the person adds a row there, and then submits the same form with a required input blank
+- **THEN** both responses redirect to `/?q=milk&page=2`, and the refused one shows the refusal there
+
+#### Scenario: a live page keeps its address {#platform/FR-239/S2}
+- **GIVEN** a live page at `/?q=milk`
+- **WHEN** the person adds a row there
+- **THEN** the page's address is still `/?q=milk`
+
+#### Scenario: an address on another host is not followed {#platform/FR-239/S3}
+- **GIVEN** a plain page's form
+- **WHEN** it is posted with `_return` set to `//elsewhere.example/` or to a path the application does not serve
+- **THEN** the redirect goes to the form's own page
+
+### Requirement: `platform/FR-306` - an organization connects its own mail server, checked before use
+
+An owner SHALL connect an organization's own mail server by its address,
+port, TLS mode, user name, password and sender. Activating the connection
+SHALL log in to the server without sending mail, and SHALL leave the
+connection a draft with the server's answer when the login fails. A server
+whose address resolves to a private, loopback or link-local address SHALL
+be refused before any connection is made.
+
+#### Scenario: a wrong password stays a draft {#platform/FR-306/S1}
+- **GIVEN** a test SMTP server with TLS that refuses the login with `535 5.7.8 Authentication failed`
+- **WHEN** an owner activates a connection to it with a wrong password
+- **THEN** the connection stays a draft, shows the server's answer, and the server received no message
+
+#### Scenario: a private address is refused {#platform/FR-306/S2}
+- **WHEN** an owner activates a connection whose server name resolves to `10.0.0.5`
+- **THEN** the connection stays a draft with "address not allowed", and no connection to that address was made
+
+### Requirement: `platform/FR-307` - an organization's mail leaves through its own server, over verified TLS, from its own address
+
+A mail sent through an organization's connection SHALL go to its server
+over TLS that verifies the server's certificate and name, SHALL carry the
+connection's sender address and name, and SHALL carry a message id built
+from the message's stable reference, so a resend after a lost reply is the
+same mail to a mail program.
+
+#### Scenario: delivered from the organization's address {#platform/FR-307/S1}
+- **GIVEN** an active connection to a test SMTP server with a certificate from the test authority and sender `Studio <office@studio.test>`
+- **WHEN** a mail is delivered through it
+- **THEN** the server received it over TLS with `From: Studio <office@studio.test>`, and its `Message-ID` is built from the message's reference
+
+#### Scenario: a certificate for another name is refused {#platform/FR-307/S2}
+- **GIVEN** a test server whose certificate names `other.test`
+- **WHEN** a mail is delivered through a connection to `smtp.studio.test`
+- **THEN** no mail is sent, and the delivery fails as transient with a certificate error
+
+### Requirement: `platform/FR-308` - the server's answer decides what happens to the mail
+
+The provider SHALL answer a mail the server accepted with its reply as the
+receipt; a refusal for a wrong or missing login as one that needs a person;
+any other permanent refusal as permanent for that mail; a temporary
+refusal, a dropped connection or a timeout as transient.
+
+#### Scenario: four answers {#platform/FR-308/S1}
+- **WHEN** the test server answers `250 2.0.0 queued as 7F3`, `535 5.7.8`, `550 5.1.1 no such user` and `451 4.3.0 try later` to four mails
+- **THEN** the provider answers accepted with receipt `queued as 7F3`, a failure needing a person, a permanent failure, and a transient failure, in that order
+
+### Requirement: `platform/FR-309` - notifications use the organization's mail when it has one, and sign-in mail never does
+
+A notification by email for a person of an organization SHALL be sent
+through the organization's default active mail connection when one exists,
+and through the platform's mailer otherwise or when that delivery fails.
+Mail about signing in or the account itself SHALL always be sent through
+the platform's mailer.
+
+#### Scenario: no connection, platform mailer {#platform/FR-309/S1}
+- **GIVEN** an organization with no mail connection and a product declaring the kernel mail channel adapter
+- **WHEN** a notification by email is sent to one of its members
+- **THEN** the platform mailer sent it from the platform's address
+
+#### Scenario: a paused connection falls back once {#platform/FR-309/S2}
+- **GIVEN** an organization whose default mail connection is paused
+- **WHEN** a notification by email is sent to one of its members
+- **THEN** the platform mailer sent it once, and the organization's server received nothing
+
+#### Scenario: sign-in mail stays on the platform {#platform/FR-309/S3}
+- **GIVEN** an organization with an active default mail connection
+- **WHEN** one of its members asks for a sign-in link
+- **THEN** the platform mailer sent the link, and the organization's server received nothing
+
+### Requirement: `platform/FR-310` - each mail exchange is logged without its secrets
+
+Every exchange with an organization's mail server SHALL be recorded in the
+exchange log with the server, port, TLS mode, sender, number of
+recipients, size and the server's reply, and SHALL NOT contain the
+password, in clear or in any encoding the login used.
+
+#### Scenario: a logged login carries no password {#platform/FR-310/S1}
+- **GIVEN** a connection whose password is `Pa55-word!`
+- **WHEN** a mail is delivered and the exchange log entry is read
+- **THEN** the entry names the server, port 465, `ssl`, the sender, 1 recipient, the size and `250 2.0.0 queued as 7F3`, and neither the password nor its base64 form, alone or as `\0user\0password`, appears in the entry or the application log
+
+### Requirement: `platform/FR-109` — a git-pinned dependency's ref sits on its release line
+
+Each git-pinned dependency's ref SHALL be reachable from a branch that the dependency's pin row names. A row naming a branch other than the dependency's release branch SHALL carry an owner and an end date. The gate SHALL fail a ref that no named branch holds, naming the dependency, the ref and the branches that do hold it.
+
+#### Scenario: a ref on a side branch only {#platform/FR-109/S1}
+- **GIVEN** a pin row naming `main` for a dependency whose ref only `sandbox-gateway` holds
+- **WHEN** the gate runs
+- **THEN** it fails naming the dependency, the ref and `sandbox-gateway`
+
+#### Scenario: recorded debt {#platform/FR-109/S2}
+- **GIVEN** a row naming `sandbox-gateway` with an owner and an end date still ahead
+- **WHEN** the gate runs on that ref
+- **THEN** it passes and reports the row as debt
+
+#### Scenario: a ref on the release branch {#platform/FR-109/S3}
+- **GIVEN** a row naming `main` and a ref that `main` holds
+- **WHEN** the gate runs
+- **THEN** it passes
+
+### Requirement: `platform/FR-129` — a git-pinned dependency's ref sits in a release tag
+
+Each git-pinned dependency's ref SHALL be an ancestor of, or equal to, a release tag of that dependency. A pin row MAY waive this with an owner and an end date. The gate SHALL fail a ref that no release tag holds and no live waiver covers, naming the dependency, the ref and the newest release tag on the row's branch.
+
+#### Scenario: an untagged ref {#platform/FR-129/S1}
+- **GIVEN** a pin row with no tag waiver and a ref that no release tag holds
+- **WHEN** the gate runs
+- **THEN** it fails naming the dependency, the ref and the newest release tag on the row's branch
+
+#### Scenario: a tag cut without the pinned commit {#platform/FR-129/S2}
+- **GIVEN** a release tag on `main` whose history lacks the pinned ref
+- **WHEN** the gate runs
+- **THEN** that tag does not satisfy the check, and the gate fails
+
+#### Scenario: a tagged ref {#platform/FR-129/S3}
+- **GIVEN** a ref that a release tag holds
+- **WHEN** the gate runs
+- **THEN** it passes
+
+#### Scenario: a waived tag {#platform/FR-129/S4}
+- **GIVEN** a row waiving the tag with an owner and an end date still ahead
+- **WHEN** the gate runs on an untagged ref
+- **THEN** it passes and reports the row as debt
+
+### Requirement: `platform/FR-373` - the upgrade reads a product's sources only when a step applies, without a per-file timeout
+
+`Lagrange.Product.Upgrade.run/5` SHALL read a product's sources only when an
+upgrade step lies between the two refs, read them with bounded concurrency and
+no per-file timeout, and on failure name every file that does not parse at once.
+
+#### Scenario: no step applies {#platform/FR-373/S1}
+- **GIVEN** a product with sources that do not parse and no step between the refs
+- **WHEN** the upgrade runs
+- **THEN** it reads no source and fails on nothing
+
+#### Scenario: every unparseable file at once {#platform/FR-373/S2}
+- **GIVEN** a product whose `lib/bad.ex` and `test/bad_test.exs` do not parse
+- **WHEN** an upgrade step applies
+- **THEN** the upgrade fails naming both files and not the good one
+
+### Requirement: `platform/FR-332` — the components pages call and the generator's dependency list are stated
+
+`LagrangeWeb.Layouts` and `LagrangeWeb.Live.PasskeyOffer` SHALL be tagged `tier: :public`, and `LagrangeGen` SHALL be tagged `tier: :extension`. Each SHALL have its public functions in its package's `api.snapshot`.
+
+#### Scenario: the web kit's page components are public {#platform/FR-332/S1}
+- **WHEN** the web kit's moduledoc metadata and `api.snapshot` are read
+- **THEN** `LagrangeWeb.Layouts` and `LagrangeWeb.Live.PasskeyOffer` carry `tier: :public`, and the snapshot lists `LagrangeWeb.Layouts.flash_group/1` and `LagrangeWeb.Live.PasskeyOffer.notice/1`
+
+#### Scenario: the generator's dependency list is an extension point {#platform/FR-332/S2}
+- **WHEN** the generator's moduledoc metadata and `api.snapshot` are read
+- **THEN** `LagrangeGen` carries `tier: :extension`, and the snapshot lists `LagrangeGen.dependencies/0`
+
+### Requirement: `platform/FR-224` — setup runs the registered extensions' steps
+
+A release's setup SHALL run the kernel's steps, then each registered extension's declared setup steps in registration order, with the product's own extension last, and SHALL report each step by name as `ok`, `skipped` or `FAILED`. A step name that two extensions declare SHALL stop setup before any step runs. The host's setup units SHALL run the framework's setup unless the product names its own module.
+
+#### Scenario: framework seeds run without a product module {#platform/FR-224/S1}
+- **GIVEN** a product with model access and billing registered and no `Release` module
+- **WHEN** the setup unit runs
+- **THEN** it prints `setup: migrate ok`, `setup: seed_plan_caps ok` and `setup: seed_billing_plans ok`, in that order
+
+#### Scenario: a duplicate step name {#platform/FR-224/S2}
+- **GIVEN** two registered extensions that both declare a step named `seed`
+- **WHEN** setup runs
+- **THEN** it halts with status 1 naming both extensions, and no step has run
+
+### Requirement: `platform/FR-225` — an extension declares its operator commands
+
+An extension MAY declare operator commands, each a name, a function and a one-line summary. `mix lagrange.op NAME` in development and the release's operator entry point SHALL run the declared function, print its result, and exit non-zero on error. An unknown name SHALL list the declared ones.
+
+#### Scenario: a declared command runs in a release {#platform/FR-225/S1}
+- **GIVEN** the accounts extension declares `telegram.register`
+- **WHEN** the operator evaluates `Lagrange.Platform.Release.op("telegram.register", [])` in the release
+- **THEN** the webhook is registered and the result is printed
+
+#### Scenario: an unknown command {#platform/FR-225/S2}
+- **WHEN** the developer runs `mix lagrange.op nope`
+- **THEN** it exits non-zero listing the declared commands with their summaries
+
+### Requirement: `platform/FR-226` — the mailer checks its configuration at boot
+
+A production boot SHALL stop, naming what is missing, when no mailer adapter is configured or the configured adapter lacks its key. A boot in another environment SHALL log the same message and continue.
+
+#### Scenario: production without a mail key {#platform/FR-226/S1}
+- **GIVEN** a production release configured for the UnisenderGo adapter with no `UNISENDER_GO_API_KEY`
+- **WHEN** it boots
+- **THEN** the boot stops naming `UNISENDER_GO_API_KEY`
+
+### Requirement: `platform/FR-227` — development reads the project's `.env`
+
+A product that imports the framework's development env file SHALL have the variables of its project's `.env` set at config time, outside production, with a variable already set in the environment winning. In a git worktree without its own `.env`, the main checkout's `.env` SHALL be read.
+
+#### Scenario: a worktree reads the main checkout's file {#platform/FR-227/S1}
+- **GIVEN** a worktree with no `.env` and a main checkout whose `.env` sets `LAGRANGE_AI_ANTHROPIC_KEY`
+- **WHEN** the developer runs `mix run -e 'IO.puts System.get_env("LAGRANGE_AI_ANTHROPIC_KEY") != nil'` in the worktree
+- **THEN** it prints `true`
+
+### Requirement: `platform/FR-228` — every variable a package reads has an owning row
+
+Every `LAGRANGE_*` environment variable that the kernel or a package contributing `lagrange_extensions` reads through `System.get_env/fetch_env` or `Lagrange.Env.get/fetch`, in `lib` outside `lib/mix/` and outside a `quote`, SHALL be declared by an extension's `config_keys` row, except the suite and tooling switches the guard names: `LAGRANGE_PATH`, `LAGRANGE_DB_HOST`, `LAGRANGE_DB_PORT`, `LAGRANGE_INTEGRATION_CLI` and `LAGRANGE_TEST_DB_*`. The framework SHALL declare the endpoint's bind address, the sandbox database password and maintenance database, and the sandbox credential key. A product SHALL read none of them by hand.
+
+#### Scenario: the bind address from the framework {#platform/FR-228/S1}
+- **GIVEN** a product with no runtime config for its endpoint's address and `LAGRANGE_HTTP_BIND=127.0.0.1`
+- **WHEN** it boots
+- **THEN** the endpoint listens on `127.0.0.1` only
+
+#### Scenario: an undeclared read fails the suite {#platform/FR-228/S2}
+- **GIVEN** a package `lib` file that reads `LAGRANGE_NEW_THING` and no extension that declares it
+- **WHEN** the kernel's suite runs
+- **THEN** a test fails naming the variable, the file and the line
+
+### Requirement: `platform/FR-229` — the framework exports a rehearsal copy
+
+The framework SHALL export a product's database for a restore rehearsal with no product module, applying each registered extension's declared rewrites in order. The host's rehearsal unit SHALL call the framework's export unless the product names its own module.
+
+#### Scenario: hosting's credentials are re-encrypted in the export {#platform/FR-229/S1}
+- **GIVEN** a product with hosting registered and an application credential encrypted under the production key
+- **WHEN** the rehearsal export runs with a rehearsal key
+- **THEN** the exported credential decrypts under the rehearsal key and not under the production key
+
+### Requirement: `platform/FR-230` — a renamed worker's queued jobs follow the rename
+
+An extension MAY declare former worker names, each mapped to one of its own current modules. Setup and boot SHALL rewrite each job that is not yet complete and names a former worker to name its current module, so that no queued job fails for a renamed module.
+
+#### Scenario: a queued job of a renamed worker runs {#platform/FR-230/S1}
+- **GIVEN** an available job whose worker is a declared former name
+- **WHEN** the release boots and the queue runs
+- **THEN** the job runs as the current module and completes
+
+### Requirement: `platform/FR-231` — hosting is the default hosting port
+
+When lagrange_hosting is registered and the product configures no hosting port, the platform's hosting port SHALL resolve to hosting's own adapter. A port the product configures SHALL win.
+
+#### Scenario: no product adapter {#platform/FR-231/S1}
+- **GIVEN** hosting registered and no `Lagrange.Platform.Ports.Hosting` configured
+- **WHEN** the platform asks the hosting port for an application's status
+- **THEN** hosting's adapter answers
+
+### Requirement: `platform/FR-141` - an upgrade that retargets a call names each call site and its new answers
+
+An upgrade step that rewrites calls of one function into calls of
+another SHALL print one notice per rewritten call. The notice SHALL name
+the file and line and the answers the new function gives that the old
+one did not, as the step states them. A step that rewrote no call SHALL
+print nothing.
+
+#### Scenario: two call sites {#platform/FR-141/S1}
+- **GIVEN** a product whose two files call `Lagrange.Engine.signal/4`
+- **WHEN** the upgrade step `2917ace1` runs
+- **THEN** both calls name `Lagrange.Engine.Port.AgentRuns.signal/4`, and the upgrade prints two notices, each naming its file and line and `{:error, %Refused{reason: :run_finished}}`
+
+#### Scenario: nothing to retarget {#platform/FR-141/S2}
+- **GIVEN** a product with no call of `Lagrange.Engine.signal/4`
+- **WHEN** the upgrade step `2917ace1` runs
+- **THEN** no file changes and no notice names the step
+
+### Requirement: `platform/FR-284` - each logged outside call leaves one entry, even when its caller rolls back
+
+An outside call made through the platform's call path with a log context
+SHALL leave exactly one exchange entry, with the organization, the
+references the context names (connection, message), the operation, a
+summary of request and response bounded in size, the duration and the
+outcome (success, or the failure's kind). The entry SHALL be kept when the
+transaction around the call rolls back. A call without a log context SHALL
+leave no entry.
+
+#### Scenario: a refused call is recorded {#platform/FR-284/S1}
+- **GIVEN** a stub provider that answers 422 with a JSON error body
+- **WHEN** platform code calls it with a log context naming organization O, connection C and message M
+- **THEN** one entry exists in O for C and M with outcome `refused`, the status, the error body's text and a duration
+
+#### Scenario: a rollback keeps the entry {#platform/FR-284/S2}
+- **WHEN** the call of S1 is made inside a transaction that then rolls back
+- **THEN** the entry of S1 still exists
+
+#### Scenario: no context, no entry {#platform/FR-284/S3}
+- **WHEN** the same call is made without a log context
+- **THEN** no entry is written and the result equals that of S1
+
+### Requirement: `platform/FR-285` - no secret reaches an entry in any form
+
+An entry SHALL NOT hold a secret value the log context names, in its plain,
+URL-encoded, Base64 or HTTP Basic form, nor the value of a header or body
+key the platform treats as sensitive, in JSON, form or query encoding. A
+masked value SHALL be replaced by one marker, and the rest of the summary
+SHALL stay readable.
+
+#### Scenario: a secret in every encoding is masked {#platform/FR-285/S1}
+- **GIVEN** secret "p@ss w0rd/1" named in the log context
+- **WHEN** a call sends it in a query string, a form body, a JSON body, a Basic header and a Base64 field
+- **THEN** the entry holds none of the five encodings and holds the marker in each place
+
+#### Scenario: sensitive keys are masked without being named {#platform/FR-285/S2}
+- **WHEN** a call sends header `X-Api-Key`, JSON key `password` and query key `token` with values the context does not name
+- **THEN** the entry holds the marker for each value and keeps every other header and key
+
+#### Scenario: masking is total over generated input {#platform/FR-285/S3}
+- **WHEN** the redactor runs over generated bodies that embed generated secrets in the forms of S1
+- **THEN** no output holds any of the secrets in any of those forms
+
+### Requirement: `platform/FR-286` - the failure a caller sees and the platform's log are masked too
+
+When a logged call fails, the error returned to the caller and every log
+line the call path writes SHALL be masked as entries are, so a product that
+stores or prints the error SHALL NOT leak a secret the log context named.
+
+#### Scenario: an error carrying the credential is masked {#platform/FR-286/S1}
+- **GIVEN** a stub that answers 401 and echoes the request's Authorization header in its body
+- **WHEN** platform code calls it with a log context naming the credential and inspects the returned error
+- **THEN** the inspected error and the captured log hold the marker and not the credential
+
+### Requirement: `platform/FR-287` - members read their organization's entries, and old entries expire
+
+A member of an organization SHALL read its entries for one connection or
+one message, newest first and a page at a time. Nobody SHALL read another
+organization's entries. Entries SHALL be removed after a retention age the
+environment configures, by a declared prune (`platform/FR-026`).
+
+#### Scenario: entries of a message, in order {#platform/FR-287/S1}
+- **GIVEN** three entries for message M in organization O
+- **WHEN** a member of O reads the entries for M
+- **THEN** they get the three, newest first
+
+#### Scenario: another organization reads nothing {#platform/FR-287/S2}
+- **WHEN** a member of organization P reads the entries for M of O by M's id
+- **THEN** they get none
+
+### Requirement: `platform/FR-288` - a product logs an outside call with one option
+
+A product SHALL get a redacted, rollback-proof exchange entry by passing a
+log context to the platform's call path, naming the organization, its
+references and its secrets, and SHALL write no logging, masking or
+transaction code for it. A product's own masking rule SHALL be addable by
+naming extra sensitive keys in the context.
+
+#### Scenario: a fixture provider logs by option {#platform/FR-288/S1}
+- **GIVEN** a fixture product adapter whose only logging code is the log context on its call, with extra sensitive key `pin`
+- **WHEN** it calls a stub sending `pin` and a named secret
+- **THEN** one entry exists, masking both
+
+### Requirement: `platform/FR-318` - an app takes a Lagrange package with one call
+
+A product `mix.exs` SHALL take each Lagrange package as `{:name,
+lagrange(:name)}`, optionally followed by options of its own, where the
+private function `lagrange/1` SHALL return `path:` the package directory
+under `LAGRANGE_PATH`, else under the umbrella root's `deps/lagrange`, and
+`env: Mix.env()`. `lagrange_kernel.upgrade` SHALL rewrite each `path:` into
+the checkout, with or without `env: Mix.env()`, into that form, keep every
+other option of the line, define `lagrange/1` once per file, and remove an
+attribute that held the checkout path once nothing reads it. A line it
+cannot rewrite SHALL stay as it is and SHALL be reported by file and line.
+`Lagrange.Product.Wiring.findings/1` SHALL name a `path:` into the checkout
+outside `lagrange/1` and an `env:` written beside a `lagrange/1` call. No
+finding SHALL fail a build.
+
+#### Scenario: the upgrade rewrites an attribute form {#platform/FR-318/S1}
+- **GIVEN** a fixture app `mix.exs` with `@lagrange System.get_env("LAGRANGE_PATH") || Path.expand("../../deps/lagrange", __DIR__)` and `{:lagrange_engine, path: "#{@lagrange}/packages/lagrange_engine", env: Mix.env(), only: :test}`
+- **WHEN** `mix lagrange_kernel.upgrade` runs
+- **THEN** the line reads `{:lagrange_engine, lagrange(:lagrange_engine) ++ [only: :test]}`, the attribute is gone, `lagrange/1` is defined once, and a second run changes nothing
+
+#### Scenario: the call follows the variable {#platform/FR-318/S2}
+- **GIVEN** the rewritten app of S1 and `LAGRANGE_PATH` naming a fixture framework clone
+- **WHEN** `mix deps.loadpaths` runs
+- **THEN** `lagrange_engine` loads from that clone, and with the variable unset it loads from `deps/lagrange/packages/lagrange_engine`
+
+#### Scenario: a hand form is named {#platform/FR-318/S3}
+- **GIVEN** an app `mix.exs` holding one `path:` into the checkout and one `lagrange(:lagrange_kernel) ++ [env: :test]`
+- **WHEN** `Lagrange.Product.Wiring.findings/1` runs
+- **THEN** it names both lines with the form to write, and `mix compile` still exits 0
+
+#### Scenario: an unparsed line is kept {#platform/FR-318/S4}
+- **GIVEN** an app `mix.exs` whose Lagrange line builds its path through a local variable
+- **WHEN** `mix lagrange_kernel.upgrade` runs
+- **THEN** the line is unchanged and the report names its file and line
+
+### Requirement: `platform/FR-319` - one dependency fetch gives a product what its tests compile
+
+A Lagrange package SHALL NOT declare `optional: true` a dependency its own
+compile needs in the env a product loads it in, and a package a product
+takes `only: :test` SHALL NOT limit its own dependencies with `only:`. A
+product whose apps take `lagrange_test_kit_web` `only: :test` SHALL compile
+its tests after one `mix deps.get` run in `:dev`. A kernel test over every
+`packages/*/mix.exs` SHALL fail on a package `mix.exs` that breaks either rule, naming the package,
+the dependency and the line.
+
+#### Scenario: a dev fetch is enough for the tests {#platform/FR-319/S1}
+- **GIVEN** a fixture product whose web app takes `lagrange_test_kit_web` through `lagrange/1` with `only: :test`, and an empty `deps`
+- **WHEN** `mix deps.get` runs with `MIX_ENV` unset, then `MIX_ENV=test mix compile`
+- **THEN** both exit 0 and `deps/phoenix_test` and `deps/phoenix_test_playwright` exist
+
+#### Scenario: a hidden need is refused {#platform/FR-319/S2}
+- **GIVEN** a fixture package declaring `{:igniter, "~> 0.6", optional: true}` and a module that calls `Igniter` outside `Code.ensure_loaded?/1`
+- **WHEN** the package dependency test runs
+- **THEN** it fails naming the package, `igniter` and the line
+
+#### Scenario: gatehouse compiles without a product line {#platform/FR-319/S3}
+- **GIVEN** a fixture product taking `gatehouse` through `lagrange/1` with no `igniter` line of its own
+- **WHEN** `MIX_ENV=test mix compile` runs after `mix deps.get`
+- **THEN** it exits 0
+
+### Requirement: `platform/FR-320` - the test template compiles from the product's lock
+
+`Lagrange.Platform.Release.Template.build/3`, run inside a product, SHALL
+resolve every dependency it compiles from the product's `mix.lock`. When
+the product's lock and the framework checkout's lock name different
+versions of a dependency the template compiles, the build SHALL print one
+line per dependency naming both versions and SHALL go on. It SHALL fail
+only when the product's lock does not resolve, naming the dependency and
+the `mix deps.get` to run.
+
+#### Scenario: a patch drift builds {#platform/FR-320/S1}
+- **GIVEN** a fixture product whose lock has `rewrite` 1.3.1 and `phoenix` 1.8.17, and a framework checkout whose lock has 1.3.0 and 1.8.16
+- **WHEN** the template builds
+- **THEN** it exits 0, compiles `rewrite` 1.3.1, and prints both versions of each
+
+#### Scenario: an unresolved lock names the fetch {#platform/FR-320/S2}
+- **GIVEN** the product of S1 with `deps/rewrite` missing
+- **WHEN** the template builds
+- **THEN** it fails naming `rewrite` and `mix deps.get`
+
+### Requirement: `platform/FR-250` - a generated organization-scoped resource carries the derived policy
+
+`LagrangeGen.Resources.Scoped` SHALL write a resource of scope `organization`
+with the `Lagrange.Resource` extension and a `tenant_isolation` block, so
+that the row-level security policy of `platform/FR-078`, derived on its
+multitenancy attribute `organization_id` by `platform/FR-248`, appears in the
+migration and the snapshot `mix ash.codegen` writes for it. The block SHALL
+declare `isolated?(:by_check)` with a reason naming the member and role
+checks. A resource of scope `account` SHALL be written as before. The
+`lagrange_gen` suite SHALL generate an organization-scoped sample, compile it
+and read the snapshot of its table, and SHALL fail when the generated
+resource lacks the extension.
+
+#### Scenario: the template names the extension and the isolation {#platform/FR-250/S1}
+- **WHEN** a plan with an organization-scoped entity is rendered
+- **THEN** the entity's resource declares `extensions: [Lagrange.Resource]`, `strategy :attribute` on `organization_id`, and a `tenant_isolation` block with `isolated?(:by_check)` and a non-blank reason
+- **AND** the file compiles with its domain and repo and passes the extension's verifiers
+
+#### Scenario: the generated snapshot carries the policy {#platform/FR-250/S2}
+- **GIVEN** the sample of S1 compiled
+- **WHEN** the migration generator writes its snapshot
+- **THEN** the snapshot's custom statements hold the `lagrange_tenant_policy` statement on `organization_id`
+- **AND** the generated migration creates the policy and its `down` drops it
+
+#### Scenario: a template without the extension fails the sample {#platform/FR-250/S3}
+- **GIVEN** a template that writes the organization resource without `Lagrange.Resource`
+- **WHEN** the sample test of S2 runs
+- **THEN** it fails, naming the missing policy in the snapshot
+
+#### Scenario: an account-scoped resource is unchanged {#platform/FR-250/S4}
+- **WHEN** a plan with an account-scoped entity is rendered
+- **THEN** its resource has no `Lagrange.Resource` extension, no `tenant_isolation` block and no policy statement
+
+### Requirement: `platform/FR-251` - a generated application depends on the library that provides the extension
+
+`LagrangeGen.dependencies/0` SHALL list `lagrange_resource`, vendored beside
+`lagrange_app`, so that a generated resource naming `Lagrange.Resource`
+resolves in the application's own build. `lagrange_app` SHALL NOT gain a
+dependency on `lagrange_resource` or on `lagrange_gen`.
+
+#### Scenario: the scaffold lists the library {#platform/FR-251/S1}
+- **WHEN** `LagrangeGen.dependencies/0` is read
+- **THEN** it holds a `lagrange_resource` entry with a vendored path, and `lagrange_app`'s `mix.exs` lists no `lagrange_resource` dependency
+
+### Requirement: `platform/FR-278` - the pushed-ref check reads the remote whatever git configuration it inherits
+
+The pushed-ref check of `platform/FR-272` SHALL list the branches and tags
+of the pin's `git:` URL with every `GIT_CONFIG_COUNT` redirect it
+inherits cleared, so a run started by another `mix lagrange.upgrade`
+(the hand-off) reads the same remote as the run that started it.
+
+#### Scenario: a handed-off run accepts the remote's main {#platform/FR-278/S1}
+- **GIVEN** the fixture product of `platform/FR-272/S2`, and the task started as a child process whose environment sets `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=url.<checkout>.insteadOf` and `GIT_CONFIG_VALUE_0=<remote>`, where the checkout holds C on no branch
+- **WHEN** `mix lagrange.upgrade C --handed-off` runs in that child
+- **THEN** it exits 0, the pin names C, and the output holds no "is on no branch or tag"
+
+### Requirement: `platform/FR-317` - a raise lane moves one pin and hands on only a green lane
+
+`mix lagrange.loop raise DEP [--to SHA]`, run in a consumer's checkout,
+SHALL raise the consumer's pin of the git dependency DEP to SHA, by
+default the dependency's target: the commit of `green` on the dependency's
+internal mirror the estate names (on the dev server the bare repository
+under `/srv/git`, the remote `dev1`), never a public host such as GitHub,
+or of `main` when that mirror has no `green`. A pin whose `git:` URL names
+another host SHALL have that URL moved, in the same `raise` step, to the
+URL the estate gives for the internal mirror. It SHALL work in a new lane worktree on the branch
+`lane/pin-DEP-SHORT` (SHORT the first 8 characters of SHA) cut from the
+consumer's base tip, and SHALL run four steps in this order: `raise`,
+which moves the `ref:` of DEP in the root `mix.exs` and the DEP line of
+`mix.lock` together to SHA, through `mix lagrange.upgrade SHA` when DEP is
+`lagrange` (`platform/FR-075`, `platform/FR-130`) and through `mix
+deps.update DEP` otherwise; `deps.get`; `precommit`, the consumer's commit
+gate; and `hand`. When every step passes it SHALL commit the lane once,
+with the trailer `Pin-Raise: DEP OLD..SHA`, and hand it on: push it to the
+consumer's mirror as `PREFIXpin-DEP-SHORT` when the consumer sets the
+intake prefix of `coding-loop/FR-599`, else enqueue the lane branch in the
+consumer's land queue. When a step fails it SHALL commit nothing and hand
+nothing on, SHALL leave the consumer's base branch, `mix.exs` and
+`mix.lock` as they were, SHALL remove the lane worktree and its branch,
+and SHALL keep one open inbox item keyed `pin-raise:DEP` that names SHA,
+the first failing step and the last lines of its output; a raise of DEP
+that passes SHALL close that item. Before any step, writing nothing, it
+SHALL refuse a SHA that is not a descendant of the pinned commit, and a
+DEP the root `mix.exs` does not pin by a git `ref:`, naming the pin and
+the form of `platform/FR-271`. The steps of `mix lagrange.upgrade` SHALL
+be reported under their own names, so the first failing step of a
+Lagrange raise may be an upgrader.
+
+#### Scenario: a green raise is handed to the train {#platform/FR-317/S1}
+- **GIVEN** a fixture consumer with a bare mirror whose `main` pins commit A of a bare fixture dependency, the dependency's mirror with `green` at G, a descendant of A, intake prefix `train/` and a stub precommit that exits 0
+- **WHEN** `mix lagrange.loop raise dep` runs in the consumer
+- **THEN** the consumer's mirror holds `train/pin-dep-` and G's first 8 characters, whose one new commit changes only `mix.exs` and `mix.lock` to G and carries `Pin-Raise: dep A..G`, the consumer's `main` is unchanged, and no `pin-raise:dep` item is open
+
+#### Scenario: a red precommit keeps the old pin and names the step {#platform/FR-317/S2}
+- **GIVEN** the consumer of S1 and a stub precommit that prints `1 test failed` and exits 1
+- **WHEN** the raise runs, and then runs again
+- **THEN** the consumer's mirror holds no new branch, its `main` still pins A in `mix.exs` and `mix.lock`, the lane worktree and branch are gone, and one `pin-raise:dep` item names G, step `precommit` and `1 test failed`; after the second run there is still one item, and a later run with a precommit that exits 0 closes it
+
+#### Scenario: a consumer without an intake enqueues the lane {#platform/FR-317/S3}
+- **GIVEN** the consumer of S1 with no intake prefix
+- **WHEN** the raise passes
+- **THEN** the consumer's land queue holds one entry for `lane/pin-dep-` and G's first 8 characters, and nothing was pushed to the consumer's mirror
+
+#### Scenario: a target that is not ahead or a pin that is not a ref is refused {#platform/FR-317/S4}
+- **GIVEN** the consumer of S1, once with `--to` a commit that is not a descendant of A, and once with the dependency declared by `path:`
+- **WHEN** the raise runs
+- **THEN** each exits non-zero before any step, naming the pin, and in the second case the `ref:` form; no worktree, branch or item exists
+
+#### Scenario: a dependency without green is raised to its main {#platform/FR-317/S5}
+- **GIVEN** the consumer of S1 whose dependency's mirror has no `green` and whose `main` is at M, a descendant of A
+- **WHEN** `mix lagrange.loop raise dep` runs with no `--to`
+- **THEN** the handed lane pins M and its trailer reads `Pin-Raise: dep A..M`
+
+#### Scenario: a Lagrange pin is raised through the upgrade {#platform/FR-317/S6}
+- **GIVEN** a fixture product whose root pin is `{:lagrange, lagrange_source(git: URL, ref: A)}` with `LAGRANGE_PATH` unset, a fixture framework mirror whose `green` is G, and a stub precommit that exits 0
+- **WHEN** `mix lagrange.loop raise lagrange` runs
+- **THEN** the handed lane's `mix.exs` reads `lagrange_source(git: URL, ref: G)`, its `mix.lock` names G, and the reported steps hold the upgrade's `pin` and `precommit` steps before `hand`
+
+#### Scenario: a pin to a public host is raised from the internal mirror {#platform/FR-317/S7}
+- **GIVEN** a fixture product whose root pin is `{:lagrange, lagrange_source(git: PUBLIC, ref: A)}`, PUBLIC a bare fixture repository standing for GitHub whose `main` is A, an estate naming the internal mirror INTERNAL for `lagrange`, INTERNAL's `main` 323 commits past A with `green` at G, and a stub precommit that exits 0
+- **WHEN** `mix lagrange.loop raise lagrange` runs with no `--to`
+- **THEN** the handed lane's `mix.exs` reads `lagrange_source(git: INTERNAL, ref: G)`, its `mix.lock` names INTERNAL and G, its trailer reads `Pin-Raise: lagrange A..G`, and PUBLIC was never fetched
+
+### Requirement: `platform/FR-322` — a hand-started child an extension contributes is reported with that extension
+
+The shape findings SHALL report each child of a product's `Application` children list whose module an installed package's `default:` or `always:` extension returns from `children/1`. The finding SHALL name the file, the line, the child and the extension. It SHALL say whether the product's `extensions` section lists that extension. A recorded `departure` for the child SHALL NOT silence the finding unless the section names the extension under `leaves_out`. The finding SHALL NOT stop compilation, the boot or the upgrade.
+
+#### Scenario: a kit child started by hand {#platform/FR-322/S1}
+- **GIVEN** a fixture product whose web application starts `LagrangeWeb.IdentityAnnouncement`, records a departure for it, and whose `extensions` section does not list `LagrangeWeb.Extension`
+- **WHEN** `Lagrange.Product.Wiring.findings/1` runs over it
+- **THEN** one finding names the application file and line, `LagrangeWeb.IdentityAnnouncement` and `LagrangeWeb.Extension`, and says the section does not list the extension
+
+#### Scenario: a kit left out on purpose {#platform/FR-322/S2}
+- **GIVEN** the same product with `LagrangeWeb.Extension` under `leaves_out`
+- **WHEN** `Lagrange.Product.Wiring.findings/1` runs over it
+- **THEN** it reports nothing for `LagrangeWeb.IdentityAnnouncement`
+
+### Requirement: `platform/FR-323` — the studio account backfill is an operator command
+
+The kernel SHALL declare `operators.backfill_studio_accounts` as an operator command that runs `Lagrange.Operators.Commands.backfill_studio_accounts/0`, so that `mix lagrange.op` and `Lagrange.Platform.Release.op/2` run it and print its line.
+
+#### Scenario: the backfill runs by name {#platform/FR-323/S1}
+- **GIVEN** an operator with no studio account
+- **WHEN** `mix lagrange.op operators.backfill_studio_accounts` runs
+- **THEN** the operator has a studio account in the house tenant and the task prints the command's line
+
+### Requirement: `platform/FR-212` - an upgrade notice says how many calls its line holds
+
+An upgrade notice that names a call site SHALL say how many matching calls the line holds when it holds more than one.
+
+#### Scenario: two calls on one line {#platform/FR-212/S1}
+- **GIVEN** a product file with two calls of the retargeted function on one line
+- **WHEN** the upgrade runs
+- **THEN** one notice names that line and says it holds 2 calls
+
+### Requirement: `platform/FR-152` - an effect's attempts live on its job
+
+An effect's attempt count, errors and outcome SHALL be recorded on the
+job that runs it and nowhere else. The outbox SHALL keep one receipt per
+tenant, effect name and key, marked done when an attempt succeeds; a
+receipt done for one tenant SHALL NOT suppress the same effect and key
+for another tenant. A job whose
+receipt is already done SHALL finish without running the effect.
+
+#### Scenario: a failing effect {#platform/FR-152/S1}
+- **GIVEN** an effect declared with 3 attempts whose target fails each time with `:timeout`
+- **WHEN** the action commits and the queue drains
+- **THEN** the effect's job is discarded with 3 attempts and an errors list naming `:timeout`, its receipt is not done, and no other row holds an attempt count
+
+#### Scenario: a second recording after success {#platform/FR-152/S2}
+- **GIVEN** an effect whose receipt for key `k1` is done
+- **WHEN** an action records the same effect with key `k1` again and the queue drains
+- **THEN** the target is not called again
+
+#### Scenario: a duplicate job {#platform/FR-152/S3}
+- **GIVEN** two jobs for one effect and key, the first of which succeeds
+- **WHEN** the second runs
+- **THEN** it completes without calling the target
+
+#### Scenario: one key in two tenants {#platform/FR-152/S4}
+- **GIVEN** tenant A's done receipt for effect `notify` and key `k1`
+- **WHEN** tenant B records `notify` with key `k1` and the queue drains
+- **THEN** the target is called once for tenant B
+
+### Requirement: `platform/FR-153` - an operator retries an effect through its job
+
+An effect's receipt SHALL show its job's state, attempts and last error.
+The receipt's retry and discard, which the operator's effect page calls,
+SHALL act on the job. No other retry path for an effect SHALL exist.
+
+#### Scenario: retry a discarded effect {#platform/FR-153/S1}
+- **GIVEN** the discarded job of `platform/FR-152/S1` and a target that now succeeds
+- **WHEN** an operator retries the receipt and the queue drains
+- **THEN** the job is completed, and the receipt is done and shows the job's state as completed
+
+#### Scenario: discard a retrying effect {#platform/FR-153/S2}
+- **GIVEN** an effect job in the retrying state
+- **WHEN** an operator discards the receipt
+- **THEN** the job is cancelled, the receipt stays not done, and the queue runs no further attempt
+
+### Requirement: `platform/FR-243` - every generated form takes its classes from one module
+
+Every operation form the generator writes SHALL take the class of its
+form, labels, inputs, selects, textareas, checkboxes, buttons and errors
+from one module of the application, `lib/<app>_web/form_style.ex`. The
+generator SHALL write that module once, with every class empty, and
+SHALL NOT overwrite it afterwards. A hidden input SHALL carry no class.
+
+#### Scenario: a class set once reaches every form {#platform/FR-243/S1}
+- **GIVEN** a generated application whose style module gives each part a class
+- **WHEN** a create form and an update form are rendered, on a live page and on a plain page
+- **THEN** every visible label, input, select, textarea, checkbox, button and form carries its part's class, and no hidden input carries a class
+
+#### Scenario: the build writes the module once {#platform/FR-243/S2}
+- **GIVEN** a plan with one entity and one operation
+- **WHEN** it is built, the style module is edited, and a second operation is generated
+- **THEN** the style module is the edited one, and both forms read their classes from it
+
+### Requirement: `platform/FR-244` - an operation's inputs are written once
+
+The generated dispatcher SHALL name each operation's inputs once, in its
+operations list, and every clause that runs the operation and the
+operation's generated test SHALL read them from that list.
+
+#### Scenario: the dispatcher holds one list {#platform/FR-244/S1}
+- **GIVEN** a plan with one create operation of two inputs
+- **WHEN** it is built
+- **THEN** the literal list of the two inputs appears once in the dispatcher, and the create clause reads it through `inputs/1`
+
+#### Scenario: a field added in one place saves {#platform/FR-244/S2}
+- **GIVEN** the application of S1, with a third input added by hand to the operation's entry and its form
+- **WHEN** the form is submitted with all three inputs filled
+- **THEN** the saved row holds the third value, and the generated test names no inputs of its own
+
+### Requirement: `platform/FR-339` - an extension fails apart from the platform and the others
+
+The platform SHALL run each extension's children under a supervisor of that
+extension's own, with its own restart intensity. When an extension's
+supervisor gives up, the platform SHALL start it again after a delay and
+SHALL log it, and the platform's own processes and the other extensions'
+SHALL go on. A supervisor that cannot start at boot SHALL stop the boot. A
+process the platform starts SHALL run under a heap bound the product may set
+or turn off, and a process over it SHALL be ended and logged.
+
+#### Scenario: a crash loop stays in its extension {#platform/FR-339/S1}
+- **WHEN** one extension's child crashes faster than its supervisor allows
+- **THEN** the platform's supervisor, the repo and another extension's children keep their processes
+
+#### Scenario: the extension comes back {#platform/FR-339/S2}
+- **WHEN** an extension's supervisor gave up and the cause is gone
+- **THEN** the extension's children run again without a restart of the node
+
+#### Scenario: a child that cannot start at boot stops the boot {#platform/FR-339/S3}
+- **WHEN** an extension's child refuses to start at boot
+- **THEN** the platform's start fails and names the extension
+
+#### Scenario: a growing process is ended alone {#platform/FR-339/S4}
+- **WHEN** a process the platform started grows past the bound
+- **THEN** that process ends and its supervisor starts another
+
+### Requirement: `platform/FR-349` - a failed upgrade leaves the product's tree as it found it
+
+When any step of `mix lagrange.upgrade` fails, including a step after the
+upgraders and a step of a handed-off run, the task SHALL save the tree it
+wrote as a commit under `refs/lagrange/upgrade/<new8>`, SHALL put every
+tracked and untracked file of the product back as it was when the run
+started, SHALL remove each file the run added, SHALL fetch `deps/lagrange`
+at the old pin, and SHALL print each restored path and the ref. Ignored
+files other than `deps/lagrange` SHALL be left as they are.
+
+#### Scenario: a red precommit after the rewrites {#platform/FR-349/S1}
+- **GIVEN** a fixture product with a generated `site.yml` and an untracked file of its own, and a new ref whose `precommit` fails
+- **WHEN** `mix lagrange.upgrade` runs to the new ref
+- **THEN** it exits non-zero, `git status --porcelain` is what it was before the run, the untracked file is unchanged, and `refs/lagrange/upgrade/<new8>` holds the rewritten `site.yml`
+
+#### Scenario: a file the run added is removed {#platform/FR-349/S2}
+- **GIVEN** the product of S1 and an upgrader that adds `lib/new.ex` and then fails
+- **WHEN** `mix lagrange.upgrade` runs to the new ref
+- **THEN** `lib/new.ex` is gone, and the output names it and the ref
+
+#### Scenario: a passing upgrade keeps its work {#platform/FR-349/S3}
+- **GIVEN** the product of S1 and a new ref whose steps all pass
+- **WHEN** `mix lagrange.upgrade` runs to the new ref
+- **THEN** the rewritten `site.yml` is in the tree and no `refs/lagrange/upgrade/` ref exists

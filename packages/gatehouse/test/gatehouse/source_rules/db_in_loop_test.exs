@@ -50,7 +50,10 @@ defmodule Gatehouse.SourceRules.DbInLoopTest do
   defp wrap(body), do: "defmodule M do\n" <> body <> "\nend\n"
 
   describe "db_in_loop" do
-    @tag subject: "Gatehouse.SourceRules.DbInLoop.in_loop/each-shape-it-claims"
+    @tag subject: [
+           "testing/FR-12194/S1",
+           "Gatehouse.SourceRules.DbInLoop.in_loop/each-shape-it-claims"
+         ]
     @tag scenario: "testing/FR-12194/S1"
     test "a database call in a callback or a for body is named, other loops are not" do
       for {shape, body} <- @in_loop,
@@ -69,7 +72,10 @@ defmodule Gatehouse.SourceRules.DbInLoopTest do
   end
 
   describe "filter_after_read" do
-    @tag subject: "Gatehouse.SourceRules.DbInLoop.after_read/each-shape-it-claims"
+    @tag subject: [
+           "testing/FR-12194/S2",
+           "Gatehouse.SourceRules.DbInLoop.after_read/each-shape-it-claims"
+         ]
     @tag scenario: "testing/FR-12194/S2"
     test "Elixir work over a variable bound from a read is named, other work is not" do
       for {shape, body} <- @after_read,
@@ -81,7 +87,10 @@ defmodule Gatehouse.SourceRules.DbInLoopTest do
   end
 
   describe "rules/1" do
-    @tag subject: "Gatehouse.SourceRules.DbInLoop.rules/new-hits-refused-counted-kept"
+    @tag subject: [
+           "testing/FR-12194/S3",
+           "Gatehouse.SourceRules.DbInLoop.rules/new-hits-refused-counted-kept"
+         ]
     @tag scenario: "testing/FR-12194/S3"
     test "a new hit is refused, a counted or permitted one passes, a stale row is named",
          %{tmp_dir: dir} do

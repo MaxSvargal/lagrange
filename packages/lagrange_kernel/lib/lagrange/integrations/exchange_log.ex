@@ -3,8 +3,8 @@ defmodule Lagrange.Integrations.ExchangeLog do
   Writes the exchange entry for one logged outside call
   (`platform/FR-284`): the summaries redacted with the log context's
   secrets and keys (`platform/FR-285`), body excerpts capped at
-  #{4096} bytes. A failed write logs a warning naming the operation and
-  never fails the call.
+  #{4096} bytes. The entry is written outside the caller's transaction.
+  A failed write logs a warning naming the operation and never fails the call.
   """
   @moduledoc tier: :internal
 
@@ -14,6 +14,7 @@ defmodule Lagrange.Integrations.ExchangeLog do
   alias Lagrange.Integrations.ExchangeLogEntry
 
   @excerpt 4096
+  @await_ms 2_000
 
   @typedoc """
   What `Lagrange.Http.request/3` knows about one call: the request as sent
@@ -45,7 +46,23 @@ defmodule Lagrange.Integrations.ExchangeLog do
       outcome: call.outcome
     }
 
-    insert(attributes)
+    if Ash.DataLayer.in_transaction?(ExchangeLogEntry),
+      do: insert_apart(attributes),
+      else: insert(attributes)
+  end
+
+  # An insert on the caller's connection would roll back with its transaction.
+  defp insert_apart(attributes) do
+    task =
+      Task.Supervisor.async_nolink(Lagrange.Platform.Config.task_supervisor(), fn ->
+        insert(attributes)
+      end)
+
+    case Task.yield(task, @await_ms) || Task.ignore(task) do
+      {:ok, :ok} -> :ok
+      {:exit, reason} -> failed(attributes.operation, inspect(reason))
+      nil -> failed(attributes.operation, "no answer in #{@await_ms} ms")
+    end
   end
 
   defp insert(attributes) do
@@ -57,17 +74,16 @@ defmodule Lagrange.Integrations.ExchangeLog do
         :ok
 
       {:error, error} ->
-        Logger.warning(
-          "the exchange entry of #{inspect(attributes.operation)} was not written: " <>
-            Exception.message(error)
-        )
-
-        :telemetry.execute([:lagrange, :http, :exchange_log_failed], %{count: 1}, %{
-          operation: attributes.operation
-        })
-
-        :ok
+        failed(attributes.operation, Exception.message(error))
     end
+  end
+
+  defp failed(operation, why) do
+    Logger.warning("the exchange entry of #{inspect(operation)} was not written: " <> why)
+
+    :telemetry.execute([:lagrange, :http, :exchange_log_failed], %{count: 1}, %{
+      operation: operation
+    })
   end
 
   defp request(%Req.Request{} = request) do

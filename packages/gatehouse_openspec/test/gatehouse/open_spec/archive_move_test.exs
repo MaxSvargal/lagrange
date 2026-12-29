@@ -126,7 +126,9 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
     commit(root, "c: archive")
 
     assert File.read!(Path.join(root, @spec_path)) =~ "fixture-orders/FR-002"
-    assert readonly(root) == :ok
+
+    said = ExUnit.CaptureIO.capture_io(fn -> assert readonly(root) == :ok end)
+    assert said =~ "replaying the archive of c, 1 of 1"
   end
 
   @tag scenario: "verification/FR-9155/S3"

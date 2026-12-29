@@ -22,12 +22,11 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.{Contract, Tree}
+  alias Gatehouse.OpenSpec.{Contract, Tasks, Tree}
 
   @anchor ~r/\{#([^}\s]+)\}/
   @scenario_heading ~r/^#+\s*Scenario:/
   @full_id ~r{(?<![\w/-])(?:[a-z0-9][a-z0-9-]*/)+FR-\d+[a-z]?/S\d+(?![\w/-])}
-  @task_line ~r/^\s*-\s*\[[ xX]\]/
   @backticked ~r/`([^`]+)`/
 
   @impl true
@@ -240,7 +239,7 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
 
   defp task_names(tasks) do
     for line <- String.split(tasks, "\n"),
-        Regex.match?(@task_line, line),
+        Tasks.line(line),
         [_, name] <- Regex.scan(@backticked, line),
         do: name
   end

@@ -10,6 +10,8 @@
   MEASURED 2026-11-17, load 13.9 to 15.8: `registries` peaked at 22,444,688 bytes (21 MB) in each of three fresh VMs on one tree, the first after a compile; recorded on the page and in the year file. The final precommit (green, tree `f82d1aed23cc`) showed it at 22 MB. `mix gatehouse.memory --write` from that run is a person commit, since rows rise (`boundary.packages` 4 to 10, `complexity` 7 to 17, `gate_answers` 0 to 9, `registries` 17 to 22); the `compile` row stays 214 because that run compiled nothing (4 MB).
 - [x] 1.4 Write `verification/FR-905/S4` first in `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs`: suspend `Gatehouse.Capped.Heaps` and run a sampled step; red where `Capped.run/3` exits on the `GenServer.call` timeout, as two prepush runs of the carried tree did on 178.172.172.255 (2026-11-20, `openspec.check` and a task of `Gates.start/2`). Then give `Heaps.watch/2` and `take/2` a timeout that answers `:late` and the floor. Oracle: a `take/2` without the timeout fails S4. {tokens: 15000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/gate_slot_peak_test.exs test/gatehouse/capped_heap_test.exs` green.
+  Fault-injection: packages/gatehouse/lib/gatehouse/capped/heaps.ex -- the monitor call does not rescue its timeout, so a sampled run exits
+  Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "a run whose heap monitor does not answer keeps its value and reports the floor"
 
 ## 2. Gatehouse tests
 

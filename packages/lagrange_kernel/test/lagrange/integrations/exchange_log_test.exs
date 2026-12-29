@@ -1,6 +1,6 @@
 defmodule Lagrange.Integrations.ExchangeLogTest do
   @moduledoc """
-  `platform/FR-284/S1` and `S3`, `platform/FR-287/S1` and `S2`: a call with a
+  `platform/FR-284/S1` to `S3`, `platform/FR-287/S1` and `S2`: a call with a
   log context leaves one entry and a call without leaves none, and members
   read their organization's entries for a message, newest first, and no
   other organization's.
@@ -73,6 +73,23 @@ defmodule Lagrange.Integrations.ExchangeLogTest do
     assert entry.response["body"] =~ "unknown recipient"
     assert entry.request["url"] == "https://sms.example/send"
     assert is_integer(entry.duration_ms) and entry.duration_ms >= 0
+  end
+
+  # A real pool holds the caller's transaction, apart from the sandbox's connection.
+  @tag scenario: "platform/FR-284/S2"
+  test "a rolled back transaction around the call keeps its entry", ctx do
+    {:ok, pool} = Repo.start_link(name: nil, pool: DBConnection.ConnectionPool, pool_size: 1)
+    sandboxed = Repo.put_dynamic_repo(pool)
+
+    assert {:error, :undone} =
+             Repo.transaction(fn ->
+               {:error, %{kind: :refused}} = call(log: log(ctx, "m-1"))
+               Repo.rollback(:undone)
+             end)
+
+    Repo.put_dynamic_repo(sandboxed)
+
+    assert [%{message_ref: "m-1", outcome: :refused}] = entries(ctx.tenant.id)
   end
 
   @tag scenario: "platform/FR-284/S3"

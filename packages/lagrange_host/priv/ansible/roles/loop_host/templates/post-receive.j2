@@ -129,6 +129,8 @@ push() {
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   out="$(send '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' '+refs/tags/*:refs/tags/*' $gone)"
   rc=$?
+  # A new target that has none of our refs: git sends nothing and exits 1.
+  case "$out" in *"No refs in common and none specified"*) out="" rc=0 ;; esac
   fast=""
   [ -z "$main" ] || [ -n "$hold" ] || fast="refs/heads/main:refs/heads/main"
   [ -z "$green" ] || fast="$fast refs/heads/green:refs/heads/green"

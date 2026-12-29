@@ -11,6 +11,7 @@ defmodule Lagrange.Hosting.StartRepair do
   alias Lagrange.Hosting.OperationLog
   alias Lagrange.Hosting.SiteFacts
   alias Lagrange.Hosting.Slots
+  alias Lagrange.Hosting.StandIn
 
   @read_timeout_ms 10_000
   @migrate_seconds 300
@@ -130,7 +131,7 @@ defmodule Lagrange.Hosting.StartRepair do
   defp migration_failure(record) do
     case Lagrange.Hosting.execute_in_sandbox(
            record,
-           {"sh", ["-c", read_command(serving(record))]},
+           {"sh", ["-c", read_command(StandIn.running(record))]},
            timeout: @read_timeout_ms,
            repair: false
          ) do
@@ -158,9 +159,6 @@ defmodule Lagrange.Hosting.StartRepair do
 
     SiteFacts.changed(record)
   end
-
-  defp serving(%{workspace_path: root}) when is_binary(root), do: Slots.serving(root)
-  defp serving(_record), do: :root
 
   defp in_env(command, nil), do: MixCommand.command(command)
 

@@ -202,7 +202,7 @@ claims and fail nothing.
 - **WHEN** `mix lagrange.loop status` runs, and then with `--json`
 - **THEN** both name C with `lane/x`, `laptop` and an age of about 10 minutes, and D with the loop as its holder
 
-#### Scenario: status gives the drop command for a lane's claim {#coding-loop/FR-392/S2}
+#### Scenario: inbox shows a lane's claim and not the loop's {#coding-loop/FR-392/S2}
 - **GIVEN** the claims of S1
 - **WHEN** `mix lagrange.loop status` and `mix lagrange.loop inbox` run
 - **THEN** `status`'s line for C names `mix lagrange.loop release --branch lane/x C` and its line for D names none, the inbox lists neither claim, and `on_wait` did not run

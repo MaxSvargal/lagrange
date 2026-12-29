@@ -32,14 +32,14 @@ What the platform has today is per host:
 - **Only loop rows run agents.** A fleet row is `:loop` or `:check`
   (`packages/lagrange_host/lib/lagrange_host/fleet.ex:11`); a check host gets
   seats and mirrors only
-  (`openspec/changes/describe-the-host-fleet-in-one-file/proposal.md:26-35`).
+  (`openspec/changes/archive/2026-12-29-describe-the-host-fleet-in-one-file/proposal.md:26-35`).
   Nothing lets a check host such as 178 carry a harness later, and nothing
   records which products a host may never hold: Axonn is not held on dev1
-  (`openspec/changes/build-only-the-products-a-host-declares-in-the-canary/design.md:22`),
+  (`openspec/changes/archive/2026-12-29-build-only-the-products-a-host-declares-in-the-canary/design.md:22`),
   a rule the owner now calls temporary and forced, with an exception for
   dev1's accounts.
 - **Mirrors diverge.** 130's `/srv/git` forwards to 178 and 178 to 217
-  (`openspec/changes/describe-the-host-fleet-in-one-file/proposal.md:9-14`),
+  (`openspec/changes/archive/2026-12-29-describe-the-host-fleet-in-one-file/proposal.md:9-14`),
   and pushes to 217 stranded
   (`openspec/changes/name-each-repositorys-mirror-once-and-end-empty-turns/proposal.md:14-16`).
   `deployment/FR-557` names each product's loop mirror; nothing makes the

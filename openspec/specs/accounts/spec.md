@@ -821,10 +821,11 @@ was, so that the refusal does not reveal whether an address has an account.
 An address that is not an email address MUST be refused at registration
 before an account is created or any mail is sent.
 
-The right password for an address that has not been confirmed MUST NOT end at
-a refusal. A fresh confirmation link MUST be mailed to that address, and the
-surface MUST wait for it as it does after registering (`studio/FR-211`). Only
-the owner of the password can cause that mail.
+The right password for an address that has not been confirmed MUST NOT start
+a session and MUST NOT end at a bare refusal. The surface MUST wait for that
+address as it does after registering (`studio/FR-211`) and say that the
+address must be confirmed first. It MUST NOT mail anything by itself: a new
+link is sent only when the person asks for one (`accounts/FR-083`).
 
 #### Scenario: passwords that differ are said to differ {#accounts/FR-025/S1}
 - **WHEN** a visitor registers with a confirmation that differs from the password
@@ -851,8 +852,9 @@ the owner of the password can cause that mail.
 #### Scenario: an unconfirmed address is sent a fresh link and waits {#accounts/FR-025/S6}
 - **WHEN** an account whose address has not been confirmed signs in with its
   correct password
-- **THEN** no session is started, a new confirmation link is mailed to the
-  address, and the surface waits for that address
+- **THEN** no session is started, no mail is sent by the sign-in itself, and
+  the surface waits for that address, saying it must be confirmed first and
+  offering a fresh link on request (`accounts/FR-083`)
 
 ### Requirement: `accounts/FR-026` — a completed password reset signs the person in
 
@@ -2030,6 +2032,88 @@ A live page of a session bound to an organization with an idle limit SHALL end t
 - **GIVEN** person Q, a manager of P's organization, holding P's current password
 - **WHEN** Q runs `:change_password` on P as actor Q
 - **THEN** the call is refused as forbidden and P's password is unchanged
+
+### Requirement: `accounts/FR-085` - the relay adapter's answers are the platform's delivery verdicts
+
+`Lagrange.Mailer.Relay` SHALL send through the SMTP relay its config
+names, with a login, and SHALL answer as the platform's other mail
+adapter does: a message the relay accepted for every recipient is
+sent; a permanent refusal (a 5xx reply to the sender, a recipient or
+the data) SHALL be a refusal carrying the reply code and text, so that
+it is not retried (`accounts/FR-009`); a temporary refusal (a 4xx
+reply), a refused or dropped connection and a timeout SHALL be
+unreachable, so that the message stays due and is retried. The login's
+password SHALL appear in no log line, error or verdict. A production
+boot configured for the relay adapter with no password SHALL stop,
+naming the variable; another environment SHALL log the same message
+and continue.
+
+#### Scenario: the relay accepts {#accounts/FR-085/S1}
+- **GIVEN** a relay stub that accepts the login, the sender and the recipient
+- **WHEN** an identity message is delivered through the adapter
+- **THEN** the adapter answers sent, and the stub received the message once with the configured login
+
+#### Scenario: the relay refuses for good {#accounts/FR-085/S2}
+- **GIVEN** a relay stub that answers `550 5.1.1` to the recipient
+- **WHEN** the message is delivered
+- **THEN** the adapter answers refused with `550` and the reply text, the job is not retried, and no log line holds the password
+
+#### Scenario: the relay is away or busy {#accounts/FR-085/S3}
+- **GIVEN** a relay stub that answers `451 4.3.0` to the data, and then no stub listening
+- **WHEN** the message is delivered each time
+- **THEN** the adapter answers unreachable both times, and the message stays due
+
+#### Scenario: production without the password {#accounts/FR-085/S4}
+- **GIVEN** a production release configured for `Lagrange.Mailer.Relay` with no `LAGRANGE_MAIL_RELAY_PASSWORD`
+- **WHEN** it boots
+- **THEN** the boot stops naming `LAGRANGE_MAIL_RELAY_PASSWORD`
+
+### Requirement: `accounts/FR-083` — a person asks for a new confirmation link, within a limit
+
+A surface waiting for an address SHALL let the person ask for a new
+confirmation link. The request SHALL mail a link only to an account that
+exists and is unconfirmed, and SHALL answer the same words whether or not it
+did, so the answer does not reveal whether an address has an account. The
+server SHALL refuse more than one request per address per minute, five per
+address per hour and twenty per client per hour, mailing nothing for a
+refused request.
+
+#### Scenario: a request mails one link {#accounts/FR-083/S1}
+- **GIVEN** an unconfirmed account at address A
+- **WHEN** the person asks for a new link for A
+- **THEN** one confirmation mail is sent to A, and the answer is the same as for an address with no account
+
+#### Scenario: a second request inside a minute mails nothing {#accounts/FR-083/S2}
+- **GIVEN** a request for A answered a moment ago
+- **WHEN** another request for A arrives within the minute
+- **THEN** it is refused with a wait, and no mail is sent
+
+### Requirement: `accounts/FR-084` — a registration nobody confirmed is removed
+
+An account whose address was never confirmed, that holds no membership and no
+unexpired confirmation link, and that was registered more than 30 days ago,
+SHALL be removed by a scheduled job. The address SHALL then be free to
+register again. Confirmed accounts and accounts with a membership SHALL never
+be removed by it.
+
+#### Scenario: an abandoned registration is removed {#accounts/FR-084/S1}
+- **GIVEN** an account registered 31 days ago, never confirmed, with no membership and its only link expired
+- **WHEN** the job runs
+- **THEN** the account is gone and its address can register again
+
+#### Scenario: a confirmed or recent account stays {#accounts/FR-084/S2}
+- **GIVEN** a confirmed account registered a year ago, and an unconfirmed one registered an hour ago
+- **WHEN** the job runs
+- **THEN** both accounts remain
+
+### Requirement: `accounts/FR-103` - the Ecto store's migration compiles only beside its runner
+
+`VisitorSignIn.Store.Ecto.Migration` SHALL be defined only when `Ecto.Migration.Runner` loads, so a compile where another dependency loaded `Ecto.Migration` but `ecto_sql` is off the package's code path leaves it out and prints no undefined-function warning.
+
+#### Scenario: Ecto.Migration loaded without its runner {#accounts/FR-103/S1}
+- **GIVEN** a VM with `Ecto.Migration` loaded and no `Ecto.Migration.Runner` on its code path
+- **WHEN** `lib/visitor_sign_in/store/ecto.ex` compiles
+- **THEN** no "is undefined" warning is printed and `VisitorSignIn.Store.Ecto.Migration` is not defined
 
 ## Declared contract
 

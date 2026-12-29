@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-08
+status: approved
+level: platform
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent
+metric: published_site_hours_down_on_an_open_merge lower

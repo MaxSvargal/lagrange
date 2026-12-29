@@ -29,7 +29,7 @@ defmodule Lagrange.Platform.MigrationClassifierCreatedTableTest do
     Enum.map(ops, & &1.category)
   end
 
-  @tag subject: "Lagrange.Platform.MigrationClassifier/modify-on-created-table-additive"
+  @tag scenario: "deployment/FR-2310/S1"
   test "modify and a constraint on a table created earlier in the migration are additive" do
     for form <- ["up", "change"] do
       assert categories("#{@create_versions}\n#{@create_widgets}\n#{@modify}", form) ==
@@ -39,7 +39,7 @@ defmodule Lagrange.Platform.MigrationClassifierCreatedTableTest do
     end
   end
 
-  @tag subject: "Lagrange.Platform.MigrationClassifier/modify-on-existing-table-narrow-type"
+  @tag scenario: "deployment/FR-2310/S2"
   test "the same operations on a table the migration did not create keep their category" do
     assert categories(@modify) == [:narrow_type]
     assert categories(@constraint) == [:unclassifiable]
@@ -48,7 +48,7 @@ defmodule Lagrange.Platform.MigrationClassifierCreatedTableTest do
     assert categories("#{@create_widgets}\n#{@constraint}") == [:additive, :unclassifiable]
   end
 
-  @tag subject: "Lagrange.Platform.MigrationClassifier/modify-order-and-guards"
+  @tag scenario: "deployment/FR-2310/S3"
   test "a table created after the alter, by create_if_not_exists, or in another schema does not count" do
     assert categories("#{@modify}\n#{@create_versions}") == [:narrow_type, :additive]
 
@@ -67,7 +67,7 @@ defmodule Lagrange.Platform.MigrationClassifierCreatedTableTest do
            """) == [:additive, :narrow_type]
   end
 
-  @tag subject: "Lagrange.Platform.MigrationClassifier/remove-on-created-table-stays-drop"
+  @tag scenario: "deployment/FR-2310/S4"
   test "remove on a created table stays a drop, and only the modify of a mixed alter is admitted" do
     assert categories("""
            #{@create_versions}

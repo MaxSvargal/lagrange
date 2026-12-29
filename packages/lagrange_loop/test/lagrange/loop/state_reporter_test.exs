@@ -41,7 +41,8 @@ defmodule Lagrange.Loop.StateReporterTest do
     )
   end
 
-  test "a change moving to in-progress is one state change {#observability/FR-022/S1}", %{
+  @tag scenario: "observability/FR-022/S1"
+  test "a change moving to in-progress is one state change", %{
     dir: dir
   } do
     root = fixture(dir, ["c1"])
@@ -66,7 +67,8 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert List.last(rows)["estimate"] == 2000
   end
 
-  test "a lifted hold is reported closed once {#observability/FR-022/S2}", %{dir: dir} do
+  @tag scenario: "observability/FR-022/S2"
+  test "a lifted hold is reported closed once", %{dir: dir} do
     root = fixture(dir, ["c2"])
 
     hold =
@@ -90,7 +92,8 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert [%{"slots" => 4}] = rows(root, "loop.slots/h1/#{repo}")
   end
 
-  test "the lander's step is reported with its start {#observability/FR-022/S3}", %{dir: dir} do
+  @tag scenario: "observability/FR-022/S3"
+  test "the lander's step is reported with its start", %{dir: dir} do
     root = fixture(dir, ["c3"])
 
     # Sibling heads: neither is an ancestor of the other, so queueing land/b
@@ -127,7 +130,8 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert b["position"] == 2 and b["step"] == nil
   end
 
-  test "a running subagent is state until it ends {#observability/FR-022/S4}", %{dir: dir} do
+  @tag scenario: "observability/FR-022/S4"
+  test "a running subagent is state until it ends", %{dir: dir} do
     root = fixture(dir, ["c4"])
     runs = Path.join(Path.dirname(Gatehouse.Events.path(root)), "agent-runs")
     File.mkdir_p!(runs)
@@ -153,7 +157,8 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert closed == %{"status" => "closed"}
   end
 
-  test "an account's limit use and a change's spend are state {#observability/FR-022/S5}", %{
+  @tag scenario: "observability/FR-022/S5"
+  test "an account's limit use and a change's spend are state", %{
     dir: dir
   } do
     root = fixture(dir, ["c3"])

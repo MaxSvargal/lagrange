@@ -1,6 +1,6 @@
 # The host converges itself from each landing on its Lagrange mirror's main (`deployment/FR-12260`, `FR-12261`):
 # root's own copy of the play that converged it last, the request directory only the loop owner writes, and the units.
-- name: Without a self-converging mirror, the path unit is stopped
+- name: Without a self-converging mirror, the path unit is stopped  # noqa command-instead-of-module
   ansible.builtin.command: systemctl disable --now lagrange-self-converge.path
   register: lagrange_self_converge_off
   changed_when: lagrange_self_converge_off.rc == 0

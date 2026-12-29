@@ -310,7 +310,7 @@ defmodule Lagrange.Loop.CodeFollow do
   end
 
   defp key(root), do: "code-follow:" <> root
-  defp path(opts), do: opts[:path] || System.get_env("PATH", "")
+  defp path(opts), do: opts[:path] || Lagrange.Env.get("PATH", "")
   defp short(sha), do: String.slice(sha, 0, 9)
 
   defp tail(out) do
