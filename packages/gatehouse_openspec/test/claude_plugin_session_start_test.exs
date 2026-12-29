@@ -218,6 +218,20 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
   end
 
+  @tag subject: "verification/FR-1139/export"
+  test "a checkout with person-gated commands exports them, prepared or not", ctx do
+    File.write!(Path.join(ctx.worktree, ".gatehouse.exs"), "[openspec: [person_gated: []]]\n")
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+    assert String.ends_with?(File.read!(ctx.log), "gatehouse.openspec.gate_export\n")
+    File.rm!(ctx.log)
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) =~
+             ~r/\Awt \w+ gatehouse\.githooks\nwt \w+ gatehouse\.openspec\.gate_export\n\z/
+  end
+
   @tag scenario: "testing/FR-1003/S6"
   test "testing/FR-1003/S6 a changed lock prepares again and stamps the new lock", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))

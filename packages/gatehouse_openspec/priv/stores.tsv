@@ -13,3 +13,4 @@ land-log	<land-dir>/log.jsonl	local	landing log	Gatehouse.OpenSpec.Land.Store	Ga
 promoted	<root>/promoted.tsv	truth	change test live	Gatehouse.OpenSpec.PromotedPointers	Gatehouse.OpenSpec.PromotedPointers	the project	rewrite
 package-lock	assets/package-lock.json	truth	npm lock	npm	Gatehouse.OpenSpec.LaneNew	the project	rewrite
 command-runs	<git-common-dir>/gatehouse/command-runs.tsv	local	command run	the plugin's person-gate.sh	a person, the plugin's person-gate.sh	the checkout	none			true
+person-gate-settings	_build/gatehouse_person_gate.json	local	person gate settings	Gatehouse.OpenSpec.PersonGate	the plugin's person-gate.sh	the checkout	none			true

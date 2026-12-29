@@ -40,18 +40,9 @@ root=$cwd
 while [ "$root" != / ] && [ ! -f "$root/.gatehouse.exs" ]; do root=$(dirname "$root"); done
 [ -f "$root/.gatehouse.exs" ] || exit 0
 
-stamp=$root/_build/gatehouse_prepared
-if [ -f "$stamp" ]; then
-  for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
-    value=$(sed -n "s/^$var=//p" "$stamp" | head -n 1)
-    if [ -n "$value" ]; then export "$var=$value"; else unset "$var"; fi
-  done
-fi
-
-# verification/FR-1300: mix runs with the checkout's own kit checkout.
 # shellcheck source=gate-lib.sh
 . "$(dirname "$0")/gate-lib.sh"
-out=$(cd "$root" && kit_export "$root" && printf '%s' "$input" | mix gatehouse.openspec.protected_paths 2>/dev/null)
+out=$(printf '%s' "$input" | prepared_mix "$root" gatehouse.openspec.protected_paths 2>/dev/null)
 status=$?
 if [ "$status" -eq 2 ]; then
   printf '%s\n' "$out" | sed -n 's/^PROTECTED_PATH_DENIED: //p' | tail -n 1 >&2

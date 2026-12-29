@@ -36,9 +36,34 @@ defmodule Gatehouse.OpenSpec.ClaudePluginPersonGateTest do
   defp gate!(ctx, gated, permissions \\ []) do
     File.write!(
       Path.join(ctx.project, "_build/gatehouse_person_gate.json"),
-      JSON.encode!(%{person_gated: gated, standing_permissions: permissions})
+      export(ctx, gated, permissions)
     )
   end
+
+  defp export(ctx, gated, permissions) do
+    source = File.read!(Path.join(ctx.project, ".gatehouse.exs"))
+    hash = Base.encode16(:crypto.hash(:sha256, source), case: :lower)
+    JSON.encode!(%{hash: hash, person_gated: gated, standing_permissions: permissions})
+  end
+
+  # A `mix` that logs its arguments and exports `text`, or fails with none.
+  defp stub_mix!(ctx, text) do
+    bin = Path.join(ctx.dir, "bin")
+    File.mkdir_p!(bin)
+    if text, do: File.write!(Path.join(bin, "export.json"), text)
+
+    File.write!(Path.join(bin, "mix"), """
+    #!/usr/bin/env bash
+    echo "$PWD $*" >> "#{bin}/log"
+    cp "#{bin}/export.json" _build/gatehouse_person_gate.json
+    """)
+
+    File.chmod!(Path.join(bin, "mix"), 0o755)
+    [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+  end
+
+  defp exports(ctx),
+    do: ctx.dir |> Path.join("bin/log") |> File.read!() |> String.split("\n", trim: true)
 
   defp said(text), do: %{type: "user", message: %{role: "user", content: text}}
 
@@ -262,6 +287,33 @@ defmodule Gatehouse.OpenSpec.ClaudePluginPersonGateTest do
     assert hook(ctx, @accept) == :none
   end
 
+  test "a changed .gatehouse.exs is exported once and its removed permission is gone", ctx do
+    accept = ~w(mix lagrange.loop accept)
+    gate!(ctx, [accept], [permission("accept", accept)])
+    assert {"allow", _} = hook(ctx, @accept)
+
+    File.write!(Path.join(ctx.project, ".gatehouse.exs"), "[openspec: []]\n")
+    path = stub_mix!(ctx, export(ctx, [accept], []))
+
+    for _ <- 1..2, do: assert({"deny", _} = hook(ctx, @accept, %{}, path))
+    assert [export] = exports(ctx)
+    assert export =~ ~r{/project gatehouse\.openspec\.gate_export$}
+    assert [_] = rows(ctx)
+  end
+
+  test "a failed export keeps the gate, grants no permission and is not repeated", ctx do
+    accept = ~w(mix lagrange.loop accept)
+    gate!(ctx, [accept], [permission("accept", accept)])
+    File.write!(Path.join(ctx.project, ".gatehouse.exs"), "[openspec: []]\n")
+    path = stub_mix!(ctx, nil)
+
+    for _ <- 1..2, do: assert({"deny", _} = hook(ctx, @accept, %{}, path))
+    assert [_] = exports(ctx)
+
+    transcript!(ctx, [said("Land add-x."), yes(@accept)])
+    assert {"allow", _} = hook(ctx, @accept, %{}, path)
+  end
+
   defp permission(id, words), do: %{id: id, command: words, recorded: "2026-11-07"}
 
   @tag scenario: "verification/FR-1140/S1"
@@ -338,8 +390,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginPersonGateTest do
     for {id, signed} <- [
           {"toolu_3", "git commit -m 'Land it\n\nApproved-By: person'"},
           {"toolu_4", "git commit -m 'Land it' --trailer 'Approved-By: person'"},
-          {"toolu_5",
-           "git commit -m \"$(cat <<'MSG'\nLand it\n\nApproved-By: person\nMSG\n)\""}
+          {"toolu_5", "git commit -m \"$(cat <<'MSG'\nLand it\n\nApproved-By: person\nMSG\n)\""}
         ] do
       transcript!(ctx, [said("Land it."), yes(signed, id)])
       assert {"allow", _} = hook(ctx, signed)

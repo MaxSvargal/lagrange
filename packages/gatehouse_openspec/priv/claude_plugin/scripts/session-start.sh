@@ -212,8 +212,15 @@ for step in deps.get compile gatehouse.githooks; do
   run+=("$step")
 done
 
+# verification/FR-1139: the person gate reads the settings as an exported file.
+export_gate() {
+  grep -q person_gated .gatehouse.exs 2>/dev/null || return 0
+  output=$(mix gatehouse.openspec.gate_export 2>&1) || failed gatehouse.openspec.gate_export "$output"
+}
+
 if [ "${run[*]}" = gatehouse.githooks ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
+  export_gate
   exit 0
 fi
 
@@ -248,5 +255,7 @@ if kill -0 "$pid" 2>/dev/null; then
   context "gatehouse is still preparing $dir: \`mix $(cat "$step_file")\` runs in the background, writing to $dir/$log. \`mix precommit\` waits on Mix's build lock until it ends; $dir/$stamp appears once every step has passed."
 elif ! wait "$pid"; then
   failed "$(cat "$step_file")" "$(cat "$log")"
+else
+  export_gate
 fi
 exit 0

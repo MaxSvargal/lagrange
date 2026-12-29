@@ -15,16 +15,28 @@ field() { jq -j "$1 // \"\"" <<<"$input" 2>/dev/null; }
 . "$(dirname "$0")/gate-lib.sh"
 root=$(gated_root "$(field .cwd)") || exit 0
 settings=$root/_build/gatehouse_person_gate.json
+# The exported settings follow .gatehouse.exs: one export per text of it.
+hash=$(shasum -a 256 <"$root/.gatehouse.exs" | cut -d' ' -f1)
+current() { [ "$(jq -r .hash "$settings" 2>/dev/null)" = "$hash" ]; }
+tried=$root/_build/gatehouse_person_gate.tried
+if ! current && [ "$(cat "$tried" 2>/dev/null)" != "$hash" ]; then
+  mkdir -p "$root/_build" && printf '%s' "$hash" >"$tried"
+  prepared_mix "$root" gatehouse.openspec.gate_export >/dev/null 2>&1
+fi
 [ -f "$settings" ] || exit 0
+# A copy of an older text still says what is gated, and permits nothing.
+permit=false
+current && permit=true
 
 # gated: the words of each gated command. permissions: the entries that cover
 # them, none when one is not covered. whole: a permission covers every command
 # of the line and no substitution hides another.
-plan=$(command_words "$(field .tool_input.command)" | jq -ncR --slurpfile settings "$settings" '
+plan=$(command_words "$(field .tool_input.command)" | jq -ncR --slurpfile settings "$settings" --argjson permit "$permit" '
   def listed($sequences): . as $words
     | first($sequences[] | select((.command? // .) as $gate | $words[:($gate | length)] == $gate)) // null;
   def verb: .[:2] | join(" ") | gsub("[\t\n]"; " ");
-  $settings[0] as {person_gated: $gates, standing_permissions: $permissions}
+  $settings[0] as {person_gated: $gates, standing_permissions: $recorded}
+  | (if $permit then $recorded else [] end) as $permissions
   | [inputs | split("\u001f") | map(gsub("\u001e"; "\n"))] as $commands
   | [$commands[] | select(listed($gates))] as $gated
   | [$gated[] | {id: listed($permissions).id, verb: verb}] as $covered

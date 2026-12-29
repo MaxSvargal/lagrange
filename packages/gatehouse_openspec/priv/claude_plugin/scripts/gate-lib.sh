@@ -280,3 +280,19 @@ kit_export() {
   if kit=$(kit_path "$1"); then export LAGRANGE_PATH=$kit; fi
   return 0
 }
+
+# Runs `mix` with the arguments past $1 in checkout $1, on the deps and build
+# its preparation used and with its own kit checkout (verification/FR-1300).
+prepared_mix() (
+  cd "$1" || exit 1
+  prepared=_build/gatehouse_prepared
+  if [ -f "$prepared" ]; then
+    for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
+      value=$(sed -n "s/^$var=//p" "$prepared" | head -n 1)
+      if [ -n "$value" ]; then export "$var=$value"; else unset "$var"; fi
+    done
+  fi
+  kit_export "$1"
+  shift
+  mix "$@"
+)

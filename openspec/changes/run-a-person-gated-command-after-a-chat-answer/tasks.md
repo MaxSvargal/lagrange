@@ -14,7 +14,14 @@
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_test.exs -- "a loop actor is refused even with an answer or a permission"
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/person-gate.sh -- a permission allows without its ledger row
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_test.exs -- "a standing permission runs with no question and is logged"
-- [ ] 1.3 Add `openspec: [person_gated:, standing_permissions:]` to the `Gatehouse.OpenSpec` defaults and validation, `mix gatehouse.openspec.gate_export` writing `_build/gatehouse_person_gate.json` with the hash of `.gatehouse.exs`, and `session-start.sh` calling it; the hook rewrites the file when the hash differs; verify with a settings test (unknown key refused, defaults empty) and a hook test over a changed `.gatehouse.exs`. Oracle: an export that skips the hash serves a removed permission after the person deletes it.
+- [x] 1.3 Add `openspec: [person_gated:, standing_permissions:]` to the `Gatehouse.OpenSpec` defaults and validation, `mix gatehouse.openspec.gate_export` writing `_build/gatehouse_person_gate.json` with the hash of `.gatehouse.exs`, and `session-start.sh` calling it; the hook rewrites the file when the hash differs; verify with a settings test (unknown key refused, defaults empty) and a hook test over a changed `.gatehouse.exs`. Oracle: an export that skips the hash serves a removed permission after the person deletes it.
+  Verify: `lagrange-lane-run lagrange files:` over the gate's, the settings', the session start's and the protected paths' tests.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/person-gate.sh -- the hash of `.gatehouse.exs` is not compared
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_test.exs -- "a changed .gatehouse.exs is exported once and its removed permission is gone"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/person-gate.sh -- a stale export still serves its permissions
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_test.exs -- "a failed export keeps the gate, grants no permission and is not repeated"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- a prepared checkout does not export
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "a checkout with person-gated commands exports them, prepared or not"
 - [ ] 1.4 Add the gated words to the corpus of `mix gatehouse.hooks.check` (`verification/FR-1052`) so a read-only command quoting them passes every `Bash` hook; verify `rg -n "person_gated" packages/gatehouse_openspec/lib` finds the corpus source and the check's test passes. Oracle: a corpus without the quoted forms misses a hook that refuses `echo "mix lagrange.loop accept"`.
 
 ## 2. The scope
