@@ -127,7 +127,7 @@ defmodule Lagrange.Loop.Opening do
       for entry <- Orchestrator.list(root, kind: "decision"), into: MapSet.new(), do: entry.key
 
     inbox =
-      for entry <- Inbox.entries(root, Watch.read(root, settings)),
+      for entry <- Inbox.entries(root, Watch.drafts(root, settings)),
           entry.addressee == "person" do
         %{
           "kind" => entry.kind,

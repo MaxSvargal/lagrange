@@ -1377,19 +1377,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Lagrange.Env.get("LAGRANGE_SESSION_ID")
         )
 
-    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
-    rows = Watch.read(view, Gatehouse.OpenSpec.settings(view))
-
-    withdrawn =
-      Lagrange.Loop.Inbox.withdraw(root, view) ++
-        Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
-
-    for run <- withdrawn do
-      short = String.slice(run.id, 0, 8)
-      log = "loop #{String.slice(run.loop_id, 0, 8)}; mix lagrange.loop log #{short}"
-      Mix.shell().info("#{short}\tnone\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
-    end
-
+    rows = Watch.drafts(root, Gatehouse.OpenSpec.settings(root))
     addressees = Lagrange.Loop.Inbox.addressees(root, addressee)
 
     case Enum.filter(
@@ -3060,8 +3048,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp status(profile, opts) do
     root = cwd()
-    Lagrange.Loop.Inbox.withdraw(root, root)
-    Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
 
     if opts[:json],
       do:
@@ -3417,8 +3403,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # members read now.
   defp answer_cause(id, text, opts) do
     root = cwd()
-    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
-    names = for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)), do: r.id
+
+    names =
+      for c <- Gatehouse.OpenSpec.Tree.changes(root, Gatehouse.OpenSpec.settings(root)), do: c.id
 
     case Lagrange.Loop.Decide.decide(root, {:cause, id}, text, actor(opts) ++ [names: names]) do
       {:ok, :decided, outcomes} ->

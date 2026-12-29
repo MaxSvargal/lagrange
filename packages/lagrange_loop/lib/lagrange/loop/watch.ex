@@ -2050,6 +2050,17 @@ defmodule Lagrange.Loop.Watch do
   defp staging({:deployed, %{commit: c}}), do: ", staging deployed #{String.slice(c, 0, 12)}"
   defp staging({:failed, %{step: step}}), do: ", staging failed at #{step} and is held"
 
+  @doc "The planned drafts under `root` that wait for an approval, as `Inbox.entries/2` reads them (`coding-loop/FR-12418`)."
+  @spec drafts(Path.t(), keyword()) :: [map()]
+  def drafts(root, settings) do
+    for change <- Roadmap.awaiting(root, settings),
+        do: %{
+          id: change.id,
+          state: :awaiting_approval,
+          person: Escalation.reasons(root, settings, change)
+        }
+  end
+
   @doc "The changes on the base under `view`, as rows of the start rule."
   @spec read(Path.t(), keyword(), map() | nil) :: [row()]
   def read(view, settings, roadmap \\ nil) do

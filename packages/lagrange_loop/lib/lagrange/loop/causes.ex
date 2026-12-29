@@ -42,10 +42,9 @@ defmodule Lagrange.Loop.Causes do
   def all(root, names) do
     answered = answered(root)
 
-    asks =
-      for run <- Inbox.waiting(root),
-          is_binary(run.ask),
-          do: %{run: run, addressee: Decide.addressee(root, run)}
+    waiting = Enum.filter(Inbox.waiting(root), &is_binary(&1.ask))
+    addressees = Decide.addressees(root, waiting)
+    asks = for run <- waiting, do: %{run: run, addressee: addressees[run.id]}
 
     recommended = recommended(root)
 

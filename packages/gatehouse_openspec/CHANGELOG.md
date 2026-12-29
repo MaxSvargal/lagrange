@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The scan of the modules a tree defines is kept by file content for every checkout of the repository (`coding-loop/FR-12418`): a roadmap of a view or a lane scanned each source file again. `Gatehouse.OpenSpec.Tree.changes/2` reads the open changes alone and `Gatehouse.OpenSpec.Roadmap.awaiting/2` the planned drafts among them.
+- **Breaking:** `Gatehouse.OpenSpec.ScenarioLinks.definitions/3` is `definitions/2`: the `cache?` argument is gone. Migration: drop it, and call `Gatehouse.SourceCache.save/0` after a scan of your own.
 - `mix gatehouse.openspec.approve` names every unanswered heading of the forward review in one refusal, not the first only (`verification/FR-1304`).
 - The plugin holds each Bash command that begins with a word sequence of `openspec: [person_gated:]` until the person answers `Yes, run it` to a question that names it, once per answer, and records each run in `<git-common-dir>/gatehouse/command-runs.tsv` (`verification/FR-1139`). `standing_permissions:` entries cover a gated command with no question, only the main session uses either grant, and a gated `git commit` carries the matching `Approved-By:` trailer (`verification/FR-1140`). `mix gatehouse.openspec.gate_export`, run at session start and when `.gatehouse.exs` changed, hands both settings to the hook. `mix gatehouse.hooks.check` runs every Bash hook on read-only commands that quote the gated words (`verification/FR-1052`).
 - `path-in-repo.sh LIST_FILE PATH` tells a guard whether a path lies in the repository of its path list; `contract-guard.sh` asks it, so it no longer refuses a write to another repository's `contract.yaml` (`verification/FR-1141`).

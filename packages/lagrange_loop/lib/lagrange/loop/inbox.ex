@@ -556,10 +556,13 @@ defmodule Lagrange.Loop.Inbox do
     items = items(root)
     folds = for item <- items, item.kind == "raised", into: %{}, do: {item.key, item}
 
-    asks =
-      for group <- groups(root) do
-        [run | others] = Enum.sort_by(group, & &1.inserted_at, {:desc, DateTime})
+    newest =
+      for group <- groups(root), do: Enum.sort_by(group, & &1.inserted_at, {:desc, DateTime})
 
+    addressees = Lagrange.Loop.Decide.addressees(root, Enum.map(newest, &hd/1))
+
+    asks =
+      for [run | others] = group <- newest do
         reason =
           if others == [],
             do: TaskRun.asked(run),
@@ -574,7 +577,7 @@ defmodule Lagrange.Loop.Inbox do
 
         %{
           id: run_short,
-          addressee: Lagrange.Loop.Decide.addressee(root, run),
+          addressee: addressees[run.id],
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
           severity: "normal",
           change: run.change,

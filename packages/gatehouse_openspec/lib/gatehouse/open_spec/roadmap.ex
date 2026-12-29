@@ -72,6 +72,17 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     }
   end
 
+  @doc """
+  The planned drafts under `root` that wait for an approval, by their own
+  files: no dependency is read (`coding-loop/FR-12418`).
+  """
+  @spec awaiting(Path.t(), keyword()) :: [Tree.change()]
+  def awaiting(root, settings) do
+    for change <- Tree.changes(root, settings),
+        state(root, change, settings, []) == :awaiting_approval,
+        do: change
+  end
+
   defp row(root, tree, change, settings, graph, waves) do
     unmet = graph.unmet[change.id]
     meta = change.metadata

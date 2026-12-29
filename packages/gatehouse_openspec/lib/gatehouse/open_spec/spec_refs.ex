@@ -150,11 +150,9 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
   @doc "Whether a ref resolves under `root`."
   @spec resolver(Path.t(), keyword()) :: (String.t() -> boolean())
   def resolver(root, settings) do
-    cache? = Path.expand(root) == Path.expand(Gatehouse.Config.root())
-
     modules =
       root
-      |> ScenarioLinks.definitions(cache?, settings)
+      |> ScenarioLinks.definitions(settings)
       |> Map.keys()
       |> Enum.flat_map(&namespaces/1)
       |> MapSet.new()
