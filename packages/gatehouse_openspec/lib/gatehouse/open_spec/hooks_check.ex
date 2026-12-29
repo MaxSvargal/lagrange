@@ -11,8 +11,8 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
   `CLAUDE_CONFIG_DIR` (else `~/.claude`), and the `hooks.json` of each plugin
   those settings enable, located through the user's
   `plugins/installed_plugins.json`. The corpus names a file under each
-  `readonly:` glob and each write verb inside a longer word, and searches
-  the text `git commit`. A hook refuses
+  `readonly:` glob and each write verb inside a longer word, searches the
+  text `git commit`, and quotes each `person_gated:` word list. A hook refuses
   by exiting 2, by a `decision: "block"` or a `permissionDecision: "deny"`
   answer, or by giving no answer within the bound, 10 s.
   """
@@ -85,7 +85,15 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
     paths = Enum.map(globs, &example(root, &1))
 
     Enum.flat_map(paths, &["cat #{&1}", "git log --oneline -1 -- #{&1}"]) ++
-      Enum.map(@verbs, &"grep -rn #{&1}_count lib") ++ ["grep -rn 'git commit' docs"]
+      Enum.map(@verbs, &"grep -rn #{&1}_count lib") ++
+      ["grep -rn 'git commit' docs"] ++ Enum.flat_map(gated(root), &quoted/1)
+  end
+
+  defp gated(root), do: Gatehouse.OpenSpec.settings(root)[:person_gated]
+
+  defp quoted(words) do
+    text = Enum.join(words, " ")
+    [~s(echo "#{text}"), "grep -rn '#{text}' docs"]
   end
 
   defp example(root, glob) do

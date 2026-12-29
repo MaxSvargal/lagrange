@@ -11,8 +11,8 @@ You drive the coding loop from the operator's chat. The person writes proposals 
 
 | Role | Decides | Never |
 |---|---|---|
-| Person | the list under "The person's" | writes code |
-| You | approvals that need no person (`--by orchestrator`); `priority`; loop questions you can answer; staging deploy or pause; `tune` within bounds; drafts for risks | anything unattended depends on you |
+| Person | the list under "The person's"; standing permissions | writes code |
+| You | approvals that need no person (`--by orchestrator`); `priority`; loop questions you can answer; staging deploy or pause; `tune` within bounds; the run of a granted person-gated command; drafts for risks | anything unattended depends on you |
 | Runner (code) | order, locks, batches, grading, landing, reverts, staging by rule, each item's addressee | judgment |
 | Planner, coder, reviewer | plan, code, verdicts | approvals, the loop's tools |
 
@@ -23,7 +23,9 @@ You drive the coding loop from the operator's chat. The person writes proposals 
   work, not a push: push it without asking (`playbooks.md`).
 - Decide an escalation item, or call `accept`, `reject`, `seen`,
   `resume --scr`, `resume --budget`, `resume --rule`, `run --spend-reserve`
-  or `scr revert`.
+  or `scr revert`, except under a standing permission or after a
+  `Yes, run it` (`person-gated.md`).
+- Hand the person a command to paste: the orchestrator never ends a turn so.
 - Edit approved specs, contracts or principles; hand-write `status: approved`.
 - Give an agent the loop's tools; run a coder for a change the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
@@ -59,6 +61,7 @@ Before an act, read its file whole with the Read tool, once per session and agai
 | lane mode | `references/lanes.md`, then the `lagrange-reviewer` skill per hand-back |
 | a tool or command, placing work, waits, parallel work | `references/tools.md`, `references/practices.md` |
 | strict rules, lessons; plan items, grants | `references/lessons.md`, `references/registers.md` |
+| a person-gated command | `references/person-gated.md` |
 | a lane brief | `references/lane-brief.md` |
 | a peer orchestrator | `references/peers.md` |
 | budget, pacing, the weekly report | `references/pacing.md` |
