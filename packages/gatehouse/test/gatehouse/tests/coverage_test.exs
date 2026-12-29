@@ -192,6 +192,12 @@ defmodule Gatehouse.Tests.CoverageTest do
         assert inspect(own) in loaded
       end
     end
+
+    test "a run asked for some modules counts those alone" do
+      asked = ["Gatehouse.Config", "Gatehouse.Tests.Coverage", "Gatehouse.Gone"]
+      {beams, _loaded} = CoverageRecorder.plan(Gatehouse.Config.root(), asked)
+      assert Enum.map(beams, &Path.basename/1) == ["Elixir.Gatehouse.Config.beam"]
+    end
   end
 
   describe "mix gatehouse.coverage.record" do

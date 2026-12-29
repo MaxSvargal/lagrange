@@ -42,7 +42,8 @@ defmodule Gatehouse.CodeLinks.Graph do
   @doc """
   The graph over the scans of the node closure `closure` and the `records`
   of its files and projects, by path. `given` are links from elsewhere,
-  `{from, to, source}` in the terms of a record.
+  `{from, to, source}` in the terms of a record, where `{:source, path}` is
+  a file and a module can be its name as a string.
   """
   @spec build(%Closure.Graph{}, map(), [tuple()]) :: t()
   def build(%{reach: reach, root: root} = closure, records, given) do
@@ -77,7 +78,7 @@ defmodule Gatehouse.CodeLinks.Graph do
 
     strings =
       for {rule, node, to} <- Declared.strings(closure),
-          to <- if(is_list(elem(to, 0)), do: named(to, places), else: [to]),
+          to <- if(is_list(elem(to, 0)), do: nodes(to, nil, places), else: [to]),
           do: {rule, [{node, to}]}
 
     by_rule =
@@ -98,10 +99,12 @@ defmodule Gatehouse.CodeLinks.Graph do
           {from, to} <- links,
           do: {from, to, source}
 
+    named = for {parts, _paths} <- places, into: %{}, do: {name(parts), parts}
+
     recorded =
-      for {from, to, source} <- given,
+      for {from, {module, what}, source} <- given,
           node <- nodes(from, nil, places),
-          to <- nodes(to, elem(node, 0), places),
+          to <- nodes({Map.get(named, module, module), what}, elem(node, 0), places),
           do: {node, to, source}
 
     %__MODULE__{
@@ -149,6 +152,12 @@ defmodule Gatehouse.CodeLinks.Graph do
     end
   end
 
+  @doc "The name of the module `parts` holds, as text."
+  @spec name([atom()]) :: String.t()
+  def name(parts), do: parts |> Enum.join(".") |> String.replace_prefix("Elixir.", "")
+
+  defp parts(known) when not is_atom(known), do: List.wrap(known)
+
   # A module no text of the repository names keeps its whole name as one part.
   defp parts(module) do
     case Atom.to_string(module) do
@@ -160,6 +169,7 @@ defmodule Gatehouse.CodeLinks.Graph do
   end
 
   # The nodes of `{module, what}`: in the file `here` when it defines the module, else in each that does.
+  defp nodes({:source, path} = node, _here, _places) when is_binary(path), do: [node]
   defp nodes({module, what}, here, places), do: located(parts(module), what, here, places)
 
   defp located(parts, what, here, places) do
@@ -167,8 +177,6 @@ defmodule Gatehouse.CodeLinks.Graph do
     paths = if is_map_key(defining, here), do: [here], else: Map.keys(defining)
     for path <- paths, do: {path, local(what, parts, defining[path].names)}
   end
-
-  defp named({parts, what}, places), do: located(parts, what, nil, places)
 
   defp local(what, parts, _names) when what in [:all, :body], do: {what, parts}
 

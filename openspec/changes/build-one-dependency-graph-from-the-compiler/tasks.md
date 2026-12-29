@@ -116,7 +116,24 @@
 
 ## 3. The recorded runs
 
-- [ ] 3.1 Write `testing/FR-12206/S1` to `S4` first in `packages/gatehouse/test/gatehouse/code_links/runs_test.exs`, with an injected runner, then add `--against-runs` and `--write` and the links of `recorded_links.tsv` (design D6). Rung: `case`. Oracle: the rows and selections of the four scenarios. Fault-injection plan: skip the run of the file alone, and S2 fails; drop links the runs did not execute, and S3 fails. Verify S1 to S4. {tier: deep} {after: 2.3, select-tests-by-what-they-cover#1.4}
+- [x] 3.1 Write `testing/FR-12206/S1` to `S4` first in `packages/gatehouse/test/gatehouse/code_links/runs_test.exs`, with an injected runner, then add `--against-runs` and `--write` and the links of `recorded_links.tsv` (design D6). Rung: `case`. Oracle: the rows and selections of the four scenarios. Fault-injection plan: skip the run of the file alone, and S2 fails; drop links the runs did not execute, and S3 fails. Verify S1 to S4. {tier: deep} {after: 2.3, select-tests-by-what-they-cover#1.4}
+  Verify: `mix test test/gatehouse/code_links test/gatehouse/tests test/gatehouse/first_red_test.exs test/gatehouse/mutation` and the tests that name `gatehouse.reach`, in packages/gatehouse, 571 passed.
+  MEASURED 2026-12-30: engine's 227 test files under coverage, one at a time in two halves, on a scratch Postgres. The closures lack 1408 pairs of file and module that the shared record holds, in 217 files. The files run alone confirm 155 of them, in 43 files, and `ops/baselines/recorded_links.tsv` holds those; the rest did not run again. A run alone counts only the modules it is asked for and takes about 8 s. The pairs were asked in three passes through `Runs.compare` and `Runs.alone`, not through the task: no map is published.
+  MEASURED 2026-12-30: 51 of engine's 202 missed calls remain. 31 are `RunEnds.Moved.listen` in 7 files and six functions of `Lagrange.Outbox.Listener` in 4 of them: for those files the shared record does not hold the modules, so no run alone was asked for. 20 are in `Lagrange.Examples.Derive` and `Draw`: the closure holds one function of each, the test runs others, and a record by module cannot show that. The mean of engine rises from 141.4 to 142.0 of 227 files; gatehouse, admin_kit and kernel stay at 0 missed.
+  MEASURED 2026-12-30: with 16 files of admin_kit and 6 of test_kit compiled again without the tracer, and so with no valid record, admin_kit misses 2080 calls; recorded again it misses 0. The module links of a file with no record do not stand in for the links its macros make.
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/runs.ex:51 -- the file is not run alone
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:54 -- "testing/FR-12206/S2 a module only the shared run shows is no link"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/graph.ex:111 -- a link whose module the runs did not execute is dropped
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:64 -- "testing/FR-12206/S3 a module no run shows keeps its link"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:37 -- the rows of the file give no link
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:34 -- "testing/FR-12206/S1 a module that runs again becomes a link"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/runs.ex:59 -- the rows no other source gives are printed as the ones to delete
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:73 -- "testing/FR-12206/S4 a row another source gives is one to delete"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/coverage_recorder.ex:58 -- a run asked for some modules counts all
+  Caught-by: packages/gatehouse/test/gatehouse/tests/coverage_test.exs:196 -- "a run asked for some modules counts those alone"
+  Corrected beside it, in a commit of its own: a source that creates a module with the last name of one it writes had no record, `run_end_listeners.ex` and `flow/dsl/extension.ex` of engine among them.
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:188 -- the created module is taken for the written one
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:347 -- "a created module with the last name of one the source writes is in its record"
 - [ ] 3.2 Run it on the loop host against the first published coverage record. Record here the missing links per package, the time, and for each link the rule or declaration it needs or the reason it stays a row. {no-behavior: a measurement} {tier: standard} {after: 3.1}
 
 ## 4. The other readers, one commit each

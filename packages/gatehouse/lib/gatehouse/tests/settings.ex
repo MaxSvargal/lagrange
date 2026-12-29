@@ -34,7 +34,8 @@ defmodule Gatehouse.Tests.Settings do
   `key_tags:` less `:subject`, and unset `key_tags:` are `:subject` and them.
   `scenario_results:` (none) names the JSON file `LagrangeTestKit.ScenarioReport`
   merges each run's latest result per scenario into (`testing/FR-1536`); it
-  changes no test's key.
+  changes no test's key. `recorded_links:` (`ops/baselines/recorded_links.tsv`)
+  is the file of the links only a run shows (`testing/FR-12206`).
 
   `partitions:` (`:auto`, or a positive integer; `1` runs unsplit) is how
   many partitions a full run (`mix gatehouse.lanes` with no arguments) splits
@@ -86,7 +87,8 @@ defmodule Gatehouse.Tests.Settings do
     inert_uses: [],
     partitions: :auto,
     scenario_tags: [:scenario],
-    scenario_results: nil
+    scenario_results: nil,
+    recorded_links: nil
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -126,6 +128,7 @@ defmodule Gatehouse.Tests.Settings do
     partitions: :auto,
     scenario_tags: nil,
     scenario_results: nil,
+    recorded_links: "ops/baselines/recorded_links.tsv",
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -183,7 +186,8 @@ defmodule Gatehouse.Tests.Settings do
       inert_uses: section[:inert_uses],
       partitions: partitions!(section[:partitions]),
       scenario_tags: section[:scenario_tags] || key_tags(section) -- [:subject],
-      scenario_results: section[:scenario_results]
+      scenario_results: section[:scenario_results],
+      recorded_links: section[:recorded_links]
     }
   end
 
@@ -260,7 +264,8 @@ defmodule Gatehouse.Tests.Settings do
     :retired_helpers,
     :partitions,
     :scenario_tags,
-    :scenario_results
+    :scenario_results,
+    :recorded_links
   ]
 
   defp key_tags(section),

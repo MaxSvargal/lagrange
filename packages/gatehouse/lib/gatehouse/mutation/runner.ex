@@ -211,7 +211,8 @@ defmodule Gatehouse.Mutation.Runner do
   defp relative_test(file, tests),
     do: Enum.find(tests, file, &String.ends_with?(file, "/" <> &1))
 
-  defp base_env(root, app, opts) do
+  @doc false
+  def base_env(root, app, opts) do
     (opts[:env] || []) ++
       [
         {"MIX_ENV", "test"},
