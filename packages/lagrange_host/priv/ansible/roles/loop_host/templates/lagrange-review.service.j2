@@ -1,0 +1,15 @@
+[Service]
+Type=oneshot
+User={{ lagrange_loop_owner.name }}
+Group={{ lagrange_loop_group }}
+UMask=0007
+StandardOutput=append:{{ lagrange_review_log }}
+StandardError=append:{{ lagrange_review_log }}
+Environment=LAGRANGE_VERDICTS={{ lagrange_verdicts_stream }}
+WorkingDirectory={{ lagrange_review_checkout }}
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop review --{{ review_kind }} --dir "{{ lagrange_review_dir }}" --seats "{{ lagrange_review_seats }}"'
+# With no cached build and no free check seat the run ends at once and its log names the seats (coding-loop/FR-2170).
+Environment=LAGRANGE_MIX_MAX_WAIT_S=0
+SuccessExitStatus=75
+TimeoutStartSec={{ lagrange_review_wall }}
+Nice=10

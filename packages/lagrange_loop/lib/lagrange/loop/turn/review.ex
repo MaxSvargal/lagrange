@@ -171,16 +171,20 @@ defmodule Lagrange.Loop.Turn.Review do
     end
   end
 
-  defp failed(reason, model) do
-    text =
-      case reason do
-        {:limited, held} -> Lagrange.Loop.Settle.limit_ask(held)
-        text when is_binary(text) -> text
-        other -> inspect(other, limit: 5)
-      end
+  defp failed(reason, model),
+    do: %{
+      verdict: :unknown,
+      findings: [],
+      session: nil,
+      model: model,
+      error: error_text(reason)
+    }
 
-    %{verdict: :unknown, findings: [], session: nil, model: model, error: text}
-  end
+  @doc "The words of a turn's error `reason`."
+  @spec error_text(term()) :: String.t()
+  def error_text({:limited, held}), do: Lagrange.Loop.Settle.limit_ask(held)
+  def error_text(text) when is_binary(text), do: text
+  def error_text(other), do: inspect(other, limit: 5)
 
   defp seat(worktree, ctx) do
     %{

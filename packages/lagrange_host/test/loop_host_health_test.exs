@@ -347,6 +347,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => script,
+        "lagrange_loop_owner" => %{"name" => "dev1"},
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1", "dev2"],
         "lagrange_agent_share_accounts" => ["dev1", "dev2"],
@@ -394,6 +395,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => Path.join(dir, "bin/lagrange-health-units"),
+        "lagrange_loop_owner" => %{"name" => "dev1"},
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_loop_mirror_root" => root,
         "lagrange_loop_repos" => [%{"name" => "demo"}, %{"name" => "other"}]
@@ -426,6 +428,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => script,
+        "lagrange_loop_owner" => %{"name" => "dev1"},
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1", "dev2"],
         "lagrange_agent_share_accounts" => ["dev1", "dev2"]

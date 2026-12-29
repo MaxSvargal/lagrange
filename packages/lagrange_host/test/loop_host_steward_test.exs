@@ -9,7 +9,7 @@ defmodule LagrangeHost.LoopHostStewardTest do
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase,
-    only: [play: 4, run_play: 5, user: 0, git: 1, git: 2, write_bins: 2]
+    only: [play: 4, run_play: 5, user: 0, group: 0, git: 1, git: 2, write_bins: 2]
 
   @moduletag :local_play
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -52,6 +52,8 @@ exit 0
        "lagrange_steward_env" => env,
        "lagrange_production_hosts" => @production,
        "lagrange_loop_owner" => %{"name" => "dev1"},
+       "lagrange_review_log_dir" => Path.join(dir, "review-log"),
+       "lagrange_review_log_group" => group(),
        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
        "lagrange_serve_rows" => [
@@ -145,7 +147,7 @@ exit 0
     assert files["etc/lagrange/steward.env"] =~ "GATEHOUSE_ACTOR=steward"
   end
 
-  test "the review timers run the daily and the weekly review as the steward, from its checkout",
+  test "the review timers run the daily and the weekly review as the owner of the loops, with a log its group reads",
        %{tmp_dir: dir} do
     {out, 0} = converge(dir, %{})
     files = files(dir)
@@ -155,12 +157,18 @@ exit 0
 
     for kind <- ["daily", "weekly"] do
       unit = files["units/lagrange-review-#{kind}.service"]
-      assert unit =~ "User=lagrange-steward\n"
-      assert unit =~ "WorkingDirectory=#{checkout(dir)}\n"
+      assert unit =~ "User=dev1\nGroup=loopers\nUMask=0007\n"
+      assert unit =~ "WorkingDirectory=/home/dev1/loops/lagrange\n"
+      assert unit =~ "StandardOutput=append:#{dir}/review-log/review.log\n"
+      assert unit =~ "StandardError=append:#{dir}/review-log/review.log\n"
+      refute unit =~ "steward.env"
 
       assert unit =~
-               ~s(ExecStart=/bin/sh -lc 'exec mix lagrange.loop review --#{kind} --seats "/home/*/lane-gate/*"'\n)
+               ~s(ExecStart=/bin/sh -lc 'exec mix lagrange.loop review --#{kind} ) <>
+                 ~s(--dir "/home/dev1/loops/_loop/reviews" --seats "/home/*/lane-gate/*"'\n)
     end
+
+    assert File.stat!(Path.join(dir, "review-log")).mode |> Bitwise.band(0o7777) == 0o2770
   end
 
   test "an environment naming a production host is refused", %{tmp_dir: dir} do

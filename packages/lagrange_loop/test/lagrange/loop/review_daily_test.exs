@@ -145,6 +145,32 @@ defmodule Lagrange.Loop.ReviewDailyTest do
              "openspec/changes/approved-one/proposal.md (edits the approved change approved-one)"
   end
 
+  test "a review without a report names why in its item, and one item stands for the misses",
+       ctx do
+    refused = %{refused: "every account is held until 14:00"}
+    assert {%{report: nil, why: why}, _} = review(ctx, [refused])
+    assert why =~ "every account is held until 14:00"
+
+    next = DateTime.add(@now, 1, :day)
+    assert {%{report: nil, why: why}, _} = review(ctx, [%{write: %{}}], now: next)
+    assert why == "the session ended and wrote no REVIEW.md"
+
+    assert [item] = for(i <- Inbox.rows(Repository.name(ctx.root)), i.kind == "review", do: i)
+    assert item.key == "review:daily:2026-12-13"
+    assert item.reason =~ "report not written: " <> why
+  end
+
+  test "an earlier review whose report waits for a reader keeps its item", ctx do
+    {%{report: path}, _} = review(ctx, [%{write: %{"REVIEW.md" => "- figures\n"}}])
+    {%{report: nil}, _} = review(ctx, [%{exit: 1}], now: DateTime.add(@now, 1, :day))
+
+    assert [%{data: %{"report" => ^path}}, %{data: %{"report" => nil}}] =
+             Repository.name(ctx.root)
+             |> Inbox.rows()
+             |> Enum.filter(&(&1.kind == "review"))
+             |> Enum.sort_by(& &1.key)
+  end
+
   @tag scenario: "coding-loop/FR-1906/S3"
   test "coding-loop/FR-1906/S3 a missed daily review alerts", ctx do
     daily = Path.join(ctx.reviews, "daily")

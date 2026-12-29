@@ -39,7 +39,8 @@ defmodule Lagrange.Loop.HealthPass.Reviews do
               if(age, do: "#{div(age, 3600)} hours old", else: "missing"),
           evidence: Path.join(dir, to_string(kind)),
           act:
-            "read the journal of lagrange-review-#{kind}.service and run mix lagrange.loop review --#{kind}"
+            "read the reason in the item review:#{kind}:DATE, else the end of /var/log/lagrange-review/review.log, " <>
+              "and run mix lagrange.loop review --#{kind}"
         }
       ]
     else

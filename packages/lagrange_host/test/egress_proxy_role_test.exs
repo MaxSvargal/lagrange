@@ -348,6 +348,7 @@ defmodule LagrangeHost.EgressProxyRoleTest do
             dir,
             %{
               "lagrange_egress_proxy" => proxy,
+              "lagrange_loop_owner" => %{"name" => "dev1"},
               "lagrange_steward_create_account" => false,
               "lagrange_steward_file_owner" => user(),
               "lagrange_steward_unit_dir" => units,
@@ -375,7 +376,14 @@ defmodule LagrangeHost.EgressProxyRoleTest do
                logs
              )
 
-      refute health.(%{}) =~ "lagrange-egress-probe.service"
+      plain = health.(%{})
+      refute plain =~ "lagrange-egress-probe.service"
+
+      for kind <- ["daily", "weekly"],
+          do:
+            assert(plain =~ "lagrange-review-#{kind}.service=/var/log/lagrange-review/review.log")
+
+      assert plain =~ "--reviews /home/dev1/loops/_loop/reviews "
 
       assert File.read!(Path.join(@role, "templates/lagrange-egress-probe.service.j2")) =~
                "--out {{ lagrange_egress_probe_status }}"

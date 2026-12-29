@@ -1481,7 +1481,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         ],
         main: cwd(),
         mirrors: paths(opts[:mirrors]),
-        reviews: Path.join(profile.root, "reviews")
+        reviews: opts[:reviews] || Path.join(profile.root, "reviews")
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
@@ -1851,7 +1851,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for d <- r.drafts, do: Mix.shell().info("draft\t#{d}")
     for d <- r.extended, do: Mix.shell().info("extended\t#{d}")
     for {path, why} <- r.refused, do: Mix.shell().info("refused\t#{path}\t#{why}")
-    if is_nil(r.report), do: exit({:shutdown, 1})
+
+    if is_nil(r.report) do
+      Mix.shell().error("review --#{kind} wrote no report: #{r.why}")
+      exit({:shutdown, 1})
+    end
   end
 
   # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.

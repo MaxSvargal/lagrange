@@ -45,7 +45,8 @@ defmodule Lagrange.Loop.Review do
           drafts: [String.t()],
           extended: [String.t()],
           refused: [{String.t(), String.t()}],
-          item: String.t()
+          item: String.t(),
+          why: String.t() | nil
         }
 
   @doc """
@@ -73,8 +74,8 @@ defmodule Lagrange.Loop.Review do
     Git.run!(root, ["worktree", "add", "-q", "-B", branch, worktree, base])
 
     try do
-      session(worktree, prompt(kind, data, report), Keyword.put(opts, :kind, kind))
-      settle(kind, root, worktree, base, branch, report, ctx)
+      ended = session(worktree, prompt(kind, data, report), Keyword.put(opts, :kind, kind))
+      settle(kind, root, worktree, base, branch, report, Map.put(ctx, :ended, ended))
     after
       Git.run(root, ["worktree", "remove", "--force", worktree])
     end
@@ -192,13 +193,17 @@ defmodule Lagrange.Loop.Review do
       drafts: drafts,
       extended: extended,
       refused: refused,
-      item: "review:#{kind}:#{String.replace_prefix(Path.basename(branch), "#{kind}-", "")}"
+      item: "review:#{kind}:#{String.replace_prefix(Path.basename(branch), "#{kind}-", "")}",
+      why: if(is_nil(report), do: why(ctx.ended))
     }
 
     open_item(root, kind, result)
     ready(root, worktree, drafts)
     result
   end
+
+  defp why({:error, reason}), do: Lagrange.Loop.Turn.Review.error_text(reason)
+  defp why(_turn), do: "the session ended and wrote no #{@report}"
 
   defp commit(_worktree, [], _branch, _message), do: :ok
 
@@ -262,11 +267,16 @@ defmodule Lagrange.Loop.Review do
     refused = Enum.map_join(r.refused, "; ", fn {path, why} -> "#{path} (#{why})" end)
 
     reason =
-      "#{kind} review: report #{r.report || "not written"}, branch #{r.branch}, " <>
+      "#{kind} review: report #{r.report || "not written: #{r.why}"}, branch #{r.branch}, " <>
         "drafts #{Enum.join(r.drafts, ", ") |> none()}, extended #{Enum.join(r.extended, ", ") |> none()}" <>
         if(refused == "", do: "", else: ", refused #{refused}")
 
-    Inbox.open(Repository.name(root), %{
+    name = Repository.name(root)
+    prefix = "review:#{kind}:"
+    reported = for i <- Inbox.rows(name), i.kind == "review", i.data["report"], do: i.key
+    Inbox.close(name, prefix, [r.item | reported])
+
+    Inbox.open(name, %{
       kind: "review",
       addressee: "orchestrator",
       key: r.item,

@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-12265/S1
+    test: test/loop_host_steward_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12416/S1
+    test: test/lagrange/loop/review_daily_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12416/S2
+    test: test/lagrange/loop/review_daily_test.exs
+    app: lagrange_loop
