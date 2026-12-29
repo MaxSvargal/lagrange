@@ -11,6 +11,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:149 -- "a watch tick older than three periods is a finding" (09:02 finds it)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- the timer period read from `OnBootUSec` (the first span of `TimersMonotonic`)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs:183 -- "a timer that missed two periods is a finding, by its interval or its calendar"
+- [x] 1.2 Test first: `coding-loop/FR-1616/S6` in the same file (SCR-001), red while a timer whose pass still runs is asked to be restarted; the collector prints the timer's `SubState`. {after: 1.1} {tokens: 15000}
+  Verify: `mix test test/lagrange/loop/health_pass_test.exs` in `packages/lagrange_loop` and `mix test test/loop_host_health_test.exs` in `packages/lagrange_host`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- `lateness/4` ignores the substate
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs -- "a timer whose pass still runs past two periods says so and asks for no restart"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- the collector does not ask for `SubState`
+  Caught-by: packages/lagrange_host/test/loop_host_health_test.exs -- "the collector writes each scope's failed units and timers, in UTC"
 
 ## 2. Alert items (coding-loop/FR-1617)
 

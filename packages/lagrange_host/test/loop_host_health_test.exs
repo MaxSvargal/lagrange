@@ -28,7 +28,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
   case "$*" in
     *list-units*) echo "lagrange-$scope-x.service loaded failed failed X of $scope" ;;
     *list-timers*) echo "Sat 2026-11-28 10:00:00 UTC 1min Sat 2026-11-28 09:58:00 UTC 1min ago lagrange-$scope.timer lagrange-$scope.service" ;;
-    *show*) for a; do last=$a; done; printf "Id=%s\nLastTriggerUSec=TZ=%s\n" "$last" "$TZ" ;;
+    *show*) for a; do last=$a; done; printf "Id=%s\nLastTriggerUSec=TZ=%s\n" "$last" "$TZ"
+      case "$*" in *,SubState,*) echo SubState=running ;; esac ;;
   esac
   """
 
@@ -162,6 +163,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "TZ=UTC"
+    assert File.read!(Path.join(out, "timers-system.txt")) =~ "SubState=running"
 
     log = File.read!(Path.join(dir, "log"))
 
