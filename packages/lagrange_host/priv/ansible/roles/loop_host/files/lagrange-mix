@@ -91,6 +91,7 @@
 #   is the place the run was sent to, never a host to send it on from. So does a command a beam of this shim starts
 #   (LAGRANGE_MIX_RUN set) with a database server named in PGHOST: the seat would get neither the address nor the
 #   password, which hold beside the parent only.
+#   So does a command a run in the warm checkout starts there, while that run lives (deployment/FR-12263).
 #
 #   LAGRANGE_MIX_CLASS (main, land or lane, the default) is the seat class a run asks of the lane gate
 #   (`--class`, coding-loop/FR-1970); LAGRANGE_MIX_URGENT=1 with land asks `--urgent`.
@@ -277,6 +278,14 @@ nested() {
     *) return 1 ;;
   esac
 }
+
+# A mix the run in the warm checkout started runs beside it at once (deployment/FR-12263): that run holds the checkout
+# until this one ends, so a seat or a local turn of its own would only be a second wait.
+beside_warm() {
+  case "${LAGRANGE_MIX_RUN:-}" in local:*) nested && [ -d "$warm" ] ;; *) return 1 ;; esac || return 1
+  case "$(pwd -P)/" in "$(readlink -f "$warm")"/*) ;; *) return 1 ;; esac
+}
+! beside_warm || exec "$real" "$@"
 
 # A cleanup of this machine's own worktrees frees the disk the floor measures: held by the floor or by a slot it would wait
 # for the room only it can make, and a check seat would clean its own clone instead.

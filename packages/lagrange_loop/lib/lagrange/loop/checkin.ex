@@ -3,22 +3,27 @@ defmodule Lagrange.Loop.Checkin do
   What `mix lagrange.loop checkin` answers (`coding-loop/FR-2037`): the host's
   load per CPU, the loops that ended since the last check-in, the holders of
   slots and heavy seats with whether each pid lives, `main` against `green`
-  of each mirror, and the live runs with no event for 30 minutes. It reads
+  of each mirror, the live runs with no event for 30 minutes, and what a tick acts
+  on (`coding-loop/FR-12412`): the open orchestrator items and the sections of
+  `Lagrange.Loop.CheckinSources`. It reads
   and starts, stops, frees and moves nothing; only the cursor is written.
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Gatehouse.HeavyRun.Records
-  alias Lagrange.Loop.{Git, Runner, Slot}
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.{CheckinSources, Git, Runner, Slot}
+  alias Lagrange.Loop.Store.{Event, Item, Loop}
 
   @stall_s 30 * 60
   @first_s 24 * 3600
+  @rows 20
 
   @doc """
   The check-in at `:now` (default the clock) as a map of string keys. Options:
   `:since` (a `DateTime`, else the stored cursor), `:state_dir`, `:pools`
-  (slot pool directories), `:seat_files`, `:mirrors` (bare repositories),
+  (slot pool directories), `:seat_files`, the options of `CheckinSources.read/1`,
   `:load` (`fn -> float | nil end`), `:cpus` and `:store` (default true):
   with it, `:now` is stored as the cursor.
   """
@@ -28,17 +33,18 @@ defmodule Lagrange.Loop.Checkin do
     state = opts[:state_dir] || Records.state_dir()
     cursor = Path.join([state, "lagrange", "checkin-cursor"])
     since = opts[:since] || read_cursor(cursor) || DateTime.add(now, -@first_s)
-    loops = Ash.read!(Loop)
 
-    report = %{
-      "at" => DateTime.to_iso8601(now),
-      "since" => DateTime.to_iso8601(since),
-      "load" => load(opts),
-      "ended" => ended(loops, since),
-      "holders" => slots(opts[:pools] || []) ++ seats(opts[:seat_files] || seat_files(state)),
-      "green" => green(opts[:mirrors] || [], now),
-      "stalled" => stalled(loops, now)
-    }
+    report =
+      Map.merge(CheckinSources.read(opts), %{
+        "at" => DateTime.to_iso8601(now),
+        "since" => DateTime.to_iso8601(since),
+        "load" => load(opts),
+        "ended" => ended(since),
+        "holders" => slots(opts[:pools] || []) ++ seats(opts[:seat_files] || seat_files(state)),
+        "green" => green(opts[:mirrors] || [], now),
+        "stalled" => stalled(now),
+        "items" => items()
+      })
 
     if Keyword.get(opts, :store, true) do
       File.mkdir_p!(Path.dirname(cursor))
@@ -63,11 +69,7 @@ defmodule Lagrange.Loop.Checkin do
           r["ended"],
           &"  #{&1["loop"]} #{Enum.join(&1["changes"], ",")} exit #{&1["exit"]} (#{&1["outcome"]}) at #{&1["finished_at"]}"
         ) ++
-        section(
-          "holders",
-          r["holders"],
-          &"  #{&1["kind"]} #{&1["name"]} pid #{&1["pid"]} #{if &1["alive"], do: "alive", else: "dead"}"
-        ) ++
+        holders(r["holders"]) ++
         section(
           "green",
           r["green"],
@@ -77,13 +79,57 @@ defmodule Lagrange.Loop.Checkin do
           "stalled",
           r["stalled"],
           &"  #{&1["loop"]} #{Enum.join(&1["changes"], ",")} last event #{&1["last_event"]}"
-        )
+        ) ++
+        section("hand-backs", r["hand_backs"], &"  #{&1["lane"]} #{&1["commit"]}") ++
+        section("lane queue", r["lane_queue"], &"  #{&1}") ++
+        section("hosts", r["hosts"], &host/1) ++
+        section(
+          "full check",
+          r["full_checks"],
+          &"  #{&1["repo"]} #{&1["commit"]} #{&1["status"]} at #{&1["ended_at"]}#{failed(&1["failed"])}"
+        ) ++
+        section(
+          "orchestrator items (#{length(r["items"])})",
+          r["items"],
+          &"  #{String.slice(&1["id"], 0, 8)} #{&1["repo"]} #{&1["key"] || &1["kind"]}: #{&1["reason"]}"
+        ) ++
+        for(u <- r["unread"], do: "unread: #{u["source"]} #{u["path"]} (#{u["reason"]})")
 
     Enum.join(lines, "\n") <> "\n"
   end
 
   defp section(name, [], _line), do: ["#{name}: none"]
-  defp section(name, rows, line), do: ["#{name}:" | Enum.map(rows, line)]
+
+  defp section(name, rows, line) do
+    left = length(rows) - @rows
+
+    ["#{name}:" | rows |> Enum.take(@rows) |> Enum.map(line)] ++
+      if(left > 0, do: ["  #{left} more"], else: [])
+  end
+
+  defp holders(rows) do
+    {alive, dead} = Enum.split_with(rows, & &1["alive"])
+
+    section("holders", alive, &"  #{&1["kind"]} #{&1["name"]} pid #{&1["pid"]} alive") ++
+      if(dead == [], do: [], else: ["dead holders: #{length(dead)}"])
+  end
+
+  defp host(%{"commit" => nil, "last" => last} = h),
+    do:
+      "  #{h["host"]} #{h["repo"]} no version recorded, last #{last["status"]} #{last["commit"]}"
+
+  defp host(h) do
+    last = h["last"]
+
+    "  #{h["host"]} #{h["repo"]} #{h["commit"]} #{h["behind"] || "unknown"} behind main" <>
+      if(last["commit"] == h["commit"],
+        do: "",
+        else: ", last #{last["status"]} #{last["commit"]}"
+      )
+  end
+
+  defp failed([_ | _] = steps), do: ": " <> Enum.join(steps, ",")
+  defp failed(_steps), do: ""
 
   defp read_cursor(path) do
     with {:ok, text} <- File.read(path),
@@ -130,11 +176,15 @@ defmodule Lagrange.Loop.Checkin do
     end
   end
 
-  defp ended(loops, since) do
-    for l <- loops,
-        l.outcome != nil,
-        l.finished_at != nil,
-        DateTime.compare(l.finished_at, since) == :gt do
+  defp ended(since) do
+    ended =
+      Loop
+      |> Ash.Query.filter(not is_nil(outcome) and finished_at > ^since)
+      |> Ash.Query.select([:id, :changes, :outcome, :finished_at])
+      |> Ash.Query.sort(finished_at: :desc)
+      |> Ash.read!()
+
+    for l <- ended do
       %{
         "loop" => l.id,
         "changes" => l.changes,
@@ -195,10 +245,17 @@ defmodule Lagrange.Loop.Checkin do
 
   defp bare(mirror, args), do: Git.run(mirror, ["--git-dir=." | args])
 
-  defp stalled(loops, now) do
-    for l <- loops,
-        is_nil(l.outcome),
-        last = last_event(l),
+  defp stalled(now) do
+    live =
+      Loop
+      |> Ash.Query.filter(is_nil(outcome))
+      |> Ash.Query.select([:id, :changes, :inserted_at])
+      |> Ash.read!()
+
+    last = last_events(Enum.map(live, & &1.id))
+
+    for l <- live,
+        last = last[l.id] || l.inserted_at,
         DateTime.diff(now, last) >= @stall_s do
       %{
         "loop" => l.id,
@@ -209,11 +266,33 @@ defmodule Lagrange.Loop.Checkin do
     end
   end
 
-  defp last_event(loop) do
+  defp last_events(ids) do
     Event
-    |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+    |> Ash.Query.filter(loop_id in ^ids)
+    |> Ash.Query.distinct(:loop_id)
+    |> Ash.Query.sort(loop_id: :asc, seq: :desc)
+    |> Ash.Query.select([:loop_id, :inserted_at])
     |> Ash.read!()
-    |> Enum.map(& &1.inserted_at)
-    |> Enum.max(DateTime, fn -> loop.inserted_at end)
+    |> Map.new(&{&1.loop_id, &1.inserted_at})
+  end
+
+  defp items do
+    open =
+      Item
+      |> Ash.Query.filter(addressee == "orchestrator" and is_nil(closed_at) and is_nil(target))
+      |> Ash.Query.select([:id, :repo_root, :kind, :key, :reason, :inserted_at])
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.read!()
+
+    for i <- open do
+      %{
+        "id" => i.id,
+        "repo" => Path.basename(i.repo_root),
+        "kind" => i.kind,
+        "key" => i.key,
+        "reason" => i.reason |> String.split("\n") |> hd() |> String.slice(0, 200),
+        "opened_at" => DateTime.to_iso8601(i.inserted_at)
+      }
+    end
   end
 end

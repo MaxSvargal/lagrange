@@ -3,7 +3,8 @@
 # differs from the warm checkout's wait for a seat as before; coding-loop/FR-1919 the local run, too, starts only while
 # this host's CPU is under its ceiling; deployment/FR-9364 a command of the source tree alone runs at once in the
 # caller's tree on its own build, with no seat and no compile; deployment/FR-12240 the warm checkout is made on its first
-# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build
+# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build; deployment/FR-12263 a mix the run in the warm checkout
+# starts there runs beside it, with no seat and no second turn
 defmodule LagrangeHost.LoopHostMixLocalTest do
   use ExUnit.Case, async: true
 
@@ -38,6 +39,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     [ -z "${STUB_HOLD:-}" ] || sleep "$STUB_HOLD"
     echo "build ${MIX_BUILD_ROOT:-none} git ${GIT_DIR:-none}" >> "$STUB_LOG"
     [ "$1" != gaterun ] || echo "base $(git rev-parse main)" >> "$STUB_LOG"
+    [ "$1" != nests ] || { bash "$SHIM" deps.unlock --check-unused; exit $?; }
     if [ "$1" = run ]; then
       seed=; case "$*" in *seed_slot*) seed=1 ;; esac
       while [ "$1" != -- ]; do shift; done
@@ -144,11 +146,11 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     String.trim(out)
   end
 
-  defp mix(dir, args, env) do
+  defp mix(dir, args, env, cwd \\ nil) do
     bin = Path.join(dir, "bin")
 
     System.cmd("bash", [@shim | args],
-      cd: Path.join(dir, "work"),
+      cd: cwd || Path.join(dir, "work"),
       stderr_to_stdout: true,
       env:
         @git_env ++
@@ -361,6 +363,33 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     File.write!(Path.join(dir, "stub.log"), "")
     {_, _} = mix(dir, ["test"], tl(child) ++ [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/ssh")}])
     refute log(dir) =~ "warm mix test in work"
+  end
+
+  @tag scenario: "deployment/FR-12263/S1"
+  test "a mix the run in the warm checkout starts runs beside it, no seat asked", %{tmp_dir: dir} do
+    assert {_, 3} =
+             mix(dir, ["nests"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}, {"SHIM", @shim}])
+
+    assert log(dir) =~ "warm mix deps.unlock --check-unused in demo nice 19 run local"
+    refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-12263/S2"
+  test "a mix outside the warm checkout, or of a run that ended, asks for a seat", %{
+    tmp_dir: dir,
+    warm: warm
+  } do
+    ssh = {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/ssh")}
+
+    assert {_, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "local:#{System.pid()}"}, ssh])
+    assert log(dir) =~ "seat mix test"
+
+    File.write!(Path.join(dir, "stub.log"), "")
+
+    assert {_, 3} =
+             mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "local:99999999"}, ssh], warm)
+
+    assert log(dir) =~ "seat mix test"
   end
 
   @tag scenario: "deployment/FR-12240/S1"

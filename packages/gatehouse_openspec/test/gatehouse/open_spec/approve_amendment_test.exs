@@ -105,7 +105,12 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
       cd: Path.expand("../../..", __DIR__),
-      env: [{"GATEHOUSE_ACTOR", actor}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      env:
+        Gatehouse.Tests.ChildEnv.env([
+          {"GATEHOUSE_ACTOR", actor},
+          {"FIXTURE_ROOT", root},
+          {"MIX_ENV", "test"}
+        ]),
       stderr_to_stdout: true
     )
   end
@@ -138,7 +143,12 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
   @tag scenario: "verification/FR-1212/S2"
   test "an approved scenario that changes its test is refused", %{tmp_dir: root} do
     moved = String.replace(@approved, "contract/order_test.exs", "contract/other_test.exs")
-    head = fixture(root, "in-progress", %{"contract.yaml" => moved})
+
+    head =
+      fixture(root, "in-progress", %{
+        "contract.yaml" => moved,
+        "contract/other_test.exs" => @order_test
+      })
 
     assert {output, status} = approve_task(root, ["a", "--reapprove", "--commit"])
     assert status != 0
@@ -214,13 +224,13 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
     assert status(root) == "status: implemented\n"
   end
 
-  test "an approved change approved again without --reapprove meets the same rule", %{
+  test "an approved change approved again with --reapprove meets the same rule", %{
     tmp_dir: root
   } do
     fixture(root, "approved", %{"contract.yaml" => String.replace(@approved, @s1, "")})
 
     assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.narrows"]}} =
-             Approve.approve(root, ~w(a), actor: :person)
+             Approve.approve(root, ~w(a), actor: :person, reapprove: true)
 
     assert reason =~ "drops the scenario verification/FR-1008/S1"
   end
@@ -447,7 +457,12 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentScenariosTest do
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
       cd: Path.expand("../../..", __DIR__),
-      env: [{"GATEHOUSE_ACTOR", actor}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      env:
+        Gatehouse.Tests.ChildEnv.env([
+          {"GATEHOUSE_ACTOR", actor},
+          {"FIXTURE_ROOT", root},
+          {"MIX_ENV", "test"}
+        ]),
       stderr_to_stdout: true
     )
   end
@@ -505,7 +520,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentScenariosTest do
     end
 
     @tag scenario: "verification/FR-1212/S2"
-    test "an approved change approved again without the flag meets the same rule", %{
+    test "an approved change approved again meets the same rule", %{
       tmp_dir: root
     } do
       approved = contract([scenario(1, "test/a_test.exs")])
@@ -515,7 +530,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentScenariosTest do
       })
 
       assert {:ok, %{approved: [], fixes: ["approve.narrows"]}} =
-               Approve.approve(root, ~w(a), actor: :person)
+               Approve.approve(root, ~w(a), actor: :person, reapprove: true)
 
       assert read(root, "contract.yaml") == approved
     end

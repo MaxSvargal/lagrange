@@ -5,11 +5,18 @@
 # HEAD holds it as a draft or not at all. An approved contract changes only
 # through a Spec Change Request a person decides; a draft's
 # proposed/contract.yaml is open. The commit-time `readonly` step judges the
-# same rule against the base.
+# same rule against the base. A contract of another repository is not guarded
+# (verification/FR-1141).
 set -u
 
 input=$(cat)
 file=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // ""' <<<"$input")
+
+list=${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // ""' <<<"$input")}/.gatehouse.exs
+if [ -f "$list" ]; then
+  "$(dirname "$0")/path-in-repo.sh" "$list" "$file"
+  [ $? -eq 1 ] && exit 0
+fi
 
 [[ "$file" =~ (^|/)changes/(archive/)?[^/]+/contract\.yaml$ ]] || exit 0
 archived=${BASH_REMATCH[2]}

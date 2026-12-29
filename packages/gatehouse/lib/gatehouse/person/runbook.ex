@@ -11,17 +11,28 @@ defmodule Gatehouse.Person.Runbook do
       merge ARG...                git merge --no-edit ARG...
       push ARG...                 git push ARG...
       prepush [ARG...]            mix prepush ARG...
+      approve ARG...              mix gatehouse.openspec.approve ARG... --commit
+      instruct ARG...             mix gatehouse.instruct ARG...
 
   A `commit` builds its message so every trailer sits in the last paragraph
   (design D2). The run keeps the actor that started it: an `agent` may not
   push, and neither an `agent` nor a `runner` may commit an `Approved-By`
-  trailer, as elsewhere approval and pushing are a person's.
+  trailer, `approve` or `instruct`, as elsewhere approval and pushing are a
+  person's.
+
+  A step whose result the tree already holds is `skipped` and counts as
+  passed (`coding-loop/FR-2163`): a merged branch, a commit with nothing to
+  commit, an approved change, a recorded instruction. A second run so goes
+  on where the first stopped. `dry_run: true` runs every step but `push` on
+  a throwaway clone of the directory (`Gatehouse.Clone.with_checkout/2`)
+  and writes no log; a `check` that names a path or a host outside the
+  directory still reaches it.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Actor, Config}
+  alias Gatehouse.{Actor, Clone, Config, Instruct}
 
-  @kinds ~w(check commit merge push prepush)
+  @kinds ~w(check commit merge push prepush approve instruct)
 
   @type step :: %{n: pos_integer(), kind: String.t(), args: [String.t()], line: String.t()}
   @type t :: %{dir: Path.t(), steps: [step()]}
@@ -98,7 +109,7 @@ defmodule Gatehouse.Person.Runbook do
 
   defp shape(%{kind: "check", args: []}), do: {:error, "check names no command"}
 
-  defp shape(%{kind: kind, args: []}) when kind in ["merge", "push"],
+  defp shape(%{kind: kind, args: []}) when kind in ~w(merge push approve instruct),
     do: {:error, "#{kind} takes arguments"}
 
   defp shape(%{kind: "commit", args: args} = step) do
@@ -114,7 +125,8 @@ defmodule Gatehouse.Person.Runbook do
   Runs the runbook at `path`. `report` gets one line per step, `step N KIND
   exit E Ss` (also appended to `:log`, default `PATH.log`), then the summary.
   Options: `:into` takes the steps' output (stdout), `:actor` the actor
-  (`Gatehouse.Actor.current/0`), `:env` more child variables.
+  (`Gatehouse.Actor.current/0`), `:env` more child variables, `:dry_run`
+  rehearses on a clone.
   """
   @spec run(Path.t(), (String.t() -> any()), keyword()) :: result() | {:error, String.t()}
   def run(path, report, opts \\ []) do
@@ -130,41 +142,115 @@ defmodule Gatehouse.Person.Runbook do
 
     with :ok <- directory(book.dir),
          :ok <- permitted(book.steps, actor) do
-      log = Keyword.fetch!(opts, :log)
-      File.mkdir_p!(Path.dirname(log))
-      File.write!(log, "")
-      total = length(book.steps)
+      if opts[:dry_run] do
+        Clone.with_checkout(book.dir, &steps(%{book | dir: &1}, path, report, opts))
+      else
+        log = Keyword.fetch!(opts, :log)
+        File.mkdir_p!(Path.dirname(log))
+        File.write!(log, "")
 
-      result =
-        Enum.reduce_while(book.steps, {:ok, 0}, fn step, {:ok, done} ->
-          started = System.monotonic_time(:millisecond)
-          status = exec(step, book.dir, opts)
-          seconds = (System.monotonic_time(:millisecond) - started) / 1000
-
-          line =
-            "step #{step.n} #{step.kind} exit #{status} #{:erlang.float_to_binary(seconds, decimals: 1)}s"
-
+        say = fn line ->
           File.write!(log, line <> "\n", [:append])
           report.(line)
+        end
+
+        steps(book, path, say, opts)
+      end
+    end
+  end
+
+  defp steps(book, path, say, opts) do
+    total = length(book.steps)
+
+    result =
+      Enum.reduce_while(book.steps, {:ok, 0}, fn step, {:ok, done} ->
+        started = System.monotonic_time(:millisecond)
+        status = settle(step, book.dir, opts)
+        seconds = (System.monotonic_time(:millisecond) - started) / 1000
+
+        if is_binary(status) do
+          say.("step #{step.n} #{step.kind} #{status}")
+          {:cont, {:ok, done + 1}}
+        else
+          say.(
+            "step #{step.n} #{step.kind} exit #{status} #{:erlang.float_to_binary(seconds, decimals: 1)}s"
+          )
 
           if status == 0,
             do: {:cont, {:ok, done + 1}},
             else: {:halt, {:stopped, step.n, done, step.kind, status}}
-        end)
-
-      summary =
-        case result do
-          {:ok, n} ->
-            "ok #{n}/#{total}: #{path}"
-
-          {:stopped, n, done, kind, status} ->
-            "stopped at step #{n} (#{kind}, exit #{status}), #{done}/#{total} passed: #{path}"
         end
+      end)
 
-      File.write!(log, summary <> "\n", [:append])
-      report.(summary)
-      result
+    case result do
+      {:ok, n} ->
+        say.("ok #{n}/#{total}: #{path}")
+
+      {:stopped, n, done, kind, status} ->
+        say.("stopped at step #{n} (#{kind}, exit #{status}), #{done}/#{total} passed: #{path}")
     end
+
+    result
+  end
+
+  # The exit of a step that ran, or the words for one that did not.
+  defp settle(step, dir, opts) do
+    cond do
+      step.kind == "push" and opts[:dry_run] -> "not run: a dry run pushes nothing"
+      done?(step, dir) -> "skipped"
+      true -> exec(step, dir, opts)
+    end
+  end
+
+  defp done?(%{kind: "merge", args: args}, dir) do
+    refs = Enum.reject(args, &String.starts_with?(&1, "-"))
+
+    refs != [] and
+      Enum.all?(refs, &match?({_, 0}, git(dir, ["merge-base", "--is-ancestor", &1, "HEAD"])))
+  end
+
+  defp done?(%{kind: "commit", args: args}, dir) do
+    {:ok, _message, paths} = commit_message(args)
+    not match?({_, 0}, git(dir, ~w(rev-parse -q --verify MERGE_HEAD))) and clean?(dir, paths)
+  end
+
+  defp done?(%{kind: "approve", args: args}, dir),
+    do: changes(args) != [] and unapproved(args, dir) == []
+
+  defp done?(%{kind: "instruct", args: args}, dir),
+    do: clean?(dir, []) and Instruct.recorded?(dir, Instruct.options(args))
+
+  defp done?(_step, _dir), do: false
+
+  defp clean?(dir, []), do: match?({_, 0}, git(dir, ~w(diff --cached --quiet)))
+  defp clean?(dir, paths), do: match?({"", 0}, git(dir, ["status", "--porcelain", "--" | paths]))
+
+  defp changes(args) do
+    {_opts, changes, _} = OptionParser.parse(args, strict: [by: :string])
+    changes
+  end
+
+  defp unapproved(args, dir) do
+    proposed = Config.section(:openspec, dir)[:proposed_contract]
+
+    Enum.reject(changes(args), fn change ->
+      at = Path.join("openspec/changes", change)
+      file = &File.read(Path.join([dir, at, &1]))
+
+      with {:ok, yaml} <- file.(".openspec.yaml"),
+           [_, status] when status not in ~w(draft proposed) <-
+             Regex.run(~r/^status:\s*(\S+)/m, yaml) do
+        clean?(dir, [at]) and
+          (is_nil(proposed) or file.(proposed) in [{:error, :enoent}, file.("contract.yaml")])
+      else
+        _ -> false
+      end
+    end)
+  end
+
+  defp git(dir, args) do
+    env = Config.child_env()
+    System.cmd("git", args, cd: dir, env: env, stderr_to_stdout: true)
   end
 
   defp directory(dir) do
@@ -176,6 +262,9 @@ defmodule Gatehouse.Person.Runbook do
       cond do
         actor == :agent and step.kind == "push" ->
           {:error, "step #{step.n}: an agent may not #{step.kind}; a person runs this runbook"}
+
+        actor in [:agent, :runner] and step.kind in ~w(approve instruct) ->
+          {:error, "step #{step.n}: #{step.kind} is a person's, not the #{actor}'s"}
 
         actor in [:agent, :runner] and step.kind == "commit" and approves?(step.args) ->
           {:error, "step #{step.n}: an Approved-By trailer is a person's, not the #{actor}'s"}
@@ -200,6 +289,15 @@ defmodule Gatehouse.Person.Runbook do
 
   defp exec(%{kind: "prepush", args: args}, dir, opts),
     do: cmd("mix", ["prepush" | args], dir, opts)
+
+  # Without the changes an earlier run approved: approving one again is refused.
+  defp exec(%{kind: "approve", args: args}, dir, opts) do
+    args = args -- (changes(args) -- unapproved(args, dir))
+    cmd("mix", ["gatehouse.openspec.approve" | args] ++ ["--commit"], dir, opts)
+  end
+
+  defp exec(%{kind: "instruct", args: args}, dir, opts),
+    do: cmd("mix", ["gatehouse.instruct" | args], dir, opts)
 
   defp exec(%{kind: "commit", args: args}, dir, opts) do
     {:ok, message, paths} = commit_message(args)

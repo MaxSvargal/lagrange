@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  alias Gatehouse.OpenSpec.Approve
+  alias Gatehouse.OpenSpec.{Approve, ProposedContract, Tree}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -53,7 +53,12 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
       cd: Path.expand("../../..", __DIR__),
-      env: [{"GATEHOUSE_ACTOR", actor}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      env:
+        Gatehouse.Tests.ChildEnv.env([
+          {"GATEHOUSE_ACTOR", actor},
+          {"FIXTURE_ROOT", root},
+          {"MIX_ENV", "test"}
+        ]),
       stderr_to_stdout: true
     )
   end
@@ -235,15 +240,6 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert reason =~ "verification/FR-1033/S9"
     assert status(root, "a") == "status: draft\n"
     assert File.read!(Path.join(root, "openspec/changes/a/proposed/contract.yaml")) == proposed
-  end
-
-  test "an approved change with no proposed contract has nothing to commit", %{tmp_dir: root} do
-    fixture(root, ~w(a))
-    valid(root, "a", %{".openspec.yaml" => "status: approved\n"})
-    commit(root, "approved")
-
-    assert {:ok, %{approved: ["a"], commit: nil}} =
-             Approve.approve(root, ~w(a), commit: true, actor: :person)
   end
 
   @named_proposal """
@@ -786,6 +782,266 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
       assert reason =~ "contract/ already exists"
       assert git_out(root, ~w(status --porcelain)) == ""
       assert status(root, "a") == "status: draft\n"
+    end
+  end
+
+  describe "the tests a proposed contract names" do
+    @named_test "scenarios:\n  - id: verification/FR-1008/S1\n    test: contract/a_test.exs\n    app: demo\n"
+    @a_test "defmodule ATest do\nend\n"
+
+    defp named_tests(root, files, more \\ []) do
+      config(root,
+        proposed_contract: "proposed/contract.yaml",
+        proposed_contract_dir: "proposed/contract"
+      )
+
+      valid(root, "a", Map.merge(%{"proposed/contract.yaml" => @named_test}, files))
+      for id <- more, do: valid(root, id)
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    @tag scenario: "verification/FR-1114/S2"
+    test "a named test the folder lacks refuses its change, and the other is approved", %{
+      tmp_dir: root
+    } do
+      named_tests(root, %{"proposed/contract/b_test.exs" => @a_test}, ~w(b))
+      before = files_of(root)
+
+      assert {:ok, %{approved: ["b"], refused: [{"a", reason}]}} =
+               Approve.approve(root, ~w(a b), actor: :person, commit: true)
+
+      assert reason =~ "names the test contract/a_test.exs"
+      assert files_of(root) == before
+      assert status(root, "a") == "status: draft\n"
+      assert status(root, "b") == "status: approved\n"
+    end
+
+    @tag scenario: "verification/FR-1114/S2"
+    test "the check names the missing test and the empty folder, and passes a held one", %{
+      tmp_dir: root
+    } do
+      named_tests(root, %{})
+      settings = Gatehouse.OpenSpec.settings(root)
+
+      findings = fn ->
+        [change] = Tree.load(root, settings).changes
+        for f <- ProposedContract.change_findings(root, settings, change), do: f.message
+      end
+
+      assert [missing] = findings.()
+      assert missing =~ "names the test contract/a_test.exs, and proposed/contract/ does not"
+
+      folder = Path.join(root, "openspec/changes/a/proposed/contract")
+      File.mkdir_p!(folder)
+      assert [empty, ^missing] = findings.()
+      assert empty =~ "has an empty tests folder proposed/contract/"
+
+      File.write!(Path.join(folder, "a_test.exs"), @a_test)
+      assert findings.() == []
+    end
+  end
+
+  describe "the tests that move with their contract" do
+    @tag scenario: "verification/FR-1114/S1"
+    test "the approval commit holds the contract and the test it names", %{tmp_dir: root} do
+      named_tests(root, %{"proposed/contract/a_test.exs" => @a_test})
+
+      assert {:ok, %{approved: ["a"], commit: sha}} =
+               Approve.approve(root, ~w(a), actor: :person, commit: true)
+
+      dir = "openspec/changes/a"
+      assert git_out(root, ["show", "#{sha}:#{dir}/contract.yaml"]) == @named_test
+      assert git_out(root, ["show", "#{sha}:#{dir}/contract/a_test.exs"]) == @a_test
+      refute File.exists?(Path.join([root, dir, "proposed"]))
+      assert status(root, "a") == "status: approved\n"
+    end
+
+    @tag scenario: "verification/FR-1114/S3"
+    test "a contract/ folder already there refuses the change and nothing moves", %{
+      tmp_dir: root
+    } do
+      named_tests(root, %{
+        "proposed/contract/a_test.exs" => @a_test,
+        "contract/old_test.exs" => @a_test
+      })
+
+      before = files_of(root)
+
+      assert {:ok, %{approved: [], refused: [{"a", reason}]}} =
+               Approve.approve(root, ~w(a), actor: :person, commit: true)
+
+      assert reason =~ "contract/ already exists"
+      assert files_of(root) == before
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+  end
+
+  describe "a person's autonomy" do
+    defp autonomies(root) do
+      config(root, [])
+
+      for {id, autonomy} <- [{"a", "attended"}, {"b", "human-authored"}, {"c", "human"}],
+          do: valid(root, id, %{".openspec.yaml" => contained(autonomy)})
+
+      git_init(root)
+      commit(root, "fixture")
+    end
+
+    defp contained(autonomy),
+      do: "status: draft\nblast_radius: contained\nautonomy: #{autonomy}\n"
+
+    @tag scenario: "verification/FR-1115/S1"
+    test "the orchestrator approves the attended draft and leaves the person's", %{tmp_dir: root} do
+      autonomies(root)
+
+      assert {output, exit} =
+               approve_task(root, "", ~w(a b c --by orchestrator --commit))
+
+      assert exit != 0
+      assert output =~ "approved a\n"
+      assert output =~ "b  the person's to decide: it is `autonomy: human-authored`"
+      assert output =~ "c  the person's to decide: it is `autonomy: human`"
+      assert status(root, "a") =~ "status: approved\n"
+      assert status(root, "b") == contained("human-authored")
+      assert status(root, "c") == contained("human")
+    end
+
+    @tag scenario: "verification/FR-1115/S2"
+    test "the person approves it by name", %{tmp_dir: root} do
+      autonomies(root)
+
+      assert {:ok, %{approved: ~w(b c), refused: []}} =
+               Approve.approve(root, ~w(b c), actor: :person)
+
+      assert status(root, "b") =~ "status: approved\n"
+    end
+  end
+
+  describe "an approved change" do
+    defp approved_fixture(root, files, more) do
+      config(root, proposed_contract: "proposed/contract.yaml")
+      valid(root, "a", Map.put(files, ".openspec.yaml", "status: approved\n"))
+      for id <- more, do: valid(root, id)
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    @tag scenario: "verification/FR-1116/S1"
+    test "is refused when nothing waits, also with --reapprove, and nothing is written", %{
+      tmp_dir: root
+    } do
+      head = approved_fixture(root, %{}, [])
+
+      for flags <- [[], ["--reapprove"]] do
+        assert {output, exit} = approve_task(root, "", ["a", "--commit" | flags])
+        assert exit != 0
+        assert output =~ "a  is already approved and nothing waits in its proposed folder"
+        refute output =~ ~r{^approved a$}m
+      end
+
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    @tag scenario: "verification/FR-1116/S2"
+    test "is named while the draft beside it is approved in one commit", %{tmp_dir: root} do
+      approved_fixture(root, %{}, ~w(b))
+
+      assert {output, exit} = approve_task(root, "", ~w(a b --commit))
+      assert exit != 0
+      assert output =~ "approved b\n"
+      assert output =~ "a  is already approved"
+      assert status(root, "b") == "status: approved\n"
+      assert git_out(root, ~w(rev-list --count HEAD)) == "2\n"
+    end
+
+    test "with a proposed contract waiting is refused naming --reapprove", %{tmp_dir: root} do
+      approved_fixture(root, %{"proposed/contract.yaml" => @proposed}, [])
+
+      assert {output, exit} = approve_task(root, "", ~w(a --commit))
+      assert exit != 0
+      assert output =~ "a  is approved; only a draft is approved"
+      assert output =~ ~r/^fix: .*--reapprove/m
+    end
+  end
+
+  describe "a contract test written after approval" do
+    @late_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: contract/b_test.exs\n    app: demo\n"
+
+    defp late_fixture(root, files, status \\ "approved") do
+      config(root,
+        proposed_contract: "proposed/contract.yaml",
+        proposed_contract_dir: "proposed/contract"
+      )
+
+      valid(
+        root,
+        "a",
+        Map.merge(
+          %{
+            ".openspec.yaml" => "status: #{status}\n",
+            "contract.yaml" => @late_contract,
+            "proposed/contract/b_test.exs" => @a_test
+          },
+          files
+        )
+      )
+
+      git_init(root)
+      commit(root, "fixture")
+    end
+
+    @tag scenario: "verification/FR-1117/S1"
+    test "moves under --reapprove, and the contract and the status stay", %{tmp_dir: root} do
+      for status <- ~w(approved in-progress) do
+        at = Path.join(root, status)
+        late_fixture(at, %{}, status)
+
+        assert {output, 0} = approve_task(at, "", ~w(a --reapprove --commit))
+        assert output =~ "approved a"
+        assert status(at, "a") == "status: #{status}\n"
+
+        assert git_out(at, ~w(show --no-renames --name-status --format= HEAD))
+               |> String.split("\n", trim: true)
+               |> Enum.sort() == [
+                 "A\topenspec/changes/a/contract/b_test.exs",
+                 "D\topenspec/changes/a/proposed/contract/b_test.exs"
+               ]
+
+        assert git_out(at, ~w(status --porcelain)) == ""
+      end
+    end
+
+    @tag scenario: "verification/FR-1117/S2"
+    test "that no contract names, or that overwrites one, moves nothing", %{tmp_dir: root} do
+      for {path, named} <- [
+            {"proposed/contract/c_test.exs", "proposed/contract/c_test.exs"},
+            {"contract/b_test.exs", "proposed/contract/b_test.exs would overwrite"}
+          ] do
+        at = Path.join(root, Path.dirname(path))
+        late_fixture(at, %{path => "defmodule Other do\nend\n"})
+        before = files_of(at)
+
+        assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.late_test"]}} =
+                 Approve.approve(at, ~w(a), actor: :person, reapprove: true)
+
+        assert reason =~ named
+        assert files_of(at) == before
+        assert git_out(at, ~w(status --porcelain)) == ""
+      end
+    end
+
+    @tag scenario: "verification/FR-1117/S3"
+    test "is not moved by an agent", %{tmp_dir: root} do
+      late_fixture(root, %{})
+
+      assert {output, exit} = approve_task(root, "agent", ~w(a --reapprove))
+      assert exit != 0
+      assert output =~ "GATEHOUSE_ACTOR is agent"
+      assert git_out(root, ~w(status --porcelain)) == ""
     end
   end
 end

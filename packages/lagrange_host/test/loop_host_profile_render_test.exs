@@ -11,7 +11,7 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
   @loop_host Path.join(LagrangeHost.package_roles(), "loop_host")
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
 
-  defp profile(dir, acct, over \\ nil) do
+  defp profile(dir, acct, over \\ nil, extra \\ %{}) do
     dest = Path.join(dir, "loop_host.exs")
 
     vars = %{
@@ -29,7 +29,7 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
           Path.join(@loop_host, "templates/host_profile.exs.j2"),
           dest,
           "@" <> Path.join(@loop_host, "defaults/main.yml"),
-          JSON.encode!(vars)
+          JSON.encode!(Map.merge(vars, extra))
         ],
         env: [{"LAGRANGE_PRODUCT", nil}],
         stderr_to_stdout: true
@@ -77,6 +77,20 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
     test "the row's lane_reports reaches the host profile", %{tmp_dir: dir} do
       assert profile(dir, %{"lane_reports" => "~/reports"})[:lane_reports] == "~/reports"
       refute Keyword.has_key?(profile(dir, %{}), :lane_reports)
+    end
+
+    @tag scenario: "coding-loop/FR-12412/S1"
+    test "the check-in's lane queue and mirrors reach the host profile", %{tmp_dir: dir} do
+      bare = profile(dir, %{})
+      refute Keyword.has_key?(bare, :lane_queue) or Keyword.has_key?(bare, :mirrors)
+
+      terms =
+        profile(dir, %{"lane_queue" => "~/queue.txt"}, nil, %{
+          "lagrange_loop_repos" => [%{"name" => "shop"}, %{"name" => "till"}]
+        })
+
+      assert terms[:lane_queue] == "~/queue.txt"
+      assert terms[:mirrors] == ["/srv/git/shop.git", "/srv/git/till.git"]
     end
 
     test "the row's keys go over the account's, the others stay", %{tmp_dir: dir} do

@@ -24,6 +24,25 @@ defmodule Lagrange.Loop.Verdicts do
     end
   end
 
+  @doc """
+  The finished rows of `gates` in the stream at `path`, oldest first; no line of
+  another gate is decoded (`coding-loop/FR-12412`).
+  """
+  @spec of_gates(Path.t(), [String.t()]) :: {:ok, [map()]} | {:error, File.posix()}
+  def of_gates(path, gates) do
+    marks = for gate <- gates, do: ~s("gate":"#{gate}")
+
+    with {:ok, text} <- File.read(path) do
+      {:ok,
+       text
+       |> String.split("\n")
+       |> Enum.filter(&String.contains?(&1, marks))
+       |> Enum.join("\n")
+       |> parse()
+       |> finished()}
+    end
+  end
+
   @doc "The rows of the stream text `text`, as `read/1` returns them."
   @spec parse(String.t()) :: [map()]
   def parse(text) do

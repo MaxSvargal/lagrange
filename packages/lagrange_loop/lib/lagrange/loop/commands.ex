@@ -37,7 +37,7 @@ defmodule Lagrange.Loop.Commands do
     policy: :string,
     log: :string,
     stream: :string,
-    change: :string,
+    change: :keep,
     days: :integer,
     weeks: :integer,
     rehearsals: :boolean,
@@ -211,8 +211,8 @@ defmodule Lagrange.Loop.Commands do
       name: "answer",
       takes: [:by, :agent_cli, :cause, :runs, :no_wait],
       usage: [
-        {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH] [--no-wait]",
-         "records the answer to a parked task's ask"},
+        {"answer RUN... TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH] [--no-wait]",
+         "records the answer to each parked task's ask; quote a TEXT of several words"},
         {"answer --cause ID TEXT [--by orchestrator]",
          "records one answer to every waiting ask of a cause"},
         {"answer --runs ID,ID,... TEXT [--by orchestrator]",
@@ -239,8 +239,8 @@ defmodule Lagrange.Loop.Commands do
       name: "decide",
       takes: [:by, :agent_cli],
       usage: [
-        {"decide ITEM ANSWER [--by orchestrator] [--agent-cli PATH]",
-         "decides an inbox item or a run's ask, once"}
+        {"decide ITEM... ANSWER [--by orchestrator] [--agent-cli PATH]",
+         "decides each inbox item or run's ask, once; quote an ANSWER of several words"}
       ]
     },
     %{
@@ -503,8 +503,8 @@ defmodule Lagrange.Loop.Commands do
          "the steward takes no action while held"},
         {"resume --stream NAME [--by orchestrator]",
          "lifts the hold of a stream over its cost ceiling"},
-        {"resume --change NAME [--by orchestrator]",
-         "lifts the hold of a change, hands a failed or stalled change back to the watch"}
+        {"resume --change NAME [--change NAME]... [--by orchestrator]",
+         "lifts the hold of each --change given, hands a failed or stalled one back to the watch"}
       ]
     },
     %{
@@ -607,7 +607,7 @@ defmodule Lagrange.Loop.Commands do
       takes: [:force, :branch, :holder],
       usage: [
         {"release CHANGE...",
-         "drops this branch's claim on each CHANGE; one held by another drops none"},
+         "drops this branch's claim on each CHANGE; one held by another stays and is named"},
         {"release --force CHANGE...",
          "drops the claim on CHANGE whoever holds it, but a freeze/ holder's"},
         {"release --holder NAME", "drops every claim held by branch NAME, on any host"},

@@ -10,13 +10,17 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `runner`. `--by orchestrator` marks an approval the orchestrator makes
   without asking the person, and leaves to the person, naming the reason,
   a change that edits the principles or the OpenSpec settings, a
-  `critical` change, and a proposed contract naming a resource or app its
-  proposal does not.
+  `critical` change, one whose `autonomy:` is `human-authored` or `human`
+  (`verification/FR-1115`), and a proposed contract naming a resource or
+  app its proposal does not.
 
-  `--reapprove` approves an `in-progress` change on the same conditions
-  and keeps its status, moving its amended proposed contract into
-  `contract.yaml` (`verification/FR-1103`); without it an in-progress
-  change is refused. A change that already holds a `contract.yaml` is
+  `--reapprove` approves an `approved` or `in-progress` change on the same
+  conditions and keeps its status, moving its amended proposed contract into
+  `contract.yaml` (`verification/FR-1103`); without it such a change is
+  refused, and an approved one with nothing in its proposed folder always
+  (`verification/FR-1116`). A contract test written after approval waits in
+  the proposed tests folder and moves the same way when the contract names it
+  (`verification/FR-1117`). A change that already holds a `contract.yaml` is
   amended only when its proposed contract widens the approved one
   (`verification/FR-1212`): each approved scenario keeps its id, test and
   app, and the comparator `openspec: [contract_comparator:]` names judges
@@ -50,9 +54,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   (`verification/FR-1294`); it does not refuse the approval either.
 
   `--check` is the dry run a spec lane runs before it hands a change
-  back: it decides as the approval would, for any actor, names each
-  change it would approve or leave and why, writes and commits nothing,
-  and exits non-zero when one would not be approved.
+  back: it decides as the approval would, for any actor, makes the commit
+  with its hooks on a throwaway clone, names each change it would approve
+  or leave and why, writes and commits nothing here, and exits non-zero
+  when one would not be approved (`verification/FR-9172`).
+
+  `--commit` first commits, without hooks, what HEAD lacks of the approved
+  changes, so the commit's gate runs once, on the approval of them all. A
+  refused commit puts the files, the index and HEAD back.
 
   Each refusal appends a row to the friction ledger (`Gatehouse.Friction`,
   `verification/FR-1106`).

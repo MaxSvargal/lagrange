@@ -44,4 +44,38 @@ defmodule Lagrange.Loop.TemplateRedTest do
     assert Blocked.template_red(fault.evidence) == nil
     assert Blocked.harness_cause(fault) == "template"
   end
+
+  @lost "the test template build lost its database: ** (MatchError) no match of right hand side " <>
+          "value: {:error, %DBConnection.ConnectionError{message: \"tcp recv: closed\"}} " <>
+          "#{@migration}:14; the seat is red, not the tree: run the gate again"
+
+  @tag scenario: "testing/FR-12200/S3"
+  test "a template build that lost its database twice is the seat's fault" do
+    out = """
+    lane-gate: seat 3 of resher runs tree abc
+    ==> the test server failed (#{@lost}); starting it again
+    ** (DBConnection.ConnectionError) #{@lost}
+    """
+
+    check = Gate.parse(out, 1)
+    assert {check.environment, check.findings} == {:harness, []}
+    assert Verdict.classify(%{exit: 1, log: out}) == {:harness, "db"}
+
+    note = %{kind: "product_question", on: nil, evidence: "mix test: " <> @lost, text: nil}
+    assert Blocked.template_red(note.evidence) == nil
+    assert Blocked.harness_cause(note) == "test_db"
+  end
+
+  @tag scenario: "testing/FR-12200/S3"
+  test "a build that recovered leaves the red of the tests theirs" do
+    out = """
+    ==> the test server failed (#{@lost}); starting it again
+    gatehouse.precommit: 1 failed, 0 skipped: credo
+    """
+
+    refute Verdict.template_lost?(out)
+    check = Gate.parse(out, 1)
+    assert check.environment == nil
+    assert [%{step: "credo"}] = check.findings
+  end
 end

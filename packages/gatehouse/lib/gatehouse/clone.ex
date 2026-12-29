@@ -5,7 +5,8 @@ defmodule Gatehouse.Clone do
   `copy/3` runs `priv/bin/gatehouse-clone-tree` (`testing/FR-2057`), which
   falls back to a plain copy; it never fails over the clone.
   `full_copy/2` probes a root once per BEAM with `cp --reflink=always` (`-c`
-  on macOS) on a scratch file there.
+  on macOS) on a scratch file there. `with_checkout/2` runs a function on a
+  throwaway clone of a checkout.
   """
   @moduledoc tier: :public
 
@@ -47,6 +48,85 @@ defmodule Gatehouse.Clone do
 
       result ->
         result
+    end
+  end
+
+  @doc """
+  Calls `fun` with a throwaway clone of the git checkout `root` and removes it
+  after: the same refs, HEAD, index, configuration, hooks and working files,
+  the uncommitted and untracked ones included, a copy of `_build` and a link
+  to `deps`. No remote takes a push from it. `{:error, reason}` when git
+  cannot make it.
+  """
+  @spec with_checkout(Path.t(), (Path.t() -> result)) :: result | {:error, String.t()}
+        when result: term()
+  def with_checkout(root, fun) do
+    Gatehouse.TempPath.with_path("gatehouse-clone", fn dir ->
+      with {:ok, prefix} <- git(root, ["rev-parse", "--show-prefix"]),
+           {:ok, top} <- git(root, ["rev-parse", "--show-toplevel"]),
+           {:ok, shared} <- git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
+           {:ok, index} <-
+             git(root, ["rev-parse", "--path-format=absolute", "--git-path", "index"]),
+           store = Path.join(dir, ".git"),
+           {:ok, _} <- git(top, ["clone", "-q", "--shared", "--mirror", ".", store]),
+           :ok <- settings(shared, store, prefix),
+           :ok <- files(top, index, dir) do
+        copy = Path.join(dir, prefix)
+        :ok = Gatehouse.CommitGate.warm(root, copy)
+        fun.(copy)
+      end
+    end)
+  end
+
+  defp settings(shared, store, prefix) do
+    File.cp!(Path.join(shared, "config"), Path.join(store, "config"))
+    File.rm_rf!(Path.join(store, "hooks"))
+    hooks = Path.join(shared, "hooks")
+    if File.dir?(hooks), do: File.cp_r!(hooks, Path.join(store, "hooks"))
+    exclude = Path.join(store, "info/exclude")
+    File.mkdir_p!(Path.dirname(exclude))
+    kept = File.read(Path.join(shared, "info/exclude"))
+
+    File.write!(exclude, [
+      with({:ok, text} <- kept, do: text, else: (_ -> "")),
+      "\n/#{prefix}_build\n/#{prefix}deps\n"
+    ])
+
+    git(store, ["config", "--unset", "core.worktree"])
+
+    with {:ok, _} <- git(store, ["config", "core.bare", "false"]),
+         {:ok, remotes} <- git(store, ["remote"]) do
+      Enum.reduce_while(String.split(remotes), :ok, fn remote, :ok ->
+        case git(store, ["config", "remote.#{remote}.pushurl", "/dev/null"]) do
+          {:ok, _} -> {:cont, :ok}
+          error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp files(top, index, dir) do
+    if File.exists?(index), do: File.cp!(index, Path.join(dir, ".git/index"))
+
+    with {:ok, _} <- git(dir, ["checkout-index", "-a", "-f", "-q"]),
+         {:ok, changed} <-
+           git(top, ["ls-files", "-z", "--modified", "--others", "--exclude-standard"]) do
+      for path <- changed |> String.split(<<0>>, trim: true) |> Enum.uniq() do
+        to = Path.join(dir, path)
+        File.rm_rf!(to)
+        File.mkdir_p!(Path.dirname(to))
+        from = Path.join(top, path)
+        if match?({:ok, _}, File.lstat(from)), do: {_, 0} = copy(from, to)
+      end
+
+      :ok
+    end
+  end
+
+  defp git(dir, args) do
+    case System.cmd("git", args, cd: dir, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, String.trim(out)}
+      {out, _} -> {:error, "git #{hd(args)} failed in #{dir}: #{String.trim(out)}"}
     end
   end
 
