@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.LoadWaitLogTest do
 
   alias Lagrange.Loop.{Accounts, HostProfile, TurnSlots}
 
-  @over %{load: 44.0, cores: 32, steal: 0.0, swapped: 7}
+  # Tests beside this one log load waits too: this figure marks the lines of this file.
+  @over %{load: 44.0, cores: 32, steal: 0.0, swapped: 7041}
 
   defp profile!(dir) do
     path = Path.join(dir, "loop_host.exs")
@@ -64,10 +65,13 @@ defmodule Lagrange.Loop.LoadWaitLogTest do
     log = held_turn(profile!(dir), dir, fn -> :ok end)
 
     lines =
-      Regex.scan(~r/turn waiting (\d+) min in load admission, no turn slot taken: (.*)/, log)
+      Regex.scan(
+        ~r/turn waiting (\d+) min in load admission, no turn slot taken: (.*7041 .*)/,
+        log
+      )
 
     assert Enum.map(lines, fn [_, min, _] -> min end) == ~w(0 5 10 15 20)
-    assert Enum.all?(lines, fn [_, _, reason] -> reason =~ "7 pages swapped out in 1 s" end)
+    assert Enum.all?(lines, fn [_, _, reason] -> reason =~ "7041 pages swapped out in 1 s" end)
     assert_received {:notify, {:load_waiting, _}}
     refute_received {:notify, {:load_waiting, _}}
   end

@@ -119,6 +119,20 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
     assert {:ok, _} = Task.await(turn, 5_000)
   end
 
+  @tag scenario: "coding-loop/FR-1922/S3"
+  test "swapped pages hold a turn only while memory pressure shows the host pages" do
+    reading = fn some ->
+      [load_reader: fn -> %{@idle | swapped: 1416} |> Map.put(:mem_some, some) end]
+    end
+
+    assert Room.check(reading.(1.26)) == :ok
+    assert Room.check(reading.(4.99)) == :ok
+
+    for some <- [5.0, 12.4, nil] do
+      assert Room.check(reading.(some)) == {:wait, "waiting: 1416 pages swapped out in 1 s"}
+    end
+  end
+
   @tag scenario: "coding-loop/FR-1922/S2"
   test "the room asks no check seat and reads no load" do
     assert Room.check(load_reader: fn -> @idle end) == :ok

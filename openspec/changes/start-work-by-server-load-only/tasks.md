@@ -10,6 +10,9 @@
   Verified: landed on the base as ea5199f7ef and kept by e52f093339; locally `accounts_test.exs` and `host_profile_test.exs` 31 passed, `loop_host_turns_test.exs` 3 passed.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/accounts.ex` -- `pick/1` caps each account at one running turn.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/accounts_test.exs` -- `coding-loop/FR-1923/S1` and `S2`, red (17/19).
+- [x] 1.3 Write `coding-loop/FR-1922/S3` first in `packages/lagrange_loop/test/lagrange/loop/load_admission_test.exs`, red on the base, where any page swapped out holds a turn. Then make `Lagrange.Loop.Room.check/1` hold on swap growth only while memory pressure `some avg60` is at or over the bound of `Gatehouse.HeavyRun.Room` or cannot be read (scr/002). {after: 1.1} {tokens: 15000}
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/room.ex` -- `check/1` holds on any page swapped out, as the base did.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/load_admission_test.exs` -- `coding-loop/FR-1922/S3`, red (4/5 passed, 2026-12-29).
 
 ## 2. Gates, host and archive
 

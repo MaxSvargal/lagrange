@@ -130,6 +130,14 @@ defmodule Gatehouse.HeavyRun.Room do
 
   defp reserve(group), do: min(@reserve_mb, div(group.limit_mb, 10))
 
+  @doc "This host's memory pressure `some avg60`, nil when it cannot be read."
+  @spec memory_pressure() :: float() | nil
+  def memory_pressure, do: pressure(read(proc(), "pressure/memory"), "some")
+
+  @doc "Whether the memory pressure `some` shows the host pages now; one that cannot be read does."
+  @spec pages?(float() | nil) :: boolean()
+  def pages?(some), do: some == nil or at_or_over(some, @paging_bound)
+
   defp paging(group), do: paging(group.mem_some, group.swap_mb)
   defp paging(some, swap), do: if(at_or_over(some, @paging_bound), do: swap || 0, else: 0)
 
