@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-12200/S1
+    test: test/lagrange_test_kit/database_template_red_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-12200/S2
+    test: test/lagrange_test_kit/database_template_red_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-12200/S3
+    test: test/lagrange/loop/template_red_test.exs
+    app: lagrange_loop
+  - id: testing/FR-12200/S4
+    test: test/lagrange_test_kit/database_template_lost_test.exs
+    app: lagrange_test_kit
