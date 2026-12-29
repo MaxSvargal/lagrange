@@ -27,7 +27,8 @@ defmodule Lagrange.Loop.FinishRepairTest do
       })
 
     repo!(dir, %{"c" => change},
-      config: "[models: [coder: \"opus\", fallback: \"sonnet\"], repairs: 2]",
+      config:
+        "[models: [coder: \"opus\", fallback: \"sonnet\"], repairs: 2, session_tokens: 220_000, soft_share: 0.8]",
       files: %{"lib/c1.ex" => "ok\n"}
     )
   end
@@ -86,6 +87,44 @@ defmodule Lagrange.Loop.FinishRepairTest do
     assert [_, repair] = ScriptedAgent.requests(script)
     assert repair.prompt =~ "lint.comments" or repair.prompt =~ "a narrative comment"
     assert repair.prompt =~ "delete the comment"
+  end
+
+  # guards: coding-loop/FR-641 a repair turn that overflows with a stable part and
+  # crashes the loop, as its task has no line in tasks.md.
+  test "a repair turn that overflows waits with its work kept", %{dir: dir} do
+    root = fixture(dir)
+
+    partial = %{
+      "partial" => true,
+      "done" => "half the repair",
+      "not_done" => "the other half",
+      "learned" => "nothing",
+      "fragile" => "nothing",
+      "next" => "write the rest",
+      "stable_files" => ["lib/fixed.ex"],
+      "rest_tokens" => 300_000
+    }
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(
+        root,
+        ["c"],
+        [
+          %{write: %{"lib/a.ex" => "a"}},
+          %{
+            write: %{"lib/fixed.ex" => "RED"},
+            calls: [100_000, 180_000, 181_000],
+            soft_note: partial
+          }
+        ],
+        review: [verdict("pass")],
+        check: gate(1)
+      )
+
+    assert [%{data: %{"task" => "finish-gate-1", "stable" => nil, "ref" => ref}}] =
+             events(loop, "overflow")
+
+    assert git!(root, ["show", "#{ref}:lib/fixed.ex"]) == "RED"
   end
 
   @tag scenario: "coding-loop/FR-641/S2"

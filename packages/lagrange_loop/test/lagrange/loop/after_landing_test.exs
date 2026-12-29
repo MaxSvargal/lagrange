@@ -91,6 +91,38 @@ defmodule Lagrange.Loop.AfterLandingTest do
     assert item.reason =~ "c1 said"
   end
 
+  # guards: coding-loop/FR-684 a command the host cut that is never finished at its
+  # head, or that opens an item each time.
+  test "a cut command runs again at the next tick and opens an item only when cut twice",
+       %{dir: dir} do
+    log = Path.join(dir, "ran.log")
+    cuts = Path.join(dir, "cuts")
+    File.write!(cuts, "x")
+
+    cut = "echo c1 >> #{log}; [ ! -s #{cuts} ] || { : > #{cuts}; kill -TERM $$; }"
+    root = product!(dir, [["sh", "-c", cut]])
+
+    assert after_tick(root) == :cut
+    assert items(root) == []
+    assert after_tick(root) == :ran
+    assert after_tick(root) == :current
+    assert ran(log) == [["c1"], ["c1"]]
+    assert Enum.map(landing_events(root), & &1.data["exit"]) == [143, 0]
+
+    land!(root, "b")
+    File.write!(cuts, "x")
+    assert after_tick(root) == :cut
+    File.write!(cuts, "x")
+    assert after_tick(root) == :cut
+    File.write!(cuts, "x")
+    assert after_tick(root) == :cut
+    assert [%{reason: reason}] = items(root)
+    assert reason =~ "exited 143"
+
+    assert after_tick(root) == :ran
+    assert items(root) == []
+  end
+
   test "a list that is not of argument lists is refused", %{dir: dir} do
     root = repo!(dir, %{}, config: ~s([after_landing: ["mix gatehouse.seat.install"]]))
     assert_raise ArgumentError, ~r/after_landing/, fn -> Config.load(root) end

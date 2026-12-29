@@ -89,6 +89,7 @@ defmodule Lagrange.Loop.StreamCoderParksTest do
 
     assert tick(root).start == [["next"]]
     assert held(root) == []
+    assert fix_items(root) == []
   end
 
   @tag scenario: "coding-loop/FR-1944/S2"

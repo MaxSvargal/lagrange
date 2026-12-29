@@ -4,18 +4,24 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/health_pass/restarts_and_idle_test.exs test/lagrange/loop/product_build_test.exs test/lagrange/loop/health_pass_test.exs` and `cd packages/lagrange_host && mix test test/loop_host_health_test.exs` green on the check host.
   Fault-injection plan: (a) compare the restart count with `>=`: S1 raises the unit at 3; (b) drop the tree from the build's memo: S2 builds twice on one tree; (c) take the first quiet sample at the pass's own time: FR-1947/S1 raises at 10 min; (d) count every `claude` process: the collector writes `agents 2`.
   Note: after the merge of `coding-loop/FR-1920` the collector reads the check host from `/etc/lagrange/mix.env`, so the health service template is unchanged.
-  Lane note: implemented on the base in 61a4933f19 and fc563700ff; ticked by lane-1 of make-the-loops-self-healing; tests not run in this lane (no-check mode).
+  Note: implemented on the base in 61a4933f19 and fc563700ff; the tests and the four faults were run on 2026-12-30, each fault caught.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex:322 -- (a) the restart count compared with `>=`; (b) `product_build.ex:104` keeps the held build without its tree; (c) `health_pass/idle.ex:100` starts the quiet run a full bound before the pass; (d) `lagrange-health-units` counts every `claude` process
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs:28 -- (a) the unit at 3 restarts is named; (c) the same file at line 76, idle before 15 min; (b) product_build_test.exs:31, builds twice on one tree; (d) loop_host_health_test.exs:178, `agents 2`
 
 ## 2. The watch keeps startable work running (target: no change with open tasks and no blocker goes without a line or a start)
 
 - [x] 2.1 Write `coding-loop/FR-1963/S1`, `S2`, `coding-loop/FR-1945/S1`, `S2` and `coding-loop/FR-1946/S1`, `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs`, with a stub `systemctl` and a fake control group; each is red on the base, which reaps only live loops, prints no line for a converged change and keeps a superseded ask. Then add the unit pass, the restart of an ended loop with open tasks and the superseded withdrawal to `Lagrange.Loop.Watch` and `Lagrange.Loop.Inbox`, and the cleared harness park to `Lagrange.Loop.MachineParks` (design D3, D5, D6). {after: 1.1} {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/watch_keeps_work_running_test.exs test/lagrange/loop/watch_machine_parks_test.exs test/lagrange/loop/watch_orphan_test.exs test/lagrange/loop/withdraw_test.exs` green on the check host.
   Fault-injection plan: (a) read every listed unit as ended: S2's agent unit is stopped; (b) start a converged change at the base it was tried at: FR-1945/S1 starts on the first tick; (c) withdraw a run of the newest loop: FR-1945/S2 finds no ask; (d) clear a harness park at any load: FR-1946/S2 starts on the first tick.
-  Lane note: implemented on the base in 61a4933f19 and fc563700ff; ticked by lane-1 of make-the-loops-self-healing; tests not run in this lane (no-check mode).
+  Note: implemented on the base in 61a4933f19 and fc563700ff; the tests and the four faults were run on 2026-12-30, each fault caught.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:3441 -- (a) every listed unit reads as ended; (b) `ended_with_open_tasks/5` starts a converged change at the base it was tried at; (c) `inbox.ex` `withdraw_superseded/1` withdraws a run of the newest loop; (d) `machine_parks.ex:255` clears a harness park at any load
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_keeps_work_running_test.exs:199 -- (a) the live agent's unit is stopped; (b) line 280, started on the first tick; (c) line 296, no ask left to name; (d) line 446, retried under load
 - [x] 2.2 Write `coding-loop/FR-1944/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stream_coder_parks_test.exs`; S1 is red on the base, which holds the stream at 0.7. Then filter the window of `Lagrange.Loop.StreamCost` (design D4). {after: 2.1} {tokens: 15000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stream_coder_parks_test.exs test/lagrange/loop/stream_cost_test.exs` green on the check host.
   Fault-injection plan: (a) keep harness faults in the window: S1 is held; (b) leave every verdict out: S2 is not held.
-  Lane note: implemented on the base in 61a4933f19 and fc563700ff; ticked by lane-1 of make-the-loops-self-healing; tests not run in this lane (no-check mode).
+  Note: implemented on the base in 61a4933f19 and fc563700ff; since `coding-loop/FR-1958` a stream over its ceiling opens a fix item and is not held, so S1 also asserts that no fix item opens (it passed over fault (a2) before).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex:182 -- (a) harness faults stay in the window; (a2) the machine's parks count as a coder's; (b) every verdict leaves the window
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/stream_coder_parks_test.exs:95 -- (a) the share reads 0.5 for 0.4, (b) no item opens; (a2) line 65, a fix item opens
 - [x] 2.3 Write `coding-loop/FR-2059/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/start_migrates_test.exs`; S1 is red on the base, which refuses every start on a missing migration. Then let `mix lagrange.loop watch` and `run` apply pending loop migrations through setup's own migrate function before they act, refusing with the migration named when it fails. {after: 2.2} {tokens: 15000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/start_migrates_test.exs test/lagrange/loop/schema_check_test.exs` green.
   Fault-injection plan: (a) drop the start's migrate call: S1 refuses; (b) swallow the migrate error: S2 sees no refusal.
@@ -33,5 +39,9 @@
 
 ## 3. Gates and host
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs} {tokens: 6000} {tier: standard}
-- [ ] 3.2 {person: person/001-converge-the-health-collector-and-the-lane-gate.md} After 2.2 lands, a person converges 130 and 178 and restarts the watch units; verify `ls /run/lagrange-health` (the collector's directory) lists `agents-host.txt` and a `checkload-*.txt`, and the next health pass on 130 raises no `unread:` alert for the check host. {after: 3.1} {no-behavior: a host converge} {tokens: 2000} {tier: standard}
+- [x] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs} {tokens: 6000} {tier: standard}
+  Verified: on 2026-12-30 `mix gatehouse.openspec.check` ended `openspec: clean` and `mix gatehouse.openspec.ids` printed `id collisions: 0`.
+  Moved: the `affected` step runs once for all, in task 49.1 of `verify-finished-changes-on-their-hosts`.
+- [x] 3.2 {person: person/001-converge-the-health-collector-and-the-lane-gate.md} After 2.2 lands, a person converges 130 and 178 and restarts the watch units; verify `ls /run/lagrange-health` (the collector's directory) lists `agents-host.txt` and a `checkload-*.txt`, and the next health pass on 130 raises no `unread:` alert for the check host. {after: 3.1} {no-behavior: a host converge} {tokens: 2000} {tier: standard}
+  Verified: 178 is the loop host now and converges itself; on 2026-12-29 its `/run/lagrange-health` listed `agents-host.txt` (`agents 1`) and a fresh `checkload-dev1@130.17.17.61.txt` (`load 21.95 16`).
+  Moved: the look at 130, which has `agents-host.txt` and no `checkload-*.txt`, to task 114.1 of `verify-finished-changes-on-their-hosts`.

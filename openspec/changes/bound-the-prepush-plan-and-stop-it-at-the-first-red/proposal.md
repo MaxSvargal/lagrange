@@ -34,7 +34,7 @@ None.
 ### Modified Capabilities
 
 - `testing`: ADDED `testing/FR-1123` (a gate's first failure stops its waiting heavy work), `testing/FR-1302` (a red step stops its reruns and names what it skipped), `testing/FR-1303` (bounded predictions), `testing/FR-1304` (item floor, no empty item) and `testing/FR-1305` (admission on a windowed idle reading). `testing/FR-1303` narrows the ratio of `testing/FR-1244`. `testing/FR-1305` replaces the whole-core settle count of `testing/FR-1242`. Both requirements belong to the approved, unarchived `spend-a-gates-wall-time-on-its-idle-cores` (design.md, D6).
-- `deployment`: MODIFIED `deployment/FR-257`, so the server proof stops at its first red unless it is nightly or started with `--keep-going`.
+- `deployment`: MODIFIED `deployment/FR-257`: the server proof keeps going by default, settings of 0 stop it at its first red, and `--nightly` or `--keep-going` keeps going whatever the settings hold (SCR-002).
 
 ## Impact
 

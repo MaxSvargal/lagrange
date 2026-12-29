@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.PushedClaims do
   alias Lagrange.Loop.Git
 
   @ns "refs/lagrange/pushed/"
+  @ask_ms 40_000
   @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
   @tasks ~r{^openspec/changes/(?!archive/)([^/]+)/tasks\.md$}
 
@@ -18,7 +19,8 @@ defmodule Lagrange.Loop.PushedClaims do
   the loop's own run branches, unmerged and with a tip younger than
   `:lapse_hours`. A fetch that fails or outlasts its time leaves the branches
   fetched before. `ask: false` asks git nothing about what `main` holds: a
-  branch with no known answer holds its changes. `fetch: false` reads the
+  branch with no known answer holds its changes, and so does one not asked
+  about in the pass's 40 seconds. `fetch: false` reads the
   branches fetched last. `:diff` replaces `changes/3` for a test.
   """
   @spec read(Path.t(), keyword()) :: %{String.t() => String.t()}
@@ -30,6 +32,7 @@ defmodule Lagrange.Loop.PushedClaims do
       limit = (opts[:lapse_hours] || 6) * 3600
       now = System.os_time(:second)
       main = Git.commit(root, @ns <> "main")
+      until = System.monotonic_time(:millisecond) + @ask_ms
 
       out
       |> String.split("\n", trim: true)
@@ -40,7 +43,7 @@ defmodule Lagrange.Loop.PushedClaims do
       |> Enum.flat_map(fn [ref, sha, _time] ->
         branch = String.replace_prefix(ref, @ns, "")
         changes = cached(root, sha, fn -> diff.(root, sha, ref) end)
-        landed? = changes != [] and landed?(root, main, sha, changes, opts[:ask])
+        landed? = changes != [] and landed?(root, main, sha, changes, ask?(opts, until))
         for change <- changes, not landed?, do: {change, branch}
       end)
       |> Enum.sort()
@@ -92,6 +95,9 @@ defmodule Lagrange.Loop.PushedClaims do
     branch not in ["main", opts[:base]] and not String.starts_with?(branch, ["loop/", "plan/"])
   end
 
+  defp ask?(opts, until),
+    do: opts[:ask] != false and System.monotonic_time(:millisecond) < until
+
   # `coding-loop/FR-613/S4`: a branch whose commits `main` holds already,
   # by patch or by a `Progress:` line, holds nothing; `Carried` keeps the answer.
   defp landed?(_root, nil, _sha, _changes, _ask), do: false
@@ -99,7 +105,7 @@ defmodule Lagrange.Loop.PushedClaims do
   defp landed?(root, main, sha, changes, false),
     do: Carried.known_landed?(root, main, sha, changes)
 
-  defp landed?(root, main, sha, changes, _ask), do: Carried.landed?(root, main, sha, changes)
+  defp landed?(root, main, sha, changes, true), do: Carried.landed?(root, main, sha, changes)
 
   defp cached(root, sha, fun) do
     key = {__MODULE__, Path.expand(root), sha}
