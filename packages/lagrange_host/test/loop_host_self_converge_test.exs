@@ -1,4 +1,4 @@
-# protects: a push by the loop owner that moves the self-converging mirror's main asks root's lagrange-self-converge for it, which runs the play the last operator converge left with the roles of the landed commit, once, at the newest request, and only when a role or services.env differs; a commit main lacks, one that does not descend from the converged commit and a failed play end in one red `converge` row and exit 1, and the next landing starts from the same commit (deployment/FR-12260/S1 to S6); an operator's converge leaves that play, its values and the units, and an empty name removes the path unit (deployment/FR-12261/S1, S2)
+# protects: a push by the loop owner that moves the self-converging mirror's main asks root's lagrange-self-converge for it, which runs the play the last operator converge left with the roles of the landed commit, once, at the newest request, whole when a role or services.env differs and else for the steward's checkout alone; a commit main lacks, one that does not descend from the converged commit and a failed play end in one red `converge` row and exit 1, and the next landing starts from the same commit (deployment/FR-12260/S1 to S6); an operator's converge leaves that play, its values and the units, and an empty name removes the path unit (deployment/FR-12261/S1, S2)
 defmodule LagrangeHost.LoopHostSelfConvergeTest do
   use ExUnit.Case, async: true
 
@@ -136,13 +136,16 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
   end
 
   @tag scenario: "deployment/FR-12260/S2"
-  test "a landing that changes no role moves the source record alone", %{tmp_dir: dir} do
+  test "a landing that changes no role brings the steward's checkout to it and moves the source record",
+       %{tmp_dir: dir} do
     host = host(dir)
     sha = land(host, %{"lib/a.ex" => "b"})
 
     assert {_, 0} = run(host)
 
-    assert plays(host) == []
+    assert [play] = plays(host)
+    assert String.ends_with?(play, "--tags steward_checkout")
+    assert play =~ ~s("commit": "#{sha}")
 
     assert File.read!(Path.join(dir, "source")) ==
              "commit #{sha}\nref main\ntags base,loop_host\n"
