@@ -167,7 +167,9 @@ defmodule Gatehouse.SourceRules do
 
     with path when path != nil <- Mix.Project.deps_paths()[app],
          {:ok, %{mtime: built}} <- File.stat(Path.join(dir, ".mix/compile.elixir")) do
-      Enum.all?(Path.wildcard(Path.join(path, "lib/**/*.ex")), &(File.stat!(&1).mtime <= built))
+      path
+      |> listed("lib/**/*.ex", excluded: true)
+      |> Enum.all?(&match?({:ok, %{mtime: t}} when t <= built, File.stat(Path.join(path, &1))))
     else
       _ -> false
     end
