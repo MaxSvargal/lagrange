@@ -603,6 +603,24 @@ defmodule Lagrange.Loop.InvariantsTest do
       assert notice.reason =~ String.slice(loop.id, 0, 10)
     end
 
+    test "the orphan hour counts from the loop's end, not from the ask" do
+      loop =
+        Ash.create!(Loop, %{repo_root: @repo, changes: ["m"], base: "main", kind: "code"},
+          action: :start
+        )
+
+      loop = Ash.update!(loop, %{outcome: :stopped}, action: :finish)
+      ask = %{kind: "raised", addressee: "orchestrator", reason: "q", key: "raised:old"}
+
+      @repo
+      |> Inbox.open(Map.put(ask, :data, %{"loop" => loop.id}))
+      |> Ash.Changeset.for_update(:fold, %{})
+      |> Ash.Changeset.force_change_attribute(:inserted_at, DateTime.add(loop.finished_at, -7200))
+      |> Ash.update!()
+
+      assert Invariants.asks(@repo, DateTime.add(loop.finished_at, 59 * 60)) == []
+    end
+
     test "an ask older than four hours with a live loop goes to the person" do
       item =
         Inbox.open(@repo, %{

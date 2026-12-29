@@ -3,6 +3,7 @@ Description=Compare the host with its Ansible roles when the build tree moves
 
 [Path]
 PathChanged={{ lagrange_drift_tree }}/.git/HEAD
+PathChanged={{ lagrange_drift_tree }}/deps/lagrange/.git/HEAD
 Unit={{ lagrange_drift_unit }}.service
 
 [Install]

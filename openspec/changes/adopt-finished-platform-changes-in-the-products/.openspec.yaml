@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-12-29
+status: approved
+level: process
+skip_specs: true
+blast_radius: contained
+autonomy: attended
+stream: gates
+hold: each task runs in a product repository, never in this one
+hold_by: orchestrator

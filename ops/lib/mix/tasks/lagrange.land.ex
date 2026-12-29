@@ -18,8 +18,9 @@ defmodule Mix.Tasks.Lagrange.Land do
 
   With `--batch NAME` it lands the planned batches in one command
   (`coding-loop/FR-359`, `Ops.Land.Batch`): each batch merges in a throwaway
-  detached worktree, rehearses in one turn, queues its prepush as a heavy
-  run and waits on it by id, and imports the pass into this checkout. A red
+  detached worktree, runs the checks `derived:` in `.gatehouse.exs` declares
+  (`coding-loop/FR-440`), queues its prepush as a heavy run and waits on it by
+  id, and imports the pass into this checkout. A red
   batch is bisected and its red lane named. With `--push` it moves `main`
   and `green` by a leased atomic push; without it, it prints that push.
   `--from TARGET:PATH` reads the pass from that checkout over ssh instead of

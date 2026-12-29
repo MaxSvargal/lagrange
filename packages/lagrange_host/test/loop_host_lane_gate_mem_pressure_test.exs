@@ -236,6 +236,8 @@ exec "$@"
     {out, 0} = entry(dir, [unit(dir, 7100, "53.53")], [])
     assert out =~ "precommit ran", out
 
+    # The next claims ask for a run, not for the verdict this one left (deployment/FR-1680).
+    File.rm_rf!(Path.join(logs(dir), "lane-gate-demo-green"))
     File.write!(Path.join(dir, "log"), "")
     {out, 75} = entry(dir, [unit(dir, 5000, "53.53")], [])
     assert out =~ "memory pressure 15.68 over the bound 10 (full avg10); the host is busy", out

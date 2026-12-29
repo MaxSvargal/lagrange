@@ -30,9 +30,7 @@ fits. Full text with one example per rung: `lagrange_test_kit`
    table even when a derived suite covers the resource: a derived suite has
    no independent oracle. (advisory: where a number came from is not machine-checked)
 4. Where a table does not fit, the compact case of the kit over ExUnit
-   that carries tenant, actor, sandbox, fakes and clock (the checks DSL
-   once `merge-the-checks-like-spec-deltas` and
-   `unify-the-checks-under-one-key` land).
+   that carries tenant, actor, sandbox, fakes and clock.
 5. Plain ExUnit is the rare escape: the file's `# protects:` or `# guards:`
    header says why no rung above fits. (advisory: which rung fits is a judgement the reviewer reads, no step scans it)
 

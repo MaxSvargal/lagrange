@@ -69,6 +69,7 @@ defmodule Gatehouse.Config do
     :ceilings,
     :land,
     :merge_writers,
+    :derived,
     :githooks,
     :extensions
   ]

@@ -22,6 +22,7 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
           gather_facts: false,
           vars: %{
             "lagrange_loop_group" => group(),
+            "lagrange_loop_owner" => %{"name" => user()},
             "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
             "lagrange_loop_mirror_owner" => user(),
             "lagrange_loop_key_owner" => user(),

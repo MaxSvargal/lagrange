@@ -94,8 +94,10 @@ loop run unit of the owner on the host, so two watches share one limit.
 
 When a watch finds its own unit or a run unit ended by the OOM killer, it
 SHALL record one `oom_killed` event per kill and keep one open inbox item for
-the orchestrator naming the unit. `Status.health_metrics/3` SHALL count these
-events per day, and a day with one SHALL NOT read `unattended`.
+the orchestrator per slice for the kills at most two minutes apart, naming the
+slice, the peak and the limit of its memory, and the units.
+`Status.health_metrics/3` SHALL count these events per day, and a day with one
+SHALL NOT read `unattended`.
 
 #### Scenario: a kill shows in the metrics {#coding-loop/FR-322/S1}
 - **GIVEN** a run unit whose result is `oom-kill`
@@ -106,6 +108,11 @@ events per day, and a day with one SHALL NOT read `unattended`.
 - **GIVEN** the journal of the watch's own unit records that it failed with result `oom-kill`
 - **WHEN** the restarted watch ticks twice
 - **THEN** there is one `oom_killed` event and one open inbox item naming the watch's unit
+
+#### Scenario: the kills of one overrun are one item {#coding-loop/FR-322/S3}
+- **GIVEN** two run units of one slice that the OOM killer ended within two minutes
+- **WHEN** the watch ticks
+- **THEN** there are two `oom_killed` events and one open item naming the slice, its peak, its limit and both units
 
 ### Requirement: `coding-loop/FR-387` - a loop process holds the few loop-database connections its role needs
 
@@ -142,13 +149,15 @@ the 63 bytes PostgreSQL keeps.
 
 `mix lagrange.loop gc` SHALL count a loop as parked when any of its task
 runs is in state `waiting` or `stalled`, whatever the loop's outcome,
-and SHALL keep that loop's worktree and branches, listing it as
-`parked` with the task run and the first line of its ask. When the
-watch finds a loop's owner gone (`orphaned`), it SHALL leave that loop's
-`waiting` and `stalled` task runs in their state.
+and SHALL keep that loop's branches and kept refs, listing it as
+`parked` with the task run and the first line of its ask. It SHALL keep
+a parked loop's plain worktree; a parked loop's slot of a pool SHALL be
+returned as `coding-loop/FR-587` states, after its changes are kept. When
+the watch finds a loop's owner gone (`orphaned`), it SHALL leave that
+loop's `waiting` and `stalled` task runs in their state.
 
 #### Scenario: an orphaned loop with a waiting run {#coding-loop/FR-374/S1}
-- **GIVEN** a loop whose outcome is `failed` after an `orphaned` event, one task run of it in state `waiting` with an ask, its worktree and its branch
+- **GIVEN** a loop whose outcome is `failed` after an `orphaned` event, one task run of it in state `waiting` with an ask, its plain worktree and its branch
 - **WHEN** `mix lagrange.loop gc` runs
 - **THEN** the worktree and the branch remain, the output lists the loop as parked with the run and the ask's first line, and the task run is still `waiting`
 
@@ -161,6 +170,11 @@ watch finds a loop's owner gone (`orphaned`), it SHALL leave that loop's
 - **GIVEN** a running loop whose owner process is gone and whose task runs are one `waiting` and one `running`
 - **WHEN** the watch ticks
 - **THEN** the loop ends `failed` with an `orphaned` event, the waiting run is still `waiting` with its ask, and the loop's worktree remains
+
+#### Scenario: a parked loop in a slot {#coding-loop/FR-374/S4}
+- **GIVEN** a loop whose outcome is `waiting`, one task run of it `waiting` with an ask, in a slot of a pool with one uncommitted file
+- **WHEN** `mix lagrange.loop gc` runs
+- **THEN** the output lists the loop as parked with the run and the ask's first line, the kept ref holds the file, the branch remains, and the slot is free
 
 ### Requirement: `coding-loop/FR-375` - an answer re-creates a missing worktree
 
@@ -320,3 +334,43 @@ running check SHALL NOT be stopped.
 - **GIVEN** a cgroup tree whose only `prepush.slice` unit belongs to another account's user manager
 - **WHEN** the loop reads whether a proof runs
 - **THEN** it reads true, and with no unit under any `prepush.slice` it reads false
+
+### Requirement: `coding-loop/FR-734` - a loop command waits for a loop database connection
+
+A `mix lagrange.loop` command that cannot get a loop database
+connection because the database is at its connection limit, or its
+pool checkout times out, SHALL wait and try again with backoff
+instead of ending. Within 10 seconds of its first refusal, and then
+every 60 seconds, it SHALL print one line `waiting for a loop database
+connection: <seconds>s`. It SHALL run once a connection frees. Past
+10 minutes it SHALL end with exit 75 and the line `no loop database
+connection after 10 minutes; the loop database is at its limit`,
+never with a raw `DBConnection` error. Any other connection error
+SHALL end the command at once with its text.
+
+#### Scenario: a command waits and runs {#coding-loop/FR-734/S1}
+- **GIVEN** a loop repo whose connection attempts are refused with `too many connections` three times, then succeed
+- **WHEN** `mix lagrange.loop status` runs
+- **THEN** it prints one wait line within 10 seconds, then the status, and exits 0
+
+#### Scenario: a wait past the bound ends with the named error {#coding-loop/FR-734/S2}
+- **GIVEN** a loop repo whose attempts are always refused for the limit, and a clock that advances
+- **WHEN** a command passes 10 minutes of waiting
+- **THEN** it exits 75 with the named line and no `DBConnection` text, having printed a wait line each minute
+
+#### Scenario: a wrong password does not wait {#coding-loop/FR-734/S3}
+- **GIVEN** a loop repo whose attempts fail with an authentication error
+- **WHEN** a command runs
+- **THEN** it ends at once with that error and prints no wait line
+
+### Requirement: `coding-loop/FR-735` - setup's migration waits for the database the same way
+
+`mix lagrange.loop setup` SHALL take the migration lock under the wait
+of `coding-loop/FR-734`: a refusal for the limit, a checkout timeout
+or a lock held by another migration SHALL wait with the same lines and
+bound, and the migrations SHALL run once the lock is taken.
+
+#### Scenario: a migration lock held by another setup {#coding-loop/FR-735/S1}
+- **GIVEN** a second `setup` holding the migration lock for 20 seconds
+- **WHEN** `setup` runs
+- **THEN** it prints a wait line, migrates after the lock frees and exits 0

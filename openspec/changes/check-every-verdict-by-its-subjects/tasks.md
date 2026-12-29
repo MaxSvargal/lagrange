@@ -12,6 +12,7 @@
 ## 2. The access checklist on it (`coding-loop/FR-2183`)
 
 - [ ] 2.1 {tier: deep} {tokens: 40000} Write `coding-loop/FR-2183/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/review_subjects_test.exs`. Then declare the review kind's `subjects/2` from the access subject listing of `coding-loop/FR-1630`, as class `access`. Remove the `checklist` schema property and its own missing-answer rule, and keep `checklist` in the `reviewed` event. Keep the `FR-1630` scenarios in `packages/lagrange_loop/test/lagrange/loop/` green, unchanged.
+  Blocked: waits for `check-access-in-every-review-and-task-record`, which builds the access subject listing of `coding-loop/FR-1630` (SCR-001).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn/review.ex -- `missing` left out of the class's blocking answers.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_subjects_test.exs -- `coding-loop/FR-2183/S1` (the change archives).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn/review.ex -- the old `checklist` property kept beside `answers`.

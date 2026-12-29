@@ -2,28 +2,28 @@
 
 - [x] 1.1 Write `monitoring-console/FR-028/S1` to `S3` first in `apps/lagrange_console/test/lagrange_console_web/locale_test.exs`, reaching the pages through the one conn helper of design D11; red on the base, which has no switch and fixes `lang="en"`. Then add `{:gettext, "~> 1.0"}` to `apps/lagrange_console/mix.exs`, `LagrangeConsoleWeb.Gettext` (design D1) with `use Gettext` in `html_helpers/0`, the plug and `on_mount` hook `LagrangeConsoleWeb.Locale` (design D2) in the `:browser` pipeline and every `live_session`, the switch in `Layouts.app` and `lang={@locale}` in `Layouts.root` (design D3). Verify S1 to S3. Fault-injection plan: write the choice to the session only, not the cookie; S2 renders English and fails. Oracle: matching `?locale=` with `String.to_existing_atom/1` passes S1 and S2 and raises on `?locale=fr` in S3. {tokens: 60000}
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/locale.ex -- the `console_locale` cookie is never written; the choice lives in the session only
-  Caught-by: monitoring-console/FR-028/S2
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/locale_test.exs -- monitoring-console/FR-028/S2
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/locale.ex -- the `on_mount` hook leaves Gettext's locale unset in the LiveView process
   Caught-by: monitoring-console/FR-028/S1
 - [x] 1.2 Write `monitoring-console/FR-028/S4` as the existing suite: run `cd apps/lagrange_console && mix test` after 1.1 with no language chosen, and keep every existing assertion green except the empty states task 4.1 rewrites. Fault-injection plan: default the plug to `ru`; the existing English assertions fail. {tokens: 15000}
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/locale.ex -- the default locale set to `ru`
-  Caught-by: monitoring-console/FR-028/S4
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs -- monitoring-console/FR-028/S4
 
 ## 2. Every string from the catalogue (`monitoring-console/FR-029`)
 
 - [x] 2.1 After 1.1, write `monitoring-console/FR-029/S1` first in `apps/lagrange_console/test/lagrange_console/catalogue_test.exs` (runs `mix gettext.extract --check-up-to-date` in the app with `System.cmd/3`, then reads the Russian file with `Expo.PO.parse_file/1`); red with no catalogue. Then move every visible string of the pages, components, `Waits`, `Figures`, `Catalog` and the error pages into `gettext`, `ngettext` and `pgettext` calls by design D6 and D7, run `mix gettext.extract --merge` for `default.pot`, and write `priv/gettext/ru/LC_MESSAGES/default.po` from Appendix A, converted from ISO 9 to Cyrillic by the table of design D8 with a one-off script that skips `%{...}` (the script is not committed). In the same commit add the `text: [allow:]` entry of design D8 to `.gatehouse.exs`. Verify S1 and `mix gatehouse.step text`. Fault-injection plan: delete one msgstr of the Russian file; S1 names it. Oracle: a check that only counts entries passes with a msgstr left empty. {tokens: 150000}
   Fault-injection: apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/default.po -- the msgstr of "Nothing is waiting for an answer. That is good: no work is held up." emptied
-  Caught-by: monitoring-console/FR-029/S1
+  Caught-by: apps/lagrange_console/test/lagrange_console/catalogue_test.exs -- monitoring-console/FR-029/S1
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/live/gates_live.ex -- a new `gettext("Slowest step")` call added with no extract run
   Caught-by: monitoring-console/FR-029/S1
 - [x] 2.2 Write `monitoring-console/FR-029/S3` first in `apps/lagrange_console/test/lagrange_console/russian_text_allowance_test.exs`: copy the repository's `.gatehouse.exs` into a `git init` temporary directory, write the four files (the Cyrillic line written as `\u` escapes in the test source, so the test file holds no Cyrillic), run `Gatehouse.Text.findings/1` and keep only findings under `apps/lagrange_console`. Red before the `.gatehouse.exs` entry of 2.1. Verify S3. Fault-injection plan: widen the entry to `apps/lagrange_console/**`; S3 fails on the three files it must name. Oracle: an entry `apps/*/priv/gettext/ru/LC_MESSAGES/*.po` passes S3 but allows every app; the test also writes `apps/other_app/priv/gettext/ru/LC_MESSAGES/default.po` and expects it named. {tokens: 30000}
   Fault-injection: .gatehouse.exs -- the console entry widened to `apps/lagrange_console/**`
-  Caught-by: monitoring-console/FR-029/S3
+  Caught-by: apps/lagrange_console/test/lagrange_console/russian_text_allowance_test.exs -- monitoring-console/FR-029/S3
   Fault-injection: .gatehouse.exs -- the console entry written as `apps/*/priv/gettext/ru/LC_MESSAGES/*.po`
   Caught-by: monitoring-console/FR-029/S3
 - [x] 2.3 After 2.1, write `monitoring-console/FR-029/S2` first in `apps/lagrange_console/test/lagrange_console_web/russian_pages_test.exs` with fixtures that fill every panel and with none. The backend's `handle_missing_translation/5` and `handle_missing_plural_translation/7` emit `[:lagrange_console, :gettext, :missing]` telemetry, which the test collects across the LiveView processes; the test also reads every English msgid whose Russian msgstr differs and asserts no rendered text node equals one. Verify S2. Fault-injection plan: leave one heading as a literal in `machines_live.ex`; S2 names it. Oracle: checking only the first render passes while the connected render is English (the fault of 1.1's second line). {tokens: 60000}
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/live/machines_live.ex -- "Disk used per mount" left as a literal
-  Caught-by: monitoring-console/FR-029/S2
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/russian_pages_test.exs -- monitoring-console/FR-029/S2
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/components/chart.ex -- the `chart-load` payload sent without `words`
   Caught-by: monitoring-console/FR-029/S2
 
@@ -31,12 +31,14 @@
 
 - [x] 3.1 Write `monitoring-console/FR-030/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/format_test.exs`, the Russian expectations read from the catalogue with `Gettext.with_locale/3` or written as `\u` escapes; red with no `LagrangeConsoleWeb.Format`. Then add the module by design D4 and switch every caller to it (`Waits.age/1`, `Figures.gb/1`, `Figures.percent/1`, the `Parts` helpers, the pages' `secs`, `minutes`, `usd` and `ratio`, every `Calendar.strftime` in a template). Verify S1, S2 and the console suite. Fault-injection plan: pass the fractional count unchanged to `ngettext`; `1,5` takes the "one" form and S1 fails. Oracle: a plural rule by `n % 10` alone gets 11 wrong. {tokens: 50000}
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/format.ex -- `round(n)` passed to `ngettext` for a fractional duration
-  Caught-by: monitoring-console/FR-030/S1
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/format_test.exs -- monitoring-console/FR-030/S1
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/format.ex -- the month taken from `Calendar.strftime(at, "%b")`
   Caught-by: monitoring-console/FR-030/S2
 - [x] 3.2 Write `monitoring-console/FR-030/S3` first in `apps/lagrange_console/test/lagrange_console_web/chart_test.exs` (reads the script file); red on the base, whose script holds `"estimate, tokens (log)"` and `toLocaleString(undefined`. Then pass `words` in `Chart.plot/1`'s `data-plot` and the `chart-load` event, and make `console.js` read them and format with `Intl` for `document.documentElement.lang` (design D5). Verify S3 and `monitoring-console/FR-006`'s chart tests. Fault-injection plan: keep `toLocaleString(undefined` in the line chart's number format; S3 fails. {tokens: 35000}
   Fault-injection: apps/lagrange_console/priv/static/assets/console.js -- the gantt tooltip keeps the literal " · critical path"
   Caught-by: monitoring-console/FR-030/S3
+  Fault-injection: apps/lagrange_console/priv/static/assets/console.js -- the number format written with `toLocaleString(undefined`
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/chart_test.exs -- "the chart script holds no English word and no browser locale"
 
 ## 4. The console explains itself (`monitoring-console/FR-031`)
 
@@ -44,10 +46,10 @@
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/live/gates_live.ex -- the hint of "Failures caught alone" removed
   Caught-by: monitoring-console/FR-031/S1
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/live/overview_live.ex -- the empty land queue keeps "Nothing queued."
-  Caught-by: monitoring-console/FR-031/S2
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/explanations_test.exs -- monitoring-console/FR-031/S2
 - [x] 4.2 Write `monitoring-console/FR-031/S3` first in `apps/lagrange_console/test/lagrange_console/catalogue_test.exs`, the jargon list written as `\u` escapes; it passes on the catalogue of 2.1. Then open every page in Russian and in English at 1280 px and 390 px wide (`mix phx.server` in dev with the test fixtures loaded) and fix any label that overflows its tile by CSS, not by shortening the text. Verify S3. Fault-injection plan: put the Cyrillic word for "slot" into one msgstr; S3 names the msgid. {tokens: 30000}
   Fault-injection: apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/default.po -- the msgstr of "warm-slot pool" changed to hold the Cyrillic form of `slot`
-  Caught-by: monitoring-console/FR-031/S3
+  Caught-by: apps/lagrange_console/test/lagrange_console/catalogue_test.exs -- monitoring-console/FR-031/S3
 
 ## 5. Gates
 
@@ -56,6 +58,8 @@
 ## 6. The host agent's wider readings (`observability/FR-016`)
 
 - [x] 6.1 Write `observability/FR-016/S4` first in `packages/lagrange_observability/test/lagrange/observability/agent_test.exs`, the `/proc` files passed as the sampler's `proc:` option; red on the base, whose sampler sends no 5 and 15 minute load, mode, memory limit, page cache, process count, network or uptime. Then add them to `Lagrange.Observability.Agent.Sampler`, with `service.version` on the resource. Verify S1 to S4. Fault-injection plan: sum `lo` into `system.network.io`; S4 fails on the receive total. {tokens: 30000}
+  Fault-injection: packages/lagrange_observability/lib/lagrange/observability/agent/sampler.ex -- `lo` summed into `system.network.io`
+  Caught-by: packages/lagrange_observability/test/lagrange/observability/agent_test.exs -- "the agent reports load, CPU modes, memory, processes, network and uptime"
 
 ## 7. Back to the prototype's layout (`monitoring-console/FR-031`, `FR-006`, `FR-008`)
 

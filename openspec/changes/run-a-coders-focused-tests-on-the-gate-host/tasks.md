@@ -5,10 +5,14 @@
 
 ## 2. The coder's command
 
-- [ ] 2.1 Write `coding-loop/FR-1660/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/focused_tests_test.exs` with stub route, send and local functions; all red on the base, which has no `Lagrange.Loop.FocusedTests`. Then add it and `mix lagrange.focus` (design D4). Verify the file passes. Oracle: a run that stays here on a remote decision fails S1. {tokens: 25000} {tier: standard}
+- [x] 2.1 Write `coding-loop/FR-1660/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/focused_tests_test.exs` with stub route, send and local functions; all red on the base, which has no `Lagrange.Loop.FocusedTests`. Then add it and `mix lagrange.focus` (design D4). Verify the file passes. Oracle: a run that stays here on a remote decision fails S1. {tokens: 25000} {tier: standard}
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/focused_tests.ex -- a refused seat not run here: S3; a raising route not local: S2; the deps env set for a package with its own deps: S4
-- [ ] 2.2 Write `coding-loop/FR-1661/S1` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs`; red on the base prompt. Then name `mix lagrange.focus` in `<long_jobs>` of `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` and its fixture. Verify the file passes. {after: 2.1} {tokens: 6000} {tier: standard}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/focused_tests.ex -- a seat that refuses the run returns its status instead of running here
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/focused_tests_test.exs -- "a seat that refuses, cannot be sent to or loses the run leaves it to run here"
+- [x] 2.2 Write `coding-loop/FR-1661/S1` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs`; red on the base prompt. Then name `mix lagrange.focus` in `<long_jobs>` of `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` and its fixture. Verify the file passes. {after: 2.1} {tokens: 6000} {tier: standard}
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the bare `mix test` Good line kept: S1
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the `long_jobs` Good line is a bare `mix test`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs -- "long_jobs names the one focused test command"
 
 ## 3. Gates and the hosts
 

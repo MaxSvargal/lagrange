@@ -48,7 +48,7 @@
   ansible.builtin.debug:
     msg: >-
       warning: the runtime {{ lagrange_repo.runtime }} of {{ lagrange_acct.name }}'s {{ lagrange_repo_name }} did not build,
-      so its watch keeps the runtime it has: {{ ((lagrange_repo_runtime_built.stderr | default('')) | trim).split('\n')[-1] }}
+      so its watch keeps the runtime it has: {{ ((lagrange_repo_runtime_built.stderr | default('')) | trim).splitlines() | last | default('') }}
   when:
     - lagrange_repo_runtime_built is not skipped
     - lagrange_repo_runtime_built.rc != 0

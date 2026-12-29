@@ -66,7 +66,7 @@
 
 **Migration**: None: `testing/FR-295` is held by `openspec/specs/gates/spec.md` under the same id, so every citation, scenario tag and lock row stays valid.
 
-### Requirement: `testing/FR-297` — dependency advisories are gated against an accepted list
+### Requirement: `testing/FR-297` — dependency advisories are reported against an accepted list
 
 **Reason**: Its subject is a gate, a ratchet row or the machinery that runs them, so it moves to the `gates` capability with its id, text and scenarios unchanged.
 

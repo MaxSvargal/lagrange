@@ -79,7 +79,7 @@ left to the person (the other three are in
    the dev server where the orchestrator's account runs its lanes today.
    The Mac sleeps and changes network, and a lane there would die with a
    Wi-Fi handover, as every remote prepush did on 11-20
-   (`openspec/changes/detach-a-remote-gate-run-and-attach-by-id/proposal.md:3-14`).
+   (`openspec/changes/archive/2026-12-29-detach-a-remote-gate-run-and-attach-by-id/proposal.md:3-14`).
    While the loop itself runs on 130 a hand-off to 130 is a no-op; it acts
    once the person starts a remote loop elsewhere (217, or a harness on 178
    later).

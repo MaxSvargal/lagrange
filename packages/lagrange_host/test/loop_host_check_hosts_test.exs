@@ -68,7 +68,7 @@ defmodule LagrangeHost.LoopHostCheckHostsTest do
   test "a fleet forward to a check host forwards main unheld", %{tmp_dir: dir} do
     hosts = [row("dev", "dev1@130.17.17.61", :loop), row("check", @host, :check)]
 
-    assert ["forward #{@host}:/srv/git/lagrange.git /etc/lagrange/fleet.key 0"] ==
+    assert ["forward #{@host}:/srv/git/lagrange.git /etc/lagrange/fleet.key 0 dev"] ==
              fleet_hook(dir, hosts)
   end
 
@@ -76,7 +76,7 @@ defmodule LagrangeHost.LoopHostCheckHostsTest do
   test "a fleet forward to a loop host keeps the hold", %{tmp_dir: dir} do
     hosts = [row("dev", "dev1@130.17.17.61", :loop), row("loop2", "loop@10.0.0.3", :loop)]
 
-    assert ["forward loop@10.0.0.3:/srv/git/lagrange.git /etc/lagrange/fleet.key 1"] ==
+    assert ["forward loop@10.0.0.3:/srv/git/lagrange.git /etc/lagrange/fleet.key 1 dev"] ==
              fleet_hook(dir, hosts)
   end
 

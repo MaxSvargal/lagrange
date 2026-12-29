@@ -46,5 +46,15 @@ defmodule Lagrange.Observability.IngestLogTest do
     assert line =~ "records=500"
     assert line =~ "status=200"
     refute log =~ "marker-7f3a"
+
+    alone =
+      capture_log([level: :debug], fn ->
+        envelope = put_in(Enum.at(envelopes, 249), ["id"], "log-alone")
+        conn = Otlp.post("/logs", source.__metadata__.token, Otlp.logs([envelope]), seq + 1)
+        assert conn.status == 200
+      end)
+
+    assert alone =~ "records=1"
+    refute alone =~ "marker-7f3a"
   end
 end

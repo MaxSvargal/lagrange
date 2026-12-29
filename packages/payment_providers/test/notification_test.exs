@@ -51,6 +51,7 @@ defmodule PaymentProviders.NotificationTest do
     Notification.handle(Provider, Plug.Conn.assign(conn, :raw_body, body), orders())
   end
 
+  @tag scenario: "billing/FR-1958/S3"
   test "billing/FR-1958/S3: a body no parser read, such as text/plain, is read for the provider" do
     payments(%{"pay-1" => %{status: :succeeded, amount: 1050, currency: "RUB", order_id: "o-1"}})
 

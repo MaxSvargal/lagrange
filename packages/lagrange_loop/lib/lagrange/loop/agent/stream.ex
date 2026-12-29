@@ -387,6 +387,9 @@ defmodule Lagrange.Loop.Agent.Stream do
         do: text
   end
 
+  @billing "Claude Code can['’]t use your Claude subscription"
+  @refusal ~r/\A\s*(#{@billing}|You['’]ve hit (your|the Claude) [^.\n]{0,30}?limit\b|(5-hour|weekly|usage) limit reached\s*(\||\z))/iu
+
   @doc """
   The usage or rate limit that refused the turn `events` end, or `nil`:
   `%{kind:, family:, resets_at:, source:, text:}` with `kind` `:quota` for a weekly
@@ -395,6 +398,8 @@ defmodule Lagrange.Loop.Agent.Stream do
   a whole-account limit (`coding-loop/FR-2184`), `resets_at` in epoch seconds or
   `nil`, `source` `:event` for a rejected `rate_limit_event` and `:text` for
   a result message alone, and the refusal's words (`coding-loop/FR-2168`).
+  A result not marked an error is a refusal only when it opens with the CLI's
+  own limit line or billing refusal, the latter `:quota` (`coding-loop/FR-013`).
   """
   @spec limit([map()]) :: map() | nil
   def limit(events) do
@@ -420,15 +425,16 @@ defmodule Lagrange.Loop.Agent.Stream do
           text: text || "rate limit rejected (#{info["rateLimitType"]})"
         }
 
-      {nil, %{"is_error" => true}} when is_binary(text) ->
-        if Regex.match?(limit_words(), text),
-          do: %{
-            kind: kind(text),
-            family: nil,
-            resets_at: reset_in(text),
-            source: :text,
-            text: text
-          }
+      {nil, %{}} when is_binary(text) ->
+        if Regex.match?(@refusal, text) or
+             (result["is_error"] == true and Regex.match?(limit_words(), text)),
+           do: %{
+             kind: kind(text),
+             family: nil,
+             resets_at: reset_in(text),
+             source: :text,
+             text: text
+           }
 
       _ ->
         nil
@@ -440,7 +446,11 @@ defmodule Lagrange.Loop.Agent.Stream do
   def limit_words, do: ~r/(hit|reached).{0,20}limit|limit reached|usage limit/i
 
   defp kind(text) when is_binary(text),
-    do: if(Regex.match?(~r/seven_day|weekly|7-day/i, text), do: :quota, else: :rate_limit)
+    do:
+      if(Regex.match?(~r/seven_day|weekly|7-day|#{@billing}/iu, text),
+        do: :quota,
+        else: :rate_limit
+      )
 
   defp kind(_), do: :rate_limit
 

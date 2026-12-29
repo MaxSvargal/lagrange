@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-29 three lanes that still worked held 21 finished tasks for hours. The steward's hand-back pass reads only a report whose last line is `NAME-DONE SHA`, so a ticked task reaches `main` when its lane ends, not when it is finished.
+On 2026-12-29 three lanes that still worked held 21 finished tasks for hours. The steward's hand-back pass reads only a report whose last line is `NAME-DONE SHA` (`packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:146`), so a ticked task reaches `main` when its lane ends, not when it is finished.
 
 ## What Changes
 

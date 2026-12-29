@@ -128,6 +128,8 @@ done
             "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+            "lagrange_loop_watch_units" => Path.join(dir, "systemd"),
+            "lagrange_loop_slice_units" => Path.join(dir, "systemd"),
             "lagrange_loop_repos" => [
               %{"name" => "demo", "branch" => "develop", "watch" => true}
             ],

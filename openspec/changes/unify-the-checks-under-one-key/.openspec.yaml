@@ -9,3 +9,4 @@ stream: testing
 origin: orchestrator
 skip_specs: true
 priority: 3
+deferred: the gate freeze of 2026-11-09 ends

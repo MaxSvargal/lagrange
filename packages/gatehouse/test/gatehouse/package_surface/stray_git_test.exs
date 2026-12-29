@@ -10,6 +10,7 @@ defmodule Gatehouse.PackageSurface.StrayGitTest do
   @siblings 6000
   @memo_bound 100_000
 
+  @tag scenario: ["gates/FR-1999/S1", "gates/FR-1999/S2"]
   test "a stray .git above the consumers lists only them, with the uses of a clean tree",
        %{tmp_dir: tmp} do
     roots = for name <- ~w(a b), do: Path.join([tmp, "base", name, "lib"])

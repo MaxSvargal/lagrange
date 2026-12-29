@@ -113,37 +113,40 @@ from turns that reported no usage SHALL be marked incomplete.
 The runner SHALL form each batch from open tasks in run order (the order
 of `tasks.md` within a change, and the order of the line's changes
 across them, `coding-loop/FR-038`) and SHALL NOT reorder tasks to form
-one. A batch SHALL start with the first open task that waits on no one
-and SHALL take each next such task while all of these hold: the task's
-write set overlaps the batch's, or the apps it names are among the
-batch's apps; its change runs on the same coder model entry
-(`coding-loop/FR-022`); the batch holds fewer than `loop:
-[batch_tasks:]` tasks (default 6); and the session's budget admits it
-(`coding-loop/FR-052`). A task in another change SHALL join only when
-both changes run in one line. A task's write set SHALL be the paths its
-text names in backticks, the test files its change's contract maps the
-task's scenario ids to, and the apps the contract names for those
-scenarios; a task whose write set is empty SHALL join the batch. With
-`batch_tasks: 1` every task SHALL start its own session. Moving to a
-task of another change SHALL happen at a task boundary: the runner
-commits the closed task on its change's branch, switches the worktree to
-the next change's branch, and the next prompt SHALL name that change,
-its branch, and the files that differ between the two branches. Each
-change SHALL keep its own review, finish gate and landing
-(`coding-loop/FR-032`).
+one, except as `coding-loop/FR-348` allows. A batch SHALL start with the
+first open task that waits on no one and SHALL take each next such task
+while all of these hold: its change runs on the same coder model entry
+(`coding-loop/FR-022`); when `loop: [batch_tasks:]` is set, the batch
+holds fewer than that many tasks (unset by default: the budget alone
+bounds a batch); and the session's budget admits it
+(`coding-loop/FR-052`). Among the tasks that may run next, the runner
+SHALL take first a task whose write set overlaps the batch's or whose
+named apps are among the batch's apps, then the task of the highest
+affinity (`coding-loop/FR-347`); a task that passes neither test SHALL
+still join while the budget admits it. A task in another change SHALL
+join only when both changes run in one line. A task's write set SHALL be
+the paths its text names in backticks, the test files its change's
+contract maps the task's scenario ids to, and the apps the contract
+names for those scenarios. With `batch_tasks: 1` every task SHALL start
+its own session. Moving to a task of another change SHALL happen at a
+task boundary: the runner commits the closed task on its change's
+branch, switches the worktree to the next change's branch, and the next
+prompt SHALL name that change, its branch, and the files that differ
+between the two branches. Each change SHALL keep its own review, finish
+gate and landing (`coding-loop/FR-032`).
 
 #### Scenario: overlapping tasks share a session {#coding-loop/FR-051/S1}
-- **GIVEN** tasks 1.1, 1.2 and 1.3 whose scenarios all name `app: stock`, and `batch_tasks: 6`
+- **GIVEN** tasks 1.1, 1.2 and 1.3 whose scenarios all name `app: stock`, each marked `{tokens: 40000}`, and the default `session_tokens`
 - **WHEN** the loop runs the change
 - **THEN** one coder session runs the three tasks, and the branch holds three task commits and the run events three closing notes
 
 #### Scenario: a task outside the batch's radius {#coding-loop/FR-051/S2}
-- **GIVEN** task 1.1 naming only `app: stock` and task 1.2 naming only `app: ledger` and the path `packages/ledger/lib/ledger/entry.ex`
+- **GIVEN** task 1.1 naming only `app: stock`, task 1.2 naming only `app: ledger` and the path `packages/ledger/lib/ledger/entry.ex`, a peak of 90000 after 1.1 and 1.2 marked `{tokens: 60000}`
 - **WHEN** 1.1 closes
-- **THEN** 1.2 starts in a new session
+- **THEN** 1.2 runs in the same session
 
 #### Scenario: the cap {#coding-loop/FR-051/S3}
-- **GIVEN** `batch_tasks: 2` and three overlapping tasks
+- **GIVEN** `batch_tasks: 2` and three overlapping tasks the budget admits together
 - **WHEN** the loop runs the change
 - **THEN** 1.1 and 1.2 run in one session and 1.3 in a new one
 
@@ -156,6 +159,11 @@ change SHALL keep its own review, finish gate and landing
 - **GIVEN** a batch of tasks 1.1 and 1.2
 - **WHEN** 1.1's first check fails and its repair passes
 - **THEN** the repair ran in the batch's session, and 1.2 runs in the same session after it
+
+#### Scenario: the nearer task first {#coding-loop/FR-051/S6}
+- **GIVEN** a batch holding 1.1 naming only `lib/shop/orders/place.ex`, and tasks 1.2 naming only `lib/billing/invoice.ex` and 1.3 naming only `lib/shop/orders/cancel.ex`, neither waiting on the other, and a budget that admits one more task
+- **WHEN** 1.1 closes
+- **THEN** 1.3 runs next in the same session, and 1.2 starts in a new one
 
 ### Requirement: `coding-loop/FR-052` — a session holds at most its budget and rotates at a task boundary
 
@@ -376,8 +384,11 @@ in place of equal app sets; the lock test and `line_tasks` of
 line under the same test against the line's first change, and its open
 dependencies SHALL all be earlier changes of the line, as
 `coding-loop/FR-038` states. A change whose contract names no app SHALL
-run in a line of its own. Config load SHALL refuse a `line_affinity`
-outside the range above 0 to 1, naming the setting and the value.
+take as its app set the keys of its open tasks' write sets
+(`coding-loop/FR-347`), and a change whose contract names no app and whose
+open tasks name no path SHALL run in a line of its own. Config load SHALL
+refuse a `line_affinity` outside the range above 0 to 1, naming the
+setting and the value.
 
 #### Scenario: overlapping app sets share a line {#coding-loop/FR-349/S1}
 - **GIVEN** approved changes C naming `app: stock` and `app: ledger` and D naming `app: stock`, no dependency or lock conflict, 3 and 4 open tasks, and `line_tasks: 12`
@@ -398,6 +409,16 @@ outside the range above 0 to 1, naming the setting and the value.
 - **GIVEN** the changes of S1 with C the line's first change, and a change F depending only on C and naming only `app: ledger`
 - **WHEN** the watch reads the base
 - **THEN** F runs in C's line after C, and F's branch is cut from C's
+
+#### Scenario: changes of a product that names no app share a line by their paths {#coding-loop/FR-349/S5}
+- **GIVEN** approved changes G and H whose contracts name no app, G's 3 open tasks naming only paths under `lib/shop/orders/` and `test/shop/orders/`, H's 4 open tasks naming only paths under `lib/shop/orders/` and `test/shop/`, no dependency or lock conflict, and `line_tasks: 12`
+- **WHEN** the watch reads the base with the default `line_affinity`
+- **THEN** one line runs G and then H, and a coder session may run H's first task after G's last (`coding-loop/FR-051`)
+
+#### Scenario: a change with no app and no path runs alone {#coding-loop/FR-349/S6}
+- **GIVEN** the changes of S5 and a change K whose contract names no app and whose open tasks name no path
+- **WHEN** the watch reads the base
+- **THEN** K starts in a line of its own
 
 ### Requirement: `coding-loop/FR-350` - the arm compares the affinity rule with the overlap rule, and `status` says when to go back
 

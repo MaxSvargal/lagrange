@@ -38,7 +38,7 @@ What exists, cited:
 
 - The keep ref and park: `packages/lagrange_loop/lib/lagrange/loop/reap.ex:12`,
   `packages/lagrange_loop/lib/lagrange/loop/gc.ex:8-9`,
-  `openspec/changes/free-the-slots-parked-loops-hold/design.md:49`.
+  `openspec/changes/archive/2026-12-29-free-the-slots-parked-loops-hold/design.md:49`.
 - The reaper's return to `waiting`: `packages/lagrange_loop/lib/lagrange/loop/reap.ex:36`;
   withdrawal of a parked run of a closed task,
   `openspec/changes/end-and-repair-parked-runs/proposal.md:42`.

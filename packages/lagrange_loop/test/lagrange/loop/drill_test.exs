@@ -52,6 +52,16 @@ defmodule Lagrange.Loop.DrillTest do
   end
 
   @tag scenario: "coding-loop/FR-1961/S1"
+  test "a copy on a live loop's database is refused though the repo answers there", %{dir: dir} do
+    copy = copy!(dir, own_database())
+    opts = Keyword.put(fakes(1, 2), :live, [own_database()])
+
+    assert {:error, why} = Drill.run("build_deleted", copy, opts)
+    assert why =~ "live loop database"
+    refute_received {:injected, _}
+  end
+
+  @tag scenario: "coding-loop/FR-1961/S1"
   test "a copy with its own database is drilled", %{dir: dir} do
     copy = copy!(dir, own_database())
 
