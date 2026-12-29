@@ -222,20 +222,22 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
     added = for {test, live} <- targets, do: Enum.join([archived, test, live], "\t")
     File.write!(file, Enum.map_join(comments ++ Enum.sort(rows ++ added), &(&1 <> "\n")))
 
+    archived = Path.join([Tree.changes_dir(dir), "archive", archived])
+
     drop(
-      Path.join([root, Tree.changes_dir(dir), "archive", archived]),
-      for({t, _} <- targets, do: t)
+      root,
+      Path.join(archived, "contract"),
+      for({t, _} <- targets, do: Path.join(archived, t))
     )
   end
 
   # A test file the contract does not declare has no row, so it stays for the check to name.
-  defp drop(archived, tests) do
-    files = Path.wildcard(Path.join(archived, "contract/**/*_test.exs"))
-    tests = Enum.map(tests, &Path.join(archived, &1))
+  defp drop(root, contract, tests) do
+    files = Gatehouse.SourceRules.listed(root, contract <> "/**/*_test.exs", excluded: true)
 
     if files -- tests == [],
-      do: File.rm_rf!(Path.join(archived, "contract")),
-      else: Enum.each(tests, &File.rm/1)
+      do: File.rm_rf!(Path.join(root, contract)),
+      else: Enum.each(tests, &File.rm(Path.join(root, &1)))
 
     :ok
   end
