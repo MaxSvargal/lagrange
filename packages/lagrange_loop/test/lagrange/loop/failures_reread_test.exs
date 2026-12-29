@@ -69,6 +69,13 @@ defmodule Lagrange.Loop.FailuresRereadTest do
     run
   end
 
+  # A failed loop with one run the runner, or a person, withdrew for `reason`.
+  defp withdrawn!(root, loop, reason) do
+    run = run!(root, loop, "1.1", [{"verdict", %{"verdict" => "blocked"}}])
+    Inbox.withdraw_run(root, Ash.update!(run, %{ask: "which form?"}, action: :park), reason)
+    Ash.update!(loop, %{outcome: :failed}, action: :finish)
+  end
+
   # The open `failed` items once the failed loop's head is read and alerted.
   defp filed(root) do
     at = %{now: DateTime.utc_now(), health: []}
@@ -100,6 +107,30 @@ defmodule Lagrange.Loop.FailuresRereadTest do
     reread!(root, loop)
 
     assert Ash.get!(Loop, loop.id).outcome == :failed
+    assert loop |> events() |> Failures.class() == "merits"
+    assert filed(root) == ["failed:c:merits"]
+  end
+
+  for {reason, scenario} <- [
+        {"done on main at 1234567", "coding-loop/FR-12417/S1"},
+        {"retried: a probe session was accepted", "coding-loop/FR-12417/S2"}
+      ] do
+    @tag scenario: scenario
+    test "a loop whose run the runner withdrew as #{inspect(reason)} starts again", context do
+      %{root: root, loop: loop} = context
+      withdrawn!(root, loop, unquote(reason))
+
+      assert loop |> events() |> Failures.class() == "transient"
+      assert filed(root) == []
+      assert tick(root).start == [["c"]]
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-12417/S3"
+  test "a run withdrawn for any other reason keeps the loop on merits", context do
+    %{root: root, loop: loop} = context
+    withdrawn!(root, loop, "settled: the task cannot be built as written")
+
     assert loop |> events() |> Failures.class() == "merits"
     assert filed(root) == ["failed:c:merits"]
   end

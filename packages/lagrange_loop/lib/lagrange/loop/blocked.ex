@@ -533,8 +533,27 @@ defmodule Lagrange.Loop.Blocked do
   def unmet(root, dir, base, tasks) do
     changes = tasks |> Enum.map(& &1.change) |> Enum.uniq()
     ids = tasks |> Enum.map(& &1.id) |> Enum.uniq()
-    refs = Enum.uniq([base, "HEAD"])
 
+    waits =
+      for %{change: change, task: id, data: %{"hold" => hold}} <- last_holds(root, changes, ids),
+          waits?(hold),
+          do: {{change, id}, hold}
+
+    refs = if waits == [], do: [], else: commits(dir, [base, "HEAD"])
+    met = if Enum.any?(waits, &after?/1), do: task_commits(dir, refs), else: MapSet.new()
+
+    for {{change, _id}, hold} = wait <- waits,
+        not met?(
+          hold,
+          change,
+          met,
+          &Enum.any?(refs, fn ref -> lifted?(dir, ref, change, &1) end)
+        ),
+        into: %{},
+        do: wait
+  end
+
+  defp last_holds(root, changes, ids) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(
@@ -545,14 +564,35 @@ defmodule Lagrange.Loop.Blocked do
     |> Ash.Query.distinct([:change, :task])
     |> Ash.Query.distinct_sort(inserted_at: :desc, seq: :desc)
     |> Ash.read!()
-    |> Enum.flat_map(fn %{change: change, task: id, data: data} ->
-      hold = data["hold"]
+  end
 
-      if waits?(hold) and not Enum.any?(refs, &lifted?(dir, &1, change, hold)),
-        do: [{{change, id}, hold}],
-        else: []
-    end)
-    |> Map.new()
+  defp commits(dir, refs),
+    do: refs |> Enum.map(&(Git.commit(dir, &1) || &1)) |> Enum.uniq()
+
+  defp after?({_task, "after:" <> _}), do: true
+  defp after?(_wait), do: false
+
+  defp met?("after:" <> on, change, met, _lifted?) do
+    {named, id} = task_wait(on)
+    MapSet.member?(met, {named || change, id})
+  end
+
+  defp met?(hold, _change, _met, lifted?), do: lifted?.(hold)
+
+  # The `{change, task}` of every task commit `refs` reach: one walk of the
+  # history for any number of waits, where `task_commit/4` walks it for each.
+  defp task_commits(dir, refs) do
+    case Git.run(dir, ["log", "--format=%x00%B", "--grep=^Task: " | refs]) do
+      {:ok, out} ->
+        for body <- String.split(out, "\0", trim: true),
+            [_, change] <- Regex.scan(~r/^Change: (.*)$/m, body),
+            [_, id] <- Regex.scan(~r/^Task: (.*)$/m, body),
+            into: MapSet.new(),
+            do: {change, id}
+
+      _ ->
+        MapSet.new()
+    end
   end
 
   defp waits?("after:" <> _), do: true
