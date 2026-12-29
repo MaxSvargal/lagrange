@@ -35,5 +35,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
+- [x] 3.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
   clone-every-gate-tree-through-one-function --strict`. Verify each exits 0. {tokens: 10000}
