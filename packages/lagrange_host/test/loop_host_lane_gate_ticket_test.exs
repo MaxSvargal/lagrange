@@ -127,7 +127,7 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
 
     unset =
       for name <-
-            ~w(LAGRANGE_MIX_RUN LANE_GATE_EXIT LANE_GATE_RUN MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT GATEHOUSE_LOCAL_ONLY MIX_ENV),
+            ~w(LAGRANGE_MIX_RUN LANE_GATE_EXIT LANE_GATE_RUN MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT GATEHOUSE_LOCAL_ONLY MIX_ENV CLAUDECODE),
           do: {name, nil}
 
     @git_env ++
@@ -259,6 +259,27 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     detached(dir, 1)
     release(holder)
     eventually(fn -> ran(dir) == ["ran precommit 1"] end)
+  end
+
+  @tag scenario: "deployment/FR-12263/S1"
+  test "a run in a shell call of an agent returns its place and the minutes to a seat, and keeps the place",
+       %{tmp_dir: dir, holder: holder} do
+    row = Enum.join(~w(2026-12-29T10:00:00Z demo precommit t 0 1 1 1 600 0 0 precommit), "\t")
+    File.write!(Path.join(dir, "logs/runs.tsv"), String.duplicate(row <> "\n", 10))
+    turn = fn ms -> [{"CLAUDECODE", "1"}, {"BASH_DEFAULT_TIMEOUT_MS", ms}] end
+
+    {port, _} = attached(dir, turn.("4000"))
+    said(port, "place 1, a seat in about 10 min. The place is kept")
+    assert_receive {^port, {:exit_status, 75}}, 20_000
+    assert [place] = queue(dir)
+
+    assert detached(dir, 1) =~ ~r/ of demo queued 2$/m
+    {port, _} = attached(dir, turn.("400000"))
+    said(port, "waits for the first free seat")
+    assert place in queue(dir)
+    release(holder)
+    assert_receive {^port, {:exit_status, 0}}, 60_000
+    eventually(fn -> ran(dir) == ["ran attached main", "ran precommit 1"] end)
   end
 
   @tag scenario: "deployment/FR-12262/S3"

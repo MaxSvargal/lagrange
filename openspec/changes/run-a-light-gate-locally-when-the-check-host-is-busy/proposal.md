@@ -36,6 +36,11 @@ The callers inside the VM already overflow at once: the precommit offload (`Gate
 
 - Run aaf8d938 waited from 02:47 to 03:51 for its `source_rules` step: 90 refusals, then `build:fallback` and "Compiling 6451 files (.ex)". No account of the loop host had a warm checkout, so `deployment/FR-2022` never ran there.
 
+## Also (lane lginbox-1229, 2026-12-29)
+
+- Run 6b3712bb lost a coder turn of 45 minutes: `mix format`, `mix gatehouse.step source_rules` and a focused test each ended with exit 124 behind held seats. Its slot held `_build/as-ACCOUNT/dev` copied while `_build/dev` had one empty application; `format` took that copy, found no plugin and went to a seat. `source_rules` names rule modules of the tree itself, which `deployment/FR-9364` sent to a seat even when built.
+- **A wait in an agent's shell call ends before the call does (`deployment/FR-12263`).** The call's own limit killed the wait, and the kill gave the place up.
+
 ## Capabilities
 
 ### New Capabilities
@@ -45,7 +50,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: `deployment/FR-2022` (added); it narrows the wait of `deployment/FR-1676` for a light gate.
-- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) and `deployment/FR-9364` (added).
+- `deployment`: `deployment/FR-9363` (added; the draft `admit-a-fallback-run-under-a-cpu-ceiling` now defers its `deployment/FR-1677` join rule to it) `deployment/FR-9364` (added) and `deployment/FR-12263` (added).
 
 ## Metric
 

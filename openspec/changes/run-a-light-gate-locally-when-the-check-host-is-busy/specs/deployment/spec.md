@@ -45,7 +45,7 @@ A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those o
 
 ### Requirement: `deployment/FR-9364` - a command that reads only the source tree runs in place, with no seat and no compile
 
-`lagrange-mix` SHALL run a command that reads only the source tree at once in the caller's own tree, on the build that tree has: `format`, `gatehouse.openspec.task`, `gatehouse.openspec.tree_check`, `gatehouse.passed` of `precommit` or `prepush`, and `gatehouse.step` naming only `readonly`, `test_integrity`, `task_ledger` and `source_rules`, each of the last two only while its step in the project's gates needs no compile. Such a run SHALL take no lane-gate seat, no fallback slot and no Mix build lock, SHALL call its Mix task by module so that no project alias runs before it, and SHALL compile nothing. `source_rules` SHALL need the compile only when the project names or ships rule modules of its own, or a dependency's rule modules are not built. A command that cannot start so, with no build of its task or a formatter plugin that is not built, SHALL say why in one line and go to a seat as `deployment/FR-1676` and `deployment/FR-2022` set.
+`lagrange-mix` SHALL run a command that reads only the source tree at once in the caller's own tree, on a build that tree has, the caller's build root first and the work tree's own `_build` after it: `format`, `gatehouse.openspec.task`, `gatehouse.openspec.tree_check`, `gatehouse.passed` of `precommit` or `prepush`, and `gatehouse.step` naming only `readonly`, `test_integrity` and steps the project's gates declare steady and with no need of a compile. Such a run SHALL take no lane-gate seat, no fallback slot and no Mix build lock, SHALL call its Mix task by module so that no project alias runs before it, and SHALL compile nothing. `source_rules` SHALL need the compile only when a rule module the project names is not built or a source of its application is newer than that build, when the project ships rule modules of its own, or when a dependency's rule modules are not built. A command that cannot start so, with no build of its task or a formatter plugin that is built in none of them, SHALL say why in one line and go to a seat as `deployment/FR-1676` and `deployment/FR-2022` set.
 
 #### Scenario: a source-tree command runs beside held seats and a held build lock {#deployment/FR-9364/S1}
 - **GIVEN** every seat of the repository held, the tree's Mix build lock held, and a project whose alias compiles before `gatehouse.step`
@@ -53,6 +53,25 @@ A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those o
 - **THEN** it runs at once in the caller's tree, takes no seat, compiles nothing, and exits with the task's exit
 
 #### Scenario: a step that needs compiled code still waits {#deployment/FR-9364/S2}
-- **GIVEN** the seats of S1 and a project that holds its own rule modules
+- **GIVEN** the seats of S1 and a project whose own rule modules are not built
 - **WHEN** `gatehouse.step source_rules` or `gatehouse.step credo` runs through the shim
 - **THEN** it does not run in place and goes to a seat or the warm checkout
+
+#### Scenario: an empty copy of the build sends no source command to a seat {#deployment/FR-9364/S3}
+- **GIVEN** the seats of S1, a build root of the caller whose `dev` holds no compiled module, and a work tree whose `_build/test` holds the formatter plugin and the gate tasks
+- **WHEN** `format FILE` or `gatehouse.step source_rules` runs through the shim
+- **THEN** it runs at once on the work tree's build and exits 0
+
+#### Scenario: rule modules built from the sources as they are need no seat {#deployment/FR-9364/S4}
+- **GIVEN** the seats of S1 and a project whose `.gatehouse.exs` names a rule module of a dependency in the tree, built after its last edit
+- **WHEN** `gatehouse.step source_rules` runs through the shim, and again after a source of that dependency was edited
+- **THEN** the first run is in place, and the second goes to a seat or the warm checkout
+
+### Requirement: `deployment/FR-12263` - a wait in an agent's shell call ends with the place in the queue
+
+A run of `lagrange-mix` in an agent's own shell call (`CLAUDECODE` set and no `LAGRANGE_MIX_MAX_WAIT_S`) that finds no seat SHALL end with exit 75 after a quarter of that call's time limit (`BASH_DEFAULT_TIMEOUT_MS`, 120000 when unset). It SHALL say its place in the queue and, once ten runs of the repository are recorded, the expected minutes to a seat: the median of the last 40 runs for each round of seats before it. Unlike any other end of a waiting run (`deployment/FR-12262`), this one SHALL keep the place, and the same command of the same work tree SHALL take it again.
+
+#### Scenario: a waiting run returns its place and takes it again {#deployment/FR-12263/S1}
+- **GIVEN** a held seat, ten recorded runs of ten minutes, and a command an agent's shell call runs through the shim
+- **WHEN** a quarter of the call's limit is over, a detached run comes, the same command runs again and the seat is freed
+- **THEN** the first call ends with exit 75, naming place 1 and about 10 minutes, and the second takes the seat before the detached run
