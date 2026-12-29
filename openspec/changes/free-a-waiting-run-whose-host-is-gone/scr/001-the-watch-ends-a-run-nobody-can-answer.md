@@ -1,6 +1,6 @@
 # SCR-001: a waiting run of a gone host stays until a person answers it
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the watch ends a week-old waiting run whose worktree's host and kept work are both gone, so no one is asked about it.
 
@@ -70,6 +70,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permissions item 12, contained)
+Date: 2026-12-30
+Rationale: the only answer such a run can get is its end; no work is lost, since the condition is that none is left. A directory the watch may not read counts as present, so a mounted disk that fails to answer ends nothing.
