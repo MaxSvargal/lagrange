@@ -26,8 +26,15 @@ defmodule Gatehouse.SourceRules.TreeCopyTest do
 
     put(dir, "lib/b.ex", ~S|File.cp_r!("#{root}/deps", to)|)
 
-    assert [%{file: "lib/a.ex", line: 2, message: message}, %{file: "lib/b.ex", line: 1}] =
-             findings(dir, "elixir_tree_copy")
+    put(dir, "lib/c.ex", ~S{root |> Path.join("_build") |> File.cp_r!(to)})
+    put(dir, "test/d_test.exs", ~S|File.cp_r(from, Path.join(to, "deps"))|)
+
+    assert [
+             %{file: "lib/a.ex", line: 2, message: message},
+             %{file: "lib/b.ex", line: 1},
+             %{file: "lib/c.ex", line: 1},
+             %{file: "test/d_test.exs", line: 1}
+           ] = findings(dir, "elixir_tree_copy")
 
     assert message =~ "Gatehouse.Tree.clone/2"
     assert message =~ @script

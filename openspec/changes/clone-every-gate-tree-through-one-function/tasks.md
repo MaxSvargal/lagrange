@@ -32,6 +32,8 @@
   Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "a shell copy of `deps` is refused and the clone script is not" (testing/FR-2058/S2)
   Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- report every `File.cp_r` call
   Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "another recursive copy passes" (testing/FR-2058/S3)
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/shell.ex -- ignore the piped source of a `File.cp_r`
+  Caught-by: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs -- "an Elixir copy of `_build` is refused and names the clone" (testing/FR-2058/S1)
 
 ## 3. Gates
 

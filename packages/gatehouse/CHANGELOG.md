@@ -3,7 +3,7 @@
 ## Unreleased
 
 - CPU pressure holds no loop turn any more, only a gate run and a heavy run (`testing/FR-9330`): a turn needs one idle core, and turns waited for hours on a host with 14 of 64 cores idle.
-- `source_rules` refuses a recursive `cp` or `File.cp_r` of `deps` or `_build` in shell scripts and Elixir sources outside `test/`: use `Gatehouse.Tree.clone/2` or `priv/bin/gatehouse-clone-tree` (`testing/FR-2058`).
+- `source_rules` refuses a recursive `cp` or `File.cp_r` of `deps` or `_build` in shell scripts and Elixir sources: use `Gatehouse.Tree.clone/2` or `priv/bin/gatehouse-clone-tree` (`testing/FR-2058`).
 - `Gatehouse.Tree.clone/2` and `priv/bin/gatehouse-clone-tree [-H] FROM TO` copy a tree whole or not at all and keep mtimes; a copied `_build` gets `.gatehouse-clone`, naming its source and the hash of the source's `mix.lock` (`testing/FR-2057`).
 - `Gatehouse.MergeDrivers.regenerate/3` writes a file with a generated Ash region by `mix gatehouse.openspec.ash_sync`, so a product declares its `contract.md` files `merge=regenerate` and names no writer (`coding-loop/FR-2691`).
 - A gate step that takes the gate's VM over its memory ceiling is killed and red, and the steps after it run; the VM halted with 137 before (`verification/FR-10635`).

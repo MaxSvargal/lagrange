@@ -63,16 +63,15 @@ defmodule Gatehouse.SourceRules.Shell do
         "switch accounts through `lagrange-as`, not `setpriv`, `sudo -u` or `runuser -u`"
       ),
       rule("account_name_literal", &account_literal/1),
-      tree_copy("shell_tree_copy", @shell_globs, code_lines(&shell_tree_copy?/1)),
-      tree_copy("elixir_tree_copy", @elixir_globs, ast(&elixir_tree_copy?/1))
+      only_in(
+        "shell_tree_copy",
+        @shell_globs,
+        code_lines(&shell_tree_copy?/1),
+        [@clone_script],
+        @tree_copy
+      ),
+      forbids("elixir_tree_copy", @elixir_globs, ast(&elixir_tree_copy?/1), @tree_copy)
     ]
-  end
-
-  defp tree_copy(name, globs, matcher) do
-    rule(name, fn root ->
-      tests = Enum.filter(files(root, globs), &("test" in Path.split(&1)))
-      only_in(name, globs, matcher, [@clone_script], @tree_copy, skip: tests).check.(root)
-    end)
   end
 
   defp shell_tree_copy?(line) do
@@ -82,6 +81,12 @@ defmodule Gatehouse.SourceRules.Shell do
       Regex.match?(@recursive, command) and Regex.match?(@tree_name, command)
     end)
   end
+
+  defp elixir_tree_copy?(
+         {:|>, _, [source, {{:., _, [{:__aliases__, _, [:File]}, copy]}, _, args}]}
+       )
+       when copy in [:cp_r, :cp_r!],
+       do: names_tree?([source | args])
 
   defp elixir_tree_copy?({{:., _, [{:__aliases__, _, [:File]}, copy]}, _, args})
        when copy in [:cp_r, :cp_r!],
