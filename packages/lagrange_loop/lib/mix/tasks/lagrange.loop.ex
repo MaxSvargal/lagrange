@@ -292,8 +292,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["answer", text] when is_binary(cause) ->
         with_repo(fn -> answer_cause(cause, text, opts) end)
 
-      ["answer", run, text] when is_nil(cause) and is_nil(runs) ->
-        with_repo(fn -> answer(run, text, opts, profile) end)
+      ["answer" | [_, _ | _] = args] when is_nil(cause) and is_nil(runs) ->
+        with_repo(fn -> answer(args, opts, profile) end)
 
       ["deliver", run] ->
         with_repo(fn -> as_runner(fn -> deliver(run, opts, profile) end) end)
@@ -319,8 +319,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["approve" | [_ | _] = names] ->
         with_repo(fn -> approve(names, opts) end)
 
-      ["decide", id, answer] ->
-        with_repo(fn -> decide(id, answer, opts) end)
+      ["decide" | [_, _ | _] = args] ->
+        with_repo(fn -> decide(args, opts, profile) end)
 
       ["escalate", id] ->
         with_repo(fn -> escalate(id, opts) end)
@@ -608,6 +608,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
         )
       end
 
+      if command != "resume" and match?([_, _ | _], Keyword.get_values(opts, :change)),
+        do: Mix.raise("mix lagrange.loop #{command}: #{command} takes one --change; nothing ran")
+
       if (by = opts[:by]) && not actor?(command, by) do
         Mix.raise(
           "mix lagrange.loop #{command}: --by #{by} names no actor; --by takes person or orchestrator" <>
@@ -753,7 +756,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp intervention(["answer", _], opts),
     do: if(opts[:cause] || opts[:runs], do: "answer")
 
-  defp intervention(["answer", _, _], opts),
+  defp intervention(["answer", _, _ | _], opts),
     do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
 
   defp intervention(["release" | _], opts), do: if(opts[:force], do: "release --force")
@@ -1878,15 +1881,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp resume_change(opts) do
-    {:ok, n} = Lagrange.Loop.Spend.resume(cwd(), opts[:change], by(opts))
-    lifted("change:#{opts[:change]}", n, opts)
-    Mix.shell().info("lifted #{n} hold(s) of change #{opts[:change]}")
+    case Keyword.get_values(opts, :change) do
+      [change] -> Enum.each(resumed(change, opts), &say/1)
+      changes -> for c <- changes, do: c |> resumed(opts) |> Enum.join("; ") |> say()
+    end
+  end
 
-    if stays = Lagrange.Loop.FileHold.stays(cwd(), opts[:change]),
-      do: Mix.shell().info(stays)
+  defp resumed(change, opts) do
+    {:ok, n} = Lagrange.Loop.Spend.resume(cwd(), change, by(opts))
+    lifted("change:#{change}", n, opts)
+    {_, line} = Lagrange.Loop.Handback.hand_back(cwd(), change, by(opts))
 
-    {_, line} = Lagrange.Loop.Handback.hand_back(cwd(), opts[:change], by(opts))
-    Mix.shell().info(line)
+    ["lifted #{n} hold(s) of change #{change}"] ++
+      List.wrap(Lagrange.Loop.FileHold.stays(cwd(), change)) ++ [line]
   end
 
   defp resume_unprioritized(opts) do
@@ -2524,7 +2531,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     branch = name!(root, name) || if(force?, do: "release --force", else: branch!(root))
     distinct!("release", changes)
 
-    {status, results} =
+    results =
       Lagrange.Loop.Claims.release_all(root, changes, branch, force?, named: name != nil)
 
     lines =
@@ -2547,7 +2554,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         end
       end
 
-    settle!(status, changes, lines, "nothing dropped")
+    settle!(:ok, changes, lines, "")
   end
 
   defp frozen(holder),
@@ -3320,39 +3327,72 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # `coding-loop/FR-461`: the decision is recorded and the watch delivers it.
   # `coding-loop/FR-553`: with no slot it says so, and `--no-wait` records nothing and exits 75.
-  defp answer(id, text, opts, profile) do
-    root = cwd()
-    room = Lagrange.Loop.Limits.room(context_path(), run_memory: profile && profile.run_memory)
+  defp answer(args, opts, profile) do
+    {ids, text} = targets!("answer", args)
+    room = room(profile)
 
     if match?({0, _}, room) and opts[:no_wait] do
       say("queued: " <> elem(room, 1))
       exit({:shutdown, 75})
     end
 
-    found =
-      case Lagrange.Loop.Decide.run_for(root, id) do
-        {:ok, found} -> found
-        {:error, reason} -> Mix.raise(reason)
+    tried!(ids, &answer_run(&1, text, opts, room))
+  end
+
+  defp room(profile),
+    do: Lagrange.Loop.Limits.room(context_path(), run_memory: profile && profile.run_memory)
+
+  # The targets of `args` and the text after them (`coding-loop/FR-12411`).
+  # Unquoted words of a text would be read as targets and its last word as
+  # the text, so the command ends before it records one.
+  defp targets!(command, args) do
+    {ids, [text]} = Enum.split(args, -1)
+
+    case match?([_, _ | _], ids) && Lagrange.Loop.Decide.words(cwd(), ids) do
+      [_ | _] = words ->
+        Mix.raise(
+          "#{command}: #{Enum.join(words, ", ")} names no id and no change with a run; " <>
+            "quote a text of several words; nothing recorded"
+        )
+
+      _ ->
+        {ids, text}
+    end
+  end
+
+  # Tries every target; the refused ones are raised together, each named
+  # when there are several (`coding-loop/FR-12411`).
+  defp tried!(ids, fun) do
+    outcomes = for id <- ids, do: {id, fun.(id)}
+
+    if Enum.any?(outcomes, &(elem(&1, 1) == :answered)) and not Watch.watching?(cwd()),
+      do: say("no watch is live: the answer is kept until mix lagrange.loop watch runs")
+
+    case for {id, {:error, reason}} <- outcomes, do: {id, reason} do
+      [] -> :ok
+      [{_, reason}] when length(ids) == 1 -> Mix.raise(reason)
+      refused -> Mix.raise(Enum.map_join(refused, "\n", fn {id, r} -> "#{id}: refused: #{r}" end))
+    end
+  end
+
+  defp answer_run(id, text, opts, room) do
+    root = cwd()
+
+    with {:ok, found} <- Lagrange.Loop.Decide.run_for(root, id) do
+      run = String.slice(found.id, 0, 8)
+
+      case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
+        {:ok, :decided, result} ->
+          say("run #{run}: #{said(result)}")
+          if match?({0, _}, room), do: say("queued: " <> failed(root, found) <> elem(room, 1))
+          :answered
+
+        {:ok, :already_applied} ->
+          say("run #{run}: already applied")
+
+        {:error, reason} ->
+          {:error, reason}
       end
-
-    run = String.slice(found.id, 0, 8)
-
-    case Lagrange.Loop.Decide.decide(root, {:run, found.id}, text, actor(opts)) do
-      {:ok, :decided, result} ->
-        Mix.shell().info("run #{run}: #{said(result)}")
-        if match?({0, _}, room), do: say("queued: " <> failed(root, found) <> elem(room, 1))
-
-        if !Watch.watching?(root),
-          do:
-            Mix.shell().info(
-              "no watch is live: the answer is kept until mix lagrange.loop watch runs"
-            )
-
-      {:ok, :already_applied} ->
-        Mix.shell().info("run #{run}: already applied")
-
-      {:error, reason} ->
-        Mix.raise(reason)
     end
   end
 
@@ -3442,16 +3482,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # `decide ID ANSWER` (`coding-loop/FR-206`): an inbox item by its id, else
   # a parked run's ask.
-  defp decide(id, answer, opts) do
-    if Lagrange.Loop.Decide.target(cwd(), id) == {:run, id} do
-      answer(id, answer, opts, HostProfile.load!(cwd()))
-    else
-      case Lagrange.Loop.Decide.decide(cwd(), {:item, id}, answer, actor(opts)) do
-        {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")
-        {:ok, :already_applied} -> Mix.shell().info("item #{id}: already applied")
-        {:ok, :closed, reason} -> Mix.shell().info("item #{id}: closed, #{reason}")
-        {:error, reason} -> Mix.raise(reason)
+  defp decide(args, opts, profile) do
+    {ids, answer} = targets!("decide", args)
+    targets = Map.new(ids, &{&1, Lagrange.Loop.Decide.target(cwd(), &1)})
+    room = if Enum.any?(targets, &match?({_, {:run, _}}, &1)), do: room(profile)
+
+    tried!(ids, fn id ->
+      case targets[id] do
+        {:run, _} -> answer_run(id, answer, opts, room)
+        item -> decide_item(item, answer, opts)
       end
+    end)
+  end
+
+  defp decide_item({:item, id} = item, answer, opts) do
+    case Lagrange.Loop.Decide.decide(cwd(), item, answer, actor(opts)) do
+      {:ok, :decided, _} -> say("item #{id}: decided #{answer}")
+      {:ok, :already_applied} -> say("item #{id}: already applied")
+      {:ok, :closed, reason} -> say("item #{id}: closed, #{reason}")
+      {:error, reason} -> {:error, reason}
     end
   end
 

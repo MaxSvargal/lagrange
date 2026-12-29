@@ -9,7 +9,9 @@
 
 ## 2. The orchestrator's commands
 
-- [ ] 2.1 Write `coding-loop/FR-12411/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/batch_verbs_test.exs`; then let the four verbs of `mix lagrange.loop` and their MCP tools take several targets. Fault-injection plan: stop at the first refusal; S2 catches it. {tokens: 80000} {tier: deep}
+- [x] 2.1 Write `coding-loop/FR-12411/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/batch_verbs_test.exs`; then let the four verbs of `mix lagrange.loop` and their MCP tools take several targets. Fault-injection plan: stop at the first refusal; S2 catches it. {tokens: 80000} {tier: deep}
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:3372 -- stop at the first refusal
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/batch_verbs_test.exs:89 -- `coding-loop/FR-12411/S2`: the third item stays undecided
 - [ ] 2.2 Write `coding-loop/FR-12412/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/checkin_tick_test.exs`; then extend `Lagrange.Loop.Checkin` and set its sources in the host role. Fault-injection plan: read a hand-back as landed by its branch name; S1 catches it. {after: 2.1} {tokens: 90000} {tier: deep}
 - [ ] 2.3 {no-behavior: skill text} In the orchestrator skill, "The cycle": a tick is one `checkin` and one batch call per verb. Verify the skill's evals still pass. {after: 2.2} {tokens: 8000} {tier: standard}
 
