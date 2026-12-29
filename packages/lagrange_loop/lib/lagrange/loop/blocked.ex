@@ -603,6 +603,12 @@ defmodule Lagrange.Loop.Blocked do
         do: Inbox.withdraw_run(root, run, "the hold #{hold} #{reason}")
   end
 
+  @reread "is read again: "
+
+  @doc "Whether `reason` is `lift/3`'s for a hold it has read again."
+  @spec reread?(String.t()) :: boolean()
+  def reread?(reason), do: reason =~ ~r/\Athe hold \S+ #{@reread}/
+
   @doc "Reads for `lift/3` with `known: true` what `commit` says of each hold."
   @spec read(Path.t(), String.t()) :: :ok
   def read(root, commit) do
@@ -637,7 +643,7 @@ defmodule Lagrange.Loop.Blocked do
   defp lift_reason(root, commit, change, %{"hold" => hold} = data) do
     cond do
       lifted?(root, commit, change, hold) -> "lifted"
-      path = moved_since(root, commit, data) -> "is read again: #{path} moved on the base"
+      path = moved_since(root, commit, data) -> @reread <> "#{path} moved on the base"
       true -> nil
     end
   end

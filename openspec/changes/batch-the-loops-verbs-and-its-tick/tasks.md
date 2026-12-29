@@ -3,7 +3,9 @@
 - [x] 1.1 Write `coding-loop/FR-12410/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/claims_batch_test.exs` with a bare repository that counts its pushes; S1 is red on the base. Then let `Lagrange.Loop.Claims.tend/2` collect the refreshes and push them through one new function of `Lagrange.Loop.IdClaims` (or the module that holds `replace/7`). Fault-injection plan: push without a lease; S2 catches it. {tokens: 60000} {tier: deep}
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/id_claims.ex:213 -- push the batch with --force and no lease
   Caught-by: packages/lagrange_loop/test/lagrange/loop/claims_batch_test.exs:96 -- `coding-loop/FR-12410/S2`: the claim another holder took meanwhile is overwritten
-- [ ] 1.2 Write `coding-loop/FR-12413/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/failures_reread_test.exs`; S1 is red on the base. Then add the clause to `Lagrange.Loop.Failures`. Fault-injection plan: count any withdrawal as transient; S2 catches it. {tokens: 40000} {tier: standard}
+- [x] 1.2 Write `coding-loop/FR-12413/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/failures_reread_test.exs`; S1 is red on the base. Then add the clause to `Lagrange.Loop.Failures`. Fault-injection plan: count any withdrawal as transient; S2 catches it. {tokens: 40000} {tier: standard}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/failures.ex:161 -- count any withdrawal as transient
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/failures_reread_test.exs:103 -- `coding-loop/FR-12413/S2`: the loop's class is transient, not merits
 
 ## 2. The orchestrator's commands
 
