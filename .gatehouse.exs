@@ -1,4 +1,6 @@
 [
+  # `origin` is the public copy here, behind the `main` lanes land on.
+  base: "main",
   gates: Ops.Gates,
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
