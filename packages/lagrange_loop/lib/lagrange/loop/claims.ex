@@ -92,6 +92,7 @@ defmodule Lagrange.Loop.Claims do
     case infos(root) do
       {:ok, remote, infos} ->
         mine = loop(root)
+        host = host()
         merged? = merged_test(root, remote, Map.values(infos))
 
         alive =
@@ -99,26 +100,33 @@ defmodule Lagrange.Loop.Claims do
             do: %{heads: remote_heads(root, remote), cwds: cwds()},
             else: %{heads: %{}, cwds: []}
 
-        Enum.flat_map(infos, fn {change, info} ->
-          reason = lapse(info, merged?, opts)
-          done? = LaneReports.finished?(opts[:lane_reports], info.branch)
-          beat = not done? and beats?(info) and beat(info, alive)
+        {kept, lapsed} =
+          Enum.reduce(infos, {[], []}, fn {change, info}, {kept, lapsed} ->
+            reason = lapse(info, merged?, opts)
+            done? = LaneReports.finished?(opts[:lane_reports], info.branch)
+            beat = not done? and beats?(info) and beat(info, alive)
 
-          cond do
-            info.branch == mine and info.host == host() ->
-              refresh(root, remote, change, info)
-              []
+            cond do
+              info.branch == mine and info.host == host ->
+                {[refresh(change, info) | kept], lapsed}
 
-            beat ->
-              refresh(root, remote, change, info, beat)
-              []
+              beat ->
+                {[refresh(change, info, beat) | kept], lapsed}
 
-            reason in [:merged, :idle] ->
-              dropped(root, remote, change, info, reason)
+              reason in [:merged, :idle] ->
+                {kept, [{change, info, reason} | lapsed]}
 
-            true ->
-              []
-          end
+              true ->
+                {kept, lapsed}
+            end
+          end)
+
+        IdClaims.replace_all(root, remote, kept, @prefix)
+
+        lapsed
+        |> Enum.reverse()
+        |> Enum.flat_map(fn {change, info, reason} ->
+          dropped(root, remote, change, info, reason)
         end)
 
       :error ->
@@ -196,16 +204,17 @@ defmodule Lagrange.Loop.Claims do
     end
   end
 
-  defp refresh(root, remote, change, info) do
+  # The claim as `Gatehouse.OpenSpec.IdClaims.replace_all/4` takes it.
+  defp refresh(change, info) do
     fields =
-      [checkout: info.root || ""] ++
+      [checkout: info.root || "", host: info.host] ++
         if(info[:head], do: [head: info.head, base: info[:base]], else: [])
 
-    IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
+    {change, info.branch, info.sha, fields}
   end
 
   # A refresh for another holder keeps its host and pid.
-  defp refresh(root, remote, change, info, {:alive, head}) do
+  defp refresh(change, info, {:alive, head}) do
     fields =
       [
         checkout: info.root || "",
@@ -214,7 +223,7 @@ defmodule Lagrange.Loop.Claims do
       ] ++
         if(head, do: [head: head, base: info[:base]], else: [])
 
-    IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
+    {change, info.branch, info.sha, fields}
   end
 
   defp infos(root) do

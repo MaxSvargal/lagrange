@@ -72,6 +72,7 @@ fun Gatehouse.OpenSpec.IdClaims.remote/1
 fun Gatehouse.OpenSpec.IdClaims.replace/5
 fun Gatehouse.OpenSpec.IdClaims.replace/6
 fun Gatehouse.OpenSpec.IdClaims.replace/7
+fun Gatehouse.OpenSpec.IdClaims.replace_all/4
 fun Gatehouse.OpenSpec.IdNext.claim/1
 fun Gatehouse.OpenSpec.IdNext.claim/2
 fun Gatehouse.OpenSpec.IdNext.claim/3
