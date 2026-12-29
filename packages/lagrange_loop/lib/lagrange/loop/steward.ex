@@ -36,7 +36,9 @@ defmodule Lagrange.Loop.Steward do
 
   Every act pass, held or not, keeps the repository's stall item
   (`Lagrange.Loop.Steward.Stall`). An act pass not held lands the lanes the host's
-  lane reports mark done (`Lagrange.Loop.Steward.HandbackLand`).
+  lane reports mark done (`Lagrange.Loop.Steward.HandbackLand`), and once a
+  UTC day, where the policy's `backlog` names the repository, archives its
+  finished changes (`Lagrange.Loop.Steward.Backlog`).
   """
   @moduledoc tier: :internal
 
@@ -48,6 +50,7 @@ defmodule Lagrange.Loop.Steward do
     AskRules,
     Audit,
     Authorship,
+    Backlog,
     Budget,
     Deny,
     Digest,
@@ -389,7 +392,7 @@ defmodule Lagrange.Loop.Steward do
       {:ok, policy} ->
         {policy, refused} = refuse(policy, ctx)
         policy = %{policy | entries: policy.entries ++ delegated(ctx)}
-        fetched = fetch(ctx)
+        fetched = fetch(ctx) ++ backlog(ctx, policy)
         rows = Verdicts.read(ctx.stream)
         ctx = Map.merge(ctx, %{policy: policy, rows: rows, open: AskRules.open(rows)})
 
@@ -413,6 +416,31 @@ defmodule Lagrange.Loop.Steward do
 
         {state, first ++ refused ++ fetched ++ resumed ++ Enum.reverse(results)}
     end
+  end
+
+  # `verification/FR-9126`: the day is kept before the pass runs, so one that
+  # fails is tried again the next day and not on every tick.
+  defp backlog(ctx, policy) do
+    today = Date.to_iso8601(DateTime.to_date(ctx.now))
+    state = if ctx.shadow, do: %{}, else: state(ctx.state_path)
+    days = state["backlog"] || %{}
+
+    if ctx.shadow or ctx.repo not in (policy[:backlog] || []) or days[ctx.repo] == today do
+      []
+    else
+      save!(ctx, Map.put(state, "backlog", Map.put(days, ctx.repo, today)))
+
+      opts =
+        [config: Lagrange.Loop.Config.load(ctx.root)] ++ Keyword.take(ctx.opts, [:ship, :notify])
+
+      %{archived: archived, open: open} = Backlog.run(ctx.root, ctx.repo, ctx.now, opts)
+      [{"backlog", "archived #{length(archived)}, #{length(open)} finished stay open"}]
+    end
+  rescue
+    e ->
+      text = "the daily backlog pass failed: " <> Exception.message(e)
+      escalate(ctx, %{key: "backlog failed", kind: "backlog", text: text})
+      [{"backlog", {:error, text}}]
   end
 
   # `coding-loop/FR-10468`: each open `delegate` ledger entry of the repository
