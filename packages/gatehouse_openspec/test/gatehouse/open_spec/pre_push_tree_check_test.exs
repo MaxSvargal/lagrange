@@ -117,6 +117,39 @@ defmodule Gatehouse.OpenSpec.PrePushTreeCheckTest do
     assert {"", 0} = System.cmd("git", ["status", "--porcelain"], cd: ctx.repo)
   end
 
+  # guards: verification/FR-10637
+  @tag scenario: "verification/FR-10637/S1"
+  test "the scope base is the newer of the ref and its upstream", %{tmp_dir: dir} = ctx do
+    git = &TreeFixture.git(ctx.repo, &1)
+    git.(["fetch", "-q", "origin"])
+    git.(["branch", "-q", "--set-upstream-to=origin/main", "main"])
+    TreeFixture.change(ctx.repo, "old", %{"tasks.md" => "## 1. Work\n\n- [x] 1.1 Did it\n"})
+    TreeFixture.commit(ctx.repo, "a finding on main")
+    main = head(ctx.repo)
+    git.(["switch", "-q", "-c", "lane"])
+    TreeFixture.put(ctx.repo, "notes.md", "n\n")
+    TreeFixture.commit(ctx.repo, "clean")
+    lane = head(ctx.repo)
+
+    assert {_, 0} = tree_check(dir, ctx.repo, lane)
+
+    git.(["update-ref", "refs/heads/main", ctx.base])
+    assert {out, 1} = tree_check(dir, ctx.repo, lane)
+    assert out =~ "openspec/changes/old/.openspec.yaml", out
+
+    git.(["update-ref", "refs/remotes/origin/main", main])
+    assert {_, 0} = tree_check(dir, ctx.repo, lane)
+  end
+
+  defp tree_check(dir, repo, sha) do
+    System.cmd(
+      Path.join(shim(dir), "mix"),
+      ["gatehouse.openspec.tree_check", sha, "--base", "main"],
+      cd: repo,
+      stderr_to_stdout: true
+    )
+  end
+
   @tag scenario: "testing/FR-1403/S3"
   test "the pushed commit is read, not the working tree", %{tmp_dir: dir} = ctx do
     TreeFixture.put(ctx.repo, "notes.md", "n\n")
