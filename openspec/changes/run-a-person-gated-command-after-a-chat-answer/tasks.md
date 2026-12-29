@@ -29,7 +29,14 @@
 
 ## 2. The scope
 
-- [ ] 2.1 Write `verification/FR-1141/S1` to `S4` first over two fixture repositories, a linked worktree and a symlink; then add `path-in-repo.sh` (absolute path through `..` and symlinks, the nearest existing ancestor, git common directory comparison) and call it from `contract-guard.sh`; verify S1 to S4 and the existing `contract-guard.sh` tests. Oracle: comparing the path's top-level with the project's passes S1 and fails S2's worktree; not resolving symlinks passes S4's link. {tier: standard}
+- [x] 2.1 Write `verification/FR-1141/S1` to `S4` first over two fixture repositories, a linked worktree and a symlink; then add `path-in-repo.sh` (absolute path through `..` and symlinks, the nearest existing ancestor, git common directory comparison) and call it from `contract-guard.sh`; verify S1 to S4 and the existing `contract-guard.sh` tests. Oracle: comparing the path's top-level with the project's passes S1 and fails S2's worktree; not resolving symlinks passes S4's link. {tier: standard}
+  Verify: `lagrange-lane-run lagrange files:packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs,packages/gatehouse_openspec/test/claude_plugin/contract_guard_test.exs`.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/path-in-repo.sh -- the path's top level compared, not the git common directory
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs -- "the product's own denials hold"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/path-in-repo.sh -- symlinks not followed
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs -- "a path cannot hide its repository"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/contract-guard.sh -- the scope's answer ignored
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs -- "a foreign contract is not guarded"
 - [ ] 2.2 Add a "Path lists and their repository" section to `docs/agents/conventions.md` stating that a product's guard calls `path-in-repo.sh` before matching, with the command; verify `rg -n "path-in-repo" docs/agents/conventions.md` finds it and `mix docs.rules` passes. Oracle: a section without the command leaves the rule unenforced and `docs.rules` counts it.
 
 ## 3. The orchestrator
