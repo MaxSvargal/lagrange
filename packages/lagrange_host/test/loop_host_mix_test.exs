@@ -278,6 +278,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"MIX_BUILD_ROOT", nil},
           {"LAGRANGE_MIX_RUN", nil},
           {"GATEHOUSE_LOCAL_ONLY", nil},
+          {"CLAUDECODE", nil},
           {"MIX_ENV", nil}
         ],
       &List.keymember?(env, elem(&1, 0), 0)

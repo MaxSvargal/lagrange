@@ -19,7 +19,9 @@ defmodule Lagrange.Loop.Handbacks do
   def lines(root, now \\ System.os_time(:second)) do
     for h <- Carried.handbacks(root) do
       changes = if h.changes == [], do: "no change named", else: Enum.join(h.changes, ", ")
-      "handback #{h.branch}: #{short(h.head)}, #{age(now - h.committed)} old, #{changes}"
+
+      "handback #{h.branch}: #{short(h.head)}, #{age(now - h.committed)} old, #{changes}" <>
+        if(h.known, do: "", else: ", not known yet whether main holds it")
     end
   end
 
@@ -31,18 +33,22 @@ defmodule Lagrange.Loop.Handbacks do
         "branch" => h.branch,
         "head" => h.head,
         "age_s" => now - h.committed,
-        "changes" => h.changes
+        "changes" => h.changes,
+        "known" => h.known
       }
     end
   end
 
-  @doc "Keeps the `handback:` alert items of the hand-backs older than 30 minutes, `reports` the lane reports directory."
+  @doc "Keeps the `handback:` alert items of the hand-backs older than 30 minutes, `reports` the lane reports directory. A branch git has not answered about opens none and closes none."
   @spec tick(Path.t(), keyword() | nil, Path.t() | nil, integer()) :: :ok
   def tick(root, config, reports, now \\ System.os_time(:second)) do
+    named = named(root)
+
     wanted =
       for {subject, [newest | older]} <-
             root
             |> Carried.handbacks()
+            |> Enum.filter(&(&1.known or &1.branch in named))
             |> Enum.filter(&(now - &1.committed > @alert_after))
             |> Enum.filter(&(is_nil(reports) or LaneReports.handed_back?(reports, &1.branch)))
             |> Enum.reverse()
@@ -65,6 +71,13 @@ defmodule Lagrange.Loop.Handbacks do
       end
 
     root |> Inbox.sync("handback:", wanted) |> Enum.each(&Inbox.announce(root, config, &1))
+  end
+
+  # The branches the open items name.
+  defp named(root) do
+    for %{key: "handback:" <> _, data: %{"branch" => branch} = data} <- Inbox.rows(root),
+        name <- [branch | data["older"] || []],
+        do: name
   end
 
   defp older([]), do: ""

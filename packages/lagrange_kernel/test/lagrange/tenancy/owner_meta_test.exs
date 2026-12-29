@@ -1,7 +1,6 @@
 defmodule Lagrange.Tenancy.OwnerMetaTest do
   @moduledoc """
-  A job inserted under a test carries `lagrange_owner`, and a job queued
-  under the old `axonn_owner` key still runs as its test
+  A job inserted under a test carries `lagrange_owner` and runs as its test
   (`platform/FR-274/S1`).
   """
   use Lagrange.Platform.DataCase, async: true
@@ -23,7 +22,7 @@ defmodule Lagrange.Tenancy.OwnerMetaTest do
   end
 
   @tag subject: "platform/FR-274/S1"
-  test "a new job carries lagrange_owner and an old one keeps its owner" do
+  test "a new job carries lagrange_owner and keeps its owner" do
     owner = Lagrange.Owner.lookup()
     assert is_pid(owner)
 
@@ -31,9 +30,12 @@ defmodule Lagrange.Tenancy.OwnerMetaTest do
       Oban.Engine.insert_job(conf(), Oban.Job.new(%{}, worker: "Probe", queue: "owner_meta"), [])
 
     assert job.meta["lagrange_owner"] == text(owner)
-    refute Map.has_key?(job.meta, "axonn_owner")
+
+    assert for({key, _} <- job.meta, String.ends_with?(key, "_owner"), do: key) == [
+             "lagrange_owner"
+           ]
 
     assert adopted_by(job.meta) == owner
-    assert adopted_by(%{"axonn_owner" => text(owner)}) == owner
+    assert adopted_by(%{"other_owner" => text(owner)}) == nil
   end
 end

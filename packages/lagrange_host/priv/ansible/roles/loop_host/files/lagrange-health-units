@@ -7,7 +7,7 @@
 #   Without a mode it is the pass's own step and only reads what answers at once (deployment/FR-2637): failed,
 #   timers, agents, bare, lasterr, builds and fallback, each step under LAGRANGE_HEALTH_STEP_SECONDS (5); a step past
 #   it is its scope's unread file. --probe (lagrange-health-probe.service) writes what crosses the network or reads
-#   the journal: restarts, units, seats, killed, checkload and checkhost. --disk (lagrange-health-disk.service) writes
+#   the journal: restarts, lastwarn, units, seats, killed, checkload and checkhost. --disk (lagrange-health-disk.service) writes
 #   seatdisk. Each mode stamps DIR/.stamp-probe or DIR/.stamp-disk with the Unix time it finished; the pass writes
 #   DIR/slow-host.txt, one line "KIND DETAIL" for a stamp older than LAGRANGE_HEALTH_PROBE_BOUND (600) or
 #   LAGRANGE_HEALTH_DISK_BOUND (10800) s, and one "pass ended RESULT" when DIR/.pass-result, the last pass's
@@ -378,17 +378,37 @@ checkhost() {
     mv -f "$file.$$" "$file"
 }
 
-# UNIT=PATH pairs in LAGRANGE_UNIT_LOGS (deployment/FR-1931): the last line of the log file of each failed system unit,
-# written as DIR/lasterr-system.txt for the health pass to put in the unit's finding.
+# The last three lines at warning level or above that the last run of each failed lagrange unit of the system wrote, else
+# its last line: "UNIT<tab>LINE; LINE". The probe writes it as DIR/lastwarn-system.txt, so the pass reads no journal.
+lastwarn() {
+  local units u id line
+  units=$(failed "$systemctl" | awk '$1 ~ /^lagrange-/ { print $1 }') || return 1
+  for u in $units; do
+    id=$("$systemctl" show -p InvocationID --value "$u")
+    [ -n "$id" ] || continue
+    line=$("$journalctl" -p warning -n 3 -o cat --no-pager "_SYSTEMD_INVOCATION_ID=$id")
+    [ -n "$line" ] || line=$("$journalctl" -n 1 -o cat --no-pager "_SYSTEMD_INVOCATION_ID=$id")
+    line=$(grep -v '^[[:space:]]*$' <<<"$line" | paste -sd ';' | sed 's/;/; /g' | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
+    [ -z "$line" ] || printf '%s\t%s\n' "$u" "$line"
+  done
+}
+
+# DIR/lasterr-system.txt, for the health pass to put in the unit's finding: the last line of the log file of each failed
+# system unit named by a UNIT=PATH pair in LAGRANGE_UNIT_LOGS (deployment/FR-1931), and the lastwarn line of any other.
 lasterr() {
-  local pair unit path line
+  local pair unit path line logged=" "
   for pair in ${LAGRANGE_UNIT_LOGS:-}; do
     unit="${pair%%=*}" path="${pair#*=}"
     grep -q "^$unit " "$dir/failed-system.txt" 2> /dev/null || continue
     [ -r "$path" ] || continue
     line="$(grep -v '^[[:space:]]*$' "$path" | tail -n 1 | head -c 300)"
-    [ -z "$line" ] || printf '%s\t%s\n' "$unit" "$line"
+    [ -z "$line" ] || { printf '%s\t%s\n' "$unit" "$line"; logged+="$unit "; }
   done
+  [ -r "$dir/lastwarn-system.txt" ] || return 0
+  while IFS=$'\t' read -r unit line; do
+    case "$logged" in *" $unit "*) continue ;; esac
+    ! grep -qF -- "$unit " "$dir/failed-system.txt" 2> /dev/null || printf '%s\t%s\n' "$unit" "$line"
+  done <"$dir/lastwarn-system.txt"
   return 0
 }
 
@@ -467,6 +487,7 @@ case "$mode" in
     ;;
   probe)
     write system restarts sysrestarts || true
+    write system lastwarn lastwarn || true
     for account in "$@"; do
       write "$account" restarts restarts "$account" || true
       write "$account" units progress "$account" || true
@@ -498,11 +519,7 @@ for account in "$@"; do
   write "$account" bare barecheckouts "$account" || true
   write "$account" checkout loopcheckouts "$account" || true
 done
-if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
-  write system lasterr lasterr
-else
-  rm -f "$dir/lasterr-system.txt"
-fi
+write system lasterr lasterr || true
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
 write host slow slow || true
 write host forward forwards || true

@@ -286,9 +286,12 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     end
   end
 
-  # verification/FR-10453: a tick holding a deferral or a wait is a tick with a known gap.
+  # verification/FR-10453: a tick holding a deferral or a wait is a tick with a known gap;
+  # a marker inside backticks is text (verification/FR-9144).
   defp deferred(task) do
-    if Regex.match?(@deferral, Enum.join([task.text | task.notes], "\n")),
+    text = Enum.map_join([task.text | task.notes], "\n", &String.replace(&1, ~r/`[^`]*`/, ""))
+
+    if Regex.match?(@deferral, text),
       do: [
         "task #{label(task)} is ticked while it holds a `{later:}` or waits note; finish what it defers, or leave it open"
       ],
