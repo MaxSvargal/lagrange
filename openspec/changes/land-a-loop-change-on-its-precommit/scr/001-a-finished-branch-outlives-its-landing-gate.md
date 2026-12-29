@@ -1,6 +1,6 @@
 # SCR-001: a finished branch is lost when its landing gate is red through the harness
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a red of the harness lands again, a repair that does not converge hands the branch back with the command that lands it, and a spec conflict archives again on the new base.
 
@@ -91,6 +91,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: finished and reviewed work was lost to a harness red; two more tries are bounded, a real red still goes to a repair, and the gate itself is not changed. Contained: the landing of coding-loop (standing grant 12).

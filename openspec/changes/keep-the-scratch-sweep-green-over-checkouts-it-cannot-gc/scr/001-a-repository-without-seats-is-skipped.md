@@ -1,6 +1,6 @@
 # SCR-001: a checkout of a repository the host gives no seats fails the daily sweep
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the sweep takes the lane gate's own answer that the repository has no seats.
 
@@ -61,6 +61,6 @@ A second reader of the seats' configuration in the sweep: rejected, the lane gat
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: a repository the host gives no seats has nothing the sweep's gc could run; it is still named, and a gc that failed for another reason still fails the sweep. Contained: one host script (standing grant 12).

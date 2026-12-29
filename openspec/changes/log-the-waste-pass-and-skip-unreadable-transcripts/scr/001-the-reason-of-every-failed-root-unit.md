@@ -1,6 +1,6 @@
 # SCR-001: only a unit with a log file has its reason in the alert
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the root collector reads the last warnings of each failed lagrange unit of the system.
 
@@ -62,6 +62,6 @@ The loop account in the journal's group: rejected, it widens a right. The journa
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: an alert without a reason cannot be acted on; the probe runs as root already and no account gains a right to the journal. Contained: the health collector (standing grant 12).

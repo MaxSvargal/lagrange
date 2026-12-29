@@ -1,6 +1,6 @@
 # SCR-004: an after-landing command a signal ended is never finished, and each cut opens an item
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a cut run leaves the head unrecorded, so the next tick finishes it.
 
@@ -61,6 +61,6 @@ A longer limit: rejected, the limit is already an hour and the cut came from out
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: a cut says nothing about the command; the next tick can finish it, and two cuts in a row still reach a person. Contained: one watch step of coding-loop (standing grant 12).
