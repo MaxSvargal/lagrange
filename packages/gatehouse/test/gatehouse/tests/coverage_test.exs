@@ -54,15 +54,16 @@ defmodule Gatehouse.Tests.CoverageTest do
         [
           {{:module_started, ATest, @a}, %{"Shop.H" => 1}},
           {{:module_finished, ATest, @a}, %{"Shop.H" => 1, "Shop.X" => 1}},
-          {:suite_finished, %{"Shop.H" => 2, "Shop.X" => 1}}
+          {:suite_finished, %{"Shop.H" => 1, "Shop.X" => 1, "Shop.T" => 1}}
         ],
         app: "packages/shop",
+        reading: %{"Shop.H" => 1},
         loaded: ["Shop.Application"]
       )
 
     assert part.app == "packages/shop"
     assert part.tests == %{@a => ["Shop.X"]}
-    assert part.load == ["Shop.Application", "Shop.H"]
+    assert part.load == ["Shop.Application", "Shop.H", "Shop.T"]
   end
 
   test "parts of one file from two VMs merge" do
@@ -122,6 +123,74 @@ defmodule Gatehouse.Tests.CoverageTest do
                tests: %{"packages/shop/test/shop/a_test.exs" => ["Shop.X"]},
                load: ["Shop.Application", "Shop.Late"]
              }
+    end
+  end
+
+  describe "what the formatter counts" do
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    defp start!(dir, reader) do
+      opts = [dir: Path.join(dir, "parts"), root: dir, reader: reader]
+
+      start_supervised!(%{
+        id: CoverageRecorder,
+        start: {GenServer, :start_link, [CoverageRecorder, [coverage: opts]]}
+      })
+    end
+
+    defp written(dir, pid) do
+      :sys.get_state(pid)
+      [part] = Path.wildcard(Path.join([dir, "parts", "*.etf"]))
+      part |> File.read!() |> :erlang.binary_to_term()
+    end
+
+    defp module(dir, name, file), do: %ExUnit.TestModule{name: name, file: Path.join(dir, file)}
+
+    test "a module that ended before its events were read still has its test file",
+         %{tmp_dir: dir} do
+      ran = :counters.new(1, [])
+
+      pid =
+        start!(dir, fn ->
+          if :counters.get(ran, 1) == 0, do: %{}, else: %{"Shop.X" => 1, "Shop.Y" => 1}
+        end)
+
+      a = module(dir, ATest, @a)
+      b = module(dir, BTest, @b)
+      :ok = :sys.suspend(pid)
+
+      for event <- [
+            {:module_started, a},
+            {:module_finished, a},
+            {:module_started, b},
+            {:module_finished, b},
+            {:suite_finished, %{}}
+          ],
+          do: GenServer.cast(pid, event)
+
+      :counters.add(ran, 1, 1)
+      :ok = :sys.resume(pid)
+
+      assert written(dir, pid).tests == %{@a => ["Shop.X", "Shop.Y"], @b => ["Shop.X", "Shop.Y"]}
+    end
+
+    test "what a test helper ran before the first reading is in the load set", %{tmp_dir: dir} do
+      pid = start!(dir, fn -> %{"Shop.Helper" => 1, "Shop.Idle" => 0} end)
+      GenServer.cast(pid, {:suite_finished, %{}})
+
+      assert written(dir, pid).load == ["Shop.Helper"]
+    end
+
+    test "the recorder's own modules are loaded, not counted" do
+      {beams, loaded} = CoverageRecorder.plan(Gatehouse.Config.root())
+      counted = Enum.map(beams, &Path.basename(&1, ".beam"))
+
+      assert "Elixir.Gatehouse.Config" in counted
+
+      for own <- [Coverage, CoverageRecorder] do
+        refute Atom.to_string(own) in counted
+        assert inspect(own) in loaded
+      end
     end
   end
 

@@ -4,9 +4,10 @@ defmodule Gatehouse.Tests.Coverage do
   file executed, and what each app ran outside every test module.
 
   Attribution is a pure reducer over cover readings (module name to call
-  count) taken at each test module's start and finish and at the suite's
-  end. Whatever grew since the last reading counts for every test file that
-  was running in between, or for the app's load set when none was.
+  count), each with the test module events it answers. Whatever grew since
+  the last reading counts for every test file that was running before those
+  events or starts in them, and for the app's load set when none was running
+  before them. What the first reading already counts is in the load set.
   Module names are kept as strings so a map read back creates no atoms.
 
   The merged map lives in git under `refs/gatehouse/coverage` as a
@@ -31,7 +32,7 @@ defmodule Gatehouse.Tests.Coverage do
 
   @type part :: %{app: String.t(), tests: %{Path.t() => [String.t()]}, load: [String.t()]}
 
-  @doc "A fresh attribution for `app`, starting from `reading`, with `loaded` modules in the load set."
+  @doc "A fresh attribution for `app` from the first `reading`, with `loaded` modules in the load set."
   @spec new(keyword()) :: map()
   def new(opts) do
     opts = Keyword.validate!(opts, app: "", reading: %{}, loaded: [])
@@ -41,17 +42,18 @@ defmodule Gatehouse.Tests.Coverage do
       last: opts[:reading],
       running: %{},
       tests: %{},
-      load: MapSet.new(opts[:loaded])
+      load: MapSet.new(Enum.concat(opts[:loaded], grown(%{}, opts[:reading])))
     }
   end
 
-  @doc "Attributes the growth from the last reading to `reading`, then applies `event`."
-  @spec step(map(), event(), reading()) :: map()
-  def step(state, event, reading) do
-    state
-    |> attribute(grown(state.last, reading))
-    |> Map.put(:last, reading)
-    |> apply_event(event)
+  @doc "Attributes the growth from the last reading to `reading`, then applies the events."
+  @spec step(map(), event() | [event()], reading()) :: map()
+  def step(state, events, reading) do
+    events = List.wrap(events)
+    started = for {:module_started, _name, file} <- events, do: file
+
+    state = state |> attribute(grown(state.last, reading), started) |> Map.put(:last, reading)
+    Enum.reduce(events, state, &apply_event(&2, &1))
   end
 
   @doc "The recorded part of one VM: sorted module lists per test file and for the load set."
@@ -88,16 +90,16 @@ defmodule Gatehouse.Tests.Coverage do
     for {mod, count} <- reading, count > Map.get(last, mod, 0), do: mod
   end
 
-  defp attribute(state, []), do: state
+  defp attribute(state, [], _started), do: state
 
-  defp attribute(%{running: running} = state, grown) when map_size(running) == 0 do
-    %{state | load: Enum.into(grown, state.load)}
-  end
+  defp attribute(%{running: running} = state, grown, started) do
+    state =
+      if running == %{}, do: %{state | load: Enum.into(grown, state.load)}, else: state
 
-  defp attribute(state, grown) do
     tests =
-      state.running
+      running
       |> Map.values()
+      |> Enum.concat(started)
       |> Enum.uniq()
       |> Enum.reduce(state.tests, fn file, acc ->
         Map.update(acc, file, MapSet.new(grown), &Enum.into(grown, &1))

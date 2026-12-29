@@ -5,9 +5,10 @@ defmodule Gatehouse.Tests.CoverageRecorder do
   is set: it cover-compiles the repository's modules, puts every repository
   module already loaded in the app's load set, and adds this formatter.
 
-  The formatter reads the cover totals at each test module's start and
-  finish and at the suite's end, feeds them to `Gatehouse.Tests.Coverage.step/3`,
-  and at the suite's end writes the VM's part to
+  On a test module's start or finish or the suite's end the formatter reads
+  the cover totals, then takes the events already queued, and feeds both to
+  `Gatehouse.Tests.Coverage.step/3`: ExUnit casts its events, so tests run on
+  while it reads. At the suite's end it writes the VM's part to
   `GATEHOUSE_COVERAGE_DIR/<app>-<os pid>.etf`, the app's slashes as dashes.
   `mix gatehouse.coverage.record` merges the parts.
   """
@@ -16,25 +17,38 @@ defmodule Gatehouse.Tests.CoverageRecorder do
   alias Gatehouse.Tests.Coverage
 
   @start {__MODULE__, :start}
+  # Run at every event, so counting them would credit every test file with them.
+  @own [Coverage, __MODULE__]
 
   @doc """
   Cover-compiles every repository module under `root` and adds the formatter,
   its part going to `dir`. A repository module is one whose compiled source
   lies under `root` and outside its `deps/`; the ones loaded before this call
-  ran before counting began and go to the load set.
+  ran before counting began and go to the load set, as do the recorder's own,
+  which are never counted.
   """
   @spec attach(Path.t(), Path.t()) :: :ok
   def attach(dir, root) do
-    loaded = for {mod, _} <- :code.all_loaded(), repository?(mod, root), do: name(mod)
+    {beams, loaded} = plan(root)
     {:ok, _} = :cover.start()
 
-    for beam <- beams(root), do: :cover.compile_beam(String.to_charlist(beam))
+    for beam <- beams, do: :cover.compile_beam(String.to_charlist(beam))
 
     app = root |> app(File.cwd!())
     :persistent_term.put(@start, dir: dir, root: root, app: app, loaded: loaded)
     formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
     ExUnit.configure(formatters: formatters ++ [__MODULE__])
     :ok
+  end
+
+  @doc "The beams `attach/2` counts and the modules it puts in the load set."
+  @spec plan(Path.t()) :: {[String.t()], [String.t()]}
+  def plan(root) do
+    loaded = for {mod, _} <- :code.all_loaded(), repository?(mod, root), do: name(mod)
+    own = Enum.map(@own, &Atom.to_string/1)
+
+    {Enum.reject(beams(root), &(Path.basename(&1, ".beam") in own)),
+     Enum.uniq(Enum.map(@own, &name/1) ++ loaded)}
   end
 
   @doc "The map of a coverage run: the part each test VM wrote under `dir`, merged."
@@ -67,22 +81,36 @@ defmodule Gatehouse.Tests.CoverageRecorder do
   end
 
   @impl GenServer
-  def handle_cast({:module_started, %ExUnit.TestModule{name: name, file: file}}, state),
-    do: {:noreply, step(state, {:module_started, name, relative(state, file)})}
-
-  def handle_cast({:module_finished, %ExUnit.TestModule{name: name, file: file}}, state),
-    do: {:noreply, step(state, {:module_finished, name, relative(state, file)})}
-
-  def handle_cast({:suite_finished, _times}, state) do
-    state = step(state, :suite_finished)
-    write(state)
-    {:noreply, state}
+  def handle_cast(cast, state) do
+    case event(cast, state) do
+      nil -> {:noreply, state}
+      event -> {:noreply, record(event, state)}
+    end
   end
 
-  def handle_cast(_event, state), do: {:noreply, state}
+  # The reading comes first: an event taken after it can only widen what a file is credited with.
+  defp record(event, state) do
+    reading = state.opts[:reader].()
+    events = [event | queued(state)]
+    state = %{state | coverage: Coverage.step(state.coverage, events, reading)}
+    if :suite_finished in events, do: write(state)
+    state
+  end
 
-  defp step(state, event),
-    do: %{state | coverage: Coverage.step(state.coverage, event, state.opts[:reader].())}
+  defp queued(state) do
+    receive do
+      {:"$gen_cast", cast} -> List.wrap(event(cast, state)) ++ queued(state)
+    after
+      0 -> []
+    end
+  end
+
+  defp event({kind, %ExUnit.TestModule{name: name, file: file}}, state)
+       when kind in [:module_started, :module_finished],
+       do: {kind, name, relative(state, file)}
+
+  defp event({:suite_finished, _times}, _state), do: :suite_finished
+  defp event(_cast, _state), do: nil
 
   defp write(%{opts: opts, coverage: coverage}) do
     File.mkdir_p!(opts[:dir])
