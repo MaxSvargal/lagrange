@@ -69,9 +69,14 @@ A `lagrange-lane-gate` request whose gate spec, `--files` and tree equal those o
 
 ### Requirement: `deployment/FR-12264` - a wait in an agent's shell call ends with the place in the queue
 
-A run of `lagrange-mix` in an agent's own shell call (`CLAUDECODE` set and no `LAGRANGE_MIX_MAX_WAIT_S`) that finds no seat SHALL end with exit 75 after a quarter of that call's time limit (`BASH_DEFAULT_TIMEOUT_MS`, 120000 when unset). It SHALL say its place in the queue and, once ten runs of the repository are recorded, the expected minutes to a seat: the median of the last 40 runs for each round of seats before it. Unlike any other end of a waiting run (`deployment/FR-12262`), this one SHALL keep the place, and the same command of the same work tree SHALL take it again.
+A run of `lagrange-mix` in an agent's own shell call (`CLAUDECODE` set and no `LAGRANGE_MIX_MAX_WAIT_S`) that finds no seat SHALL end with exit 75 after a quarter of that call's time limit (`BASH_DEFAULT_TIMEOUT_MS`, 120000 when unset). It SHALL say its place in the queue and, once ten runs of the repository are recorded, the expected minutes to a seat: the median of the last 40 runs for each round of seats before it. Unlike any other end of a waiting run (`deployment/FR-12262`), this one SHALL keep the place, and the same command of the same work tree SHALL take it again. The steps the session hook detaches (`testing/FR-1003`) are no shell call of the agent: the hook SHALL set their `LAGRANGE_MIX_MAX_WAIT_S`, 7200 when unset, so they wait for their seat.
 
 #### Scenario: a waiting run returns its place and takes it again {#deployment/FR-12264/S1}
 - **GIVEN** a held seat, ten recorded runs of ten minutes, and a command an agent's shell call runs through the shim
 - **WHEN** a quarter of the call's limit is over, a detached run comes, the same command runs again and the seat is freed
 - **THEN** the first call ends with exit 75, naming place 1 and about 10 minutes, and the second takes the seat before the detached run
+
+#### Scenario: the preparation of a checkout waits for its seat {#deployment/FR-12264/S2}
+- **GIVEN** a session hook or a `mix gatehouse.lane.new` started in an agent's shell call
+- **WHEN** it prepares the checkout
+- **THEN** each step runs with a wait bound of 7200 seconds, or the one the caller set

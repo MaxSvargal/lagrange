@@ -75,15 +75,7 @@ defmodule Gatehouse.WorktreeRemoval do
   end
 
   defp as_owner(owner, file, cfg) do
-    helper = Keyword.get(cfg, :helper, "/usr/local/bin/lagrange-as")
-    args = [helper, owner, "rm", "-rf", "--", file]
-
-    {cmd, argv} =
-      case Keyword.get(cfg, :sudo, "sudo") do
-        nil -> {helper, tl(args)}
-        sudo -> {System.find_executable(sudo) || sudo, ["-n" | args]}
-      end
-
+    {cmd, argv} = Executable.as(owner, ["rm", "-rf", "--", file], cfg)
     match?({_, 0}, System.cmd(cmd, argv, stderr_to_stdout: true))
   end
 

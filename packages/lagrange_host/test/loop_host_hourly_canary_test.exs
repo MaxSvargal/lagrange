@@ -71,6 +71,7 @@ defmodule LagrangeHost.LoopHostHourlyCanaryTest do
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => script,
+        "lagrange_loop_owner" => %{"name" => "dev1"},
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1"],
         "lagrange_hourly_canary_repo" => "canary",

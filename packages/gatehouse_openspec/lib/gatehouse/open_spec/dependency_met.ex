@@ -286,7 +286,10 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   @doc "The exact names of the modules the source directories under `root` define."
   @spec defined(Path.t(), keyword()) :: MapSet.t(String.t())
   def defined(root, settings) do
-    cache? = Path.expand(root) == Path.expand(Gatehouse.Config.root())
-    root |> ScenarioLinks.definitions(cache?, settings) |> Map.keys() |> MapSet.new()
+    root
+    |> ScenarioLinks.definitions(settings)
+    |> tap(fn _ -> SourceCache.save() end)
+    |> Map.keys()
+    |> MapSet.new()
   end
 end

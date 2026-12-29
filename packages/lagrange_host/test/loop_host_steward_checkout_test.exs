@@ -3,7 +3,8 @@
 defmodule LagrangeHost.LoopHostStewardCheckoutTest do
   use ExUnit.Case, async: true
 
-  import LagrangeHost.LoopHostCase, only: [play: 4, user: 0, git: 1, git: 2, write_bins: 2]
+  import LagrangeHost.LoopHostCase,
+    only: [play: 4, user: 0, group: 0, git: 1, git: 2, write_bins: 2]
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
@@ -40,6 +41,8 @@ exit 0
         "lagrange_steward_env" => %{},
         "lagrange_production_hosts" => [],
         "lagrange_loop_owner" => %{"name" => "dev1"},
+        "lagrange_review_log_dir" => Path.join(dir, "review-log"),
+        "lagrange_review_log_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_serve_rows" => []

@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
-  # protects: a lane made from a built checkout compiles only what differs from it, in the session hook's githooks step or after it (testing/FR-9176)
+  # protects: a lane made from a built checkout compiles only what differs from it, in the session hook's githooks step or after it (testing/FR-9176); a lane for an account is copied and prepared by that account, once (testing/FR-12201)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -148,6 +148,67 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     assert {_out, 0} = mix(wt, ["compile"])
     assert changed(wt, seed) == ["Elixir.Prod.beam"]
     assert root_in(wt) == Warm.physical(wt)
+  end
+
+  # As `lagrange-as`: the command runs with a fresh environment; its log is what the account did.
+  defp account(dir, before \\ "") do
+    helper = Path.join(dir, "lagrange-as")
+    log = Path.join(dir, "as.log")
+
+    File.write!(helper, """
+    #!/bin/sh
+    echo "$*" >> '#{log}'
+    shift
+    #{before}
+    exec env -i HOME="$HOME" PATH="$PATH" "$@"
+    """)
+
+    File.chmod!(helper, 0o755)
+    {[account: "lane", as: [helper: helper, sudo: nil]], log}
+  end
+
+  test "a lane for an account gets its build once, as that account", %{tmp_dir: dir} do
+    main = checkout(dir)
+    wt = Path.join(dir, "wt/mine")
+    {as, log} = account(dir)
+    opts = [base: "local", dir: wt, no_ready: true] ++ as
+
+    assert {:ok, ^wt} = LaneNew.create(main, "mine", opts)
+
+    lines = log |> File.read!() |> String.split("\n", trim: true)
+    assert Enum.all?(lines, &String.starts_with?(&1, "lane "))
+    build = Path.join(wt, "_build/test")
+
+    assert [_] =
+             for(line <- lines, line =~ "clone-tree", String.ends_with?(line, build), do: line)
+
+    manifest = Path.join(build, "lib/prod/.mix/compile.elixir")
+    assert Enum.any?(lines, &(&1 =~ "cp -p" and &1 =~ manifest))
+    assert Enum.any?(lines, &(&1 =~ "safe.directory" and &1 =~ "SessionStart"))
+
+    assert [] =
+             Path.wildcard(Path.join(wt, "_build/test/lib/*/.mix/*.{lane,own}"), match_dot: true)
+
+    assert {_out, 0} = mix(wt, ["compile"])
+    assert changed(wt, main) == ["Elixir.Prod.beam"]
+  end
+
+  test "a lane its account cannot write is refused before the build is copied", %{tmp_dir: dir} do
+    main = checkout(dir)
+    wt = Path.join(dir, "wt/shut")
+    {as, log} = account(dir, ~s|[ "$1" = test ] && exit 1|)
+    opts = [base: "local", dir: wt, no_ready: true] ++ as
+
+    note =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        assert {:error, message} = LaneNew.create(main, "shut", opts)
+        assert message =~ "lane cannot write it"
+        assert message =~ "umask 002"
+      end)
+
+    assert note =~ "so it cannot commit in #{wt}"
+    refute File.read!(log) =~ "clone-tree"
+    refute File.exists?(Path.join(wt, "_build"))
   end
 
   test "a module that read its place at compile time names the lane's",

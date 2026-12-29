@@ -93,6 +93,14 @@
     mode: "0440"
     validate: "{{ 'visudo -cf %s' if lagrange_steward_create_account | bool else omit }}"
 
+- name: The reviews' log directory, shared with the loop group (deployment/FR-1931)
+  ansible.builtin.file:
+    path: "{{ lagrange_review_log_dir }}"
+    state: directory
+    owner: "{{ lagrange_steward_file_owner }}"
+    group: "{{ lagrange_review_log_group }}"
+    mode: "2770"
+
 - name: The steward's service and timer, and the platform review's (coding-loop/FR-1906, coding-loop/FR-1907)
   ansible.builtin.template:
     src: "{{ item }}.j2"

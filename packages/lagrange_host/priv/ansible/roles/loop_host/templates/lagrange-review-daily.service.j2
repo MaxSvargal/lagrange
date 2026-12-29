@@ -2,15 +2,5 @@
 [Unit]
 Description=One daily metrics review of the loop repository, its report and drafts
 
-[Service]
-Type=oneshot
-User={{ lagrange_steward_account }}
-Group={{ lagrange_loop_group }}
-EnvironmentFile={{ lagrange_steward_etc }}/steward.env
-WorkingDirectory={{ lagrange_steward_checkout }}
-ExecStart=/bin/sh -lc 'exec mix lagrange.loop review --daily --seats "{{ lagrange_review_seats }}"'
-# With no cached build and no free check seat the run ends at once and its journal names the seats (coding-loop/FR-2170).
-Environment=LAGRANGE_MIX_MAX_WAIT_S=0
-SuccessExitStatus=75
-TimeoutStartSec={{ lagrange_review_wall }}
-Nice=10
+{% set review_kind = 'daily' %}
+{% include 'lagrange-review.service.j2' %}

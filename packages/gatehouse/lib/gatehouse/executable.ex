@@ -30,6 +30,21 @@ defmodule Gatehouse.Executable do
   def command(name), do: find(name) || name
 
   @doc """
+  `{command, args}` that runs `argv` as the host account `account` through `lagrange-as`
+  (`deployment/FR-076`), never `sudo -u`. `cfg`: `:helper`, and `:sudo` (`nil` runs the
+  helper directly).
+  """
+  @spec as(String.t(), [String.t()], keyword()) :: {String.t(), [String.t()]}
+  def as(account, argv, cfg \\ []) do
+    helper = Keyword.get(cfg, :helper, "/usr/local/bin/lagrange-as")
+
+    case Keyword.get(cfg, :sudo, "sudo") do
+      nil -> {helper, [account | argv]}
+      sudo -> {command(sudo), ["-n", helper, account | argv]}
+    end
+  end
+
+  @doc """
   Whether the executable `name` (a name on `PATH` or a path) resolves, through its
   links, to `lagrange-mix` (`coding-loop/FR-1919`): every mix command it runs builds
   on a check host's seat, never here.

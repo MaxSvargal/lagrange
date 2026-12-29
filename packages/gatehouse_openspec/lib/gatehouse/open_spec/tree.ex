@@ -60,24 +60,40 @@ defmodule Gatehouse.OpenSpec.Tree do
     changes = changes_dir(dir)
 
     if File.dir?(Path.join(root, changes)) do
-      entries =
-        Path.join(root, changes)
-        |> File.ls!()
-        |> Enum.reject(&(&1 == "archive"))
-        |> Enum.filter(&File.dir?(Path.join([root, changes, &1])))
-        |> Enum.sort()
-
       %__MODULE__{
         root: root,
         dir: dir,
         present?: true,
-        entries: entries,
-        changes: entries |> SourceCache.map(&change(root, changes, &1)) |> Enum.reject(&is_nil/1),
+        entries: entries(root, changes),
+        changes: changes(root, settings),
         specs: read_all(root, Path.join(dir, "specs/*/spec.md"), -2),
         archived_deltas: read_all(root, Path.join(changes, "archive/*/specs/*/spec.md"), -4)
       }
     else
       %__MODULE__{root: root, dir: dir}
+    end
+  end
+
+  @doc "The open changes under `root` alone, without the specs and the archive."
+  @spec changes(Path.t(), keyword()) :: [change()]
+  def changes(root, settings) do
+    changes = changes_dir(settings[:root])
+
+    root
+    |> entries(changes)
+    |> SourceCache.map(&change(root, changes, &1))
+    |> Enum.reject(&is_nil/1)
+  end
+
+  defp entries(root, changes) do
+    case File.ls(Path.join(root, changes)) do
+      {:ok, names} ->
+        names
+        |> Enum.filter(&(&1 != "archive" and File.dir?(Path.join([root, changes, &1]))))
+        |> Enum.sort()
+
+      {:error, _} ->
+        []
     end
   end
 

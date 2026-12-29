@@ -15,14 +15,22 @@ defmodule Gatehouse.Clone do
   @doc """
   Copies `from` to the absent `to`, whole or not at all and with its mtimes,
   a clone where `to`'s file system takes one. `flags: ["-H"]` follows a
-  symlinked `from`; `opts[:cp]` is the path of the `cp` to run. Returns the
-  script's `{output, status}`.
+  symlinked `from`; `opts[:cp]` is the path of the `cp` to run; `as: {account, cfg}`
+  copies as that host account, whose files they become (`Gatehouse.Executable.as/3`).
+  Returns the script's `{output, status}`.
   """
   @spec copy(Path.t(), Path.t(), keyword()) :: {String.t(), non_neg_integer()}
   def copy(from, to, opts \\ []) do
     script = Application.app_dir(:gatehouse, "priv/bin/gatehouse-clone-tree")
     args = (opts[:flags] || []) ++ [from, to]
-    System.cmd(script, args, env: cp_env(opts[:cp]), stderr_to_stdout: true)
+
+    {cmd, args} =
+      case opts[:as] do
+        nil -> {script, args}
+        {account, cfg} -> Executable.as(account, [script | args], cfg)
+      end
+
+    System.cmd(cmd, args, env: cp_env(opts[:cp]), stderr_to_stdout: true)
   end
 
   defp cp_env(cp) when is_binary(cp),

@@ -25,6 +25,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "${MIX_ENV:-none}" "$*" >> "#{dir}/mix.log"
     ps -o pgid= -p $$ >> "#{dir}/pgids"
+    echo "$1 ${LAGRANGE_MIX_MAX_WAIT_S:-none}" >> "#{dir}/waits"
     if [ "$1" = "${STUB_HOLD_STEP:-compile}" ] && [ -n "${STUB_HOLD:-}" ]; then
       # Opened read-write and bounded, so a hook that waits on the step ends.
       exec 3<>"$STUB_HOLD"
@@ -207,6 +208,20 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     Port.command(holder, "go\n")
     assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test #{@steps}\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
+  end
+
+  @tag scenario: "deployment/FR-12264/S2"
+  test "the steps started from an agent shell wait for a seat by a bound of their own", ctx do
+    agent = {"CLAUDECODE", "1"}
+    assert {"", 0} = session(ctx, ctx.worktree, [agent, {"LAGRANGE_MIX_MAX_WAIT_S", nil}])
+
+    assert File.read!(Path.join(ctx.tmp_dir, "waits")) ==
+             "deps.get 7200\ncompile 7200\ngatehouse.githooks 7200\n"
+
+    File.rm!(Path.join(ctx.tmp_dir, "waits"))
+    File.rm!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+    assert {"", 0} = session(ctx, ctx.worktree, [agent, {"LAGRANGE_MIX_MAX_WAIT_S", "60"}])
+    assert File.read!(Path.join(ctx.tmp_dir, "waits")) =~ "compile 60\n"
   end
 
   @tag scenario: "testing/FR-1003/S5"

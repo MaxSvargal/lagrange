@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-12418/S1
+    test: test/read_the_inbox_from_the_drafts_alone_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12418/S2
+    test: test/read_the_inbox_from_the_drafts_alone_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12418/S3
+    test: test/read_the_inbox_from_the_drafts_alone_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12418/S4
+    test: test/gatehouse/open_spec/definitions_by_content_test.exs
+    app: gatehouse_openspec
