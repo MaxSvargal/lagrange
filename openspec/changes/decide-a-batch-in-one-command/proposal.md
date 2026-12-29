@@ -9,6 +9,8 @@ On 2026-12-29 the person approved the contracts of three RESHER changes in chat.
 - **`verification/FR-9172`: one approval of several changes is one commit and one gate run, and `--check` asks that gate too.** Proposals not committed yet are committed first by the same command.
 - **`coding-loop/FR-2163`: a runbook takes `approve` and `instruct` steps, `--dry-run` runs the whole file on a throwaway clone, and a second run skips the steps already done.**
 
+The first three parts are in the package `gatehouse_openspec`, the runbook is in `gatehouse`.
+
 ## Non-Goals
 
 - A new way to approve: who may approve what stays with `Gatehouse.OpenSpec.Approve`.

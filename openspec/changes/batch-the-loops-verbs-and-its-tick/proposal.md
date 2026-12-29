@@ -9,6 +9,8 @@ An orchestrator's hourly tick on 2026-12-29 took five to eight calls of hand-wri
 - **`coding-loop/FR-12412`: a check-in answers a whole tick**: the hand-backs not on `main`, the queue of lanes, the version each host runs, the last full check, the open orchestrator items, all short.
 - **`coding-loop/FR-12413`: a run withdrawn because its hold is read again is no failure on merits**; its change starts again by itself.
 
+All parts are in the package `lagrange_loop`.
+
 ## Non-Goals
 
 - A second tick command, or one per host: the hosts' facts come from the records they already write.
