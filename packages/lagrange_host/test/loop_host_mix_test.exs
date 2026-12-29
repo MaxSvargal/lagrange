@@ -67,6 +67,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     case "$*" in *"loop watch") : > "$STUB_LOG.watch"; while [ -e "$STUB_LOG.watch" ]; do sleep 0.1; done ;; esac
     echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
     echo "$1 ${MIX_DEPS_PATH:-none}" >> "$STUB_LOG.deps"
+    echo "$1 at $(nice) run ${LAGRANGE_MIX_RUN%%:*}" >> "$STUB_LOG.nice"
     if [ -n "${MIX_BUILD_PATH:-}" ]; then
       if flock -n -x "${MIX_BUILD_PATH%/_build/*}/.done" true; then echo "build unheld"; else echo "build held"; fi >> "$STUB_LOG"
     fi
@@ -74,9 +75,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     """,
     "systemd-run" => ~S"""
     #!/bin/sh
+    : > "$STUB_LOG.systemd-run"
     while [ "${1#--}" != "$1" ]; do
       case "$1" in
-        --scope) echo scope >> "$STUB_LOG" ;;
         --property=CPUQuota=*) echo "quota ${1#--property=CPUQuota=}" >> "$STUB_LOG" ;;
         --working-directory=*) cd "${1#--working-directory=}" ;;
         --setenv=*) export "${1#--setenv=}" ;;
@@ -440,7 +441,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "local mix"
   end
 
-  @tag scenario: "coding-loop/FR-1919/S2"
+  @tag scenario: ["coding-loop/FR-1919/S2", "deployment/FR-2640/S1"]
   test "every seat busy and the loop host at 79% CPU: the run overflows here, niced, with the alert",
        %{
          tmp_dir: dir
@@ -456,8 +457,25 @@ defmodule LagrangeHost.LoopHostMixTest do
            out
 
     assert log(dir) =~ "local mix test run fallback build none only 1\n"
-    assert log(dir) =~ "scope\nlocal mix test run fallback"
+    refute File.exists?(Path.join(dir, "stub.log.systemd-run"))
+    assert File.read!(Path.join(dir, "stub.log.nice")) =~ "test at 19 run fallback\n"
     refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-2640/S2"
+  test "a light gate in the warm checkout stays in its caller's cgroup, niced", %{tmp_dir: dir} do
+    warm = Path.join(dir, "cache/warm/demo")
+    git(dir, ["clone", "-q", Path.join(dir, "demo.git"), warm])
+
+    {out, 0} =
+      mix(dir, ["format", "--check-formatted"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)}
+      ])
+
+    assert out =~ "the light run goes to the warm checkout #{warm}", out
+    refute File.exists?(Path.join(dir, "stub.log.systemd-run"))
+    assert File.read!(Path.join(dir, "stub.log.nice")) =~ "format at 19 run local\n"
   end
 
   @tag scenario: "deployment/FR-1676/S2"
@@ -487,7 +505,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert length(Regex.scan(~r/build:fallback:130/, out)) == 1, out
 
     assert log(dir) =~
-             "local mix deps.get run fallback build none only 1\nscope\nlocal mix test run fallback"
+             "local mix deps.get run fallback build none only 1\nlocal mix test run fallback"
 
     assert log(dir) =~ "local mix test run fallback build none only 1\n"
 

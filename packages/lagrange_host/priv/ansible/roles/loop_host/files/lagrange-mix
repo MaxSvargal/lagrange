@@ -28,8 +28,8 @@
 #   that finds no free slot takes the oldest such slot over through the next file slot-N.G, saying and logging
 #   "reclaimed slot N from PID (COMMAND) after HOURS h", and signals no one (coding-loop/FR-2171). Otherwise
 #   it says so once and asks every host again every LAGRANGE_MIX_POLL_S, taking the first free seat or room. A run
-#   here, also one with no check host set or outside a git work tree, runs at nice 19 in a systemd user scope of
-#   CPUWeight=idle where one starts. A fallback run, here or on another host, says "build:fallback:HOST REASON" on
+#   here, also one with no check host set or outside a git work tree, runs at nice 19 in the cgroup of its
+#   caller (deployment/FR-2640). A fallback run, here or on another host, says "build:fallback:HOST REASON" on
 #   stderr once and appends a row to $XDG_STATE_HOME/lagrange/build-fallback.log (coding-loop/FR-1920); HOST is
 #   LAGRANGE_MIX_SELF (the short host name) for a run here.
 #   `mix gatehouse.seat.prune` here waits for neither room nor a slot: it frees the disk the floor measures.
@@ -286,13 +286,8 @@ fell() {
   logged "$2 on $1"
 }
 
-# The lowest priority here: nice 19, in a user scope of CPUWeight=idle where one starts.
+# The lowest priority here, in the cgroup of the caller: a scope of its own lands in app.slice (deployment/FR-2640).
 idle_run=(nice -n 19)
-idle() {
-  if systemd-run --user --scope --quiet --property=CPUWeight=idle true > /dev/null 2>&1; then
-    idle_run=(systemd-run --user --scope --quiet --property=CPUWeight=idle nice -n 19)
-  fi
-}
 
 # Runs the command here, once this host has room and a slot, at the lowest priority.
 fallback() {
@@ -319,7 +314,6 @@ behind() {
 run_here() {
   fell "$self" "$1"
   cleanup
-  idle
   # The loop's VM holds no slot, so a mix it starts must not count as nested in one.
   local mode=fallback
   [ "$task" != lagrange.loop ] || mode=local-vm
@@ -746,7 +740,6 @@ warm_run() {
   say "$1; the light run goes to the warm checkout $w here (host=local)"
   mkdir -p "$tmp/out"
   printf '%s' "$2" | tr -- '-_' '+/' | base64 -d > "$tmp/spec"
-  idle
   (cd "$w" && exec "${own[@]}" "${idle_run[@]}" env LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 \
     LAGRANGE_MIX_SEAT_MIX="$real" "$seat_bin" "$tmp/spec" "$tmp/out") >&2 7>&-
   echo $? > "$tmp/warm.exit"
