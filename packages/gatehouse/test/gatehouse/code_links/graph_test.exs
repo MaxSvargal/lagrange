@@ -47,7 +47,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     compile!(root)
   end
 
-  defp compile!(root) do
+  defp compile!(root, cd \\ nil) do
     env = [
       {"MIX_ENV", "test"},
       {"MIX_DEPS_PATH", nil},
@@ -55,7 +55,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
       {"MIX_BUILD_ROOT", nil}
     ]
 
-    assert {_out, 0} = CodeLinks.compile(["mix", "compile"], root: root, cd: root, env: env)
+    assert {_out, 0} = CodeLinks.compile(["mix", "compile"], root: root, cd: cd || root, env: env)
     root
   end
 
@@ -236,6 +236,34 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     test "compiles the changed package and selects what reaches the function", %{tmp_dir: root} do
       GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1"))
       assert selected(root) == ["test/one_test.ex <- lib/a.ex: A.one"]
+    end
+
+    test "compiles a project whose folder is shorter than `app_depth`", %{tmp_dir: root} do
+      tool = Path.join(root, "tool")
+      for dir <- ~w(lib test), do: File.rm_rf!(Path.join(root, dir))
+
+      for {path, body} <- %{
+            "tool/mix.exs" => @project["mix.exs"],
+            "tool/lib/a.ex" => module("A", "def one, do: 1\ndef two, do: 1"),
+            "tool/test/one_test.ex" => module("OneTest", "def run, do: A.one()"),
+            "tool/test/two_test.ex" => module("TwoTest", "def run, do: A.two()"),
+            ".gatehouse.exs" => """
+            [
+              tests: [
+                sources: ["tool/lib/**/*.ex"],
+                tests: ["tool/test/**/*_test.ex"],
+                app_depth: 2,
+                store: "fx-test-passes"
+              ]
+            ]
+            """
+          },
+          do: GitFixture.put!(root, path, body)
+
+      GitFixture.commit!(root, "a tool")
+      compile!(root, tool)
+      GitFixture.put!(root, "tool/lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1"))
+      assert selected(root) == ["tool/test/one_test.ex <- tool/lib/a.ex: A.one"]
     end
 
     test "reads the links of a source an untraced compile has taken", %{tmp_dir: root} do

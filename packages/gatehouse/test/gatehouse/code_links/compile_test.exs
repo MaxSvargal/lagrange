@@ -55,6 +55,7 @@ defmodule Gatehouse.CodeLinks.CompileTest do
       Code.prepend_path(#{inspect(@ebin)})
       Gatehouse.Tests.Recorder.attach()
       Code.require_file("support/fixture.exs", __DIR__)
+      A.run()
       ExUnit.start()
       """,
       "test/support/fixture.exs" => "defmodule Fixture do\n  def run, do: A.run()\nend\n",
@@ -76,12 +77,52 @@ defmodule Gatehouse.CodeLinks.CompileTest do
     assert :ok = Lanes.run(lanes, selection, root: root, compile: false)
 
     assert records(root) ==
-             ["lib/a.ex", "mix.exs", "test/a_test.exs", "test/support/fixture.exs"]
+             [
+               "lib/a.ex",
+               "mix.exs",
+               "test/a_test.exs",
+               "test/support/fixture.exs",
+               "test/test_helper.exs"
+             ]
 
-    assert %{"test/a_test.exs" => record} =
-             Record.read(root, CodeLinks.dir(store), ["test/a_test.exs"])
+    assert %{"test/a_test.exs" => record, "test/test_helper.exs" => helper} =
+             Record.read(root, CodeLinks.dir(store), ["test/a_test.exs", "test/test_helper.exs"])
 
     assert {{ATest, {:"test a", 1}}, :call, {Fixture, {:run, 0}}, 3} in record.links
+    assert {{nil, :body}, :call, {Gatehouse.Tests.Recorder, {:attach, 0}}, 2} in helper.links
+    assert {{nil, :body}, :call, {A, {:run, 0}}, 4} in helper.links
+    assert %Record{modules: [], deps: []} = helper
+  end
+
+  @tag scenario: "testing/FR-12202/S3"
+  test "a helper that defines a module has no record", %{tmp_dir: root} do
+    project!(root, %{
+      ".gitignore" => "_build\ndeps\n",
+      "lib/a.ex" => "defmodule A do\n  def run, do: :ok\nend\n",
+      "test/test_helper.exs" => """
+      Code.prepend_path(#{inspect(@ebin)})
+      Gatehouse.Tests.Recorder.attach()
+
+      defmodule Fixture do
+        def run, do: A.run()
+      end
+
+      ExUnit.start()
+      """,
+      "test/a_test.exs" => """
+      defmodule ATest do
+        use ExUnit.Case
+        test "a", do: assert(Fixture.run() == :ok)
+      end
+      """
+    })
+
+    store = Store.default(root)
+    selection = root |> Closure.build() |> then(&Affected.selection(&1, store, &1.tests))
+    lanes = [{"scratch", "", [], [{"GATEHOUSE_TEST_PASSES", selection.run} | @env]}]
+    assert :ok = Lanes.run(lanes, selection, root: root, compile: false)
+    assert "test/a_test.exs" in records(root)
+    refute "test/test_helper.exs" in records(root)
   end
 
   test "a tracer that fails names the file and the compile passes", %{tmp_dir: root} do

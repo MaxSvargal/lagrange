@@ -27,8 +27,7 @@ defmodule Gatehouse.CodeLinks do
   @spec graph(%Gatehouse.Tests.Closure.Graph{}, keyword()) :: Graph.t()
   def graph(closure, opts) do
     store = opts[:store] || store(closure.root)
-    projects = for test <- closure.tests, uniq: true, do: Graph.project(closure, test)
-    paths = Map.keys(closure.reach.scans) ++ projects
+    paths = Map.keys(closure.reach.scans) ++ Map.keys(Graph.tested(closure))
     records = if store, do: Record.read(closure.root, dir(store), paths), else: %{}
 
     records =
@@ -40,7 +39,7 @@ defmodule Gatehouse.CodeLinks do
   # The records after a compile of each app that has some and has changed. A
   # test tree also holds fixtures that no compile of the app takes.
   defp renewed(records, %{root: root, settings: settings} = closure, store) do
-    app = &Settings.app_dir(settings, &1)
+    app = &app(&1, settings, root)
     recorded = for {path, _record} <- records, Path.extname(path) == ".ex", do: path
     apps = MapSet.new(recorded, app)
     dirs = MapSet.new(recorded, &Path.dirname/1)
@@ -63,6 +62,12 @@ defmodule Gatehouse.CodeLinks do
       timeout: :infinity
     )
     |> Enum.reduce(records, fn {:ok, renewed}, records -> Map.merge(records, renewed) end)
+  end
+
+  # The folder of a source is `app_depth` long, also where its project's is shorter.
+  defp app(path, settings, root) do
+    dir = Settings.app_dir(settings, path)
+    if File.regular?(Path.join([root, dir, "mix.exs"])), do: dir, else: Path.dirname(dir)
   end
 
   # A case template registers with ExUnit once it is loaded and not compiled.
@@ -166,8 +171,9 @@ defmodule Gatehouse.CodeLinks do
   end
 
   @doc """
-  Traces the scripts the test run `run` loads from now on, and records each
-  at the end of its suite, with the modules its configuration names.
+  Traces the test helper of the run `run` and the scripts the run loads from
+  now on, and records each at the end of its suite, with the modules its
+  configuration names.
   """
   @spec attach(map()) :: :ok
   def attach(run) do
@@ -178,11 +184,31 @@ defmodule Gatehouse.CodeLinks do
       %{file: file, config: config} = tracer.facts().project
       [file | config] = Enum.map([file | config], &Path.relative_to(&1, root, force: true))
       Record.configuration(root, dir(store), file, config)
+      untraced = helper(Path.expand("test/test_helper.exs"), tracer)
 
       ExUnit.after_suite(fn _result ->
-        reporting(fn -> Record.write(tracer.facts(), dir(store), :loaded) end)
+        reporting(fn ->
+          facts = Map.update!(tracer.facts(), :failed, &(untraced ++ &1))
+          Record.write(facts, dir(store), :loaded)
+        end)
       end)
     end)
+  end
+
+  # The helper runs by now, so its code is compiled once more, in a function
+  # nothing calls. Returns the helper when that does not give all its links.
+  defp helper(path, tracer) do
+    with {:ok, text} <- File.read(path) do
+      code = Code.string_to_quoted!(text, file: path)
+      uncalled = quote(do: fn -> unquote(code) end)
+      Code.with_diagnostics(fn -> Code.compile_quoted(uncalled, path) end)
+    end
+
+    for {{^path, _from, _kind, {Kernel, {:defmodule, _}}, _line}, _count} <- tracer.facts().events,
+        uniq: true,
+        do: path
+  rescue
+    _error -> [path]
   end
 
   defp store(root) do

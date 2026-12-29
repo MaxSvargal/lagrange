@@ -52,7 +52,7 @@ defmodule Gatehouse.CodeLinks.Declared do
   @spec strings(%Closure.Graph{}) :: [{tuple(), tuple()}]
   def strings(%{reach: reach, settings: settings, root: root}) do
     tasks = Reach.task_names(reach.mods)
-    templates = templates(root, settings)
+    templates = templates(reach.files, settings)
 
     known = %{
       tasks: Map.new(tasks, fn {name, module} -> {name, [{module, :all}]} end),
@@ -108,8 +108,9 @@ defmodule Gatehouse.CodeLinks.Declared do
   defp string(_ref, _test?, _runs?, _known), do: []
 
   # The template files of each app, by their own path and by each directory that holds them.
-  defp templates(root, settings) do
-    for path <- Closure.files(root),
+  defp templates(files, settings) do
+    for path <- files,
+        String.contains?(path, @templates),
         Path.extname(path) in [".ex", ".exs", ".eex", ".heex"],
         app = Settings.app_dir(settings, path),
         inside = Path.relative_to(path, app),

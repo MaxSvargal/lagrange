@@ -35,7 +35,7 @@ defmodule Gatehouse.CodeLinks.Unresolved do
     found =
       for {from, :call, {module, {name, arity}}, line} <- record.links,
           mfa = {module, name, arity},
-          mfa in @lists or mfa in finders or (module == Code and name in @evals),
+          mfa in @lists or MapSet.member?(finders, mfa) or (module == Code and name in @evals),
           {from, mfa, line} not in asked,
           not finder?(from, finders),
           do: {from, mfa, line}

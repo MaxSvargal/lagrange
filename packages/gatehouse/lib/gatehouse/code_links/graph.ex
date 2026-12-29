@@ -44,16 +44,33 @@ defmodule Gatehouse.CodeLinks.Graph do
   `{from, to, source}` in the terms of a record.
   """
   @spec build(%Closure.Graph{}, map(), [tuple()]) :: t()
-  def build(%{reach: reach} = closure, records, given) do
-    projects = Map.take(records, Enum.map(closure.tests, &project(closure, &1)))
+  def build(%{reach: reach, root: root} = closure, records, given) do
+    projects = Map.take(records, for({project, _tests} <- tested(closure), do: project))
     code = Map.drop(records, Map.keys(projects))
     bare = Map.drop(reach.scans, Map.keys(records))
     places = places(reach, code, bare)
     finders = Declared.finders(code)
+    inert_uses = closure.settings.inert_uses
+
+    # ⚠️ In tasks of whole chunks, for each copies `places`. Here each garbage
+    # collection would walk every scan and record as well.
+    from_code =
+      code
+      |> Enum.map(fn {path, record} -> {{path, record}, reach.scans[path].values} end)
+      |> Enum.chunk_every(200)
+      |> Task.async_stream(
+        fn chunk ->
+          {chunk |> Enum.flat_map(&recorded(&1, places, inert_uses)) |> Enum.uniq(),
+           Enum.flat_map(chunk, &Unresolved.places(elem(&1, 0), finders, root))}
+        end,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, found} -> found end)
 
     links =
       Enum.concat([
-        Enum.flat_map(code, &recorded(&1, places, reach.scans, closure.settings.inert_uses)),
+        Enum.flat_map(from_code, &elem(&1, 0)),
         Enum.flat_map(bare, &unrecorded(&1, places)),
         for({from, tos} <- reach.edges, to <- tos, do: {from, to, :source}),
         configured(closure, projects, places),
@@ -82,7 +99,7 @@ defmodule Gatehouse.CodeLinks.Graph do
       unresolved:
         for(
           {path, line, what} <-
-            code |> Enum.flat_map(&Unresolved.places(&1, finders, closure.root)) |> Enum.sort(),
+            from_code |> Enum.flat_map(&elem(&1, 1)) |> Enum.sort(),
           do: "#{path}:#{line}: #{what}"
         )
     }
@@ -91,9 +108,12 @@ defmodule Gatehouse.CodeLinks.Graph do
   defp add({same, same, _source}, links), do: links
 
   defp add({from, to, source}, links) do
-    Map.update(links, from, %{to => [source]}, fn tos ->
-      Map.update(tos, to, [source], &Enum.sort(Enum.uniq([source | &1])))
-    end)
+    tos = Map.get(links, from, %{})
+    sources = Map.get(tos, to, [])
+
+    if source in sources,
+      do: links,
+      else: Map.put(links, from, Map.put(tos, to, Enum.sort([source | sources])))
   end
 
   # Which file defines each module and its functions, by the record where there is one.
@@ -143,15 +163,19 @@ defmodule Gatehouse.CodeLinks.Graph do
 
   defp local({name, _arity}, parts, names) do
     cond do
-      name in names -> {:fun, parts, name}
+      MapSet.member?(names, name) -> {:fun, parts, name}
       name in [:__info__, :__struct__, :behaviour_info, :module_info] -> {:body, parts}
       true -> {:all, parts}
     end
   end
 
-  defp recorded({path, record}, places, scans, inert_uses) do
-    values = scans[path].values
-    links = for {from, kind, to, line} <- record.links, do: {value(from, line, values), kind, to}
+  defp recorded({{path, record}, values}, places, inert_uses) do
+    values = Enum.group_by(values, &elem(&1, 0))
+
+    links =
+      for {from, kind, to, line} <- record.links,
+          uniq: true,
+          do: {value(from, line, values), kind, to}
 
     driven =
       for {{module, :body}, kind, {to, _}} <- links,
@@ -174,11 +198,12 @@ defmodule Gatehouse.CodeLinks.Graph do
   end
 
   # What a body runs on the lines of an attribute's value belongs to the attribute.
-  defp value({module, :body} = from, line, values) when module != nil and line != nil do
-    parts = parts(module)
-
-    Enum.find_value(values, from, fn {owner, name, lines} ->
-      if owner == parts and line in lines, do: {module, {:attr, name}}
+  defp value({module, :body} = from, line, values)
+       when module != nil and line != nil and values != %{} do
+    values
+    |> Map.get(parts(module), [])
+    |> Enum.find_value(from, fn {_owner, name, first..last//_} ->
+      if first <= line and line <= last, do: {module, {:attr, name}}
     end)
   end
 
@@ -290,18 +315,18 @@ defmodule Gatehouse.CodeLinks.Graph do
           do: {{file, :top}, to, :config}
 
     read =
-      for test <- closure.tests,
-          file = project(closure, test),
+      for {file, tests} <- tested(closure),
           is_map_key(projects, file),
+          test <- tests,
           do: {{:source, test}, {file, :top}, :config}
 
     ports ++ named ++ read
   end
 
-  @doc "The project file of the app that runs `test`."
-  @spec project(%Closure.Graph{}, Path.t()) :: Path.t()
-  def project(%{settings: settings}, test),
-    do: Settings.in_app(Settings.app_dir(settings, test), "mix.exs")
+  @doc "The project file of each app with the tests it runs."
+  @spec tested(%Closure.Graph{}) :: %{Path.t() => [Path.t()]}
+  def tested(%{settings: settings, tests: tests}),
+    do: Enum.group_by(tests, &Settings.in_app(Settings.app_dir(settings, &1), "mix.exs"))
 
   @doc """
   For each `{test, cause}` of `selected`, the shortest chain of links from
