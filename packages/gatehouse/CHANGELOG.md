@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `Gatehouse.Executable.as/3` gives the command that runs an argv as a host account through `lagrange-as`, and `Gatehouse.Clone.copy/3` takes `as:` to copy a tree as one (`testing/FR-12201`).
+- `Gatehouse.Clone.with_checkout/2` gives the commands run on its clone the checkout's real `deps` as `MIX_DEPS_PATH`: through the clone's link a product with the platform as a git dependency saw every Hex package as not locked, so no rehearsal of a runbook with a `mix` step passed (`coding-loop/FR-2163`).
 - `source_rules` asks for no compile while each rule module `.gatehouse.exs` names is built from its application's sources as they are (`deployment/FR-9364`).
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).
 - A runbook of `mix gatehouse.person` takes `approve ARG...` and `instruct ARG...`, a person's alone; `--dry-run` runs every step but `push` on a throwaway clone, and a step whose result the tree already holds is `skipped`, so a second run goes on where the first stopped (`coding-loop/FR-2163`). A `commit` with nothing to commit is so `skipped`, where it stopped the run before.

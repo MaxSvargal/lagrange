@@ -143,6 +143,46 @@ defmodule Gatehouse.Tests.LoadCeilingAdmissionTest do
     assert_receive {:admitted, ^third}, 5_000
   end
 
+  # The steps of a gate share the pool, which the first of them starts.
+  @tag scenario: "testing/FR-2076/S1"
+  test "a held lane starts after the step that started the pool ended" do
+    clock = clock()
+    {:ok, output} = StringIO.open("")
+    test = self()
+
+    {step, step_ref} =
+      spawn_monitor(fn ->
+        Process.group_leader(self(), output)
+
+        pool =
+          Lanes.slot_pool(
+            units: 4,
+            free: fn -> nil end,
+            reserve: 0,
+            recheck: 20,
+            load_hold: 300_000,
+            clock: fn -> Agent.get(clock, & &1) end,
+            load: fn -> "load 25 over ceiling 24" end
+          )
+
+        send(test, {:pool, pool})
+      end)
+
+    assert_receive {:pool, pool}, 5_000
+    on_exit(fn -> Process.exit(pool, :kill) end)
+    assert_receive {:DOWN, ^step_ref, :process, ^step, _}, 5_000
+    StringIO.close(output)
+
+    first = lane(pool)
+    assert_receive {:admitted, ^first}, 5_000
+    second = lane(pool)
+    refute_receive {:admitted, ^second}, 200
+
+    at(clock, 300_000)
+    assert_receive {:admitted, ^second}, 5_000
+    assert Process.alive?(pool)
+  end
+
   @tag scenario: "testing/FR-2076/S2"
   test "a fall under the ceiling restarts the count", %{root: root, loadavg: loadavg} do
     File.write!(loadavg, "25.0 25.0 25.0\n")

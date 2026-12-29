@@ -56,6 +56,22 @@ defmodule Gatehouse.PackageSurfaceCallersTest do
     assert Fr1256A.Publish in data.calls[{Ash.Changeset, :for_create, 3}]
   end
 
+  @tag subject: "testing/FR-1256/S1/a-builder-names-an-action"
+  test "a literal action on a resource the call does not name is ambiguous", %{tmp_dir: tmp} do
+    data =
+      read(tmp, [
+        {"lib/unknown.ex",
+         """
+         defmodule Fr1256E.Unknown do
+           def go(resource, params), do: Ash.Changeset.for_create(resource, :publish, params)
+         end
+         """}
+      ])
+
+    assert data.ambiguous == [{{Fr1256E.Unknown, :go, 2}, :publish}]
+    assert data.actions == %{}
+  end
+
   @tag subject: "testing/FR-1256/S2/a-permission-check-runs-nothing"
   test "nothing inside `Ash.can?` or `Ash.can` counts", %{tmp_dir: tmp} do
     data =

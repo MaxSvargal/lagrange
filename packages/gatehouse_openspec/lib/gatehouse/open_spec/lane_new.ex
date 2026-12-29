@@ -509,8 +509,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   defp copy_env(from, to, _env, _unshared, as), do: copy(from, to, as)
 
+  @place ~r/__DIR__|__ENV__\.file|File\.cwd/
+
   # Mix 1.20's Elixir manifest (version 35). A source that read a moved compile-time config
-  # value through `compile_env` is marked changed, so the lane compiles it with its own. A
+  # value through `compile_env`, or names its own place (`@place`), is marked changed, so the
+  # lane compiles it with its own. A
   # config equal to the source's is recorded at the lane's mtime: Mix compares a config only
   # when it is newer, and a config holding a regex never compares equal.
   defp rebase(build, from, to, as) do
@@ -590,10 +593,21 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       _ -> false
     end
 
+    cwd = move(elem(term, 6), prefixes, to)
+
+    placed? = fn path ->
+      with true <- cwd != elem(term, 6),
+           {:ok, text} <- File.read(Path.join(cwd, path)),
+           do: text =~ @place,
+           else: (_ -> false)
+    end
+
     sources =
       :maps.map(
-        fn _path, source ->
-          if Enum.any?(elem(source, 7), read?), do: put_elem(source, 1, -1), else: source
+        fn path, source ->
+          if Enum.any?(elem(source, 7), read?) or placed?.(path),
+            do: put_elem(source, 1, -1),
+            else: source
         end,
         elem(term, 2)
       )

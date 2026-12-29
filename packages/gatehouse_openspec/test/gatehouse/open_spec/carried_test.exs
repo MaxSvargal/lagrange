@@ -135,7 +135,10 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
 
   defp git_calls(fun) do
     me = self()
-    :erlang.trace_pattern({System, :cmd, 3}, true, [:global])
+
+    for module <- [System, Gatehouse.Child],
+        do: :erlang.trace_pattern({module, :cmd, 3}, true, [:global])
+
     pid = spawn_link(fn -> receive do: (:go -> send(me, {:result, self(), fun.()})) end)
     :erlang.trace(pid, true, [:call, {:tracer, me}])
     send(pid, :go)
@@ -147,7 +150,7 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
 
   defp drain(acc) do
     receive do
-      {:trace, _, :call, {System, :cmd, ["git", ["-C", _ | args], _]}} -> drain([args | acc])
+      {:trace, _, :call, {_, :cmd, ["git", ["-C", _ | args], _]}} -> drain([args | acc])
     after
       0 -> Enum.reverse(acc)
     end
@@ -230,6 +233,78 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
 
     assert Enum.map(Carried.handbacks(ctx.main), & &1.branch) |> Enum.sort() ==
              ~w(lane/o2 lane/o4 lane/o5)
+  end
+
+  # guards: coding-loop/FR-10012 a landing on a path every lane shares that asks
+  # git again about work it cannot have landed.
+  test "a landing on a shared path asks about no branch it cannot have landed", ctx do
+    main_moves(ctx.main, %{"lib/shared.ex" => "top\n\n\n\nend\n"})
+
+    for n <- 1..5 do
+      files = %{"lib/o#{n}.ex" => "o", "lib/shared.ex" => "top\n\n\n\nend #{n}\n"}
+      handback(ctx.main, "lane/o#{n}", files, "O#{n}\n\nChange: fix-it")
+    end
+
+    assert length(Carried.handbacks(ctx.main)) == 5
+
+    main_moves(ctx.main, %{"lib/shared.ex" => "main\n\n\n\nend 2\n"})
+    {found, calls} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert length(found) == 5
+    assert trials(calls) == 0
+
+    main_moves(ctx.main, %{"lib/o2.ex" => "o"})
+    {found, calls} = git_calls(fn -> Carried.handbacks(ctx.main) end)
+    assert Enum.map(found, & &1.branch) |> Enum.sort() == ~w(lane/o1 lane/o3 lane/o4 lane/o5)
+    assert trials(calls) == 1
+  end
+
+  # guards: coding-loop/FR-10012 a listing that lasts as long as there are lanes, or
+  # that takes a branch git did not answer about for landed.
+  test "a slow git ends a listing in its budget; later ones finish it, newest first", ctx do
+    for n <- 1..12 do
+      at = [{"GIT_COMMITTER_DATE", "@#{1_700_000_000 + n} +0000"}]
+      handback(ctx.main, "lane/o#{n}", %{"lib/o#{n}.ex" => "o"}, "O#{n}\n\nChange: fix-it", at)
+    end
+
+    slow_git(ctx, "*merge-tree*) sleep 0.6 ;;")
+    listing = fn -> Carried.handbacks(ctx.main, pass_ms: 4_000) end
+
+    {us, found} = :timer.tc(listing)
+    assert us < 9_000_000
+    assert length(found) == 12
+    known = for h <- found, h.known, do: h.branch
+    assert known != [] and length(known) < 12
+    assert known == Enum.take(for(n <- 1..12, do: "lane/o#{n}"), -length(known))
+
+    refute Carried.known_landed?(ctx.main, rev(ctx.main, "origin/main"), hd(found).head, [
+             "fix-it"
+           ])
+
+    assert Enum.any?(1..40, fn _ -> Enum.all?(listing.(), & &1.known) end)
+  end
+
+  # guards: coding-loop/FR-10012 one branch git never answers about that keeps
+  # every listing from the others.
+  test "a branch git hangs on is cut at its own bound and holds up no other", ctx do
+    handback(ctx.main, "lane/o1", %{"lib/o1.ex" => "o"}, "O1\n\nChange: fix-it")
+    at = [{"GIT_COMMITTER_DATE", "@4000000000 +0000"}]
+    hung = handback(ctx.main, "lane/hung", %{"lib/h.ex" => "h"}, "H\n\nChange: fix-it", at)
+
+    slow_git(ctx, "*merge-tree*#{hung}*) sleep 60 ;;")
+    listing = fn -> Carried.handbacks(ctx.main, pass_ms: 20_000, branch_ms: 4_000) end
+    states = fn found -> Map.new(found, &{&1.branch, &1.known}) end
+
+    assert states.(listing.()) == %{"lane/o1" => true, "lane/hung" => false}
+    {us, found} = :timer.tc(listing)
+    assert states.(found) == %{"lane/o1" => true, "lane/hung" => false}
+    assert us < 3_900_000
+  end
+
+  defp slow_git(ctx, clause) do
+    path = Path.join(Path.dirname(ctx.main), "slow-git")
+    File.write!(path, "#!/bin/sh\ncase \"$*\" in\n#{clause}\nesac\nexec git \"$@\"\n")
+    File.chmod!(path, 0o755)
+    Gatehouse.Config.put_scoped(:git, path)
   end
 
   defp trials(calls), do: length(for [_, "merge-tree" | _] <- calls, do: 1)

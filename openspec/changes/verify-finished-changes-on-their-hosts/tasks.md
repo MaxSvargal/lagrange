@@ -189,7 +189,7 @@
 
 ## 46. Moved from serve-the-edge-without-owning-the-host
 
-- [ ] 46.1 Person task `person/001-confirm-the-static-site-row.md`: the host owner reads the hand-made static site file on dev1, confirms the row (`name`, `domains`, `root`, `encode`, `header_remove`, `adopt: true`) in the product inventory, and runs the converge. {no-behavior: a decision and a recorded run on a real host} {tier: standard} (from serve-the-edge-without-owning-the-host 4.5)
+- [ ] 46.1 Person task `person/015-confirm-the-static-site-row.md`: the host owner reads the hand-made static site file on dev1, confirms the row (`name`, `domains`, `root`, `encode`, `header_remove`, `adopt: true`) in the product inventory, and runs the converge. {no-behavior: a decision and a recorded run on a real host} {tier: standard} (from serve-the-edge-without-owning-the-host 4.5)
 
 ## 47. Moved from steady-the-load-flakes-seen-on-1126
 
@@ -475,3 +475,7 @@
 ## 113. Moved from run-the-lane-guards-in-one-vm
 
 - [ ] 113.1 On a copy of a RESHER seat clone, measure a lane commit's guards before and after (user+sys s, wall s, BEAM boots, files opened) and record them in `## Evidence` of `proposal.md`. {no-behavior: measurement} {tier: mechanical} (from run-the-lane-guards-in-one-vm 3.1)
+
+## 114. Moved from keep-every-startable-change-running-and-alert-every-silent-stop
+
+- [ ] 114.1 {person: person/016-converge-the-health-collector-of-130.md} On 130, decide whether the collector still has to read a check host now that the loops run on 178; if it has, converge it and verify `/run/lagrange-health` lists a `checkload-*.txt`, else record that here. {no-behavior: a host converge} {tokens: 2000} {tier: standard} (from keep-every-startable-change-running-and-alert-every-silent-stop 3.2)

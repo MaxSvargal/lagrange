@@ -51,6 +51,8 @@ Other runs of the same week: `sobelow` 794.6 s (`5d80e995`), `packages compile a
 
 ### D1. The server proof stops at its first red, and keeps going on request
 
+Superseded in its default by `keep-a-prepush-going-and-stream-each-red` (owner, 2026-12-04; SCR-002): `lagrange_loop_keep_going` defaults to 1, and only settings of 0 stop the proof at its first red. The text below is the decision as first taken; its `--keep-going` and `--nightly` rules stand.
+
 `lagrange_loop_keep_going` defaults to 0. `lagrange-prepush --keep-going` (carried through the heavy-run queue's `--admitted` start) and `--nightly` set `GATEHOUSE_KEEP_GOING=1` for that run. `testing/FR-1302` then ends the reruns alone at the first test that fails alone. Reruns go in the order the lanes failed, so the first red is the one confirmed.
 
 `keep-the-server-proof-going-after-a-failure` (archived 2026-11-12) set keep-going on purpose: at that time a round took about an hour and showed one failure. This change makes a red round short. A round ends near the first red lane (250-553 s in the runs above) plus the items running at that moment, and the bounded plan of D2 and D3 keeps those items short. Four short rounds then cost less than one long round, and the person reads the confirmed failure first. A person who wants the full list asks for it with `--keep-going`. The nightly run keeps going, because it is a report and not the gate on a push. `gates/FR-019` keeps a loop run going, and S3 of that requirement allows `GATEHOUSE_KEEP_GOING=0` to restore the stop rule on a reference run, so this decision does not conflict with it.
@@ -147,10 +149,10 @@ Each requirement is graded by the scenario tests that `contract.yaml` names. The
 ## Migration Plan
 
 1. Land the gatehouse tasks (2-4). They take effect on the next proof without a converge.
-2. Converge the `loop_host` role on `dev1` for task 2.2. `PREPUSH_KEEP_GOING=0` lands in `prepush.env`.
+2. Converge the `loop_host` role on `dev1` for task 2.2. `PREPUSH_KEEP_GOING=1` lands in `prepush.env` (SCR-002).
 3. Measure (task 7.1).
 
-Rollback: set `lagrange_loop_keep_going: 1` in the host's variables and converge. `tests: [item_floor: [files: 1, seconds: 0]]` turns the floor off. `admission_window: 1` returns to one sample.
+To stop a proof at its first red, set `lagrange_loop_keep_going: 0` in the host's variables and converge. `tests: [item_floor: [files: 1, seconds: 0]]` turns the floor off. `admission_window: 1` returns to one sample.
 
 ## Open Questions
 

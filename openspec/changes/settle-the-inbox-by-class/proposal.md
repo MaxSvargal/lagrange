@@ -27,6 +27,8 @@ the counts of that day, three things stay open:
 - What the printed inbox lists, and in which form: `keep-the-inbox-to-decisions`.
 - An answer to runs by class. An answer starts a turn for each run; `--match` settles items only and counts the asks it
   leaves.
+- Several named targets in one call: `coding-loop/FR-12411` of `batch-the-loops-verbs-and-its-tick`. `--match` selects by
+  class where nobody has the ids.
 
 ## Metric
 
