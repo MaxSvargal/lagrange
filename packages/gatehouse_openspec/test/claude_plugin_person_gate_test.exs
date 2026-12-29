@@ -1,11 +1,13 @@
 defmodule Gatehouse.OpenSpec.ClaudePluginPersonGateTest do
   @moduledoc """
   The plugin's `person-gate.sh` runs a person-gated command once on the
-  person's answer to a question that names it (`verification/FR-1139`).
+  person's answer to a question that names it (`verification/FR-1139`) or
+  under a standing permission, for the main session only
+  (`verification/FR-1140`).
   """
   use ExUnit.Case, async: true
 
-  # protects: verification/FR-1139
+  # protects: verification/FR-1139, verification/FR-1140
 
   @package Path.expand("..", __DIR__)
   @hooks Path.join(@package, "priv/claude_plugin/hooks/hooks.json")
@@ -258,5 +260,96 @@ defmodule Gatehouse.OpenSpec.ClaudePluginPersonGateTest do
   test "a project with no settings is not gated", ctx do
     File.rm!(Path.join(ctx.project, ".gatehouse.exs"))
     assert hook(ctx, @accept) == :none
+  end
+
+  defp permission(id, words), do: %{id: id, command: words, recorded: "2026-11-07"}
+
+  @tag scenario: "verification/FR-1140/S1"
+  test "a subagent is refused even with an answer", ctx do
+    transcript!(ctx, [said("Land add-x."), yes(@accept)])
+
+    assert {"deny", reason} = hook(ctx, @accept, %{agent_id: "agent-7"})
+    assert reason =~ "subagent agent-7"
+    assert rows(ctx) == []
+  end
+
+  @tag scenario: "verification/FR-1140/S2"
+  test "a loop actor is refused even with an answer or a permission", ctx do
+    gate!(ctx, [~w(mix lagrange.loop accept)], [permission("accept", ~w(mix lagrange.loop))])
+    transcript!(ctx, [said("Land add-x."), yes(@accept)])
+
+    for actor <- ["agent", "runner"] do
+      assert {"deny", reason} = hook(ctx, @accept, %{}, [{"GATEHOUSE_ACTOR", actor}])
+      assert reason =~ "GATEHOUSE_ACTOR=" <> actor
+    end
+
+    assert rows(ctx) == []
+  end
+
+  @tag scenario: "verification/FR-1140/S3"
+  test "a standing permission runs with no question and is logged", ctx do
+    resume = ~w(mix lagrange.loop resume)
+    gate!(ctx, [resume], [permission("resume-held", resume)])
+
+    assert {"allow", _} = hook(ctx, "mix lagrange.loop resume add-x", %{tool_use_id: "toolu_9"})
+
+    assert [[_, "s1", "toolu_9", _, "permission:resume-held", "mix lagrange.loop"]] = rows(ctx)
+  end
+
+  @tag scenario: "verification/FR-1140/S4"
+  test "a permission does not cover another command", ctx do
+    reject = ~w(mix lagrange.loop reject)
+    gate!(ctx, [~w(mix lagrange.loop accept), reject], [permission("reject", reject)])
+
+    assert {"deny", reason} = hook(ctx, @accept)
+    assert reason =~ question(@accept)
+    assert {"deny", _} = hook(ctx, "mix lagrange.loop reject add-x && " <> @accept)
+    assert rows(ctx) == []
+
+    assert {"allow", _} = hook(ctx, "mix lagrange.loop reject add-x")
+    assert [[_, _, _, _, "permission:reject", _]] = rows(ctx)
+  end
+
+  test "a permission leaves the rest of the line to the session's own rules", ctx do
+    accept = ~w(mix lagrange.loop accept)
+    gate!(ctx, [accept], [permission("accept", accept)])
+
+    assert hook(ctx, @accept <> "; rm -r x") == :none
+    assert hook(ctx, "mix lagrange.loop accept $(rm -r x)") == :none
+    assert [_, _] = rows(ctx)
+  end
+
+  @tag scenario: "verification/FR-1140/S5"
+  test "a commit under a grant carries its trailer", ctx do
+    commit = ~w(git commit)
+    gate!(ctx, [commit])
+
+    for {id, bare} <- [
+          {"toolu_1", "git commit -m 'Land it'"},
+          {"toolu_2", "git commit -m 'Land it' && echo 'Approved-By: person'"}
+        ] do
+      transcript!(ctx, [said("Land it."), yes(bare, id)])
+      assert {"deny", reason} = hook(ctx, bare)
+      assert reason =~ "Approved-By: person"
+    end
+
+    assert rows(ctx) == []
+
+    for {id, signed} <- [
+          {"toolu_3", "git commit -m 'Land it\n\nApproved-By: person'"},
+          {"toolu_4", "git commit -m 'Land it' --trailer 'Approved-By: person'"},
+          {"toolu_5",
+           "git commit -m \"$(cat <<'MSG'\nLand it\n\nApproved-By: person\nMSG\n)\""}
+        ] do
+      transcript!(ctx, [said("Land it."), yes(signed, id)])
+      assert {"allow", _} = hook(ctx, signed)
+    end
+
+    gate!(ctx, [commit], [permission("commit", commit)])
+    transcript!(ctx, [said("Go on.")])
+    assert {"deny", reason} = hook(ctx, "git commit -m 'Land it\n\nApproved-By: person'")
+    assert reason =~ "Approved-By: orchestrator"
+    assert {"allow", _} = hook(ctx, "git commit -m 'Land it\n\nApproved-By: orchestrator'")
+    assert [_, _, _, [_, _, _, _, "permission:commit", "git commit"]] = rows(ctx)
   end
 end

@@ -66,7 +66,8 @@ shell_words='
 '
 
 # Each command of the Bash command $1 as one line, its words joined by the
-# unit separator, past leading assignments and shell keywords.
+# unit separator and a newline in a word written as the record separator, past
+# leading assignments and shell keywords.
 command_words() {
   printf '%s' "$1" | awk "$shell_words"'
     END {
@@ -76,7 +77,7 @@ command_words() {
         w = i < n ? words[i] : SEP
         if (substr(w, 1, 1) == SUBSEP) { if (line != "") print line; line = ""; continue }
         if (line == "" && (assignment(w) || prefix(w))) continue
-        gsub("\n", " ", w); gsub(D, "$", w)
+        gsub("\n", "\036", w); gsub(D, "$", w)
         line = line (line == "" ? "" : "\037") w
       }
     }'
