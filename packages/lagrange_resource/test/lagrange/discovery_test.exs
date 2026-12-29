@@ -1,6 +1,7 @@
 defmodule Lagrange.DiscoveryTest do
   @moduledoc "One finder answers with the modules that have a behaviour or a function (`testing/FR-12204`)."
   # protects: testing/FR-12204, a module the finder leaves out is never run
+  # Sync: node_global -- loads and unloads one application and the modules it lists.
   use ExUnit.Case, async: false
 
   defmodule Listener do
@@ -34,7 +35,7 @@ defmodule Lagrange.DiscoveryTest do
   end
 
   @tag :tmp_dir
-  @tag subject: "Lagrange.Discovery.modules/1"
+  @tag subject: "Lagrange.Discovery.modules/1/named"
   test "a query with an end of the name loads no module of another name", %{tmp_dir: dir} do
     named = define("Named.Router", "def __mounted__, do: :ok")
     other = define("Named.Mounted", "def __mounted__, do: :ok", dir)
