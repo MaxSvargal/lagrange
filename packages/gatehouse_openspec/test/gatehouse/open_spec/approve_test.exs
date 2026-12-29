@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  alias Gatehouse.OpenSpec.Approve
+  alias Gatehouse.OpenSpec.{Approve, ProposedContract, Tree}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -791,6 +791,64 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
       assert reason =~ "contract/ already exists"
       assert git_out(root, ~w(status --porcelain)) == ""
       assert status(root, "a") == "status: draft\n"
+    end
+  end
+
+  describe "the tests a proposed contract names" do
+    @named_test "scenarios:\n  - id: verification/FR-1008/S1\n    test: contract/a_test.exs\n    app: demo\n"
+    @a_test "defmodule ATest do\nend\n"
+
+    defp named_tests(root, files, more \\ []) do
+      config(root,
+        proposed_contract: "proposed/contract.yaml",
+        proposed_contract_dir: "proposed/contract"
+      )
+
+      valid(root, "a", Map.merge(%{"proposed/contract.yaml" => @named_test}, files))
+      for id <- more, do: valid(root, id)
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    @tag scenario: "verification/FR-1114/S2"
+    test "a named test the folder lacks refuses its change, and the other is approved", %{
+      tmp_dir: root
+    } do
+      named_tests(root, %{"proposed/contract/b_test.exs" => @a_test}, ~w(b))
+      before = files_of(root)
+
+      assert {:ok, %{approved: ["b"], refused: [{"a", reason}]}} =
+               Approve.approve(root, ~w(a b), actor: :person, commit: true)
+
+      assert reason =~ "names the test contract/a_test.exs"
+      assert files_of(root) == before
+      assert status(root, "a") == "status: draft\n"
+      assert status(root, "b") == "status: approved\n"
+    end
+
+    @tag scenario: "verification/FR-1114/S2"
+    test "the check names the missing test and the empty folder, and passes a held one", %{
+      tmp_dir: root
+    } do
+      named_tests(root, %{})
+      settings = Gatehouse.OpenSpec.settings(root)
+
+      findings = fn ->
+        [change] = Tree.load(root, settings).changes
+        for f <- ProposedContract.change_findings(root, settings, change), do: f.message
+      end
+
+      assert [missing] = findings.()
+      assert missing =~ "names the test contract/a_test.exs, and proposed/contract/ does not"
+
+      folder = Path.join(root, "openspec/changes/a/proposed/contract")
+      File.mkdir_p!(folder)
+      assert [empty, ^missing] = findings.()
+      assert empty =~ "has an empty tests folder proposed/contract/"
+
+      File.write!(Path.join(folder, "a_test.exs"), @a_test)
+      assert findings.() == []
     end
   end
 end

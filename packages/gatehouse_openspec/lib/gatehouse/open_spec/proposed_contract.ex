@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   and its `test:` starts with `test/` (or `<tree>/<its app>/test/`, for a
   tree of `openspec: [trees:]`) and ends in `_test.exs`
   (`verification/FR-1046`); a row equal to the approved contract's is not
-  judged so (`verification/FR-9171`). Each finding names the change, the file and
+  judged so (`verification/FR-9171`). Each `test:` under `contract/` has its file
+  in the proposed tests folder, `proposed_contract_dir:` or the one beside the
+  proposed contract, and that folder is not empty (`verification/FR-1114`). Each finding names the
+  change, the file and
   the id or entry. Without the setting nothing is read, and a change with
   no file there passes. `step/1` is the diff-scoped `precommit` step.
   """
@@ -128,6 +131,7 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
       parsed = Contract.parse(text)
 
       check(change, file, parsed) ++
+        tests(root, change, file, parsed, settings[:proposed_contract_dir] || Path.rootname(path)) ++
         entries(change, file, unapproved(parsed, root, change), apps, settings[:trees])
     else
       _ -> []
@@ -153,6 +157,27 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
           do: finding(change, file, "does not list #{id}, which tasks.md verifies")
 
     unknown ++ missing
+  end
+
+  defp tests(_root, _change, _file, {:error, _}, _dir), do: []
+
+  defp tests(root, change, file, {:ok, contract}, dir) do
+    at = Path.join(root, change.dir)
+    folder = Path.join(at, dir)
+    amended? = File.regular?(Path.join(at, "contract.yaml"))
+
+    empty =
+      if File.ls(folder) == {:ok, []},
+        do: [finding(change, file, "has an empty tests folder #{dir}/")],
+        else: []
+
+    missing =
+      for "contract/" <> rest = test <- Enum.uniq(Enum.map(contract.scenarios, & &1.test)),
+          not File.regular?(Path.join(folder, rest)),
+          not (amended? and File.regular?(Path.join(at, test))),
+          do: finding(change, file, "names the test #{test}, and #{dir}/ does not hold it")
+
+    empty ++ missing
   end
 
   # `parsed` without the rows the change's approved contract holds unchanged.

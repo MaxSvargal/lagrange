@@ -143,7 +143,12 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
   @tag scenario: "verification/FR-1212/S2"
   test "an approved scenario that changes its test is refused", %{tmp_dir: root} do
     moved = String.replace(@approved, "contract/order_test.exs", "contract/other_test.exs")
-    head = fixture(root, "in-progress", %{"contract.yaml" => moved})
+
+    head =
+      fixture(root, "in-progress", %{
+        "contract.yaml" => moved,
+        "contract/other_test.exs" => @order_test
+      })
 
     assert {output, status} = approve_task(root, ["a", "--reapprove", "--commit"])
     assert status != 0
