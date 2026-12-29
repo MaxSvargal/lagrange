@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.HealthPass do
     AskStream,
     Causes,
     Config,
+    GateWait,
     Inbox,
     Invariants,
     LaunchWindow,
@@ -556,11 +557,13 @@ defmodule Lagrange.Loop.HealthPass do
   defp watched, do: for(%{key: @tick <> root} <- Ash.read!(Setting), do: root)
 
   defp idle(nil, _now, _limits), do: []
-  defp idle(units, now, limits), do: Idle.findings(units, now, limits, work(units), refused?(now))
+
+  defp idle(units, now, limits),
+    do: Idle.findings(units, now, limits, work(units, now), refused?(now))
 
   # `coding-loop/FR-1947`: the work that waits, its top cause first: live loops held
-  # on a turn wait, the changes each watch could start, open asks, queued lanes.
-  defp work(units) do
+  # on a turn wait or waiting for a check seat, the changes each watch could start, open asks, queued lanes.
+  defp work(units, now) do
     live = Loop |> Ash.Query.filter(is_nil(outcome)) |> Ash.count!()
 
     held =
@@ -596,7 +599,23 @@ defmodule Lagrange.Loop.HealthPass do
         n -> [%{n: n, what: "lane entries queued", cause: "queued lanes wait on a train"}]
       end
 
+    seats =
+      case Map.values(GateWait.open(now)) do
+        [] ->
+          []
+
+        [wait | _] = waits ->
+          [
+            %{
+              n: length(waits),
+              what: "live loops wait for a check seat",
+              cause: GateWait.said(wait, now)
+            }
+          ]
+      end
+
     Enum.take(held, 1) ++
+      seats ++
       Enum.sort_by(ready, & &1.n, :desc) ++ Enum.sort_by(asks, & &1.n, :desc) ++ queued
   end
 

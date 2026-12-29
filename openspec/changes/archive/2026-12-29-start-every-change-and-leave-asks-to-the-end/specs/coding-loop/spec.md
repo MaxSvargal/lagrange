@@ -1,3 +1,8 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: `coding-loop/FR-403` - every start path refuses a lane whose claim overlaps a live one`
+- TO: `### Requirement: `coding-loop/FR-403` - every start path takes a change whatever claims its work overlaps`
+
 ## MODIFIED Requirements
 
 ### Requirement: `coding-loop/FR-364` - rule-shaped asks are answered by the platform
@@ -12,7 +17,7 @@ green gate answer the run with the merge commit. A gate that fails, or any
 other conflicted path, SHALL leave the ask for its addressee with the
 attempt named. Every rule answer SHALL append an audit row naming the rule,
 the paths and the merge commit. A base merge whose every conflicted path the
-merged tree ignores (build output such as `packages/*/_build`) SHALL drop
+merged tree ignores (build output such as a package's `_build`) SHALL drop
 those paths from the index and merge at once in the run, with no ask.
 
 #### Scenario: append-only paths {#coding-loop/FR-364/S1}
@@ -54,10 +59,15 @@ which merges main into the branch.
 - **WHEN** `mix lagrange.loop claim B` runs, or the lane start command claims B
 - **THEN** B is claimed
 
-#### Scenario: the watch starts overlapping changes together {#coding-loop/FR-403/S2}
+#### Scenario: the watch waits {#coding-loop/FR-403/S2}
 - **GIVEN** two approved changes whose contracts modify one resource and whose tasks name one path, and a live claim on a third change that modifies the same requirement
 - **WHEN** the watch ticks
-- **THEN** both changes start in that tick and neither waits on a lock
+- **THEN** both changes start in that tick and neither waits on a lock; the watch waits only for a change another holder claims by name (`coding-loop/FR-241/S1`)
+
+#### Scenario: a lapsed claim does not refuse {#coding-loop/FR-403/S3}
+- **GIVEN** A's claim lapsed
+- **WHEN** `mix lagrange.loop claim B` runs
+- **THEN** B is claimed
 
 ## REMOVED Requirements
 

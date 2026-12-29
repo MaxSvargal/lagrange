@@ -36,6 +36,8 @@ restart are the existing ones.
 
 ### Options
 
+Two-way door: the drop-in and the admission check revert alone and store nothing.
+
 - Judge the runs slice (chosen). A stall elsewhere ends no run.
 - Mark more units `avoid` under the manager: the stalled group still picks victims elsewhere.
 - Turn oomd off for the account: a run over `MemoryHigh` then stalls the slice without end, as reproduced.

@@ -5,8 +5,8 @@ defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
   # host idle while work waits is an `idle:HOST` alert naming the top cause.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.HealthPass
-  alias Lagrange.Loop.Store.Setting
+  alias Lagrange.Loop.{HealthPass, Repo}
+  alias Lagrange.Loop.Store.{Event, Loop, Setting}
 
   @t0 ~U[2026-11-29 12:00:00Z]
 
@@ -88,6 +88,36 @@ defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
     assert finding.cause =~ "idle for 15 min"
     assert finding.cause =~ "5 changes the watch of /r may start"
     assert finding.cause =~ "top cause: waiting on the claim held by x"
+  end
+
+  @tag scenario: "coding-loop/FR-12303/S3"
+  test "a loop that waits for a check seat is work that waits on an idle host", ctx do
+    loop = Ash.create!(Loop, %{repo_root: "/r", changes: ["c"], base: "main"}, action: :start)
+
+    wait =
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: "/r",
+          kind: "seat_wait",
+          data: %{"place" => 3, "reason" => "every seat is busy"}
+        },
+        action: :record
+      )
+
+    Repo.query!("update events set inserted_at = $1 where seq = $2", [at(-30), wait.seq])
+    idle_files!(ctx.units, 3.5, 1)
+
+    for m <- [0, 5, 10] do
+      fresh!(ctx.units)
+      assert keyed(pass(ctx, at(m)), "idle:") == []
+    end
+
+    fresh!(ctx.units)
+    assert [finding] = keyed(pass(ctx, at(15)), "idle:")
+    assert finding.cause =~ "1 live loops wait for a check seat"
+    assert finding.cause =~ "for 45 min, queued 3 when it began: every seat is busy"
   end
 
   @tag scenario: "coding-loop/FR-1947/S2"

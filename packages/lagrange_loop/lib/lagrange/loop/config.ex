@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.Config do
     `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
   - `shared_paths:` and `exclusive_paths:` are read by nothing: no path
-    lock keeps a run from starting (`coding-loop/FR-402`); a config that
+    lock keeps a run from starting (`coding-loop/FR-403`); a config that
     names them still loads.
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),

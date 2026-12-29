@@ -334,11 +334,14 @@ defmodule LagrangeHost.LoopHostMixTest do
 
     File.write!(Path.join(dir, "stub.log"), "")
     {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_CLASS", "land"}, {"LAGRANGE_MIX_URGENT", "1"}])
-    assert log(dir) =~ "gate arg --class=land\ngate arg --urgent\nseat mix test", out
+
+    assert log(dir) =~
+             ~r/^gate arg --class=land\ngate arg --urgent\n(gate arg --ticket=.*\n)?seat mix test/m,
+           out
 
     File.write!(Path.join(dir, "stub.log"), "")
     {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_CLASS", "main"}, {"LAGRANGE_MIX_URGENT", "1"}])
-    assert log(dir) =~ "gate arg --class=main\nseat mix test", out
+    assert log(dir) =~ ~r/^gate arg --class=main\n(gate arg --ticket=.*\n)?seat mix test/m, out
   end
 
   # guards: deployment/FR-2041 the commands that install into this account's mix run here at once, never

@@ -66,7 +66,7 @@ gates, and a skill rule plus a check is enough for a first step).
 ### D3: the orchestrator's rule lives in the shipped skill, checked by a test
 
 `lagrange-orchestrator` gains one rule beside its "sub-agent per local
-item" line (`priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:141`):
+item" line (`lagrange@a1dceb4587:packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:141`):
 check room before each spawn, hold on 75, ask again on a hand-back or after
 ten minutes, never stop a running agent for load. A test reads the shipped
 file and fails when the rule is missing or only inside a fenced block, as

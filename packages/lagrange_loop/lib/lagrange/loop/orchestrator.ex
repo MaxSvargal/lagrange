@@ -611,7 +611,7 @@ defmodule Lagrange.Loop.Orchestrator do
       |> Ash.Query.filter(
         inserted_at >= ^since and inserted_at <= ^now and not is_nil(data[:person])
       )
-      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.sort([inserted_at: :desc], prepend?: true)
       |> Ash.read!()
       |> Enum.group_by(& &1.data["person"])
       |> Enum.map(fn {person, [last | _]} -> {DateTime.diff(now, last.inserted_at), person} end)

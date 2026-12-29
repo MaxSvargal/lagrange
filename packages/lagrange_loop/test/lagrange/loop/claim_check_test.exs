@@ -74,4 +74,14 @@ defmodule Lagrange.Loop.ClaimCheckTest do
     assert claim_ref(remote, "a") != ""
     assert claim_ref(remote, "b") != ""
   end
+
+  @tag scenario: "coding-loop/FR-403/S3"
+  test "a lapsed claim on another change refuses nothing", %{dir: dir} do
+    root = modifying!(dir)
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "lane/a", "laptop", "/elsewhere", 1000, [@lock])
+
+    mix_loop(lane, ["claim", "b"])
+    assert claim_ref(remote, "b") != ""
+  end
 end

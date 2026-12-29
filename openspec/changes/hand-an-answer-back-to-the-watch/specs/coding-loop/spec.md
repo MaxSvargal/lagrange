@@ -59,7 +59,7 @@ Each tick of the watch SHALL deliver the recorded answer of each waiting run, ol
 
 ### Requirement: `coding-loop/FR-1976` - a hung delivery ends and frees its slot
 
-The watch SHALL end a delivery of `coding-loop/FR-462` whose command has not begun within `loop: [delivery_begin_minutes:]` (default 15) of its start, and any delivery older than `loop: [delivery_wall_minutes:]` (default 180). A delivery's command SHALL record that it began once Mix has started it, before the run's turn. Each delivery unit SHALL carry the wall bound as its `RuntimeMaxSec`. A delivery ended by either bound SHALL count as a failed delivery of `coding-loop/FR-462`: its unit is stopped, the failure names the bound, its answer is due again (or its ask reopens after the third failure), its slot counts free in the same tick, and one orchestrator alert names the run, the unit and the bound.
+The watch SHALL end a delivery of `coding-loop/FR-462` whose command has not begun within `loop: [delivery_begin_minutes:]` (default 15) of its start, and any delivery that worked longer than `loop: [delivery_wall_minutes:]` (default 180), its waits for a check seat not counted (`coding-loop/FR-12304`). A delivery's command SHALL record that it began once Mix has started it, before the run's turn. Each delivery unit SHALL carry twice the wall bound as its `RuntimeMaxSec`. A delivery ended by either bound SHALL count as a failed delivery of `coding-loop/FR-462`: its unit is stopped, the failure names the bound, its answer is due again (or its ask reopens after the third failure), its slot counts free in the same tick, and one orchestrator alert names the run, the unit and the bound.
 
 #### Scenario: a delivery that never begins is ended {#coding-loop/FR-1976/S1}
 - **GIVEN** two recorded answers whose deliveries started, one of whose commands began and one that waits before its command, as on Mix's build lock
@@ -67,7 +67,7 @@ The watch SHALL end a delivery of `coding-loop/FR-462` whose command has not beg
 - **THEN** the first tick ends nothing; the second stops only the unit that never began, records its failure naming the 15 minutes, starts its answer again in the same tick, and opens one orchestrator alert that names the run and the unit
 
 #### Scenario: a delivery past the wall bound is ended {#coding-loop/FR-1976/S2}
-- **GIVEN** two deliveries whose commands began, each unit started with `RuntimeMaxSec=10800`, one of them since ended by systemd
+- **GIVEN** two deliveries whose commands began, each unit started with `RuntimeMaxSec=21600`, one of them since ended by systemd
 - **WHEN** the watch ticks 179 and then 181 minutes after the start
 - **THEN** the first tick ends nothing; the second stops the live unit, records for both a failure naming the wall bound of 180 minutes, starts both answers again, and opens one alert per unit
 

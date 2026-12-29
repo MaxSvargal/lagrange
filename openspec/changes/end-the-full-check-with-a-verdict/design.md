@@ -36,3 +36,39 @@ heap cap there is per process, so a step of many small processes passes it and m
 ### Options
 
 Two-way door: both parts are inside `gatehouse` and store nothing.
+
+### Load and time budget
+
+Whole-tree Credo over RESHER took 191 s at 8 schedulers, against 243 s at 32 and 170 s at 16. The watchdog keeps its sample every 500 ms.
+
+### Complexity
+
+One message to the existing watchdog, one kill by group leader and one child VM. No new module and no setting.
+
+### Resource bounds
+
+No ceiling is raised. The gate's VM and Credo's child each have it, and the seat's cgroup bounds their sum.
+
+### Recursion and re-entry
+
+The watchdog starts once per VM. A step it killed is red and is not started again; a VM still over its ceiling loses its next step and halts when none is left.
+
+### Failure and degraded mode
+
+With no step to kill the VM halts with status 137, as before. The step killed is the one whose processes hold the most, which may not be the one whose tables grew.
+
+### Security and tenancy
+
+None: no new input is read and no tenant data is involved.
+
+### Public interface
+
+A killed step reads as a failed step and the gate exits 1 where it ended with 137. `GATEHOUSE_VM_CEILING` keeps its meaning.
+
+### Observability
+
+The failed step's text names what the VM held, the ceiling and the step's own share, split into processes, binary and ets.
+
+### Second and third step
+
+None planned. If ets growth picks the wrong step, the tables need an owner per step.

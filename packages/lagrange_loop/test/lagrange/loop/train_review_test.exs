@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-12247 every movement of main that lands code gets one review, whoever landed it, and each blocking finding ends as a fix run or an inbox item
+# protects: coding-loop/FR-12305 a live fix run whose findings are gone from main ends as stale; coding-loop/FR-12247 every movement of main that lands code gets one review, whoever landed it, and each blocking finding ends as a fix run or an inbox item
 defmodule Lagrange.Loop.TrainReviewTest do
   use Lagrange.Loop.Case, async: true
 
@@ -266,5 +266,84 @@ defmodule Lagrange.Loop.TrainReviewTest do
 
     assert [%{reason: "main " <> _}] = items(root)
     assert step(root, now: later) == :current
+  end
+
+  # A review of `files` whose blocking `findings` became the fix run it returns.
+  defp fix_run!(root, dir, files, findings) do
+    step(root)
+    to = land!(root, files)
+
+    fix = fn root, request ->
+      with {:ok, _branch} <- MainRepair.prepare(root, request, &TrainReview.files/1),
+           do: {:ok, request.change}
+    end
+
+    review(root, dir, ScriptedAgent.start([verdict("block", findings)]), fix: fix)
+    "repair-train-" <> String.slice(to, 0, 9)
+  end
+
+  @tag scenario: "coding-loop/FR-12305/S1"
+  test "a live fix run ends as stale before its next turn once main lost what it repairs",
+       %{dir: dir} do
+    root = repo!(dir, %{}, config: @config)
+    second = %{@money | "file" => "lib/tax.ex", "message" => "the tax is lost"}
+    files = %{"lib/till.ex" => "twice", "lib/tax.ex" => "no tax"}
+    change = fix_run!(root, dir, files, [@money, second])
+
+    repaired = fn _request -> land!(root, %{"lib/till.ex" => "once", "lib/tax.ex" => "taxed"}) end
+
+    {{:ok, :stopped, loop}, script} =
+      run_loop(
+        root,
+        [change],
+        [%{run: repaired, write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}],
+        land: false,
+        from: %{change => "repair/" <> change}
+      )
+
+    assert [%{write: %{"lib/b.ex" => "b"}}] = ScriptedAgent.left(script)
+    assert [%{state: :converged}, %{state: :failed}] = runs(loop)
+
+    assert [%{data: %{"class" => "stale", "action" => "close", "reason" => reason}}] =
+             events(loop, "settled")
+
+    assert reason =~ "lib/till.ex:1, lib/tax.ex:1"
+    assert [%{data: %{"by" => "runner", "reason" => ^reason}}] = events(loop, "loop_ended")
+  end
+
+  @tag scenario: "coding-loop/FR-12305/S2"
+  test "a fix run goes on while main holds one of its findings, or once it landed a task",
+       %{dir: dir} do
+    root = repo!(dir, %{}, config: @config)
+    second = %{@money | "file" => "lib/tax.ex", "message" => "the tax is lost"}
+    files = %{"lib/till.ex" => "twice", "lib/tax.ex" => "no tax"}
+    change = fix_run!(root, dir, files, [@money, second])
+    assert TrainReview.stale(root, change, "main") == nil
+
+    land!(root, %{"lib/till.ex" => "once"})
+    assert TrainReview.stale(root, change, "main") == nil
+
+    # The line moved to another file, so the defect did too.
+    git!(root, ["mv", "lib/tax.ex", "lib/levy.ex"])
+    land!(root, %{})
+    assert TrainReview.stale(root, change, "main") == nil
+
+    land!(root, %{"lib/levy.ex" => "taxed"})
+    assert TrainReview.stale(root, change, "main") =~ "no longer stands"
+    assert TrainReview.stale(root, "repair-main-123456789-1", "main") == nil
+
+    Ash.create!(Event, %{repo_root: root, change: change, kind: "task_landed", data: %{}},
+      action: :record
+    )
+
+    assert TrainReview.stale(root, change, "main") == nil
+  end
+
+  @tag scenario: "coding-loop/FR-12305/S2"
+  test "a finding with no line is never stale", %{dir: dir} do
+    root = repo!(dir, %{}, config: @config)
+    change = fix_run!(root, dir, %{"lib/till.ex" => "twice"}, [Map.delete(@money, "line")])
+    land!(root, %{"lib/till.ex" => "once"})
+    assert TrainReview.stale(root, change, "main") == nil
   end
 end

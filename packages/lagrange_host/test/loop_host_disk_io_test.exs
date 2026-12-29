@@ -150,17 +150,40 @@ defmodule LagrangeHost.LoopHostDiskIoTest do
     for name <- ~w(gl-old loop-base-old),
         do: File.touch!(Path.join(tmp, name), System.os_time(:second) - 13 * 3600)
 
-    [_, exec] =
-      Regex.run(
-        ~r/^ExecStart=(.*)$/m,
-        File.read!(Path.join(dir, "units/lagrange-gl-sweep.service"))
-      )
+    # A run directory that goes away during the sweep makes find exit 1; the stub does that on the removing call.
+    bin = Path.join(dir, "race")
+    File.mkdir_p!(bin)
 
-    [find | args] = exec |> String.replace("/tmp ", tmp <> " ") |> String.split(" ")
-    assert {_, 0} = System.cmd(find, args)
+    File.write!(Path.join(bin, "find"), """
+    #!/bin/sh
+    /usr/bin/find "$@"
+    case "$*" in *-exec*) exit 1 ;; esac
+    """)
+
+    File.chmod!(Path.join(bin, "find"), 0o755)
+    assert {"", 0} = sweep(dir, tmp, bin)
 
     refute File.exists?(Path.join(tmp, "gl-old"))
     assert File.exists?(Path.join(tmp, "gl-new/_build"))
     assert File.exists?(Path.join(tmp, "loop-base-old"))
+
+    # A stale directory the sweep cannot remove fails the unit and is named.
+    stuck = Path.join(tmp, "gl-stuck")
+    File.mkdir_p!(stuck)
+    File.touch!(stuck, System.os_time(:second) - 13 * 3600)
+    File.write!(Path.join(bin, "rm"), "#!/bin/sh\nexit 1\n")
+    File.chmod!(Path.join(bin, "rm"), 0o755)
+    assert {left, 1} = sweep(dir, tmp, bin)
+    assert left =~ "gl-stuck"
+  end
+
+  # Runs the installed unit's own command over the fixture's temp directory.
+  defp sweep(dir, tmp, bin) do
+    unit = File.read!(Path.join(dir, "units/lagrange-gl-sweep.service"))
+    [_, script] = Regex.run(~r/^ExecStart=\/bin\/sh -c '(.*)'$/m, unit)
+
+    System.cmd("/bin/sh", ["-c", String.replace(script, "find /tmp ", "find #{tmp} ")],
+      env: [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+    )
   end
 end

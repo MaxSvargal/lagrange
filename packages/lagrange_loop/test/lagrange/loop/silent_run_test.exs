@@ -17,12 +17,16 @@ defmodule Lagrange.Loop.SilentRunTest do
     )
   end
 
-  defp event!(root, loop, kind) do
+  defp event!(root, loop, kind, data \\ %{}) do
     Ash.create!(
       Event,
-      %{loop_id: loop.id, repo_root: root, change: "c", kind: kind, data: %{}},
+      %{loop_id: loop.id, repo_root: root, change: "c", kind: kind, data: data},
       action: :record
     )
+  end
+
+  defp dated!(event, at) do
+    Lagrange.Loop.Repo.query!("update events set inserted_at = $1 where seq = $2", [at, event.seq])
   end
 
   defp load_hold! do
@@ -74,5 +78,44 @@ defmodule Lagrange.Loop.SilentRunTest do
     tick(root, now: DateTime.add(next.inserted_at, 60, :second))
 
     assert silent(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-886/S1"
+  test "the last event counts, not the first", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned("status: approved\n")})
+    loop = live!(root)
+    first = event!(root, loop, "task_started")
+    last = event!(root, loop, "turn_waiting")
+    at = &DateTime.add(first.inserted_at, &1 * 60, :second)
+    dated!(last, at.(90))
+
+    tick(root, now: at.(100))
+    assert silent(root) == []
+
+    tick(root, now: at.(152))
+    assert [%{reason: reason}] = silent(root)
+    assert reason =~ "62 min; last turn_waiting"
+  end
+
+  # guards: coding-loop/FR-12303
+  @tag scenario: "coding-loop/FR-12303/S1"
+  test "a run whose gate waits for a seat is named as waiting, never as silent", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned("status: approved\n")})
+    loop = live!(root)
+    wait = event!(root, loop, "seat_wait", %{"place" => 3, "reason" => "every seat is busy"})
+    at = &DateTime.add(wait.inserted_at, &1 * 60, :second)
+
+    tick(root, now: at.(61))
+    assert silent(root) == []
+    assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "seat_wait"))
+    assert item.addressee == "orchestrator"
+
+    assert item.reason =~
+             "waits for a check seat for 61 min, queued 3 when it began: every seat is busy"
+
+    taken = event!(root, loop, "seat_taken", %{"seconds" => 3660, "seat" => "4"})
+    dated!(taken, at.(61))
+    tick(root, now: at.(62))
+    assert Enum.filter(Inbox.items(root), &(&1.kind in ["seat_wait", "silent"])) == []
   end
 end

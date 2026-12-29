@@ -178,6 +178,23 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       assert [_] = events(loop, "orphaned")
     end
 
+    @tag scenario: "coding-loop/FR-12304/S2"
+    test "a live loop whose gate waits for a check seat is left alone", %{dir: dir} do
+      root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: -1]")
+      loop = loop!(root, nil)
+      unit = "lagrange-loop-" <> String.slice(loop.id, 0, 8)
+      stub = systemctl!(dir, [unit])
+
+      Ash.create!(Event, %{loop_id: loop.id, repo_root: root, kind: "seat_wait", data: %{}},
+        action: :record
+      )
+
+      unit_tick(root, stub, cgroup!(dir, [System.pid()]))
+
+      refute "systemctl --user stop #{unit}" in calls(stub)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+    end
+
     @tag scenario: "coding-loop/FR-1963/S2"
     test "a silent live loop whose agent still runs is left alone", %{dir: dir} do
       root = repo!(dir, @one, config: "[limit_wait: -1]")

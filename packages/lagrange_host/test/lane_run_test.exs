@@ -44,7 +44,7 @@ defmodule LagrangeHost.LaneRunTest do
       :2) echo "lagrange-lane-gate: usage: lagrange-lane-gate REPO GATE" >&2 ;;
       *) echo "lane-gate: seat 1 of p runs tree T" >&2 ;;
     esac
-    case "$code:$args" in 0:*" --detach "*) echo "lane-gate: run 7 of p detached" >&2 ;; esac
+    case "$code:$args" in 0:*" --detach "*) echo "lane-gate: run 7 of p ${STUB_STATE:-detached}" ;; esac
     exit "$code"
     """,
     "mix" => "#!/bin/sh\necho \"mix $*\" >> \"$STUB_LOG.local\"\nexit 0\n",

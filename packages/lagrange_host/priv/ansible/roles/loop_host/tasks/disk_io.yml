@@ -126,7 +126,9 @@
 
         [Service]
         Type=oneshot
-        ExecStart=/usr/bin/find {{ lagrange_gl_sweep_dir }} -mindepth 1 -maxdepth 1 -name gl-* -mmin +{{ lagrange_gl_sweep_minutes }} -exec rm -rf {} +
+        # A run that ends takes its directory away under the sweep, and find then exits 1. Only a stale directory the
+        # sweep leaves behind is a failure; the journal names it.
+        ExecStart=/bin/sh -c 'find {{ lagrange_gl_sweep_dir }} -mindepth 1 -maxdepth 1 -name "gl-*" -mmin +{{ lagrange_gl_sweep_minutes }} -exec rm -rf {} + 2>/dev/null; ! find {{ lagrange_gl_sweep_dir }} -mindepth 1 -maxdepth 1 -name "gl-*" -mmin +{{ lagrange_gl_sweep_minutes }} -print 2>/dev/null | grep .'
         Nice=10
         IOSchedulingClass=idle
     - name: lagrange-gl-sweep.timer

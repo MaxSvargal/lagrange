@@ -89,6 +89,7 @@ defmodule Lagrange.Loop.Runner do
     TaskGate,
     Tasks,
     Train,
+    TrainReview,
     Turn,
     Verdict,
     Weights,
@@ -4157,6 +4158,11 @@ defmodule Lagrange.Loop.Runner do
       hold = file_hold(st, task.change) ->
         held_stop(st, run, task, hold)
 
+      reason = TrainReview.stale(st.root, task.change, base_ref(st)) ->
+        {:ok, _ref} = keep(st, run, task)
+        Settle.close_live(st.root, run, reason)
+        {stop(st, %{by: "runner", reason: reason}), :stopped}
+
       reason = Spend.check(st.root, task.change, st.config, passed(st)) ->
         park(st, run, task, reason, %{"hold" => "change:#{task.change}"})
 
@@ -6447,14 +6453,18 @@ defmodule Lagrange.Loop.Runner do
 
     with {:ok, split} <- result do
       :ok = insert_under(wt, task, split.lines)
+      message = "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
 
-      {:ok, sha} =
-        Worktree.commit(
-          wt,
-          "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
-        )
+      case Worktree.commit(wt, message) do
+        {:ok, sha} ->
+          {:ok, Map.put(split, :commit, sha)}
 
-      {:ok, Map.put(split, :commit, sha)}
+        # A hook that refused or outran its bound: the kept diff stays under `ref`.
+        {:error, reason} ->
+          :ok = Git.unlock(wt)
+          :ok = Worktree.clear(wt)
+          {:error, "the split's commit was refused: #{one_line(reason)}"}
+      end
     end
   end
 
@@ -7288,7 +7298,8 @@ defmodule Lagrange.Loop.Runner do
       [
         env: env(st, change, task),
         run: st.loop.id,
-        log_dir: HostProfile.gates_dir(st.profile)
+        log_dir: HostProfile.gates_dir(st.profile),
+        seat_wait: &record(st, nil, change, &1, Map.put(&2, "task", task))
       ] ++ if(placed = st[:placed], do: [placed: placed], else: [])
 
   defp env(st, change, task, model \\ nil, effort \\ nil) do

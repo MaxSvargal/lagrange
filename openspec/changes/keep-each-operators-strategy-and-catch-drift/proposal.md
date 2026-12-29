@@ -17,7 +17,7 @@ The parts already exist per product:
 - the person's open decisions (`list-the-persons-decisions-from-the-repository`);
 - the per-orchestrator digest and vitals (`take-the-person-off-the-orchestrators-routine`).
 
-Nothing holds the operator's strategy, carries a strategic task to an orchestrator with a done criterion, or compares the work with the strategy. The orchestrator skill calls the orchestrator the agent in the operator's chat (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:8`) and has it ask the operator product questions (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:190`), but gives it no goals of the operator to judge drift against.
+Nothing holds the operator's strategy, carries a strategic task to an orchestrator with a done criterion, or compares the work with the strategy. The orchestrator skill calls the orchestrator the agent in the operator's chat (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:8`) and has it ask the operator product questions (`lagrange@b8fd69c85e:packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:190`), but gives it no goals of the operator to judge drift against.
 
 ## What Changes
 

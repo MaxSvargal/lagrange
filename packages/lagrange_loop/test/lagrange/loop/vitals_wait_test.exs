@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.VitalsWaitTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Orchestrator, Vitals}
-  alias Lagrange.Loop.Store.LedgerEntry
+  alias Lagrange.Loop.Store.{Event, LedgerEntry, Loop}
 
   @now ~U[2026-12-05 10:05:00Z]
   @day 86_400
@@ -118,6 +118,42 @@ defmodule Lagrange.Loop.VitalsWaitTest do
     refute first_part(root) =~ "vitals:wait:gate:R1"
     assert {:error, reason} = Vitals.acted(root, "vitals:none", [], [])
     assert reason =~ "no vitals entry"
+  end
+
+  @tag scenario: "coding-loop/FR-12303/S4"
+  test "the wait of a loop at a check seat is named in its vitals entry", %{dir: dir} do
+    root = repo!(dir, %{})
+    hours = &DateTime.add(@now, -&1 * 3600)
+
+    loop = fn started, finished ->
+      Ash.Seed.seed!(Loop, %{
+        repo_root: root,
+        changes: ["c"],
+        base: "main",
+        kind: "code",
+        owner: System.pid(),
+        inserted_at: started,
+        finished_at: finished,
+        outcome: finished && :converged
+      })
+    end
+
+    for n <- 1..3, do: loop.(hours.(24 * n + 1), hours.(24 * n))
+    live = loop.(hours.(3), nil)
+
+    Ash.Seed.seed!(Event, %{
+      loop_id: live.id,
+      repo_root: root,
+      kind: "seat_wait",
+      data: %{"place" => 3, "reason" => "every seat is busy"},
+      inserted_at: DateTime.add(@now, -66 * 60)
+    })
+
+    quiet_tick(root, @now)
+
+    assert [wait] = waits(root)
+    assert wait.data["wait"]["run"] == live.id
+    assert wait.text =~ "it waits for a check seat for 66 min, queued 3 when it began"
   end
 
   test "a kind with fewer than 3 samples in 7 days triggers nothing", %{dir: dir} do
