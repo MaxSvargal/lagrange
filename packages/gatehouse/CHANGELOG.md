@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`).
+- A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`). A second pair `named:`, the end of the names, is left out of the link.
 - `GATEHOUSE_CLOSURE=node` takes the links between code from the compiler's records (`testing/FR-12202`) in place of the text, and a selection first compiles each recorded package with a changed source. A file with no record keeps the links of its modules. `module` stays the default.
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).
 - `Gatehouse.Tests.SuiteChecks.tests/2` lists in `doubled` each tag key given twice at one level, and the tags above a `for` or `if` go to the first test inside it only.

@@ -93,6 +93,7 @@ defmodule Gatehouse.CodeLinks.DeclaredTest do
           module("A", """
           def routers, do: Finder.modules(exports: {:__routes__, 0})
           def ports, do: Finder.modules(behaviour: Port1)
+          def named, do: Finder.modules(exports: {:__routes__, 0}, named: ".Router")
           def asked(query), do: Finder.modules(query)
           def unmarked, do: Finder.others(exports: {:__routes__, 0})
           """),
@@ -110,12 +111,13 @@ defmodule Gatehouse.CodeLinks.DeclaredTest do
     routers = [{"lib/one.ex", {:all, [:One]}}, {"lib/two.ex", {:all, [:Two]}}]
     assert Enum.sort(declared(graph, "lib/a.ex", :A, :routers)) == routers
     assert Enum.sort(declared(graph, "lib/finder.ex", :Finder, :own)) == routers
+    assert Enum.sort(declared(graph, "lib/a.ex", :A, :named)) == routers
     assert declared(graph, "lib/a.ex", :A, :ports) == [{"lib/two.ex", {:all, [:Two]}}]
     assert declared(graph, "lib/a.ex", :A, :asked) == []
     assert declared(graph, "lib/a.ex", :A, :unmarked) == []
 
     # What the finder lists is followed by its callers; a query only the run knows is not.
-    assert graph.unresolved == ["lib/a.ex:4: A.asked/1 calls Finder.modules/1"]
+    assert graph.unresolved == ["lib/a.ex:5: A.asked/1 calls Finder.modules/1"]
   end
 
   @tag scenario: "testing/FR-12204/S2"

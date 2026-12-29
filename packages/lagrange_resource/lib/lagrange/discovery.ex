@@ -17,16 +17,33 @@ defmodule Lagrange.Discovery do
 
       Lagrange.Discovery.modules(behaviour: MyApp.Listener)
       Lagrange.Discovery.modules(exports: {:__routes__, 0})
+      Lagrange.Discovery.modules(exports: {:__routes__, 0}, named: ".Router")
+
+  A query loads every module it looks at. `named:`, second in the list, gives
+  the end of the name, and a module of another name is neither loaded nor
+  returned. The dependency graph ignores it and links each module that has the
+  behaviour or the function.
   """
-  @spec modules([{:behaviour, module()} | {:exports, {atom(), arity()}}, ...]) :: [module()]
-  def modules([{kind, wanted}]) when kind in [:behaviour, :exports] do
+  @spec modules([
+          {:behaviour, module()} | {:exports, {atom(), arity()}} | {:named, String.t()},
+          ...
+        ]) :: [module()]
+  def modules([{kind, wanted}]) when kind in [:behaviour, :exports],
+    do: modules([{kind, wanted}, named: ""])
+
+  def modules([{kind, wanted}, {:named, ending}]) when kind in [:behaviour, :exports] do
     listed =
       for {app, _description, _version} <- Application.loaded_applications(),
           module <- Application.spec(app, :modules) || [],
           do: module
 
     loaded = for {module, _file} <- :code.all_loaded(), do: module
-    modules = Enum.uniq(listed ++ loaded)
+
+    modules =
+      for module <- Enum.uniq(listed ++ loaded),
+          String.ends_with?(Atom.to_string(module), ending),
+          do: module
+
     Code.ensure_all_loaded(modules)
 
     modules |> Enum.filter(&has?(&1, kind, wanted)) |> Enum.sort()

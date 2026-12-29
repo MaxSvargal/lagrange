@@ -426,7 +426,7 @@ defmodule Lagrange.Platform.Application do
   defp unrouted_sources(%{sources: []}), do: :ok
 
   defp unrouted_sources(%{sources: sources}) do
-    routers = Lagrange.Discovery.modules(exports: {:__routes__, 0})
+    routers = Lagrange.Discovery.modules(exports: {:__routes__, 0}, named: ".Router")
 
     if routers == [] or Enum.any?(routers, &webhook_route?/1),
       do: :ok,

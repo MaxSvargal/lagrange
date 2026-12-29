@@ -7,6 +7,9 @@ defmodule Gatehouse.CodeLinks.Declared do
 
       Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)
       @gatehouse_finder {:modules, 1}
+
+  A query may end with a literal `named:`, the end of the names. The links
+  ignore it and go to every module of the behaviour or the function.
   """
 
   alias Gatehouse.RawFile

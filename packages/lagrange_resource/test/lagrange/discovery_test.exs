@@ -33,9 +33,38 @@ defmodule Lagrange.DiscoveryTest do
     assert Lagrange.Discovery.modules(exports: {:__hidden__, 0}) == []
   end
 
+  @tag :tmp_dir
+  @tag subject: "Lagrange.Discovery.modules/1"
+  test "a query with an end of the name loads no module of another name", %{tmp_dir: dir} do
+    named = define("Named.Router", "def __mounted__, do: :ok")
+    other = define("Named.Mounted", "def __mounted__, do: :ok", dir)
+
+    :ok = :application.load({:application, @app, modules: [other, named], vsn: ~c"1.0.0"})
+    on_exit(fn -> :application.unload(@app) end)
+
+    assert Lagrange.Discovery.modules(exports: {:__mounted__, 0}, named: ".Router") == [named]
+    refute :code.is_loaded(other)
+    assert Lagrange.Discovery.modules(exports: {:__mounted__, 0}) == [other, named]
+  end
+
   defp define(name, body) do
     name = "#{inspect(__MODULE__)}.#{name}"
     [{module, _}] = Code.compile_string("defmodule #{name} do\n@moduledoc false\n#{body}\nend")
+    module
+  end
+
+  # A module on the code path that is not loaded.
+  defp define(name, body, dir) do
+    name = "#{inspect(__MODULE__)}.#{name}"
+
+    [{module, beam}] =
+      Code.compile_string("defmodule #{name} do\n@moduledoc false\n#{body}\nend")
+
+    File.write!(Path.join(dir, "#{module}.beam"), beam)
+    Code.prepend_path(dir)
+    on_exit(fn -> Code.delete_path(dir) end)
+    :code.purge(module)
+    :code.delete(module)
     module
   end
 end

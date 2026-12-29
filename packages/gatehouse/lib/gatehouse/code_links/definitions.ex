@@ -195,7 +195,11 @@ defmodule Gatehouse.CodeLinks.Definitions do
 
   defp walk(_node, _line, acc), do: acc
 
-  # A literal query, which a finder answers (`testing/FR-12204`).
+  # A literal query, which a finder answers (`testing/FR-12204`). The end of the
+  # name it may give is left out: the link goes to each module of the kind.
+  defp asked([[{kind, wanted}, {:named, ending}]], callee, line) when is_binary(ending),
+    do: asked([[{kind, wanted}]], callee, line)
+
   defp asked([[{kind, wanted}]], {module, name}, line)
        when (kind == :behaviour and is_atom(wanted)) or (kind == :exports and is_tuple(wanted)),
        do: [{:find, {module, {name, {kind, wanted}}}, line}]
