@@ -23,9 +23,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   `approve(root, names, opts)` takes `by:` (`:person`), `actor:`
   (`Gatehouse.Actor.current/0`), `commit:` (`false`), `person:` and
   `trailers:`, a list of `{key, value}` appended to the commit's trailers,
-  `reapprove:` (`false`): with `true` an `in-progress` change is approved
-  on the same conditions as a draft and keeps its status, so an amended
-  proposed contract becomes its `contract.yaml` (`verification/FR-1103`),
+  `reapprove:` (`false`): with `true` an `approved` or `in-progress` change is
+  approved on the same conditions as a draft and keeps its status, so an amended
+  proposed contract becomes its `contract.yaml` (`verification/FR-1103`); an
+  approved change is refused without it, and with nothing in its proposed
+  folder, except by a rule (`verification/FR-1116`),
   a change whose delta modifies or removes a requirement of
   `openspec/guards.txt` is refused for `:orchestrator` and, approved by a
   person, records them as `guards:` in its `.openspec.yaml`, listed in the
@@ -331,12 +333,16 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp refusal(root, settings, {by, reapprove?, check?, narrow?}, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
+    approved? = status == "approved" and not match?({:rule, _}, by)
 
     cond do
       row.verdict not in [:ok, :draft_with_work] ->
         {"approve.status_check", "status check: " <> Status.reason(row, settings)}
 
-      status in settings[:reapprove_statuses] and not reapprove? ->
+      approved? and not Plan.waiting?(root, settings, change) ->
+        {"approve.nothing_waits", "is already approved and nothing waits in its proposed folder"}
+
+      (approved? or status in settings[:reapprove_statuses]) and not reapprove? ->
         {"approve.in_progress", "is #{status}; only a draft is approved"}
 
       status not in ["draft", "approved"] and status not in settings[:reapprove_statuses] ->

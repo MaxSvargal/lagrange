@@ -224,13 +224,13 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
     assert status(root) == "status: implemented\n"
   end
 
-  test "an approved change approved again without --reapprove meets the same rule", %{
+  test "an approved change approved again with --reapprove meets the same rule", %{
     tmp_dir: root
   } do
     fixture(root, "approved", %{"contract.yaml" => String.replace(@approved, @s1, "")})
 
     assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.narrows"]}} =
-             Approve.approve(root, ~w(a), actor: :person)
+             Approve.approve(root, ~w(a), actor: :person, reapprove: true)
 
     assert reason =~ "drops the scenario verification/FR-1008/S1"
   end
@@ -520,7 +520,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentScenariosTest do
     end
 
     @tag scenario: "verification/FR-1212/S2"
-    test "an approved change approved again without the flag meets the same rule", %{
+    test "an approved change approved again meets the same rule", %{
       tmp_dir: root
     } do
       approved = contract([scenario(1, "test/a_test.exs")])
@@ -530,7 +530,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentScenariosTest do
       })
 
       assert {:ok, %{approved: [], fixes: ["approve.narrows"]}} =
-               Approve.approve(root, ~w(a), actor: :person)
+               Approve.approve(root, ~w(a), actor: :person, reapprove: true)
 
       assert read(root, "contract.yaml") == approved
     end

@@ -242,15 +242,6 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
     assert File.read!(Path.join(root, "openspec/changes/a/proposed/contract.yaml")) == proposed
   end
 
-  test "an approved change with no proposed contract has nothing to commit", %{tmp_dir: root} do
-    fixture(root, ~w(a))
-    valid(root, "a", %{".openspec.yaml" => "status: approved\n"})
-    commit(root, "approved")
-
-    assert {:ok, %{approved: ["a"], commit: nil}} =
-             Approve.approve(root, ~w(a), commit: true, actor: :person)
-  end
-
   @named_proposal """
   ## Why
 
@@ -925,6 +916,55 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
                Approve.approve(root, ~w(b c), actor: :person)
 
       assert status(root, "b") =~ "status: approved\n"
+    end
+  end
+
+  describe "an approved change" do
+    defp approved_fixture(root, files, more) do
+      config(root, proposed_contract: "proposed/contract.yaml")
+      valid(root, "a", Map.put(files, ".openspec.yaml", "status: approved\n"))
+      for id <- more, do: valid(root, id)
+      git_init(root)
+      commit(root, "fixture")
+      git_out(root, ~w(rev-parse HEAD))
+    end
+
+    @tag scenario: "verification/FR-1116/S1"
+    test "is refused when nothing waits, also with --reapprove, and nothing is written", %{
+      tmp_dir: root
+    } do
+      head = approved_fixture(root, %{}, [])
+
+      for flags <- [[], ["--reapprove"]] do
+        assert {output, exit} = approve_task(root, "", ["a", "--commit" | flags])
+        assert exit != 0
+        assert output =~ "a  is already approved and nothing waits in its proposed folder"
+        refute output =~ ~r{^approved a$}m
+      end
+
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+
+    @tag scenario: "verification/FR-1116/S2"
+    test "is named while the draft beside it is approved in one commit", %{tmp_dir: root} do
+      approved_fixture(root, %{}, ~w(b))
+
+      assert {output, exit} = approve_task(root, "", ~w(a b --commit))
+      assert exit != 0
+      assert output =~ "approved b\n"
+      assert output =~ "a  is already approved"
+      assert status(root, "b") == "status: approved\n"
+      assert git_out(root, ~w(rev-list --count HEAD)) == "2\n"
+    end
+
+    test "with a proposed contract waiting is refused naming --reapprove", %{tmp_dir: root} do
+      approved_fixture(root, %{"proposed/contract.yaml" => @proposed}, [])
+
+      assert {output, exit} = approve_task(root, "", ~w(a --commit))
+      assert exit != 0
+      assert output =~ "a  is approved; only a draft is approved"
+      assert output =~ ~r/^fix: .*--reapprove/m
     end
   end
 end

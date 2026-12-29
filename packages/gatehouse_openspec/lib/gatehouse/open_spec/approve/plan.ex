@@ -64,6 +64,18 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
     end
   end
 
+  @doc "Whether the proposed folder of `change` holds anything to approve."
+  @spec waiting?(Path.t(), keyword(), map()) :: boolean()
+  def waiting?(root, settings, change) do
+    abs = Path.join(root, change.dir)
+    yaml = settings[:proposed_contract] || "proposed/contract.yaml"
+
+    case Path.dirname(yaml) do
+      "." -> File.regular?(Path.join(abs, yaml))
+      dir -> files(abs, dir) != []
+    end
+  end
+
   @doc "Makes the moves and removals of `plan` under `root`; returns the paths it touched."
   @spec apply!(Path.t(), t()) :: [Path.t()]
   def apply!(root, plan) do
