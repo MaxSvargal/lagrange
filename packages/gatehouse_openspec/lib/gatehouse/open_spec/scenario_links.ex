@@ -28,7 +28,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   @doc """
   Every link and subject finding over the project at `root`. A finding's
   rule is `unlinked`, `baselined_linked`, `stale_row`, `coverage`,
-  `orphan_key` or `subject`.
+  `orphan_key`, `subject` or `doubled_tag`.
   """
   @impl true
   @spec findings(Path.t()) :: [Finding.t()]
@@ -81,7 +81,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
     if cache?, do: Gatehouse.SourceCache.save()
 
     read_none(settings, known, tests, unlinked) ++
-      unlinked ++ stale ++ baselined_linked ++ coverage ++ keyed
+      unlinked ++ stale ++ baselined_linked ++ coverage ++ keyed ++ doubled_tags(tests)
   end
 
   # The `coverage:` rows (`verification/FR-1006`, `verification/FR-1007`):
@@ -230,6 +230,18 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
         key <- Enum.uniq(literal_keys(test)),
         finding = key_finding(test, key, known, defs),
         do: finding
+  end
+
+  defp doubled_tags(tests) do
+    for test <- tests, tag <- test.doubled, uniq: true do
+      finding(
+        :doubled_tag,
+        test.file,
+        tag.line,
+        "`@#{tag.tag} #{tag.key}:` is given twice and ExUnit keeps only the last: " <>
+          "write one `@#{tag.tag} #{tag.key}: [#{Enum.join(tag.values, ", ")}]`, or keep one value"
+      )
+    end
   end
 
   defp literal_keys(test), do: Enum.filter(test.keys || [], &is_binary/1) ++ test.prefixes

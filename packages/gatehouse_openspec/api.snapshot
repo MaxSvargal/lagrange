@@ -110,6 +110,7 @@ fun Gatehouse.OpenSpec.ObligationLock.write/1
 fun Gatehouse.OpenSpec.PendingGraders.tags/1
 fun Gatehouse.OpenSpec.PendingGraders.tags/2
 fun Gatehouse.OpenSpec.PendingGraders.tree_findings/1
+fun Gatehouse.OpenSpec.PromotedPointers.contract_tests/1
 fun Gatehouse.OpenSpec.PromotedPointers.fix/1
 fun Gatehouse.OpenSpec.PromotedPointers.fix/2
 fun Gatehouse.OpenSpec.PromotedPointers.id?/1
@@ -118,11 +119,13 @@ fun Gatehouse.OpenSpec.PromotedPointers.keys_in/1
 fun Gatehouse.OpenSpec.PromotedPointers.ledger/1
 fun Gatehouse.OpenSpec.PromotedPointers.outside/3
 fun Gatehouse.OpenSpec.PromotedPointers.read/2
+fun Gatehouse.OpenSpec.PromotedPointers.record/3
 fun Gatehouse.OpenSpec.PromotedPointers.rekey/1
 fun Gatehouse.OpenSpec.PromotedPointers.rekey/2
 fun Gatehouse.OpenSpec.PromotedPointers.rekey/3
 fun Gatehouse.OpenSpec.PromotedPointers.stale/1
 fun Gatehouse.OpenSpec.PromotedPointers.stale/2
+fun Gatehouse.OpenSpec.PromotedPointers.targets/2
 fun Gatehouse.OpenSpec.ProposedContract.diff/2
 fun Gatehouse.OpenSpec.ProposedContract.step/1
 fun Gatehouse.OpenSpec.Rate.changes/1

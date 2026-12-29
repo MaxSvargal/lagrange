@@ -122,7 +122,8 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
 
     try do
       with :ok <- base_tree(root, parent, spec_root, tmp),
-           true <- Enum.all?(archived, &(Archive.run(tmp, &1, validate: false) == :ok)) do
+           true <-
+             Enum.all?(archived, &(Archive.run(tmp, &1, validate: false, promote: false) == :ok)) do
         Enum.filter(paths, &(read.(&1) == File.read(replay_path(tmp, changes, &1))))
       else
         _ -> []
@@ -243,7 +244,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
       File.rm_rf!(Path.join(tmp, source))
       File.cp_r!(Path.join(root, dir), Path.join(tmp, source))
 
-      case Archive.run(tmp, Path.basename(source), validate: false) do
+      case Archive.run(tmp, Path.basename(source), validate: false, promote: false) do
         :ok -> {:cont, :ok}
         {:error, _} -> {:halt, :error}
       end

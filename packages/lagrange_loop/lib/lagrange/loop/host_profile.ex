@@ -199,8 +199,8 @@ defmodule Lagrange.Loop.HostProfile do
 
   @doc """
   The machine's one-minute load, its cores, whether a proof runs and the
-  share of CPU time stolen by the hypervisor (`coding-loop/FR-412`,
-  `coding-loop/FR-413`, `coding-loop/FR-523`): on Linux `/proc/loadavg`, an
+  share of CPU time stolen by the hypervisor (`coding-loop/FR-523`,
+  `coding-loop/FR-673`): on Linux `/proc/loadavg`, an
   active `prepush.slice` unit of any account (`proof_unit?/1`, else this
   account's `lagrange-prepush-*` user unit) and `steal/2` of `/proc/stat` since
   this process's previous reading, elsewhere `sysctl -n vm.loadavg`, a live
@@ -240,7 +240,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   @doc """
   Whether a `prepush.slice` unit of any account runs under the cgroup tree
-  at `root` (`coding-loop/FR-413`): a user manager's slice directory there
+  at `root` (`coding-loop/FR-673`): a user manager's slice directory there
   names each of its active units, and every account may read it.
   """
   @spec proof_unit?(Path.t()) :: boolean()

@@ -43,13 +43,14 @@ defmodule Lagrange.Loop.RehearsalScratchMixTest do
   @tag scenario: "coding-loop/FR-869/S1"
   test "the commands the coder's prompt orders run in the scratch checkout", %{dir: dir} do
     ordered =
-      ~r/`mix ([a-z._]+(?: --[a-z]+ [A-Z]+)?)`/
+      ~r/`mix ([^`]+)`/
       |> Regex.scan(Prompt.system(), capture: :all_but_first)
       |> List.flatten()
       |> Enum.uniq()
 
     assert "format" in ordered
     assert "test" in ordered
+    assert "lagrange.where" in ordered
     test = self()
 
     result =

@@ -4,6 +4,10 @@
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_health_seat_disk_incremental_test.exs test/loop_host_health_seat_disk_test.exs` green (Linux: GNU stat and flock; run on the check host).
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- the lock is never taken, and the deadline is never read
   Caught-by: packages/lagrange_host/test/loop_host_health_seat_disk_incremental_test.exs -- `deployment/FR-9393/S1` (`du` ran), `deployment/FR-9393/S2` (both seats measured at once)
+- [x] 1.2 Write "a seat whose walk the budget cuts keeps its last line, and with none shows what was read" and "a seat of which nothing was read is unread" (`deployment/FR-9393`) in `packages/lagrange_host/test/loop_host_health_seat_disk_incremental_test.exs`. Then let `lagrange-health-units` end only `du` at the deadline and keep the seat's last line, else the sum `du` reached (`scr/001-a-walk-the-budget-cuts-reads-as-a-seat-nobody-can-read.md`). {tokens: 20000} {tier: standard}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_health_seat_disk_incremental_test.exs test/loop_host_health_seat_disk_test.exs` green (Linux; run on the check host).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- the script as it was before this task: the timeout ends `du` and its reader together
+  Caught-by: packages/lagrange_host/test/loop_host_health_seat_disk_incremental_test.exs -- "a seat whose walk the budget cuts keeps its last line, and with none shows what was read" (`unread`)
 
 ## 2. The keeper (`deployment/FR-9393`)
 

@@ -64,8 +64,7 @@ defmodule Lagrange.Loop.GateOnceTest do
   defp redden(c, found),
     do: Map.merge(c, %{passed: false, findings: found, failing: Enum.map(found, & &1.step)})
 
-  @tag scenario: "coding-loop/FR-2145/S1"
-  @tag scenario: "coding-loop/FR-2146/S1"
+  @tag scenario: ["coding-loop/FR-2145/S1", "coding-loop/FR-2146/S1"]
   test "a task commit starts no full gate and the end gate runs once", %{dir: dir} do
     test = self()
 

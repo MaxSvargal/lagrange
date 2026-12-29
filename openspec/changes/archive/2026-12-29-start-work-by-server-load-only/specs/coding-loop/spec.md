@@ -1,3 +1,8 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: `coding-loop/FR-523` - the load bound reads the load net of steal, and a host may set it`
+- TO: `### Requirement: `coding-loop/FR-523` - the load is read net of steal, holds no turn, and a host may set the bound`
+
 ## ADDED Requirements
 
 ### Requirement: `coding-loop/FR-1922` - a new turn waits while this machine pages

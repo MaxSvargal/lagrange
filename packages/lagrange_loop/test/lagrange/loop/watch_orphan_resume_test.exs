@@ -304,7 +304,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
 
     unit_tick(root, bin)
 
-    assert [call] = calls(bin)
+    assert [call] = Enum.reject(calls(bin), &(&1 =~ "--unit lagrange-train-review-"))
     assert call =~ "--unit lagrange-answer-#{short} "
     assert alerts.() == []
   end

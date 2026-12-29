@@ -85,6 +85,25 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
     assert readonly(root) == :ok
   end
 
+  @tag subject: "verification/FR-9155/a-promoted-contract-test"
+  test "a contract test the archive promoted passes, its file gone", %{tmp_dir: root} do
+    put(root, "live_test.exs", "defmodule LiveTest do\nend\n")
+    put(root, "openspec/promoted.tsv", "2020-01-01-c\tcontract/c_test.exs\tlive_test.exs\n")
+
+    dir =
+      repo!(root, @contract ++ ["openspec/changes/*/contract/**", "openspec/specs/**"], %{
+        "contract.yaml" =>
+          "status: approved\nscenarios:\n  - id: fixture-orders/FR-002/S1\n    test: contract/c_test.exs\n",
+        "contract/c_test.exs" => "defmodule CTest do\nend\n",
+        "specs/orders/spec.md" => @delta
+      })
+
+    refute File.exists?(Path.join(root, "#{dir}/contract"))
+    assert readonly(root) == :ok
+    commit(root, "c: archive")
+    assert readonly(root) == :ok
+  end
+
   @tag scenario: "verification/FR-9155/S2"
   test "a contract file edited in the move blocks", %{tmp_dir: root} do
     dir = repo!(root, @contract, @contract_files)

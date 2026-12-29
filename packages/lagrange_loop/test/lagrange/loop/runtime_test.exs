@@ -87,8 +87,7 @@ defmodule Lagrange.Loop.RuntimeTest do
     %{root: root, share: share, running: running, dropin: dropin, env: env}
   end
 
-  @tag scenario: "coding-loop/FR-10244/S1"
-  @tag scenario: "coding-loop/FR-10319/S3"
+  @tag scenario: ["coding-loop/FR-10244/S1", "coding-loop/FR-10319/S3"]
   test "a moved pin gets its runtime copy, build root and unit", %{dir: dir} do
     {url, _a, b} = lagrange(dir)
     h = host(dir)
@@ -145,8 +144,7 @@ defmodule Lagrange.Loop.RuntimeTest do
     assert File.read!(Path.join(include, "yamerl_constr.hrl")) == "hrl"
   end
 
-  @tag scenario: "coding-loop/FR-10244/S2"
-  @tag scenario: "coding-loop/FR-10319/S2"
+  @tag scenario: ["coding-loop/FR-10244/S2", "coding-loop/FR-10319/S2"]
   test "a failed compile leaves the unit as it was", %{dir: dir} do
     {url, _a, b} = lagrange(dir)
     h = host(dir)
@@ -180,8 +178,7 @@ defmodule Lagrange.Loop.RuntimeTest do
     assert older -- File.ls!(h.share) == older
   end
 
-  @tag scenario: "coding-loop/FR-10244/S3"
-  @tag scenario: "coding-loop/FR-10316/S1"
+  @tag scenario: ["coding-loop/FR-10244/S3", "coding-loop/FR-10316/S1"]
   test "the watch runs the commit its code was compiled from, not the lock's", %{dir: dir} do
     {url, _a, b} = lagrange(dir)
     root = Path.join(dir, "product")
@@ -195,9 +192,7 @@ defmodule Lagrange.Loop.RuntimeTest do
     assert Runtime.copy(root, %{"LAGRANGE_PATH" => Path.join(dir, "lagrange")}) == nil
   end
 
-  @tag scenario: "coding-loop/FR-10316/S2"
-  @tag scenario: "coding-loop/FR-10315/S1"
-  @tag scenario: "coding-loop/FR-10317/S1"
+  @tag scenario: ["coding-loop/FR-10316/S2", "coding-loop/FR-10315/S1", "coding-loop/FR-10317/S1"]
   test "a declared unit with no copy gets its first one, whose refs the upgrade can fetch", %{
     dir: dir
   } do

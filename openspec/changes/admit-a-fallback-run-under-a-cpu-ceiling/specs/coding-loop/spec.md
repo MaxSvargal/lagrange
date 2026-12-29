@@ -21,7 +21,7 @@ work tree each have `LAGRANGE_MIX_DISK_FLOOR_KB` (8 GB) free; the load average i
 test. A run on the loop host SHALL hold one of the host's
 `LAGRANGE_MIX_LOCAL_SLOTS` fallback slots (the cores divided by 4, at least
 1), taken only once the room test passes, and SHALL run at the lowest
-priority, nice 19 and, where a systemd user scope starts, `CPUWeight=idle`.
+priority, nice 19, in the cgroup of its caller (`deployment/FR-2640`).
 The same room and slot admit a light gate's run in the warm checkout
 (`deployment/FR-2022`). A run on the loop host SHALL use the deps of its
 tree's `mix.lock`, fetched into the shim's cache keyed by that lock,
@@ -48,7 +48,7 @@ floor are role settings.
 #### Scenario: every seat busy and the loop host's CPU under the ceiling {#coding-loop/FR-1919/S2}
 - **GIVEN** a check host that refuses for busy seats and a loop host whose CPU is 79% busy
 - **WHEN** a mix command runs
-- **THEN** it runs on the loop host as a fallback in an idle scope, says `build:fallback:130` once naming the busy seats, and never on the seat
+- **THEN** it runs on the loop host as a fallback at nice 19, says `build:fallback:130` once naming the busy seats, and never on the seat
 
 #### Scenario: every seat busy and the loop host's CPU at the ceiling {#coding-loop/FR-1919/S3}
 - **GIVEN** a check host that refuses once for busy seats and a loop host whose CPU is 80% busy
