@@ -10,6 +10,7 @@ defmodule Gatehouse.CodeLinks.Graph do
   """
 
   alias Gatehouse.CodeLinks.Declared
+  alias Gatehouse.CodeLinks.Rules
   alias Gatehouse.CodeLinks.Unresolved
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Reach
@@ -68,33 +69,43 @@ defmodule Gatehouse.CodeLinks.Graph do
       )
       |> Enum.map(fn {:ok, found} -> found end)
 
-    links =
-      Enum.concat([
-        Enum.flat_map(from_code, &elem(&1, 0)),
-        Enum.flat_map(bare, &unrecorded(&1, places)),
-        for({from, tos} <- reach.edges, to <- tos, do: {from, to, :source}),
-        configured(closure, projects, places),
-        for(
-          {from, path, module} <- Declared.found(code, finders),
+    found =
+      for {from, path, module} <- Declared.found(code, finders),
           node <- code_node(from, path),
           to <- nodes({module, :all}, nil, places),
-          do: {node, to, :declared}
-        ),
-        for(
-          {node, to} <- Declared.strings(closure),
+          do: {node, to}
+
+    strings =
+      for {rule, node, to} <- Declared.strings(closure),
           to <- if(is_list(elem(to, 0)), do: named(to, places), else: [to]),
-          do: {node, to, :source}
-        ),
-        for(
-          {from, to, source} <- given,
+          do: {rule, [{node, to}]}
+
+    by_rule =
+      [
+        code: Enum.flat_map(from_code, &elem(&1, 0)),
+        no_record: Enum.flat_map(bare, &unrecorded(&1, places)),
+        text: for({from, tos} <- reach.edges, to <- tos, do: {from, to}),
+        port: ports(reach, places),
+        configured: configured(closure, projects, places),
+        finder: found
+      ] ++ strings
+
+    sources = Map.new(Rules.all(), &{&1.name, &1.source})
+
+    derived =
+      for {rule, links} <- by_rule,
+          source = Map.fetch!(sources, rule),
+          {from, to} <- links,
+          do: {from, to, source}
+
+    recorded =
+      for {from, to, source} <- given,
           node <- nodes(from, nil, places),
           to <- nodes(to, elem(node, 0), places),
           do: {node, to, source}
-        )
-      ])
 
     %__MODULE__{
-      links: Enum.reduce(links, %{}, &add/2),
+      links: Enum.reduce(derived ++ recorded, %{}, &add/2),
       unrecorded: bare |> Map.keys() |> MapSet.new(),
       unresolved:
         for(
@@ -190,11 +201,11 @@ defmodule Gatehouse.CodeLinks.Graph do
           from <- from(from, kind, driven),
           node <- code_node(from, path),
           to <- nodes(to, path, places),
-          do: {node, to, :compiler}
+          do: {node, to}
 
     links ++
       Enum.flat_map(record.modules, &inside(&1, path, places)) ++
-      [{{:source, path}, {path, :top}, :compiler}]
+      [{{:source, path}, {path, :top}}]
   end
 
   # What a body runs on the lines of an attribute's value belongs to the attribute.
@@ -242,14 +253,11 @@ defmodule Gatehouse.CodeLinks.Graph do
     %{names: names, public: public} = places[parts][path]
     [body, all] = [{path, {:body, parts}}, {path, {:all, parts}}]
 
-    links =
-      for(name <- names, do: {{path, {:fun, parts, name}}, body}) ++
-        for(name <- names, do: {{:source, path}, {path, {:fun, parts, name}}}) ++
-        for(name <- public, do: {all, {path, {:fun, parts, name}}}) ++
-        for(from <- implemented(module, names, places), do: {from, all}) ++
-        [{all, body}, {{:source, path}, all}]
-
-    for {from, to} <- links, do: {from, to, :compiler}
+    for(name <- names, do: {{path, {:fun, parts, name}}, body}) ++
+      for(name <- names, do: {{:source, path}, {path, {:fun, parts, name}}}) ++
+      for(name <- public, do: {all, {path, {:fun, parts, name}}}) ++
+      for(from <- implemented(module, names, places), do: {from, all}) ++
+      [{all, body}, {{:source, path}, all}]
   end
 
   # A protocol's implementation hangs on the body of the type it is for, or on
@@ -285,11 +293,8 @@ defmodule Gatehouse.CodeLinks.Graph do
           from <- located(target, :body, path, places),
           do: {from, {path, {:all, impl}}}
 
-    links =
-      Enum.flat_map(own, &[{&1, {:source, path}}, {{:source, path}, &1}]) ++
-        Enum.concat(named) ++ implemented
-
-    for {from, to} <- links, do: {from, to, :module}
+    Enum.flat_map(own, &[{&1, {:source, path}}, {{:source, path}, &1}]) ++
+      Enum.concat(named) ++ implemented
   end
 
   # The module `parts` names, or the longest prefix the repository defines.
@@ -298,29 +303,30 @@ defmodule Gatehouse.CodeLinks.Graph do
     Enum.find([parts | shorter], &is_map_key(places, &1))
   end
 
-  # The modules a configuration names, for each test of its project, and the ports.
-  defp configured(closure, projects, places) do
-    ports =
-      for {port, targets} <- closure.reach.wiring,
-          from <- located(port, :body, nil, places),
-          target <- targets,
-          known = known(target, places),
-          to <- located(known, :all, nil, places),
-          do: {from, to, :config}
+  defp ports(reach, places) do
+    for {port, targets} <- reach.wiring,
+        from <- located(port, :body, nil, places),
+        target <- targets,
+        known = known(target, places),
+        to <- located(known, :all, nil, places),
+        do: {from, to}
+  end
 
+  # The modules a configuration names, for each test of its project.
+  defp configured(closure, projects, places) do
     named =
       for {file, record} <- projects,
           {{:application, _}, :name, to, _} <- record.links,
           to <- nodes(to, nil, places),
-          do: {{file, :top}, to, :config}
+          do: {{file, :top}, to}
 
     read =
       for {file, tests} <- tested(closure),
           is_map_key(projects, file),
           test <- tests,
-          do: {{:source, test}, {file, :top}, :config}
+          do: {{:source, test}, {file, :top}}
 
-    ports ++ named ++ read
+    named ++ read
   end
 
   @doc "The project file of each app with the tests it runs."

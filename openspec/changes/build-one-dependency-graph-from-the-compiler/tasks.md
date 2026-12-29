@@ -103,7 +103,16 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:159 -- "a module whose compile is driven"
   Fault-injection: packages/gatehouse/lib/gatehouse/code_links/graph.ex:181 -- what an attribute's value calls belongs to the body
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:108 -- "an attribute a reached function reads"
-- [ ] 2.4 Write `testing/FR-12207/S1` and `S2` first in `packages/gatehouse/test/gatehouse/code_links/rules_test.exs`, then keep the rules in one list with fixture and miss, and add `--stats --base`. Rung: `table`, with the numbers 100, 105 and 106. Oracle: the spec's numbers. Fault-injection plan: compare the sum over packages in place of each package, and S2 fails. Verify S1 and S2. {tier: standard} {after: 2.3}
+- [x] 2.4 Write `testing/FR-12207/S1` and `S2` first in `packages/gatehouse/test/gatehouse/code_links/rules_test.exs`, then keep the rules in one list with fixture and miss, and add `--stats --base`. Rung: `table`, with the numbers 100, 105 and 106. Oracle: the spec's numbers. Fault-injection plan: compare the sum over packages in place of each package, and S2 fails. Verify S1 and S2. {tier: standard} {after: 2.3}
+  Verify: `mix test test/gatehouse/code_links test/gatehouse/tests test/gatehouse/first_red_test.exs` in packages/gatehouse, 558 passed.
+  MEASURED 2026-12-30: the ten rules are in `Gatehouse.CodeLinks.Rules`, and a link of a rule the list does not hold raises. Five moved from an existing reader. The misses of the other five come from the traced runs with that one rule left out: missed calls rise for `configured` from 0 to 205 in admin_kit, 0 to 44 in kernel and 202 to 550 in engine, for `finder` 202 to 218 in engine, for `step` 0 to 27 in gatehouse, for `template` 0 to 7 in kernel. The miss of `module_name` is one of the 4 of gatehouse in 2.3's record.
+  MEASURED 2026-12-30: with every rule the misses are those of 2.3, 0 in gatehouse, admin_kit and kernel and 202 in engine. `--stats --base` against a commit of this same tree exits 0 in 146 s with the same figures for each of the 29 packages; with each finder made to link to every module it exits 1 and names the packages. A base older than this task prints no figures and is refused. 2315 of the files had no compiler record in both trees: such a file has the links of its whole module, so its figure is the wide one on both sides until the records are written.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex:143 -- the sum over packages is compared in place of each package
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/rules_test.exs:51 -- "testing/FR-12207/S2 a package whose mean rises by more than 5 % is named"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/rules.ex:106 -- a rule with no miss is not asked for one
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/rules_test.exs:15 -- "testing/FR-12207/S1 a rule with no fixture and one with no miss are named with what they lack"
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.reach.ex:73 -- `--base` compares nothing
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/rules_test.exs:67 -- "`--stats --base` exits non-zero for a package wider than at the base"
 
 ## 3. The recorded runs
 

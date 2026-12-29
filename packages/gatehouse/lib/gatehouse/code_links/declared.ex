@@ -46,10 +46,10 @@ defmodule Gatehouse.CodeLinks.Declared do
   defp has?(module, {:exports, {name, arity}}), do: {:def, name, arity} in module.functions
 
   @doc """
-  `{node, to}` for each string of the scans and of the templates they name,
-  `to` being a node or `{module, what}` in the terms of `Gatehouse.Tests.Reach`.
+  `{rule, node, to}` for each string of the scans and of the templates they
+  name, `rule` being one of `Gatehouse.CodeLinks.Rules` and `to` a node or `{module, what}` in the terms of `Gatehouse.Tests.Reach`.
   """
-  @spec strings(%Closure.Graph{}) :: [{tuple(), tuple()}]
+  @spec strings(%Closure.Graph{}) :: [{atom(), tuple(), tuple()}]
   def strings(%{reach: reach, settings: settings, root: root}) do
     tasks = Reach.task_names(reach.mods)
     templates = templates(reach.files, settings)
@@ -67,8 +67,10 @@ defmodule Gatehouse.CodeLinks.Declared do
           {local, refs} <- scan.refs,
           runs? <- [test? or Reach.evaluates?(scan, local)],
           {_, _} = ref <- refs,
-          to <- string(ref, test?, runs?, known) ++ template(ref, app, templates),
-          do: {{path, local}, to}
+          {rule, tos} <-
+            [template: template(ref, app, templates)] ++ string(ref, test?, runs?, known),
+          to <- tos,
+          do: {rule, {path, local}, to}
 
     staged =
       for {path, scan} <- reach.scans,
@@ -76,9 +78,9 @@ defmodule Gatehouse.CodeLinks.Declared do
           {local, refs} <- scan.refs,
           {:step, _step, task} <- refs,
           to <- Map.get(known.tasks, task, []),
-          do: {{path, local}, to}
+          do: {:task, {path, local}, to}
 
-    named ++ staged ++ called(root, for({_, {path, :file}} <- named, uniq: true, do: path))
+    named ++ staged ++ called(root, for({_, _, {path, :file}} <- named, uniq: true, do: path))
   end
 
   # The tasks each step of a library's table runs, by the step's name.
@@ -92,18 +94,18 @@ defmodule Gatehouse.CodeLinks.Declared do
         do: (steps -> Map.update(steps, step, [{module, :all}], &[{module, :all} | &1]))
   end
 
-  defp string({:run, name}, _test?, _runs?, known), do: Map.get(known.tasks, name, [])
+  defp string({:run, name}, _test?, _runs?, known), do: [task: Map.get(known.tasks, name, [])]
 
   defp string({:run_step, names}, _test?, _runs?, known),
-    do: names |> String.split(",") |> Enum.flat_map(&Map.get(known.steps, &1, []))
+    do: [step: names |> String.split(",") |> Enum.flat_map(&Map.get(known.steps, &1, []))]
 
   defp string({:task, name}, test?, true, known) do
     steps = if test?, do: Map.get(known.steps, name, []), else: []
-    Map.get(known.tasks, name, []) ++ steps
+    [task: Map.get(known.tasks, name, []), step: steps]
   end
 
   defp string({:string, name}, true, _runs?, known),
-    do: Map.get(known.modules, name, []) ++ Map.get(known.steps, name, [])
+    do: [module_name: Map.get(known.modules, name, []), step: Map.get(known.steps, name, [])]
 
   defp string(_ref, _test?, _runs?, _known), do: []
 
@@ -140,7 +142,7 @@ defmodule Gatehouse.CodeLinks.Declared do
         ref <- refs,
         to <- code(ref),
         uniq: true,
-        do: {{path, :file}, to}
+        do: {:template, {path, :file}, to}
   end
 
   defp code({:call, module, name}), do: [{module, {name, 0}}]
