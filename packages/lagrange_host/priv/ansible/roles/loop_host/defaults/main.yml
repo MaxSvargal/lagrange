@@ -181,6 +181,8 @@ lagrange_loop_deploy_after_landing: true
 # The mirror whose landed main this host converges itself from, as root (`deployment/FR-12260`), by its row's name;
 # empty converges nothing. Whatever lands on that main then runs here as root.
 lagrange_loop_self_converge: ""
+# The tags that converge plays: a host that only checks sets `lane_gate`.
+lagrange_loop_self_converge_tags: base,loop_host
 lagrange_loop_self_converge_bin: /usr/local/sbin/lagrange-self-converge
 lagrange_loop_self_converge_kit: /etc/lagrange/self-converge
 lagrange_loop_self_converge_state: /var/lib/lagrange-self-converge

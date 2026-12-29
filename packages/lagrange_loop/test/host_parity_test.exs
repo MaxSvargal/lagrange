@@ -71,7 +71,16 @@ defmodule Lagrange.Loop.HostParityTest do
     root = Path.join(home, "_loop")
     profile = Path.join(root, "loop_host.exs")
     File.mkdir_p!(root)
-    File.write!(profile, "[name: #{inspect(name)}, service: :#{service}, root: #{inspect(root)}]")
+    # The run's own database: with none named, each read of the profile probes localhost
+    # for 2 s and `setup` starts the loop's own Postgres in Docker.
+    settings = [
+      name: name,
+      service: service,
+      root: root,
+      database: Lagrange.Loop.Repo.config()[:url]
+    ]
+
+    File.write!(profile, inspect(settings))
 
     %{
       home: home,
@@ -181,7 +190,7 @@ defmodule Lagrange.Loop.HostParityTest do
     {records(host, loop), host}
   end
 
-  @tag scenario: "coding-loop/FR-142/S1"
+  @tag scenario: ["coding-loop/FR-142/S1", "testing/FR-12276/S2"]
   test "the local and the staging-like host leave the same records", %{dir: dir} do
     {local, local_host} = local_run(dir, scenario(false))
     {staging, staging_host} = staging_run(dir, scenario(false))

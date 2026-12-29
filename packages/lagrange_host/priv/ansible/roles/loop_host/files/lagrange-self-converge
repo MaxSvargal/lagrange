@@ -6,12 +6,14 @@
 #
 # The mirror's post-receive hook writes the sha a push moved main to in STATE/request/sha, a directory only the loop
 # owner writes. This takes the newest sha there. A sha the mirror's main does not hold, or one that does not descend
-# from the commit this host was last converged to, is refused. When neither the roles nor services.env differ between
+# from the commit this host was last converged to, is refused. When nothing its converge.paths names differs between
 # the two commits, the play runs only the tasks that bring the steward's own checkout to the commit, since the steward
-# runs from that code (deployment/FR-12260). Otherwise it runs whole. The roles of that commit, and nothing else of it,
+# runs from that code; a host whose tags lack loop_host has no steward and moves only its source record. Otherwise it
+# runs whole. Those paths of that commit, and nothing else of it,
 # are unpacked in STATE/src and the play the last operator converge left in KIT (its playbook, inventory, collections
-# and vars.json) runs here with them. Each request ends in one `converge` verdict row. A refused or failed one exits 1,
-# so the failed unit is an alert in the inbox (deployment/FR-1616), and the next landing starts from the same commit.
+# and vars.json) runs here with them, under the tags of LAGRANGE_SELF_CONVERGE_TAGS. Each request ends in one
+# `converge` verdict row. A refused or failed one exits 1, so the failed unit is an alert in the inbox
+# (deployment/FR-1616), and the next landing starts from the same commit.
 set -uo pipefail
 
 [ $# -eq 2 ] || { printf 'usage: lagrange-self-converge MIRROR HOST\n' >&2; exit 2; }
@@ -21,7 +23,7 @@ kit="${LAGRANGE_SELF_CONVERGE_KIT:-/etc/lagrange/self-converge}"
 state="${LAGRANGE_SELF_CONVERGE_STATE:-/var/lib/lagrange-self-converge}"
 source="${LAGRANGE_SOURCE_FILE:-/etc/lagrange/lagrange-source}"
 verdict="${LAGRANGE_VERDICT:-/usr/local/bin/lagrange-verdict}"
-paths=(':(glob)packages/*/priv/ansible/**' services.env)
+tags="${LAGRANGE_SELF_CONVERGE_TAGS:-base,loop_host}"
 name="$(basename "$mirror" .git)"
 
 mgit() { git --git-dir="$mirror" "$@"; }
@@ -54,7 +56,7 @@ play() {
 
 # One request for $1.
 converge() {
-  local sha="$1" from tags=base,loop_host run="${INVOCATION_ID:-$$}-${1:0:8}" log="$state/logs/converge-${1:0:8}.log" why
+  local sha="$1" from tags="$tags" run="${INVOCATION_ID:-$$}-${1:0:8}" log="$state/logs/converge-${1:0:8}.log" why paths
   refuse() {
     printf 'converge %s refused: %s\n' "${sha:0:8}" "$1" >&2
     row end converge "$sha" "$run" 1 repo="$name" status=red failed="$2" note="$1"
@@ -66,18 +68,25 @@ converge() {
   mgit merge-base --is-ancestor "$from" "$sha" 2>/dev/null \
     || { refuse "it does not descend from the converged ${from:0:8}" ancestry; return 1; }
   renew "$sha"
-  ! mgit diff --quiet "$from" "$sha" -- "${paths[@]}" || tags=steward_checkout
-  mkdir -p "$state/logs"
-  row started converge "$sha" "$run" repo="$name" log="$log"
-  if ! (play "$sha" "$tags") > "$log" 2>&1; then
-    why="$(grep -E '^(fatal|failed|ERROR)' "$log" | tail -n 1)"
-    refuse "$(printf '%s' "${why:-$(tail -n 1 "$log")}" | tr '"\\' "' " | cut -c 1-300); log $log" play
-    return 1
+  mapfile -t paths < <(mgit show "$sha:packages/lagrange_host/priv/ansible/converge.paths" 2>/dev/null)
+  [ "${#paths[@]}" -gt 0 ] || { refuse "it has no converge.paths" paths; return 1; }
+  if mgit diff --quiet "$from" "$sha" -- "${paths[@]}"; then
+    case ",$tags," in *,loop_host,*) tags=steward_checkout ;; *) tags="" ;; esac
+  fi
+  if [ -n "$tags" ]; then
+    mkdir -p "$state/logs"
+    row started converge "$sha" "$run" repo="$name" log="$log"
+    if ! (play "$sha" "$tags") > "$log" 2>&1; then
+      why="$(grep -E '^(fatal|failed|ERROR)' "$log" | tail -n 1)"
+      refuse "$(printf '%s' "${why:-$(tail -n 1 "$log")}" | tr '"\\' "' " | cut -c 1-300); log $log" play
+      return 1
+    fi
   fi
   # The whole play writes the source record itself.
-  [ "$tags" != steward_checkout ] \
-    || { sed -i.old -e "s/^commit .*/commit $sha/" -e "s/^ref .*/ref main/" "$source" && rm -f "$source.old"; }
-  row end converge "$sha" "$run" 0 repo="$name" log="$log" note="$tags from ${from:0:8}"
+  case "$tags" in '' | steward_checkout)
+    sed -i.old -e "s/^commit .*/commit $sha/" -e "s/^ref .*/ref main/" "$source" && rm -f "$source.old" ;;
+  esac
+  row end converge "$sha" "$run" 0 repo="$name" log="$log" note="${tags:-the source record alone} from ${from:0:8}"
   printf '%s\n' "$sha" > "$state/done.new" && mv "$state/done.new" "$state/done"
   printf 'converge %s done\n' "${sha:0:8}"
 }

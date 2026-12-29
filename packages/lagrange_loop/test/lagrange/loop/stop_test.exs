@@ -12,7 +12,8 @@ defmodule Lagrange.Loop.StopTest do
   # a live loop on `c` run by unit `lagrange-loop-<run>` whose branch holds
   # two task commits, with its open task run and the loop host's claim.
   defp fixture(dir, opts \\ []) do
-    root = repo!(dir, %{"c" => planned()}, Keyword.take(opts, [:config]))
+    meta = Keyword.get(opts, :meta, "status: approved\n")
+    root = repo!(dir, %{"c" => planned(meta)}, Keyword.take(opts, [:config]))
     remote = Path.join(dir, "shared.git")
     git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "server", remote])
@@ -92,7 +93,7 @@ defmodule Lagrange.Loop.StopTest do
   end
 
   defp stop(f, opts),
-    do: Stop.run(f.root, f.run, [path: f.bin, timeout: 2_000] ++ opts)
+    do: Stop.run(f.root, f.run, [path: f.bin] ++ opts)
 
   defp claim_ref(f),
     do: git!(Path.dirname(f.remote), ["--git-dir", f.remote, "for-each-ref", "refs/claims/c"])
@@ -226,7 +227,7 @@ defmodule Lagrange.Loop.StopTest do
                "  change:c: set by orchestrator: stop --hold: c is worked outside the loop; lift with mix lagrange.loop resume --change c"
     end
 
-    @tag scenario: "coding-loop/FR-396/S2"
+    @tag scenario: ["coding-loop/FR-396/S2", "coding-loop/FR-12423/S1"]
     test "resume --change hands the change back", %{dir: dir} do
       f = fixture(dir)
       assert {:ok, _} = stop(f, hold: "c", release: true)
@@ -245,6 +246,18 @@ defmodule Lagrange.Loop.StopTest do
       assert tick(f.root).start == [["c"]]
       assert_received {:started, "code", ["c"], opts}
       assert opts[:from]["c"] == f.branch
+    end
+
+    @tag scenario: "coding-loop/FR-12423/S2"
+    test "resume --change hands back a change already in progress", %{dir: dir} do
+      f = fixture(dir, meta: "status: in-progress\n")
+      assert {:ok, _} = stop(f, hold: "c", release: true)
+      assert tick(f.root).start == []
+
+      mix_loop(f.root, f.bin, ["resume", "--change", "c"])
+
+      assert tick(f.root).start == [["c"]]
+      assert_received {:started, "code", ["c"], _}
     end
 
     @tag scenario: "coding-loop/FR-396/S3"

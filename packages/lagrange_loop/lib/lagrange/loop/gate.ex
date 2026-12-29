@@ -151,7 +151,7 @@ defmodule Lagrange.Loop.Gate do
   the loop's staging and landing prepush): a remote win runs `mix
   gatehouse.remote prepush --seat NAME` and takes no local heavy seat.
 
-  While the loop host's one-minute load per core, net of steal, is over
+  While the loop host's one-minute load per core left by steal is over
   `:route_floor` (`coding-loop/FR-764`; nil or 0 keeps the route above;
   `:load_reader` replaces `HostProfile.reading/0`), a remote seat's run
   boots no Mix here: `Lagrange.Loop.Gate.Bundle` sends the worktree's tree,
@@ -287,7 +287,7 @@ defmodule Lagrange.Loop.Gate do
     with floor when is_number(floor) and floor > 0 <- opts[:route_floor],
          %{load: load, cores: cores} = reading when cores > 0 <-
            (opts[:load_reader] || (&HostProfile.reading/0)).(),
-         per_core = load * (1 - Map.get(reading, :steal, 0)) / cores,
+         per_core = load / LoadAdmission.cores(reading),
          true <- per_core > floor do
       {per_core, floor}
     else

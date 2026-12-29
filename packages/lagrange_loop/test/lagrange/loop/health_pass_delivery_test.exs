@@ -2,6 +2,7 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
   # protects: coding-loop/FR-1915 a host source record, a checkout or the pin of a watched
   # product that green moved past over the bound ago is one delivery:lag:WHAT alert, timed
   # by green's reflog; within the bound, at green, or with no green it is none.
+  # protects: coding-loop/FR-12420 the roles it compares are those converge.paths of the checkout names.
   # protects: coding-loop/FR-2134 a lane-gate stamp, the host's own or a check host's, that
   # lacks the host's pin over the bound after the pin moved is one delivery:stamp:HOST alert;
   # a host that does not answer is one on its third pass.
@@ -12,6 +13,7 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
   alias Lagrange.Loop.HealthPass
 
   @role "packages/lagrange_host/priv/ansible/roles/loop_host/files/gate"
+  @paths "packages/lagrange_host/priv/ansible/converge.paths"
   @t0 ~U[2026-11-29 12:00:00Z]
   @green "refs/remotes/origin/green"
 
@@ -20,6 +22,10 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
     File.mkdir_p!(root)
     git!(root, ["init", "-q", "-b", "main"])
     git!(root, ["config", "core.logAllRefUpdates", "true"])
+    paths = Path.join(root, @paths)
+    File.mkdir_p!(Path.dirname(paths))
+    File.cp!(Path.expand("../../#{@paths}"), paths)
+    git!(root, ["add", @paths])
     old = commit!(root, "a", -600)
     mid = commit!(root, "b", -180)
     new = commit!(root, @role, -60)
@@ -205,6 +211,14 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
     assert stamps(ctx, ctx.new, host_repo: repo) == []
     assert [%{cause: cause}] = stamps(ctx, ctx.mid, host_repo: repo)
     assert cause =~ short(ctx.mid)
+  end
+
+  @tag scenario: "coding-loop/FR-12420/S1"
+  test "the roles are those converge.paths of the checkout names", ctx do
+    code = commit!(ctx.root, "code", -50)
+    repo = host_repo!(ctx, code, -90)
+    File.write!(Path.join(ctx.root, @paths), "code\n")
+    assert [_] = stamps(ctx, ctx.new, host_repo: repo)
   end
 
   @tag scenario: "coding-loop/FR-12415/S2"

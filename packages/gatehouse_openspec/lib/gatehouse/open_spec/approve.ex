@@ -44,8 +44,10 @@ defmodule Gatehouse.OpenSpec.Approve do
   (`Gatehouse.Clone.with_checkout/2`), and writes nothing here, so
   `approved:` names what would be approved. It returns
   `{:ok, %{approved:, refused:, fixes:, commit:}}`,
-  `fixes:` holding the `Gatehouse.Refusal` key of each refused
-  change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
+  `fixes:` holding the `Gatehouse.Refusal` keys of each refused
+  change in order (`verification/FR-1102`), one per gap: the metric, contract,
+  proposed contract and forward review checks are all named in one refusal
+  (`verification/FR-12275`), `ready:` the `Gatehouse.OpenSpec.Ready`
   findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
   their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
   the actor may not approve this way; nothing is written then.
@@ -155,8 +157,12 @@ defmodule Gatehouse.OpenSpec.Approve do
         {:ok,
          %{
            approved: Enum.map(approved, & &1.id),
-           refused: for({name, {_key, why}} <- refused, do: {name, why}),
-           fixes: for({_name, {key, _why}} <- refused, do: key),
+           refused:
+             for(
+               {name, gaps} <- refused,
+               do: {name, gaps |> List.wrap() |> Enum.map_join("; ", &elem(&1, 1))}
+             ),
+           fixes: for({_name, gaps} <- refused, {key, _why} <- List.wrap(gaps), do: key),
            ready: Enum.flat_map(approved, &Ready.change(root, &1.id)),
            unbacked: unbacked(tree, settings, approved),
            guards: Map.take(guards, Enum.map(approved, & &1.id)),
@@ -353,10 +359,7 @@ defmodule Gatehouse.OpenSpec.Approve do
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            with nil <- metric_refusal(settings, change),
-                 nil <- contract_refusal(root, settings, change, check?),
-                 nil <- proposed_refusal(root, settings, change),
-                 nil <- forward_refusal(root, change),
+            with [] <- gaps(root, settings, change, check?),
                  nil <-
                    if(status != "draft" and reapprove?, do: Plan.late(root, settings, change)),
                  {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
@@ -370,6 +373,21 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
+  # verification/FR-1380: a draft refused for its metric keeps its files, so no contract is derived in it.
+  defp gaps(root, settings, change, check?) do
+    metric = metric_refusal(settings, change)
+
+    Enum.reject(
+      [
+        metric,
+        contract_refusal(root, settings, change, check? or metric != nil) ||
+          proposed_refusal(root, settings, change),
+        forward_refusal(root, change)
+      ],
+      &is_nil/1
+    )
+  end
+
   # Every gap at once: a design repaired heading by heading costs an approval run per heading.
   defp forward_refusal(root, change) do
     case ForwardReview.findings(root, change: change.id) do
@@ -378,7 +396,6 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  # verification/FR-1380: before the contract, so a refused draft keeps its files.
   defp metric_refusal(settings, change) do
     case MetricLine.problem(change, settings) do
       nil -> nil

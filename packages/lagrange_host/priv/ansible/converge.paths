@@ -1,0 +1,2 @@
+:(glob)packages/*/priv/ansible/**
+services.env

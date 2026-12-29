@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.Checkin do
   slots and heavy seats with whether each pid lives, `main` against `green`
   of each mirror, the live runs with no event for 30 minutes, and what a tick acts
   on (`coding-loop/FR-12412`): the open orchestrator items and the sections of
-  `Lagrange.Loop.CheckinSources`. It reads
+  `Lagrange.Loop.CheckinSources`, the seat queue among them. It reads
   and starts, stops, frees and moves nothing; only the cursor is written.
   """
   @moduledoc tier: :internal
@@ -82,6 +82,7 @@ defmodule Lagrange.Loop.Checkin do
         ) ++
         section("hand-backs", r["hand_backs"], &"  #{&1["lane"]} #{&1["commit"]}") ++
         section("lane queue", r["lane_queue"], &"  #{&1}") ++
+        Enum.flat_map(r["seats"], &seat_queue/1) ++
         section("hosts", r["hosts"], &host/1) ++
         section(
           "full check",
@@ -113,6 +114,23 @@ defmodule Lagrange.Loop.Checkin do
     section("holders", alive, &"  #{&1["kind"]} #{&1["name"]} pid #{&1["pid"]} alive") ++
       if(dead == [], do: [], else: ["dead holders: #{length(dead)}"])
   end
+
+  defp seat_queue(r) do
+    section(
+      "seats of #{r["repo"]} (#{r["free"]} of #{r["seats"]} free, #{length(r["waiting"])} waiting)",
+      Enum.map(r["holders"], &Map.put(&1, "at", "seat #{&1["seat"]}")) ++
+        Enum.map(r["waiting"], &Map.put(&1, "at", "wait #{&1["place"]}")),
+      &"  #{&1["at"]} #{&1["gate"]} #{&1["class"] || "-"} #{&1["tree"] || "-"} #{minutes(&1["seconds"])}#{refused(&1)}"
+    )
+  end
+
+  defp minutes(nil), do: "unknown"
+  defp minutes(seconds), do: "#{div(seconds, 60)} min"
+
+  defp refused(%{"reason" => why, "resource" => resource}) when is_binary(why),
+    do: ", #{resource}: #{why}"
+
+  defp refused(_row), do: ""
 
   defp host(%{"commit" => nil, "last" => last} = h),
     do:

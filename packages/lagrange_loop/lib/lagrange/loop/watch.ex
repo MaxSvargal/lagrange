@@ -1636,7 +1636,7 @@ defmodule Lagrange.Loop.Watch do
   defp in_progress(root, rows, {live, claimed}, {ran, ended, newest}) do
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     running = Enum.into(Map.keys(claimed), running)
-    running = Enum.into(Inbox.waiting(root), running, & &1.change)
+    running = Enum.into(Inbox.holding(root), running, & &1.change)
 
     orphans =
       for r <- rows,

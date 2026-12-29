@@ -1,21 +1,25 @@
 defmodule Lagrange.Loop.CheckinSources do
   @moduledoc """
   The host's records a check-in reads beside the loop's own
-  (`coding-loop/FR-12412`): the lane reports, the lane queue, the verdict stream
-  and the mirrors. It asks no host. A record that is not set up is left out; one
-  that does not read is a row of `unread`.
+  (`coding-loop/FR-12412`): the lane reports, the lane queue, the verdict stream,
+  the mirrors and the seat queue of each mirror's repository on this host
+  (`coding-loop/FR-12421`). It asks no other host. A record that is not set up is
+  left out; one that does not read is a row of `unread`.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, LaneReports, Verdicts}
+  alias Lagrange.Loop.{Git, LaneReports, Spawn, Verdicts}
 
   @hosts %{"converge" => "loop host", "deploy" => "staging"}
   @full "green-full"
+  @seats_ms 30_000
 
   @doc """
-  The sections `hand_backs`, `lane_queue`, `hosts`, `full_checks` and `unread`.
+  The sections `hand_backs`, `lane_queue`, `hosts`, `full_checks`, `seats` and
+  `unread`.
   Options: `:mirrors` (bare repositories), `:lane_reports` (a directory),
-  `:lane_queue` and `:verdicts` (files).
+  `:lane_queue` and `:verdicts` (files), `:lane_gate` (the gate entry, default
+  `lagrange-lane-gate`).
   """
   @spec read(keyword()) :: %{String.t() => [term()]}
   def read(opts) do
@@ -23,13 +27,15 @@ defmodule Lagrange.Loop.CheckinSources do
     {back, back_lost} = hand_backs(opts[:lane_reports], mains)
     {queue, queue_lost} = lane_queue(opts[:lane_queue])
     {rows, rows_lost} = verdicts(opts[:verdicts] || Verdicts.path())
+    {seats, seats_lost} = seats(opts[:lane_gate] || "lagrange-lane-gate", opts[:mirrors] || [])
 
     %{
       "hand_backs" => back,
       "lane_queue" => queue,
       "hosts" => hosts(rows, mains),
       "full_checks" => full_checks(rows),
-      "unread" => lost ++ back_lost ++ queue_lost ++ rows_lost
+      "seats" => seats,
+      "unread" => lost ++ back_lost ++ queue_lost ++ rows_lost ++ seats_lost
     }
   end
 
@@ -91,6 +97,38 @@ defmodule Lagrange.Loop.CheckinSources do
       {:error, reason} ->
         {[], [unread("lane queue", file, reason)]}
     end
+  end
+
+  defp seats(gate, mirrors) do
+    path = String.to_charlist(Lagrange.Env.get("PATH", ""))
+
+    read =
+      for found when is_list(found) <- [:os.find_executable(String.to_charlist(gate), path)],
+          mirror <- mirrors,
+          repo = Path.basename(mirror, ".git"),
+          do: seat_queue(List.to_string(found), repo)
+
+    {for({:ok, row} <- read, do: row), for({:error, row} <- read, do: row)}
+  end
+
+  defp seat_queue(exe, repo) do
+    {out, status} =
+      Spawn.cmd(exe, [repo, "queue", "--json"], deadline: @seats_ms, stderr_to_stdout: true)
+
+    case {status, JSON.decode(out)} do
+      {0, {:ok, %{"holders" => _, "waiting" => _} = row}} ->
+        {:ok, row}
+
+      _ ->
+        if status == 2 and out =~ "has no lane-gate seats",
+          do: :none,
+          else: {:error, unread("seat queue", repo, seat_reason(out, status))}
+    end
+  end
+
+  defp seat_reason(out, status) do
+    line = out |> String.split("\n") |> hd() |> String.slice(0, 200)
+    "exit #{status}: #{line}"
   end
 
   defp verdicts(path) do

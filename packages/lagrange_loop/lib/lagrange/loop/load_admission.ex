@@ -43,17 +43,20 @@ defmodule Lagrange.Loop.LoadAdmission do
   def lifted?(dir, opts \\ []), do: active(@prefix <> dir) == [] or check({dir, nil}, opts) == :ok
 
   @doc """
-  The load of `reading` net of steal against the bound `per_core` gives
-  (halved while a proof runs or a heavy run is aged): `%{load, bound, over}`.
+  The load of `reading` against the bound `per_core` gives on the cores the
+  provider leaves (`cores/1`, halved while a proof runs or a heavy run is aged): `%{load, bound, over}`.
   A light gate check waits on the same `over` (`coding-loop/FR-673`).
   """
   @spec measure(number(), map()) :: %{load: float(), bound: float(), over: boolean()}
   def measure(per_core, reading) do
     aged = Map.get(reading, :aged)
-    bound = per_core * reading.cores / if(reading.proof or aged != nil, do: 2, else: 1)
-    load = reading.load * (1 - Map.get(reading, :steal, 0))
-    %{load: load, bound: bound, over: load > bound}
+    bound = per_core * cores(reading) / if(reading.proof or aged != nil, do: 2, else: 1)
+    %{load: reading.load, bound: bound, over: reading.load > bound}
   end
+
+  @doc "The cores of `reading` less those stolen, at least one (`coding-loop/FR-523`)."
+  @spec cores(map()) :: number()
+  def cores(reading), do: max(reading.cores * (1 - Map.get(reading, :steal, 0)), 1)
 
   defp hold(dir, reason) do
     target = @prefix <> dir

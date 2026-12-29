@@ -11,7 +11,8 @@
 # refuses the key is no busy host: the run drops it, a light gate runs in the warm checkout here and a run with no host
 # left exits 69 before its first poll; testing/FR-9162/S4 an admitted fallback run gets the CPU quota of the host bound;
 # coding-loop/FR-12294 a loop command that runs here in a checkout past its build runs on that build;
-# verification/FR-10453 the result file of a task gate reaches the seat;
+# verification/FR-10453 the result file of a task gate reaches the seat; deployment/FR-12274 a commit made on the seat
+# carries the sender's identity, and a repository with an identity of its own keeps it there;
 # coding-loop/FR-2170 the loop's VM and its read-only commands take no fallback slot; coding-loop/FR-2171 a slot past its
 # lease no longer counts and its holder lives
 # guards: coding-loop/FR-2253 a git-shell refusal (exit 128, "unrecognized command") is a refused host, and a mix
@@ -36,8 +37,8 @@ defmodule LagrangeHost.LoopHostMixTest do
     {"GIT_CONFIG_SYSTEM", "/dev/null"}
   ]
 
-  # The seat's mix: `format` rewrites lib/a.ex, `commitit` commits, `compile` writes a beam; every other command
-  # exits 3. The local mix (the toolchain's) records how it ran.
+  # The seat's mix: `format` rewrites lib/a.ex, `commitit` commits, `elsewhere` commits in a repository of its own,
+  # `compile` writes a beam; every other command exits 3. The local mix (the toolchain's) records how it ran.
   @bins %{
     "mix" => ~S"""
     #!/bin/sh
@@ -53,6 +54,9 @@ defmodule LagrangeHost.LoopHostMixTest do
         printf '{"gate":"precommit","status":"passed","tree":"%s"}\n' "$(git write-tree)" >> "$r/verdicts.jsonl"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
+      elsewhere) d="$(mktemp -d)"; cd "$d" && git init -q . && git config user.name Ana && git config user.email ana@example.com
+        git commit -q --allow-empty -m own; git log -1 --format='elsewhere: %an <%ae> %cn <%ce>'
+        echo "seat setting: $(git config seat.own), env ${GIT_AUTHOR_NAME:-none} ${GIT_COMMITTER_EMAIL:-none}"; rm -rf "$d"; exit 0 ;;
       reds) n=$(($(cat "$STUB_LOG.reds" 2>/dev/null || echo 0) + 1)); echo "$n" > "$STUB_LOG.reds"
         mkdir -p .gatehouse && printf '/reds.jsonl\n/.gitignore\n' > .gatehouse/.gitignore
         printf '{"step":"run%s"}\n' "$n" > .gatehouse/reds.jsonl; exit 1 ;;
@@ -99,7 +103,8 @@ defmodule LagrangeHost.LoopHostMixTest do
     shift
     shift
     for a; do case "$a" in --*) echo "gate arg $a" >> "$STUB_LOG" ;; esac; done
-    exec env -u MIX_BUILD_ROOT bash "$LANE_GATE" "$@"
+    exec env -u MIX_BUILD_ROOT -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+      GIT_CONFIG_GLOBAL="$STUB_LOG.gitconfig" bash "$LANE_GATE" "$@"
     """,
     "busy-ssh" => ~S"""
     #!/bin/bash
@@ -220,6 +225,12 @@ defmodule LagrangeHost.LoopHostMixTest do
     File.write!(Path.join(dir, "stat80"), "cpu  51 4 10 14 6 5 5 5 0 0\n")
     File.mkdir_p!(Path.join(dir, "slots"))
     File.write!(Path.join(dir, "stub.log"), "")
+
+    File.write!(
+      Path.join(dir, "stub.log.gitconfig"),
+      "[user]\n\tname = seat\n\temail = seat@localhost\n[seat]\n\town = kept\n"
+    )
+
     {:ok, work: work}
   end
 
@@ -382,7 +393,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert git(dir, ["-C", work, "status", "--short"]) == "A  lib/b.ex\n?? lib/c.ex"
   end
 
-  @tag scenario: "deployment/FR-1676/S1"
+  @tag scenario: ["deployment/FR-1676/S1", "deployment/FR-12274/S2"]
   test "a command that commits on the seat moves HEAD here to its commit", %{
     tmp_dir: dir,
     work: work
@@ -390,9 +401,21 @@ defmodule LagrangeHost.LoopHostMixTest do
     head = git(dir, ["-C", work, "rev-parse", "HEAD"])
     {out, 0} = mix(dir, ["commitit"])
 
-    assert git(dir, ["-C", work, "log", "-1", "--format=%s %an"]) == "made on the seat t", out
+    assert git(dir, ["-C", work, "log", "-1", "--format=%s %an %cn <%ce>"]) ==
+             "made on the seat t t <t@localhost>",
+           out
+
     assert git(dir, ["-C", work, "rev-parse", "HEAD^"]) == head
     assert git(dir, ["-C", work, "status", "--short"]) == ""
+  end
+
+  @tag scenario: "deployment/FR-12274/S1"
+  test "a repository with its own identity keeps it on the seat, beside the settings there", %{
+    tmp_dir: dir
+  } do
+    {out, 0} = mix(dir, ["elsewhere"])
+    assert out =~ "elsewhere: Ana <ana@example.com> Ana <ana@example.com>", out
+    assert out =~ "seat setting: kept, env none none", out
   end
 
   @tag scenario: "deployment/FR-1676/S6"

@@ -1,5 +1,7 @@
 # protects: deployment/FR-12262, an attached run of `lagrange-mix` that finds no seat keeps its place in the seat queue
 # between its polls, so no run of its class that came later goes first; a run that is gone holds nobody back
+# protects: deployment/FR-12271, `queue` names the holder of each seat and, for each waiting run, how long it waits and
+# what refused it, for an account with no settings of its own, and it changes nothing
 defmodule LagrangeHost.LoopHostLaneGateTicketTest do
   use ExUnit.Case, async: true
 
@@ -259,6 +261,113 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     detached(dir, 1)
     release(holder)
     eventually(fn -> ran(dir) == ["ran precommit 1"] end)
+  end
+
+  defp seat_queue(dir, args \\ [], extra \\ []) do
+    System.cmd("bash", [@gate, "demo", "queue" | args],
+      env: env(dir, extra),
+      stderr_to_stdout: true
+    )
+  end
+
+  defp seat_json(dir, extra \\ []) do
+    {out, 0} = seat_queue(dir, ["--json"], extra)
+    JSON.decode!(out)
+  end
+
+  defp entry(dir, name, lines) do
+    queue = Path.join(dir, "logs/lane-gate-demo-queue")
+    File.mkdir_p!(queue)
+    File.write!(Path.join(queue, name), Enum.map(lines, &[&1, "\n"]))
+  end
+
+  @tag scenario: "deployment/FR-12271/S1"
+  test "the seat queue names the holder and why each waiting run was refused", %{tmp_dir: dir} do
+    attached(dir)
+    eventually(fn -> match?([_], queue(dir)) end)
+    detached(dir, 1)
+
+    read =
+      eventually(fn ->
+        read = seat_json(dir)
+        if Enum.count(read["waiting"], & &1["reason"]) == 2, do: read
+      end)
+
+    assert %{"repo" => "demo", "seats" => 1, "free" => 0} = read
+    assert [%{"seat" => 1, "gate" => "precommit", "tree" => "hhh"}] = read["holders"]
+
+    assert [
+             %{"place" => 1, "gate" => "mix attached", "class" => "lane", "resource" => "seats"},
+             %{"place" => 2, "gate" => "precommit", "resource" => "seats"} = second
+           ] = read["waiting"]
+
+    assert second["seconds"] in 0..120
+    assert second["reason"] =~ "all 1 lane-gate seats of demo are busy"
+
+    {table, 0} = seat_queue(dir)
+    assert table =~ ~r/^lane-gate: 1 of 1 seats of demo held, 2 waiting; /
+    assert table =~ ~r/^seat 1 +precommit .* runs$/m
+    assert table =~ ~r/^wait 2 +precommit +lane .* seats: all 1 lane-gate seats of demo are busy/m
+  end
+
+  @refusals %{
+    "memory" =>
+      "lagrange-runs.slice has 5000 MB of its 47104 MB less the reserve 4096 MB and 0 MB still due to admitted runs, under the 6144 MB of demo precommit; the host is busy",
+    "promise" =>
+      "MemAvailable 9000 MB less 6000 MB still due to admitted runs leaves 3000 MB, under the peak 4000 MB of demo precommit plus the reserve 2048 MB; the host is busy",
+    "pressure" => "memory pressure 12.00 over the bound 5 (full avg10); the host is busy",
+    "load" =>
+      "2 idle cores of 64, below the floor of 8 (LANE_GATE_MIN_IDLE_CORES, load 60; 64 effective cores of 64 vCPUs, 0% stolen); the host is busy",
+    "order" => "a landing check waits for the next free seat and goes first"
+  }
+
+  @tag scenario: "deployment/FR-12271/S2"
+  test "each refusal is named by its resource", %{tmp_dir: dir} do
+    now = System.os_time(:second)
+
+    for {{resource, why}, n} <- Enum.with_index(@refusals),
+        do:
+          entry(dir, "3#{String.pad_leading("#{now - 60 + n}", 12, "0")}-ticket-#{resource}", [
+            "precommit abc #{now}",
+            why
+          ])
+
+    waiting = seat_json(dir)["waiting"]
+    assert length(waiting) == map_size(@refusals)
+
+    for w <- waiting do
+      assert w["resource"] == w["run"]
+      assert w["reason"] == String.replace(@refusals[w["run"]], "; the host is busy", "")
+      assert w["seconds"] in 50..120
+    end
+  end
+
+  @tag scenario: "deployment/FR-12271/S3"
+  test "an account with no settings reads the queue and changes nothing", %{tmp_dir: dir} do
+    conf = Path.join(dir, "homes/owner/.config/lagrange/lane-gate-demo.env")
+    File.mkdir_p!(Path.dirname(conf))
+    sourced = Path.join(dir, "sourced")
+    File.write!(conf, [File.read!(Path.join(dir, "gate.env")), "touch #{sourced}\n"])
+    {gone, 0} = System.cmd("sh", ["-c", "echo $$"])
+    File.mkdir_p!(Path.join(dir, "logs/lane-gate-demo-runs/gone"))
+    File.write!(Path.join(dir, "logs/lane-gate-demo-runs/gone/pid"), gone)
+    entry(dir, "3000000000001-gone", ["precommit abc"])
+    entry(dir, "3000000000001-ticket-old", ["precommit abc 1"])
+    logs = Path.join(dir, "logs")
+    before = Path.wildcard(Path.join(logs, "**"), match_dot: true)
+
+    extra = [
+      {"LAGRANGE_LANE_GATE_HOMES", Path.join(dir, "homes")},
+      {"LAGRANGE_LANE_GATE_CONF", nil},
+      {"HOME", Path.join(dir, "nobody")}
+    ]
+
+    assert %{"holders" => [_], "waiting" => []} = seat_json(dir, extra)
+    refute File.exists?(sourced)
+    assert Path.wildcard(Path.join(logs, "**"), match_dot: true) == before
+
+    {out, 2} = seat_queue(dir, ["--json"], [{"LAGRANGE_LANE_GATE_HOMES", dir} | tl(extra)])
+    assert out =~ "demo has no lane-gate seats on this host"
   end
 
   @tag scenario: "deployment/FR-12264/S1"

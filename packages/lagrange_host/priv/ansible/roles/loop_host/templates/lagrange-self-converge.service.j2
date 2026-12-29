@@ -8,6 +8,7 @@ Environment=HOME=/root
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=LAGRANGE_SELF_CONVERGE_KIT={{ lagrange_loop_self_converge_kit }}
 Environment=LAGRANGE_SELF_CONVERGE_STATE={{ lagrange_loop_self_converge_state }}
+Environment=LAGRANGE_SELF_CONVERGE_TAGS={{ lagrange_loop_self_converge_tags }}
 Environment=LAGRANGE_SOURCE_FILE={{ lagrange_loop_source_file }}
 Environment=LAGRANGE_VERDICT={{ lagrange_verdicts_writer }}
 ExecStart={{ lagrange_loop_self_converge_bin }} {{ lagrange_loop_mirror_root }}/{{ lagrange_loop_self_converge }}.git {{ inventory_hostname }}

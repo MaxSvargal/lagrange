@@ -68,9 +68,54 @@ defmodule Lagrange.Loop.ProviderLimitsTest do
     end)
   end
 
-  defp started do
-    assert_receive {:started, as, pid}, 5_000
+  # The start of `turn`, or what it ended with instead; the test's own timeout is the one bound.
+  defp started(%Task{ref: ref}) do
+    first =
+      receive do
+        {:started, _, _} = start -> start
+        {^ref, result} -> {:ended, result}
+        {:DOWN, ^ref, _, _, reason} -> {:down, reason}
+      end
+
+    assert {:started, as, pid} = first
     {as, pid}
+  end
+
+  # Whether a turn starts while the waiting `turn` looks for a slot once more: the first
+  # look told after this call may have begun before it, the second did not.
+  defp starts?(turn) do
+    drain(turn.pid)
+    for _ <- 1..2, do: looked(turn)
+
+    receive do
+      {:started, _, _} -> true
+    after
+      0 -> false
+    end
+  end
+
+  defp looked(%Task{pid: pid, ref: ref}) do
+    receive do
+      {:looked, ^pid} -> :ok
+      {^ref, result} -> flunk("the waiting turn ended: #{inspect(result)}")
+      {:DOWN, ^ref, _, _, reason} -> flunk("the waiting turn is down: #{inspect(reason)}")
+    end
+  end
+
+  defp drain(pid) do
+    receive do
+      {:looked, ^pid} -> drain(pid)
+    after
+      0 -> :ok
+    end
+  end
+
+  # The pause between two looks for a slot: tells the test, and ends the turn when asked.
+  defp telling(test) do
+    fn _ms ->
+      send(test, {:looked, self()})
+      receive do: (:stop -> exit(:normal)), after: (10 -> :ok)
+    end
   end
 
   defp quota(reset) do
@@ -127,7 +172,7 @@ defmodule Lagrange.Loop.ProviderLimitsTest do
     assert turn.provider == b
   end
 
-  @tag scenario: "coding-loop/FR-186/S2"
+  @tag scenario: ["coding-loop/FR-186/S2", "testing/FR-12276/S1"]
   test "lowered lanes let both running turns complete and bind only new turns", %{dir: dir} do
     a = unique("s2-claude-a")
     profile = profile!(dir, [claude(a, 2)])
@@ -135,28 +180,29 @@ defmodule Lagrange.Loop.ProviderLimitsTest do
     test = self()
 
     t1 = held_turn(dir, pool, test)
-    {_, p1} = started()
+    {_, p1} = started(t1)
     t2 = held_turn(dir, pool, test)
-    {_, p2} = started()
+    {_, p2} = started(t2)
 
     [p] = profile.providers
     assert ProviderState.set_lanes(profile.root, p, 1, "person") == :ok
     pool = Accounts.pool(profile)
     assert [%{lanes: 1}] = pool
 
-    t3 = held_turn(dir, pool, test)
-    assert_receive {:waiting, _}, 5_000
+    t3 = held_turn(dir, pool, test, sleep: telling(test))
+    refute starts?(t3)
+    assert_received {:waiting, _}
 
     send(p1, :go)
-    assert {:ok, _} = Task.await(t1)
+    assert {:ok, _} = Task.await(t1, :infinity)
     # One turn is still running on a 1-lane provider: the new turn still waits.
-    refute_receive {:started, _, _}, 800
+    refute starts?(t3)
 
     send(p2, :go)
-    assert {:ok, _} = Task.await(t2)
-    {_, p3} = started()
+    assert {:ok, _} = Task.await(t2, :infinity)
+    {_, p3} = started(t3)
     send(p3, :go)
-    assert {:ok, %{provider: ^a}} = Task.await(t3)
+    assert {:ok, %{provider: ^a}} = Task.await(t3, :infinity)
   end
 
   @tag scenario: "coding-loop/FR-186/S3"
@@ -167,32 +213,31 @@ defmodule Lagrange.Loop.ProviderLimitsTest do
     test = self()
 
     running = held_turn(dir, Accounts.pool(profile), test)
-    {_, pid} = started()
+    {_, pid} = started(running)
 
     :ok = ProviderState.pause(profile.root, b, "person", "maintenance")
     pool = Accounts.pool(profile)
     assert [%{paused: "person"}] = pool
 
-    # The waiting turn stops between its polls, never while it holds the pick lock.
-    stop = fn _ms -> receive do: (:stop -> exit(:normal)), after: (50 -> :ok) end
-    waiting = held_turn(dir, pool, test, sleep: stop)
-    assert_receive {:waiting, _}, 5_000
-    refute_receive {:started, _, _}, 500
+    waiting = held_turn(dir, pool, test, sleep: telling(test))
+    refute starts?(waiting)
+    assert_received {:waiting, _}
 
     rows = [%{name: b, kind: :claude_cli, paused: ProviderState.paused(profile.root, b)}]
     assert {:wait, [{^b, reason}]} = Pick.pick(rows, :coder)
     assert Pick.shown(reason) == "paused by person"
 
     send(pid, :go)
-    assert {:ok, _} = Task.await(running)
+    assert {:ok, _} = Task.await(running, :infinity)
+    # Its own exit between two looks: a kill lands in a query and takes the test's connection.
     send(waiting.pid, :stop)
-    Task.shutdown(waiting, 5_000)
+    assert {:exit, :normal} = Task.yield(waiting, :infinity)
 
     :ok = ProviderState.resume(profile.root, b)
     again = held_turn(dir, Accounts.pool(profile), test)
-    {_, pid} = started()
+    {_, pid} = started(again)
     send(pid, :go)
-    assert {:ok, %{provider: ^b}} = Task.await(again)
+    assert {:ok, %{provider: ^b}} = Task.await(again, :infinity)
   end
 
   test "lanes past lanes_max are refused naming the bound and the host profile", %{dir: dir} do
