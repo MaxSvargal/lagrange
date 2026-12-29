@@ -3484,7 +3484,7 @@ The first word of a `{later:}` marker SHALL be its target: the id of an open cha
 
 ### Requirement: `verification/FR-10633` - the archive moves later tasks to their targets
 
-When every open task of a change is deferred by `{later:}`, the archive of the change SHALL first append each deferred task whose target resolves to that target, without its marker and naming the change and task it came from: under a new numbered group `Moved from CHANGE` of a target change's `tasks.md`, or under a `## Moved from CHANGE` heading of a target file. It SHALL tick the task's line in the archived change with `{no-behavior: moved to TARGET}` in place of the marker. A refused archive SHALL put back every file it wrote. A change with an open task that is not deferred SHALL move nothing.
+When every open task of a change is deferred by `{later:}`, the archive of the change SHALL first append each deferred task whose target resolves to that target, without its marker and naming the change and task it came from: under a new numbered group `Moved from CHANGE` of a target change's `tasks.md`, or under a `## Moved from CHANGE` heading of a target file. It SHALL tick the task's line in the archived change with `{no-behavior: moved to TARGET}` in place of the marker. It SHALL copy each file under `person/` a task moved to a change names into that change under its next free number, and the moved task SHALL name the copy. A refused archive SHALL put back every file it wrote. A change with an open task that is not deferred SHALL move nothing.
 
 #### Scenario: the archive moves every later task to its target {#verification/FR-10633/S1}
 - **GIVEN** change c17 with task 1.1 ticked, 1.2 deferred to `docs/measurements.md` and 1.3 deferred to change c40, and c40 depending on c17
@@ -3495,6 +3495,11 @@ When every open task of a change is deferred by `{later:}`, the archive of the c
 - **GIVEN** change c17 with an open task that is not deferred beside its later tasks
 - **WHEN** c17's later tasks would move
 - **THEN** nothing moves
+
+#### Scenario: a moved task takes its person file along {#verification/FR-10633/S3}
+- **GIVEN** change c17 with a task deferred to c40 that names `person/001-run-it.md`, and c40 with a person file 001 of its own
+- **WHEN** c17's later tasks move
+- **THEN** c40 holds the action as `person/002-run-it.md`, naming c17 and its task at the end, the moved task names it, and c40's own file and c17's are unchanged
 
 ### Requirement: `verification/FR-9134` - a refusal names the person's command
 
@@ -4281,3 +4286,21 @@ When a change holds an approved contract, the entry rules of `verification/FR-10
 - **GIVEN** a commit hook that is red
 - **WHEN** two changes are approved with `--commit`
 - **THEN** both proposals are where they were, neither status changed, and a second run after the hook turns green approves both
+
+### Requirement: `verification/FR-9125` - the backlog pass reports duplicate and stale open changes
+
+`mix gatehouse.openspec.backlog --hygiene` SHALL print each pair of open changes whose names share a leading run of three or more words, or whose related score of one proposal against the other is above the pair threshold, once per pair, and each open change with no commit to its directory and no loop run in 30 days.
+
+#### Scenario: a near-duplicate pair is named once {#verification/FR-9125/S1}
+- **GIVEN** open changes `bound-every-gate-wait`, `bound-every-gate-wait-and-say-why` and `name-the-host`
+- **WHEN** `mix gatehouse.openspec.backlog --hygiene` runs
+- **THEN** it prints the pair of the first two once and no pair with `name-the-host`
+
+### Requirement: `verification/FR-9126` - a fully ticked change no loop runs is archived by rule
+
+Once a day the steward's backlog pass SHALL archive, through the loop's archive commit and the repository's land queue, each open change on main whose every task is ticked, that no live loop runs, and for which `archive_ready` names no reason. A change with a reason, or whose archive fails, SHALL stay open and be listed with the reason in the pass's digest item.
+
+#### Scenario: a ticked change is archived, one with a reason is listed {#verification/FR-9126/S1}
+- **GIVEN** two open changes with every task ticked and no loop, the second with an `archive_ready` reason
+- **WHEN** the backlog pass runs
+- **THEN** the first is archived in one commit and the second stays open, listed with its reason
