@@ -23,6 +23,7 @@ defmodule Ops.LandDerivedTest do
     root = Path.join(dir, "repo")
     git(dir, ["init", "-q", "--bare", "-b", "main", origin])
     git(dir, ["clone", "-q", origin, root])
+    git(root, ["config", "core.hooksPath", dir])
     {:ok, agent} = Agent.start_link(fn -> [] end)
     {:ok, dir: dir, root: root, agent: agent, log: Path.join(dir, "derived.log")}
   end

@@ -60,6 +60,7 @@ defmodule Ops.LandTest do
     main = Path.join(dir, "repo")
     git(dir, ["init", "-q", "--bare", "-b", "main", origin])
     git(dir, ["clone", "-q", origin, main])
+    git(main, ["config", "core.hooksPath", dir])
     put(main, ".gatehouse.exs", "[]\n")
     put(main, "mix.exs", "")
     put(main, "mix.lock", "%{}\n")
@@ -451,6 +452,14 @@ defmodule Ops.LandTest do
     branch(ctx, "lane/red", %{"red.txt" => "red"})
     assert {{:ok, %{landed: [], full: nil}}, _} = ship(ctx, ["lane/red"], [])
     refute_received {:enqueued, _, _, _}
+  end
+
+  # guards: landing/FR-010
+  test "ship: a fresh clone gets its hooks", ctx do
+    git(ctx.main, ["config", "--unset", "core.hooksPath"])
+
+    assert {{:ok, _report}, _} = ship(ctx, ["lane/one"], [])
+    assert git(ctx.main, ["config", "core.hooksPath"]) =~ "gatehouse/priv/githooks"
   end
 
   @tag subject: "coding-loop/FR-241/a-task-landed-twice-is-reported"

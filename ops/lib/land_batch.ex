@@ -70,6 +70,9 @@ defmodule Ops.Land.Batch do
       wait: opts[:wait] || (&Queue.wait(&1, &2, &3, mix))
     }
 
+    # A fresh clone names no hooks (`landing/FR-010`).
+    Gatehouse.Githooks.install(root)
+
     with {:ok, plan} <- Plan.run(root, branches, env: ctx.env),
          {:ok, state} <- batches(ctx, plan) do
       remove(ctx)
@@ -377,17 +380,14 @@ defmodule Ops.Land.Batch do
     end
   end
 
-  # A fresh clone names no hooks (`landing/FR-010`).
-  defp fetch(ctx) do
-    Gatehouse.Githooks.install(ctx.root)
-
-    git(
-      ctx.root,
-      ["fetch", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"],
-      ctx.env,
-      "fetch origin"
-    )
-  end
+  defp fetch(ctx),
+    do:
+      git(
+        ctx.root,
+        ["fetch", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*"],
+        ctx.env,
+        "fetch origin"
+      )
 
   defp rev(dir, ref) do
     case cmd(dir, ["rev-parse", "--verify", "-q", ref <> "^{commit}"], []) do

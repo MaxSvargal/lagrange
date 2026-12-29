@@ -40,6 +40,7 @@ defmodule Ops.LandBatchTest do
     root = Path.join(dir, "repo")
     git(dir, ["init", "-q", "--bare", "-b", "main", origin])
     git(dir, ["clone", "-q", origin, root])
+    git(root, ["config", "core.hooksPath", dir])
     put(root, ".gatehouse.exs", "[]\n")
     put(root, ".gitignore", "deps/\n_build/\n")
     put(root, "tracked.txt", "clean\n")
@@ -132,6 +133,14 @@ defmodule Ops.LandBatchTest do
 
     assert checkout(ctx) == before
     refute File.exists?(ctx.opts[:dir])
+  end
+
+  # guards: landing/FR-010
+  test "a batch in a fresh clone sets the hooks of the clone", ctx do
+    git(ctx.root, ["config", "--unset", "core.hooksPath"])
+
+    assert {{:ok, _outcome}, _} = land(ctx, ["lane/c"], [batch: "b7"] ++ queue(ctx))
+    assert git(ctx.root, ["config", "core.hooksPath"]) =~ "gatehouse/priv/githooks"
   end
 
   @tag scenario: "coding-loop/FR-359/S2"
