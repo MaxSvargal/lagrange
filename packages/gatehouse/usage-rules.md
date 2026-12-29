@@ -313,6 +313,9 @@
   `Gatehouse.Tests.Coverage.publish/3` writes the merged map as the one
   commit under `refs/gatehouse/coverage`, and
   `Gatehouse.Tests.Coverage.read/1` reads it back or names why it cannot.
+  `mix gatehouse.coverage.record [--publish]` runs every lane with
+  `GATEHOUSE_COVERAGE_DIR` set and merges the parts. It runs the full suite,
+  so a lane or agent cannot run it.
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.

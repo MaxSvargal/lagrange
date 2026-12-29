@@ -37,6 +37,17 @@ defmodule Gatehouse.Tests.CoverageRecorder do
     :ok
   end
 
+  @doc "The map of a coverage run: the part each test VM wrote under `dir`, merged."
+  @spec assemble(Path.t()) :: %{tests: map(), load: map()}
+  def assemble(dir) do
+    case Path.wildcard(Path.join(dir, "*.etf")) do
+      [] -> Mix.raise("no test VM wrote a coverage part under #{dir}")
+      parts -> Coverage.merge(Enum.map(parts, &decode(File.read!(&1))))
+    end
+  end
+
+  defp decode(part), do: :erlang.binary_to_term(part, [:safe])
+
   # The cover totals per cover-compiled module, by name without `Elixir.`.
   defp reading do
     case :cover.analyse(:cover.modules(), :calls, :module) do

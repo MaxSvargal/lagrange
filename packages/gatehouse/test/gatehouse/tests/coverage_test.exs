@@ -125,6 +125,27 @@ defmodule Gatehouse.Tests.CoverageTest do
     end
   end
 
+  describe "mix gatehouse.coverage.record" do
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "merges the part each VM wrote", %{tmp_dir: dir} do
+      for {name, part} <- [
+            {"root-1.etf", %{app: "", tests: %{@a => ["Shop.X"]}, load: ["Shop.A"]}},
+            {"root-2.etf", %{app: "", tests: %{@a => ["Shop.Y"], @b => []}, load: ["Shop.B"]}}
+          ],
+          do: File.write!(Path.join(dir, name), :erlang.term_to_binary(part))
+
+      assert CoverageRecorder.assemble(dir) == %{
+               tests: %{@a => ["Shop.X", "Shop.Y"], @b => []},
+               load: %{"" => ["Shop.A", "Shop.B"]}
+             }
+    end
+
+    test "a run that wrote no part ends with no map", %{tmp_dir: dir} do
+      assert_raise Mix.Error, ~r"no test VM wrote", fn -> CoverageRecorder.assemble(dir) end
+    end
+  end
+
   test "the attach keeps the variable that turns recording on" do
     assert "GATEHOUSE_COVERAGE_DIR" in Gatehouse.Tests.CallerEnv.kept()
   end
