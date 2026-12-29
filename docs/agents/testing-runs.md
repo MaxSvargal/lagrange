@@ -207,8 +207,8 @@ graded against `idle_db` in `test.ceiling`.
 endpoint port is hashed from the checkout and `MIX_TEST_PARTITION`
 (`config/test.exs`); two suites on one port fail with `:eaddrinuse` or in unrelated modules.
 
-**Make every worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE]`**
-(`testing/FR-1109`), lanes and the orchestrator's fix trees alike: it adds
+**Make every worktree with `mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--account ACCOUNT]`**
+(`testing/FR-1109`; `--account` when another host account works in it), lanes and the orchestrator's fix trees alike: it adds
 `lane/NAME` (or `--branch`) under `<repo>-wt/`, clones `deps/` and `_build/`
 from the invoking checkout, prepares it once per lock and installs the
 githooks. Do not run `git worktree add` and copy by hand: an empty `_build`

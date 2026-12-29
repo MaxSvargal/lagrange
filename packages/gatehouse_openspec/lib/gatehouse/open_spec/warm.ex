@@ -145,7 +145,7 @@ defmodule Gatehouse.OpenSpec.Warm do
   Before the copy, a sibling's test build that Mix would compile again (`outdated/1`) is brought
   current there once (`testing/FR-9177`).
   `dir` must be a worktree, and the sibling must hold a `_build/`; nothing is changed otherwise.
-  `mix:` names the `mix` executable, `env:` adds to the env of its runs and `hang_ms:` bounds a
+  `as:` is that of `Gatehouse.OpenSpec.LaneNew.clone_in/3`, `mix:` names the `mix` executable, `env:` adds to the env of its runs and `hang_ms:` bounds a
   run that prints nothing and uses no CPU (`Gatehouse.Child`).
   """
   @spec warm(Path.t(), keyword()) :: {:ok, map()} | {:error, String.t()}
@@ -163,7 +163,7 @@ defmodule Gatehouse.OpenSpec.Warm do
 
         true ->
           current(from, opts)
-          with {:ok, done} <- copy_from(from, dir), do: build_gaps(dir, done, opts)
+          with {:ok, done} <- copy_from(from, dir, opts[:as]), do: build_gaps(dir, done, opts)
       end
     end
   end
@@ -292,8 +292,8 @@ defmodule Gatehouse.OpenSpec.Warm do
 
   defp read_lock(dir), do: File.read(Path.join(dir, "mix.lock"))
 
-  defp copy_from(from, dir) do
-    LaneNew.clone_in(from, dir)
+  defp copy_from(from, dir, as) do
+    LaneNew.clone_in(from, dir, as)
     Handback.relink(Path.join(from, "_build"), Path.join(dir, "_build"))
     File.write!(Path.join(dir, "_build/gatehouse_prepared"), stamp(dir))
     {:ok, %{copied: true, compiled: []}}

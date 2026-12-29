@@ -20,15 +20,17 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   directory creates nothing (`verification/FR-1300`). After the preparation
   the lane's dependencies are checked against its `mix.lock` and fetched once
   when they do not match; `--no-ready` skips that (`coding-loop/FR-832`).
+  `--account ACCOUNT` names the host account that works in the lane: its build is
+  copied once, as that account, which then owns it (`testing/FR-12201`).
   It first waits its turn in the host's waiting room (`testing/FR-9332`), ranked by
   the change's value, until the host has room for a lane; a deferred change takes no place.
 
-      mix gatehouse.lane.new NAME [--base REF] [--after LANE] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]
+      mix gatehouse.lane.new NAME [--base REF] [--after LANE] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH] [--account ACCOUNT] [--no-ready]
   """
   use Mix.Task
 
   @usage "usage: mix gatehouse.lane.new NAME [--base REF] [--after LANE] [--dir PATH] " <>
-           "[--branch BRANCH] [--change CHANGE] [--kit PATH] [--no-ready]"
+           "[--branch BRANCH] [--change CHANGE] [--kit PATH] [--account ACCOUNT] [--no-ready]"
 
   @impl Mix.Task
   def run(argv) do
@@ -41,6 +43,7 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
           branch: :string,
           change: :string,
           kit: :string,
+          account: :string,
           no_ready: :boolean
         ]
       )

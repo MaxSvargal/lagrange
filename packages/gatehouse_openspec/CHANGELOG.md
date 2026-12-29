@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.lane.new NAME --account ACCOUNT` copies the build and prepares the lane as the account that works in it (`testing/FR-12201`): no second copy to `_build/as-ACCOUNT`, no build root to set.
 - The scan of the modules a tree defines is kept by file content for every checkout of the repository (`coding-loop/FR-12418`): a roadmap of a view or a lane scanned each source file again. `Gatehouse.OpenSpec.Tree.changes/2` reads the open changes alone and `Gatehouse.OpenSpec.Roadmap.awaiting/2` the planned drafts among them.
 - **Breaking:** `Gatehouse.OpenSpec.ScenarioLinks.definitions/3` is `definitions/2`: the `cache?` argument is gone. Migration: drop it, and call `Gatehouse.SourceCache.save/0` after a scan of your own.
 - `mix gatehouse.openspec.approve` names every unanswered heading of the forward review in one refusal, not the first only (`verification/FR-1304`).
