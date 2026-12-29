@@ -55,7 +55,8 @@ defmodule Gatehouse.PersonRunbookBatchTest do
       :env,
       Map.new([
         {"PATH", bin <> ":" <> System.get_env("PATH")},
-        {"GATEHOUSE_ACTOR", nil} | @git_env
+        {"GATEHOUSE_ACTOR", nil},
+        {"MIX_DEPS_PATH", nil} | @git_env
       ])
     )
 
@@ -90,6 +91,17 @@ defmodule Gatehouse.PersonRunbookBatchTest do
     path = Path.join(root, path)
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, body)
+  end
+
+  defp project(name, deps) do
+    app = name |> String.downcase() |> String.to_atom()
+
+    """
+    defmodule #{name}.MixProject do
+      use Mix.Project
+      def project, do: [app: #{inspect(app)}, version: "0.1.0", deps: #{deps}]
+    end
+    """
   end
 
   defp git(args, cd) do
@@ -170,6 +182,22 @@ defmodule Gatehouse.PersonRunbookBatchTest do
     assert output =~ "two is no draft"
     assert state(repo) == before
     refute File.exists?(path <> ".log")
+  end
+
+  @tag scenario: "coding-loop/FR-2163/S2"
+  test "a rehearsal resolves a dependency's own path dependency as the directory does", ctx do
+    %{tmp_dir: dir, repo: repo} = ctx
+    lib = ~s|System.get_env("MIX_DEPS_PATH", "deps") <> "/lib|
+    put(repo, "mix.exs", project("App", ~s([{:x, path: #{lib}/x"}, {:y, path: #{lib}/y"}])))
+    put(repo, "deps/lib/x/mix.exs", project("X", "[]"))
+    put(repo, "deps/lib/y/mix.exs", project("Y", ~s([{:x, path: "../x"}])))
+    put(repo, ".gitignore", "/deps\n/_build\n")
+    mix = System.find_executable("mix")
+    path = book(dir, repo, ["check #{mix} deps"])
+
+    assert {{:ok, 1}, _lines, output} = run(path, dry_run: true)
+    assert output =~ "* x "
+    refute output =~ "overriding a child dependency"
   end
 
   @tag scenario: "coding-loop/FR-2163/S2"
