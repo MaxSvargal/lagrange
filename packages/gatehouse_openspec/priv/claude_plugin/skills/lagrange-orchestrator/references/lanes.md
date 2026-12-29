@@ -37,8 +37,8 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
    - the escalation rule: a question the files cannot answer goes into
      the hand-back, never to a person directly; (advisory: a lane brief field, no gate reads a brief)
    - the tool list;
-   - the push: the lane finishes with `mix gatehouse.lane.push`, which is
-     the requested push of its branch to `server`;
+   - the push: the lane finishes with `mix gatehouse.handback --cheap`, then
+     `mix gatehouse.lane.push`, the requested push of its branch to `server`;
    - the line "Follow `lagrange-lane-protocol`.";
    - then the data: the brief, `mix gatehouse.brief --change CHANGE`
      output; the previous hand-back when you resume; the reserved
@@ -112,14 +112,14 @@ approve, apply everything now", on landing lanes one at a time instead
 of through big integration branches):
 
 - A batch holds at most four lanes, each with its own green `precommit`
-  and `openspec.check`. Never merge a lane that is itself an
+  and `mix gatehouse.handback --cheap`. Never merge a lane that is itself an
   accumulation of other branches (hundreds of commits off main) into a
   batch: land it alone first, or split it. (advisory: batch composition is the orchestrator's)
 - A red batch prepush is bisected at once: land the lanes the red does
   not touch, send the red lane back. Never fix reds of several lanes
   inside one integration branch. (advisory: bisecting a red batch is the orchestrator's)
 - Before any remote run (`mix gatehouse.remote`, a lane gate, a train),
-  run the precommit gate and `openspec.check` locally on the same tree.
+  run the precommit gate and `mix gatehouse.handback --cheap` on the same tree.
   A one-second red never costs a twenty-minute round on the check host. (advisory: run order of the orchestrator)
 - A hotfix or integration prepush runs with keep-going, so one run names
   every red.

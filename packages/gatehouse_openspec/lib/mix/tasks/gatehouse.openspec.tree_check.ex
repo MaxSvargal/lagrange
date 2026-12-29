@@ -7,7 +7,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
   tree of a commit, read from the repository's objects, never from the
   working tree (`testing/FR-1403`). Changes no file and writes no pass.
   A status finding counts only in what SHA changed since it left the base,
-  `--base REF` or `Gatehouse.Base.ref/1`, its upstream when it has one;
+  `--base REF` or `Gatehouse.Base.ref/1`, the newer of its upstream and
+  the ref; a ref that holds SHA itself is no base (`verification/FR-10637`);
   `--all` counts every one (`verification/FR-9200`).
 
       mix gatehouse.openspec.tree_check SHA [--base REF | --all]
@@ -72,11 +73,22 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
   defp git(root, args), do: System.cmd("git", ["-C", root | args], stderr_to_stdout: true)
 
   defp touched(root, ref, sha) do
-    with base when base != nil <-
-           Enum.find_value([ref <> "@{upstream}", ref], &ok(git(root, ["merge-base", &1, sha]))),
+    with base when base != nil <- fork(root, ref, sha),
          files when files != nil <-
            ok(git(root, ["diff", "--name-only", "--no-renames", base, sha])) do
       String.split(files, "\n", trim: true)
+    end
+  end
+
+  defp fork(root, ref, sha) do
+    head = ok(git(root, ["rev-parse", sha <> "^{commit}"]))
+    up = ok(git(root, ["merge-base", ref <> "@{upstream}", sha]))
+    local = ok(git(root, ["merge-base", ref, sha]))
+
+    cond do
+      local in [nil, head] -> up
+      up == nil or match?({_, 0}, git(root, ["merge-base", "--is-ancestor", up, local])) -> local
+      true -> up
     end
   end
 

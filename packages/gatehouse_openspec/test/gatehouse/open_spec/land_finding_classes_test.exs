@@ -89,5 +89,6 @@ defmodule Gatehouse.OpenSpec.LandFindingClassesTest do
     assert File.read!(Path.join(ctx.lane, "a.ex")) == "defmodule A do\n  def a, do: 1\nend\n"
     assert {_, 0} = System.cmd("git", ~w(diff --quiet HEAD), cd: ctx.lane)
     assert show(ctx.lane, "HEAD:a.ex") == "defmodule A do\n  def a, do: 1\nend\n"
+    assert show(ctx.lane, "HEAD") =~ "Loop-Run: land"
   end
 end

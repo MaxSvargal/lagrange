@@ -70,6 +70,9 @@ defmodule Ops.Land.Batch do
       wait: opts[:wait] || (&Queue.wait(&1, &2, &3, mix))
     }
 
+    # A fresh clone names no hooks (`landing/FR-010`).
+    Gatehouse.Githooks.install(root)
+
     with {:ok, plan} <- Plan.run(root, branches, env: ctx.env),
          {:ok, state} <- batches(ctx, plan) do
       remove(ctx)

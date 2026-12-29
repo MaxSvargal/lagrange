@@ -1,4 +1,6 @@
 # protects: landing/FR-009 - a batch of lane branches reaches main through one command, and main is formatted and fresh after it.
+# protects: landing/FR-010 - no landing pushes commits the commit hook's guards never judged.
+# protects: landing/FR-011 - one dry run says what each branch would do, and a red branch does not hold the others back.
 # Plain ExUnit: each case lands real branches of a bare remote; `mix format` is the real one, the other steps' `mix` is a stub.
 defmodule Gatehouse.HotfixLandBatchTest do
   use ExUnit.Case, async: true
@@ -37,9 +39,11 @@ defmodule Gatehouse.HotfixLandBatchTest do
     echo "$*" >> #{dir}/calls
     case "$1" in
       format) exec #{System.find_executable("mix")} format ;;
-      write_gen) ls lib > gen.txt ;;
+      write_gen) ls lib > gen.txt; if grep -rq BROKEN lib; then exit 1; fi ;;
       compile) [ -x #{dir}/on_compile ] && #{dir}/on_compile; exit 0 ;;
       gatehouse.heavy) echo run-7 ;;
+      gatehouse.static) if grep -rn RED lib; then exit 1; fi ;;
+      gatehouse.step) echo "$GATEHOUSE_BASE" >> #{dir}/guard_base; if grep -rn FROZEN lib; then exit 1; fi ;;
     esac
     """)
 
@@ -134,6 +138,98 @@ defmodule Gatehouse.HotfixLandBatchTest do
 
     assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
     refute Enum.any?(calls(ctx), &(&1 =~ "gatehouse.heavy"))
+  end
+
+  @tag scenario: "landing/FR-010/S1"
+  test "a landing in a fresh clone sets the hooks of the clone", ctx do
+    assert {_, 1} = System.cmd("git", ["config", "core.hooksPath"], cd: ctx.clone)
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+
+    assert {:ok, _lines} = land(ctx, ~w(lane/one))
+
+    hooks = GitFixture.git!(ctx.clone, ["config", "core.hooksPath"]) |> String.trim()
+    assert Path.expand(hooks, ctx.clone) == Gatehouse.Githooks.dir()
+  end
+
+  @tag scenario: "landing/FR-010/S2"
+  test "a range the commit hook would refuse is not pushed", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "# FROZEN\n"})
+    before = GitFixture.git!(ctx.remote, ["rev-parse", "main"])
+
+    assert {{:error, 21}, lines} = land(ctx, ~w(lane/one))
+
+    assert "guards: red over the range" in lines
+    assert "gatehouse.step readonly,test_integrity" in calls(ctx)
+    assert File.read!(Path.join(ctx.tmp_dir, "guard_base")) == before
+    assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
+  end
+
+  @tag scenario: "landing/FR-011/S1"
+  test "a dry run answers with one line per branch and pushes nothing", ctx do
+    b = "defmodule B do\n  def n, do: 1\nend\n"
+
+    lane!(ctx, "lane/one", %{
+      "lib/b.ex" => b,
+      "test/test_helper.exs" => "ExUnit.start()\n",
+      "test/b_test.exs" =>
+        "defmodule BTest do\n  use ExUnit.Case\n  test \"n\", do: assert(B.n() == 1)\nend\n"
+    })
+
+    lane!(ctx, "lane/two", %{"lib/a.ex" => "defmodule A do\n  def n, do: 2\nend\n"})
+    lane!(ctx, "lane/clash", %{"lib/a.ex" => "defmodule A do\n  def n, do: 3\nend\n"})
+    lane!(ctx, "lane/red", %{"lib/red.ex" => "defmodule RED do\nend\n"})
+    before = GitFixture.git!(ctx.remote, ["rev-parse", "main"])
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(--dry-run lane/one lane/two lane/clash lane/red))
+
+    assert [
+             "MERGED lane/one: 1 commits; tests test/b_test.exs",
+             "MERGED lane/two: 1 commits; no test covers it",
+             "CONFLICT lane/clash: lib/a.ex",
+             "RED lane/red: static: red on the merged tree: lib/red.ex:1:defmodule RED do"
+           ] = Enum.filter(lines, &(&1 =~ ~r/^[A-Z]+ lane/))
+
+    assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
+  end
+
+  @tag scenario: "landing/FR-011/S2"
+  test "a red branch stays out and the others land", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    red = lane!(ctx, "lane/red", %{"lib/red.ex" => "defmodule RED do\nend\n"})
+    lane!(ctx, "lane/three", %{"lib/c.ex" => "defmodule C do\nend\n"})
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(lane/one lane/red lane/three))
+
+    assert Enum.any?(lines, &(&1 =~ "RED lane/red: static: red on the merged tree: lib/red.ex:1"))
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one lane\/three$/))
+    refute GitFixture.git!(ctx.remote, ["branch", "--contains", red]) =~ "main"
+    assert show(ctx, "gen.txt") == "0\n"
+  end
+
+  @tag scenario: "landing/FR-011/S2"
+  test "a branch that breaks a writer leaves nothing in the tree of the others", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n", "gen.txt" => "1\n"})
+    lane!(ctx, "lane/red", %{"lib/red.ex" => "# BROKEN\n"})
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(lane/one lane/red))
+
+    assert Enum.any?(lines, &(&1 =~ "RED lane/red: regenerate: red"))
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
+    assert show(ctx, "gen.txt") == "a.ex\nb.ex\n"
+  end
+
+  @tag scenario: "landing/FR-011/S3"
+  test "a branch whose commits are on main under another hash is held", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    other = clone!(ctx.tmp_dir, ctx.remote, "other")
+    GitFixture.put!(other, "moved.txt", "moved\n")
+    GitFixture.commit!(other, "move main")
+    GitFixture.git!(other, ["cherry-pick", "origin/lane/one"])
+    GitFixture.git!(other, ["push", "-q", "origin", "HEAD:main"])
+
+    assert {:ok, lines} = land(ctx, ~w(--dry-run lane/one))
+    assert "HELD lane/one" in lines
+    assert "batch: nothing to land" in lines
   end
 
   defp lane!(ctx, branch, files) do

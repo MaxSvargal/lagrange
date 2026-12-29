@@ -21,22 +21,26 @@ on the staged tree.
 
 ## Trial merge and gates
 
-`mix gatehouse.handback` runs the whole prepush, which only the train, the
-loop and the orchestrator start; a reviewer merges by hand:
+`mix gatehouse.handback --cheap`, run in the lane, merges the current base in a
+throwaway worktree and runs the product's static checks there:
+
+```sh
+(cd LANE && mix gatehouse.handback --cheap)
+```
+
+Its verdict is the row `handback-cheap` of the merged tree. Without `--cheap`
+it runs the whole prepush, which only the train, the loop and the orchestrator
+start. The precommit gate on the merge is run by hand:
 
 ```sh
 git -C LANE worktree add --detach SCRATCH HEAD
 git -C SCRATCH merge --no-commit BASE_BRANCH
-(cd SCRATCH && mix gatehouse.openspec.ids)
-(cd SCRATCH && mix gatehouse.openspec.check)
 (cd SCRATCH && mix precommit)
 git -C LANE worktree remove --force SCRATCH
 ```
 
 Copy the lane's `_build` and `deps` into SCRATCH first (`cp -Rc` on
-macOS) so the checks do not rebuild from nothing. No verdict record is
-written on this path; the landing's review note then says
-`"verdict_record": "absent"`. A reviewer runs no prepush or full suite
+macOS) so the checks do not rebuild from nothing. A reviewer runs no prepush or full suite
 (`gates/FR-1580`, refused with exit 77): the train or the loop runs the one
 prepush.
 

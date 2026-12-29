@@ -24,8 +24,8 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
     {:ok, repo: repo, mix: mix, calls: calls}
   end
 
-  defp sections(repo, mix),
-    do: Config.with_scoped(:mix, mix, fn -> MergeDrivers.ash_sections(repo) end)
+  defp sections(repo, mix, env \\ []),
+    do: Config.with_scoped(:mix, mix, fn -> MergeDrivers.ash_sections(repo, env) end)
 
   defp git(repo, args) do
     {out, 0} = System.cmd("git", args, cd: repo)
@@ -51,6 +51,20 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
 
     assert sections(repo, mix) == :ok
     assert git(repo, ~w(rev-list --count HEAD)) == "2"
+  end
+
+  # guards: coding-loop/FR-12417
+  test "a derived commit names the loop run it was made for", %{repo: repo, mix: mix} do
+    GitFixture.repo!(repo, %{
+      @contract => "<!-- ash-derived:start -->\nstale\n<!-- ash-derived:end -->\n",
+      "mix.lock" => "lock\n"
+    })
+
+    git(repo, ~w(config user.email t@example.com))
+    git(repo, ~w(config user.name t))
+
+    assert sections(repo, mix, [{"GATEHOUSE_LOOP_RUN", "r1"}]) == :ok
+    assert git(repo, ["log", "-1", "--format=%(trailers:key=Loop-Run,valueonly)"]) == "r1"
   end
 
   # Two landings of 2026-12-28 stopped on sections both sides had regenerated.

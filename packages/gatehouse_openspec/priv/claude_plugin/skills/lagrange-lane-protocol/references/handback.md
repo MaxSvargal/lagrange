@@ -34,15 +34,15 @@ added and verdicts. Add what only you know as it happens, one note
 each: `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`,
 `question`, `base-finding` or `blocker`. The hand-back below is a
 summary of the report, not its only copy, so a refused last call loses
-nothing. `mix gatehouse.handback` writes the report on every exit.
+nothing. `mix gatehouse.handback --cheap` writes the report on every exit.
 
 ## The push
 
 The last command of a lane is `mix gatehouse.lane.push`. It is the push
 the orchestrator requests: it pushes `HEAD` to your `lane/NAME` branch on
-`server` once the tree is clean and the precommit verdict on it is green
-(the lane's commit recorded it), and
-prints the hand-back block with the pushed head. Use that head in the
+`server` once the tree is clean, the precommit verdict on it is green
+(the lane's commit recorded it) and `mix gatehouse.handback --cheap` passed on
+a merge with the current base, and prints the hand-back block with the pushed head. Use that head in the
 final message. It is the only push a lane makes.
 
 ## A contract test after approval

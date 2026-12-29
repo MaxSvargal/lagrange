@@ -4,11 +4,11 @@ defmodule Gatehouse.Verdicts do
   per gate verdict, keyed by the tree hash it judged, appended to
   `gatehouse/verdicts.jsonl` under the checkout's common git directory, which
   every worktree shares and nothing commits. A row holds `tree`, `gate`
-  (`precommit`, `handback` or `openspec.check`), `status` (`ok`,
+  (`precommit`, `handback`, `handback-cheap` or `openspec.check`), `status` (`ok`,
   `failed`, `inconclusive` when only the environment failed, or, for a
   hand-back, `pending-heavy` with its `pending` commands), `commit`, `at` and `failed`, each failed step with its first
   finding; an `openspec.check` row adds `base`, the fork commit it read
-  the diff from, `actor` and `source`, the check build
+  the diff from, a `handback-cheap` row the commit it merged; `actor` and `source`, the check build
   (`testing/FR-1172`); a `precommit` row adds `base`, the ref it compared
   against, `base_source`, where that ref came from (`testing/FR-1215`), `fork`, the
   `Gatehouse.Base.inputs/1` it judged and a reader's must match (`coding-loop/FR-10399`), and

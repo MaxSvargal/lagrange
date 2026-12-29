@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-1644 a host whose landings do not push keeps a diverged base and asks once; coding-loop/FR-1645 the runner's commits carry Loop-Run and the heal requires it
+# protects: coding-loop/FR-1644 a host whose landings do not push keeps a diverged base and asks once; coding-loop/FR-12417 every commit the runner makes heals, and one item names what stops it; coding-loop/FR-1645 the runner's commits carry Loop-Run and the heal requires it
 defmodule Lagrange.Loop.HealUnpushedTest do
   use Lagrange.Loop.Case, async: false, reason: "captures the standard error of the whole VM"
 
@@ -119,6 +119,60 @@ defmodule Lagrange.Loop.HealUnpushedTest do
     assert item.addressee == "person"
     assert item.reason =~ String.slice(local, 0, 7)
   end
+
+  # guards: coding-loop/FR-12417
+  @tag scenario: "coding-loop/FR-12417/S1"
+  test "a landing's own commit without a change is healed as the runner's", %{dir: dir} do
+    w = world(dir, "[push: true]")
+    commit!(w.root, "lib/task.ex", "work on lib/task.ex\n\nChange: c\nLoop-Run: r1")
+    commit!(w.root, "api.snapshot", "api: regenerate package snapshots\n\nLoop-Run: r1")
+    up = upstream!(w, ["lib/u1.ex"])
+
+    watch(w)
+
+    assert Git.commit(w.root, "main") == up
+    assert [_] = healed(w.root)
+    assert [_] = Queue.queue(w.root)
+    assert apart(w.root) == []
+  end
+
+  # guards: coding-loop/FR-12417
+  @tag scenario: "coding-loop/FR-12417/S2"
+  test "a base the heal keeps is named by one item, which closes with the divergence",
+       %{dir: dir} do
+    w = world(dir, "[push: true]")
+    commit!(w.root, "lib/person.ex", "person work on lib/person.ex")
+    upstream!(w, ["lib/u1.ex"])
+
+    watch(w)
+    watch(w)
+    assert [%{key: "diverged:main"}] = apart(w.root)
+
+    git!(w.root, ["pull", "-q", "--no-rebase", "--no-edit", "origin", "main"])
+    watch(w)
+    assert apart(w.root) == []
+  end
+
+  # guards: coding-loop/FR-12417
+  @tag scenario: "coding-loop/FR-12417/S3"
+  test "a base with no upstream set is named once and closes with the divergence", %{dir: dir} do
+    w = world(dir, "[push: true]")
+    git!(w.root, ["branch", "--unset-upstream", "main"])
+    commit!(w.root, "lib/person.ex", "person work on lib/person.ex")
+    upstream!(w, ["lib/u1.ex"])
+
+    watch(w)
+    commit!(w.root, "lib/more.ex", "more person work")
+    watch(w)
+    assert [%{key: "unfollowed:main", reason: reason}] = apart(w.root)
+    assert reason =~ Git.commit(w.root, "main")
+
+    git!(w.root, ["pull", "-q", "--no-rebase", "--no-edit", "origin", "main"])
+    watch(w)
+    assert apart(w.root) == []
+  end
+
+  defp apart(root), do: Enum.filter(Inbox.items(root), &(&1.kind in ~w(diverged unpushed)))
 
   @tag scenario: "coding-loop/FR-1645/S3"
   test "coding-loop/FR-1645/S3 a watch commit without a change is healed as the runner's",

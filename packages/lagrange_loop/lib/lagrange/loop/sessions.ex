@@ -54,6 +54,25 @@ defmodule Lagrange.Loop.Sessions do
     end
   end
 
+  @doc """
+  When a session of the directory `cwd`, a subagent's included, last wrote its
+  record in the session store `store`; nil for no record.
+  """
+  @spec wrote(Path.t() | nil, Path.t() | nil) :: DateTime.t() | nil
+  def wrote(store, cwd) when is_binary(store) and is_binary(cwd) do
+    dir = Path.join(store, Lagrange.Loop.Agent.Cli.slug(cwd))
+
+    times =
+      for pattern <- ["*.jsonl", "*/subagents/*.jsonl"],
+          path <- Path.wildcard(Path.join(dir, pattern)),
+          {:ok, %{mtime: at}} <- [File.stat(path, time: :posix)],
+          do: at
+
+    if times != [], do: times |> Enum.max() |> DateTime.from_unix!()
+  end
+
+  def wrote(_store, _cwd), do: nil
+
   @doc "Every record, oldest first."
   @spec list() :: [map()]
   def list do
