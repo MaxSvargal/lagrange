@@ -105,7 +105,7 @@ defmodule Lagrange.Loop.Seat do
 
   @doc """
   Whether `reading` (as `Lagrange.Loop.HostProfile.reading/0` gives it) is over
-  the bound `per_core` gives, net of steal (`coding-loop/FR-523`); an unread
+  the bound `per_core` gives on the cores left by steal (`coding-loop/FR-523`); an unread
   load is not.
   """
   @spec over?(number(), map()) :: boolean()

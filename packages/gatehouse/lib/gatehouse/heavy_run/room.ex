@@ -234,6 +234,14 @@ defmodule Gatehouse.HeavyRun.Room do
     end
   end
 
+  @doc "The host's CPU ticks since boot and those stolen from it, nil where steal is not counted."
+  @spec ticks() :: {integer(), integer()} | nil
+  def ticks do
+    with [_, _, _, _, _, _, _, stolen | _] = times <- cpu(read(proc(), "stat")),
+         do: {times |> Enum.take(8) |> Enum.sum(), stolen},
+         else: (_ -> nil)
+  end
+
   defp cpu(nil), do: nil
 
   defp cpu(text) do

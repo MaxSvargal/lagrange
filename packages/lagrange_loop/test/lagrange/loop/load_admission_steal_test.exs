@@ -1,10 +1,10 @@
 defmodule Lagrange.Loop.LoadAdmissionStealTest do
   # protects: coding-loop/FR-523 steal is the stolen share of the CPU time
   # between two readings (0 with no steal column), and neither the load nor
-  # the stolen time holds a new coder turn.
+  # the stolen time holds a new coder turn; a bound per core counts no stolen core.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Accounts, HostProfile, Status, TurnSlots}
+  alias Lagrange.Loop.{Accounts, HostProfile, LoadAdmission, Status, TurnSlots}
 
   defp profile!(dir) do
     path = Path.join(dir, "loop_host.exs")
@@ -87,6 +87,14 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
     old = "cpu  100 0 100 700 0 0 0\n"
     assert HostProfile.steal(old, "cpu  200 0 200 1300 0 0 0\n") == 0.0
     assert HostProfile.steal(nil, nil) == 0.0
+  end
+
+  @tag scenario: "coding-loop/FR-523/S3"
+  test "coding-loop/FR-523/S3 a stolen core is no free one" do
+    reading = %{load: 40.0, cores: 64, proof: false, steal: 0.5}
+
+    assert %{load: 40.0, bound: 32.0, over: true} = LoadAdmission.measure(1.0, reading)
+    assert %{bound: 64.0, over: false} = LoadAdmission.measure(1.0, %{reading | steal: 0.0})
   end
 
   @tag scenario: "coding-loop/FR-523/S2"

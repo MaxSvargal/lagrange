@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.HealthPass do
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`), the lane-gate seats over their size or garbage bound
-  (`coding-loop/FR-2242`), the launches deferred by an account window
+  (`coding-loop/FR-2242`), the CPU time the provider takes
+  (`coding-loop/FR-12422`), the launches deferred by an account window
   (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the token alerts and the daily token row
   (`coding-loop/FR-2110`, `coding-loop/FR-2111`), the hourly canary (`coding-loop/FR-1913`), the
@@ -59,6 +60,7 @@ defmodule Lagrange.Loop.HealthPass do
     SeatDisk,
     Reviews,
     Slo,
+    Steal,
     Trainq,
     Units
   }
@@ -86,6 +88,8 @@ defmodule Lagrange.Loop.HealthPass do
     disk_free_percent: 10,
     seat_max_gb: 20,
     seat_garbage_mb: 1024,
+    steal_percent: 15,
+    steal_minutes: 60,
     delivery_lag_hours: 2,
     stamp_lag_hours: 1,
     killall_units: 10,
@@ -288,6 +292,7 @@ defmodule Lagrange.Loop.HealthPass do
       units: fn -> Units.findings(units, now, limits) end,
       trainq: fn -> Trainq.findings(units, now, limits) end,
       seat_disk: fn -> SeatDisk.findings(units, limits) end,
+      steal: fn -> Steal.findings(units, now, limits) end,
       bare_checkout: fn -> BareCheckout.findings(units) end,
       loop_checkout: fn -> LoopCheckout.findings(units) end,
       idle: fn -> idle(units, now, limits) end,

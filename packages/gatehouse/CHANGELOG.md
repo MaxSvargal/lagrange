@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A gate's verdict row holds `steal`, the percent of the host's CPU time its provider took over the last ten minutes (`testing/FR-12272`).
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).
 - A runbook of `mix gatehouse.person` takes `approve ARG...` and `instruct ARG...`, a person's alone; `--dry-run` runs every step but `push` on a throwaway clone, and a step whose result the tree already holds is `skipped`, so a second run goes on where the first stopped (`coding-loop/FR-2163`). A `commit` with nothing to commit is so `skipped`, where it stopped the run before.
 - `Gatehouse.Clone.with_checkout/2` runs a function on a throwaway clone of a checkout: the same refs, index, hooks and uncommitted files, a warm build and no remote that takes a push.
