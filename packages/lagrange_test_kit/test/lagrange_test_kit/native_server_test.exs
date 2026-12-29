@@ -24,7 +24,13 @@ defmodule LagrangeTestKit.NativeServerTest do
       """
 
       System.cmd("elixir", Enum.flat_map(:code.get_path(), &["-pa", "#{&1}"]) ++ ["-e", script],
-        env: [{"PATH", path}, {"TMPDIR", dir}, {"DATABASE_URL", nil}, {"LAGRANGE_DB_HOST", nil}],
+        env:
+          Gatehouse.Tests.ChildEnv.env([
+            {"PATH", path},
+            {"TMPDIR", dir},
+            {"DATABASE_URL", nil},
+            {"LAGRANGE_DB_HOST", nil}
+          ]),
         stderr_to_stdout: true
       )
     end
