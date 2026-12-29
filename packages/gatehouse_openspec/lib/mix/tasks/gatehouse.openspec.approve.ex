@@ -14,10 +14,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   (`verification/FR-1115`), and a proposed contract naming a resource or
   app its proposal does not.
 
-  `--reapprove` approves an `in-progress` change on the same conditions
-  and keeps its status, moving its amended proposed contract into
-  `contract.yaml` (`verification/FR-1103`); without it an in-progress
-  change is refused. A change that already holds a `contract.yaml` is
+  `--reapprove` approves an `approved` or `in-progress` change on the same
+  conditions and keeps its status, moving its amended proposed contract into
+  `contract.yaml` (`verification/FR-1103`); without it such a change is
+  refused, and an approved one with nothing in its proposed folder always
+  (`verification/FR-1116`). A contract test written after approval waits in
+  the proposed tests folder and moves the same way when the contract names it
+  (`verification/FR-1117`). A change that already holds a `contract.yaml` is
   amended only when its proposed contract widens the approved one
   (`verification/FR-1212`): each approved scenario keeps its id, test and
   app, and the comparator `openspec: [contract_comparator:]` names judges

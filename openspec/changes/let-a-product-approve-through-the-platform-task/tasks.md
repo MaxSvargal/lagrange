@@ -16,7 +16,7 @@
 - [x] 3.1 After `remove-the-places-agents-get-stuck` 3.3 lands, write `verification/FR-1116/S1` and `S2` first in the same file, replacing the test "an approved change with no proposed contract has nothing to commit"; S1 is red on `main`, which exits 0. Then refuse a non-draft without `--reapprove` by design D4. Verify S1, S2, `verification/FR-1103/S1` to `S3` and `verification/FR-1008/S1` to `S6`. Fault-injection plan: return the refusal but keep the change in `approved:`; S1's exit assertion fails. Oracle: refusing every approved change also under `--reapprove` passes S1 and S2, so 4.1's S1, which re-approves an approved change, runs in the same suite and fails it.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex -- drop the approve.nothing_waits refusal from `refused:`
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs -- verification/FR-1116/S1 an approved change is refused when nothing waits
-- [ ] 3.2 Add a Breaking entry to `packages/gatehouse_openspec/CHANGELOG.md` naming the exit status change and the migration (read the status first, or pass `--reapprove`), and update the approval task's moduledoc. Verify `mix gatehouse.step package_surface` passes. {no-behavior: changelog and doc text; no logic}
+- [x] 3.2 Add a Breaking entry to `packages/gatehouse_openspec/CHANGELOG.md` naming the exit status change and the migration (read the status first, or pass `--reapprove`), and update the approval task's moduledoc. Verify `mix gatehouse.step package_surface` passes. {no-behavior: changelog and doc text; no logic}
 
 ## 4. Late contract tests
 

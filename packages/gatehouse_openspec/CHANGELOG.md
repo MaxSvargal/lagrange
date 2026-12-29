@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Breaking:** `mix gatehouse.openspec.approve` and `Gatehouse.OpenSpec.Approve.approve/3` refuse a change that is already `approved` (`verification/FR-1116`); the task exited 0 before, and exits non-zero now after approving the rest. Migration: read the change's status first and leave out what is approved, or pass `--reapprove` when something waits in its proposed folder. An approval by a written rule (`by: {:rule, rule}`) is as before.
+- `--reapprove` takes an `approved` change too, and moves a contract test written after approval from the proposed tests folder to `contract/` when the contract names it (`verification/FR-1117`); a test no contract names, or one over an approved file, is the refusal `approve.late_test`.
+- A proposed contract that names a `contract/` test its proposed tests folder lacks, or whose folder is empty, is a finding and refuses its approval (`verification/FR-1114`). `--by orchestrator` leaves a change with `autonomy: human-authored` or `human` to the person (`verification/FR-1115`).
 - `mix gatehouse.openspec.approve CHANGE... --commit` first commits the proposals HEAD lacks, without hooks, and then every approval in one commit with one gate run; a refused commit puts the files, the index and HEAD back and is the refusal `approve.commit_refused`. `--check` makes the same commit with its hooks on a throwaway clone and prints what the gate refuses (`verification/FR-9172`).
 - The `readonly` step passes an approval that is staged and not committed, of one change or several, when the index is exactly what approving those changes makes of HEAD (`verification/FR-9170`). A product's own step asks `Gatehouse.OpenSpec.ApproveReplay.staged/2`, which gives an `agent` or a `runner` nothing.
 - A proposed contract may repeat a row of the approved `contract.yaml`, also one whose test lies in `contract/`: the entry rules judge only the rows that differ from it (`verification/FR-9171`).
