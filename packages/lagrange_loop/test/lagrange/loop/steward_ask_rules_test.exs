@@ -235,6 +235,7 @@ defmodule Lagrange.Loop.StewardAskRulesTest do
       assert Enum.any?(Digest.entries(ctx.root, @now), &(&1["kind"] == "budget"))
     end
 
+    @tag scenario: "coding-loop/FR-1653/S3"
     test "closed asks cost a pass no read of the database", ctx do
       policy!(ctx, [entry("conflicts", :answer, "base_conflict")])
       pass(ctx, now: @now)

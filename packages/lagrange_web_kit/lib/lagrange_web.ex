@@ -24,7 +24,11 @@ defmodule LagrangeWeb do
   @moduledoc tier: :public
 
   @endpoint Application.compile_env!(:lagrange_web_kit, :endpoint)
-  @gettext Application.compile_env(:lagrange_web_kit, :gettext, LagrangeWeb.Gettext)
+  @gettext Application.compile_env(
+             :lagrange_web_kit,
+             :gettext,
+             quote(do: LagrangeWeb.Gettext)
+           )
 
   def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
 
@@ -44,7 +48,7 @@ defmodule LagrangeWeb do
     end
   end
 
-  def controller(gettext \\ LagrangeWeb.Gettext) do
+  def controller(gettext \\ quote(do: LagrangeWeb.Gettext)) do
     quote do
       use Phoenix.Controller, formats: [:html, :json]
 
@@ -56,7 +60,7 @@ defmodule LagrangeWeb do
     end
   end
 
-  def live_view(gettext \\ LagrangeWeb.Gettext) do
+  def live_view(gettext \\ quote(do: LagrangeWeb.Gettext)) do
     quote do
       use Phoenix.LiveView
 
@@ -70,7 +74,7 @@ defmodule LagrangeWeb do
     end
   end
 
-  def live_component(gettext \\ LagrangeWeb.Gettext) do
+  def live_component(gettext \\ quote(do: LagrangeWeb.Gettext)) do
     quote do
       use Phoenix.LiveComponent
 
@@ -78,7 +82,7 @@ defmodule LagrangeWeb do
     end
   end
 
-  def html(gettext \\ LagrangeWeb.Gettext) do
+  def html(gettext \\ quote(do: LagrangeWeb.Gettext)) do
     quote do
       use Phoenix.Component
 
@@ -123,7 +127,7 @@ defmodule LagrangeWeb do
 
   defp gettext(module) do
     if hd(Module.split(module)) in ~w(LagrangeWeb LagrangeWebKit),
-      do: LagrangeWeb.Gettext,
+      do: quote(do: LagrangeWeb.Gettext),
       else: @gettext
   end
 end

@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.FrictionRecordTest do
   test "a commit the plugin's precommit hook blocks appends one row", %{tmp_dir: root} do
     bin = Path.join(root, "bin")
     File.mkdir_p!(bin)
-    File.write!(Path.join(bin, "mix"), "#!/usr/bin/env bash\necho 'step failed'\nexit 1\n")
+    File.write!(Path.join(bin, "mix"), "#!/usr/bin/env bash\necho 'readonly: blocked'\nexit 1\n")
     File.chmod!(Path.join(bin, "mix"), 0o755)
 
     project = Path.join(root, "project")
@@ -103,7 +103,7 @@ defmodule Gatehouse.OpenSpec.FrictionRecordTest do
                env: [{"PATH", bin <> ":" <> System.get_env("PATH")}]
              )
 
-    assert out == "step failed\n"
+    assert out == "readonly: blocked\n"
 
     assert [[_time, "plugin:precommit", "plugin:precommit:readonly", "main", _head, _fix]] =
              ledger_rows(project)

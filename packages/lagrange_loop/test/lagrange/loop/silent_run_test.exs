@@ -98,6 +98,7 @@ defmodule Lagrange.Loop.SilentRunTest do
   end
 
   # guards: coding-loop/FR-12303
+  @tag scenario: "coding-loop/FR-12303/S5"
   test "the runs that wait for room share one item with the host's figures", %{dir: dir} do
     root = repo!(dir, Map.new(["c", "d"], &{&1, planned("status: approved\n")}))
     loops = [live!(root), live!(root, "d")]

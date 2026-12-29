@@ -133,7 +133,13 @@ defmodule Gatehouse.Verdicts do
   defp settings(root) do
     text =
       try do
-        root |> Config.read() |> inspect(limit: :infinity, printable_limit: :infinity)
+        root
+        |> Config.read()
+        |> inspect(
+          limit: :infinity,
+          printable_limit: :infinity,
+          custom_options: [sort_maps: true]
+        )
       rescue
         error -> Exception.message(error)
       end

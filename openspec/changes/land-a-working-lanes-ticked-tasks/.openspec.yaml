@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-29
+status: draft
+level: process
+skip_specs: false
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: hours_a_ticked_task_waits_for_main lower

@@ -76,6 +76,7 @@ defmodule Lagrange.Loop.ClaimsLapseMergedTest do
     assert lapse_items(root) == []
   end
 
+  @tag scenario: "coding-loop/FR-611/S5"
   test "a landed hand-back keeps the claim of a lane that works on, until its time", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
     {remote, lane} = shared!(dir, root)

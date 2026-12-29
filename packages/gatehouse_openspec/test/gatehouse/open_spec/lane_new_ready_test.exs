@@ -87,6 +87,27 @@ defmodule Gatehouse.OpenSpec.LaneNewReadyTest do
     end)
   end
 
+  @tag subject: "coding-loop/FR-2128/lane"
+  test "coding-loop/FR-2128 a lane whose mix is lagrange-mix runs no check on dependencies of its lock's cache",
+       %{tmp_dir: dir} do
+    {main, env} = checkout(dir)
+    put(main, "mix.lock", ~s|%{\n  "ash": {:hex, :ash, "3.38.0"},\n}\n|)
+    commit(main, "raise ash")
+    File.rename!(Path.join(dir, "bin/mix"), Path.join(dir, "bin/lagrange-mix"))
+    File.ln_s!("lagrange-mix", Path.join(dir, "bin/mix"))
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_DEPS_CACHE" => Path.join(dir, "cache")})
+
+    Gatehouse.Config.with_scoped(:ready_cmd, mix_stub(), fn ->
+      create = &LaneNew.create(main, &1, base: "local", dir: Path.join(dir, "wt/#{&1}"), env: env)
+      assert {:ok, _} = create.("one")
+      assert mix_calls() == []
+
+      put(main, "mix.lock", ~s|%{"ash": {:hex, :ash, "3.39.0"}}\n|)
+      assert {:ok, _} = create.("two")
+      assert [["deps.loadpaths", "--no-compile"] | _] = mix_calls()
+    end)
+  end
+
   test "a lane whose fetch does not mend its lock is created and named not ready",
        %{tmp_dir: dir} do
     {main, env} = checkout(dir)

@@ -117,6 +117,23 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     assert root_in(wt) == Warm.physical(wt)
   end
 
+  @tag subject: "testing/FR-9176/listing"
+  test "testing/FR-9176 the copy reads no tracked file to list the config files",
+       %{tmp_dir: dir} do
+    main = checkout(dir)
+    put(main, ".gitattributes", "*.txt filter=probe\n")
+    put(main, "note.txt", "note\n")
+    commit(main, "note")
+    read = Path.join(dir, "read")
+    wt = Path.join(dir, "wt/listed")
+    git(main, ["worktree", "add", "-q", "--detach", wt])
+    git(main, ["config", "filter.probe.clean", "touch '#{read}'; cat"])
+    File.touch!(Path.join(main, "note.txt"), System.os_time(:second) - 60)
+
+    assert :ok = LaneNew.clone_in(main, wt)
+    refute File.exists?(read)
+  end
+
   @tag scenario: "testing/FR-9176/S1"
   test "a lane from a seed copied out of another checkout compiles only what read its directory",
        %{tmp_dir: dir} do

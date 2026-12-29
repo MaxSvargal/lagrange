@@ -31,7 +31,7 @@ defmodule LagrangeAdminWeb do
     end
   end
 
-  def controller(router \\ LagrangeAdminKit.Router) do
+  def controller(router \\ quote(do: LagrangeAdminKit.Router)) do
     quote do
       use Phoenix.Controller, formats: [:html, :json]
 
@@ -41,7 +41,7 @@ defmodule LagrangeAdminWeb do
     end
   end
 
-  def live_view(router \\ LagrangeAdminKit.Router) do
+  def live_view(router \\ quote(do: LagrangeAdminKit.Router)) do
     quote do
       use Phoenix.LiveView
 
@@ -51,7 +51,7 @@ defmodule LagrangeAdminWeb do
     end
   end
 
-  def live_component(router \\ LagrangeAdminKit.Router) do
+  def live_component(router \\ quote(do: LagrangeAdminKit.Router)) do
     quote do
       use Phoenix.LiveComponent
 
@@ -59,7 +59,7 @@ defmodule LagrangeAdminWeb do
     end
   end
 
-  def html(router \\ LagrangeAdminKit.Router) do
+  def html(router \\ quote(do: LagrangeAdminKit.Router)) do
     quote do
       use Phoenix.Component
 
@@ -82,7 +82,7 @@ defmodule LagrangeAdminWeb do
     end
   end
 
-  def verified_routes(router \\ LagrangeAdminKit.Router) do
+  def verified_routes(router \\ quote(do: LagrangeAdminKit.Router)) do
     quote do
       use Phoenix.VerifiedRoutes,
         endpoint: unquote(@endpoint),

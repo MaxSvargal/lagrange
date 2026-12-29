@@ -213,17 +213,15 @@ defmodule Gatehouse.Handback do
     deps = Path.join(root, "deps")
     build = Path.join(root, "_build")
     trial_build = Path.join(dir, "_build")
-    if File.dir?(build) and not File.dir?(trial_build), do: clone_build(build, trial_build)
+    if File.dir?(build) and not File.dir?(trial_build), do: clone_entries(build, trial_build)
     if File.dir?(build), do: relink(build, trial_build)
     trial_deps = Path.join(dir, "deps")
-    if File.dir?(deps) and :ok == File.mkdir_p(trial_deps), do: clone(deps <> "/.", trial_deps)
+    if File.dir?(deps), do: clone_dir(deps, trial_deps)
 
     for package <- package_dirs(root),
         from = Path.join([root, package, "node_modules"]),
         File.dir?(from),
-        to = Path.join([dir, package, "node_modules"]),
-        :ok == File.mkdir_p(to),
-        do: clone(from <> "/.", to)
+        do: clone_dir(from, Path.join([dir, package, "node_modules"]))
 
     # `GATEHOUSE_HANDBACK=1` lets the `time_budget` step refuse (`testing/FR-1103`).
     env =
@@ -423,15 +421,20 @@ defmodule Gatehouse.Handback do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
 
-  defp clone_build(from, to) do
+  # A `to` the lane's tree holds in part keeps its entries.
+  defp clone_dir(from, to) do
+    if File.dir?(to),
+      do: clone_entries(from, to),
+      else: Gatehouse.Clone.copy(from, to, flags: ["-H"])
+  end
+
+  defp clone_entries(from, to) do
     File.mkdir_p!(to)
 
     for entry <- File.ls!(from),
         entry != Slot.name(),
-        do: clone(Path.join(from, entry), Path.join(to, entry))
+        do: Gatehouse.Clone.copy(Path.join(from, entry), Path.join(to, entry))
   end
-
-  defp clone(from, to), do: Gatehouse.Clone.copy(from, to)
 
   # Mix links a dependency's `priv/`, `include/` or `src/` from
   # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each

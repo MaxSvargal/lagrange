@@ -198,7 +198,7 @@ defmodule Lagrange.Platform.MigrationOrderTest do
       check?: false
     }
 
-    Codegen.run_layers([layer], ["add_boms"], &Mix.Task.get!("ash.codegen").run/1)
+    Codegen.run_layers([layer], ["add_boms"], &Mix.Tasks.Ash.Codegen.run/1)
 
     migrations = Path.join(dir, "priv/repo/migrations")
     documents = for {path, source} <- sources(migrations), source =~ "order_boms", do: path

@@ -272,8 +272,7 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     write(old, "lib/section.ex", section("[]"))
     {_, 0} = System.cmd("mix", ["compile"], cd: old, env: ChildEnv.env([{"MIX_ENV", "test"}]))
     build = Path.join(dir, "clone/_build/test/lib/demo")
-    File.mkdir_p!(Path.dirname(build))
-    File.cp_r!(Path.join(old, "_build/test/lib/demo"), build)
+    :ok = Gatehouse.Tree.clone(Path.join(old, "_build/test/lib/demo"), build)
     File.rm!(Path.join(build, ".mix/compile.elixir"))
 
     work = Path.join(dir, "work")

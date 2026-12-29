@@ -64,8 +64,9 @@
 #   other 255 stays a host that does not answer.
 #
 #   A command that reads only the source tree runs at once in the caller's own tree, on the build that tree has
-#   (deployment/FR-9364): `format`, `gatehouse.openspec.task`, and `gatehouse.step` naming only readonly, test_integrity,
-#   task_ledger and source_rules. So does `gatehouse.seat.install`, which registers the repository in this account's own
+#   (deployment/FR-9364): `format`, `gatehouse.openspec.task`, `gatehouse.openspec.tree_check`, `gatehouse.passed` of
+#   precommit or prepush, and `gatehouse.step` naming only readonly, test_integrity, task_ledger and source_rules. The
+#   middle two are what the pre-push hook asks of the caller's own objects and ledger, inside the pusher's time limit. So does `gatehouse.seat.install`, which registers the repository in this account's own
 #   file. It takes no seat, no room and no slot, and compiles nothing. One that cannot start so,
 #   with no build of its task, a formatter plugin that is not built or rule modules the project compiles itself, goes to a
 #   seat as above.
@@ -473,6 +474,11 @@ in_place() {
   case "$task" in
     format) ;;
     gatehouse.openspec.task) module=Gatehouse.Openspec.Task app=gatehouse_openspec ;;
+    gatehouse.openspec.tree_check) module=Gatehouse.Openspec.TreeCheck app=gatehouse_openspec ;;
+    gatehouse.passed)
+      # `openspec.check` asks the project's own task for its build, which only a compiled project has.
+      case "${args[1]:-}" in precommit | prepush) module=Gatehouse.Passed ;; *) return 0 ;; esac
+      ;;
     gatehouse.seat.install) module=Gatehouse.Seat.Install ;;
     gatehouse.step)
       module=Gatehouse.Step

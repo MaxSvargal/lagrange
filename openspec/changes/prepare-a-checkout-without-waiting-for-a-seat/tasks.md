@@ -13,6 +13,15 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- a shim host runs no `deps.get`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/prepare_on_seat_host_test.exs -- "a shim host fetches a dependency its seed lacks, offline first, and never fails on it"
 
+- [x] 1.4 Test `coding-loop/FR-2128` for a lane and a session: on a shim host the session hook sets `core.hooksPath` with git where only `gatehouse.githooks` is left to run, and `mix gatehouse.lane.new` runs no ready check on dependencies copied from its lock's cache. `Gatehouse.Executable.seat_built?/1` is the one test of a shim host, which `Lagrange.Loop.Worktree.seat_built?/1` calls. Measured 2026-12-29 on the loop host at load 55 to 75: a lone `mix gatehouse.githooks` 117.5 s and the ready check 71.8 s, both waiting for a seat that leaves nothing in the lane.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the hook never calls `seat_hooks`
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "coding-loop/FR-2128 a prepared checkout whose mix is lagrange-mix sets its hooks without a run"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- `seat_ready?/2` is always false
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_ready_test.exs -- "coding-loop/FR-2128 a lane whose mix is lagrange-mix runs no check on dependencies of its lock's cache"
+- [x] 1.5 Test `testing/FR-9176` for the copy's listing: `Gatehouse.OpenSpec.LaneNew.clone_in/2` names the config files with a plain `git ls-files -- config`. It listed the whole checkout with `--modified`, which reads all 20,000 tracked files once the index's stats are stale: 50 s of a lane's 60 s copy, measured 2026-12-29.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- the listing takes `--modified` over the whole checkout
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_reuse_build_test.exs -- "testing/FR-9176 the copy reads no tracked file to list the config files"
+
 ## 2. The shim's loop VM (`coding-loop/FR-2130`)
 
 - [ ] 2.1 Write `coding-loop/FR-2130/S1` in `packages/lagrange_host/test/loop_host_mix_test.exs` and move `deployment/FR-1676/S4`'s expected argv; then let `lagrange-mix` start the loop VM as `mix do deps.loadpaths --no-deps-check --no-compile + ARGS`. {tokens: 15000} {tier: standard}

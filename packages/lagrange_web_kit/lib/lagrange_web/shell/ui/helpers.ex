@@ -1,6 +1,6 @@
 defmodule LagrangeWeb.Shell.UI.Helpers do
   @moduledoc false
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.UI
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.UI"
   use Phoenix.Component
 
   import Phoenix.Component

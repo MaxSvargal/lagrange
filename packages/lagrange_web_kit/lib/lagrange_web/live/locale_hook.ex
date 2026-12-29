@@ -15,7 +15,7 @@ defmodule LagrangeWeb.Live.LocaleHook do
   ⚠️ Re-mounted, not re-assigned: `gettext/1` reads no assign, so change
   tracking would never re-send translated text.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Hooks"
 
   require Logger
 

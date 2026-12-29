@@ -9,8 +9,7 @@ defmodule Lagrange.ModelAccess.Cli.RemoteLaunchTest do
   The gateway is a workspace service on a temp directory; the harness is a
   script that plays the stream-JSON protocol, as in the interrupt tests.
   """
-  # Sync: node_global -- the fixture homes resolve through node-wide persistent terms
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag :capture_log
 

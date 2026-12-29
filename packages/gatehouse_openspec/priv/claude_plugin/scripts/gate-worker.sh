@@ -50,9 +50,7 @@ checkout() {
     git -C "$dir" worktree prune
     git -C "$dir" worktree add -q --detach "$shadow" "$1" || return 1
     if [ -d "$dir/_build" ]; then
-      cp -c -p -R "$dir/_build" "$shadow/_build" 2>/dev/null ||
-        cp --reflink=auto -p -R "$dir/_build" "$shadow/_build" 2>/dev/null ||
-        cp -p -R "$dir/_build" "$shadow/_build"
+      clone_tree "$dir/_build" "$shadow/_build"
     fi
   fi
   # A project that names its deps by path from its root (`deps/lagrange`) finds them in the shadow too.
