@@ -1761,7 +1761,33 @@ defmodule Lagrange.Loop.Runner do
       "head" => data["head"]
     })
 
-    fix(st, change, :gate, [finding], k, &land/3)
+    repair = fn -> fix(st, change, :gate, [finding], k, &land/3) end
+
+    if data["step"] == "rebase",
+      do: conflicted(st, change, k, fn _old -> repair.() end),
+      else: repair.()
+  end
+
+  @redone %{regenerated: "generated_regenerated", rearchived: "archive_redone"}
+
+  # `none` answers a base whose merge conflicts nowhere.
+  defp conflicted(st, change, k, none) do
+    old = Git.run!(st.root, ["rev-parse", "refs/heads/" <> Land.branch_of(st.root, st.base)])
+
+    case Finish.conflict(st.worktree, old, change, st.config[:archive] || []) do
+      redone when is_atom(redone) ->
+        record(st, nil, change, @redone[redone], %{"base" => old})
+        land(st, change, k)
+
+      [] ->
+        _ = Git.run(st.worktree, ["merge", "--abort"])
+        record(st, nil, change, "land_conflict", %{"files" => []})
+        none.(old)
+
+      findings ->
+        record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
+        fix(st, change, :conflict, findings, k, &land/3)
+    end
   end
 
   defp enqueue(st, change) do
@@ -1836,21 +1862,7 @@ defmodule Lagrange.Loop.Runner do
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
 
       {:error, :conflict, detail} ->
-        old = Git.run!(st.root, ["rev-parse", "refs/heads/" <> base])
-
-        case Finish.conflict(st.worktree, old) do
-          :regenerated ->
-            record(st, nil, change, "generated_regenerated", %{"base" => old})
-            land(st, change, k)
-
-          [] ->
-            record(st, nil, change, "land_conflict", %{"files" => []})
-            land_refused(st, change, detail, old)
-
-          findings ->
-            record(st, nil, change, "land_conflict", %{"files" => Enum.map(findings, & &1.file)})
-            fix(st, change, :conflict, findings, k, &land/3)
-        end
+        conflicted(st, change, k, &land_refused(st, change, detail, &1))
 
       {:error, :gate, findings} ->
         record(st, nil, change, "land_red", %{"findings" => Enum.map(findings, &Finish.place/1)})
@@ -2110,7 +2122,7 @@ defmodule Lagrange.Loop.Runner do
         st,
         change,
         "the finish could not repair #{kind} in #{limit} run(s): " <>
-          Enum.map_join(findings, "; ", &Finish.place/1),
+          Enum.map_join(findings, "; ", &Finish.place/1) <> by_hand(st, change),
         "finish:#{kind}"
       )
     else
@@ -2127,7 +2139,51 @@ defmodule Lagrange.Loop.Runner do
       {st, outcome} = run_task(%{st | session: nil}, task)
       k = if kind == :review, do: %{k | rounds: k.rounds + 1}, else: %{k | repairs: k.repairs + 1}
       k = emptied(st, change, task, k, outcome == :converged and tree(st) == before)
-      if outcome == :converged, do: next.(st, change, k), else: {st, outcome}
+
+      cond do
+        outcome == :converged ->
+          next.(st, change, k)
+
+        kind != :review and outcome in [:failed, :stalled, :refused] ->
+          handed_back(st, change, kind, outcome)
+
+        true ->
+          {st, outcome}
+      end
+    end
+  end
+
+  # `coding-loop/FR-020`: past its review a change is finished work; a repair that did not
+  # converge leaves the branch to the orchestrator, never to a failed run.
+  defp handed_back(st, change, kind, outcome) do
+    park_to(
+      st,
+      change,
+      "#{change} is finished and reviewed, and the #{kind} repair of its landing #{outcome}" <>
+        by_hand(st, change),
+      "finish:#{kind}",
+      "orchestrator"
+    )
+  end
+
+  # The run's tree lets go of the branch, so the lane the command adds can take it.
+  defp by_hand(st, change) do
+    branch = st.branches[change]
+
+    if archived_unlanded?(st, change) do
+      _ = Git.run(st.worktree, ["switch", "-q", "--detach"])
+      lane = Train.lane(st.worktrees, branch)
+
+      ". " <>
+        Train.land_command(
+          st.root,
+          branch,
+          change,
+          lane,
+          "git worktree add #{lane} #{branch} && "
+        )
+    else
+      ""
     end
   end
 

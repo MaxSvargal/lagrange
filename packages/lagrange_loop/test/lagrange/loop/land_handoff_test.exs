@@ -123,6 +123,148 @@ defmodule Lagrange.Loop.LandHandoffTest do
     assert head == again["head"]
   end
 
+  # The land gate's red says nothing of the branch: the log's preamble, or a cause the
+  # harness owns.
+  @preamble "route seat 3 of check-110\nlagrange-lane-gate: run mix-1 of lagrange queued 1\nmise WARN  trusted_config_paths"
+  @disk "** (File.Error) could not write: No space left on device"
+
+  defp red_gate(finding, times) do
+    runs = :counters.new(1, [])
+
+    fn
+      :prepush, _entry, _lane ->
+        :counters.add(runs, 1, 1)
+        if :counters.get(runs, 1) <= times, do: {:error, finding}, else: :ok
+
+      _step, _entry, _lane ->
+        :ok
+    end
+  end
+
+  for {name, finding} <- [preamble: @preamble, disk: @disk] do
+    test "a landing gate the harness failed (#{name}) lands again, never returned", %{dir: dir} do
+      root = fixture(dir)
+      {loop, queued} = handed!(root)
+      steps = red_gate(unquote(finding), 1)
+
+      lander!(root, steps)
+      assert :ok = Train.handed_off(root, push: false)
+      assert events(loop, "land_returned") == []
+      assert [%{"head" => head}] = Queue.queue(root)
+      assert head == queued["head"]
+      assert Train.lander(root, [], fn -> :ok end) == :started
+
+      lander!(root, steps)
+      assert :ok = Train.handed_off(root, push: false)
+      assert [_] = events(loop, "landed")
+    end
+  end
+
+  test "a landing gate the harness keeps failing asks once, and the command it names lands",
+       %{dir: dir} do
+    root = fixture(dir)
+    {loop, queued} = handed!(root)
+    steps = red_gate(@preamble, 3)
+
+    for _ <- 1..3 do
+      lander!(root, steps)
+      assert :ok = Train.handed_off(root, push: false)
+    end
+
+    assert :ok = Train.handed_off(root, push: false)
+    assert events(loop, "land_returned") == []
+    assert Train.lander(root, [], fn -> :ok end) == :idle
+    assert File.dir?(queued["lane"])
+
+    assert [%{kind: "train", addressee: "orchestrator", reason: reason}] =
+             Lagrange.Loop.Inbox.items(root)
+
+    assert [_, command] = String.split(reason, "mix gatehouse.land ")
+    assert {0, _} = Queue.command(root, String.split(command), [])
+
+    lander!(root, steps)
+    assert :ok = Train.handed_off(root, push: false)
+    assert [_] = events(loop, "landed")
+    assert [%{kind: "unpushed"}] = Lagrange.Loop.Inbox.items(root)
+  end
+
+  defp still_red do
+    red = %{
+      step: "lint.comments",
+      file: "lib/c1.ex",
+      line: 1,
+      message: "a narrative comment",
+      fix: nil,
+      owner: :agent
+    }
+
+    %{findings: [red], passed: false, failing: ["lint.comments"], log: "red"}
+  end
+
+  test "a returned landing whose repair fails is handed back, not failed", %{dir: dir} do
+    root = fixture(dir)
+    {_loop, queued} = handed!(root)
+    lander!(root, red_gate("test: 1 failure in test/c1_test.exs:4", 1))
+    assert :ok = Train.handed_off(root, push: false)
+
+    {{:ok, :waiting, repair}, _} =
+      run_loop(root, ["c"], for(n <- 1..8, do: %{write: %{"lib/c1.ex" => "bad #{n}"}}),
+        review: [verdict("pass")],
+        check: fn dir, _gate, _base, _opts -> Map.merge(check(dir), still_red()) end,
+        from: %{"c" => queued["branch"]}
+      )
+
+    assert [%{addressee: "orchestrator", reason: reason}] =
+             root |> Lagrange.Loop.Inbox.items() |> Enum.filter(&(&1.key =~ "finish:"))
+
+    assert reason =~ "is finished and reviewed"
+    assert [_, commands] = String.split(reason, "in #{root}: ")
+    assert ["git " <> add, "mix gatehouse.land " <> enqueue] = String.split(commands, " && ")
+    git!(root, String.split(add))
+    assert {0, _} = Queue.command(root, String.split(enqueue), [])
+    assert [%{"branch" => branch}] = Queue.queue(root)
+    assert branch == Lagrange.Loop.Worktree.branch("c", String.slice(repair.id, 0, 8))
+    lander!(root)
+    assert git!(root, ["show", "main:lib/c1.ex"]) =~ "ok 1"
+  end
+
+  test "a returned landing whose specs conflict archives again on the new base", %{dir: dir} do
+    root = fixture(dir)
+    {_loop, queued} = handed!(root)
+    spec = git!(root, ["show", queued["head"] <> ":openspec/specs/x/spec.md"])
+    other = "x/FR-#{200 + 2}"
+
+    File.mkdir_p!(Path.join(root, "openspec/specs/x"))
+
+    File.write!(
+      Path.join(root, "openspec/specs/x/spec.md"),
+      String.replace(spec, @req, other)
+    )
+
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "archive other"])
+
+    lander!(root)
+    assert :ok = Train.handed_off(root, push: false)
+
+    {{:ok, :converged, again}, script} =
+      run_loop(root, ["c"], [],
+        review: [verdict("pass")],
+        from: %{"c" => queued["branch"]}
+      )
+
+    assert Lagrange.Loop.Stand.ScriptedAgent.requests(script) == []
+    assert [_] = events(again, "archive_redone")
+    lander!(root)
+    assert :ok = Train.handed_off(root, push: false)
+    assert [_] = events(again, "landed")
+
+    landed = git!(root, ["show", "main:openspec/specs/x/spec.md"])
+    assert landed =~ @req
+    assert landed =~ other
+    refute landed =~ "<<<<<<<"
+  end
+
   defp wait(decision, id), do: decision.waiting |> List.keyfind(id, 0) |> elem(1)
 
   describe "the watch" do
