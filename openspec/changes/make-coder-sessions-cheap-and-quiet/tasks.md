@@ -24,11 +24,11 @@
 
 ## 4. Plan-time task sizing (target: 0 tasks started over the soft share)
 
-- [ ] 4.1 Write `coding-loop/FR-1652/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs`. Then add the presize step before `start_sized` in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` over `by_planner/5`, and `Prompt.presplit/5` (design D5). Verify: the test file green on 178. {tokens: 80000} {tier: standard}
+- [x] 4.1 Write `coding-loop/FR-1652/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs`. Then add the presize step before `start_sized` in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` over `by_planner/5`, and `Prompt.presplit/5` (design D5). Verify: the test file green on 178. {tokens: 80000} {tier: standard}
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- the presize step is skipped; S1 finds no planner turn and no `presplit` event.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` (`coding-loop/FR-1652/S1`).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs:236 -- a task estimated over the soft share is split before its first coder turn (`coding-loop/FR-1652/S1`).
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- a refused split stops the task; S2 finds no coder turn.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` (`coding-loop/FR-1652/S2`).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs:269 -- a split the plan check refuses is recorded and the task starts whole (`coding-loop/FR-1652/S2`).
 
 ## 5. Gates
 
