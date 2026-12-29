@@ -6449,14 +6449,18 @@ defmodule Lagrange.Loop.Runner do
 
     with {:ok, split} <- result do
       :ok = insert_under(wt, task, split.lines)
+      message = "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
 
-      {:ok, sha} =
-        Worktree.commit(
-          wt,
-          "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
-        )
+      case Worktree.commit(wt, message) do
+        {:ok, sha} ->
+          {:ok, Map.put(split, :commit, sha)}
 
-      {:ok, Map.put(split, :commit, sha)}
+        # A hook that refused or outran its bound: the kept diff stays under `ref`.
+        {:error, reason} ->
+          :ok = Git.unlock(wt)
+          :ok = Worktree.clear(wt)
+          {:error, "the split's commit was refused: #{one_line(reason)}"}
+      end
     end
   end
 
