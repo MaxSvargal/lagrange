@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-29
-status: draft
+status: approved
 metric: seconds_of_a_warm_inbox_command lower
 level: process
 depends_on: []

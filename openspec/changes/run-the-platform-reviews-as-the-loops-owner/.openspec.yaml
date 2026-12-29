@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-29
-status: draft
+status: approved
 metric: days_since_the_newest_daily_review_report lower
 level: process
 depends_on: []
