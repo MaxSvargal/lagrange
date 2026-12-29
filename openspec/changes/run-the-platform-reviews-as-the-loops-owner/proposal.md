@@ -15,7 +15,7 @@ checkout is not the one the loops record.
 
 - **`deployment/FR-12265`: the review units run as the loops' owner and log to a file its group reads.** They run from the
   owner's checkout, write under `_loop/reviews`, and the health unit reads the reports there and names the log.
-- **`coding-loop/FR-12416`: a review without a report says why, in one item.** The item's reason and the last line of the
+- **`coding-loop/FR-12423`: a review without a report says why, in one item.** The item's reason and the last line of the
   output hold the session's error. A later miss takes the place of the earlier one; an item with a report stays.
 
 ## Consumers
@@ -41,7 +41,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: adds `deployment/FR-12265`.
-- `coding-loop`: adds `coding-loop/FR-12416`.
+- `coding-loop`: adds `coding-loop/FR-12423`.
 
 ## Impact
 

@@ -28,7 +28,7 @@ Spec
 
 ## Proposed replacement
 
-Add `coding-loop/FR-12417`:
+Add `coding-loop/FR-12424`:
 
 > At each tick the watch SHALL end `abandoned` each run that has waited for
 > more than 7 days, whose loop's worktree parent directory does not exist on
