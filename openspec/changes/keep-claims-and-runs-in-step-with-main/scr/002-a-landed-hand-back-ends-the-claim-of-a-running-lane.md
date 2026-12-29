@@ -1,6 +1,6 @@
 # SCR-002: `coding-loop/FR-611` ends the claim of a lane that still works
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the replacement: a landed head ends a claim only when its lane has ended or the claim's time has.
 
@@ -76,6 +76,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: A landed part does not end a lane that still works.

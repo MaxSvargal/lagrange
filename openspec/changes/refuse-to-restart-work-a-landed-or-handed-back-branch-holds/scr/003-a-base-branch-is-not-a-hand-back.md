@@ -1,6 +1,6 @@
 # SCR-003: `coding-loop/FR-10012` alerts for a branch nobody handed back
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the replacement: only a branch whose lane report hands it back alerts.
 
@@ -63,6 +63,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: A base branch that nobody handed back is not work to land.

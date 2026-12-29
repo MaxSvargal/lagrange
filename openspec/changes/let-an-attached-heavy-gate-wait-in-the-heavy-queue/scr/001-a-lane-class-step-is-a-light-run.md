@@ -1,6 +1,6 @@
 # SCR-001: a lane-class step waits behind whole checks because every `step:NAME` counts as a heavy gate
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the replacement: a `step:NAME` claim of class lane runs as `precommit-step:NAME`.
 
@@ -73,6 +73,6 @@ Capabilities affected: deployment, testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: A lane step is a light run; one held a seat for three hours in the heavy queue.

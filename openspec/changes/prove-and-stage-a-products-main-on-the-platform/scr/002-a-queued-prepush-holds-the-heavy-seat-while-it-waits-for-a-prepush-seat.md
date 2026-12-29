@@ -1,6 +1,6 @@
 # SCR-002: `deployment/FR-361` lets a queued prepush hold the heavy seat while it waits for a prepush seat
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the replacement: a run without a prepush seat gives its heavy seat back and stays queued.
 
@@ -73,6 +73,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: It removes the mutual wait of two runs over two seats, measured at three hours.

@@ -1,6 +1,6 @@
 # SCR-001: a first read of the base loads and parses every change several times
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the addition: `coding-loop/FR-417` bounds the reads of a base, not only its `git grep` calls.
 
@@ -77,6 +77,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: It bounds the first read of a base, measured 118 s before and 28.7 s after.

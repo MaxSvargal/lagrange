@@ -1,6 +1,6 @@
 # SCR-001: an ended lane keeps its build caches for two days
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the addition: every keeper pass removes the build caches of a lane that handed back and no longer runs.
 
@@ -75,6 +75,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: The caches of an ended lane serve nobody; 88 lanes held about 170 GB.

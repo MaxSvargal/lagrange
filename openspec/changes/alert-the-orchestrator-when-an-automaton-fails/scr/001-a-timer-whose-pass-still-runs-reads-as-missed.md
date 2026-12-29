@@ -1,6 +1,6 @@
 # SCR-001: a timer whose pass still runs reads as missed
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the addition: a missed timer whose pass still runs is reported as slow, with no request for a restart.
 
@@ -65,6 +65,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: A running pass is slow, not missed; a restart helps nothing.

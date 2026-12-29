@@ -1,6 +1,6 @@
 # SCR-001: the starter of a prepush asks for the scheduler flags while it holds the heavy seat, and the question can build the tree
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the replacement: the unit asks for its own flags within a bound and else keeps the default flags.
 
@@ -72,6 +72,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: Nothing may compile between taking a seat and starting the unit; measured 20 minutes of a held seat.

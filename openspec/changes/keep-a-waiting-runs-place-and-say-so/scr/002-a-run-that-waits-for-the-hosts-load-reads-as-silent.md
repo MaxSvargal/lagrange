@@ -1,6 +1,6 @@
 # SCR-002: a run that waits for the host's load reads as silent
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the addition: `coding-loop/FR-12303` covers the wait for the load of the host, with one item for all such runs.
 
@@ -72,6 +72,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: One item with the figures replaces one item per waiting run.

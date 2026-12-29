@@ -1,6 +1,6 @@
 # SCR-001: `coding-loop/FR-2062` names a steward `retry` entry that `main` does not have
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; `Lagrange.Loop.MachineParks`, the watch's own retry of machine parks, runs the check and is the one mechanism.
 
@@ -82,6 +82,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: The watch already retries machine parks; a second retry in the steward would start one run twice.

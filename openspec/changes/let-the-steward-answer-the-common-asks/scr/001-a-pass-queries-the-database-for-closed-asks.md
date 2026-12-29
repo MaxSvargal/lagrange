@@ -1,6 +1,6 @@
 # SCR-001: a pass queries the database for each closed ask
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the addition: `coding-loop/FR-1653` bounds what a pass reads for an ask that is not open.
 
@@ -67,6 +67,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: The cost of a pass follows the open asks, not the whole stream.
