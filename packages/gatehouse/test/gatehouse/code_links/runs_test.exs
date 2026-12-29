@@ -3,6 +3,7 @@ defmodule Gatehouse.CodeLinks.RunsTest do
   # protects: testing/FR-12206, a link only a run shows leaves a test unselected
   use ExUnit.Case, async: true
 
+  alias Gatehouse.CodeLinks.Runs
   alias Gatehouse.Config
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Affected
@@ -82,6 +83,23 @@ defmodule Gatehouse.CodeLinks.RunsTest do
     assert length(rows(root)) == 2
   end
 
+  test "a row stays while the other sources give some functions of its module only", %{
+    tmp_dir: root
+  } do
+    row!(root, [{@t, "Shop.N"}])
+    one = %{{:source, @t} => %{{"lib/n.ex", {:fun, [:Shop, :N], :run}} => [:compiler]}}
+    all = put_in(one, [{:source, @t}, {"lib/n.ex", {:all, [:Shop, :N]}}], [:compiler])
+
+    assert %{missing: [], given: []} = compared(root, one)
+    assert %{given: [{@t, "Shop.N"}]} = compared(root, all)
+  end
+
+  test "a module whose file the closure holds is not missing", %{tmp_dir: root} do
+    file = %{{:source, @t} => %{{"lib/m.ex", :file} => [:module]}}
+    row!(root, [])
+    assert %{missing: []} = compared(root, file, %{@t => ["Shop.M"]})
+  end
+
   test "a row of a test or a module that is gone gives no link", %{tmp_dir: root} do
     row!(root, [{@t, "Shop.Gone"}, {"test/gone_test.exs", "Shop.M"}])
     assert %{links: links} = closure(root)
@@ -118,6 +136,27 @@ defmodule Gatehouse.CodeLinks.RunsTest do
     Config.with_scoped(:root, root, fn ->
       assert_raise Mix.Error, ~r/^usage: /, fn -> ReachTask.run(["--stats", "--write"]) end
     end)
+  end
+
+  # Against a closure whose links are `links` and what defines each module.
+  defp compared(root, links, ran \\ %{}) do
+    closure = closure(root)
+
+    own =
+      Map.filter(closure.links.links, fn {from, _tos} ->
+        match?({:source, "lib/" <> _}, from)
+      end)
+
+    links = Map.merge(own, links)
+    edges = Map.new(links, fn {from, tos} -> {from, Map.keys(tos)} end)
+
+    closure = %{
+      closure
+      | links: %{closure.links | links: links},
+        reach: %{closure.reach | edges: edges}
+    }
+
+    Runs.compare(closure, ran, fn _test, asked -> {:ok, asked} end)
   end
 
   defp shared_run(root, tests) do

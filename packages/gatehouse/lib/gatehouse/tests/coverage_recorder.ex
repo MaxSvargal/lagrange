@@ -109,13 +109,17 @@ defmodule Gatehouse.Tests.CoverageRecorder do
     end
   end
 
-  # The reading comes first: an event taken after it can only widen what a file is credited with.
   defp record(event, state) do
     reading = state.opts[:reader].()
     events = [event | queued(state)]
     state = %{state | coverage: Coverage.step(state.coverage, events, reading)}
-    if :suite_finished in events, do: write(state)
-    state
+
+    # A suite that finished while the reading was taken is read once more.
+    cond do
+      :suite_finished not in events -> state
+      event == :suite_finished -> write(state)
+      true -> record(:suite_finished, state)
+    end
   end
 
   defp queued(state) do
@@ -133,11 +137,12 @@ defmodule Gatehouse.Tests.CoverageRecorder do
   defp event({:suite_finished, _times}, _state), do: :suite_finished
   defp event(_cast, _state), do: nil
 
-  defp write(%{opts: opts, coverage: coverage}) do
+  defp write(%{opts: opts, coverage: coverage} = state) do
     File.mkdir_p!(opts[:dir])
     slug = if opts[:app] == "", do: "root", else: String.replace(opts[:app], "/", "-")
     path = Path.join(opts[:dir], "#{slug}-#{System.pid()}.etf")
     File.write!(path, :erlang.term_to_binary(Coverage.part(coverage)))
+    state
   end
 
   defp relative(state, file), do: Path.relative_to(Path.expand(file), state.opts[:root])

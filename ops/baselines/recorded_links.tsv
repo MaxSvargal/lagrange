@@ -1,6 +1,7 @@
 # Links from a test file to a module it runs that no other source of the graph
 # gives (testing/FR-12206): test<TAB>module<TAB>date. `mix gatehouse.reach
 # --against-runs --write` adds rows and names the ones to delete.
+packages/lagrange_engine/test/lagrange/engine/a_stale_run_write_is_refused_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/admission_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/admission_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/agent_run_stranded_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
@@ -8,8 +9,21 @@ packages/lagrange_engine/test/lagrange/engine/agent_run_stranded_test.exs	Lagran
 packages/lagrange_engine/test/lagrange/engine/cancellation_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/cancellation_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/changes/release_posture_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/compaction_pass_log_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/executor/replay_version_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/actor_gone_compensation_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/actor_policies_test.exs	Lagrange.Outbox.Listener	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/deadline_moment_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/deadline_moment_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/deadline_moment_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/deadline_moment_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/deadline_moment_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/deadline_moment_test.exs	Lagrange.Outbox.Listener	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
@@ -17,6 +31,10 @@ packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagra
 packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs	Lagrange.Outbox.Listener	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/entry_test.exs	Lagrange.Outbox.Listener	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/identity_defaults_run_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/pinned_settings_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
@@ -25,6 +43,7 @@ packages/lagrange_engine/test/lagrange/engine/flow/pinned_settings_test.exs	Lagr
 packages/lagrange_engine/test/lagrange/engine/flow/pinned_settings_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/pinned_settings_test.exs	Lagrange.Outbox.Listener	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/run_actor_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/run_actor_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/run_actor_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/run_actor_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/run_actor_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
@@ -47,6 +66,7 @@ packages/lagrange_engine/test/lagrange/engine/flow/status_in_flow_words_test.exs
 packages/lagrange_engine/test/lagrange/engine/flow/status_in_flow_words_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/status_in_flow_words_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/status_in_flow_words_test.exs	Lagrange.Outbox.Listener	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/flow/stranded_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/transition_signals_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/transition_signals_test.exs	Lagrange.Engine.Signals.RunExpired	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/flow/transition_signals_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
@@ -77,6 +97,7 @@ packages/lagrange_engine/test/lagrange/engine/platform_entry_test.exs	Lagrange.P
 packages/lagrange_engine/test/lagrange/engine/platform_entry_test.exs	Lagrange.Platform.TestSupport.Postings.InlineLedger	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/platform_entry_test.exs	Lagrange.Platform.TestSupport.Postings.Ledger	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/platform_entry_test.exs	Lagrange.Platform.TestSupport.ProductNote	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/port/agent_runs_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/port/signal_acknowledged_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
@@ -91,22 +112,33 @@ packages/lagrange_engine/test/lagrange/engine/recorded_run_modes_test.exs	Lagran
 packages/lagrange_engine/test/lagrange/engine/recorded_run_modes_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/recorded_runs_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/recorded_runs_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/retired_stage_resume_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/retired_stage_resume_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/retired_stage_resume_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/retired_stage_resume_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/retired_stage_resume_test.exs	Lagrange.Outbox.Listener	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/retry_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/scheduling/one_stuck_record_does_not_stop_the_others_test.exs	Lagrange.Engine.Signals.RunExpired	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/scheduling/one_stuck_record_does_not_stop_the_others_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/scheduling/one_stuck_record_does_not_stop_the_others_test.exs	Lagrange.Engine.Test.RunEnds.Expired	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/scheduling/one_stuck_record_does_not_stop_the_others_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/scheduling/one_tenants_convergence_failure_does_not_stop_another_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/scheduling/triggers_converge_without_an_actor_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs	Lagrange.Outbox.Listener	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/settle_stage_worker_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/settle_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/stage_execution_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/stage_lease_test.exs	Lagrange.Engine.Signals.RunFailed	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/start_platform_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/start_platform_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/start_platform_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/lagrange/engine/start_platform_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/start_platform_test.exs	Lagrange.Outbox.Listener	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/terminal_cause_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/lagrange/engine/terminal_cause_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
@@ -134,6 +166,11 @@ packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs	Lagrang
 packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
 packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/lagrange/test_kit/drive_listeners_test.exs	Lagrange.Outbox.Listener	2026-12-29
+packages/lagrange_engine/test/lagrange/test_kit/examples_draw_test.exs	Lagrange.Examples.Draw	2026-12-29
+packages/lagrange_engine/test/lagrange/test_kit/run_stage_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/lagrange/verification/generated_base_test.exs	Lagrange.Examples.Derive	2026-12-29
+packages/lagrange_engine/test/lagrange/verification/generated_base_test.exs	Lagrange.Examples.Draw	2026-12-29
+packages/lagrange_engine/test/lagrange/workers/run_reconcile_worker_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
 packages/lagrange_engine/test/promoted/derive_races_and_declare_test_state/races_test.exs	Lagrange.Engine.Signals.RunExpired	2026-12-29
 packages/lagrange_engine/test/promoted/derive_races_and_declare_test_state/races_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
 packages/lagrange_engine/test/promoted/derive_races_and_declare_test_state/races_test.exs	Lagrange.Engine.Test.RunEnds.Expired	2026-12-29
@@ -155,4 +192,15 @@ packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stag
 packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/promoted/let_the_kit_drive_stages/kit_settles_stages_test.exs	Lagrange.Outbox.Listener	2026-12-29
 packages/lagrange_engine/test/promoted/read_the_run_once_per_event/one_parent_read_test.exs	Lagrange.Engine.Signals.RunCancelled	2026-12-29
+packages/lagrange_engine/test/promoted/run_the_engine_without_the_builder/step_queue_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/promoted/run_the_engine_without_the_builder/step_queue_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/promoted/run_the_engine_without_the_builder/step_queue_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/promoted/run_the_engine_without_the_builder/step_queue_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
+packages/lagrange_engine/test/promoted/run_the_engine_without_the_builder/step_queue_test.exs	Lagrange.Outbox.Listener	2026-12-29
+packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/derived_test.exs	Lagrange.Examples.Derive	2026-12-29
+packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/derived_test.exs	Lagrange.Examples.Draw	2026-12-29
+packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/ensures_recording_test.exs	Lagrange.Engine.Signals.RunCompleted	2026-12-29
+packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/ensures_recording_test.exs	Lagrange.Engine.Test.RunEnds	2026-12-29
+packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/ensures_recording_test.exs	Lagrange.Engine.Test.RunEnds.Inbox	2026-12-29
+packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/ensures_recording_test.exs	Lagrange.Engine.Test.RunEnds.Moved	2026-12-29
 packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/ensures_recording_test.exs	Lagrange.Outbox.Listener	2026-12-29

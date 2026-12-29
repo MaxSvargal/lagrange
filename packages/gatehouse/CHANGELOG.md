@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- `mix gatehouse.reach --against-runs` runs each test file whose coverage record holds a module its closure lacks once more alone, and prints each module that runs again. `--write` adds them to `tests: [recorded_links:]` (default `ops/baselines/recorded_links.tsv`), whose rows the node closure takes as links (`testing/FR-12206`). A row another source gives is printed as one to delete.
+- The coverage recorder credits what a test file runs while a reading is taken to that file (`testing/FR-1381`): a file that ended meanwhile lost it.
+- `mix gatehouse.reach --against-runs` runs each test file whose coverage record holds a module its closure lacks once more alone, and prints each module that runs again. `--write` adds them to `tests: [recorded_links:]` (default `ops/baselines/recorded_links.tsv`), whose rows the node closure takes as links (`testing/FR-12206`). A row whose whole module another source gives is printed as one to delete.
 - A source that creates a module with the last name of one it writes, as a listener of `Ash.Signals` does, gets a compiler record again (`testing/FR-12202`): it was taken for a source traced only in part.
 - A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`). A second pair `named:`, the end of the names, is left out of the link.
 - `GATEHOUSE_CLOSURE=node` takes the links between code from the compiler's records (`testing/FR-12202`) in place of the text, and a selection first compiles each recorded package with a changed source. A file with no record reaches at least what its module closure does (`testing/FR-12205`). `module` stays the default.

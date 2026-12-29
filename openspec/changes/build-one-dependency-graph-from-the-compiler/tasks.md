@@ -144,6 +144,17 @@
   Corrected beside it, in a commit of its own: a source that creates a module with the last name of one it writes had no record, `run_end_listeners.ex` and `flow/dsl/extension.ex` of engine among them.
   Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:188 -- the created module is taken for the written one
   Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:347 -- "a created module with the last name of one the source writes is in its record"
+  Corrected 2026-12-30 after the review: the 51 calls left had two causes. The 31: the coverage recorder lost what a test file ran while a reading was taken when the file ended before the reading did, and such a file is now credited with the next growth too. The modules run in the test's own process, not in one the application starts. The 20: a row links the whole module, so five rows for `Lagrange.Examples.Derive` and `Draw` are added from the call trace, and a row is one to delete only when another source gives all of its module.
+  MEASURED 2026-12-30: engine under coverage again, 227 files, 58235 pairs of file and module, 47519 before. 1766 pairs in 224 files are not in the closures; each file run alone, 7 s each, confirms 43 in 16 files. `recorded_links.tsv` has 203 rows.
+  MEASURED 2026-12-30, missed calls and mean tests per library file, node to module: gatehouse 0 to 10, 232.2 to 261.5; `lagrange_admin_kit` 0 to 57, 37.8 to 40.3; `lagrange_kernel` 0 to 659, 141.4 to 183.4; `lagrange_engine` 0 to 483, 142.0 to 162.7. Over the library files of the package alone: 228.0 to 257.9, 50.9 to 45.2, 236.1 to 236.6, 203.6 to 199.2. Three builds in one VM at a load of 5 to 7: 11.9, 8.7, 10.9 s to 3.4, 4.5, 3.3 s.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/coverage.ex:60 -- a file that ended while a reading was taken gets no later growth
+  Caught-by: packages/gatehouse/test/gatehouse/tests/coverage_test.exs:178 -- "what a test file ran while a reading was taken is its own"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/coverage_recorder.ex:121 -- no reading follows a suite that ended while one was taken
+  Caught-by: packages/gatehouse/test/gatehouse/tests/coverage_test.exs:178 -- "what a test file ran while a reading was taken is its own"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/runs.ex:55 -- a row is one to delete when another source gives a part of its module
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:86 -- "a row stays while the other sources give some functions of its module only"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/runs.ex:108 -- a module whose file is reached counts as missing
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:97 -- "a module whose file the closure holds is not missing"
 - [ ] 3.2 Run it on the loop host against the first published coverage record. Record here the missing links per package, the time, and for each link the rule or declaration it needs or the reason it stays a row. {no-behavior: a measurement} {tier: standard} {after: 3.1}
 
 ## 4. The other readers, one commit each

@@ -30,8 +30,9 @@ defmodule Gatehouse.CodeLinks.Runs do
   @doc """
   Holds the node closure `closure` against `ran`, the modules each test file
   ran. `run` runs one test file alone and gives those of the modules it is
-  handed that ran: only such a one is `missing`. `given` are the recorded links another
-  source gives, `failed` the runs that gave nothing, with why.
+  handed that ran: only such a one is `missing`. `given` are the recorded links
+  of which another source gives all of the module, `failed` the runs that gave
+  nothing, with why.
   """
   @spec compare(
           %Closure.Graph{},
@@ -42,7 +43,7 @@ defmodule Gatehouse.CodeLinks.Runs do
     modules = modules(closure)
     walked = MapSet.difference(MapSet.new(closure.tests), MapSet.new(closure.tree))
     ran = for {test, names} <- Enum.sort(ran), test in walked, do: {test, names}
-    held = held(closure, Enum.map(ran, &elem(&1, 0)))
+    held = held(closure, Enum.map(ran, &elem(&1, 0)), [:all, :fun])
 
     alone =
       for {test, names} <- ran,
@@ -51,7 +52,7 @@ defmodule Gatehouse.CodeLinks.Runs do
           do: {test, lost, run.(test, lost)}
 
     rows = Enum.filter(rows(closure.root), fn {test, _module} -> test in walked end)
-    without = held(unrecorded(closure), rows |> Enum.map(&elem(&1, 0)) |> Enum.uniq())
+    without = held(unrecorded(closure), rows |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), [:all])
 
     %{
       missing:
@@ -71,9 +72,11 @@ defmodule Gatehouse.CodeLinks.Runs do
     %{closure | reach: %{reach | edges: edges}}
   end
 
-  # The modules each test's closure holds: one it reaches a function of, or a global's.
-  defp held(%{reach: reach} = closure, tests) do
+  # The modules each test's closure holds: one it reaches a node of the `kinds`
+  # of, or the file of, or a global's.
+  defp held(%{reach: reach} = closure, tests, kinds) do
     globals = MapSet.new(closure.globals)
+    defined = defined(closure)
 
     always =
       for {:source, path} = node <- Map.keys(reach.edges),
@@ -82,7 +85,10 @@ defmodule Gatehouse.CodeLinks.Runs do
           do: parts
 
     held = fn nodes, edges ->
-      %Reach{edges: edges} |> Reach.reach(nodes) |> Enum.flat_map(&runs/1) |> Enum.concat(always)
+      %Reach{edges: edges}
+      |> Reach.reach(nodes)
+      |> Enum.flat_map(&runs(&1, kinds, defined))
+      |> Enum.concat(always)
     end
 
     # ⚠️ Each task takes a copy of the edges, so there are as many as schedulers.
@@ -99,16 +105,26 @@ defmodule Gatehouse.CodeLinks.Runs do
     |> Map.new()
   end
 
-  defp runs({_path, {:all, parts}}), do: [parts]
-  defp runs({_path, {:fun, parts, _name}}), do: [parts]
-  defp runs(_node), do: []
+  defp runs({path, :file}, _kinds, defined), do: Map.get(defined, path, [])
+
+  defp runs({_path, local}, kinds, _defined) when is_tuple(local),
+    do: if(elem(local, 0) in kinds, do: [elem(local, 1)], else: [])
+
+  defp runs(_node, _kinds, _defined), do: []
 
   # Each module of the graph by its name.
-  defp modules(%{links: %{links: links}}) do
-    for {{:source, path}, tos} <- links,
-        {{^path, {:all, parts}}, _sources} <- tos,
+  defp modules(closure) do
+    for {_path, modules} <- defined(closure),
+        parts <- modules,
         into: %{},
         do: {Graph.name(parts), parts}
+  end
+
+  # The modules each file defines.
+  defp defined(%{links: %{links: links}}) do
+    for {{:source, path}, tos} <- links, into: %{} do
+      {path, for({{^path, {:all, parts}}, _sources} <- tos, do: parts)}
+    end
   end
 
   @doc "Runs `test` of the project at `root` in a VM of its own and gives which of `modules` it ran."
