@@ -7,6 +7,9 @@ defmodule Gatehouse.OpenSpec.Carried do
   on `origin/BASE` changing a path outside `openspec/` that name in a `Task:`
   trailer a task the base's `tasks.md` leaves open (`coding-loop/FR-10024`),
   unless `tasks.md` names the commit in a `Progress: SHA` line. It reads refs only; a ref that cannot be read is skipped.
+
+  The listing of every branch ends within its budget: a branch git
+  did not answer about in time is listed with `known: false` and asked by a later listing.
   """
 
   alias Gatehouse.OpenSpec.Tasks
@@ -15,29 +18,39 @@ defmodule Gatehouse.OpenSpec.Carried do
           branch: String.t(),
           head: String.t(),
           committed: integer(),
-          changes: [String.t()]
+          changes: [String.t()],
+          known: boolean()
         }
   @type landed :: %{commit: String.t(), subject: String.t(), tasks: [String.t()]}
 
   @lanes "refs/remotes/origin/lane/"
   @landed __MODULE__.Landed
   @landed_max 20_000
-  @landed_version 1
+  @landed_version 2
   @save_ms 60_000
+  @pass_ms 40_000
+  @branch_ms 20_000
+  @late_ms 600_000
   @empty_tree "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
-  @doc "The `lane/*` branches of `origin` whose work `origin/BASE` does not hold, oldest head first."
-  @spec handbacks(Path.t()) :: [handback()]
-  def handbacks(root) do
+  @doc """
+  The `lane/*` branches of `origin` whose work `origin/BASE` does not hold, oldest head
+  first; `known: false` marks one git has not answered about. Asks for at most `:pass_ms`
+  in all and `:branch_ms` per branch, the newest first.
+  """
+  @spec handbacks(Path.t(), keyword()) :: [handback()]
+  def handbacks(root, opts \\ []) do
     case main_sha(root) do
-      {:ok, main} -> handbacks(root, main, :all)
+      {:ok, main} -> handbacks(root, main, :all, opts)
       :error -> []
     end
   end
 
   # `wanted` (`:all` or a list of changes) filters on the `Change:` trailers
   # before origin or `landed?/4` is asked anything.
-  defp handbacks(root, main, wanted) do
+  defp handbacks(root, main, wanted, opts) do
+    until = now() + Keyword.get(opts, :pass_ms, @pass_ms)
+
     with {:ok, refs} <-
            git(root, [
              "for-each-ref",
@@ -62,17 +75,20 @@ defmodule Gatehouse.OpenSpec.Carried do
             wanted == :all or Enum.any?(changes, &(&1 in wanted)),
             do: {ref, head, at, changes}
 
-      live = if candidates == [], do: :unknown, else: live_lanes(root)
+      live = if candidates == [], do: :unknown, else: live_lanes(root, until)
+      candidates = Enum.filter(candidates, &live?(live, elem(&1, 0)))
+      answers = answers(Path.expand(root), main, candidates, wanted, until, opts)
 
       found =
         for {ref, head, at, changes} <- candidates,
-            live?(live, ref),
-            not landed?(root, main, head, changes) do
+            answer = Map.get(answers, {head, changes}, :error),
+            answer != {:ok, true} do
           %{
             branch: String.replace_prefix(ref, "refs/remotes/origin/", ""),
             head: head,
             committed: String.to_integer(at),
-            changes: changes
+            changes: changes,
+            known: answer != :error
           }
         end
 
@@ -81,6 +97,37 @@ defmodule Gatehouse.OpenSpec.Carried do
     else
       _ -> []
     end
+  end
+
+  # The answers by head and changes: the kept ones, then what git says of the rest until
+  # the pass ends. A branch that outran its own bound waits behind the others.
+  defp answers(root, main, candidates, wanted, until, opts) do
+    own = Keyword.get(opts, :branch_ms, @branch_ms)
+
+    {kept, open} =
+      candidates
+      |> Enum.map(fn {_ref, head, at, changes} -> {{root, head, changes}, at} end)
+      |> Enum.uniq_by(&elem(&1, 0))
+      |> Enum.map(fn {key, at} -> {key, at, kept(key, main)} end)
+      |> Enum.split_with(&match?({_, _, {:ok, _}}, &1))
+
+    queue =
+      for {{_, head, _} = key, at, _} <- open,
+          late <- [known({root, :late, head})],
+          wanted != :all or late == nil or now() - late > @late_ms,
+          do: {late || :never, -String.to_integer(at), key}
+
+    # An atom sorts after a number, so the never late go first in descending order.
+    {never, late} = Enum.split_with(queue, &(elem(&1, 0) == :never))
+
+    asked =
+      for {_, _, key} <- Enum.sort(never) ++ Enum.sort(late),
+          wanted != :all or now() < until,
+          do: {key, ask(main, key, own, if(wanted == :all, do: until))}
+
+    for {{_, head, changes}, answer} <- Enum.map(kept, &{elem(&1, 0), elem(&1, 2)}) ++ asked,
+        into: %{},
+        do: {{head, changes}, answer}
   end
 
   # Each lane commit off `main`: its parents and the changes its `Change:` trailers name.
@@ -116,9 +163,10 @@ defmodule Gatehouse.OpenSpec.Carried do
   the merges among them add no edit of their own. A ref
   that cannot be read holds nothing back: the answer is false. An
   answer git gave for full shas is kept, over a restart in
-  `gatehouse/landed.etf` under the common git directory, and stands at a
-  later `main` whose new commits touch no path of `head`'s work and no
-  `tasks.md` of `changes`.
+  `gatehouse/landed.etf` under the common git directory. At a later `main` a
+  true one stands, and a false one until the new commits touch every path the
+  merge would change, every path of the commits `main` lacks, or a
+  `tasks.md` of `changes`. An answer git does not give in time is false.
   """
   @spec landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
   def landed?(root, main, head, changes) do
@@ -126,7 +174,7 @@ defmodule Gatehouse.OpenSpec.Carried do
 
     case kept(key, main) do
       {:ok, answer} -> answer
-      :unknown -> ask(elem(key, 0), main, key)
+      :unknown -> ask(main, key, @branch_ms, nil) == {:ok, true}
     end
   end
 
@@ -139,15 +187,13 @@ defmodule Gatehouse.OpenSpec.Carried do
     if sha?(main), do: load(root)
 
     case sha?(main) && known(key) do
-      {^main, answer, _paths} ->
+      {^main, answer, _ways} ->
         {:ok, answer}
 
-      {old, answer, paths} ->
-        if stands?(root, old, main, paths) do
-          remember(key, {main, answer, paths})
+      {old, answer, ways} ->
+        with left when is_list(left) <- left(root, old, main, ways) do
+          remember(key, {main, answer, left})
           {:ok, answer}
-        else
-          :unknown
         end
 
       _ ->
@@ -155,23 +201,32 @@ defmodule Gatehouse.OpenSpec.Carried do
     end
   end
 
-  defp ask(root, main, {_root, head, changes} = key) do
-    answer = landed_now(root, main, head, changes)
+  # `own` is the branch's bound in ms, `until` the end of the pass; a branch cut by its own
+  # bound is late, one the pass cut is asked first by the next.
+  defp ask(main, {root, head, changes} = key, own, until) do
+    bound = now() + own
 
-    if answer != :error and sha?(main) and sha?(head) do
-      paths = touched(root, main, head)
-      tasks = for c <- changes, do: "openspec/changes/#{c}/tasks.md"
-      remember(key, {main, answer, paths && MapSet.union(paths, MapSet.new(tasks))})
-      saved = known({root, :saved})
-      if saved == nil or now() - saved > @save_ms, do: save(root, :all)
+    case landed_now(root, main, head, changes, min(bound, until || bound)) do
+      {answer, ways} ->
+        if sha?(main) and sha?(head) do
+          remember(key, {main, answer, ways})
+          saved = known({root, :saved})
+          if saved == nil or now() - saved > @save_ms, do: save(root, :all)
+        end
+
+        {:ok, answer}
+
+      :error ->
+        if until == nil or now() < until, do: remember({root, :late, head}, now())
+        :error
     end
-
-    answer == true
   end
 
-  defp stands?(_root, _old, _main, nil), do: false
+  # `ways`: the path sets one of which `main` must touch whole before the answer can turn,
+  # `nil` when git named none. What is left of each after `old..main`; `:unknown` once one is.
+  defp left(_root, _old, _main, nil), do: :unknown
 
-  defp stands?(root, old, main, paths) do
+  defp left(root, old, main, ways) do
     moved =
       with nil <- known({root, :moved, old, main}) do
         moved = if ancestor?(root, old, main), do: touched(root, old, main)
@@ -179,7 +234,8 @@ defmodule Gatehouse.OpenSpec.Carried do
         moved || :unknown
       end
 
-    moved != :unknown and MapSet.disjoint?(moved, paths)
+    ways = moved != :unknown and Enum.map(ways, &MapSet.difference(&1, moved))
+    if ways && not Enum.any?(ways, &Enum.empty?/1), do: ways, else: :unknown
   end
 
   # Every path a commit of `from..to` changes, a merge's own edits included
@@ -194,9 +250,16 @@ defmodule Gatehouse.OpenSpec.Carried do
     end
   end
 
-  defp landed_now(root, main, head, changes) do
-    ancestor?(root, head, main) or no_op_merge?(root, main, head) or
-      covered(root, main, head, changes)
+  defp landed_now(root, main, head, changes, until) do
+    with false <- ancestor?(root, head, main),
+         adds when adds != :nothing <- merge_adds(root, main, head, until),
+         {:lacks, lacks} <- lacks(root, main, head, changes, until) do
+      tasks = for c <- changes, do: MapSet.new(["openspec/changes/#{c}/tasks.md"])
+      {false, if(adds != :error, do: [adds, lacks | tasks])}
+    else
+      :error -> :error
+      _landed -> {true, []}
+    end
   end
 
   defp sha?(ref), do: ref =~ ~r/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
@@ -224,8 +287,12 @@ defmodule Gatehouse.OpenSpec.Carried do
       with path when is_binary(path) <- landed_path(root),
            {:ok, bytes} <- File.read(path),
            {@landed_version, answers} <- :erlang.binary_to_term(bytes, [:safe]) do
-        for {head, changes, main, answer, paths} <- answers,
-            do: remember({root, head, changes}, {main, answer, paths && MapSet.new(paths)})
+        for {head, changes, main, answer, ways} <- answers,
+            do:
+              remember(
+                {root, head, changes},
+                {main, answer, ways && Enum.map(ways, fn way -> MapSet.new(way) end)}
+              )
       end
     end
   rescue
@@ -237,9 +304,9 @@ defmodule Gatehouse.OpenSpec.Carried do
     remember({root, :saved}, now())
 
     answers =
-      for {{^root, head, changes}, {at, answer, paths}} <- :ets.tab2list(@landed),
+      for {{^root, head, changes}, {at, answer, ways}} <- :ets.tab2list(@landed),
           main in [:all, at],
-          do: {head, changes, at, answer, paths && MapSet.to_list(paths)}
+          do: {head, changes, at, answer, ways && Enum.map(ways, &MapSet.to_list/1)}
 
     if path = landed_path(root) do
       part = "#{path}.#{System.pid()}.#{System.unique_integer([:positive])}"
@@ -301,32 +368,55 @@ defmodule Gatehouse.OpenSpec.Carried do
   defp ancestor?(root, head, main),
     do: match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", head, main]))
 
-  defp no_op_merge?(root, main, head) do
-    with {:ok, merged} <-
-           git(root, ["--attr-source=" <> @empty_tree, "merge-tree", "--write-tree", main, head]),
-         {:ok, tree} <- git(root, ["rev-parse", main <> "^{tree}"]) do
-      merged |> String.split("\n") |> hd() |> String.trim() == String.trim(tree)
+  # The paths merging `head` would change on `main`, a conflict's included; `:nothing` for none.
+  defp merge_adds(root, main, head, until) do
+    merge = ["--attr-source=" <> @empty_tree, "merge-tree", "--write-tree", main, head]
+
+    with {out, status} when status in [0, 1] <- bounded(root, merge, until),
+         tree when is_binary(tree) <- out |> String.split("\n") |> Enum.find(&sha?/1),
+         {names, 0} <-
+           bounded(root, ["diff", "--name-only", "--no-renames", main, tree], until) do
+      if status == 0 and Enum.empty?(paths(names)), do: :nothing, else: paths(names)
     else
-      _ -> false
+      _ -> :error
     end
   end
 
-  defp covered(root, main, head, changes) do
-    with {:ok, ""} <-
-           git(root, ["log", "--merges", "--remerge-diff", "--format=", main <> ".." <> head]),
-         {:ok, cherry} <- git(root, ["cherry", main, head]) do
-      progress = Enum.flat_map(changes, &progress_on(root, main, &1))
-
-      unlanded =
-        for line <- String.split(cherry, "\n", trim: true),
-            ["+", sha] <- [String.split(line)],
-            do: sha
-
-      Enum.all?(unlanded, &progress?(progress, &1))
+  # The paths of the commits of `main..head` whose patch `main` lacks and no `Progress:` line
+  # names, else of the edits its merges add of their own; `:nothing` for neither. The merges
+  # come last: rebuilding each is the dearest call.
+  defp lacks(root, main, head, changes, until) do
+    with {cherry, 0} <- bounded(root, ["cherry", main, head], until),
+         unlanded = unlanded(root, main, changes, cherry),
+         {out, 0} <- bounded(root, lacking(main, head, unlanded), until) do
+      lacks = paths(out)
+      if unlanded == [] and Enum.empty?(lacks), do: :nothing, else: {:lacks, lacks}
     else
-      {:ok, _merges} -> false
-      :error -> :error
+      _ -> :error
     end
+  end
+
+  defp unlanded(root, main, changes, cherry) do
+    progress = Enum.flat_map(changes, &progress_on(root, main, &1))
+
+    for line <- String.split(cherry, "\n", trim: true),
+        ["+", sha] <- [String.split(line)],
+        not progress?(progress, sha),
+        do: sha
+  end
+
+  defp lacking(main, head, []),
+    do: ["log", "--format=", "--name-only", "--merges", "--remerge-diff", main <> ".." <> head]
+
+  defp lacking(_main, _head, unlanded),
+    do: ["log", "--format=", "--name-only", "--no-renames", "--no-walk" | unlanded]
+
+  # Without the warnings git mixes into the names.
+  defp paths(names) do
+    for name <- String.split(names, "\n", trim: true),
+        not String.starts_with?(name, "warning: "),
+        into: MapSet.new(),
+        do: name
   end
 
   defp progress_on(root, main, change) do
@@ -354,7 +444,7 @@ defmodule Gatehouse.OpenSpec.Carried do
   def each(root, changes, opts) do
     branches =
       case main_sha(root) do
-        {:ok, main} -> handbacks(root, main, changes)
+        {:ok, main} -> handbacks(root, main, changes, [])
         :error -> []
       end
 
@@ -373,6 +463,10 @@ defmodule Gatehouse.OpenSpec.Carried do
     Enum.join(
       ["#{change} is carried already; land or tick it instead of starting it again:"] ++
         Enum.map(carried, fn
+          %{known: false, branch: branch, head: head} ->
+            "  git has not said yet whether main holds #{branch} at #{short(head)}: ask again, " <>
+              "or land it with `mix lagrange.ship #{branch}`"
+
           %{branch: branch, head: head} ->
             "  #{branch} at #{short(head)} is not on main: land it with `mix lagrange.ship #{branch}`"
 
@@ -478,15 +572,17 @@ defmodule Gatehouse.OpenSpec.Carried do
   # The lane branches origin holds now: a remote-tracking ref of a branch
   # deleted or archived on origin is stale and carries nothing. Unreadable
   # origin keeps every tracking ref (the check stays as strict as before).
-  defp live_lanes(root) do
-    case git(root, ["ls-remote", "--heads", "origin", "refs/heads/lane/*"]) do
-      {:ok, out} ->
+  defp live_lanes(root, until) do
+    listing = ["ls-remote", "--heads", "origin", "refs/heads/lane/*"]
+
+    case bounded(root, listing, min(until, now() + @branch_ms)) do
+      {out, 0} ->
         for line <- String.split(out, "\n", trim: true),
             [_sha, "refs/heads/" <> name] <- [String.split(line, "\t")],
             into: MapSet.new(),
             do: name
 
-      :error ->
+      _ ->
         :unknown
     end
   end
@@ -523,6 +619,18 @@ defmodule Gatehouse.OpenSpec.Carried do
   end
 
   defp short(sha), do: String.slice(sha, 0, 12)
+
+  # A git call that ends by `until` (monotonic ms), with its status; `:error` past it.
+  defp bounded(root, args, until) do
+    left = until - now()
+    git = Gatehouse.Config.override(:git) || "git"
+
+    if left > 0,
+      do: Gatehouse.Child.cmd(git, ["-C", root | args], deadline_ms: left, hang_ms: left),
+      else: :error
+  rescue
+    _ -> :error
+  end
 
   defp git(root, args) do
     case System.cmd("git", ["-C", root | args], stderr_to_stdout: true) do

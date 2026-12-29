@@ -143,14 +143,36 @@ defmodule Gatehouse.SourceRules do
 
   @doc """
   Whether `run/1` finds its rule modules with no compile of this project (`deployment/FR-9364`):
-  `root` names none of its own, and each dependency that ships some is built.
+  each one `root` names is built from the sources of its application as they are now, `root` ships
+  none, and each dependency that does is built.
   """
   def built?(root \\ Gatehouse.Config.root()) do
-    Keyword.get(Gatehouse.Config.section(:source_rules, root), :modules, []) == [] and
+    current?(Keyword.get(Gatehouse.Config.section(:source_rules, root), :modules, [])) and
       not ships?(root) and
       Enum.all?(Mix.Project.deps_paths(), fn {app, path} ->
         not ships?(path) or Application.load(app) in [:ok, {:error, {:already_loaded, app}}]
       end)
+  end
+
+  defp current?(modules) do
+    Enum.all?(modules, &Code.ensure_loaded?/1) and
+      modules |> MapSet.new(&app_dir/1) |> Enum.all?(&unchanged?/1)
+  end
+
+  defp app_dir(module), do: module |> :code.which() |> Path.dirname() |> Path.dirname()
+
+  # The time of the manifest is the start of the compile that wrote it.
+  defp unchanged?(dir) do
+    app = Enum.find(Map.keys(Mix.Project.deps_paths()), &(to_string(&1) == Path.basename(dir)))
+
+    with path when path != nil <- Mix.Project.deps_paths()[app],
+         {:ok, %{mtime: built}} <- File.stat(Path.join(dir, ".mix/compile.elixir")) do
+      path
+      |> listed("lib/**/*.ex", excluded: true)
+      |> Enum.all?(&match?({:ok, %{mtime: t}} when t <= built, File.stat(Path.join(path, &1))))
+    else
+      _ -> false
+    end
   end
 
   defp ships?(path) do

@@ -15,7 +15,6 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @server "srv0"
   @crawler_path "/robots.txt"
   @failed_header "X-Lagrange-Upstream-Failed"
-  @old_failed_header "X-Axonn-Upstream-Failed"
   @stream_close_delay "1h"
 
   @doc """
@@ -253,10 +252,6 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @doc "The request header, lowercased, the edge marks a failed dial with."
   @spec failed_header() :: String.t()
   def failed_header, do: String.downcase(@failed_header)
-
-  @doc "The failed-dial headers a route reads, the new and the one a route placed before the rename writes."
-  @spec failed_headers() :: [String.t()]
-  def failed_headers, do: Enum.map([@failed_header, @old_failed_header], &String.downcase/1)
 
   @doc "The path the crawler leg answers."
   @spec crawler_path() :: String.t()

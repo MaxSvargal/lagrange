@@ -16,6 +16,10 @@ defmodule LagrangeHost.LoopHostScratchSkipTest do
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 [ -e "$(pwd)/mix-parked" ] && echo "parked: run 58bdefeb of loop 524cfbe1 waits on: blocked: task 2.1 (kept)"
 [ -e "$(pwd)/mix-fails" ] && exit 1
+[ -e "$(pwd)/mix-no-seats" ] && {
+  echo "lagrange-lane-gate: no /etc/lane-gate-x.env; x has no lane-gate seats on this host, converge the loop host" >&2
+  exit 2
+}
 exit 0
 |,
     "docker" => ~S|#!/bin/sh
@@ -72,6 +76,19 @@ echo "docker $*" >> "$STUB_LOG"
     end
   end
 
+  test "a checkout whose repository has no lane-gate seats is skipped, named, and does not fail the sweep",
+       %{tmp_dir: dir} do
+    seatless = checkout(dir, "ash_sdui", ["mix.exs", "mix-no-seats"])
+    lagrange = checkout(dir, "lagrange", ["mix.exs"])
+
+    {out, status} = sweep(dir)
+
+    assert status == 0, out
+    assert out =~ "<5>lagrange-scratch: skipped #{seatless} (no lane-gate seats)"
+    refute out =~ "gc failed"
+    assert log(dir) =~ "mix lagrange.loop gc in #{lagrange}"
+  end
+
   describe "deployment/FR-583/S2" do
     @tag scenario: "deployment/FR-583/S2"
     test "the parked runs gc lists are reported and the sweep succeeds", %{tmp_dir: dir} do
@@ -92,11 +109,14 @@ echo "docker $*" >> "$STUB_LOG"
     } do
       path = checkout(dir, "lagrange", ["mix.exs", "mix-fails"])
       checkout(dir, "demo", ["mix.lock"])
+      later = checkout(dir, "zeta", ["mix.exs"])
 
       {out, status} = sweep(dir)
 
       assert status == 1, out
       assert out =~ "<4>lagrange-scratch: gc failed in #{path}"
+      refute out =~ "gc failed in #{later}"
+      assert log(dir) =~ "mix lagrange.loop gc in #{later}"
     end
   end
 end

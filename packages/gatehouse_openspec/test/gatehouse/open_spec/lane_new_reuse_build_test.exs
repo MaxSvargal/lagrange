@@ -13,6 +13,13 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
              &{&1, nil}
            ) ++ [{"MIX_ENV", "test"}]
 
+  @githooks """
+  defmodule Mix.Tasks.Gatehouse.Githooks do
+    use Mix.Task
+    def run(_args), do: :ok
+  end
+  """
+
   defp project(root, app, body, deps \\ "[]") do
     module = app |> to_string() |> Macro.camelize()
 
@@ -58,16 +65,11 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     git_init(main)
     commit(main, "init")
 
-    project(Path.join(main, "deps/hooks"), :hooks, """
-    defmodule Hooks do
-      def hi, do: :hi
-    end
-
-    defmodule Mix.Tasks.Gatehouse.Githooks do
-      use Mix.Task
-      def run(_args), do: :ok
-    end
-    """)
+    project(
+      Path.join(main, "deps/hooks"),
+      :hooks,
+      "defmodule Hooks do\n  def hi, do: :hi\nend\n" <> @githooks
+    )
 
     assert {out, 0} = mix(main, ["compile"])
     assert out =~ "Compiling"
@@ -146,5 +148,55 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     assert {_out, 0} = mix(wt, ["compile"])
     assert changed(wt, seed) == ["Elixir.Prod.beam"]
     assert root_in(wt) == Warm.physical(wt)
+  end
+
+  test "a module that read its place at compile time names the lane's",
+       %{tmp_dir: dir} do
+    main = Path.join(dir, "repo")
+    config(main, [])
+    put(main, "mix.lock", "%{}\n")
+    put(main, ".gitignore", "/_build/\n/deps/\n")
+
+    project(
+      main,
+      :prod,
+      """
+      defmodule Prod do
+        @root Path.expand("..", __DIR__)
+        def paths, do: [@root, Hooks.file(), Cwd.dir()]
+      end
+      """,
+      ~s|[{:hooks, path: "packages/hooks"}]|
+    )
+
+    put(main, "lib/cwd.ex", "defmodule Cwd do\n  @dir File.cwd!()\n  def dir, do: @dir\nend\n")
+    put(main, "lib/still.ex", "defmodule Still do\n  def hi, do: :hi\nend\n")
+
+    project(
+      Path.join(main, "packages/hooks"),
+      :hooks,
+      "defmodule Hooks do\n  def file, do: __ENV__.file\nend\n" <> @githooks
+    )
+
+    git_init(main)
+    commit(main, "init")
+    assert {_out, 0} = mix(main, ["compile"])
+    hour_ago = System.os_time(:second) - 3600
+    for beam <- Map.keys(beams(main)), do: File.touch!(Path.join(main, beam), hour_ago)
+    wt = Path.join(dir, "wt/one")
+
+    assert {:ok, ^wt} = LaneNew.create(main, "one", base: "local", dir: wt, no_ready: true)
+    assert {out, 0} = mix(wt, ["run", "-e", ~s|IO.write(Enum.join(Prod.paths(), " "))|])
+
+    root = Warm.physical(wt)
+
+    assert out
+           |> String.split("\n")
+           |> List.last()
+           |> String.split()
+           |> Enum.map(&Warm.physical/1) ==
+             [root, Path.join(root, "packages/hooks/lib/hooks.ex"), root]
+
+    refute "Elixir.Still.beam" in changed(wt, main)
   end
 end

@@ -45,7 +45,8 @@ defmodule Gatehouse.OpenSpec.Land do
   such as a hand-back record's `rehearse`, `approve` and `priority`),
   `:no_carry` (true: a superseding entry keeps only its own `approve` names,
   `coding-loop/FR-1573`), `:base` (the branch whose approved changes are not
-  carried; default as `run/2`).
+  carried; default as `run/2`). A head whose last landing failed is landed
+  again, logged `requeued`.
   """
   @spec enqueue(Path.t(), String.t() | nil, keyword()) :: {:ok, map()} | {:error, String.t()}
   def enqueue(root, branch \\ nil, opts \\ []) do
@@ -69,6 +70,7 @@ defmodule Gatehouse.OpenSpec.Land do
           else: entry
 
       dir = Store.dir(root)
+      if {branch, head} in failed(dir), do: Store.log(dir, outcome(entry, "requeued", %{}))
       queued = Store.put(dir, entry)
       {:ok, supersede_ancestors(root, dir, queued, opts)}
     else
