@@ -1,6 +1,6 @@
 # SCR-001: the living spec still asks for the locks the owner had removed
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; approve and archive this change, which removes `coding-loop/FR-402` and rewrites `coding-loop/FR-403`.
 
@@ -50,6 +50,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 12)
+Date: 2026-12-29
+Rationale: the owner had the locks removed on 2026-12-22 and the code has behaved so since 551b18e7d31. The living text is what is wrong; this change corrects it when it is archived.

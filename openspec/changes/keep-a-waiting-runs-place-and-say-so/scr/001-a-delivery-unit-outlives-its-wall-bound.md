@@ -1,6 +1,6 @@
 # SCR-001: a delivery unit's `RuntimeMaxSec` at the wall bound ends a delivery for its waits
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; replace the sentence and the figure below in `hand-an-answer-back-to-the-watch`.
 
@@ -53,6 +53,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 12)
+Date: 2026-12-29
+Rationale: systemd cannot tell a wait from work, so a unit bound equal to the wall bound ends deliveries that only waited for a check seat. The watch keeps the bound of 180 minutes of work; the unit bound stays as the last stop on a host without a watch.
