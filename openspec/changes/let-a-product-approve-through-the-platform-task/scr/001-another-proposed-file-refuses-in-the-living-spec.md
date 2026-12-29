@@ -1,6 +1,6 @@
 # SCR-001: `verification/FR-1114` leaves another proposed file in place, and the living `verification/FR-1210` refuses it
 
-Status: proposed
+Status: accepted
 
 Recommended: keep `verification/FR-1210` and `FR-1211`; cut from `verification/FR-1114` what they cover, and drop its S4.
 
@@ -79,6 +79,6 @@ Capabilities affected: verification
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 12: contained, Lagrange)
+Date: 2026-12-29
+Rationale: `verification/FR-1210` is the later rule and the safer one: a forgotten file beside a proposed contract stops the approval instead of passing with a note. S1 to S3 hold as built. The row of S4 in the approved contract, the delta text and task 1.2 are the person's step; until then S4 stays unbuilt and the change stays open.
