@@ -23,31 +23,6 @@ defmodule LagrangeWeb.Hooks do
 
   @sandbox? Application.compile_env(:lagrange_web_kit, :sql_sandbox, false)
 
-  @stages %{
-    sandbox: if(@sandbox?, do: [{LagrangeWeb.Live.SandboxHook, :default}], else: []),
-    member: [
-      {LagrangeWeb.LiveUserAuth, :current_user},
-      {LagrangeWeb.LiveUserAuth, :live_user_required}
-    ],
-    tenant: [
-      {LagrangeWeb.Live.ScopeHook, :default},
-      {LagrangeWeb.Live.MembershipHook, :default},
-      {LagrangeWeb.Live.SessionHook, :default},
-      {LagrangeWeb.Live.PasskeyOffer, :default}
-    ],
-    locale: [{LagrangeWeb.Live.LocaleHook, :default}, {LagrangeWeb.Live.NewVersionHook, :default}]
-  }
-
-  @stages Map.put(
-            @stages,
-            :identity,
-            @stages.sandbox ++
-              [
-                {AshAuthentication.Phoenix.Router.OnLiveViewMount, :default},
-                {AshAuthentication.Phoenix.LiveSession, :default}
-              ] ++ @stages.locale
-          )
-
   def session(conn) do
     Enum.reduce(hooks(:tenant), %{}, fn {hook, _arg}, session ->
       Code.ensure_loaded(hook)
@@ -59,7 +34,40 @@ defmodule LagrangeWeb.Hooks do
   end
 
   @doc "The `{module, argument}` hooks `stage` runs, in order."
-  def hooks(stage), do: Map.fetch!(@stages, stage)
+  def hooks(stage)
+
+  if @sandbox? do
+    def hooks(:sandbox), do: [{LagrangeWeb.Live.SandboxHook, :default}]
+  else
+    def hooks(:sandbox), do: []
+  end
+
+  def hooks(:member) do
+    [
+      {LagrangeWeb.LiveUserAuth, :current_user},
+      {LagrangeWeb.LiveUserAuth, :live_user_required}
+    ]
+  end
+
+  def hooks(:tenant) do
+    [
+      {LagrangeWeb.Live.ScopeHook, :default},
+      {LagrangeWeb.Live.MembershipHook, :default},
+      {LagrangeWeb.Live.SessionHook, :default},
+      {LagrangeWeb.Live.PasskeyOffer, :default}
+    ]
+  end
+
+  def hooks(:locale),
+    do: [{LagrangeWeb.Live.LocaleHook, :default}, {LagrangeWeb.Live.NewVersionHook, :default}]
+
+  def hooks(:identity) do
+    hooks(:sandbox) ++
+      [
+        {AshAuthentication.Phoenix.Router.OnLiveViewMount, :default},
+        {AshAuthentication.Phoenix.LiveSession, :default}
+      ] ++ hooks(:locale)
+  end
 
   def on_mount(stage, params, session, socket) do
     Enum.reduce_while(hooks(stage), {:cont, socket}, fn {hook, arg}, {:cont, socket} ->
