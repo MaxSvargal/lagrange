@@ -199,8 +199,10 @@ killed() {
 # first, and stops measuring at the pass's deadline (LAGRANGE_WALK_SECONDS, 300) or the hour's budget
 # (LAGRANGE_WALK_HOUR_SECONDS, 540; DIR/.walk-budget-disk holds the seconds spent measuring); a seat not measured keeps
 # its last line, and the first tree of a pass runs to its 600 s timeout or the budget left, so the walk always advances.
+# A seat whose du the deadline ends keeps its last line too; with none it shows the sum of the entries du finished, which is
+# not kept, so the next pass measures it first. `unread` says that not one entry was read.
 seatdisk() {
-  local home d bytes kib line cache now kept mtimes left carried since
+  local home d bytes whole kib line cache now kept mtimes left carried since
   home="$(getent passwd "$1" | cut -d : -f 6)"
   [ -n "$home" ] || return 0
   cache="$dir/.seatdisk-$1.cache"
@@ -219,28 +221,32 @@ seatdisk() {
       continue
     fi
     left=$((walk_deadline - $(date +%s)))
-    if [ "$left" -le 0 ] && [ -z "$walk_first" ]; then
+    whole="" since=""
+    if [ "$left" -gt 0 ] || [ -n "$walk_first" ]; then
+      if [ -n "$walk_first" ]; then left="$walk_first"; walk_first=; fi
+      since="$(date +%s)"
+      bytes=""
+      read -r bytes whole < <(timeout "$((left > 1 ? left - 1 : 1))" du -xb -d1 -- "$d" 2>/dev/null |
+        seat="$d" awk -F '\t' '$2 == ENVIRON["seat"] { total = $1 } { sum += $1 }
+          END { if (total != "") print total, "whole"; else if (NR) printf "%.0f\n", sum }')
+      kib="$(timeout 60 git -c safe.directory="*" -C "$d" count-objects -v 2>/dev/null | awk '$1 == "size-garbage:" { print $2 }')"
+      walked=$((walked + $(date +%s) - since))
+    fi
+    if [ -z "$whole" ]; then
       carried="$(seat="$d" awk -F '\t' '$2 == ENVIRON["seat"] && NF == 4 { kept = $0 } END { if (kept != "") print kept }' "$cache" 2>/dev/null)"
       if [ -n "$carried" ]; then
         printf '%s\n' "$carried" >> "$cache.$$"
         printf '%s\n' "${carried##*$'\t'}"
       fi
-      continue
+      [ -z "$carried" ] && [ -n "$since" ] || continue
     fi
-    if [ -n "$walk_first" ]; then left="$walk_first"; walk_first=; fi
-    since="$(date +%s)"
-    bytes="" kib=""
-    { read -r bytes; read -r kib; } < <(timeout "$((left > 1 ? left - 1 : 1))" bash -c '
-      du -sxb -- "$1" 2>/dev/null | awk "NR == 1 { print \$1; seen = 1 } END { if (!seen) print \"\" }"
-      git -c safe.directory="*" -C "$1" count-objects -v 2>/dev/null | awk "\$1 == \"size-garbage:\" { print \$2 }"' _ "$d")
-    walked=$((walked + $(date +%s) - since))
     if [ -z "$bytes" ]; then
       printf 'unread %s du gave no total\n' "$d"
     elif [ -z "$kib" ]; then
       printf 'unread %s git count-objects failed\n' "$d"
     else
       line="$(printf 'seat %s %s %s' "$bytes" "$((kib * 1024))" "$d")"
-      printf '%s\t%s\t%s\t%s\n' "$now" "$d" "$mtimes" "$line" | tee -a "$cache" >> "$cache.$$"
+      [ -z "$whole" ] || printf '%s\t%s\t%s\t%s\n' "$now" "$d" "$mtimes" "$line" | tee -a "$cache" >> "$cache.$$"
       printf '%s\n' "$line"
     fi
   done < <(for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
