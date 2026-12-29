@@ -1857,7 +1857,7 @@ defmodule Lagrange.Loop.Runner do
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
         pushed = mode != nil or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
-        if not pushed, do: unpushed(st, change, m, base)
+        Unpushed.sync(st.root, st.config, base)
         if base == "main", do: task_landed(st, change, m)
         extras(st, change)
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
@@ -2074,32 +2074,6 @@ defmodule Lagrange.Loop.Runner do
         String.to_existing_atom(st.config[:finish_gate]),
         Gatehouse.Config.read(wt)
       )
-
-  # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
-  defp unpushed(st, change, m, base) do
-    remote =
-      case Git.run(st.root, ["remote", "get-url", "origin"]) do
-        {:ok, url} -> "origin (#{String.trim(url)})"
-        _ -> "origin, which #{st.root} does not have yet"
-      end
-
-    reason =
-      "#{change} landed on the local #{base} at #{m}, and the push did not happen: " <>
-        "push #{base} to #{remote}"
-
-    key = "unpushed:#{base}"
-
-    Inbox.open(st.root, %{
-      kind: "unpushed",
-      addressee: "orchestrator",
-      change: change,
-      reason: reason,
-      evidence: "the landed event of #{change}",
-      key: key
-    })
-
-    Inbox.revise(st.root, key, reason)
-  end
 
   defp push(st, base) do
     if st.config[:push] == true and Land.mirror(st.root) == :ok do

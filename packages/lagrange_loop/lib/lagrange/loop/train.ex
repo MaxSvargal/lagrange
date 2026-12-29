@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Train do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Gatehouse.OpenSpec.Land.{Lock, Store}
-  alias Lagrange.Loop.{GateClass, Git, Inbox, Land, Verdict, Worktree}
+  alias Lagrange.Loop.{GateClass, Git, Inbox, Land, Unpushed, Verdict, Worktree}
   alias Lagrange.Loop.Store.Event
 
   require Ash.Query
@@ -353,7 +353,7 @@ defmodule Lagrange.Loop.Train do
     landed = %{"merge" => merge, "tree" => tree, "pushed" => pushed, "branch" => branch}
     loop_event(event, "landed", landed)
     Inbox.close(root, landing_key(event))
-    if not pushed, do: unpushed(root, event.change, merge, base)
+    Unpushed.sync(root, config, base)
     if merge != event.data["head"], do: landed_metric(root, event.change, branch, merge)
     remove_lane(root, event.data["lane"])
     _ = Git.run(root, ["branch", "-D", branch])
@@ -398,32 +398,6 @@ defmodule Lagrange.Loop.Train do
 
     _ = Git.run(root, ["worktree", "prune"])
     :ok
-  end
-
-  # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
-  defp unpushed(root, change, merge, base) do
-    remote =
-      case Git.run(root, ["remote", "get-url", "origin"]) do
-        {:ok, url} -> "origin (#{String.trim(url)})"
-        _ -> "origin, which #{root} does not have yet"
-      end
-
-    reason =
-      "#{change} landed on the local #{base} at #{merge}, and the push did not happen: " <>
-        "push #{base} to #{remote}"
-
-    key = "unpushed:#{base}"
-
-    Inbox.open(root, %{
-      kind: "unpushed",
-      addressee: "orchestrator",
-      change: change,
-      reason: reason,
-      evidence: "the landed event of #{change}",
-      key: key
-    })
-
-    Inbox.revise(root, key, reason)
   end
 
   defp landed_metric(root, change, branch, merge) do
