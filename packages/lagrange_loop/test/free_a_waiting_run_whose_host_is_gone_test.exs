@@ -2,8 +2,8 @@
 defmodule FreeAWaitingRunWhoseHostIsGoneTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Runner, Stop}
-  alias Lagrange.Loop.Store.{Item, Lease, Loop, TaskRun}
+  alias Lagrange.Loop.{Inbox, Runner, Stop}
+  alias Lagrange.Loop.Store.{Event, Item, Lease, Loop, TaskRun}
 
   require Ash.Query
 
@@ -84,6 +84,70 @@ defmodule FreeAWaitingRunWhoseHostIsGoneTest do
     assert keys(loop) == []
     assert Ash.get!(Loop, loop.id).outcome == :abandoned
     assert [_] = events(loop, "abandoned")
+  end
+
+  defp later(days), do: DateTime.add(DateTime.utc_now(), days, :day)
+
+  test "a tick ends a week-old waiting run whose slot root and kept work are gone", %{dir: dir} do
+    {root, loop, _script, run} = parked!(dir)
+    git!(root, ["update-ref", "-d", run.ref])
+
+    tick(root, now: later(6))
+    assert Ash.get!(TaskRun, run.id).state == :waiting
+
+    tick(root, now: later(8))
+
+    assert %{state: :abandoned, ask: "abandoned: its host is gone: " <> rest} =
+             Ash.get!(TaskRun, run.id)
+
+    assert rest =~ @gone
+    assert open_asks(run) == []
+    assert keys(loop) == []
+    assert Ash.get!(Loop, loop.id).outcome == :abandoned
+  end
+
+  test "a run whose kept work is here still waits for its answer", %{dir: dir} do
+    {root, _loop, _script, run} = parked!(dir)
+
+    assert Inbox.abandon_gone(root, later(30)) == []
+    assert Ash.get!(TaskRun, run.id).state == :waiting
+  end
+
+  test "a run of a checkout this host lacks ends once that checkout is silent for a week", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{})
+    away = "/nonexistent-retired-host/loops/#{System.unique_integer([:positive])}"
+
+    loop =
+      Ash.create!(Loop, %{repo_root: away, changes: ["c"], base: "main", kind: "code"},
+        action: :start
+      )
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{loop_id: loop.id, repo_root: away, change: "c", task: "1.1", branch: "b"},
+        action: :start
+      )
+
+    run = Ash.update!(run, %{ask: "which sku?"}, action: :park)
+
+    Ash.create!(Event, %{repo_root: away, loop_id: loop.id, kind: "tick", data: %{}},
+      action: :record
+    )
+
+    # The run is old while its checkout still records: another host works there.
+    Lagrange.Loop.Repo.query!(
+      "UPDATE task_runs SET inserted_at = now() - interval '9 days' WHERE id = $1",
+      [Ecto.UUID.dump!(run.id)]
+    )
+
+    assert Inbox.abandon_gone(root) == []
+
+    assert [%{id: id}] = Inbox.abandon_gone(root, later(8))
+    assert id == run.id
+    assert open_asks(run) == []
   end
 
   @tag scenario: "coding-loop/FR-2239/S1"

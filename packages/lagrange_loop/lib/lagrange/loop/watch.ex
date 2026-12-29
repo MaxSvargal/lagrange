@@ -462,6 +462,7 @@ defmodule Lagrange.Loop.Watch do
       step(root, "withdraw_done", fn -> Inbox.withdraw_done(root, commit) end)
     end)
 
+    step(root, "abandon_gone", fn -> Inbox.abandon_gone(root, now) end)
     step(root, "close_ended", fn -> Inbox.close_ended(root) end)
     step(root, "same_ask", fn -> Spend.same_ask(root, config) end)
     step(root, "lift_same_ask", fn -> Spend.lift_same_ask(root) end)

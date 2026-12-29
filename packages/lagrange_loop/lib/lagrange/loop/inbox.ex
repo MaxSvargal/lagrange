@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Inbox do
 
   alias Gatehouse.OpenSpec.Tasks, as: TaskLines
   alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
-  alias Lagrange.Loop.Store.{Event, Hold, InboxCursor, Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, InboxCursor, Item, Loop, LoopMove, TaskRun}
 
   @fields ~w(kind addressee change task reason evidence key data)a
 
@@ -25,6 +25,7 @@ defmodule Lagrange.Loop.Inbox do
   @retained ~w(wait notice run_ended)
   @retention_s 48 * 3600
   @orphan_s 30 * 60
+  @gone_s 7 * 86_400
 
   @doc """
   Opens an item unless one with the same `key` is open; a repeat counts on
@@ -974,7 +975,7 @@ defmodule Lagrange.Loop.Inbox do
     )
 
     run = Ash.update!(run, %{ask: "withdrawn: " <> reason}, action: :fault)
-    Lagrange.Loop.Store.LoopMove.settle_loop(run.loop_id)
+    LoopMove.settle_loop(run.loop_id)
     close_ask(root, run)
     run
   end
@@ -1003,6 +1004,63 @@ defmodule Lagrange.Loop.Inbox do
     close_ask(root, run)
     run
   end
+
+  @doc """
+  Ends `abandoned` each waiting run over #{div(@gone_s, 86_400)} days old whose host is gone:
+  the directory of its loop's worktree, or without one its checkout, is not on this host,
+  and an answer cannot take it up (`coding-loop/FR-2237`), as its kept work is not in `root`.
+  A checkout other than `root` counts once it recorded nothing for as long. The runs.
+  """
+  @spec abandon_gone(Path.t(), DateTime.t()) :: [struct()]
+  def abandon_gone(root, now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -@gone_s)
+
+    loops =
+      Loop
+      |> Ash.Query.filter(
+        exists(TaskRun, loop_id == parent(id) and state == :waiting and inserted_at < ^since) and
+          (repo_root == ^root or
+             not exists(
+               Event,
+               repo_root == parent(repo_root) and kind != "abandoned" and inserted_at >= ^since
+             ))
+      )
+      |> Ash.read!()
+      |> Enum.filter(&host_gone?(root, &1))
+      |> Map.new(&{&1.id, &1})
+
+    runs =
+      TaskRun
+      |> Ash.Query.filter(
+        loop_id in ^Map.keys(loops) and state == :waiting and inserted_at < ^since
+      )
+      |> Ash.read!()
+
+    ended =
+      for run <- runs, loop = loops[run.loop_id], not kept?(root, run) do
+        place = loop.worktree || run.repo_root
+        reason = "its host is gone: #{place} is not here and neither is its kept work"
+        abandon_run(run.repo_root, run, reason)
+      end
+
+    for run <- Enum.uniq_by(ended, & &1.loop_id), do: LoopMove.settle_loop(run.loop_id)
+    ended
+  end
+
+  defp host_gone?(root, %{repo_root: root, worktree: nil}), do: false
+
+  defp host_gone?(root, %{repo_root: root, worktree: worktree}),
+    do: missing?(Path.dirname(worktree))
+
+  defp host_gone?(_root, %{repo_root: other}), do: missing?(other)
+
+  # A directory this account may not read is there.
+  defp missing?(dir), do: match?({:error, e} when e in [:enoent, :enotdir], File.stat(dir))
+
+  defp kept?(root, %{repo_root: root} = run),
+    do: Git.commit(root, run.ref || "refs/heads/" <> run.branch) != nil
+
+  defp kept?(_root, _run), do: false
 
   @doc """
   Why the run `run` can no longer take an answer (`coding-loop/FR-737`):
