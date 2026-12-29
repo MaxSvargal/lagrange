@@ -45,6 +45,8 @@ defmodule Lagrange.Loop.HostProfile do
   `lane_queue` is the file of the lanes to launch next, one name first on each line,
   and `mirrors` lists the host's bare repositories: `checkin` reads both
   (`coding-loop/FR-12412`).
+  `push: true` pushes each landing to the host's mirror where the repository's
+  `loop:` settings name no `push:` (`coding-loop/FR-1545`, `Lagrange.Loop.Config.load/1`).
   """
   @moduledoc tier: :internal
 
@@ -78,7 +80,8 @@ defmodule Lagrange.Loop.HostProfile do
     :tenant,
     :lane_reports,
     :lane_queue,
-    :mirrors
+    :mirrors,
+    :push
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -142,6 +145,15 @@ defmodule Lagrange.Loop.HostProfile do
       accounts
     else
       _ -> profile.accounts
+    end
+  end
+
+  @doc "Whether the profile file under `env` holds `push: true` (`coding-loop/FR-1545`)."
+  @spec push?(map()) :: boolean()
+  def push?(env \\ os_env()) do
+    case read(path(env)) do
+      {:ok, terms} when is_list(terms) -> terms[:push] == true
+      _ -> false
     end
   end
 
@@ -582,7 +594,8 @@ defmodule Lagrange.Loop.HostProfile do
         tenant: nil,
         lane_reports: nil,
         lane_queue: nil,
-        mirrors: []
+        mirrors: [],
+        push: nil
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -667,6 +680,7 @@ defmodule Lagrange.Loop.HostProfile do
   end
 
   defp value(:service, v) when v in @services, do: {:ok, v}
+  defp value(:push, v) when is_boolean(v), do: {:ok, v}
 
   defp value(key, v)
        when key in [:lanes, :lanes_min, :weekly_tokens, :answers] and is_integer(v) and v > 0,
@@ -781,6 +795,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:order), do: "expected a list of distinct repository names"
   defp expected(:agent_seats), do: "expected an absolute directory"
   defp expected(:mirrors), do: "expected a list of absolute directories"
+  defp expected(:push), do: "expected true or false"
 
   defp expected(:effect_commands),
     do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"

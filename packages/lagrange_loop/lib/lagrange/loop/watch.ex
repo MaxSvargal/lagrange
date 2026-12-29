@@ -3215,7 +3215,8 @@ defmodule Lagrange.Loop.Watch do
       addressee: "person",
       reason:
         "base #{branch} diverged from its upstream only by the runner's commits, but the " <>
-          "loop settings do not set `loop: [push: true]` (coding-loop/FR-1545), so a heal " <>
+          "loop settings do not set `loop: [push: true]` and the host profile gives no " <>
+          "`push: true` (coding-loop/FR-1545), so a heal " <>
           "would land on the local #{branch} alone and diverge again; set push: or rebuild " <>
           "by hand; local only: #{listed(commits)}",
       evidence: "git log --format='%h %an <%ae> %s' #{branch}@{upstream}..#{branch}",

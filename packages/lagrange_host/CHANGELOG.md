@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The host profile carries `push: true` where the host has mirrors, or the account row's `push` (`coding-loop/FR-1545`): a loop whose repository names no `push:` landed on 2026-12-29 and never told its mirror. Upgrade every loop of the host to this version before the converge; an older loop refuses a profile that holds `push`.
 - `lagrange-mix` runs a source-only command on any build its tree has, the caller's copy first (`deployment/FR-9364`): an empty `_build/as-ACCOUNT/dev` sent `mix format` to a busy seat (2026-12-29). Any step the gates declare steady and compile-free runs in place, `source_rules` too while its rule modules are built from the sources as they are.
 - A command an agent's shell call sends to a busy check host ends after a quarter of the call's limit with its place in the queue and the expected minutes; the same command takes the place again (`deployment/FR-12264`). Converge the loop and check hosts to apply.
 - `lagrange-mix` answers `gatehouse.openspec.tree_check` and `gatehouse.passed` of `precommit` or `prepush` in the caller's tree (`deployment/FR-9364`): the pre-push hook asked a check seat for both, and with every seat busy a landing push was killed at its 120 s limit (2026-12-29).
