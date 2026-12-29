@@ -144,7 +144,7 @@ defmodule Gatehouse.PushRecordTest do
              {0, ["gatehouse.passed openspec.check #{head}"]}
 
     assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 1) ==
-             {1, ["gatehouse.passed openspec.check #{head}", "openspec.check", "openspec.check"]}
+             {0, ["gatehouse.passed openspec.check #{head}", "openspec.check"]}
   end
 
   @tag subject: "testing/FR-940/S1"
@@ -159,7 +159,7 @@ defmodule Gatehouse.PushRecordTest do
     steer = String.trim(steer)
 
     assert hook(repo, "refs/heads/x #{steer} refs/heads/main #{head}\n", 0) ==
-             {0, ["gatehouse.openspec.tree_check #{steer}"]}
+             {0, ["gatehouse.openspec.tree_check #{steer} --base #{head}"]}
 
     assert {1, ["gatehouse.passed precommit " <> _]} =
              hook(repo, "refs/heads/x #{steer} refs/heads/main #{String.duplicate("0", 40)}\n", 1)

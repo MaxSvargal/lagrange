@@ -56,10 +56,7 @@ a priority between kinds of test.
    actions, a screen, an event), a test on the kit's case that carries the setup
    (sandbox, tenant, actor and scope from `@tag actor:` and `@tag tenant:`, fakes,
    clock): `use MyApp.DataCase, async: true` with `LagrangeTestKit.Refusals`,
-   `freeze/1`, `listen/1`. The approved changes `merge-the-checks-like-spec-deltas`
-   and `unify-the-checks-under-one-key` name its single entry `Lagrange.Checks`
-   and move checks to `test/checks/<capability>/`; until they land, write it
-   with the kit's cases.
+   `freeze/1`, `listen/1`.
 5. **Plain ExUnit** is the rare escape hatch. A file that uses it states why in its
    `# protects:` or `# guards:` header, in a sentence naming what rungs 1 to 4 could
    not state.

@@ -131,9 +131,10 @@ each product in the canary file and SHALL refuse the push when one of
 them names the removed package as a dependency. The refusal SHALL name
 the product, the file and line, the package and the commit that removed
 it. The check SHALL read the products' dependency lists without
-building them. A product that cannot be fetched SHALL be reported as
-unchecked and SHALL NOT refuse the push. A range that removes no
-package SHALL skip the check.
+building them: it SHALL fetch each product's sources, parse its `mix.exs`
+files, and run no `mix` command, compile and test in a product. A product
+that cannot be fetched SHALL be reported as unchecked and SHALL NOT refuse
+the push. A range that removes no package SHALL skip the check.
 
 #### Scenario: a removed package a product still names {#testing/FR-1043/S1}
 - **GIVEN** a pushed range whose commit deletes `packages/lagrange_platform`, and a canary product whose `apps/app/mix.exs` lists `{:lagrange_platform, ...}`
@@ -149,6 +150,11 @@ package SHALL skip the check.
 - **GIVEN** the range of S1 and a canary product that cannot be fetched
 - **WHEN** the pre-push to main runs
 - **THEN** that product is reported as unchecked, and the push is refused only for the products the check could read
+
+#### Scenario: the refusal runs no product build {#testing/FR-1043/S4}
+- **GIVEN** the range of S1 and a recording `mix` and `git` on the path
+- **WHEN** the pre-push to main runs
+- **THEN** the push is refused as in S1, and the record holds no `mix` call at all and no `git` call beyond fetching each product's sources
 
 ### Requirement: `testing/FR-1044` - a change that breaks a product without a Breaking entry is named
 
@@ -264,10 +270,11 @@ in the one record the hand-back and the land step also read. A commit
 made with `GATEHOUSE_ACTOR` set is judged inside the commit
 (`testing/FR-1344`); its tree then holds a verdict and the background
 gate SHALL start nothing for it. A further commit on top of a commit
-whose verdict is red SHALL be refused, naming the red commit, its failed
-steps and the first finding of each. The `readonly`, `test_integrity`
-and contract guards SHALL still run before a commit with no actor, with
-`GATEHOUSE_ACTOR=agent`; for a commit with an actor they run as steps of
+whose verdict is red SHALL go on with a warning naming the red commit, its
+failed steps and the first finding of each. The `readonly`,
+`test_integrity` and contract guards SHALL still run before a commit with
+no actor, with `GATEHOUSE_ACTOR=agent`, or `GATEHOUSE_ACTOR=orchestrator`
+in a session with `LAGRANGE_ORCHESTRATOR=1`; for a commit with an actor they run as steps of
 the gate inside the commit. When the coding loop drives the session, the
 background gate SHALL NOT start, since the loop runs the gate itself.
 
@@ -279,7 +286,7 @@ background gate SHALL NOT start, since the loop runs the gate itself.
 #### Scenario: committing over a red verdict {#testing/FR-1033/S2}
 - **GIVEN** the checkout of S1 whose last commit's recorded verdict failed `format` on `lib/a.ex`
 - **WHEN** the agent runs `git commit` again
-- **THEN** the hook refuses it, naming the red commit, `format` and `lib/a.ex`
+- **THEN** the commit is made, and the hook's warning names the red commit, `format` and `lib/a.ex`
 
 #### Scenario: a guard still runs first {#testing/FR-1033/S3}
 - **GIVEN** the checkout of S1 and a staged edit to a file a `readonly` row protects
@@ -363,10 +370,13 @@ Before running a check, `mix openspec.check` SHALL print
 `openspec.check: passed on tree <short>, nothing to rerun`, run no
 check and exit 0 when the record's last `openspec.check` verdict on
 the current working-tree hash is green and names the same check
-build, fork commit and actor. With `--all`, a red verdict, no
-verdict, another check build, fork commit or actor it SHALL run every
-check over every open change, archived change and spec.
-`mix prepush` SHALL run `mix openspec.check --all`.
+build, fork commit and actor. With `--all` it SHALL run every check
+over every open change, archived change and spec. With a red verdict,
+no verdict, another check build, fork commit or actor it SHALL run
+every check, except that a check which declares `paths:` and whose
+`testing/FR-1186` content key holds a recorded pass SHALL be reported
+passed earlier. `mix prepush` SHALL run `mix openspec.check`, and
+`mix prepush --all` SHALL run `mix openspec.check --all`.
 
 #### Scenario: a second run on the same tree runs nothing {#testing/FR-1172/S1}
 - **GIVEN** a green `mix openspec.check` recorded on the working tree
@@ -376,11 +386,11 @@ check over every open change, archived change and spec.
 #### Scenario: an edit, a failure or --all runs every check {#testing/FR-1172/S2}
 - **GIVEN** a green `mix openspec.check` recorded on a tree
 - **WHEN** a change's `tasks.md` is edited, or `--all` is given, or the last verdict on the tree is red or names another check build, fork commit or actor
-- **THEN** every check runs, and a run whose check fails appends no verdict
+- **THEN** every check runs that declares no `paths:` or whose content key holds no pass (every check under `--all`), and a run whose check fails appends no verdict
 
 #### Scenario: a broken change outside the diff still fails {#testing/FR-1172/S3}
 - **GIVEN** a branch whose diff touches one change, and another open change, untouched by the diff, that holds a file no change may hold, and a green `openspec.check` verdict recorded on the tree
-- **WHEN** `mix openspec.check --all` runs, as `mix prepush` runs it
+- **WHEN** `mix openspec.check --all` runs, as `mix prepush --all` runs it
 - **THEN** it fails naming the other change's file
 
 ### Requirement: `testing/FR-1176` - a product in the Lagrange tree is built from the commit under test
@@ -658,12 +668,14 @@ the worktree and the dependency `mix` reported.
 
 `mix gatehouse.lane.new NAME [--base REF] [--dir PATH]` SHALL run `git
 worktree add -b lane/NAME DIR BASE` (BASE defaults to `origin/main`, DIR to
-`<repo>-wt/NAME` beside the main checkout), clone the invoking checkout's
-`deps/` and `_build/` into DIR, copy-on-write where the OS allows, run the
-once-per-lock preparation of `testing/FR-1003` there, which installs the
-githooks, and print DIR. It SHALL refuse, before changing anything, a name
-whose branch or directory exists. A failed preparation SHALL keep the
-worktree and name it and the failed step.
+`<repo>-wt/NAME` beside the main checkout), give DIR the shared `deps/` of
+its lock and the shared dependency builds of `testing/FR-12195` and clone
+the invoking checkout's other `_build/` content into DIR, copy-on-write
+where the OS allows, run the once-per-lock preparation of
+`testing/FR-1003` there, which installs the githooks, and print DIR. It
+SHALL refuse, before changing anything, a name whose branch or directory
+exists. A failed preparation SHALL keep the worktree and name it and the
+failed step.
 
 #### Scenario: a new lane worktree {#testing/FR-1109/S1}
 - **WHEN** `mix gatehouse.lane.new one` runs in a checkout holding `deps/` and `_build/`
@@ -1015,3 +1027,493 @@ other missing input, and the gate SHALL NOT start.
 - **GIVEN** the app of S1 whose `assets.build` exits 1
 - **WHEN** the preflight runs
 - **THEN** it returns a gap naming the app and `mix assets.build`, and no step runs
+
+### Requirement: `gates/FR-1580` - an agent's prepush is refused without a grant
+
+`mix gatehouse.run prepush` (`mix prepush`) and a full-suite
+`mix gatehouse.lanes` (no argument, or `--full` alone) SHALL exit 77 before
+any step, seat or test run when `GATEHOUSE_ACTOR` is `agent` and
+`GATEHOUSE_PREPUSH_BY` names no grant holder (`loop-train`, `loop-verdict`,
+`orchestrator`). `GATEHOUSE_LOOP=1` SHALL NOT be a grant. The refusal SHALL
+say to run the tests of the touched files and `mix precommit` once, to hand
+back with `prepush=skipped`, and that the train runs the one prepush. A
+caller whose actor is not `agent`, and a `gatehouse.lanes` run with `--set`
+or test arguments, SHALL NOT be refused.
+
+#### Scenario: a lane's prepush is refused {#gates/FR-1580/S1}
+- **GIVEN** `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP=1`, and no `GATEHOUSE_PREPUSH_BY`
+- **WHEN** the caller runs `mix gatehouse.run prepush`
+- **THEN** it exits 77 with the refusal naming `mix precommit`, `prepush=skipped` and the train, and runs no step
+
+#### Scenario: the train's prepush runs {#gates/FR-1580/S2}
+- **GIVEN** `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_PREPUSH_BY=loop-train`
+- **WHEN** the caller runs `mix gatehouse.run prepush`
+- **THEN** it is not refused
+
+#### Scenario: an agent's full suite is refused, its focused lanes are not {#gates/FR-1580/S3}
+- **GIVEN** `GATEHOUSE_ACTOR=agent` and no grant
+- **WHEN** the caller runs `mix gatehouse.lanes`, then `mix gatehouse.lanes --set contracts`
+- **THEN** the first exits 77 and the second is not refused
+
+#### Scenario: a person needs no grant {#gates/FR-1580/S4}
+- **GIVEN** `GATEHOUSE_ACTOR` unset, or `orchestrator`
+- **WHEN** the caller runs `mix gatehouse.run prepush`
+- **THEN** it is not refused
+
+### Requirement: `gates/FR-2000` - landings regenerate the Ash sections as a derived commit
+
+The loop lander, `mix gatehouse.hotfix.land` and `mix lagrange.ship` SHALL run
+`mix gatehouse.openspec.ash_sync` on the merged tree when a tracked Markdown
+file holds an `ash-derived` region, before any check, and commit the Markdown
+it rewrote as one commit `specs: regenerate Ash sections`; a tree it leaves
+unchanged gets no commit. `mix gatehouse.openspec.ash_sync --check` SHALL
+regenerate the sections first on a checkout that is not the base, and judge
+them unchanged on the base. A landing SHALL never be refused because its only
+finding is stale generated sections.
+
+#### Scenario: stale sections land as a derived commit {#gates/FR-2000/S1}
+- **GIVEN** a merged tree whose `contract.md` region is stale
+- **WHEN** the landing regenerates the sections twice
+- **THEN** one commit `specs: regenerate Ash sections` holds the rewritten file alone, and the second run commits nothing
+
+### Requirement: `gates/FR-030` - a step declares which files its input key reads
+
+A step MAY declare `reads:`, a list of globs whose matched files enter its input key by content and a list of globs whose matched files enter it by path alone, and MAY declare `tree:`, the reason its key is the whole tree. The input key of `testing/FR-1343` of a step with `reads:` SHALL hold the paths and blob ids of the files its content globs match and the paths, without blob ids, of the files its path-only globs match, in place of the whole tree; a step with both `reads:` and `paths:` SHALL be keyed on both; a step with `tree:` SHALL be keyed on the whole tree. `reads:` and `tree:` SHALL NOT change whether a diff reaches a step, which steps a gate lists, or the arguments a step runs with.
+
+#### Scenario: a tick runs none of the code-only steps {#gates/FR-030/S1}
+- **GIVEN** a fixture repository whose precommit has `compile`, a step with a `scope:` and `reads:` over `lib/**`, a step with `paths: ["test/**"]` and a step with `reads:` of path-only `**`, a green run, and a diff from the base that reaches `lib/`
+- **WHEN** one line of `openspec/changes/a/tasks.md` changes and precommit runs
+- **THEN** the three steps are reported `cached`, no check runs and `compile` does not run
+
+#### Scenario: an edit under a content glob reruns that step {#gates/FR-030/S2}
+- **GIVEN** the green run of S1
+- **WHEN** one file under `lib/` changes and precommit runs
+- **THEN** the step reading `lib/**` runs, and the step on `test/**` and the path-only step are reported `cached`
+
+#### Scenario: a path-only glob reruns on a new or removed file {#gates/FR-030/S3}
+- **GIVEN** the green run of S1
+- **WHEN** a file is added under `lib/`, and then a file is removed, each time with precommit run after it
+- **THEN** the path-only step runs both times, and does not run when only the content of an existing file changes
+
+#### Scenario: a whole-tree step reruns on any change {#gates/FR-030/S4}
+- **GIVEN** a step with `tree: "reads every text file"` that passed
+- **WHEN** one line of `tasks.md` changes and precommit runs
+- **THEN** the step runs
+
+#### Scenario: a reads declaration leaves the diff plan alone {#gates/FR-030/S5}
+- **GIVEN** a step with a `scope:` whose planner skips it for a diff that touches only `docs/`, and `reads:` over `lib/**`
+- **WHEN** a lane's diff touches only `docs/` and precommit runs
+- **THEN** the step is reported unaffected by the diff, as it is without `reads:`
+
+### Requirement: `gates/FR-031` - the eight whole-tree steps of the Lagrange gate key on their own inputs
+
+In the Lagrange gate, `boundary.packages`, `sobelow`, `gate_answers` and `quarantine` SHALL key on the package code and tests each reads, `task_ledger` on the `tasks.md` files of the changes and their metadata, `prompt_names` and `dead_paths` on the content of the files each reads and the paths alone of the files each only looks for, and `text` on the whole tree with its reason. A commit that changes only `tasks.md` files SHALL therefore run `task_ledger` and `text` and report the other six `cached`. Each declaration SHALL name every file its check opens; a file it leaves out is a key miss (`testing/FR-1187`).
+
+#### Scenario: a tick reaches two of the eight {#gates/FR-031/S1}
+- **GIVEN** two fixture trees that differ in one line of `openspec/changes/a/tasks.md`, and the eight steps as `Ops.Gates` declares them
+- **WHEN** the input key of each step is computed on both trees
+- **THEN** the keys of `task_ledger` and `text` differ and the six others are equal
+
+#### Scenario: a code edit reaches the code readers {#gates/FR-031/S2}
+- **GIVEN** two fixture trees that differ in one line of `packages/p/lib/p/a.ex`
+- **WHEN** the eight keys are computed on both
+- **THEN** the keys of `boundary.packages`, `sobelow`, `gate_answers` and `text` differ and those of `quarantine`, `task_ledger`, `prompt_names` and `dead_paths` are equal
+
+#### Scenario: a test edit leaves sobelow alone {#gates/FR-031/S3}
+- **GIVEN** two fixture trees that differ in one line of `packages/p/test/p/a_test.exs`
+- **WHEN** the eight keys are computed on both
+- **THEN** the keys of `boundary.packages`, `quarantine`, `gate_answers` and `text` differ and the key of `sobelow` is equal
+
+#### Scenario: a new file reaches the path readers {#gates/FR-031/S4}
+- **GIVEN** two fixture trees, the second with one more file under `packages/p/lib/`
+- **WHEN** the eight keys are computed on both
+- **THEN** the keys of `dead_paths` and `prompt_names` differ
+
+### Requirement: `gates/FR-032` - a step that declares no input key fails the table check
+
+When a project names a baseline under `step_inputs:` in `.gatehouse.exs`, `mix gates.check` SHALL fail a precommit step other than `compile` and a suite step that declares none of `paths:`, `reads:` and `tree:`, naming the step and the baseline row to add, unless the baseline holds a row for it. It SHALL also fail a baseline row for a step that does not exist or that declares an input key, a `tree:` whose reason is blank, and a `tree:` declared beside `paths:` or `reads:`. A project that names no baseline SHALL see none of these failures.
+
+#### Scenario: a new undeclared step fails {#gates/FR-032/S1}
+- **GIVEN** a project with a baseline and a precommit step that declares no input key and has no row
+- **WHEN** `mix gates.check` runs
+- **THEN** it fails naming the step and the row to add
+
+#### Scenario: a baseline row holds the step {#gates/FR-032/S2}
+- **GIVEN** the project of S1 with a row for the step
+- **WHEN** `mix gates.check` runs
+- **THEN** it passes
+
+#### Scenario: a stale row fails {#gates/FR-032/S3}
+- **GIVEN** the project of S2 after the step gains `paths:`
+- **WHEN** `mix gates.check` runs
+- **THEN** it fails naming the row to remove
+
+#### Scenario: a blank whole-tree reason fails {#gates/FR-032/S4}
+- **GIVEN** a step with `tree: ""`
+- **WHEN** `mix gates.check` runs
+- **THEN** it fails naming the step
+
+#### Scenario: a project with no baseline is not asked {#gates/FR-032/S5}
+- **GIVEN** a project with a step that declares no input key and no `step_inputs:` section
+- **WHEN** `mix gates.check` runs
+- **THEN** it reports nothing about the step
+
+### Requirement: `gates/FR-033` - a step that timed out on the application controller runs once more
+
+A gate step that ends with an exit on a timed-out call to `:application_controller` SHALL run once more before it is judged; a second such end, and any other end, SHALL be the step's own. The gate SHALL print that it ran the step again and name the call, and SHALL record the rerun in the step's catch-ledger row so the rerun rate can be read.
+
+#### Scenario: a slow controller costs one rerun {#gates/FR-033/S1}
+- **GIVEN** a step whose first run exits with a timed-out `GenServer.call` to `:application_controller` and whose second run passes
+- **WHEN** the gate runs it
+- **THEN** the step passes and the run prints that it ran the step again
+- **AND** the step's ledger row records one rerun
+
+#### Scenario: two timeouts fail the step {#gates/FR-033/S2}
+- **GIVEN** a step whose two runs both end that way
+- **WHEN** the gate runs it
+- **THEN** the step fails with the message of the second run
+
+#### Scenario: another timeout is not rerun {#gates/FR-033/S3}
+- **GIVEN** a step that exits on a timed-out call to another process
+- **WHEN** the gate runs it
+- **THEN** the step runs once and fails
+
+### Requirement: `gates/FR-034` - the registries facts of a file are served from a cloned build
+
+A source scan declared portable, whose result is a function of the file's bytes alone, SHALL be cached under the content hash of the file in a cache file whose name holds no checkout root, so that a `_build` cloned into another checkout serves it. The per-file facts of the registries step SHALL be such a scan. Every other scan keeps its per-root cache (`verification/FR-902`), and an entry whose content no file holds SHALL be dropped at the next save.
+
+#### Scenario: a clone parses nothing {#gates/FR-034/S1}
+- **GIVEN** a populated cache in a first checkout, and its `_build` cloned into a second checkout at another path with the same files
+- **WHEN** the registries rows are computed in the second checkout
+- **THEN** no file is parsed
+
+#### Scenario: an edited file is parsed alone {#gates/FR-034/S2}
+- **GIVEN** the clone of S1
+- **WHEN** one file changes and the rows are computed
+- **THEN** that file alone is parsed
+
+#### Scenario: a non-portable scan stays per root {#gates/FR-034/S3}
+- **GIVEN** the clone of S1 and a scan not declared portable
+- **WHEN** that scan runs in the second checkout
+- **THEN** it reads none of the first checkout's entries
+
+#### Scenario: stale content is dropped {#gates/FR-034/S4}
+- **GIVEN** a cache holding the entry of a file's earlier content
+- **WHEN** the scan runs on the changed file and saves
+- **THEN** the earlier entry is gone
+
+### Requirement: `testing/FR-2141` - a commit hook's steps end with their commit
+
+The `pre-commit` hook SHALL run each step it starts (the guards of `testing/FR-2064`, and `gatehouse.run precommit` of `testing/FR-1344`) in a process group of its own. It SHALL record the pid of the git process that ran it. When that process is gone, or when the hook receives `SIGHUP`, `SIGINT` or `SIGTERM`, the hook SHALL send `SIGTERM` to the step's group, then `SIGKILL` to whatever remains after 5 seconds, and SHALL exit non-zero without making the commit. The step's group SHALL include every process the step started, a nested `mix` included.
+
+#### Scenario: the killed commit leaves no step {#testing/FR-2141/S1}
+- **GIVEN** a fixture checkout with the gatehouse hooks on branch `lane/x`, whose `readonly` step runs a nested `mix` that blocks until signalled
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent` and the git process is killed with `SIGKILL` while the step runs
+- **THEN** within 10 seconds no process of the step's group remains, the build lock is free, and no commit is made
+
+#### Scenario: a terminated hook ends its step {#testing/FR-2141/S2}
+- **GIVEN** the checkout of S1
+- **WHEN** the hook receives `SIGTERM` while the step runs
+- **THEN** the hook exits non-zero within 10 seconds, no process of the step's group remains and no commit is made
+
+### Requirement: `testing/FR-2142` - a commit hook's step waits on a held build lock a bounded time and names the holder
+
+When a step the `pre-commit` hook runs has printed Mix's `Waiting for lock on the build directory (held by process P)` line, with no output after it, for `GATEHOUSE_LOCK_WAIT_S` seconds (default 300), the hook SHALL end the step's group as in `testing/FR-2141`. It SHALL then refuse the commit as an `environment` end of `testing/FR-1344` (exit 75, no verdict recorded). The refusal SHALL name P, P's command line, its age, its working directory and whether P's parent is alive. When P's parent is gone (P is a leftover), the fix line SHALL read `kill <P>`. Otherwise the fix SHALL say to wait for P's run or retry. The hook SHALL never signal P. A step whose output moves on after the waiting line SHALL run on, unbounded by this rule.
+
+#### Scenario: a leftover holder is named and the commit is refused {#testing/FR-2142/S1}
+- **GIVEN** a fixture checkout with the gatehouse hooks on branch `lane/x`, a `mix` process P holding the checkout's build lock whose parent has exited, and `GATEHOUSE_LOCK_WAIT_S=5`
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** the hook exits 75 within 20 seconds, its output names P's pid, command line, age and working directory, says P's parent is gone and gives `kill <P>`, P still runs, and no commit is made
+
+#### Scenario: a live holder is named without a kill {#testing/FR-2142/S2}
+- **GIVEN** the checkout of S1 whose holder P has a live parent
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** the hook exits 75, names P and its live parent, and its fix line holds no `kill`
+
+#### Scenario: a lock freed within the bound lets the commit on {#testing/FR-2142/S3}
+- **GIVEN** the checkout of S1 whose holder P frees the lock after 2 seconds, and `GATEHOUSE_LOCK_WAIT_S=5`
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** the guards run and the commit is made
+
+### Requirement: `testing/FR-2143` - a step re-run in the gate environment holds no build lock while its child runs
+
+When `Gatehouse.Gates.in_gate_env/4` re-runs a task in the project's gate environment, the parent process SHALL hold no build lock of any environment while the child runs. A second `mix` command started in the parent's environment during the child's run SHALL take the build lock without waiting on the parent.
+
+#### Scenario: the parent does not block its own environment {#testing/FR-2143/S1}
+- **GIVEN** a fixture project whose gate environment differs from its default, and a task run through `in_gate_env/4` whose child blocks until signalled
+- **WHEN** a `mix compile` starts in the parent's environment while the child runs
+- **THEN** it prints no `Waiting for lock on the build directory` line and exits 0
+
+### Requirement: `gates/FR-1999` - the package_surface step holds its memory to what the trees it reads hold
+
+A directory walk of a gate run (`testing/FR-1055`) SHALL take a directory as a repository top only when its `.git` is a
+file or a directory holding `HEAD`, as git does, and SHALL pass a `.git` directory without `HEAD` over. The
+`package_surface` step SHALL walk its consumer roots in its own process, not one process per root holding its own copy
+of the run's listing. On the Lagrange tree the step alone SHALL hold under 2048 MB of anon memory at its unit's peak
+on a lane-gate seat (`testing/FR-1586`), with its findings unchanged.
+
+#### Scenario: a stray .git lists no enclosing tree {#gates/FR-1999/S1}
+- **GIVEN** two consumer roots `base/a/lib` and `base/b/lib` under a directory that holds an empty `.git` directory and 6000 sibling files
+- **WHEN** `Gatehouse.PackageSurface.uses/2` reads the two roots within one memoized run
+- **THEN** the run's memo holds no listing of the enclosing directory and stays under 100000 bytes
+
+#### Scenario: the uses do not change {#gates/FR-1999/S2}
+- **GIVEN** the roots of S1
+- **WHEN** their uses are read without the stray `.git` and then with it
+- **THEN** both are equal and hold the call `B.run/1`
+
+### Requirement: `gates/FR-085` - each openspec check declares the paths it reads
+
+Each step of `Ops.Gates.list(:openspec_check)` SHALL declare `paths:`, or a `whole:` text that says why it reads the whole tree. A `mix openspec.check` run without `--all` whose tree differs from a recorded pass of the same actor only in paths outside a step's `paths:` SHALL pass that step without running it and report it `passed earlier`. A step with neither `paths:` nor `whole:` SHALL fail the gate table check, naming the step. `mix openspec.check --all` SHALL run every step.
+
+#### Scenario: an unrelated change reruns nothing {#gates/FR-085/S1}
+- **GIVEN** a recorded pass of `lessons` and a diff that touches one file outside its `paths:`
+- **WHEN** `mix openspec.check` runs
+- **THEN** `lessons` is reported `passed earlier` and its check function did not run
+
+#### Scenario: a touched path reruns its step {#gates/FR-085/S2}
+- **GIVEN** the same pass and a diff that touches `openspec/lessons.tsv`
+- **WHEN** it runs
+- **THEN** `lessons` runs and its result is reported
+
+#### Scenario: a step that declares nothing fails the table {#gates/FR-085/S3}
+- **GIVEN** a step in the list with neither `paths:` nor `whole:`
+- **WHEN** the gate table check runs
+- **THEN** it fails, naming the step
+
+### Requirement: `gates/FR-1992` - every landing route runs the static steps on its merged tree
+
+`mix gatehouse.hotfix.land` (with `--skip-tests` too), `mix lagrange.ship` and
+the loop lander SHALL run the static steps on the merged tree before they push:
+every tracked `.ex` and `.exs` file parses, then the gate's `compile`, `format`
+and `credo` steps as the project defines them. A red SHALL land nothing and
+name every red. `--skip-tests` SHALL skip tests only.
+
+#### Scenario: a hotfix that leaves an unparseable file {#gates/FR-1992/S1}
+- **GIVEN** a hotfix branch that adds a test fixture which does not parse
+- **WHEN** `mix gatehouse.hotfix.land --skip-tests` runs
+- **THEN** it exits 16 with `static: red on the merged tree` naming the file, and the remote main is unchanged
+
+#### Scenario: the loop lander refuses an unparseable file {#gates/FR-1992/S2}
+- **GIVEN** a loop branch that adds a fixture which does not parse
+- **WHEN** the loop lands it
+- **THEN** the landing fails at the gate with a `static` finding and main stays
+
+#### Scenario: the ship queue keeps a red branch and lands the next {#gates/FR-1992/S3}
+- **GIVEN** a lane branch that adds a file which does not parse, then a green lane branch
+- **WHEN** `mix lagrange.ship` ships both
+- **THEN** the first stays red naming the file and line, and the second lands
+
+### Requirement: `gates/FR-1993` - precommit refuses an unparseable tracked Elixir file
+
+The precommit `format` step SHALL refuse when any tracked `.ex` or `.exs` file
+does not parse, tests and fixtures no compile reaches included, naming every
+such file with its line.
+
+#### Scenario: a fixture no compile reaches {#gates/FR-1993/S1}
+- **GIVEN** a tracked `test/fixtures/never_compiled.exs` holding `for ... <- items, do: %{}` as a bare argument
+- **WHEN** the tracked files are judged
+- **THEN** that file is named with its line, and an untracked draft is not
+
+#### Scenario: the format step refuses {#gates/FR-1993/S2}
+- **GIVEN** the same tree
+- **WHEN** the precommit `format` step runs
+- **THEN** it fails naming the fixture
+
+### Requirement: `gates/FR-1991` - library code filters no full read in Elixir
+
+A source rule `elixir_filter` SHALL name each `Ash.read!`, `Ash.read` or
+`Repo.all` (any alias ending in `Repo`) in a package's `lib/` whose
+result is piped or passed straight into `Enum.filter`, `Enum.reject`,
+`Enum.count`, `Enum.find`, `Enum.group_by` or `length`, with the fix: the
+filter, aggregate or limit in the query (`Ash.Query.filter`, an aggregate
+or calculation, `Ash.count`). A read that is mapped first, a filtered
+query and a filter of a list that is not a read SHALL pass. Today's hits
+SHALL be counted per file in the baseline `ops/baselines/elixir_filters.tsv`,
+which only falls as `verification/FR-903` states: a file over its row, a
+row above its count, a row whose file holds no hit, and a row the base's
+copy lacks SHALL each fail.
+
+#### Scenario: a full read filtered in Elixir is named {#gates/FR-1991/S1}
+- **GIVEN** library code that pipes `Ash.read!()` into `Enum.filter`, passes `Ash.read!(Item)` to `length`, `Enum.count` and, through `Repo.all`, to `Enum.find`, and pipes `Repo.all` into `Enum.reject` and `Ash.read!` into `Enum.group_by` and `length()`
+- **WHEN** the rule runs
+- **THEN** it names each of those lines, each message naming `Ash.Query.filter` and `Ash.count`
+
+#### Scenario: a filtered query and a mapped read pass {#gates/FR-1991/S2}
+- **GIVEN** library code that reads through `Ash.Query.filter`, counts with `Ash.count!`, filters a list argument, and maps a read with `Enum.map`
+- **WHEN** the rule runs
+- **THEN** it names none
+
+#### Scenario: the baseline only falls and admits no new file {#gates/FR-1991/S3}
+- **GIVEN** a file with two hits counted at `2` in the base's baseline and a new file with one hit
+- **WHEN** the rule runs with the row at `2`, then with a row for the new file, then at `1`, then at `3`
+- **THEN** the first names only the new file's line, the second names the new row, the third names the file's two lines as over its row, and the fourth names the row as above its count
+
+### Requirement: `testing/FR-1377` - a heavy run reclaims unused Docker disk before it refuses
+
+When the Docker VM's free disk is below the floor of `testing/FR-945`, the
+heavy run SHALL first run `docker container prune -f`,
+`docker builder prune -f` and `docker image prune -f`, print one
+`heavy run:` line naming the space each freed, read the free disk again,
+and refuse as `testing/FR-945` only when it is still below the floor. It
+SHALL NOT remove volumes or tagged images. With
+`heavy_run: [docker_reclaim: false]` in `.gatehouse.exs` it SHALL refuse
+without reclaiming.
+
+#### Scenario: reclaiming lifts the disk above the floor {#testing/FR-1377/S1}
+- **GIVEN** a probe reading 1.9 GB free before the reclaim and 8.8 GB after it
+- **WHEN** a `prepush` heavy run starts
+- **THEN** it prints the reclaim line, runs its steps, and prints no refusal
+
+#### Scenario: still below the floor after the reclaim {#testing/FR-1377/S2}
+- **GIVEN** a probe reading 807 MB free before and after the reclaim
+- **WHEN** a `prepush` heavy run starts
+- **THEN** it prints the reclaim line, refuses with the message of `testing/FR-945/S1`, and runs no step
+
+#### Scenario: reclaiming turned off {#testing/FR-1377/S3}
+- **GIVEN** `heavy_run: [docker_reclaim: false]` and a probe reading 807 MB free
+- **WHEN** a `prepush` heavy run starts
+- **THEN** it runs no prune command and refuses as `testing/FR-945/S1`
+
+### Requirement: `gates/FR-079` - a task line is read by one parser that reports its indent and lead
+
+`Gatehouse.OpenSpec.Tasks.line/1` SHALL return, for a line of `tasks.md` that opens a task, its box (`:open`, `:ticked` or `:in_progress`), its number or `nil`, its text, its indent as the count of leading spaces, and its lead as the part of the line before the text, so that the lead followed by the text is the line. `Gatehouse.OpenSpec.Tasks.parse/1` SHALL carry the same two keys on each task. The `gatehouse_openspec` modules that read task lines SHALL read them through this module.
+
+#### Scenario: a top-level numbered task {#gates/FR-079/S1}
+- **GIVEN** the line `- [x] 1.2 Write the test`
+- **WHEN** `Tasks.line/1` reads it
+- **THEN** it returns box `:ticked`, id `"1.2"`, text `"Write the test"`, indent `0` and lead `"- [x] 1.2 "`
+
+#### Scenario: an indented task in progress {#gates/FR-079/S2}
+- **GIVEN** the line `  - [~] Check the log`
+- **WHEN** `Tasks.line/1` reads it
+- **THEN** it returns box `:in_progress`, id `nil`, indent `2` and a lead that, followed by the text, is the line
+
+### Requirement: `gates/FR-2001` - a commit whose settings the running code refuses is refused
+
+A gate step `settings` SHALL run on a diff that changes `.gatehouse.exs` and SHALL load the file with the running code
+and each extension's validation (`Gatehouse.Config.check/1`); a file that does not load SHALL fail the step with the
+file's path and the refusal's message. The product preset's precommit SHALL hold the step.
+
+#### Scenario: an unknown key is refused with its name {#gates/FR-2001/S1}
+- **GIVEN** a `.gatehouse.exs` holding `[no_such_setting: true]`
+- **WHEN** the `settings` step's check reads it
+- **THEN** it fails naming the file and `no_such_setting`, and a `[]` file passes
+
+#### Scenario: a reviewer on the coder's model is refused {#gates/FR-2001/S2}
+- **GIVEN** a `.gatehouse.exs` whose `loop:` sets `models: [coder: "opus", reviewer: "opus", fallback: "sonnet"]`
+- **WHEN** the check reads it with `Lagrange.Loop.Config` loaded
+- **THEN** it fails with Config's message "[models: [reviewer:]] and [models: [coder:]] both run on opus"
+
+### Requirement: `gates/FR-1994` - commit-message style warns
+
+The `commit-msg` hook gatehouse ships SHALL print each style finding of a
+message, a subject over 72 characters, ending in a period, starting
+lowercase, opening in the past tense or a placeholder, a second line that is
+not blank and a body line past 72 columns, as a line `commit-msg  warning:`
+followed by its fix line, and SHALL NOT refuse the commit for it nor append
+a friction row. It SHALL still refuse an empty subject, the `text:
+[cyrillic:]` rule as `.gatehouse.exs` sets it, and an `Approved-By:` line
+written without `GATEHOUSE_PERSON_TASK`.
+
+#### Scenario: each style finding is committed with a warning {#gates/FR-1994/S1}
+- **GIVEN** a fixture repository with the shipped hooks
+- **WHEN** it commits, one at a time, an 80-character one-token subject, "Fix the parser..", "Added a thing", "WIP on the parser" and a message whose second line is not blank
+- **THEN** each commit is made and its output holds `commit-msg  warning:` and the fix line of its key
+
+#### Scenario: a hand-written approval is still refused {#gates/FR-1994/S2}
+- **GIVEN** the fixture of S1
+- **WHEN** it commits "Fix the parser" with an `Approved-By: person` line and no `GATEHOUSE_PERSON_TASK`
+- **THEN** no commit is made and the output ends with the fix line of `commit_msg.approved_by_by_hand`
+
+### Requirement: `gates/FR-1995` - a partly staged file is formatted in the index
+
+When a staged formatter input has unstaged edits and its staged copy is not
+formatted, the `pre-commit` hook SHALL format the staged copy alone, write
+the result to the index and go on with the commit, naming the file; the
+working copy SHALL keep its unstaged edits byte for byte. When the
+formatter cannot format the staged copy, the hook SHALL commit it as staged
+and print a warning naming it.
+
+#### Scenario: the staged copy is formatted, the edit kept {#gates/FR-1995/S1}
+- **GIVEN** a fixture project with the shipped hooks and an unformatted `lib/b.ex` staged, with a further edit left unstaged
+- **WHEN** it commits
+- **THEN** the commit is made, the committed `lib/b.ex` is the staged copy formatted, and the working copy still holds the unstaged edit
+
+### Requirement: `gates/FR-1996` - a person's task commits as the person
+
+When `GATEHOUSE_PERSON_TASK` is set on a commit an agent or the runner makes
+on a lane, the `pre-commit` hook SHALL run the `readonly` and
+`test_integrity` guards with `GATEHOUSE_ACTOR=orchestrator`, so their
+findings are reported and refuse nothing.
+
+#### Scenario: an approval in an agent session {#gates/FR-1996/S1}
+- **GIVEN** a fixture lane checkout whose `mix` records the `GATEHOUSE_ACTOR` its step saw
+- **WHEN** a commit runs with `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_PERSON_TASK=1`
+- **THEN** the guard step saw `GATEHOUSE_ACTOR=orchestrator`
+
+### Requirement: `gates/FR-1997` - a held build lock is waited on with a status line
+
+When a step of the `pre-commit` hook has printed Mix's build lock line and
+nothing after it for `GATEHOUSE_LOCK_WAIT_S` seconds, the hook SHALL print a
+status line naming the holder's pid and the seconds waited so far and keep
+waiting. Only after six such bounds SHALL it end the step and refuse the
+commit as `testing/FR-2142` describes, the refusal naming the whole wait.
+The hook SHALL never signal the holder.
+
+#### Scenario: a leftover holder is waited on, then named {#gates/FR-1997/S1}
+- **GIVEN** a lane checkout whose guard step waits on the build lock a leftover process holds, and `GATEHOUSE_LOCK_WAIT_S=1`
+- **WHEN** an agent commits
+- **THEN** the output holds `waiting 1 s so far on the build lock held by process` with the holder's pid, the refusal says it waited 6 s, and the holder is still alive
+
+### Requirement: `gates/FR-1998` - a branch push prints its openspec findings and goes on
+
+For a push to a branch that is neither the trunk nor under `draft/`, the
+`pre-push` hook SHALL run `mix openspec.check` on the pushed trees with no
+green verdict as before, print its output, and exit 0 whatever it exits,
+naming its exit in one line. A push of a `draft/` head SHALL still exit with
+the check's status (`verification/FR-1429`); a push to the trunk is
+unchanged.
+
+#### Scenario: a red check on a lane push {#gates/FR-1998/S1}
+- **GIVEN** a fixture whose `mix openspec.check` prints a finding under a `failed:` header and exits 1
+- **WHEN** a lane branch is pushed
+- **THEN** the hook exits 0 and its output holds the finding and the exit
+
+#### Scenario: a red check on a draft push {#gates/FR-1998/S2}
+- **GIVEN** the fixture of S1
+- **WHEN** a `draft/` branch is pushed
+- **THEN** the hook exits 1
+
+### Requirement: `gates/FR-067` - an extension supplies defaults the product's settings override
+
+A loaded module under `extensions:` that exports `defaults/0` SHALL supply
+the sections it returns as defaults beneath `.gatehouse.exs`. A keyword
+value SHALL merge key by key with the file's, the file's key winning, and
+any other value in the file SHALL replace the default whole. Two loaded
+extensions defaulting the same key SHALL fail the read naming both
+modules and the key path. `mix gatehouse.config KEY --explain` SHALL name
+the extension as the source of a defaulted value. `LagrangeGen.GateDefaults`
+SHALL default `source_rules: [http:, owner: [module:, file:], stages:,
+hygiene: [rows:], exclude:]` and `openspec: [upstream:]`, each path computed
+from `Mix.Project.deps_paths/0` relative to the project root.
+
+#### Scenario: a nested key keeps the default row {#gates/FR-067/S1}
+- **GIVEN** an extension defaulting `source_rules: [owner: [module: M, file: "f.ex"]]` and a `.gatehouse.exs` with `source_rules: [owner: [key: :k]]`
+- **WHEN** the config is read
+- **THEN** `source_rules[:owner]` is `[module: M, file: "f.ex", key: :k]`
+
+#### Scenario: two defaults for one key fail {#gates/FR-067/S2}
+- **GIVEN** two loaded extensions that both default `openspec: [upstream:]`
+- **WHEN** the config is read
+- **THEN** it fails naming both modules and `openspec.upstream`
+
+#### Scenario: the source is explained {#gates/FR-067/S3}
+- **GIVEN** the setup of S1
+- **WHEN** `mix gatehouse.config source_rules.owner.module --explain` runs
+- **THEN** it prints `M` and names the extension as the source
+
+#### Scenario: the rows follow the checkout {#gates/FR-067/S4}
+- **GIVEN** a fixture product taking `lagrange_gen` with `LAGRANGE_PATH` naming a fixture framework clone
+- **WHEN** `LagrangeGen.GateDefaults.defaults/0` runs in it
+- **THEN** `source_rules[:owner][:file]` names `lagrange_resource/lib/lagrange/owner.ex` inside that clone, relative to the product root

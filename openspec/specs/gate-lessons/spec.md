@@ -19,7 +19,7 @@ row SHALL NOT change the refusal or its exit status.
 
 #### Scenario: a refused commit is recorded {#verification/FR-1106/S1}
 - **GIVEN** a fixture repository with the shipped hooks, on branch `lane`
-- **WHEN** a commit is refused by the `commit-msg` hook for a placeholder subject
+- **WHEN** a commit is refused by the `commit-msg` hook for an `Approved-By:` line written by hand
 - **THEN** the friction ledger gains one row with source `commit-msg`, branch `lane` and the head commit, and the row does not contain the subject
 
 #### Scenario: an approve refusal is recorded {#verification/FR-1106/S2}

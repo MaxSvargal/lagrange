@@ -20,7 +20,7 @@ seen, is fixed:
   contraction closed with the migration edited and nothing in the tree that
   would fail a fourth migration with the same flaw.
 - **The journal groups by exact signature.** `learn-from-each-incident`
-  (`openspec/changes/learn-from-each-incident/specs/verification/spec.md:3`,
+  (`openspec/changes/archive/2026-11-15-learn-from-each-incident/specs/verification/spec.md:3`,
   `verification/FR-1013`, `FR-1015`) promotes a signature after three rows;
   a signature is the step and the first error line with numbers and paths
   scrubbed, so three migrations give three signatures that differ in a file

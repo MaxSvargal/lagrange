@@ -227,3 +227,248 @@ The `:firing` read of `Lagrange.Observability.Alert` SHALL accept the empty stri
 - **GIVEN** a firing alert
 - **WHEN** `Lagrange.Observability.firing_alerts!("", authorize?: false)` reads
 - **THEN** the alert is in the result and no argument error is raised
+
+### Requirement: `observability/FR-047` — enrolment and each goal are counted once per browser, per experiment and variant
+
+The platform SHALL count a browser's enrolment in an experiment once, when
+its assignment is first stored, and each declared goal once per browser
+and experiment, when the product reports it, under the browser's variant.
+A forced variant, a crawler and a goal the experiment does not declare
+SHALL count nothing. The counts SHALL be tagged with the experiment's key
+and the variant (and the goal), never the visitor id, and SHALL be
+readable per minute through the platform's metric series.
+
+#### Scenario: a browser counts once however often it returns {#observability/FR-047/S1}
+- **WHEN** a browser is enrolled in `b`, reloads the page five times, and reports the goal `brief` three times
+- **THEN** the series for that experiment show one enrolment and one `brief` under `b`, and no tag holds the visitor id
+
+#### Scenario: forced, crawler and undeclared goals count nothing {#observability/FR-047/S2}
+- **WHEN** a browser forced by the query reports a declared goal, a crawler opens the page, and an enrolled browser reports an undeclared goal
+- **THEN** no enrolment or goal is counted for any of them
+
+### Requirement: `observability/FR-017` - raw batches are kept by the day and expire a day at a time
+
+The platform SHALL keep each received batch raw for the configured number of days, 7 by default, and SHALL remove an expired day of batches as a whole, without deleting rows one by one. A batch that arrives already older than the retention SHALL still be folded into the rollups and SHALL not be kept raw.
+
+#### Scenario: an expired day goes at once {#observability/FR-017/S1}
+- **GIVEN** a retention of 7 days and batches received on each of the last 9 days
+- **WHEN** the expiry job runs
+- **THEN** the batches of the two oldest days are gone, the other 7 days are untouched, and no `DELETE` statement ran
+
+#### Scenario: a late batch is rolled up, not kept raw {#observability/FR-017/S2}
+- **GIVEN** a retention of 7 days
+- **WHEN** an agent sends a buffered batch whose points are 8 days old
+- **THEN** its points are in the minute and hour rollups of their own minutes, and no raw batch of it is kept
+
+### Requirement: `observability/FR-018` - every metric point is folded into minute and hour rollups of its source
+
+Each metric point of a kept batch SHALL be folded into the rollup of its minute and its source, and each minute into the rollup of its hour. A source's minute rollups SHALL be kept 14 days and its hour rollups 400 days. A monotonic counter SHALL be folded as its increase since the previous point, and a decrease SHALL count as a reset whose increase is the new value. Folding the same batch twice SHALL leave the rollups as folding it once.
+
+#### Scenario: a gauge folds into min, max, sum and count {#observability/FR-018/S1}
+- **GIVEN** `system.cpu.utilization` points 0.2, 0.6 and 0.4 from one source within one minute
+- **WHEN** they are folded
+- **THEN** that minute's row holds min 0.2, max 0.6, sum 1.2 and count 3, and the hour's row counts them too
+
+#### Scenario: a counter reset is not a negative increase {#observability/FR-018/S2}
+- **GIVEN** counter points 100, 160 and then 20 after a restart
+- **WHEN** they are folded
+- **THEN** the increase is 60 plus 20, 80
+
+#### Scenario: a repeated fold changes nothing {#observability/FR-018/S3}
+- **WHEN** the fold job runs twice over the same batches
+- **THEN** every minute and hour row equals its value after the first run
+
+### Requirement: `observability/FR-019` - a series is read at the finest resolution its range allows
+
+Reading a metric of a source over a range SHALL answer from raw batches for a range up to 6 hours, from minute rollups up to 14 days and from hour rollups beyond, SHALL return at most 2,000 points by moving to the next coarser resolution, and SHALL name the resolution it used. A range with no data SHALL answer an empty series, not an error.
+
+#### Scenario: the range picks the resolution {#observability/FR-019/S1}
+- **WHEN** one metric of one source is read for the last hour, the last 7 days and the last 90 days
+- **THEN** the answers name `raw`, `minute` and `hour`, each with at most 2,000 points
+
+#### Scenario: too many points move it coarser {#observability/FR-019/S2}
+- **WHEN** a metric is read for the last 6 hours from a source sending every second
+- **THEN** the answer names `minute` and holds 360 points
+
+#### Scenario: a silent source reads empty {#observability/FR-019/S3}
+- **WHEN** a metric no source has sent is read
+- **THEN** the answer is an empty series naming its resolution
+
+### Requirement: `observability/FR-020` - a state record replaces its subject and leaves one event of the change
+
+A state record SHALL replace the current value of its subject, and SHALL append one event that names the subject with its old and new value only when the value changed. Reading a subject's history SHALL return those events. State SHALL never be kept as a sampled series.
+
+#### Scenario: a repeated state leaves no event {#observability/FR-020/S1}
+- **GIVEN** the subject `openspec.change/keep-the-live-cluster` with the value `approved`
+- **WHEN** the same value is received twice and then `in-progress`
+- **THEN** the current value is `in-progress` and its history holds one event, from `approved` to `in-progress`
+
+### Requirement: `observability/FR-021` - a kept record is published once to live readers
+
+Each kept batch SHALL be published once to its source's topic, and each state change once to the topic of its subject's kind, after the record is committed. A reader that subscribes after a record was published SHALL not receive it.
+
+#### Scenario: a subscriber hears a batch once {#observability/FR-021/S1}
+- **GIVEN** a process subscribed to source A's topic
+- **WHEN** A's batch with sequence 7 is received twice
+- **THEN** the process receives one message naming sequence 7
+
+### Requirement: `observability/FR-022` - a loop host reports its changes, waits, runs and land queue as state
+
+A host that runs a coding loop SHALL report, once a minute, one state record per open OpenSpec change of each repository it serves (status, level, depends_on, tasks ticked of total, who approved it and days in status), per open hold, ask and item (its kind and addressee), per running task run, per land queue entry (its position, and for the entry being landed the lander's step and that step's start), and per run kind the median wall time of its last 5 green runs on that host. It SHALL also report one state record per running gate run, subagent, heavy seat run and deploy, under `gate.run/<id>`, `agent.run/<id>`, `seat.run/<id>` and `deploy.run/<id>`, with its repository, its kind, its start and, for a subagent, its orchestrator session; per host and kind the median under `seat.median/<host>/<kind>`; per repository its loop slots under `loop.slots/<host>/<repo>`; per account it uses, one record `account.limit/<account>` with the used share of the current limit window and the window's name; and the `openspec.change` value SHALL carry the change's estimate and its tokens and dollars spent, summed from the loop's turn records. It SHALL report a closed subject once with the value `closed`. Its gate runs SHALL keep arriving as events through the forwarded event log. For a source whose forwarded events carry actor `orchestrator`, the ingest SHALL derive one state per lane under `lane.run/<source>/<repo>/<lane>` from its `gate_step`, `gate_run` and `task_landed` events: while a gate runs, the gate and its start; after the gate ends, idle with its last result; `closed` after `task_landed`; the main branch skipped. Per gate it SHALL derive the median wall time of its last 5 passed runs on that source under `gate.median/<source>/<gate>`.
+
+#### Scenario: a change moving to in-progress is one state change {#observability/FR-022/S1}
+- **GIVEN** a loop host whose repository holds change `c1` with status `approved`
+- **WHEN** the loop claims `c1` and the host reports twice in the next two minutes
+- **THEN** the subject `openspec.change/c1` reads `in-progress` and its history holds one change, from `approved` to `in-progress`
+
+#### Scenario: a lifted hold is reported closed once {#observability/FR-022/S2}
+- **GIVEN** an open hold on change `c2` reported as state
+- **WHEN** the hold is lifted and the host reports three times
+- **THEN** the subject of that hold reads `closed` and its history holds one change to `closed`
+
+#### Scenario: the lander's step is reported with its start {#observability/FR-022/S3}
+- **GIVEN** a land queue holding `land/a` being landed at its prepush step and `land/b` queued
+- **WHEN** the host reports
+- **THEN** the subject of `land/a` reads position 1, step `prepush` and the step's start, and the subject of `land/b` reads position 2 with no step
+
+#### Scenario: a running subagent is state until it ends {#observability/FR-022/S4}
+- **GIVEN** a loop host whose orchestrator session `o1` starts subagent `a1`
+- **WHEN** the host reports while `a1` runs and again after it ends
+- **THEN** the subject `agent.run/a1` reads its repository, kind, start and session `o1`, and then reads `closed` once
+
+#### Scenario: an account's limit use and a change's spend are state {#observability/FR-022/S5}
+- **GIVEN** a loop host using account `acc1` at 40 % of its weekly window, and change `c3` whose turns spent 1200 tokens
+- **WHEN** the host reports
+- **THEN** the subject `account.limit/acc1` reads used `0.4` and window `weekly`, and `openspec.change/c3` carries tokens spent `1200` and its dollars
+
+#### Scenario: an orchestrator's lane is state while it gates {#observability/FR-022/S6}
+- **GIVEN** a Mac whose orchestrator lane `lane/a` writes a `precommit` step that ended at 10:00:10 after 4 s, beside a step on `main` and a `loop` actor's step on `lane/b`
+- **WHEN** the ingest keeps the batch, and then the batch holding that run's `gate_run`
+- **THEN** `lane.run/<mac>/lagrange/lane/a` reads gate `precommit` since 10:00:06, then no gate and the last result `precommit passed`; no subject is written for `lane/b` or `main`
+
+### Requirement: `observability/FR-025` - every event record is kept as a row for as long as hour rollups
+
+The ingest SHALL write each event record of a batch it accepts as one event row with its source, kind, time, dimensions and data, in the same transaction as the batch, whether or not the batch itself is kept raw. An event SHALL be kept once per source and event id: the envelope's `id`, else a digest of the envelope, so a replayed or re-sent record writes no second row. An event row SHALL be kept 400 days by its time and pruned after, and an event whose time is already past that age SHALL be dropped at ingest while the rest of its batch is kept. An event whose `at` is missing or unreadable SHALL be kept at its batch's time and marked as estimated, never refused (design D2).
+
+#### Scenario: a replayed batch writes no duplicate events {#observability/FR-025/S1}
+- **GIVEN** a batch of sequence 41 holding 3 event records
+- **WHEN** the source sends it twice, and then sends a new batch of sequence 42 holding the same 3 records
+- **THEN** every answer is 200 and the source has 3 event rows
+
+#### Scenario: events outlive their raw batch {#observability/FR-025/S2}
+- **GIVEN** a `gate_run` event received 20 days ago, whose raw batch has expired with its day partition
+- **WHEN** the events of kind `gate_run` of the last 30 days are read
+- **THEN** that event is read with its source, `repo` and data
+
+#### Scenario: a late batch keeps its events and drops the expired one {#observability/FR-025/S3}
+- **GIVEN** a batch whose sequence is older than the raw retention, holding one event of 10 days ago and one of 401 days ago
+- **WHEN** it is received
+- **THEN** the answer is 200, the 10-day-old event is a row, the 401-day-old one is not, and no raw batch is kept
+
+#### Scenario: a malformed time is kept at the batch's time {#observability/FR-025/S4}
+- **GIVEN** a batch of sequence time 12:00:00 holding an event whose `at` is `yesterday`
+- **WHEN** it is received
+- **THEN** the event row's time is 12:00:00 and it is marked estimated
+
+### Requirement: `observability/FR-026` - events and their counts are read from the rows by kind and time
+
+Reading the events of given kinds in a range, optionally of one repository, and the count and last time of each event kind in a range SHALL select event rows by kind and time and SHALL NOT read raw batches. The events SHALL come oldest first, each with its source, kind, time, dimensions and data.
+
+#### Scenario: a read touches only the kinds asked for {#observability/FR-026/S1}
+- **GIVEN** in the last day 1,000 `gate_steps` events and 5 `step_red` events of repository `lagrange` and 2 `step_red` of `resher`
+- **WHEN** the `step_red` events of the last day of `lagrange` are read
+- **THEN** 5 events are answered oldest first, and the query plan reads the `(kind, at)` index, not the batches
+
+#### Scenario: counts reach past the raw retention {#observability/FR-026/S2}
+- **GIVEN** 4 `gate_run` events 10 days ago and 1 today, with the raw batches of 10 days ago expired
+- **WHEN** the event counts of the last 30 days are read
+- **THEN** `gate_run` reads count 5 with today's event as its last time
+
+### Requirement: `observability/FR-027` - the agent sends a run's green steps as one summary
+
+The agent SHALL send the `gate_step` rows of one gate run whose status is `ok`, `cached` or `unaffected` as one `gate_steps` event, at the run's time, holding per step and status its count, its summed seconds and the step's measured fields (slot wait, CPU seconds summed, peak memory as the maximum). A step whose status is anything else, and a green step with a `step_flake` row in the same run, SHALL be sent as its own row, as SHALL every other event kind. The summary's id SHALL be derived from the ids of the rows it holds, so sending the same rows again gives the same id. The events file SHALL stay as gatehouse wrote it.
+
+#### Scenario: a green run is two records {#observability/FR-027/S1}
+- **GIVEN** a run of 33 steps, 30 `ok` and 3 `cached`, followed by its `gate_run` row
+- **WHEN** the agent forwards them
+- **THEN** it sends one `gate_steps` event with 33 step counts in total and one `gate_run` event, and no `gate_step` event
+
+#### Scenario: a red and a flaky step stay individual {#observability/FR-027/S2}
+- **GIVEN** a run where `credo` failed, `dialyzer` passed with a `step_flake` row, and 20 steps passed
+- **WHEN** the agent forwards the run
+- **THEN** it sends `gate_step` events for `credo` and `dialyzer`, the `step_flake` event, one `gate_steps` event for the 20 steps and the `gate_run` event
+
+#### Scenario: a run cut by the read is summarized once {#observability/FR-027/S3}
+- **GIVEN** a run whose first 10 green steps are in the file when the agent reads it and whose other steps and `gate_run` are appended before the next read
+- **WHEN** the agent reads twice
+- **THEN** it has sent one `gate_steps` event holding every green step of the run
+
+### Requirement: `observability/FR-028` - a new events file is sent live first, then its history at a capped rate
+
+When the agent meets an events file it has no position for, it SHALL forward the file's rows of the 24 hours before its last row first and keep forwarding new rows from there, and SHALL send the older rows in the background, oldest first, at no more than its backfill rate per interval (1,000 rows by default), until it reaches the file's start. An agent that already holds a position for a file without a finished backfill SHALL backfill the rows before that position once. The backfill position SHALL survive a restart, and live rows SHALL never wait for backfill.
+
+#### Scenario: pages fill before the history is sent {#observability/FR-028/S1}
+- **GIVEN** an events file of 95,000 rows of which 800 are from the last day, and a backfill rate of 1,000 rows
+- **WHEN** the agent runs its first interval
+- **THEN** the first batches sent hold those 800 rows, and at most 1,000 older rows are sent in that interval
+
+#### Scenario: the backfill ends at the file's start, oldest first, across a restart {#observability/FR-028/S2}
+- **GIVEN** a backfill of 3,000 rows at a rate of 1,000
+- **WHEN** the agent runs one interval, restarts, and runs three more
+- **THEN** the older rows are each sent once, oldest first, and the fourth interval sends no backfill row
+
+#### Scenario: an upgraded agent backfills what it sent before {#observability/FR-028/S3}
+- **GIVEN** an agent whose position in a file is its end from an earlier version, with no backfill recorded
+- **WHEN** it runs until its backfill ends
+- **THEN** every row of the file has been sent once more, and the ingest holds each event once
+
+### Requirement: `observability/FR-029` - one agent per machine forwards every events file on it under one source
+
+One agent SHALL run per machine under that machine's single source. It SHALL take any number of events files, keep a position and backfill per file, and send host metrics once per interval however many files it forwards. Each forwarded event SHALL keep the `repo` its row names. Merging a source into another SHALL move its event rows to the other source, skipping those the other already holds, and revoke it; its raw batches and rollups SHALL stay readable under it until they expire.
+
+#### Scenario: two repositories on one machine are one source {#observability/FR-029/S1}
+- **GIVEN** an agent on `dev1` given the events files of `lagrange` and `resher`
+- **WHEN** one row is appended to each and one interval passes
+- **THEN** one source `dev1` receives one host sample and both events, one with `repo` `lagrange` and one with `repo` `resher`
+
+#### Scenario: a per-product source merges into the machine's {#observability/FR-029/S2}
+- **GIVEN** source `dev1-resher` with 50 event rows, 10 of which source `dev1` also holds after its backfill
+- **WHEN** `dev1-resher` is merged into `dev1`
+- **THEN** `dev1` holds the 50 events once each, `dev1-resher` holds none and is revoked, and its token is refused
+
+### Requirement: `observability/FR-030` - request bodies travel gzip-compressed
+
+The agent SHALL send each batch gzip-compressed with `content-encoding: gzip`, and SHALL resend a batch uncompressed and stop compressing when the ingest answers 415. The ingest SHALL accept a gzip body and a plain one, SHALL apply its size limit to the inflated body, and SHALL answer 413 naming the limit when the body inflates past it.
+
+#### Scenario: a gzip batch is kept like a plain one {#observability/FR-030/S1}
+- **GIVEN** the same batch sent once plain with sequence 1 and once gzip-compressed with sequence 2
+- **WHEN** both are received
+- **THEN** both answers are 200 and the two kept batches hold equal records
+
+#### Scenario: a body that inflates past the limit is refused {#observability/FR-030/S2}
+- **GIVEN** an ingest limit of 1 MB
+- **WHEN** a source sends a 20 KB gzip body that inflates to 50 MB
+- **THEN** the answer is 413 naming the limit, after inflating no more than the limit
+
+#### Scenario: an ingest without gzip still gets the batch {#observability/FR-030/S3}
+- **GIVEN** an ingest that answers 415 to a compressed body
+- **WHEN** the agent sends a batch
+- **THEN** the batch is kept from its uncompressed resend, and no batch is dropped
+
+### Requirement: `observability/FR-031` - the ingest logs a batch as one line without its records
+
+The ingest SHALL log each batch it answers as one line with the source name, route, sequence, record count, body bytes and answer status, and SHALL NOT log a record, a payload or the parameters of the queries that write them, at any log level.
+
+#### Scenario: a debug log holds no payload {#observability/FR-031/S1}
+- **GIVEN** the log level `debug` and a batch of 500 event records, one holding the text `marker-7f3a`
+- **WHEN** it is received
+- **THEN** the log holds one line for the batch with its source, sequence, `500` and `200`, and no line holds `marker-7f3a`
+
+### Requirement: `observability/FR-032` - the agent reports its machine's memory alarm
+
+The agent SHALL set the system memory alarm to a configured share of total memory (0.9 by default) and SHALL send `system.memory.alarm` each interval, 1 while the alarm is raised and 0 otherwise. It SHALL log the alarm once when raised and once when cleared, not every interval.
+
+#### Scenario: a raised alarm is a metric {#observability/FR-032/S1}
+- **GIVEN** an agent whose memory alarm is raised during its second interval and cleared during its fourth
+- **WHEN** five intervals pass
+- **THEN** `system.memory.alarm` reads 0, 1, 1, 0, 0, and the log holds one raise line and one clear line

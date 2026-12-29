@@ -32,7 +32,7 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/package_surface.ex -- let `measure/2` write rows for public modules too (`public?: _`)
   Caught-by: packages/gatehouse/test/gatehouse/package_surface/classes_test.exs -- "a public function of a public module nobody names is reported as unused, with no row"
   Red on main: S1 raised "Fr145A.Kernel.helper/0 is documented and only its own package calls it" (the `unhidden` failure); S2 stored `dead Fr145B.Kernel.orphan/0`.
-- [ ] 2.2 Drop the `own-package` and `product` classes from the surface writer, rewrite every `surface.baseline`, and delete the exports from `ops/contexts.exs`. Verify 2.1 and that the rows fall to 700 or fewer; record the count as `MEASURED`.
+- [x] 2.2 Drop the `own-package` and `product` classes from the surface writer, rewrite every `surface.baseline`, and delete the exports from `ops/contexts.exs`. Verify 2.1 and that the rows fall to 700 or fewer; record the count as `MEASURED`.
   Deferred (exports only, D5): deleting `exports:` from `ops/contexts.exs` waits for the products' tiers (`state-the-public-surface` 4.2). The writer and the baselines are done.
   Rows: 3,478 to 494 (MEASURED 2026-11-05, `packages/*/surface.baseline` less comments): 149 `dead`, 83 `test-only`, 207 `env`, 38 `option`, 18 `data`, 1 `dslerror`. `env`, `data`, `option` rows and `options.ceiling` were kept at their committed values, not raised by the rewrite.
   Fault-injection: packages/gatehouse/lib/gatehouse/maintain/delete.ex -- dropped the `uses.products != nil` guard

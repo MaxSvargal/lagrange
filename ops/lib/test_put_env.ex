@@ -20,7 +20,10 @@ defmodule Ops.TestPutEnv do
   @os_env_sites [
     # Proves a confined server drops the credential the host's OS environment holds; no
     # declared variable stands in for the real one.
-    "packages/lagrange_model_access/test/lagrange/model_access/cli/servers_host_test.exs"
+    "packages/lagrange_model_access/test/lagrange/model_access/cli/servers_host_test.exs",
+    # Counts every git process of a tick by git's own trace variable; gatehouse starts some
+    # of them, and it depends on no package that hands a declared variable to a child.
+    "packages/lagrange_loop/test/lagrange/loop/watch_beside_test.exs"
   ]
 
   @ours [

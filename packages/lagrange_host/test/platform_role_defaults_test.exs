@@ -28,4 +28,12 @@ defmodule LagrangeHost.PlatformRoleDefaultsTest do
     assert MapSet.difference(read, names(Path.join(@roles, "platform/defaults/main.yml"))) ==
              MapSet.new()
   end
+
+  test "a default the role does not set raises, naming it" do
+    assert is_binary(LagrangeHost.RoleDefaults.fetch!("loop_host", "lagrange_loop_mirror_root"))
+
+    assert_raise KeyError, ~r/lagrange_loop_mirror_roots/, fn ->
+      LagrangeHost.RoleDefaults.fetch!("loop_host", "lagrange_loop_mirror_roots")
+    end
+  end
 end

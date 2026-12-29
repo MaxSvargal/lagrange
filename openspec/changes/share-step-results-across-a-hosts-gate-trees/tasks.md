@@ -10,7 +10,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/source_cache_test.exs -- "two trees keep each other's entries" (testing/FR-2050/S1)
   Fault-injection: packages/gatehouse/lib/gatehouse/source_cache.ex -- prune by this run's use instead of the entry's last-read day
   Caught-by: packages/gatehouse/test/gatehouse/source_cache_test.exs -- "an entry unread for a week goes" (testing/FR-2050/S2)
-- [ ] 1.2 Add `source_cache` to the stores `lagrange-pass-links` links, with a case in {tier: standard}
+- [x] 1.2 Add `source_cache` to the stores `lagrange-pass-links` links, with a case in {tier: standard}
   `packages/lagrange_host/test/loop_host_pass_links_test.exs`. {tokens: 15000}
   Verify: that test file passes; `shellcheck -S warning` on the script.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-pass-links -- leave `source_cache` out of the store list

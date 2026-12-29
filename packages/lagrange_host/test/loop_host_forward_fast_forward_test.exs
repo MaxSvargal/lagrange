@@ -94,9 +94,10 @@ defmodule LagrangeHost.LoopHostForwardFastForwardTest do
     push_mirror!(work, mirror)
 
     {out, status} =
-      System.cmd("sh", ["hooks/post-receive"],
+      System.cmd(
+        "sh",
+        ["-c", ~S(printf '%s\n' "$1" | sh hooks/post-receive), "sh", "#{a} #{b} refs/heads/main"],
         cd: mirror,
-        input: "#{a} #{b} refs/heads/main\n",
         stderr_to_stdout: true,
         env: [{"LAGRANGE_FORWARD_WAIT", "1"}, {"GIT_DIR", "."}]
       )

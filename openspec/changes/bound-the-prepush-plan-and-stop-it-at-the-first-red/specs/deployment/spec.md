@@ -13,7 +13,7 @@ The `loop_host` play SHALL write `PREPUSH_HEAVY_RUNS` to an account's `~/.config
 - **WHEN** `lagrange-prepush --keep-going` starts a run that is queued, and later a plain `lagrange-prepush` starts another run
 - **THEN** the first run's unit, once admitted, runs with `GATEHOUSE_KEEP_GOING=1`, and the second run's unit runs with `GATEHOUSE_KEEP_GOING=0`
 
-#### Scenario: the unit stops at the first red {#deployment/FR-257/S3}
+#### Scenario: the unit keeps going by default {#deployment/FR-257/S3}
 - **WHEN** the play converges a repository marked `prepush` and `lagrange-prepush` starts a unit for a branch and a sha
 - **THEN** the settings hold `PREPUSH_KEEP_GOING=0` and the unit's `mix prepush` runs with `GATEHOUSE_KEEP_GOING=0`
 

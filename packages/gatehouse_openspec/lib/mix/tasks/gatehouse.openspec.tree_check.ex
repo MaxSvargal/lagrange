@@ -15,7 +15,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
   """
   use Mix.Task
 
-  alias Gatehouse.OpenSpec.{Ids, Scope, Status, Tree}
+  alias Gatehouse.OpenSpec.{Ids, Scope, Status, Tasks, Tree}
 
   @impl Mix.Task
   def run([sha | argv]) do
@@ -28,7 +28,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
       touched = if !opts[:all], do: touched(root, opts[:base] || Gatehouse.Base.ref(root), sha)
 
       extract!(root, sha, settings[:root], tmp)
-      report(sha, findings(Tree.load(tmp, settings), settings, touched))
+      tree = Tree.load(tmp, settings)
+      touch_deferral_files!(root, sha, tree, tmp)
+      report(sha, findings(tree, settings, touched))
     end)
   end
 
@@ -52,6 +54,19 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TreeCheck do
         {_, 0} -> File.rm!(tar)
         {out, _} -> Mix.raise("tree_check: tar of #{sha} failed: #{String.trim(out)}")
       end
+    end
+  end
+
+  # A `{later:}` marker may name a file outside `openspec/`, which the extract lacks.
+  defp touch_deferral_files!(root, sha, tree, tmp) do
+    for change <- tree.changes,
+        %{markers: %{"later" => later}} <- Tasks.parse(change.tasks),
+        word = later |> String.split() |> List.first("") |> String.trim("`"),
+        word != "" and Path.type(word) == :relative and ".." not in Path.split(word),
+        {"blob" <> _, 0} <- [git(root, ["cat-file", "-t", "#{sha}:#{word}"])] do
+      path = Path.join(tmp, word)
+      File.mkdir_p!(Path.dirname(path))
+      File.touch!(path)
     end
   end
 

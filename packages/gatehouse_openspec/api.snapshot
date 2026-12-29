@@ -5,6 +5,7 @@ fun Gatehouse.OpenSpec.Approve.approve/2
 fun Gatehouse.OpenSpec.Approve.approve/3
 fun Gatehouse.OpenSpec.ApproveReplay.staged/2
 fun Gatehouse.OpenSpec.ApproveReplay.written/3
+fun Gatehouse.OpenSpec.Archive.records/1
 fun Gatehouse.OpenSpec.Archive.run/2
 fun Gatehouse.OpenSpec.Archive.run/3
 fun Gatehouse.OpenSpec.ArchiveIndex.path/1

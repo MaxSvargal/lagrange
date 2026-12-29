@@ -5,6 +5,7 @@ defmodule Lagrange.Hosting.ProvenVersion do
   require Logger
 
   alias Lagrange.Hosting.Environment
+  alias Lagrange.Hosting.StandIn
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
 
@@ -44,25 +45,17 @@ defmodule Lagrange.Hosting.ProvenVersion do
     case Session.checkpoint(workspace, Repository.platform_author()) do
       {:ok, sha} -> {:ok, sha}
       :unchanged -> {:ok, :unchanged}
-      {:merge_in_progress, paths} -> conclude(workspace, paths)
+      {:merge_in_progress, _paths} -> conclude(workspace)
       other -> other
     end
   end
 
   # A passed proof over a merge whose conflicted files hold no marker is the
   # resolution, so it concludes the merge (`sandbox/FR-346`).
-  defp conclude(workspace, paths) do
-    if Enum.any?(paths, &marked?(Path.join(workspace, &1))) do
-      {:merge_in_progress, paths}
-    else
-      Session.commit(workspace, "Conclude the merge", Repository.platform_author())
-    end
-  end
-
-  defp marked?(path) do
-    case Lagrange.Storage.Backend.read(path) do
-      {:ok, source} -> Regex.match?(~r/^(<{7}|>{7})( |$)|^={7}$/m, source)
-      {:error, _} -> false
+  defp conclude(workspace) do
+    case StandIn.held(workspace) do
+      [] -> Session.commit(workspace, "Conclude the merge", Repository.platform_author())
+      paths -> {:merge_in_progress, paths}
     end
   end
 end

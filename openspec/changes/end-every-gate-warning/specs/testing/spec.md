@@ -18,7 +18,8 @@ raising commits SHALL be checked.
 A check that grades correctness SHALL keep failing: compile, format, credo,
 tests, OpenSpec structure, telemetry declarations, the tier table, source
 reads, framework subjects, forbidden domain edges, uncited or dangling doc
-rules.
+rules. A debt row past its end date or without an owner (`testing/FR-929`)
+SHALL fail too: its date is a person's commitment, not a measure.
 
 #### Scenario: an app's counts over their rows are reported {#testing/FR-059/S1}
 - **GIVEN** an app whose `slow` and `support_lines` rows are below their measured counts
@@ -43,6 +44,11 @@ rules.
 #### Scenario: a raised value needs no reason {#testing/FR-059/S5}
 - **WHEN** `mix openspec.check` lists its checks
 - **THEN** neither "ratchet raises explained" nor "ratchet raise counts" is among them, and no `Ratchet-Raise:` trailer is read anywhere
+
+#### Scenario: an expired debt row still fails {#testing/FR-059/S6}
+- **GIVEN** a debt row whose end date has passed and a limit row below its measured count
+- **WHEN** the gate runs
+- **THEN** the debt row fails the step, and the limit row is only reported
 
 ### Requirement: `testing/FR-085` — tests that enforce a declaration rule from outside are counted and only fall
 

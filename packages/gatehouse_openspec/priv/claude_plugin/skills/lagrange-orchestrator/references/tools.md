@@ -156,7 +156,7 @@ the person's for production. You never run them against production.
 - A decision of the person is a runbook too, never a shell file:
   `approve CHANGE...` takes them all in one commit, `instruct` records
   their word. Run `mix gatehouse.person RUNBOOK --dry-run` first and
-  hand it over only when that exits 0.
+  hand it over only when that exits 0. (advisory: no gate reads a hand-over)
 - With the seat's runner (`mix gatehouse.person queue install`, once):
   `mix gatehouse.person queue add RUNBOOK`, then
   `mix gatehouse.person queue approve NAME` when a standing grant covers

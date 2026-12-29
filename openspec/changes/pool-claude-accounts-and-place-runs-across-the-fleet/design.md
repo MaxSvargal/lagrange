@@ -59,15 +59,15 @@ What exists, cited:
   Phase 1 keeps it so.
 - Fleet rows and roles: `packages/lagrange_host/lib/lagrange_host/fleet.ex:11`;
   the person step `mix host.fleet add` for 130, 178 and 217 is unticked
-  (`openspec/changes/describe-the-host-fleet-in-one-file/tasks.md:27`).
+  (`openspec/changes/archive/2026-12-29-describe-the-host-fleet-in-one-file/tasks.md:27`).
 - The orchestrator's view of several loop hosts, approved and unbuilt:
   `openspec/changes/connect-the-orchestrator-to-its-loop-hosts/proposal.md:3-18`.
 - Mirrors: forward chain,
-  `openspec/changes/describe-the-host-fleet-in-one-file/proposal.md:9-14`;
+  `openspec/changes/archive/2026-12-29-describe-the-host-fleet-in-one-file/proposal.md:9-14`;
   the loop mirror per product and the refusal of work pushes elsewhere,
   `openspec/changes/name-each-repositorys-mirror-once-and-end-empty-turns/proposal.md:32-40`.
 - Products a host may not hold: Axonn on dev1,
-  `openspec/changes/build-only-the-products-a-host-declares-in-the-canary/design.md:22`.
+  `openspec/changes/archive/2026-12-29-build-only-the-products-a-host-declares-in-the-canary/design.md:22`.
 
 ## Withdrawn ids
 

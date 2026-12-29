@@ -41,7 +41,7 @@ settings enable, and `ok` otherwise.
 
 ### Requirement: `deployment/FR-256` - a loop account starts and awaits a prepush run with one command
 
-For each account whose row works in a repository marked `prepush: true`, the loop_host play SHALL install `/usr/local/bin/lagrange-prepush`, write the account's `~/.config/lagrange/prepush.env` from the row, the role's variables and the account's uid, and clone the repository's mirror to the account's prepush directory when it is missing. `lagrange-prepush BRANCH [SHA]`, run by the account, SHALL start the transient user unit `lagrange-prepush-<shortsha>` and return at once, printing the unit, the log path and the exit path. The unit SHALL fetch the branch, check out the sha detached, clean the clone except `deps` and `_build`, run `mix deps.get` and `mix prepush`, write the output to `prepush-<shortsha>.log` and the chain's status to `prepush-<shortsha>.exit`. A start while a `lagrange-prepush-*` unit of the account is active SHALL be refused naming that unit. `lagrange-prepush --wait SHORTSHA` SHALL block until the exit file exists, print the log's failing lines when the code is not 0, and exit with that code.
+For each account whose row works in a repository marked `prepush: true`, the loop_host play SHALL install `/usr/local/bin/lagrange-prepush`, write the account's `~/.config/lagrange/prepush.env` from the row, the role's variables and the account's uid, and clone the repository's mirror to the account's prepush directory when it is missing. `lagrange-prepush BRANCH [SHA]`, run by the account, SHALL start the transient user unit `lagrange-prepush-<shortsha>` and return at once, printing the unit, the log path and the exit path. The unit SHALL fetch the branch, check out the sha detached, clean the clone except `deps` and `_build`, run `mix deps.get` and `mix prepush`, write the output to `prepush-<shortsha>.log` and the chain's status to `prepush-<shortsha>.exit`. On a host with no queue configured, a start while a `lagrange-prepush-*` unit of the account is active SHALL be refused naming that unit; with a queue configured (`PREPUSH_QUEUE`), the start SHALL be enqueued and started when a seat frees, never refused (`deployment/FR-361`). `lagrange-prepush --wait SHORTSHA` SHALL block until the exit file exists, print the log's failing lines when the code is not 0, and exit with that code.
 
 #### Scenario: the converge prepares the account {#deployment/FR-256/S1}
 - **GIVEN** a repository row marked `prepush: true` that `dev1` works in, and a mirror holding a branch
@@ -54,7 +54,7 @@ For each account whose row works in a repository marked `prepush: true`, the loo
 - **THEN** it prints the unit `lagrange-prepush-<shortsha>`, the log and the exit path, the unit was started with the clone as its working directory and the engine socket in its environment, and the log shows the fetch, the detached checkout of the branch's sha, `mix deps.get` and `mix prepush` in that order, and the exit file holds 0
 
 #### Scenario: a second concurrent run is refused {#deployment/FR-256/S3}
-- **GIVEN** a `lagrange-prepush-*` unit of the account is active
+- **GIVEN** a host with no queue configured, and a `lagrange-prepush-*` unit of the account is active
 - **WHEN** `lagrange-prepush BRANCH` runs
 - **THEN** it exits non-zero naming the active unit and starts nothing
 
@@ -158,10 +158,10 @@ member of it. A second converge SHALL report no change.
 
 ### Requirement: `deployment/FR-317` - the prepush seat count binds every start
 
-`lagrange-prepush` SHALL hold a lock from reading the active units to starting its own, and SHALL count every active `lagrange-prepush-*` unit, whatever seat it records and whoever started it, `lagrange-green` included. A start while that count is `PREPUSH_SEATS` or more SHALL be refused, naming the running units, and SHALL start nothing, so starts that arrive together never run more units than seats.
+`lagrange-prepush` SHALL hold a lock from reading the active units to starting its own, and SHALL count every active `lagrange-prepush-*` unit, whatever seat it records and whoever started it, `lagrange-green` included. On a host with no queue configured, a start while that count is `PREPUSH_SEATS` or more SHALL be refused, naming the running units, and SHALL start nothing, so starts that arrive together never run more units than seats. With a queue configured, such a start SHALL be enqueued and started when a seat frees, never refused (`deployment/FR-361`).
 
 #### Scenario: units with no recorded seat fill the seats {#deployment/FR-317/S1}
-- **GIVEN** `PREPUSH_SEATS=2` and two active prepush units that record no seat
+- **GIVEN** a host with no queue configured, `PREPUSH_SEATS=2` and two active prepush units that record no seat
 - **WHEN** a start arrives
 - **THEN** it is refused naming `all 2 seats` and `systemd-run` is not called
 
@@ -201,14 +201,15 @@ when its loop cluster's connection budget exceeds the cluster's
 `max_connections` less its reserve. The budget SHALL be the loop
 database's limit (`deployment/FR-377`), plus the heavy runs times
 what one gate needs free, plus each staging's `POOL_SIZE`, ten where
-the staging sets none. The refusal SHALL name every figure and the
-variable that raises the cluster's share. Each figure SHALL be the
-inventory's variable, else the role's default.
+the staging sets none. The refusal SHALL name every figure, the run
+units and the answer units apart, and the variable that raises the
+cluster's share. Each figure SHALL be the inventory's variable, else
+the role's default.
 
 #### Scenario: the dev server's rows {#deployment/FR-376/S1}
-- **GIVEN** two accounts of 16 turns, two watching repositories, three heavy runs, a staging of pool 5 and `lagrange_loop_db_max_connections: 400`
+- **GIVEN** two accounts of 16 turns, two watching repositories with no `answers`, three heavy runs, a staging of pool 5 and `lagrange_loop_db_max_connections: 400`
 - **WHEN** the declaration loads with a run pool of 2, and again with a run pool of 10
-- **THEN** the first loads, and the second is refused with budget 397 over 380, naming the loop database's 344 as 32 turns x 10, 2 watches x 4 and 16 for commands, 3 heavy runs x 16, staging 5, max_connections 400 and reserve 20
+- **THEN** the first loads with the loop database at 104, and the second is refused with budget 477 over 380, naming the loop database's 424 as 40 units (32 turns, 8 answers) x 10, 2 watches x 4 and 16 for commands, 3 heavy runs x 16, staging 5, max_connections 400 and reserve 20
 
 #### Scenario: the role's defaults {#deployment/FR-376/S2}
 - **GIVEN** rows that name no connection figure, and the dev server's rows on the default cluster of 200
@@ -223,17 +224,20 @@ inventory's variable, else the role's default.
 ### Requirement: `deployment/FR-377` - the loop database is held to the loop's connections
 
 The databases role SHALL give the loop owner's database a
-`CONNECTION LIMIT` of each account's turns times a run's pool, plus
-each watching repository with a checkout times a watch's pool, plus
-the one-off commands' share, the same figure the budget counts
-(`deployment/FR-376`). It SHALL give the loop owner's role an
-`idle_session_timeout`. The cluster's other databases, which the
-gates use, keep the rest.
+`CONNECTION LIMIT` of its run units plus its answer units, times a
+run's pool, plus each watching repository with a checkout times a
+watch's pool, plus the one-off commands' share, the same figure the
+budget counts (`deployment/FR-376`). The run units SHALL be the sum of
+the accounts' turns. The answer units SHALL be, for each watching
+repository with a checkout, the owner row's `answers`, else
+`lagrange_loop_db_answer_units`. It SHALL give the loop owner's role an
+`idle_session_timeout`. The cluster's other databases, which the gates
+use, keep the rest.
 
 #### Scenario: the limit the budget counts {#deployment/FR-377/S1}
 - **GIVEN** the dev server's rows: two accounts of 16 turns, two watching repositories, a watching row without a checkout and a row without watch
-- **WHEN** the databases role converges the loop owner
-- **THEN** `lagrange_loop_dev1` gets connection limit 88, the budget's figure for the same rows, the owner role gets `idle_session_timeout` `15min`, and rows that declare nothing give 48
+- **WHEN** the databases role converges the loop owner, and again with the owner row's `answers: 6`
+- **THEN** `lagrange_loop_dev1` gets connection limit 104, then 112, each the budget's figure for the same rows, the owner role gets `idle_session_timeout` `15min`, and rows that declare nothing give 48
 
 ### Requirement: `deployment/FR-379` - the loop database's limit never locks out an open session
 
@@ -481,3 +485,304 @@ host's Docker is rootless.
 - **GIVEN** the loop host's rootless Docker and a checkout of main
 - **WHEN** `packages/lagrange_host/test/pg_upgrade_scenario_test.exs` provisions its demo host in check mode
 - **THEN** `provision_pin_errors` is `0`
+
+### Requirement: `deployment/FR-2625` - a loop checkout marked bare is a work tree again and an alert
+
+The loop host role SHALL, on each converge, set `core.bare` of a loop
+checkout back to `false` when it is `true`, as the checkout's account, and
+name the checkout in its output. The health collector SHALL do the same on
+each run for every `~/loops/*` checkout of every loop account and write one
+line per checkout it found bare, repaired or not, and the health pass SHALL
+raise one `bare:PATH` alert per line naming `core.bare = true` as the cause.
+
+#### Scenario: the converge repairs a flipped checkout {#deployment/FR-2625/S1}
+- **GIVEN** a loop checkout whose `core.bare` a path-less `git init --bare`
+  under its `GIT_DIR` set to `true`
+- **WHEN** the role's repair runs on it twice
+- **THEN** the first run reports the repair and leaves `core.bare = false`,
+  the second reports nothing, and the role names the checkout when it repaired
+
+#### Scenario: the collector repairs and records a flipped checkout {#deployment/FR-2625/S2}
+- **GIVEN** a loop account with one flipped checkout and one work tree under
+  `~/loops/`
+- **WHEN** the health collector runs
+- **THEN** `bare-ACCOUNT.txt` holds `repaired PATH` for the flipped one only
+  and its `core.bare` is `false`
+
+#### Scenario: each recorded checkout is an alert {#deployment/FR-2625/S3}
+- **GIVEN** a `bare-ACCOUNT.txt` with a repaired and an unrepaired line
+- **WHEN** the health pass reads it
+- **THEN** it raises `bare:PATH` for each, the cause naming `core.bare = true`
+  and the unrepaired one's reason, the act naming
+  `git -C PATH config core.bare false`
+
+### Requirement: `deployment/FR-2628` - a row that no longer serves loses its unit
+
+On every converge, one with no serving row included, the loop host role SHALL
+stop, disable, clear the failed state of and remove each `NAME-serve.service`
+in the unit directory whose first line starts with `# Written by the loop_host
+role` and whose NAME is no current serving row, and SHALL reload the daemon
+once after the last one. A serve unit file without that header SHALL stay and
+the converge SHALL name it. The row's account, database, release directory
+and secrets SHALL stay.
+
+#### Scenario: a dropped row's unit is retired {#deployment/FR-2628/S1}
+- **GIVEN** a unit directory holding `lagrange-console-serve.service` with the
+  role's header, no longer a serving row, and `mine-serve.service` without it
+- **WHEN** `lagrange-serve-units DIR` runs with no kept rows, as the role runs
+  it outside the serving rows' condition
+- **THEN** systemctl gets `disable --now`, then `reset-failed` for the first
+  unit and one `daemon-reload`, the first file is gone, the second stays, and
+  the output holds `retired` for the first and `kept-foreign` for the second
+
+#### Scenario: a current row's unit is not touched {#deployment/FR-2628/S2}
+- **GIVEN** `shop-serve.service` with the role's header and `shop` a serving row
+- **WHEN** `lagrange-serve-units DIR shop` runs
+- **THEN** the file stays, systemctl is not called and the output is empty
+
+### Requirement: `deployment/FR-2629` - a system unit in a restart loop is an alert
+
+The health collector SHALL write `restarts-system.txt`, one line `UNIT COUNT
+LINE` for each system unit named `lagrange-*.service` or `*-serve.service`
+that systemd scheduled a restart of in the last 15 min, LINE its last journal
+line naming an error or an exit status. The health pass SHALL raise such a
+unit past the restart limit of `coding-loop/FR-1962` with an act that names
+`journalctl -u UNIT`, without `--user`.
+
+#### Scenario: the collector writes a restarting system unit {#deployment/FR-2629/S1}
+- **GIVEN** a system whose `lagrange-console-serve.service` is
+  `activating (auto-restart)` with four restarts in 15 min, each after
+  `status=203/EXEC`
+- **WHEN** the collector runs
+- **THEN** `restarts-system.txt` reads
+  `lagrange-console-serve.service 4` and the `status=203/EXEC` line
+
+#### Scenario: the pass raises it with the system journal {#deployment/FR-2629/S2}
+- **GIVEN** `restarts-system.txt` naming a unit with 4 restarts
+- **WHEN** the health pass runs
+- **THEN** the finding `restarts:system:UNIT` names the count and the exit
+  status, and its act names `journalctl -u UNIT` without `--user`
+
+### Requirement: `deployment/FR-1520` - one account writes each loop worktree
+
+A row of `lagrange_loop_claude_accounts` that names a `user` other than the loop owner SHALL run its turns as the loop owner, with a sign-in dir of its own under the owner's home (`~/.config/lagrange/claude/<name>` unless the row names `dir`), so every process a turn starts in a loop worktree (the agent CLI, its compiles, deps fetches and gates) runs as the worktree's owner. Only a row with `as_user: true` SHALL run its turns as that user through `lagrange-as`. The user a row names SHALL still be checked to exist, stay a pool user and keep the loop group.
+
+#### Scenario: a second account's turns run as the owner {#deployment/FR-1520/S1}
+- **GIVEN** owner `dev1` and rows `{name: dev1}`, `{name: dev2, user: dev2}` and `{name: dev3, user: dev3, as_user: true}`
+- **WHEN** the role computes the profile's account rows
+- **THEN** the `dev2` row names a dir under `dev1`'s home and no `user`, the `dev3` row names `user: dev3`, and the turn users are `[dev3]` while the pool users are `[dev2, dev3]`
+
+### Requirement: `deployment/FR-1521` - a loop operator account acts for the orchestrator's delegated agents
+
+When `lagrange_loop_operator` names an account, the loop_host role SHALL make it, in the loop group, with no key of its own made, and SHALL write sudoers lines, NOPASSWD, that let it run only `lagrange-as ACCOUNT ...` and `lagrange-as -n ACCOUNT ...` for each account of `lagrange_loop_operator_targets` that exists on the host, and the loop command wrapper `lagrange-loopops`. The targets SHALL be the loop owner, every `user` and `name` of `lagrange_loop_claude_accounts` and the pool users, recomputed on each converge, so an account added to that list is covered with no other edit. Its `authorized_keys` SHALL hold `lagrange_loop_operator_keys` when that list is not empty; the role SHALL refuse a private key there and commit none. With no operator named the role SHALL remove the sudoers file. `lagrange-loopops REPO VERB` SHALL run `mix lagrange.loop VERB` as the loop owner in its checkout of `REPO`, with the row's env file read and `GATEHOUSE_ACTOR=orchestrator`, for `status`, `inbox`, `answer`, `priority` and `decide` only, adding `--by orchestrator` to the last three; any other verb and a caller's own `--by` SHALL be refused with exit 1, a line naming it and the actor, and nothing run. `lagrange-loopops repair` SHALL run `deployment/FR-1522` over the owner's loop roots.
+
+#### Scenario: the sudoers lines follow the account list {#deployment/FR-1521/S1}
+- **GIVEN** operator `loopops`, owner `dev1` and rows `{name: dev1}`, `{name: dev2, user: dev2}`
+- **WHEN** the role renders the operator's sudoers file
+- **THEN** it holds `lagrange-as dev1 *`, `lagrange-as -n dev1 *`, the same two for `dev2`, and `lagrange-loopops *`, each NOPASSWD, and no other command; a row `{name: dev4, user: dev4}` added later adds its two lines on the next converge
+
+#### Scenario: the wrapper runs the delegated verbs and refuses a person's {#deployment/FR-1521/S2}
+- **GIVEN** the wrapper's settings for owner `dev1` and repository `lagrange`
+- **WHEN** it runs `lagrange priority CHANGE 4`, then `lagrange approve CHANGE`, then `lagrange answer 12 yes --by person`
+- **THEN** the first runs `mix lagrange.loop priority CHANGE 4 --by orchestrator` as `dev1` in its checkout with `GATEHOUSE_ACTOR=orchestrator`, and the other two exit 1 naming `approve` and `--by` with actor orchestrator, running nothing
+
+#### Scenario: the key slot is the inventory's {#deployment/FR-1521/S3}
+- **GIVEN** `lagrange_loop_operator_keys` with one public key
+- **WHEN** the role converges
+- **THEN** the operator's `authorized_keys` holds that key with mode 0600, no key pair is generated, and a value holding `PRIVATE KEY` fails the converge
+
+### Requirement: `deployment/FR-1522` - a worktree's build and deps belong to the worktree's owner
+
+Each converge SHALL give every path under `LOOP_ROOT/worktrees/*/*/_build` and `deps` that another account owns to the owner of its worktree directory, for each loop root of the owner's checkouts, from inside the path's own directory and never following a symbolic link. It SHALL name each worktree it changed in a `changed:` line and change nothing, and print nothing, when its owners already hold every path. A relative loop root SHALL be refused, and paths outside `_build` and `deps` SHALL never be changed.
+
+#### Scenario: foreign build paths go back to the owner {#deployment/FR-1522/S1}
+- **GIVEN** worktree `lagrange/327036e3` owned by `dev1` whose `_build/test/lib/ecto/ebin` and `deps/phoenix/priv` hold files `dev2` owns, a source file, and a link in `_build` to a directory outside the loop root
+- **WHEN** the helper runs over the loop root, and over a loop root whose worktree `dev1` already holds whole
+- **THEN** the first run chowns those files and the link itself to `dev1`, and not the source file or the link's target; the second prints nothing and changes nothing
+
+#### Scenario: the role runs it once per loop root and only on an absolute root {#deployment/FR-1522/S2}
+- **GIVEN** the owner's checkouts under `~/loops`
+- **WHEN** the role converges, or the helper is given `loops/_loop`
+- **THEN** the role runs the helper on `~/loops/_loop` expanded to the owner's home and reports a change only on a `changed:` line, and the relative root is refused with exit 2
+
+### Requirement: `deployment/FR-2626` - a serve unit with no release waits instead of crash-looping
+
+A serving row's unit SHALL start only when its release binary under
+`current` is executable, and SHALL stop restarting after 5 starts in 600
+seconds. `lagrange-serve` SHALL clear the unit's failed state before each
+restart it makes.
+
+#### Scenario: the unit names its condition and its limit {#deployment/FR-2626/S1}
+- **GIVEN** a serving row
+- **WHEN** the role writes its unit
+- **THEN** the `[Unit]` section holds
+  `ConditionFileIsExecutable=SERVE_ROOT/current/bin/RELEASE`,
+  `StartLimitIntervalSec=600` and `StartLimitBurst=5`, and the service still
+  restarts on failure
+
+#### Scenario: an install clears the failed state before the restart {#deployment/FR-2626/S2}
+- **GIVEN** a serving row whose unit its start limit stopped
+- **WHEN** `lagrange-serve` installs a release that answers
+- **THEN** it runs `systemctl reset-failed UNIT`, then `systemctl restart UNIT`
+
+### Requirement: `deployment/FR-2627` - a shared client key belongs to an account that never uses it
+
+The loop host role SHALL install each client key the loop group shares (the
+fleet key, the check-host key, an installed forward key) as `0640` with the
+loop group, owned by a system account that has no login shell and no home and
+runs no ssh, and SHALL put the mirror owner in the loop group, so no account
+that uses one is refused it as an unprotected private key.
+
+#### Scenario: no user of a shared key owns it {#deployment/FR-2627/S1}
+- **GIVEN** the role's key tasks and defaults, and a `0640` key its own user
+  owns, which `ssh-keygen -y` refuses as unprotected
+- **WHEN** the tasks are read
+- **THEN** each shared key task sets the key owner, the loop group and
+  `0640`; the key owner is neither root, the mirror owner nor the loop owner
+  and is created as a `nologin` system account; and the mirror owner is
+  appended to the loop group
+
+### Requirement: `deployment/FR-12242` - a dead process's lock never keeps a loop checkout bare
+
+The role and the health collector SHALL repair a bare loop checkout (`deployment/FR-2625`) through one shared helper. Before the repair it SHALL remove, as the checkout's account, each lock file at the top of the checkout's git directory that is empty, older than 30 minutes and held open by no process. It SHALL leave any other lock, and when one stops the repair, SHALL name that lock and whether a process holds it. A mix command of a loop host SHALL run without the `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR` it inherits, so a `git init` under a git hook marks no checkout bare.
+
+#### Scenario: a stale lock goes and the checkout is repaired {#deployment/FR-12242/S1}
+- **GIVEN** a loop checkout with `core.bare = true` and an empty `config.lock` 31 minutes old that no process holds
+- **WHEN** the repair runs
+- **THEN** the lock is gone, `core.bare` is `false` and the line reads `repaired PATH`
+
+#### Scenario: a fresh or held lock stays {#deployment/FR-12242/S2}
+- **GIVEN** the checkout of S1 with a lock 5 minutes old, and then with one 31 minutes old that a process holds open
+- **WHEN** the repair runs on each
+- **THEN** the lock stays and the line `unrepaired PATH` names it as fresh, and then as held
+
+#### Scenario: a git init under a hook leaves the repository alone {#deployment/FR-12242/S3}
+- **GIVEN** a mix command that runs `git init` in another directory, started with the `GIT_DIR` of a linked worktree
+- **WHEN** it runs through the loop host's `mix`
+- **THEN** the new repository exists and `core.bare` of the shared one is still `false`
+
+### Requirement: `deployment/FR-12243` - a converge's setup waits for no seat and ends
+
+The setup a converge runs in a checkout SHALL wait for no lane-gate seat, fallback slot or room, and SHALL end within `lagrange_loop_setup_limit_s` (540 seconds) in all, whatever the load of the host. A setup that fails or reaches the limit SHALL name its step in the converge's output, SHALL leave no stamp and SHALL NOT fail the converge. The host settings that need no build, the verdict stream, the disks' scheduler, the session sweep, the pool users' sudoers files and the shells' busy-wait profile, SHALL be applied before the loop owner's setup.
+
+#### Scenario: the setup ends with every slot taken {#deployment/FR-12243/S1}
+- **GIVEN** a check host that takes no run, every fallback slot held and the disk under its floor
+- **WHEN** the role's setup runs in a checkout
+- **THEN** it starts at once and ends with `mix lagrange.loop setup` run here
+
+#### Scenario: a step past the limit is stopped and named {#deployment/FR-12243/S2}
+- **GIVEN** a setup whose second step hangs
+- **WHEN** the limit passes
+- **THEN** the step is stopped, no later step runs, and the last line names the step and the limit
+
+#### Scenario: settings that need no build come first {#deployment/FR-12243/S3}
+- **GIVEN** the role's task list
+- **WHEN** it is read
+- **THEN** each of the five settings comes before the loop owner's checkouts and setup
+
+### Requirement: `deployment/FR-494` - a coder running as another account builds in its own build root
+
+A coder turn that runs as another Unix account SHALL build with `MIX_BUILD_ROOT` set to `_build/as-USER` of its worktree, first copied from the worktree's `_build/dev` and `_build/test` when it has none. Switching a slot SHALL remove each build tree of the slot's `_build` (`ENV/lib/APP`, else `ENV/DIR` or the file) that holds a file another account owns, and SHALL keep the `_build/as-*` roots.
+
+#### Scenario: a coder as another account builds in its own root {#deployment/FR-494/S1}
+- **GIVEN** a worktree with a `_build/test` the runner compiled
+- **WHEN** a coder turn runs as another account, twice
+- **THEN** both turns see `MIX_BUILD_ROOT` at `_build/as-USER`, seeded from `_build/test` once and not overwritten after
+
+#### Scenario: another account's build trees leave the slot {#deployment/FR-494/S2}
+- **GIVEN** a slot whose `_build/test/lib/gatehouse` and `_build/test/consolidated` hold files another account owns, and a `_build/as-dev2` root
+- **WHEN** the slot is switched
+- **THEN** those two trees are removed and `_build/as-dev2` stays
+
+### Requirement: `deployment/FR-566` - a mirror-only repository row is probed by its mirror alone
+
+The loop probe (`mix host.probe --loop`, and the probe that ends `mix host.converge` on a loop host) SHALL read a `lagrange_loop_repos` row with `checkout: false` by its `mirror` item alone. It SHALL print no `clone`, `skill` or `unit` item for that row, so no `fail` or `warn` row names a checkout, a skill or a loop unit that `deployment/FR-305` says the row never has. A row with no `checkout` key or with `checkout: true` SHALL be probed with all four items as before.
+
+#### Scenario: a mirror-only row has its mirror row and no other {#deployment/FR-566/S1}
+- **GIVEN** rows `lagrange` and `ash_sdui`, the second with `checkout: false` and no directory under the account's loops
+- **WHEN** `mix host.probe --loop` runs
+- **THEN** the output holds `mirror:ash_sdui` and none of `clone:ash_sdui`, `skill:ash_sdui` or `unit:ash_sdui`, the rows of `lagrange` are unchanged, and the command ends with status 0
+
+#### Scenario: a checked-out row is still probed in full {#deployment/FR-566/S2}
+- **GIVEN** rows `lagrange` with no `checkout` key and a second row with `checkout: true`, the second with no directory
+- **WHEN** `mix host.probe --loop` runs
+- **THEN** the output holds `fail dev1:clone:` for the second row and its `unit` row, as before
+
+### Requirement: `deployment/FR-443` - the mirror forwards main only at green
+
+For a repository row with `forward:`, the mirror's forward of
+`deployment/FR-303` SHALL push `refs/heads/main` to the forward URL only
+when the mirror has no `green`, or its `main` and `green` name the same
+commit after the push;
+otherwise it SHALL forward every other head and tag as before, and write
+`main held at SHA: green at G` to the forward log. After `lagrange-green`
+moves `green`, it SHALL run the same forward, so a held `main` is
+forwarded once `green` reaches it. The forward SHALL stay in the
+background and SHALL never fail the push or the proof.
+
+#### Scenario: an unproven main is held {#deployment/FR-443/S1}
+- **GIVEN** a converged mirror whose row forwards to a local bare repository, with `green` at commit G
+- **WHEN** `main` is pushed to a child of G with `green` unmoved, and a branch `lane/a` is pushed
+- **THEN** the forward target holds `lane/a` and its `main` is not the child, and the forward log names `main held at` the child
+
+#### Scenario: the proof forwards main {#deployment/FR-443/S2}
+- **GIVEN** the held `main` of S1 and a stub prepush that passes
+- **WHEN** `lagrange-green` proves the mirror's `main`
+- **THEN** the mirror's `green` and the forward target's `main` and `green` all name the child
+
+### Requirement: `deployment/FR-441` - an enabled steward without its checkout fails the converge
+
+With `lagrange_steward_enabled: true`, the converge of the `loop_host`
+role SHALL fail the play, naming the checkout path, the mirror and the
+branch, when the mirror lacks the steward's branch, when the clone or the
+fetch of the checkout fails, or when after the task the checkout is not a
+git checkout on that branch. It SHALL write `steward: [every_minutes: N]`,
+N being the timer's period in minutes, into the host profile of the
+account whose loop database the steward writes, and into no other
+account's profile. With the steward disabled, the converge SHALL neither
+fail for the checkout nor write the `steward:` entry.
+
+#### Scenario: a mirror without the branch fails {#deployment/FR-441/S1}
+- **GIVEN** `lagrange_steward_enabled: true` and a mirror without the steward's branch
+- **WHEN** the `loop_host` role converges
+- **THEN** the play fails at the steward checkout task with a message naming the checkout, the mirror and the branch
+
+#### Scenario: a failed fetch fails {#deployment/FR-441/S2}
+- **GIVEN** the steward enabled, an existing checkout, and a fetch that exits non-zero
+- **WHEN** the role converges
+- **THEN** the play fails at that task and names the fetch's error
+
+#### Scenario: the profile names the steward for one account {#deployment/FR-441/S3}
+- **GIVEN** the steward enabled with a period of `5min` writing the database of account `lagrange`, and a second loop account `resher`
+- **WHEN** the role converges
+- **THEN** the host profile of `lagrange` holds `steward: [every_minutes: 5]` and the profile of `resher` holds no `steward:` entry
+
+#### Scenario: a disabled steward changes nothing {#deployment/FR-441/S4}
+- **GIVEN** `lagrange_steward_enabled: false` and no steward checkout
+- **WHEN** the role converges
+- **THEN** the play does not fail for the checkout and no profile holds a `steward:` entry
+
+### Requirement: `deployment/FR-442` - the converged marker names what was converged and when
+
+Each converge of the `loop_host` role SHALL write the marker of
+`deployment/FR-304` as a file that keeps its first line `loop_host` and
+then holds `commit:`, the full commit of the Lagrange checkout the
+converge ran from, `source:`, the repository and ref the host takes that
+commit from, and `at:`, the time of the converge in UTC. A converge from a
+checkout with uncommitted changes SHALL write `dirty: true`. The refusal
+of `deployment/FR-304` SHALL keep reading the marker's presence only.
+
+#### Scenario: a converge writes its commit {#deployment/FR-442/S1}
+- **GIVEN** a Lagrange checkout at commit C with a clean tree, converging a host whose source is the mirror's `main`
+- **WHEN** the `loop_host` role converges
+- **THEN** the marker's first line is `loop_host` and it holds `commit: C`, the source and the converge time
+
+#### Scenario: a second converge updates the marker {#deployment/FR-442/S2}
+- **GIVEN** a marker naming commit A
+- **WHEN** the role converges from commit B
+- **THEN** the marker names B and the new time
+
+#### Scenario: the local refusal still holds {#deployment/FR-442/S3}
+- **GIVEN** a marker in the new form
+- **WHEN** a local ansible run is attempted on that host
+- **THEN** it is refused as `deployment/FR-304` says

@@ -319,6 +319,18 @@ defmodule Gatehouse.GatePreflightTest do
     :gen_tcp.close(silent)
   end
 
+  test "a local check slower than the database timeout is no gap", %{dir: dir} do
+    GitFixture.repo!(dir, %{"a.txt" => "a\n"})
+
+    free = fn ->
+      {_, 0} = System.cmd("sh", ["-c", "sleep 0.6"])
+      40 * @gib
+    end
+
+    assert {:ok, line} = Preflight.run(root: dir, free: free, database: nil, timeout: 100)
+    assert line =~ "disk"
+  end
+
   @tag scenario: "testing/FR-1236/S4"
   test "a prepared checkout passes, its line names each check, and the steps run", %{dir: dir} do
     assets!(dir, %{"node_modules/a" => package("1.0.0")}, %{"node_modules/a" => package("1.0.0")})

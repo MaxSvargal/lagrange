@@ -175,4 +175,29 @@ defmodule Gatehouse.OpenSpec.PrePushTreeCheckTest do
     assert out =~ "fixture-x/FR-1  claimed by first, second", out
     assert remote_main(ctx.remote) == ctx.base
   end
+
+  @tag scenario: "testing/FR-1403/S3"
+  test "a deferral is judged by the files of the pushed commit", %{tmp_dir: dir} = ctx do
+    tasks = &"## 1. Work\n\n- [ ] 1.1 {later: #{&1} a day after} Record it\n"
+    TreeFixture.put(ctx.repo, "docs/notes.md", "n\n")
+    TreeFixture.change(ctx.repo, "e", %{"tasks.md" => tasks.("docs/notes.md")})
+    TreeFixture.commit(ctx.repo, "defer to a file")
+    sha = head(ctx.repo)
+    record(ctx.repo, sha, :local)
+
+    assert {out, 0} = push(dir, ctx.repo)
+    refute out =~ "findings", out
+    assert remote_main(ctx.remote) == sha
+
+    TreeFixture.change(ctx.repo, "f", %{"tasks.md" => tasks.("docs/gone.md")})
+    TreeFixture.commit(ctx.repo, "defer to nothing")
+    TreeFixture.put(ctx.repo, "docs/gone.md", "only in the working tree\n")
+    record(ctx.repo, head(ctx.repo), :local)
+
+    assert {out, code} = push(dir, ctx.repo)
+    assert code != 0, out
+    assert out =~ "tree_check: 1 findings", out
+    assert out =~ "docs/gone.md", out
+    assert remote_main(ctx.remote) == sha
+  end
 end

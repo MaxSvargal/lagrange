@@ -15,8 +15,9 @@ defmodule Gatehouse.OpenSpec.Archive do
   @doc """
   Archives `change` under `root`. `env:` adds variables to the `openspec`
   run; `validate: false` skips its validation; `promote: false` leaves the
-  contract tests, for a tree without the suite. `:ok`, or `{:error, output}`
-  with the exit status and the CLI's text.
+  contract tests, for a tree without the suite; `records: false` leaves the
+  index and the lock to one `records/1` after several archives. `:ok`, or
+  `{:error, output}` with the exit status and the CLI's text.
   """
   @spec run(Path.t(), String.t(), keyword()) :: :ok | {:error, String.t()}
   def run(root, change, opts \\ []) do
@@ -40,14 +41,20 @@ defmodule Gatehouse.OpenSpec.Archive do
          ) do
       {_, 0} ->
         if targets, do: PromotedPointers.record(root, archived(root, change), targets)
-        ArchiveIndex.write(root)
-        if Gatehouse.OpenSpec.settings(root)[:lock], do: ObligationLock.write(root)
-        :ok
+        if Keyword.get(opts, :records, true), do: records(root), else: :ok
 
       {out, status} ->
         Later.restore(moved)
         {:error, "openspec archive #{change} exited #{status}: " <> String.trim(out)}
     end
+  end
+
+  @doc "Writes the archive index and, when set, the obligation lock of `root`."
+  @spec records(Path.t()) :: :ok
+  def records(root) do
+    ArchiveIndex.write(root)
+    if Gatehouse.OpenSpec.settings(root)[:lock], do: ObligationLock.write(root)
+    :ok
   end
 
   # The newest directory of `change`: an earlier archive may hold the name.

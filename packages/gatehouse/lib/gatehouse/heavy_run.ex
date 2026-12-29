@@ -434,10 +434,12 @@ defmodule Gatehouse.HeavyRun do
   defp machine_inputs, do: (Config.override(:machine_inputs) || (&default_inputs/0)).()
 
   defp default_inputs do
+    memory = Budget.memory()
+
     %{
       cpus: System.schedulers_online(),
-      available: Budget.available(),
-      reserve: Budget.reserve(%{total: Budget.total()}),
+      available: memory.available,
+      reserve: memory.reserve,
       cost: Budget.cost("lane")
     }
   end

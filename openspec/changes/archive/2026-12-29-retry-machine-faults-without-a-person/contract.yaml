@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-10471/S1
+    test: test/gatehouse/open_spec/person_queue_product_marker_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-10471/S2
+    test: test/gatehouse/open_spec/person_queue_product_marker_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-10465/S1
+    test: test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10465/S2
+    test: test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10466/S1
+    test: test/lagrange/loop/watch_machine_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10467/S1
+    test: test/release_a_stopped_loops_locks_and_group_the_stall_reasons_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10468/S1
+    test: test/lagrange/loop/steward_delegate_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10469/S1
+    test: test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10470/S1
+    test: test/lagrange/loop/no_third_idle_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10470/S2
+    test: test/lagrange/loop/no_third_idle_turn_test.exs
+    app: lagrange_loop

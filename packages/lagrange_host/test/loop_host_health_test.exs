@@ -187,6 +187,21 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.read!(Path.join(dir, "log")) =~ "gate@ci lagrange-lane-gate lagrange load"
   end
 
+  @tag scenario: "coding-loop/FR-1957/S1"
+  test "the collector writes each active loop unit with its restart count", %{tmp_dir: dir} do
+    systemctl = ~S"""
+    #!/bin/sh
+    case "$*" in
+      *--state=active*) echo "lagrange-loop-resher.service loaded active running L" ;;
+      *"show -p NRestarts --value"*) echo 12 ;;
+    esac
+    """
+
+    {0, out} = collect(dir, ["dev1"], %{"systemctl" => systemctl})
+
+    assert File.read!(Path.join(out, "units-dev1.txt")) =~ ~r/^lagrange-loop-resher.service 12 0 /
+  end
+
   @tag scenario: "deployment/FR-1686/S1"
   test "the load verb of the lane gate prints the one-minute load and the CPUs and takes no seat",
        %{

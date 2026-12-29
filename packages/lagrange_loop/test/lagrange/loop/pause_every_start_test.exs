@@ -2,9 +2,10 @@
 defmodule Lagrange.Loop.PauseEveryStartTest do
   use Lagrange.Loop.Case,
     async: false,
-    reason: "a repair's start finds systemd-run on the PATH of the node, which the test sets"
+    reason: "changes the working directory of the whole VM"
 
   import ExUnit.CaptureIO
+  import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.{Accounts, Decide, Inbox, MainRepair, TrainReview}
   alias Lagrange.Loop.Store.{Item, Loop, TaskRun}
@@ -20,10 +21,7 @@ defmodule Lagrange.Loop.PauseEveryStartTest do
       ~S{case "$*" in *Version*) echo 255 ;; *ActiveState*) echo active ;; esac}
     )
 
-    path = System.get_env("PATH", "")
-    on_exit(fn -> System.put_env("PATH", path) end)
-    System.put_env("PATH", bin <> ":" <> path)
-    assert System.find_executable("systemd-run") == Path.join(bin, "systemd-run")
+    with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", "")})
     {:ok, bin: bin}
   end
 

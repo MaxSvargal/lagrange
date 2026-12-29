@@ -31,7 +31,7 @@ claims only. `admit-every-gate-run-through-one-seat` (approved, `gates/FR-057`) 
 one ticket queue, as the end state; this change is the lane-gate step towards it and adds no second queue: it reuses
 the seat queue the detached claims already use. `queue-a-detached-lane-gate-run-instead-of-refusing-it` (approved,
 `deployment/FR-533`) built that queue and says an entry started without `--detach` refuses with exit 75
-(`openspec/changes/queue-a-detached-lane-gate-run-instead-of-refusing-it/specs/deployment/spec.md:26`); this change
+(`openspec/changes/archive/2026-12-29-queue-a-detached-lane-gate-run-instead-of-refusing-it/specs/deployment/spec.md:26`); this change
 makes `--wait` the second way into it and leaves that rule for an attached claim without `--wait`. None of them makes
 an attached `--wait` claim wait for a seat.
 

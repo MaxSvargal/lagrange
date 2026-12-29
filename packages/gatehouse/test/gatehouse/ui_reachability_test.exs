@@ -222,7 +222,7 @@ defmodule Gatehouse.UiReachabilityTest do
   defp targets(result, code),
     do: for(%{code: ^code, target: target} <- result.findings, do: target)
 
-  @tag subject: "verification/FR-9163/a-declared-action-is-reached"
+  @tag subject: ["verification/FR-9163/S1", "verification/FR-9163/a-declared-action-is-reached"]
   test "every action the UI declaration targets is reached, with no screen code calling it", %{
     beams: beams
   } do
@@ -242,12 +242,18 @@ defmodule Gatehouse.UiReachabilityTest do
              ])
   end
 
-  @tag subject: "verification/FR-9163/a-derived-screen-route-is-reached"
+  @tag subject: [
+         "verification/FR-9163/S2",
+         "verification/FR-9163/a-derived-screen-route-is-reached"
+       ]
   test "a LiveView that mounts a UI declaration is reached without navigation", %{beams: beams} do
     refute "route /orders" in targets(check(beams), :route_unreachable)
   end
 
-  @tag subject: "verification/FR-9162/an-unlisted-action-no-screen-calls"
+  @tag subject: [
+         "verification/FR-9162/S1",
+         "verification/FR-9162/an-unlisted-action-no-screen-calls"
+       ]
   test "an action no screen calls and no row lists is named with its resource file", %{
     beams: beams
   } do
@@ -264,7 +270,11 @@ defmodule Gatehouse.UiReachabilityTest do
     assert message =~ "no screen calls this action"
   end
 
-  @tag subject: "verification/FR-9164/an-island-of-screens"
+  @tag subject: [
+         "verification/FR-9164/S1",
+         "verification/FR-9164/S2",
+         "verification/FR-9164/an-island-of-screens"
+       ]
   test "a route reached by a link from a reachable screen holds; an island and an unlinked route do not",
        %{beams: beams} do
     unreachable = targets(check(beams), :route_unreachable)
@@ -292,7 +302,7 @@ defmodule Gatehouse.UiReachabilityTest do
   route /island/a | public
   """
 
-  @tag subject: "verification/FR-9165/the-rows-are-checked"
+  @tag subject: ["verification/FR-9165/S1", "verification/FR-9165/the-rows-are-checked"]
   test "each row is checked: its form, its target, its staleness, its proof and its debt", %{
     beams: beams
   } do
@@ -330,12 +340,15 @@ defmodule Gatehouse.UiReachabilityTest do
     assert Enum.any?(held.notes, &(&1.message =~ "UiReach.Order#forgotten | operator"))
   end
 
-  @tag subject: "verification/FR-9165/an-unlisted-task"
+  @tag subject: ["verification/FR-9165/S2", "verification/FR-9165/an-unlisted-task"]
   test "a task of lib/ without a row is named", %{beams: beams} do
     assert targets(check(beams), :task_undeclared) == ["task Mix.Tasks.UiReach.Purge"]
   end
 
-  @tag subject: "verification/FR-9162/the-rule-is-off-without-its-section"
+  @tag subject: [
+         "verification/FR-9162/S2",
+         "verification/FR-9162/the-rule-is-off-without-its-section"
+       ]
   test "the source rule is silent without its section and reads the product's rows with it",
        %{beams: beams, tmp_dir: dir} do
     File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")

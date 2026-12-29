@@ -78,6 +78,8 @@ defmodule Lagrange.Loop.StagingFromVerdictTest do
   end
 
   describe "coding-loop/FR-361/S1" do
+    @describetag scenario: "coding-loop/FR-361/S1"
+
     test "an unwatched product's green main is deployed once and a green serve row names it",
          %{dir: dir} do
       root = product!(dir)
@@ -157,6 +159,8 @@ defmodule Lagrange.Loop.StagingFromVerdictTest do
   end
 
   describe "coding-loop/FR-361/S2" do
+    @describetag scenario: "coding-loop/FR-361/S2"
+
     test "a failed deploy holds staging, opens an item naming the commit and deploys nothing more",
          %{dir: dir} do
       root = product!(dir)
@@ -183,6 +187,8 @@ defmodule Lagrange.Loop.StagingFromVerdictTest do
   end
 
   describe "coding-loop/FR-361/S3" do
+    @describetag scenario: "coding-loop/FR-361/S3"
+
     test "a late green row of an ancestor of the staged commit deploys nothing", %{dir: dir} do
       root = product!(dir)
       c1 = head(root)

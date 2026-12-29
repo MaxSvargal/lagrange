@@ -191,7 +191,7 @@ roles	confinement	Restrict the swap file
 roles	confinement	Format the swap file
 roles	confinement	Turn swap on
 roles	confinement	Swap survives a reboot
-roles	confinement	Compressed swap in memory, ahead of the swap file
+roles	confinement	The zswap parameters, written at each boot
 roles	confinement	Drop-in directories of the machine's units
 roles	confinement	OOM bias drop-ins of the machine's units
 roles	confinement	Each cluster bounded inside its own cgroup

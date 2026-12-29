@@ -111,6 +111,18 @@ defmodule LagrangeWeb.Auth.IdentityWordsTest do
     assert identity(:sign_in) |> adorned_ids() == []
   end
 
+  test "a sign-out says so in Russian" do
+    Gettext.put_locale("ru")
+
+    conn =
+      Phoenix.ConnTest.build_conn(:delete, "/sign-out")
+      |> Plug.Test.init_test_session(%{})
+      |> Phoenix.Controller.fetch_flash([])
+      |> LagrangeWeb.AuthController.sign_out(%{})
+
+    assert Phoenix.Flash.get(conn.assigns.flash, :info) == ru("You are now signed out")
+  end
+
   test "an accepted sign-in keeps its button pressed while the form posts" do
     html = identity(:sign_in, %{trigger_action: true})
     button = html |> LazyHTML.from_fragment() |> LazyHTML.query("button[type=submit]")

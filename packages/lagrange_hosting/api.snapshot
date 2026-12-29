@@ -444,6 +444,9 @@ fun Lagrange.Hosting.Slots.port/2
 fun Lagrange.Hosting.Slots.sandbox/1
 fun Lagrange.Hosting.Slots.serve/2
 fun Lagrange.Hosting.Slots.serving/1
+fun Lagrange.Hosting.Slots.stand/2
+fun Lagrange.Hosting.Slots.standing/1
+fun Lagrange.Hosting.Slots.unstand/1
 fun Lagrange.Hosting.Sms.deliverables/2
 fun Lagrange.Hosting.StatusWatcher.invalidate/1
 fun Lagrange.Hosting.StatusWatcher.subscribe/2

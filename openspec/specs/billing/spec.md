@@ -567,3 +567,124 @@ omit the option.
 
 - **WHEN** an existing caller requests a plan checkout without a currency
 - **THEN** the release currency and the current provider conversion rules still apply
+
+### Requirement: `billing/FR-1957` - the payments package takes rubles through Tochka Bank
+
+The payments package SHALL offer Tochka Bank's internet acquiring as a
+provider once its JWT key and customer code are set: a payment link per
+order attempt in exact rubles, and an order paid only when the fetched
+payment is approved for the order's amount (`billing/FR-001`). An order
+in another currency SHALL be refused before anything reaches the bank.
+The sandbox's public key SHALL put the provider in test mode against
+Tochka's sandbox.
+
+#### Scenario: an order opens a payment link {#billing/FR-1957/S1}
+- **GIVEN** Tochka set up with a JWT key, customer code and merchant id
+- **WHEN** a shop starts the payment of a 1 234.50 RUB order
+- **THEN** Tochka receives the amount 1234.50, the customer code, the merchant id and the order's return address, and the start answers the operation id and the payment link
+
+#### Scenario: an approved payment reads paid for its amount {#billing/FR-1957/S2}
+- **WHEN** Tochka reports the operation `APPROVED` for 1234.5
+- **THEN** the payment reads succeeded for 123 450 kopecks in RUB and names the order
+
+#### Scenario: a dollar order never reaches the bank {#billing/FR-1957/S3}
+- **WHEN** a shop starts the payment of an order in USD through Tochka
+- **THEN** the start answers `{:currency, "USD"}` and Tochka receives no call
+
+#### Scenario: the sandbox key is test mode {#billing/FR-1957/S4}
+- **WHEN** the JWT key is `sandbox.jwt.token`
+- **THEN** the provider is in test mode and calls the sandbox host
+
+### Requirement: `billing/FR-1958` - a Tochka webhook counts only under Tochka's signature
+
+A Tochka webhook SHALL name a payment to fetch only when its JWT verifies
+under Tochka's RS256 key and is an `acquiringInternetPayment` of the
+merchant's customer code. A webhook that does not verify SHALL change
+nothing.
+
+#### Scenario: a signed payment webhook names its operation {#billing/FR-1958/S1}
+- **WHEN** a webhook signed by Tochka's key reports `acquiringInternetPayment` for operation `op-1`
+- **THEN** the provider names `op-1` for fetching
+
+#### Scenario: a forged webhook changes nothing {#billing/FR-1958/S2}
+- **WHEN** a webhook for operation `op-1` is signed by another key
+- **THEN** the provider answers unverified and fetches nothing
+
+#### Scenario: a text/plain webhook is read {#billing/FR-1958/S3}
+- **WHEN** Tochka posts its JWT as `text/plain`, which no body parser reads
+- **THEN** the notification hands the provider the bytes it was sent
+
+### Requirement: `billing/FR-1959` - a refund through Tochka is settled once the bank lists it
+
+A refund through Tochka SHALL send its amount for the payment and SHALL
+read settled only once the payment lists that refund.
+
+#### Scenario: a refund settles when listed {#billing/FR-1959/S1}
+- **WHEN** a shop refunds 300 RUB of an approved Tochka payment
+- **THEN** Tochka receives the amount 3.00, and the refund reads pending until the payment lists it, then succeeded
+
+### Requirement: `billing/FR-1960` - Tochka payments carry a receipt under a VAT type
+
+With a VAT type configured, a Tochka payment SHALL carry a receipt to the
+buyer's email with one item per order line at its unit price, and the
+checkout SHALL ask for the email.
+
+#### Scenario: a receipt per line {#billing/FR-1960/S1}
+- **GIVEN** the VAT type `vat22`
+- **WHEN** a shop starts the payment of an order of two lines with the buyer's email
+- **THEN** Tochka's receipt endpoint receives the email as the client and two items under `vat22`
+
+### Requirement: `billing/FR-1953` - a grant read with a narrowed select is refunded
+
+A refund of a credit grant SHALL reach the provider that took the payment
+with the grant's amount and currency even when the grant was read without
+those fields, so an operator's refund from a screen that lists a few fields
+never fails.
+
+#### Scenario: a grant read without its provider {#billing/FR-1953/S1}
+- **GIVEN** a confirmed credit pack whose grant is read selecting only its id, tenant, credits left and refund time
+- **WHEN** the operator refunds that grant
+- **THEN** the grant's credits left are zero and the paying provider receives the refund with the payment's reference, amount and currency
+
+### Requirement: `billing/FR-1954` - a fractional dram is refused whatever the currency's case
+
+The AmeriaBank provider SHALL refuse an order priced in fractions of a
+dram before anything reaches the bank, whether the order names its
+currency as `AMD`, `amd` or not at all.
+
+#### Scenario: a lower-case dram price in fractions {#billing/FR-1954/S1}
+- **GIVEN** an order in `amd` whose total is 1050.50 dram
+- **WHEN** the shop starts its payment through AmeriaBank
+- **THEN** the start answers `amount_not_accepted` and the bank receives no call
+
+### Requirement: `billing/FR-1955` - `lagrange_payments` keeps only the platform's files and takes the provider clients from the open package
+
+`lagrange_payments` SHALL depend on the open provider package and SHALL
+hold, besides its aliases, only its application module, `remote_ip.ex`,
+its install task, its item declarations and its templates. The provider
+clients, the fake provider, the HTTP, money, key, order-number, webhook,
+body-reader, renewal, notification, period, proration, clock and config
+modules SHALL come from the package.
+
+#### Scenario: the clients come from the package {#billing/FR-1955/S1}
+- **WHEN** `LagrangePayments.Providers.Stripe` is called through its alias
+- **THEN** the call runs `PaymentProviders.Providers.Stripe` and answers the same as before
+
+#### Scenario: no moved file remains {#billing/FR-1955/S2}
+- **WHEN** the files of `packages/lagrange_payments/lib` are listed
+- **THEN** each is the application module, `remote_ip.ex`, the install task or an alias of nothing but `defdelegate` lines
+
+### Requirement: `billing/FR-1956` - each moved module keeps a deprecated alias for one window
+
+Each moved public module SHALL keep a `LagrangePayments.*` alias that
+delegates every public function and callback to the package's module,
+and that is deprecated with the window's end date. A caller SHALL
+compile and run unchanged, with a warning naming the replacement.
+
+#### Scenario: a caller compiles with a warning {#billing/FR-1956/S1}
+- **WHEN** a module calling `LagrangePayments.Money.new/2` is compiled
+- **THEN** it compiles, the warning names `PaymentProviders.Money` and the end date, and the call returns the package's value
+
+#### Scenario: a provider on the old behaviour still compiles {#billing/FR-1956/S2}
+- **WHEN** a module with `@behaviour LagrangePayments.Provider` implementing every callback is compiled
+- **THEN** it compiles with no missing-callback warning
