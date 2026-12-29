@@ -12,6 +12,10 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex -- `run_root/2` always takes the steward's checkout
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs:230 -- "an answer and a close decide the run in the ask's own repository"
 - [ ] 1.2 After the lane lands, the orchestrator adds the policy rows of the proposal to `lagrange_steward_policy` in dev-server-host, converges `loop_host` on 130, and records under this task the first `promoted` digest entry of each rule. {no-behavior: host inventory and one observed promotion}
+- [x] 1.3 Test first: `coding-loop/FR-1653/S3` in the same file (SCR-001), red while a pass asks the database for a closed ask. Then drop the asks that are not open before their hold and caps are read. MEASURED 2026-12-29 on the loop host: a stream of 21448 rows with 6302 asks, 49 of them open, 5 rule entries per repository; the pass still ran after 11 minutes, 365 CPU s. {after: 1.1} {tokens: 25000}
+  Verify: `mix test test/lagrange/loop/steward_ask_rules_test.exs` in `packages/lagrange_loop`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward.ex -- a live pass keeps the closed asks among its candidates
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs -- "closed asks cost a pass no read of the database"
 
 ## 2. Sign-in versus quota (coding-loop/FR-1657, FR-1658)
 

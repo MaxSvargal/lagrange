@@ -391,11 +391,12 @@ defmodule Lagrange.Loop.Steward do
         policy = %{policy | entries: policy.entries ++ delegated(ctx)}
         fetched = fetch(ctx)
         rows = Verdicts.read(ctx.stream)
-        ctx = Map.merge(ctx, %{policy: policy, rows: rows})
+        ctx = Map.merge(ctx, %{policy: policy, rows: rows, open: AskRules.open(rows)})
 
         candidates =
           for trigger <- triggers(ctx, rows) ++ drafts(ctx) ++ items(ctx, rows),
               entry <- Policy.matching(policy, ctx.repo, trigger),
+              ctx.shadow or not closed?(entry, trigger, ctx),
               do: {entry, trigger}
 
         if candidates != [] and is_function(ctx.opts[:on_queue], 0), do: ctx.opts[:on_queue].()
@@ -769,6 +770,11 @@ defmodule Lagrange.Loop.Steward do
 
   defp rule?(entry), do: is_binary(entry.limits[:rule])
 
+  # An act pass drops the closed asks of a rule before it reads a hold or a cap
+  # for them: the stream keeps every ask it ever held.
+  defp closed?(entry, trigger, ctx),
+    do: rule?(entry) and trigger["row"] == "ask" and trigger["id"] not in ctx.open
+
   # FR-1653: a rule takes only an open ask of a run, within the day's answer
   # cap and its per-run count.
   defp rule_gate(entry, trigger, state, ctx) do
@@ -784,7 +790,7 @@ defmodule Lagrange.Loop.Steward do
       trigger["row"] != "ask" or not is_binary(run) ->
         {:skip, "a rule takes an ask row of a run, or an item row for a close"}
 
-      not AskRules.open?(trigger, ctx.rows) ->
+      closed?(entry, trigger, ctx) ->
         {:skip, "the ask is closed, or a later ask of its run replaced it"}
 
       held = entry.limits[:rule] == "waits_on_change" && get_in(state, ["waits", run]) ->
