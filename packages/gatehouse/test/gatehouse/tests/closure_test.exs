@@ -148,8 +148,12 @@ defmodule Gatehouse.Tests.ClosureTest do
                ports: Fixture.ports()
              )
 
+      store = Path.join(root, ".store/shop-test-passes")
+      Gatehouse.CodeLinksFixture.record(root, store)
+
       refute "lib/shop/hosting/b.ex" in Closure.closure(root, @a,
                mode: :node,
+               store: store,
                ports: Fixture.ports()
              )
     end

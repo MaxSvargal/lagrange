@@ -80,7 +80,7 @@ defmodule Gatehouse.Tests.Affected do
         Keyword.get_lazy(opts, :shared, fn -> Config.env("GATEHOUSE_SHARED_PASSES") end)
       )
 
-      chosen(opts[:graph] || graph(root, store), store, flags ++ Keyword.take(opts, [:links]))
+      chosen(opts[:graph] || graph(root, store), store, flags)
     end
   end
 
@@ -111,7 +111,7 @@ defmodule Gatehouse.Tests.Affected do
     if !opts[:dry_run], do: record_selection(graph.root, length(tests), length(graph.tests))
 
     if opts[:explain] || opts[:dry_run] do
-      chains = if opts[:explain], do: chains(graph, store, chosen, opts[:links]), else: %{}
+      chains = if opts[:explain], do: chains(graph, chosen), else: %{}
 
       Enum.each(chosen, fn {test, cause} ->
         Mix.shell().info(if opts[:explain], do: "  #{test}  <- #{cause}", else: "  #{test}")
@@ -134,11 +134,10 @@ defmodule Gatehouse.Tests.Affected do
       else: {:run, selection(graph, store, tests, narrowed.skip)}
   end
 
-  defp chains(%{mode: :node} = graph, store, [_ | _] = chosen, links) do
-    graph |> CodeLinks.graph(store: store, links: links) |> CodeLinks.Graph.chains(graph, chosen)
-  end
+  defp chains(%{mode: :node} = graph, [_ | _] = chosen),
+    do: CodeLinks.Graph.chains(graph.links, graph, chosen)
 
-  defp chains(_graph, _store, _chosen, _links), do: %{}
+  defp chains(_graph, _chosen), do: %{}
 
   # testing/FR-1594: each selection of a gate run appends `N/M` to the worktree's
   # selection file, which a precommit clears when it starts; the parts of one
@@ -307,7 +306,7 @@ defmodule Gatehouse.Tests.Affected do
   tree it started on.
   """
   def snapshot(root, store, opts \\ []) do
-    graph = TestClosure.build(Path.expand(root), Keyword.put_new(opts, :cache, cache(store)))
+    graph = TestClosure.build(Path.expand(root), Keyword.merge(building(store), opts))
     :persistent_term.put(@snapshot, graph)
     graph
   end
@@ -342,9 +341,12 @@ defmodule Gatehouse.Tests.Affected do
 
     case :persistent_term.get(@snapshot, nil) do
       %TestClosure.Graph{root: ^root} = graph -> graph
-      _ -> TestClosure.build(root, cache: cache(store))
+      _ -> TestClosure.build(root, building(store))
     end
   end
+
+  # No step of a gate has compiled yet when it selects, so a node graph compiles what changed.
+  defp building(store), do: [cache: cache(store), store: store, compile: true]
 
   @doc """
   The tests whose pass was recorded in `store` under `graph`'s key at or
@@ -358,8 +360,8 @@ defmodule Gatehouse.Tests.Affected do
           mtime >= since,
           do: {test, key}
 
-    now =
-      TestClosure.build(graph.root, Keyword.merge([cache: cache(store), mode: graph.mode], opts))
+    defaults = [cache: cache(store), store: store, mode: graph.mode]
+    now = TestClosure.build(graph.root, Keyword.merge(defaults, opts))
 
     present = MapSet.new(now.tests)
     current = TestClosure.keys_in(now, for({test, _} <- recorded, test in present, do: test))

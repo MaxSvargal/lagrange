@@ -24,13 +24,14 @@ defmodule Gatehouse.Tests.Closure do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.CodeLinks
   alias Gatehouse.RawFile
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
   @scan 6
   @dep_scan {@scan, :refs}
-  @reach_scan 8
+  @reach_scan 11
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -46,6 +47,7 @@ defmodule Gatehouse.Tests.Closure do
       deps: %{files: %{}, apps: %{}},
       mode: :module,
       reach: nil,
+      links: nil,
       tree: [],
       walkers: []
     ]
@@ -96,7 +98,8 @@ defmodule Gatehouse.Tests.Closure do
 
   @doc """
   The graph of `root`. `cache:` names a file holding each source's parse by
-  content hash, read before and rewritten after.
+  content hash, read before and rewritten after. The node graph passes
+  `store:`, `links:` and `compile:` to `Gatehouse.CodeLinks.graph/2`.
   """
   def build(root, opts \\ []) do
     settings = Keyword.get_lazy(opts, :settings, fn -> Settings.get(root) end)
@@ -218,11 +221,14 @@ defmodule Gatehouse.Tests.Closure do
         inert_uses: graph.settings.inert_uses
       })
 
+    links = CodeLinks.graph(%Graph{graph | reach: reach}, opts)
+    reach = %{reach | edges: Map.new(links.links, fn {from, tos} -> {from, Map.keys(tos)} end)}
+
     edges =
       for {from, tos} <- reach.edges,
-          file <- Reach.file_of(from),
+          [file] = Reach.file_of(from),
           to <- tos,
-          other <- Reach.file_of(to),
+          [other] = Reach.file_of(to),
           other != file,
           reduce: %{} do
         acc -> Map.update(acc, file, [other], &[other | &1])
@@ -237,6 +243,7 @@ defmodule Gatehouse.Tests.Closure do
       graph
       | mode: :node,
         reach: reach,
+        links: links,
         edges: Map.new(edges, fn {file, tos} -> {file, Enum.uniq(tos)} end),
         names: Map.new(reach.scans, fn {path, scan} -> {path, Reach.names(scan)} end),
         defs: Map.new(reach.mods, fn {m, mod} -> {m, mod.paths |> Map.keys() |> Enum.sort()} end)
@@ -414,7 +421,8 @@ defmodule Gatehouse.Tests.Closure do
 
   # ⚠️ Each key task gets a copy of what it is given: pass only what a key reads, never the
   # parsed sources and name tables.
-  defp for_keys(%Graph{} = graph), do: %Graph{graph | names: %{}, defs: %{}, reach: nil}
+  defp for_keys(%Graph{} = graph),
+    do: %Graph{graph | names: %{}, defs: %{}, reach: nil, links: nil}
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 

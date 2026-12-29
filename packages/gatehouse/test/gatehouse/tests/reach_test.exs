@@ -20,6 +20,7 @@ defmodule Gatehouse.Tests.ReachTest do
   # protects: testing/FR-1296
   use ExUnit.Case, async: true
 
+  alias Gatehouse.CodeLinksFixture
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.ReachReport
 
@@ -60,7 +61,14 @@ defmodule Gatehouse.Tests.ReachTest do
 
   defp leaf(name), do: "defmodule Fx.#{name} do\n  def h, do: :ok\n  def k, do: :ok\nend\n"
 
-  defp closure(root), do: Closure.closure(root, @test, mode: :node, ports: %{})
+  # The node graph over the records of the tree.
+  defp nodes(root, opts \\ [ports: %{}]) do
+    store = Path.join(root, ".store/fx-test-passes")
+    CodeLinksFixture.record(root, store)
+    Closure.build(root, [mode: :node, store: store] ++ opts)
+  end
+
+  defp closure(root), do: root |> nodes() |> Closure.closure_in(@test)
 
   @tag scenario: "testing/FR-1296/S1"
   test "a function of a reached module that the test cannot run", %{tmp_dir: root} do
@@ -301,7 +309,7 @@ defmodule Gatehouse.Tests.ReachTest do
       """
     })
 
-    selected = Closure.affected(root, ["packages/g/lib/g.ex"], mode: :node, ports: %{})
+    selected = root |> nodes() |> Closure.affected_in(["packages/g/lib/g.ex"])
     assert Enum.map(selected, &elem(&1, 0)) == ["packages/g/test/g_test.exs"]
   end
 
@@ -408,7 +416,7 @@ defmodule Gatehouse.Tests.ReachTest do
       @test => test_calling("Fx.A.f()")
     })
 
-    nodes = Closure.build(root, mode: :node, ports: %{})
+    nodes = nodes(root)
     modules = Closure.build(root, mode: :module, ports: %{})
 
     assert ReachReport.compare(nodes, modules) ==
@@ -471,7 +479,7 @@ defmodule Gatehouse.Tests.ReachTest do
     refute "lib/fx/e.ex" in data
     refute "lib/fx/c.ex" in data
 
-    code = Closure.closure(root, "test/fx/g_test.exs", mode: :node, ports: %{})
+    code = root |> nodes() |> Closure.closure_in("test/fx/g_test.exs")
     assert "support/boot.exs" in code
     assert "lib/fx/b.ex" in code
   end
@@ -509,7 +517,7 @@ defmodule Gatehouse.Tests.ReachTest do
       @test => test_calling("Fx.A.f()")
     })
 
-    graph = Closure.build(root, mode: :node)
+    graph = nodes(root, [])
     assert "mix.exs" in Closure.closure_in(graph, @test)
     refute "lib/fx/b.ex" in Closure.closure_in(graph, @test)
     assert [{@test, _}] = Closure.affected_in(graph, ["mix.exs"])
@@ -534,7 +542,7 @@ defmodule Gatehouse.Tests.ReachTest do
       """
     })
 
-    assert Closure.affected(root, ["lib/fx/a.ex"], mode: :node, ports: %{}) ==
+    assert root |> nodes() |> Closure.affected_in(["lib/fx/a.ex"]) ==
              [{@test, "unparsed: lib/fx/a.ex"}]
   end
 
@@ -574,7 +582,7 @@ defmodule Gatehouse.Tests.ReachTest do
       @test => test_calling("Fx.A.h()")
     })
 
-    graph = Closure.build(root, mode: :node, ports: %{})
+    graph = nodes(root)
 
     assert ReachReport.stats(graph) == [
              "own reach: p10 2, p50 2, p90 2, max 2 files over 1 test files",

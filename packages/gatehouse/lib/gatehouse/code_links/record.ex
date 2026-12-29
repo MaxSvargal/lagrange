@@ -1,25 +1,30 @@
 defmodule Gatehouse.CodeLinks.Record do
   @moduledoc """
   What the compiler found in one source file (`testing/FR-12202`): its
-  modules with their functions and behaviours, and its links. A record is a
+  modules with their functions, behaviours and finders, and its links. A record is a
   file whose name is its key: the format, the Elixir and OTP versions, the
   lock and the source file, then the paths in `deps`, then what they hold.
   """
 
   alias Gatehouse.CodeLinks.Definitions
 
-  @format 1
+  @format 2
 
   @enforce_keys [:file]
   defstruct [:file, deps: [], modules: [], links: []]
 
   @typedoc "`{nil, :body}` is code outside a module, `{:application, app}` a configuration."
   @type from :: {module() | nil, {atom(), arity()} | :body} | {:application, atom()}
-  @typedoc "`:name` is a module named as a value."
+  @typedoc """
+  `:name` is a module named as a value, `:find` a call whose one argument is
+  the literal query of a finder (`testing/FR-12204`).
+  """
   @type link ::
           {from(), :call | :macro, {module(), {atom(), arity()}}, non_neg_integer() | nil}
           | {from(), :struct, {module(), :body}, non_neg_integer() | nil}
           | {from(), :name, {module(), :all}, non_neg_integer() | nil}
+          | {from(), :find, {module(), {atom(), query()}}, non_neg_integer() | nil}
+  @type query :: {:behaviour, module()} | {:exports, {atom(), arity()}}
   @typedoc """
   `deps` are the files `file` depends on at compile time; of a file it only
   imports functions from, the public functions count.
@@ -31,7 +36,8 @@ defmodule Gatehouse.CodeLinks.Record do
             %{
               name: module(),
               functions: [{:def | :defp | :defmacro | :defmacrop, atom(), arity()}],
-              behaviours: [module()]
+              behaviours: [module()],
+              finders: [{atom(), arity()}]
             }
           ],
           links: [link()]
@@ -39,10 +45,11 @@ defmodule Gatehouse.CodeLinks.Record do
 
   @doc """
   Writes into `dir` the record of each file in the tracer's `facts`: for
-  `:compiled` the files of the builds the traced compile wrote, for
-  `:loaded` the scripts a test run loaded, which no build holds.
+  `{:compiled, again}` the files of the builds the traced compile wrote, with
+  the files `again` of a build that it loaded once more, for `:loaded` the
+  scripts a test run loaded, which no build holds.
   """
-  @spec write(map(), Path.t(), :compiled | :loaded) :: :ok
+  @spec write(map(), Path.t(), {:compiled, [Path.t()]} | :loaded) :: :ok
   def write(facts, dir, scope) do
     root = facts.root
     built = built(facts)
@@ -62,15 +69,22 @@ defmodule Gatehouse.CodeLinks.Record do
     late = late(sources, for(path <- config, do: {path, nil, facts.started - 1}), root)
 
     files =
-      if scope == :loaded,
-        do: Map.keys(loaded),
-        else: for({file, %{fresh?: true}} <- built, do: file)
+      case scope do
+        :loaded ->
+          Map.keys(loaded)
+
+        {:compiled, again} ->
+          for {file, %{fresh?: fresh?}} <- built, fresh? or file in again, do: file
+      end
 
     records =
       for file <- files,
           file not in failed,
           file not in late,
-          record = record(file, Map.get(modules, file, []), Map.get(events, file, [])),
+          traced = Map.get(modules, file, []),
+          # A load that stopped leaves the events of a source without its modules.
+          sources[file].modules -- Enum.map(traced, &elem(&1, 0)) == [],
+          record = record(file, traced, Map.get(events, file, [])),
           portable?(record, root),
           into: %{},
           do: {file, record}
@@ -125,6 +139,13 @@ defmodule Gatehouse.CodeLinks.Record do
       end)
 
     for {path, %__MODULE__{} = record} <- found, into: %{}, do: {path, record}
+  end
+
+  @doc "Those of `paths` whose text no record in `dir` is of."
+  @spec changed(Path.t(), Path.t(), [Path.t()]) :: [Path.t()]
+  def changed(root, dir, paths) do
+    state = state(root, dir, %{})
+    Enum.reject(paths, &is_map_key(state.names, head(&1, state)))
   end
 
   # Another checkout reads the record under the same key.

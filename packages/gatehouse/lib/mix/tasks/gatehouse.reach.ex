@@ -18,7 +18,6 @@ defmodule Mix.Tasks.Gatehouse.Reach do
   """
   use Mix.Task
 
-  alias Gatehouse.CodeLinks
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.ReachReport
@@ -46,18 +45,16 @@ defmodule Mix.Tasks.Gatehouse.Reach do
         end
 
       "--stats" in args ->
-        links = CodeLinks.graph(nodes, [])
-
         for line <-
               ReachReport.stats(nodes) ++
                 [
-                  "files with no compiler record: #{MapSet.size(links.unrecorded)}",
-                  "unresolved places: #{length(links.unresolved)}"
+                  "files with no compiler record: #{MapSet.size(nodes.links.unrecorded)}",
+                  "unresolved places: #{length(nodes.links.unresolved)}"
                 ],
             do: Mix.shell().info(line)
 
       "--unresolved" in args ->
-        for line <- CodeLinks.graph(nodes, []).unresolved, do: Mix.shell().info(line)
+        for line <- nodes.links.unresolved, do: Mix.shell().info(line)
 
       true ->
         Mix.raise("usage: mix gatehouse.reach --compare | --stats | --unresolved")
