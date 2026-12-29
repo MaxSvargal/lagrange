@@ -27,7 +27,7 @@ defmodule Gatehouse.CodeLinks.RecordTest do
     File.write!(full, body)
   end
 
-  defp compile!(root) do
+  defp compile!(root, command \\ ["mix", "compile"]) do
     env = [
       {"MIX_ENV", "test"},
       {"MIX_DEPS_PATH", nil},
@@ -36,7 +36,7 @@ defmodule Gatehouse.CodeLinks.RecordTest do
     ]
 
     assert {_out, 0} =
-             CodeLinks.compile(["mix", "compile"],
+             CodeLinks.compile(command,
                root: root,
                cd: root,
                env: env,
@@ -238,5 +238,77 @@ defmodule Gatehouse.CodeLinks.RecordTest do
     refute record(root, "lib/d.ex")
     compile!(root)
     assert %Record{deps: [{"lib/b.ex", :functions}]} = record(root, "lib/d.ex")
+  end
+
+  @tag scenario: "testing/FR-12202/S3"
+  test "a file edited in the second its compile started has no record, one Mix touched has one",
+       %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => "defmodule A do\n  def go, do: 1\nend\n",
+      "lib/b.ex" => "defmodule B do\n  def go, do: 1\nend\n",
+      "lib/c.ex" => "defmodule C do\n  @external_resource \"c.txt\"\n  def go, do: 1\nend\n",
+      "c.txt" => "1",
+      "lib/d.ex" => """
+      defmodule D do
+        @given Application.compile_env(:scratch, :given)
+        def go, do: @given
+      end
+      """,
+      "config/config.exs" => "import Config\nconfig :scratch, given: 1\n",
+      # Mix gives its manifest, and a source it compiles again for another, the time it started.
+      "after.exs" => """
+      started = System.os_time(:second) + 5
+      File.write!("lib/a.ex", "defmodule A do\\n  def go, do: B\\nend\\n")
+      manifest = Path.join(Mix.Project.manifest_path(), "compile.elixir")
+      for file <- [manifest, "lib/a.ex", "lib/b.ex", "c.txt", "config/config.exs"],
+          do: File.touch!(file, started)
+      """
+    })
+
+    compile!(root, ["mix", "do", "compile", "+", "run", "after.exs"])
+
+    refute record(root, "lib/a.ex"), "the links of the old text are kept for the new one"
+    refute record(root, "lib/c.ex"), "a file C read may have changed since"
+    refute record(root, "lib/d.ex"), "the configuration D read may have changed since"
+    assert record(root, "lib/b.ex")
+  end
+
+  @tag scenario: "testing/FR-12202/S3"
+  test "a script written in the second its run started has no record", %{tmp_dir: root} do
+    project!(root, %{"test/a_test.exs" => "B.run()\n", "test/b_test.exs" => "B.run()\n"})
+    paths = for name <- ~w(a b), do: Path.join(root, "test/#{name}_test.exs")
+    started = System.os_time(:second)
+    for {path, age} <- Enum.zip(paths, [0, 1]), do: File.touch!(path, started - age)
+
+    facts = %{
+      root: root,
+      started: started,
+      events:
+        for(path <- paths, do: {{path, {nil, :body}, :remote_function, {B, {:run, 0}}, 1}, 1}),
+      modules: [],
+      failed: [],
+      loaded: paths,
+      project: %{build: Path.join(root, "_build"), apps: [], config: []}
+    }
+
+    assert :ok = Record.write(facts, CodeLinks.dir(store(root)), :loaded)
+    refute record(root, "test/a_test.exs")
+    assert record(root, "test/b_test.exs")
+  end
+
+  @tag scenario: "testing/FR-12202/S3"
+  test "a file whose record would hold the path of its checkout has none", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => ~S"""
+      defmodule A do
+        def unquote(:"at #{__DIR__}")(), do: 1
+      end
+      """,
+      "lib/b.ex" => "defmodule B do\n  import A\n  def go, do: __DIR__\nend\n"
+    })
+
+    compile!(root)
+    refute record(root, "lib/a.ex")
+    assert record(root, "lib/b.ex")
   end
 end

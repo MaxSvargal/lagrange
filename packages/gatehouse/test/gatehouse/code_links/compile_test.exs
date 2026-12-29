@@ -17,7 +17,7 @@ defmodule Gatehouse.CodeLinks.CompileTest do
     {"MIX_BUILD_ROOT", nil}
   ]
 
-  defp project!(root, files) do
+  defp project!(root, files, opts \\ []) do
     files =
       Map.put(files, "mix.exs", """
       defmodule Scratch.MixProject do
@@ -31,7 +31,8 @@ defmodule Gatehouse.CodeLinks.CompileTest do
       File.write!(Path.join(root, path), body)
     end
 
-    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
+    if opts[:git] != false,
+      do: {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
   end
 
   defp records(root) do
@@ -97,5 +98,32 @@ defmodule Gatehouse.CodeLinks.CompileTest do
     assert output =~ ~r"code links: \S*lib/a.ex has no record: "
     assert File.regular?(Path.join(root, "_build/test/lib/scratch/ebin/Elixir.A.beam"))
     refute File.dir?(CodeLinks.dir(Store.default(root)))
+  end
+
+  test "a tree outside git compiles untraced and in silence" do
+    Gatehouse.TempPath.with_path("gatehouse-no-git", fn root ->
+      project!(root, %{"lib/a.ex" => "defmodule A do\n  def run, do: :ok\nend\n"}, git: false)
+
+      # A VM of its own, for what the calling VM prints is seen only from outside.
+      script = """
+      {output, status} = Gatehouse.CodeLinks.compile(["mix", "compile"], #{inspect(root: root, cd: root, env: @env)})
+      IO.write(output)
+      System.halt(status)
+      """
+
+      ebins = Path.wildcard(Path.join(Mix.Project.build_path(), "lib/*/ebin"))
+      args = Enum.flat_map(ebins, &["-pa", &1]) ++ ["-e", script]
+
+      assert {output, 0} =
+               System.cmd("elixir", args,
+                 cd: root,
+                 env: Gatehouse.Tests.ChildEnv.env(),
+                 stderr_to_stdout: true
+               )
+
+      assert output =~ "Generated scratch app"
+      refute output =~ "code links"
+      refute output =~ "fatal"
+    end)
   end
 end

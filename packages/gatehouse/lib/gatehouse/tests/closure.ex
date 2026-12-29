@@ -357,7 +357,8 @@ defmodule Gatehouse.Tests.Closure do
       )
 
   # The app's `mix.exs` is a leaf, its bytes in the key.
-  defp node_starts(graph, test) do
+  @doc false
+  def node_starts(graph, test) do
     helper = helper(graph.settings, test)
     for path <- [test | local_globals(graph, test)], path in [test, helper], do: {:source, path}
   end

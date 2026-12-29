@@ -58,7 +58,8 @@ defmodule Gatehouse.CodeLinks.Record do
           do: {file, loaded(Map.get(events, file, []), Map.get(modules, file, []), facts.started)}
 
     sources = Map.merge(loaded, built)
-    late = late(sources, root)
+    config = Enum.map(facts.project.config, &rel(&1, root))
+    late = late(sources, for(path <- config, do: {path, nil, facts.started - 1}), root)
 
     files =
       if scope == :loaded,
@@ -70,13 +71,12 @@ defmodule Gatehouse.CodeLinks.Record do
           file not in failed,
           file not in late,
           record = record(file, Map.get(modules, file, []), Map.get(events, file, [])),
+          portable?(record, root),
           into: %{},
           do: {file, record}
 
     owners =
       for {file, source} <- sources, module <- source.modules, into: %{}, do: {module, file}
-
-    config = Enum.map(facts.project.config, &rel(&1, root))
 
     Enum.reduce(records, state(root, dir, records), fn {file, record}, state ->
       held = held(file, sources, owners, config)
@@ -127,6 +127,10 @@ defmodule Gatehouse.CodeLinks.Record do
     for {path, %__MODULE__{} = record} <- found, into: %{}, do: {path, record}
   end
 
+  # Another checkout reads the record under the same key.
+  defp portable?(record, root),
+    do: :binary.match(:erlang.term_to_binary(record), root) == :nomatch
+
   defp record(_file, [], []), do: nil
 
   defp record(file, modules, events) do
@@ -160,7 +164,7 @@ defmodule Gatehouse.CodeLinks.Record do
         {_modules, sources} = Mix.Compilers.Elixir.read_manifest(manifest),
         {path, source} <- sources,
         into: %{} do
-      {:source, _size, _mtime, _digest, compile, _export, runtime, env, external, _, _, modules} =
+      {:source, size, _mtime, digest, compile, _export, runtime, env, external, _, _, modules} =
         source
 
       {path |> Path.expand(dir) |> rel(root),
@@ -168,10 +172,15 @@ defmodule Gatehouse.CodeLinks.Record do
          compile: compile,
          refs: compile ++ runtime,
          configured?: env != [],
-         external: for({path, _, _} <- external, do: path |> Path.expand(dir) |> rel(root)),
+         external:
+           for(
+             {path, {_mtime, size}, digest} <- external,
+             do: {path |> Path.expand(dir) |> rel(root), {size, digest}}
+           ),
          modules: modules,
          fresh?: written >= started,
-         started: max(written, started)
+         started: max(written, started),
+         stamp: {size, digest}
        }}
     end
   end
@@ -190,7 +199,8 @@ defmodule Gatehouse.CodeLinks.Record do
       configured?: Enum.any?(events, &match?({{_, _, :compile_env, _, _}, _}, &1)),
       external: [],
       modules: for({module, _} <- modules, do: module),
-      started: started
+      started: started,
+      stamp: nil
     }
   end
 
@@ -204,7 +214,9 @@ defmodule Gatehouse.CodeLinks.Record do
 
     for path <- [file | MapSet.to_list(reached)],
         source = sources[path],
-        held <- [path | source.external] ++ if(source.configured?, do: config, else: []),
+        held <-
+          [path | Enum.map(source.external, &elem(&1, 0))] ++
+            if(source.configured?, do: config, else: []),
         held != file,
         uniq: true,
         do: held
@@ -236,15 +248,41 @@ defmodule Gatehouse.CodeLinks.Record do
     {{path, if(record, do: :functions, else: :content)}, state}
   end
 
-  # A file written since the compile started may not be the text it read.
-  # Mix gives its manifest, and each source it compiles again for another, the time it started.
-  defp late(sources, root) do
-    for {path, source} <- sources,
-        file <- [path | source.external],
-        {:ok, %{mtime: mtime}} <- [File.stat(Path.join(root, file), time: :posix)],
-        mtime > source.started,
+  # The files that may not hold the text the compiler read. Mix takes the size
+  # of a source before it compiles it and the digest after, and gives a source
+  # it compiles again for another the time it started: a source written in
+  # that second counts by both. Any other file written in it is late.
+  defp late(sources, config, root) do
+    own =
+      for {path, %{started: started, stamp: stamp}} <- sources,
+          do: {path, stamp, if(stamp, do: started, else: started - 1)}
+
+    read =
+      for {_path, source} <- sources,
+          {path, stamp} <- source.external,
+          not is_map_key(sources, path),
+          do: {path, stamp, source.started - 1}
+
+    for {path, stamp, last} <- own ++ read ++ config,
+        late?(Path.join(root, path), stamp, last),
         into: MapSet.new(),
-        do: file
+        do: path
+  end
+
+  defp late?(path, stamp, last) do
+    case File.stat(path, time: :posix) do
+      {:ok, %{mtime: mtime}} when mtime > last -> true
+      {:ok, %{size: size}} -> stamp not in [nil, {size, digest(path)}]
+      {:error, _} -> stamp not in [nil, {-1, nil}]
+    end
+  end
+
+  # As `Mix.Compilers.Elixir` takes it.
+  defp digest(path) do
+    case File.read(path) do
+      {:ok, bytes} -> :crypto.hash(:blake2b, bytes)
+      {:error, _} -> nil
+    end
   end
 
   defp put(record, dir, state) do

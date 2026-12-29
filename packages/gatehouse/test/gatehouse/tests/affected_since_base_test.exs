@@ -107,7 +107,10 @@ defmodule Gatehouse.Tests.AffectedSinceBaseTest do
     assert run(ctx, ["--since-base", "--explain", "--dry-run"], :unset, :node) == [
              "base: main (fork #{fork})",
              "1 of 5 test files selected",
-             "  test/shop/pair_f_test.exs  <- lib/shop/pair.ex: Shop.Pair.f"
+             "  test/shop/pair_f_test.exs  <- lib/shop/pair.ex: Shop.Pair.f",
+             "    test/shop/pair_f_test.exs -> lib/shop/pair.ex: Shop.Pair  module (no compiler record)",
+             "    lib/shop/pair.ex: Shop.Pair -> lib/shop/pair.ex  module (no compiler record)",
+             "    lib/shop/pair.ex -> lib/shop/pair.ex: Shop.Pair.f  module (no compiler record)"
            ]
   end
 
