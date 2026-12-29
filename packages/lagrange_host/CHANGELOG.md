@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A host that only runs checks converges its own gate scripts from the mirror: `lagrange_loop_self_converge_tags: lane_gate` beside `lagrange_loop_self_converge` (`deployment/FR-12260`), and each script is replaced by a rename (`deployment/FR-12270`); the paths a converge writes from stand in one file, `priv/ansible/converge.paths`.
+- `lagrange-lane-gate queue [--json]` shows who holds the seats, who waits, for how long and which resource refuses; it needs no settings file and writes nothing (`deployment/FR-12271`).
+- `lagrange-mix` runs `gatehouse.openspec.gate_export`, and a `gatehouse.openspec.task_commit` whose commit holds no code, in the caller's own tree (`deployment/FR-12273`).
+- A seat no longer sets the sender's `GIT_AUTHOR_*` and `GIT_COMMITTER_*` for a run (`deployment/FR-12274`): it names the sender in a git config file, so a test's own repository keeps its own identity.
 - `lagrange-mix` answers `gatehouse.openspec.tree_check` and `gatehouse.passed` of `precommit` or `prepush` in the caller's tree (`deployment/FR-9364`): the pre-push hook asked a check seat for both, and with every seat busy a landing push was killed at its 120 s limit (2026-12-29).
 - A lane seat whose `du` the disk walk's budget ends keeps its last line, or shows the sum of what was read, and goes first in the next pass (`deployment/FR-9393`). It raised `could not be measured: du gave no total` each hour for a seat larger than the seconds left. Converge the loop hosts to apply it.
 - A run of `lagrange-mix` on the loop host stays in the cgroup of its caller at nice 19 (`deployment/FR-2640`). It started in a `systemd-run --user --scope` of its own, which lands in `app.slice`, outlives its caller and dies when that slice reaches its memory limit (2026-12-29, after 44 minutes of tests). Converge the loop hosts to apply it.

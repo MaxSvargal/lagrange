@@ -3,7 +3,8 @@
 # differs from the warm checkout's wait for a seat as before; coding-loop/FR-1919 the local run, too, starts only while
 # this host's CPU is under its ceiling; deployment/FR-9364 a command of the source tree alone runs at once in the
 # caller's tree on its own build, with no seat and no compile; deployment/FR-12240 the warm checkout is made on its first
-# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build; deployment/FR-12263 a mix the run in the warm checkout
+# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build; deployment/FR-12273 the export
+# of the gate's rules and a commit without code run in the caller's tree; deployment/FR-12263 a mix the run in the warm checkout
 # starts there runs beside it, with no seat and no second turn
 defmodule LagrangeHost.LoopHostMixLocalTest do
   use ExUnit.Case, async: true
@@ -644,6 +645,42 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     {out, 75} = mix(dir, ~w(gatehouse.passed openspec.check abc), env)
     assert out =~ "busy", out
     refute log(dir) =~ "Gatehouse.Passed openspec.check"
+  end
+
+  @tag scenario: ["deployment/FR-12273/S1", "deployment/FR-12273/S2"]
+  test "the gate export and a commit without code run here, a commit with code asks a seat", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    for task <- ~w(GateExport TaskCommit) do
+      beam =
+        "root/dev/lib/gatehouse_openspec/ebin/Elixir.Mix.Tasks.Gatehouse.Openspec.#{task}.beam"
+
+      File.mkdir_p!(Path.dirname(Path.join(dir, beam)))
+      File.write!(Path.join(dir, beam), "")
+    end
+
+    env = [{"MIX_BUILD_ROOT", Path.join(dir, "root")} | seats_held(dir)]
+    here = "in #{Path.basename(work)} nice 19 run local only 1"
+
+    {out, 4} = mix(dir, ~w(gatehouse.openspec.gate_export), env)
+    refute out =~ "busy", out
+    assert log(dir) =~ "Gatehouse.Openspec.GateExport #{here}"
+
+    change = Path.join(work, "openspec/changes/c")
+    File.mkdir_p!(change)
+    File.write!(Path.join(change, "tasks.md"), "- [x] 1.1 A\n")
+    File.write!(Path.join(change, ".openspec.yaml"), "status: draft\n")
+    git(dir, ["-C", work, "add", "openspec"])
+    {out, 4} = mix(dir, ~w(gatehouse.openspec.task_commit c 1.1), env)
+    refute out =~ "busy", out
+    assert log(dir) =~ "Gatehouse.Openspec.TaskCommit c 1.1 #{here}"
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    git(dir, ["-C", work, "add", "lib/b.ex"])
+    {out, 75} = mix(dir, ~w(gatehouse.openspec.task_commit c 1.1), env)
+    assert out =~ "busy", out
+    refute log(dir) =~ "TaskCommit"
   end
 
   @tag requirement: "coding-loop/FR-684"
