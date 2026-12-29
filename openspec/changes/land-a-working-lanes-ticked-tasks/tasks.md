@@ -8,3 +8,5 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs -- "a refused tip is not relaunched and is offered again when the lane commits"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex -- `ticks?` is always true
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs -- "a working lane with no newly ticked task, or whose report ended, is not offered"
+- [ ] 1.2 Write `coding-loop/FR-12414/S4` first, then look for lanes in the checkouts of the loops: on the host the steward runs in a clone of its own, so no working lane was offered. {tokens: 20000} {tier: standard}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_handback_land_test.exs` is green.
