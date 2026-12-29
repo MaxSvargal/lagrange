@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-29
-status: draft
+status: approved
 metric: commands_per_orchestrator_tick lower
 level: process
 depends_on: [check-in-the-orchestrator-in-one-command]
