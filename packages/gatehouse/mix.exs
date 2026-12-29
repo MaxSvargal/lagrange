@@ -33,7 +33,7 @@ defmodule Gatehouse.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger]]
+  def application, do: [extra_applications: [:logger, :tools]]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-9340, deployment/FR-359, deployment/FR-443,
-# deployment/FR-487, deployment/FR-1495, deployment/FR-2217, deployment/FR-9181, deployment/FR-12244).
+# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-9340, deployment/FR-359, deployment/FR-430,
+# deployment/FR-443, deployment/FR-487, deployment/FR-1495, deployment/FR-2217, deployment/FR-9181, deployment/FR-12244).
 #
 # Prove the mirror's main and move green forward on a pass, one proof of the mirror at a time:
 #   lagrange-green [--all-tiers] MIRROR PREPUSH_HELPER [REPO]
@@ -35,6 +35,11 @@
 # says "deadline, not a verdict", writes neither marker nor record, so the tip is proved again, and exits 75.
 # Neither does one that ends with 75, 130, 137 or 143, refused for room, cancelled or killed (deployment/FR-12244): the script
 # says "no verdict" and writes nothing. After 75 or 137 it proves the tip again, three proofs at most, then exits 75.
+#
+# After a passed --all-tiers proof the unit records the coverage map of SHA in its clone and pushes it to the mirror's
+# refs/gatehouse/coverage (deployment/FR-430). Once no tip is left to prove, this script frees the lock and waits for
+# that run's result: a map removes MIRROR/lagrange-coverage-failed, anything else writes SHA and the reason there. The
+# coverage run never changes green or this script's exit.
 #
 # The proof unit records its verdict row itself (lagrange-prepush, deployment/FR-359); this script adds a row only for
 # what the unit cannot see: a start refused or never made (red) and a green that could not move (`green-move`, red).
@@ -142,12 +147,15 @@ prove() {
       return 1
     fi
     "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+    # A passed nightly holds its seat past its exit file, while it records the coverage map.
+    while systemctl --user is-active --quiet "$running"; do sleep "${LAGRANGE_PREPUSH_POLL:-2}"; done
   done
 
   out="$("$helper" --wait "$short" 2>&1)"
   code=$?
   if [ "$code" -eq 0 ]; then
     write "$record" passed
+    [ -z "$all" ] || covered="$sha" covered_log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* passed; log //p' | head -n 1)"
     return 0
   fi
   log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
@@ -213,7 +221,7 @@ fi
 echo "$$" > "$lock/pid"
 trap 'rm -rf "$lock"' EXIT
 
-status=0 moved=0 lost=0
+status=0 moved=0 lost=0 covered="" covered_log=""
 while :; do
   rm -f "$request" 2>/dev/null
   sha="$(g rev-parse -q --verify refs/heads/main 2>/dev/null)" || { sha=""; failed "$mirror has no main"; exit 1; }
@@ -237,4 +245,27 @@ while :; do
   esac
   [ "$(g rev-parse -q --verify refs/heads/main 2>/dev/null)" != "$sha" ] || break
 done
+
+# The coverage run of the last passed whole proof (deployment/FR-430): the unit writes LOG's stem .coverage once it
+# ends. The lock goes first, so a push during the run is proved.
+if [ -n "$covered" ]; then
+  rm -rf "$lock"
+  trap - EXIT
+  sha="$covered"
+  if [ -n "$covered_log" ]; then
+    cov="${covered_log%.log}.coverage"
+    until [ -s "$cov" ] || ! systemctl --user is-active --quiet "lagrange-prepush-${covered:0:8}"; do
+      sleep "${LAGRANGE_PREPUSH_POLL:-2}"
+    done
+    result="$(cat "$cov" 2>/dev/null)"
+    [ -n "$result" ] || result="the coverage run of lagrange-prepush-${covered:0:8} ended without a result; see $covered_log"
+  else
+    result="the proof named no log, so its coverage run cannot be read"
+  fi
+  if [ "$result" = recorded ]; then
+    rm -f "$mirror/lagrange-coverage-failed"
+  else
+    write "$mirror/lagrange-coverage-failed" "$result" || true
+  fi
+fi
 exit "$status"
