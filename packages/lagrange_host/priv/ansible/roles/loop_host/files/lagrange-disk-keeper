@@ -17,6 +17,12 @@
 # rule of /tmp never removes a held entry; /tmp/mix_lock_* (held through a socket, not a file) is kept by the role's
 # own rule.
 #
+# With --lanes DIR and --lane-reports REPORTS (deployment/FR-9183) every pass, whatever is free, removes the _build and
+# deps beside a mix.exs of each checkout DIR/REPO/lanes/NAME whose REPORTS/NAME.report ends, by its last marker line, in
+# NAME-DONE or NAME-LANDED, at its top and two levels below, however new they are. It keeps those of a lane whose unit
+# lane-NAME.service runs or that a live process has as cwd, root or open file, a linked deps, and a _build that holds
+# a *.bundle, the commits of a lane that could not write its repository.
+#
 # With --floor PCT and P under PCT % free (deployment/FR-9183), it then reclaims under each --home DIR, never in a
 # top dot directory of DIR, never what a live process has as cwd, root or open file, never in /srv: a worktree whose
 # gitdir is gone and that holds no other checkout, quiet --dead-days N (default 7); the _build and deps beside a
@@ -31,7 +37,8 @@
 # The pass takes the host's walk lock (LAGRANGE_WALK_LOCK, /run/lagrange-walk.lock) and waits up to
 # LAGRANGE_WALK_LOCK_WAIT (900) s for it, so it never walks beside the health pass's disk walk; past the wait it exits 75.
 # A pass ends LAGRANGE_DISK_KEEPER_WALL (540) s after its start, the wait included, plus at most one step of
-# LAGRANGE_DISK_KEEPER_STEP (30) s; the steps before the reclaim end at a third of the wall. After a wait longer than the
+# LAGRANGE_DISK_KEEPER_STEP (30) s; the steps before the lanes end at a third of the wall,
+# the lanes at two thirds. After a wait longer than the
 # wall each step still does one unit. The log step and the reclaim
 # go one small unit (a directory, a checkout, one removal) at a time over a list of units still to do, kept with the
 # round's _build paths in LAGRANGE_DISK_KEEPER_STATE/cursor-ROOT (/var/lib/lagrange/disk-keeper; only root has that
@@ -52,7 +59,7 @@ state="${LAGRANGE_DISK_KEEPER_STATE:-}"
 wall="${LAGRANGE_DISK_KEEPER_WALL:-540}"
 deadline=$(( wall / 3 ))
 
-path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held=
+path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held= lanes= reports=
 while [ $# -gt 0 ]; do
   case "$1" in
     --path) path="${2:?--path needs a path}"; shift 2 ;;
@@ -61,10 +68,12 @@ while [ $# -gt 0 ]; do
     --logs) logs+=("${2:?--logs needs a directory}"); shift 2 ;;
     --held) held="${2:?--held needs a file}"; shift 2 ;;
     --floor) floor="${2:?--floor needs a percent}"; shift 2 ;;
+    --lanes) lanes="${2:?--lanes needs a directory}"; shift 2 ;;
+    --lane-reports) reports="${2:?--lane-reports needs a directory}"; shift 2 ;;
     --home) homes+=("${2:?--home needs a directory}"); shift 2 ;;
     --quiet-days) quiet_days="${2:?--quiet-days needs a number}"; shift 2 ;;
     --dead-days) dead_days="${2:?--dead-days needs a number}"; shift 2 ;;
-    *) printf 'usage: lagrange-disk-keeper [--path P] [--core-days N] [--log-days N] [--logs DIR]... [--held CONF] [--floor PCT [--home DIR]... [--quiet-days N] [--dead-days N]]\n' >&2; exit 2 ;;
+    *) printf 'usage: lagrange-disk-keeper [--path P] [--core-days N] [--log-days N] [--logs DIR]... [--held CONF] [--lanes DIR --lane-reports REPORTS] [--floor PCT [--home DIR]... [--quiet-days N] [--dead-days N]]\n' >&2; exit 2 ;;
   esac
 done
 
@@ -324,14 +333,21 @@ push_git_temps() {
   push "${temps[@]}"
 }
 
-# The worktree itself comes before its caches, the outer caches before the inner ones.
-visit_checkout() {
-  local p i caches=() worktrees=("$1"/.claude/worktrees*/)
-  for p in "${worktrees[@]}"; do push "dir"$'\t'"${p%/}"; done
+# Sets `caches` to the build caches of the checkout DIR at its top and two levels below, the outer ones first.
+caches_of() {
+  local p
+  caches=()
   for p in "$1"{,/*,/*/*}/{_build,deps}{,.lagrange-gone-*}; do
     case "${p%/*}/" in */_build/* | */deps/* | */node_modules/* | */.git/*) continue ;; esac
     [ ! -d "$p" ] || [ -L "$p" ] || caches+=("$p")
   done
+}
+
+# The worktree itself comes before its caches, the outer caches before the inner ones.
+visit_checkout() {
+  local p i caches worktrees=("$1"/.claude/worktrees*/)
+  for p in "${worktrees[@]}"; do push "dir"$'\t'"${p%/}"; done
+  caches_of "$1"
   for (( i = ${#caches[@]} - 1; i >= 0; i-- )); do
     case "${caches[$i]##*/}" in
       *.lagrange-gone-*) push "gone"$'\t'"${caches[$i]}" ;;
@@ -348,6 +364,33 @@ visit_cache() {
   ! held_dir "$d" || return 0
   quiet "$d" "$quiet_days" -mindepth 1 -maxdepth 1 ! -name _build ! -name deps && quiet "$1" "$quiet_days" ||
     { kept $?; return; }
+  drop "$1"
+}
+
+# True for DIR/REPO/lanes/NAME when the lane's report ends in its hand-back, its unit does not run and no live process
+# is in the checkout.
+ended_lane() {
+  local name="${1##*/}"
+  [ ! -L "$1" ] && ! grep -qxF -e "lane-$name.service" <<<"$units_up" && ! held_dir "$1" &&
+    awk -v n="$name-" 'index($0, n) == 1 { m = substr($0, length(n) + 1); sub(/[[:space:]].*/, "", m)
+        if (m ~ /^(READY|DONE|FAILED|RELAUNCHED|LANDED|LAND-REFUSED|FAILED-SEEN)$/) last = m }
+      END { exit last != "DONE" && last != "LANDED" }' "$reports/$name.report" 2>/dev/null
+}
+
+visit_lane() {
+  local p caches
+  ended_lane "$1" || return 0
+  caches_of "$1"
+  for p in "${caches[@]}"; do
+    case "$p" in *.lagrange-gone-*) push "gone"$'\t'"$p" ;; *) push "ended"$'\t'"$p" ;; esac
+  done
+}
+
+# One build cache of a lane, which is asked again whether it ended: its unit of work may be a pass old.
+visit_ended() {
+  local lane="${1#"$lanes"/}" bundles=("$1"/*.bundle)
+  lane="$lanes/$(cut -d/ -f1-3 <<<"$lane")"
+  [ -d "$1" ] && [ -f "${1%/*}/mix.exs" ] && [ "${#bundles[@]}" = 0 ] && ended_lane "$lane" || return 0
   drop "$1"
 }
 
@@ -434,6 +477,14 @@ while IFS= read -r dir; do
   if [ -n "$progressed" ] && over; then break; fi
   step "logs in $dir" walk "$dir" "logs2"$'\t'"$dir"
 done < <(oldest_first "${logs[@]}")
+
+if [ -n "$reports" ] && lanes="$(readlink -e -- "$lanes")"; then
+  procs="$(proc_paths)"
+  units_up="$(find "${LAGRANGE_DISK_KEEPER_CGROUPS:-/sys/fs/cgroup}" -type d -name 'lane-*.service' -printf '%f\n' 2>/dev/null)"
+  deadline=$(( wall * 2 / 3 )) progressed="" units=()
+  for d in "$lanes"/*/lanes/*/; do units+=("lane"$'\t'"${d%/}"); done
+  step "ended lanes in $lanes" walk "$lanes" "${units[@]}"
+fi
 
 if [ "$floor" -gt 0 ] && [ "$(free_percent)" -lt "$floor" ]; then
   procs="$(proc_paths)"
