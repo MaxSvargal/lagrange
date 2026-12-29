@@ -8,7 +8,20 @@ defmodule Gatehouse.Tests.Coverage do
   end. Whatever grew since the last reading counts for every test file that
   was running in between, or for the app's load set when none was.
   Module names are kept as strings so a map read back creates no atoms.
+
+  The merged map lives in git under `refs/gatehouse/coverage` as a
+  parentless commit holding `map.etf`, so every clone that fetches the ref
+  holds the one current map.
   """
+
+  @ref "refs/gatehouse/coverage"
+  @version 1
+  @identity [
+    {"GIT_AUTHOR_NAME", "gatehouse"},
+    {"GIT_AUTHOR_EMAIL", "gatehouse@localhost"},
+    {"GIT_COMMITTER_NAME", "gatehouse"},
+    {"GIT_COMMITTER_EMAIL", "gatehouse@localhost"}
+  ]
 
   @type reading :: %{String.t() => non_neg_integer()}
   @type event ::
@@ -100,4 +113,82 @@ defmodule Gatehouse.Tests.Coverage do
     do: %{state | running: Map.delete(state.running, name)}
 
   defp apply_event(state, :suite_finished), do: %{state | running: %{}}
+
+  @doc """
+  Writes `map` for `commit` under `refs/gatehouse/coverage` in the repository at `root`: a
+  parentless commit whose tree holds only `map.etf`, so the ref keeps one
+  map and no history.
+  """
+  @spec publish(Path.t(), String.t(), map()) :: String.t()
+  def publish(root, commit, map) do
+    map =
+      map
+      |> Map.take([:tests, :load])
+      |> Map.merge(%{commit: commit, version: @version})
+
+    tmp = Path.join(git_dir(root), "gatehouse-coverage-#{System.unique_integer([:positive])}")
+
+    try do
+      File.write!(tmp <> ".etf", :erlang.term_to_binary(map, [:compressed]))
+      blob = git!(root, ["hash-object", "-w", tmp <> ".etf"])
+      env = [{"GIT_INDEX_FILE", tmp <> ".index"}]
+      git!(root, ["update-index", "--add", "--cacheinfo", "100644,#{blob},map.etf"], env)
+      tree = git!(root, ["write-tree"], env)
+      message = "coverage of #{commit}\n\nCoverage-Version: #{@version}\n"
+      sha = git!(root, ["commit-tree", tree, "-m", message], @identity)
+      git!(root, ["update-ref", @ref, sha])
+      sha
+    after
+      File.rm(tmp <> ".etf")
+      File.rm(tmp <> ".index")
+    end
+  end
+
+  @doc "Reads the map under `refs/gatehouse/coverage`, or names why it cannot."
+  @spec read(Path.t()) :: {:ok, map()} | {:error, String.t()}
+  def read(root) do
+    with {:ok, blob} <- blob(root),
+         {:ok, map} <- decode(blob) do
+      check_version(map)
+    end
+  end
+
+  defp blob(root) do
+    case System.cmd("git", ["cat-file", "blob", @ref <> ":map.etf"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {blob, 0} -> {:ok, blob}
+      _ -> {:error, "no map at #{@ref}"}
+    end
+  end
+
+  defp decode(blob) do
+    {:ok, :erlang.binary_to_term(blob, [:safe])}
+  rescue
+    ArgumentError -> {:error, "map at #{@ref} is unreadable"}
+  end
+
+  defp check_version(%{version: @version, commit: commit} = map) when is_binary(commit),
+    do: {:ok, map}
+
+  defp check_version(%{version: other}),
+    do: {:error, "map version #{inspect(other)}, reader #{@version}"}
+
+  defp check_version(_), do: {:error, "map at #{@ref} is unreadable"}
+
+  defp git_dir(root) do
+    dir = git!(root, ["rev-parse", "--git-dir"])
+    Path.expand(dir, root)
+  end
+
+  defp git!(root, args, env \\ []) do
+    case System.cmd("git", args, cd: root, env: env, stderr_to_stdout: true) do
+      {out, 0} ->
+        String.trim(out)
+
+      {out, status} ->
+        raise Mix.Error, message: "git #{Enum.join(args, " ")} exited #{status}: #{out}"
+    end
+  end
 end

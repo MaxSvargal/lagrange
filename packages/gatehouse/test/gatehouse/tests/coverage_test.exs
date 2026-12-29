@@ -2,10 +2,12 @@
 defmodule Gatehouse.Tests.CoverageTest do
   use ExUnit.Case, async: true
 
+  alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Coverage
 
   @a "test/shop/a_test.exs"
   @b "test/shop/b_test.exs"
+  @ref "refs/gatehouse/coverage"
 
   defp run(events, opts \\ []) do
     state = Coverage.new(Keyword.merge([app: "", reading: %{}], opts))
@@ -70,5 +72,79 @@ defmodule Gatehouse.Tests.CoverageTest do
              tests: %{@a => ["Shop.X", "Shop.Y"], @b => ["Shop.Y"]},
              load: %{"" => ["Shop.G", "Shop.H"]}
            }
+  end
+
+  describe "the map ref" do
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    @tag scenario: "testing/FR-1381/S4"
+    test "the ref holds one map, keyed by its commit", %{tmp_dir: dir} do
+      GitFixture.repo!(dir, %{"lib/a.ex" => "defmodule A, do: nil\n"})
+      c1 = head(dir)
+      GitFixture.put!(dir, "lib/a.ex", "defmodule A, do: :changed\n")
+      c2 = head(GitFixture.commit!(dir, "second"))
+
+      Coverage.publish(dir, c1, %{tests: %{@a => ["A"]}, load: %{}})
+      Coverage.publish(dir, c2, %{tests: %{@b => ["A"]}, load: %{}})
+
+      assert {:ok, map} = Coverage.read(dir)
+      assert map.commit == c2
+      assert map.tests == %{@b => ["A"]}
+
+      message = GitFixture.git!(dir, ["log", "-1", "--format=%B", @ref])
+      assert message =~ "coverage of #{c2}"
+      assert message =~ "Coverage-Version: 1"
+
+      assert GitFixture.git!(dir, ["log", "--format=%H", @ref])
+             |> String.split()
+             |> length() == 1
+    end
+
+    test "a missing ref or another version is an error", %{tmp_dir: dir} do
+      GitFixture.repo!(dir, %{"lib/a.ex" => "defmodule A, do: nil\n"})
+      assert {:error, "no map at " <> _} = Coverage.read(dir)
+
+      Coverage.publish(dir, head(dir), %{tests: %{}, load: %{}})
+      {:ok, map} = Coverage.read(dir)
+      put_raw(dir, %{map | version: 999})
+
+      assert {:error, "map version " <> _} = Coverage.read(dir)
+    end
+  end
+
+  defp head(dir), do: dir |> GitFixture.git!(["rev-parse", "HEAD"]) |> String.trim()
+
+  defp put_raw(dir, map) do
+    path = Path.join(dir, "raw.etf")
+    File.write!(path, :erlang.term_to_binary(map))
+    blob = dir |> GitFixture.git!(["hash-object", "-w", path]) |> String.trim()
+    File.rm!(path)
+    GitFixture.git!(dir, ["update-ref", @ref, raw_commit(dir, blob)])
+  end
+
+  defp raw_commit(dir, blob) do
+    index = Path.join(dir, ".git/raw-index")
+    env = [{"GIT_INDEX_FILE", index}]
+
+    {_, 0} =
+      System.cmd("git", ["update-index", "--add", "--cacheinfo", "100644,#{blob},map.etf"],
+        cd: dir,
+        env: env
+      )
+
+    {tree, 0} = System.cmd("git", ["write-tree"], cd: dir, env: env)
+
+    dir
+    |> GitFixture.git!([
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "commit-tree",
+      String.trim(tree),
+      "-m",
+      "raw"
+    ])
+    |> String.trim()
   end
 end
