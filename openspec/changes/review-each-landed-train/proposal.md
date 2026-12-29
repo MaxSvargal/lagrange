@@ -1,6 +1,6 @@
 ## Why
 
-Only a batch the loop itself lands gets a review (`coding-loop/FR-10456`). A train pushed to the mirror, `mix lagrange.ship` and `mix gatehouse.hotfix.land` put code on main that no reviewer reads. The owner decided on 2026-12-24 that one reviewer reads every landed train, after it lands and without holding it, and that what it finds is fixed afterwards.
+Only a batch the loop itself lands gets a review (`coding-loop/FR-10456`, `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1183`). A train pushed to the mirror, `mix lagrange.ship` and `mix gatehouse.hotfix.land` put code on main that no reviewer reads. The owner decided on 2026-12-24 that one reviewer reads every landed train, after it lands and without holding it, and that what it finds is fixed afterwards.
 
 ## Evidence
 

@@ -2,7 +2,7 @@
 
 The owner, 2026-12-24 (chat, translated): cut what the loop's commands put into an orchestrator's or an agent's context.
 
-A session pays for every byte a command prints in each later call. Today the brief ignores its own cap once many items wait, `status` prints a megabyte, and `metrics --tokens` prints one line per cost gap.
+A session pays for every byte a command prints in each later call. Today the brief ignores its own cap once many items wait, `status` prints a megabyte, and `metrics --tokens` prints one line per cost gap (`packages/lagrange_loop/lib/lagrange/loop/tokens.ex:697`).
 
 ## Evidence
 

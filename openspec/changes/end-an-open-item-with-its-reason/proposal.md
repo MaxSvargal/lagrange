@@ -2,7 +2,7 @@
 
 Measured on host 178 on 2026-12-25:
 
-- An open item often names nothing its addressee can still do. A lapsed claim opens one item per refresh time (`claim_lapsed:CHANGE:TIME`), an ended run one per loop, a hand-back one per branch and a unit killed by memory one per unit, and none closes before its 48 hour expiry when the change is claimed, run, answered or landed.
+- An open item often names nothing its addressee can still do. A lapsed claim opens one item per refresh time (`claim_lapsed:CHANGE:TIME`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:2210`), an ended run one per loop, a hand-back one per branch and a unit killed by memory one per unit, and none closes before its 48 hour expiry when the change is claimed, run, answered or landed.
 - A run resumed by a delivered answer keeps `outcome: failed` in `loops` while its coder works, so its `failed` item stays open and `slot_wait` names a working holder "(not live)".
 - The checkout `~/loops/lagrange` was marked bare, and the repair failed on an empty `config.lock` a dead process had left. Reproduced with git 2.43: under a linked worktree's `GIT_DIR`, as a hook has it, every plain `git init` sets `core.bare = true` in the shared config, not only the path-less bare form of `testing/FR-9161`.
 - A converge waited for a lane-gate seat at the setup step, with no limit, while the host settings after it stayed unapplied.
