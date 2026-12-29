@@ -2,6 +2,7 @@
 # beside it, is ended at its deadline as a critical item and runs again; a start reads claims,
 # holds and moved changes fresh; an idle tick's git calls do not grow with the branches.
 defmodule Lagrange.Loop.WatchBesideTest do
+  # Sync: node_global -- it counts every git process the node starts.
   use Lagrange.Loop.Case, async: false
 
   require Ash.Query

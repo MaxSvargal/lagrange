@@ -2,6 +2,8 @@ defmodule LagrangeTestKit.GarageSseCTest do
   # protects: the pinned Garage image honours SSE-C on put, get, HEAD and copy and ignores SSE-S3, which the draft encrypt-object-store-data-at-rest weighs; a pin that changes either answer fails here
   use ExUnit.Case, async: true
 
+  @moduletag :integration_docker
+
   alias KitTest.S3
 
   setup_all do
