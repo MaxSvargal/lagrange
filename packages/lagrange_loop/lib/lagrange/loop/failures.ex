@@ -24,7 +24,7 @@ defmodule Lagrange.Loop.Failures do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Blocked, Crashes, Git, HostCheck, Inbox, Reap}
+  alias Lagrange.Loop.{Blocked, Crashes, Git, HostCheck, Inbox, Reap, Settle}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @oom "Failed with result 'oom-kill'"
@@ -88,7 +88,7 @@ defmodule Lagrange.Loop.Failures do
         at: last_at(mine) || loop.inserted_at,
         class: class,
         error: error(mine),
-        at_once: reread?(mine) or Enum.any?(mine, &(&1.kind == "worktree_failed")),
+        at_once: withdrawn?(mine) or Enum.any?(mine, &(&1.kind == "worktree_failed")),
         host: HostCheck.class(mine, limit),
         count:
           row
@@ -150,26 +150,27 @@ defmodule Lagrange.Loop.Failures do
   `transient` on an OOM kill or a signal, a harness fault or turn timeout,
   a platform crash, a slot that failed to prepare, a gate or a worktree
   placement that ended on the environment, on load or with exit 75, or a
-  host cause, and when its only failures are runs withdrawn because their
-  hold is read again (`coding-loop/FR-12413`); `merits` otherwise.
+  host cause, and when its only failures are runs the runner withdrew itself:
+  their hold is read again (`coding-loop/FR-12413`), their task is done on
+  main or they are retried (`coding-loop/FRB`); `merits` otherwise.
   """
   @spec class([struct()]) :: String.t()
   def class(events) do
-    if Enum.any?(events, &transient?/1) or reread?(events), do: "transient", else: "merits"
+    if Enum.any?(events, &transient?/1) or withdrawn?(events), do: "transient", else: "merits"
   end
 
-  defp reread?(events),
-    do: Enum.any?(events, &reread_event?/1) and not Enum.any?(events, &failure?/1)
+  defp withdrawn?(events),
+    do: Enum.any?(events, &own_withdrawal?/1) and not Enum.any?(events, &failure?/1)
 
-  defp reread_event?(%{kind: "skipped", data: %{"withdrawn" => _, "reason" => reason}}),
-    do: Blocked.reread?(reason)
+  defp own_withdrawal?(%{kind: "skipped", data: %{"withdrawn" => _, "reason" => reason}}),
+    do: Blocked.reread?(reason) or Inbox.done?(reason) or Settle.retried?(reason)
 
-  defp reread_event?(_event), do: false
+  defp own_withdrawal?(_event), do: false
 
   defp failure?(%{kind: "crashed"}), do: true
   defp failure?(%{kind: "verdict", data: %{"verdict" => v}}), do: v in ["stalled", "refused"]
   defp failure?(%{kind: "loop_ended", data: %{"outcome" => o}}), do: o in @failures
-  defp failure?(%{kind: "skipped", data: %{"withdrawn" => _}} = e), do: not reread_event?(e)
+  defp failure?(%{kind: "skipped", data: %{"withdrawn" => _}} = e), do: not own_withdrawal?(e)
   defp failure?(_event), do: false
 
   defp transient?(%{kind: "harness_fault"}), do: true

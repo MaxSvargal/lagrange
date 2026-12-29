@@ -64,7 +64,7 @@ defmodule Lagrange.Loop.TrainReview do
     do: {:waiting, "the loop still reviews the batch it landed"}
 
   defp due(root, range, opts) do
-    with [_ | _] <- entries(root, range),
+    with [_ | _] <- paths_read(root, range),
          nil <- cooling(root, range.from, opts[:now] || DateTime.utc_now()),
          nil <- daily(root, opts[:now] || DateTime.utc_now()),
          :ok <- Room.check(Keyword.take(opts, [:load_reader, :reading])),
@@ -408,12 +408,7 @@ defmodule Lagrange.Loop.TrainReview do
   # Each changed file of the range with its diff, the repository's generated files and prose left
   # out: library code first, by top directory.
   defp entries(root, range) do
-    left_out =
-      Gatehouse.Glob.to_regex([
-        "**/*.md",
-        "openspec/**",
-        "**/resource_snapshots/**" | Finish.left_out(root)
-      ])
+    left_out = left_out(root)
 
     for {from, to} <- range.segments,
         {path, diff} <- diffs(root, from, to),
@@ -423,11 +418,34 @@ defmodule Lagrange.Loop.TrainReview do
     |> Enum.sort_by(&{&1.top == "", &1.top, &1.path})
   end
 
-  defp diffs(root, from, to) do
-    diff = &Git.run!(root, ["-c", "core.quotepath=off", "diff", "--no-renames", &1, from, to])
-    names = "--name-only" |> diff.() |> String.split("\n", trim: true)
-    Enum.zip(names, "--patch" |> diff.() |> String.split(~r/^(?=diff --git )/m, trim: true))
+  # What `entries/2` would read, by name: a tick asks only whether there is any.
+  defp paths_read(root, range) do
+    left_out = left_out(root)
+
+    for {from, to} <- range.segments,
+        path <- names(root, from, to),
+        not Regex.match?(left_out, path),
+        do: path
   end
+
+  defp left_out(root) do
+    Gatehouse.Glob.to_regex([
+      "**/*.md",
+      "openspec/**",
+      "**/resource_snapshots/**" | Finish.left_out(root)
+    ])
+  end
+
+  defp diffs(root, from, to) do
+    patches = root |> diff("--patch", from, to) |> String.split(~r/^(?=diff --git )/m, trim: true)
+    Enum.zip(names(root, from, to), patches)
+  end
+
+  defp names(root, from, to),
+    do: root |> diff("--name-only", from, to) |> String.split("\n", trim: true)
+
+  defp diff(root, form, from, to),
+    do: Git.run!(root, ["-c", "core.quotepath=off", "diff", "--no-renames", form, from, to])
 
   defp top(path) do
     case Regex.run(@lib, path) do
