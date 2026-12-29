@@ -9,10 +9,10 @@ When `lagrange_loop_self_converge` names a mirror row, the post-receive hook of 
 - **WHEN** the unit takes the request
 - **THEN** the play runs once in the kept directory with that commit's roles, the row is green, the converged commit is the landed one, and nothing else of the commit is on the host
 
-#### Scenario: a landing that changes no role brings the steward's checkout to it {#deployment/FR-12260/S2}
+#### Scenario: a landing that changes no role moves the source record alone {#deployment/FR-12260/S2}
 - **GIVEN** the same host and a landed commit that changes only `lib/`
 - **WHEN** the unit takes the request
-- **THEN** the play runs once for the tasks of the steward's checkout alone, the `commit` line of the source record names the landed commit, and the row is green
+- **THEN** the only play is that of the steward's checkout, the `commit` line of the source record names the landed commit, and the row is green
 
 #### Scenario: a commit main lacks and one behind the converged commit are refused {#deployment/FR-12260/S3}
 - **GIVEN** requests that name a commit only a lane branch holds, the commit before the converged one, and shell text
