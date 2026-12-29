@@ -77,7 +77,7 @@ defmodule Gatehouse.Tests.CoverageTest do
   end
 
   describe "the coverage formatter" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     # The reader returns these in turn: at the start, at the module's start
     # and finish, and at the suite's end, where `Shop.Late` first grew.
