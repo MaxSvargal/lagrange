@@ -42,7 +42,14 @@
 
 ## 3. The orchestrator
 
-- [ ] 3.1 Write `coding-loop/FR-195/S1` to `S4` first in the plugin test, then add `references/person-gated.md` (the two ways, the question template with `cmd:`, the digest recipe, the terminal-tab fallback, the ledger and trailer rules) and amend `SKILL.md`'s role table, "Approvals" and "Never" lists to point to it, keeping the file under 300 lines and the push and production rule; verify S1 to S4 and `coding-loop/FR-120/S1` to `S3`. Oracle: a recipe that hashes the command with a trailing newline passes S1 and fails S2.
+- [x] 3.1 Write `coding-loop/FR-195/S1` to `S4` first in the plugin test, then add `references/person-gated.md` (the two ways, the question template with `cmd:`, the digest recipe, the terminal-tab fallback, the ledger and trailer rules) and amend `SKILL.md`'s role table, "Approvals" and "Never" lists to point to it, keeping the file under 300 lines and the push and production rule; verify S1 to S4 and `coding-loop/FR-120/S1` to `S3`. Oracle: a recipe that hashes the command with a trailing newline passes S1 and fails S2.
+  Verify: `lagrange-lane-run lagrange files:packages/gatehouse_openspec/test/claude_plugin_person_gate_skill_test.exs,packages/gatehouse_openspec/test/claude_plugin_test.exs`.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/person-gated.md -- the recipe hashes the command with a trailing newline
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_skill_test.exs -- "the printed recipe is the hook's digest"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/person-gated.md -- the terminal tab without the answer as its condition
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_skill_test.exs -- "the fallback needs the per-command answer"
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the "Never" list without the exception
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_skill_test.exs -- "the Never list keeps the person's own acts"
 - [ ] 3.2 {person: person/001-a-person-adds-the-first-person.md} A person adds the first `person_gated:` entries (the eight loop commands of `coding-loop/FR-195`) and any `standing_permissions:` to the `openspec:` section of `.gatehouse.exs`, after task 1.3 lands the settings. Verify `mix openspec.check` and `mix gatehouse.openspec.gate_export` exit 0 and the exported JSON lists the entries. {tier: standard}
   {no-behavior: a settings edit by the person}
 
