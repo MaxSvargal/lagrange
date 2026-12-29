@@ -613,6 +613,8 @@
       "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`gates/FR-026`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_node_modules_test.exs" =>
       "links a `node_modules/.bin` entry to a sibling package file, as npm does, never an ancestor (`testing/FR-2068`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_ready_test.exs" =>
+      "links a stub `mix` to the file `lagrange-mix` beside it, as a shim host does, never an ancestor (`coding-loop/FR-2128`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_warm_test.exs" =>
       "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1339`)",
     "ops/test/starter_warm_check_test.exs" =>
