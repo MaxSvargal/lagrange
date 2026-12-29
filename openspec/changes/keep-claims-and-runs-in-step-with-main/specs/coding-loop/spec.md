@@ -7,8 +7,10 @@ Each take and refresh of a claim on `refs/claims/<change>`
 record in the ref the holder branch's commit at that moment as `head` and,
 at the first take, the mirror's `main` commit as `base`. A claim whose
 `head` differs from its `base` and is reachable from the mirror's `main`
-SHALL count as none for every reader on every host, as a lapsed claim of
-`coding-loop/FR-344` does, with the reason `merged`; a claim not refreshed
+SHALL count as none, with the reason `merged`, once the report of its lane
+in the host's `lane_reports` ends the lane (its last marker is `NAME-DONE`,
+`NAME-FAILED` or an ending of the steward), or once it was not refreshed for
+`claim_lapse`. A landed hand-back alone SHALL free no change. A claim not refreshed
 for `claim_lapse` SHALL count as none with the reason `idle`. A claim whose
 holder begins with `freeze/` SHALL lapse by neither rule. When the watch
 first reads a claim that lapsed by either rule, it SHALL delete the ref
@@ -19,7 +21,7 @@ event naming the change, the holder, the reason and, for `merged`, the
 command SHALL be needed for either lapse.
 
 #### Scenario: a landed branch drops its claim {#coding-loop/FR-611/S1}
-- **GIVEN** a claim on C by `lane/x` taken at mirror `main` commit M0 and last refreshed with `head` H1, and a mirror `main` that now holds H1
+- **GIVEN** a claim on C by `lane/x` taken at mirror `main` commit M0 and last refreshed with `head` H1, a mirror `main` that now holds H1, and a lane report that ends in `x-DONE H1`
 - **WHEN** the watch ticks
 - **THEN** `refs/claims/C` is gone, one `claim_lapsed` event names C, `lane/x`, `merged` and H1, no inbox item is opened, and the start rule decides C as unclaimed
 
@@ -37,6 +39,11 @@ command SHALL be needed for either lapse.
 - **GIVEN** a claim on C by `lane/z` whose last refresh is seven hours old under the default `claim_lapse`, and whose `head` is not on the mirror's `main`
 - **WHEN** the watch ticks twice
 - **THEN** one `claim_lapsed` event names `idle`, one inbox item of `coding-loop/FR-344` names C, and the second tick adds neither
+
+#### Scenario: a landed hand-back keeps the claim of a lane that works on {#coding-loop/FR-611/S5}
+- **GIVEN** the claim of S1 five minutes old, and a report that ends in `x-READY H1`, or no report
+- **WHEN** the watch ticks, and ticks again once the claim was not refreshed for seven hours
+- **THEN** the first tick keeps the claim and starts nothing, and the second drops it as `merged` with no inbox item
 
 ### Requirement: `coding-loop/FR-612` - a commit that works on a change claims it for its branch
 

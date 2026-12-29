@@ -66,6 +66,7 @@ defmodule Lagrange.Loop.HandbacksTest do
     assert handback_keys(root) == []
   end
 
+  @tag scenario: "coding-loop/FR-10012/S3"
   test "a branch without a hand-back in its lane's report alerts nobody", %{root: root, dir: dir} do
     handback(root, "lane/base-1", "fix-it", 45)
     head = handback(root, "lane/fix-1", "new-it", 45)

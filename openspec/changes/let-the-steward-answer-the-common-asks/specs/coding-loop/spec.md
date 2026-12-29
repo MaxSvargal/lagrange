@@ -14,6 +14,8 @@ most `per_run` times (default 2) and then escalate, and all rule answers and
 closes of a UTC day SHALL stop at the policy cap `answers_per_day` (default
 60) with one `budget` escalation that day. The policy SHALL refuse an unknown
 rule and a rule on an action other than `:answer` or `:close`.
+A live pass SHALL read no hold, cap or other row of the database for an ask
+that is not open.
 
 #### Scenario: each rule answers its own kind of ask {#coding-loop/FR-1653/S1}
 - **GIVEN** asks of a base conflict, a wait on an earlier task of the same change (open on main, and ticked on main), a harness fault followed by a passed verdict, and an overflow whose rest fits and one whose rest does not
@@ -24,6 +26,11 @@ rule and a rule on an action other than `:answer` or `:close`.
 - **GIVEN** a live rule entry and open and closed asks of several runs
 - **WHEN** steward passes run
 - **THEN** each open ask is answered once, a closed ask never, a run past `per_run` escalates, and the day stops at `answers_per_day`
+
+#### Scenario: closed asks cost a pass no database read {#coding-loop/FR-1653/S3}
+- **GIVEN** a live rule entry and a stream of twelve asks, each closed
+- **WHEN** a steward pass runs
+- **THEN** it sends the database as many queries as a pass over an empty stream
 
 ### Requirement: `coding-loop/FR-1654` - the steward closes an ask its run can no longer take
 

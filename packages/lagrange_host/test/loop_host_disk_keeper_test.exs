@@ -481,6 +481,7 @@ echo "/dev/x 1000 900 100 90% /"
     assert File.exists?(Path.join(home, "lanes/live/mix.exs")), out
   end
 
+  @tag scenario: "deployment/FR-9183/S4"
   test "every pass removes an ended lane's build caches, however new, and nothing of another lane",
        %{tmp_dir: dir} do
     lanes = Path.join(System.tmp_dir!(), "dkl#{System.unique_integer([:positive])}")
