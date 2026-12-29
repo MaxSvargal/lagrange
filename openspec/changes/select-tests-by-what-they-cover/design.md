@@ -22,11 +22,20 @@ is running at that moment, or to the app's load set when none is
 state, the event and the reading, so the attribution is tested without
 `:cover`.
 
-Concurrency over-attributes, never under-attributes: two async modules that
-overlap share what either ran (`S2`). Running each file alone would be
-exact but costs one VM start per file (1612 files); the nightly run can pay
-for overlap, not for that. `testing/FR-12206` runs a file alone before it
-reports a link the map suggests.
+A reading is taken before the events that arrived meanwhile are read. ExUnit
+only casts its events, so tests run on while the recorder reads, and a module
+can start, run and finish between two readings. The growth of one reading
+therefore goes to every test file running before it and to every one started
+in the events read after it. It goes to the load set as well when no file was
+running before. What a helper ran before the first event has a call total
+above 0 at the first reading and goes to the load set.
+
+Concurrency then over-attributes and does not under-attribute: two async
+modules that overlap share what either ran (`S2`). Crediting growth only to
+the files running at the reading lost whole files on 2026-12-29, three runs of
+three. Running each file alone would be exact but costs one VM start per file
+(1612 files); the nightly run can pay for overlap, not for that.
+`testing/FR-12206` runs a file alone before it reports a link the map suggests.
 
 Alternatives: per test (`test_started`/`test_finished`): finer, but
 the graph's roots are test files, so the extra precision buys nothing.
