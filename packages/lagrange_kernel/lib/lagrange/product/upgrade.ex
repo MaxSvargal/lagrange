@@ -1154,16 +1154,13 @@ if Code.ensure_loaded?(Igniter) do
     end
 
     defp include_sources(igniter) do
-      apps = Map.values(Mix.Project.apps_paths() || %{}) ++ Path.wildcard(Path.join("apps", "*"))
-      apps = Enum.map(Enum.uniq(apps), &Path.join(&1, "{lib,test,config}/**/*.{ex,exs}"))
-
       if igniter.assigns[:test_mode?] do
-        Enum.reduce(
-          apps,
-          Igniter.include_all_elixir_files(igniter),
-          &Igniter.include_glob(&2, &1)
-        )
+        include_test_files(igniter)
       else
+        apps =
+          Map.values(Mix.Project.apps_paths() || %{}) ++ Path.wildcard(Path.join("apps", "*"))
+
+        apps = Enum.map(Enum.uniq(apps), &Path.join(&1, "{lib,test,config}/**/*.{ex,exs}"))
         folders = Igniter.Project.IgniterConfig.get(igniter, :source_folders)
 
         globs =
@@ -1171,6 +1168,16 @@ if Code.ensure_loaded?(Igniter) do
 
         read_sources(igniter, globs ++ apps)
       end
+    end
+
+    # Igniter's own test glob skips a project below a dot folder.
+    defp include_test_files(igniter) do
+      if igniter.assigns[:private][:included_all_elixir_files?],
+        do: igniter,
+        else:
+          igniter
+          |> Igniter.include_glob(GlobEx.compile!("**/*.*", match_dot: true))
+          |> Igniter.include_all_elixir_files()
     end
 
     # `platform/FR-373`
