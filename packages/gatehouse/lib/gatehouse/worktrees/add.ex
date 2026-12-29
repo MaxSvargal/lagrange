@@ -2,10 +2,9 @@ defmodule Gatehouse.Worktrees.Add do
   @moduledoc """
   A linked worktree that owns its `deps` and `_build` (`testing/FR-1024`):
   `git worktree add`, then `deps`, `_build/dev` and `_build/test` cloned from
-  the main checkout (`cp -c`, copy-on-write on APFS; elsewhere a plain copy,
-  its size printed first), then `mix deps.get` in the worktree to bring them
-  to its own `mix.lock`. On an existing worktree only what is missing is
-  cloned before `mix deps.get`.
+  the main checkout by `Gatehouse.Tree.clone/2`, then `mix deps.get` in the
+  worktree to bring them to its own `mix.lock`. On an existing worktree only
+  what is missing is cloned before `mix deps.get`.
   """
   @moduledoc tier: :internal
 
@@ -52,32 +51,8 @@ defmodule Gatehouse.Worktrees.Add do
   end
 
   defp clone(from, to, say) do
-    File.mkdir_p!(Path.dirname(to))
-
-    case :os.type() do
-      {:unix, :darwin} ->
-        case System.cmd("cp", ["-c", "-p", "-R", from, to], stderr_to_stdout: true) do
-          {_, 0} -> :ok
-          _ -> plain(from, to, say)
-        end
-
-      _ ->
-        plain(from, to, say)
-    end
-  end
-
-  defp plain(from, to, say) do
-    File.rm_rf!(to)
-
-    size =
-      case System.cmd("du", ["-sh", from], stderr_to_stdout: true) do
-        {out, 0} -> out |> String.split() |> hd()
-        _ -> "an unknown size"
-      end
-
-    say.("worktree: copying #{from} (#{size}), no copy-on-write here")
-    {_, 0} = System.cmd("cp", ["-p", "-R", from, to], stderr_to_stdout: true)
-    :ok
+    with {:error, out} <- Gatehouse.Tree.clone(from, to),
+         do: say.("worktree: #{from} was not copied: " <> String.trim(out))
   end
 
   defp deps_get(path) do

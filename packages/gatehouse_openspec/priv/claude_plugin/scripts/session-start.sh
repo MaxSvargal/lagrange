@@ -5,7 +5,8 @@
 # _build/gatehouse_prepared holds the lock's hash, the env and the steps that
 # passed (testing/FR-1069), then the deps and build paths set. A matching
 # stamp skips the steps it names; gatehouse.githooks always runs, and once a
-# step runs every later one does. A deps/ copied from the shared cache of this
+# step runs every later one does. Where mix is lagrange-mix a lone
+# gatehouse.githooks is a git config here, never a seat run (coding-loop/FR-2128). A deps/ copied from the shared cache of this
 # lock (its .gatehouse_deps_cache holds the first 16 hex digits of the lock's
 # sha256) needs no deps.get (testing/FR-1109); a deps/ or _build/ that links elsewhere is
 # first replaced by a clone of its own, copy-on-write where the disk allows,
@@ -122,16 +123,6 @@ elif [ $? -eq 2 ]; then
   context "$(kit_file "$dir") names $(head -n 1 "$(kit_file "$dir")"), which is not a directory, so this session keeps LAGRANGE_PATH=${LAGRANGE_PATH:-(unset)}. Write the kit checkout's absolute path there, or remove the file."
 fi
 
-# Copy-on-write where the disk allows: clonefile on macOS, a reflink on Linux.
-clone() {
-  if [ "$(uname -s)" = Darwin ]; then
-    cp -c -p -R "$1" "$2" 2>/dev/null && return 0
-  else
-    cp --reflink=auto -p -R "$1" "$2" 2>/dev/null && return 0
-  fi
-  rm -rf "$2" && cp -p -R "$1" "$2"
-}
-
 # testing/FR-1307: _build first, so the stamp removed is this checkout's
 # own and never the link target's.
 for link in _build deps; do
@@ -139,9 +130,10 @@ for link in _build deps; do
   target=$(readlink "$link")
   shared=$(cd -P "$link" 2>/dev/null && pwd) || shared=""
   rm -f "$link"
-  if [ -n "$shared" ]; then
-    clone "$shared" "$link"
+  if [ -n "$shared" ] && clone_tree "$shared" "$link"; then
     context "$dir/$link linked to $shared; this session builds in a copy of its own there, and $shared is left as it was."
+  elif [ -n "$shared" ]; then
+    context "$dir/$link linked to $shared, which could not be copied; the link is removed and $link starts empty."
   else
     context "$dir/$link linked to $target, which does not exist; the link is removed and $link starts empty."
   fi
@@ -161,7 +153,7 @@ if [ -n "$common" ] && [ "$(basename "$common")" = .git ] &&
   for seed in _build deps $modules; do
     [ -e "$seed" ] || [ -L "$seed" ] || [ ! -d "$main/$seed" ] && continue
     mkdir -p "$(dirname "$seed")"
-    clone "$main/$seed" "$seed" || continue
+    clone_tree "$main/$seed" "$seed" || continue
     if [ "$seed" = _build ]; then
       rm -f "$stamp"
       find _build -path '*/.mix/compile.erlang' -type f -delete 2>/dev/null
@@ -218,8 +210,20 @@ export_gate() {
   output=$(mix gatehouse.openspec.gate_export 2>&1) || failed gatehouse.openspec.gate_export "$output"
 }
 
+# coding-loop/FR-2128
+seat_hooks() {
+  [ "$(basename "$(readlink -f "$(command -v mix)")")" = lagrange-mix ] || return 1
+  local path
+  path=$(git config core.hooksPath) && [ -d "$path" ] && return 0
+  for path in packages/gatehouse/priv/githooks deps/gatehouse/priv/githooks; do
+    [ -d "$path" ] && git config core.hooksPath "$path" && return 0
+  done
+  return 1
+}
+
 if [ "${run[*]}" = gatehouse.githooks ]; then
-  output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
+  seat_hooks ||
+    output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
   export_gate
   exit 0
 fi

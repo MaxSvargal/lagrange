@@ -28,4 +28,26 @@ defmodule Gatehouse.Executable do
   @doc "The command to give `System.cmd/3` for `name`: its path from `find/1`, else `name` itself."
   @spec command(String.t()) :: String.t()
   def command(name), do: find(name) || name
+
+  @doc """
+  Whether the executable `name` (a name on `PATH` or a path) resolves, through its
+  links, to `lagrange-mix` (`coding-loop/FR-1919`): every mix command it runs builds
+  on a check host's seat, never here.
+  """
+  @spec seat_built?(String.t()) :: boolean()
+  def seat_built?(name) do
+    case System.find_executable(name) do
+      nil -> false
+      path -> Path.basename(resolved(path, 8)) == "lagrange-mix"
+    end
+  end
+
+  defp resolved(path, 0), do: path
+
+  defp resolved(path, hops) do
+    case File.read_link(path) do
+      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
+      {:error, _} -> path
+    end
+  end
 end

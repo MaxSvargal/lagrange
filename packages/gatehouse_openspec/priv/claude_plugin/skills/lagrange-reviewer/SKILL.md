@@ -33,20 +33,18 @@ command rejects.
    `openspec` checks and `mix precommit`. A reviewer runs no prepush, no
    `mix gatehouse.handback` (a whole prepush) and no full suite: they are
    refused with exit 77 (`gates/FR-1580`); the train or the loop runs the
-   one prepush. A finding that also
-   fails on the base alone is not the lane's: note it, do not send it
-   back. When the lane lands in a batch, skip this step:
-   `mix lagrange.land` merges the batch and runs the whole-tree checks
-   once.
+   one prepush. A finding that also fails on the base alone is not the
+   lane's: note it, do not send it back. When the lane lands in a batch,
+   skip this step: `mix lagrange.land` merges the batch and runs the
+   whole-tree checks once.
 3. **Verdict record.** A tree with a green recorded verdict is not
    checked again; a red one is refused. Never land a tree whose verdict
    is red or missing. (advisory: the verdict record is read by the landing, not by a gate step)
 4. **Protected paths.** The diff against the base edits none of:
    approved specs (the living specs tree), an approved change's
-   `contract.yaml`, the
-   principles, the git hooks directory, `.gatehouse.exs`, and no
-   approved change's proposal or specs. A proposed contract under a
-   draft's `proposed/` is fine.
+   `contract.yaml`, proposal or specs, the principles, the git hooks
+   directory, `.gatehouse.exs`. A proposed contract under a draft's
+   `proposed/` is fine.
 5. **Task records.** Every task ticked in the diff states its verify
    step, and a task that changed behaviour carries `Fault-injection:`
    and `Caught-by:` lines. A tick without them is a finding.
@@ -95,12 +93,11 @@ the work, not the story about it.
   accepted with a reason, or deferred as a draft change.
 - A diff that adds or edits a `design.md`: judge its `## Forward review`.
   Each answer holds a number with a unit, a bound or a named test.
-  An `n/a:` reason, or a two-way door, that a 10x size, a crash or a
-  re-entry would falsify is a blocking finding. A hot path has a
-  `MEASURED` baseline. Related changes names the `mix
-  gatehouse.openspec.related` hits it extends, supersedes or depends on,
-  or says why none applies; a parallel draft of an open change is a
-  blocking finding. Each option of a one-way door is real, with a case
+  An `n/a:` reason, or a two-way door, that a 10x size, a crash or a re-entry
+  would falsify is a blocking finding. A hot path has a `MEASURED` baseline.
+  Related changes names the `mix gatehouse.openspec.related` hits it extends,
+  supersedes or depends on, or says why none applies; a parallel draft of an
+  open change is a blocking finding. Each option of a one-way door is real, with a case
   where it wins, and the reuse option is present, its rejection naming a
   concrete gap.
 
@@ -189,14 +186,12 @@ over a red or missing verdict.
 - Decide an escalation item, or accept or reject a landed change.
 - Push, or deploy to production.
 - Write Cyrillic or other non-English text into code (a warning, never a refusal; specs, docs and messages are not judged). (check: text)
-- Append to a store by hand: a lesson goes through
-  `mix lagrange.lessons add`, and `mix gatehouse.stores` names every
-  store's writer.
+- Append to a store by hand: a lesson goes through `mix lagrange.lessons add`,
+  and `mix gatehouse.stores` names every store's writer.
 
 ## References
 
-- `references/checks.md`: each check's command, its fallback, and how to
-  tell a lane's finding from the base's.
+- `references/checks.md`: each check's command, its fallback, and how to tell a lane's finding from the base's.
 - `references/verdict.md`: the verdict's JSON and the hand-back reply.
 - `references/code-quality.md`: the code quality pass, each pattern with
   its Ash or Ecto fix.

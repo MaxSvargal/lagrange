@@ -6,7 +6,8 @@ When the lander's merge M has the tree its grade passed, it SHALL record M and
 that tree as a `precommit` pass in the base checkout's ledger before any push.
 A land grade that is the harness's (`coding-loop/FR-10177`) SHALL requeue the
 change; a red one stays the change's repair. A landing push refused only
-because the pushed commit has no recorded pass SHALL requeue the change with
+because the pushed commit has no recorded pass, or one killed at its time
+limit with the remote's base unmoved, SHALL requeue the change with
 the watch's backoff and one `harness:` item, and SHALL record no
 `finish_parked`. On each tick the watch SHALL requeue, once per change, a
 finish parked on a landing failure whose reason names a missing recorded pass.
@@ -25,6 +26,11 @@ finish parked on a landing failure whose reason names a missing recorded pass.
 - **GIVEN** a trunk pre-push that refuses every head with "precommit has no recorded pass on SHA"
 - **WHEN** a finished change lands
 - **THEN** the loop waits with one `finish_requeued` marked `landing: no_pass` and no `finish_parked`
+
+#### Scenario: a push killed at its time limit {#coding-loop/FR-10308/S5}
+- **GIVEN** a landing push whose git call is killed at its time limit, origin's base unmoved
+- **WHEN** a finished change lands
+- **THEN** the loop waits with one `finish_requeued` marked `landing: push_timeout` and no `finish_parked`
 
 #### Scenario: an old park is requeued once {#coding-loop/FR-10308/S4}
 - **GIVEN** an open `finish:C:land:OLD` question "the landing failed: ... has no recorded pass ..." of a parked loop

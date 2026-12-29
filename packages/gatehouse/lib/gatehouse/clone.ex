@@ -2,8 +2,8 @@ defmodule Gatehouse.Clone do
   @moduledoc """
   A tree copy that shares blocks where the file system takes a clone, and the
   probe that says when it cannot (`coding-loop/FR-10237`, `coding-loop/FR-10238`).
-  `copy/3` asks `cp` for a clone first (`-c` on macOS, `--reflink=auto` on
-  Linux) and falls back to a plain copy; it never fails over the clone.
+  `copy/3` runs `priv/bin/gatehouse-clone-tree` (`testing/FR-2057`), which
+  falls back to a plain copy; it never fails over the clone.
   `full_copy/2` probes a root once per BEAM with `cp --reflink=always` (`-c`
   on macOS) on a scratch file there.
   """
@@ -12,28 +12,22 @@ defmodule Gatehouse.Clone do
   alias Gatehouse.Executable
 
   @doc """
-  Copies `from` to `to` with `cp -p -R` and `opts[:flags]`, a clone where
-  `to`'s file system takes one; `opts[:cp]` is the `cp` to run. A partial target
-  of a failed clone is removed before the plain copy. Returns the last
-  `{output, status}` of `cp`.
+  Copies `from` to the absent `to`, whole or not at all and with its mtimes,
+  a clone where `to`'s file system takes one. `flags: ["-H"]` follows a
+  symlinked `from`; `opts[:cp]` is the path of the `cp` to run. Returns the
+  script's `{output, status}`.
   """
   @spec copy(Path.t(), Path.t(), keyword()) :: {String.t(), non_neg_integer()}
   def copy(from, to, opts \\ []) do
-    cp = opts[:cp] || Executable.command("cp")
-    plain = ["-p", "-R" | opts[:flags] || []] ++ [from, to]
-
-    case clone_flag() do
-      nil ->
-        System.cmd(cp, plain, stderr_to_stdout: true)
-
-      flag ->
-        with {_, status} when status != 0 <-
-               System.cmd(cp, [flag | plain], stderr_to_stdout: true) do
-          File.rm_rf(to)
-          System.cmd(cp, plain, stderr_to_stdout: true)
-        end
-    end
+    script = Application.app_dir(:gatehouse, "priv/bin/gatehouse-clone-tree")
+    args = (opts[:flags] || []) ++ [from, to]
+    System.cmd(script, args, env: cp_env(opts[:cp]), stderr_to_stdout: true)
   end
+
+  defp cp_env(cp) when is_binary(cp),
+    do: [{"PATH", Path.dirname(cp) <> ":" <> System.get_env("PATH", "")}]
+
+  defp cp_env(_none), do: []
 
   @doc """
   `nil` when a copy under `root` clones, or cannot be told; otherwise the
@@ -53,14 +47,6 @@ defmodule Gatehouse.Clone do
 
       result ->
         result
-    end
-  end
-
-  defp clone_flag do
-    case :os.type() do
-      {:unix, :darwin} -> "-c"
-      {:unix, :linux} -> "--reflink=auto"
-      _ -> nil
     end
   end
 

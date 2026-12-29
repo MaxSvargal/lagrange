@@ -230,6 +230,37 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     assert File.read!(ctx.log) =~
              ~r/\Awt \w+ gatehouse\.githooks\nwt \w+ gatehouse\.openspec\.gate_export\n\z/
+
+    shim = Path.join(ctx.bin, "lagrange-mix")
+    File.rename!(Path.join(ctx.bin, "mix"), shim)
+    File.ln_s!(shim, Path.join(ctx.bin, "mix"))
+    File.mkdir_p!(Path.join(ctx.worktree, "deps/gatehouse/priv/githooks"))
+    File.rm!(ctx.log)
+
+    assert {_, 0} = session(ctx, ctx.worktree)
+    assert File.read!(ctx.log) =~ ~r/\Awt \w+ gatehouse\.openspec\.gate_export\n\z/
+  end
+
+  @tag subject: "coding-loop/FR-2128/hook"
+  test "coding-loop/FR-2128 a prepared checkout whose mix is lagrange-mix sets its hooks without a run",
+       ctx do
+    shim = Path.join(ctx.bin, "lagrange-mix")
+    File.rename!(Path.join(ctx.bin, "mix"), shim)
+    File.ln_s!(shim, Path.join(ctx.bin, "mix"))
+    hooks = "deps/gatehouse/priv/githooks"
+    File.mkdir_p!(Path.join(ctx.worktree, hooks))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+    refute File.exists?(ctx.log)
+    assert String.trim(git(ctx.worktree, ["config", "core.hooksPath"])) == hooks
+
+    own = Path.join(ctx.tmp_dir, "own_hooks")
+    File.mkdir_p!(own)
+    git(ctx.worktree, ["config", "core.hooksPath", own])
+    assert {"", 0} = session(ctx, ctx.worktree)
+    refute File.exists?(ctx.log)
+    assert String.trim(git(ctx.worktree, ["config", "core.hooksPath"])) == own
   end
 
   @tag scenario: "testing/FR-1003/S6"

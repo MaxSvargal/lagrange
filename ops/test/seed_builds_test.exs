@@ -378,10 +378,11 @@ defmodule Ops.SeedBuildsTest do
       """)
     end
 
-    File.mkdir_p!(Path.join(main, "deps"))
-
-    {_, 0} =
-      System.cmd("cp", ["-R", Path.join(@root_deps, "elixir_make"), Path.join(main, "deps/")])
+    :ok =
+      Gatehouse.Tree.clone(
+        Path.join(@root_deps, "elixir_make"),
+        Path.join(main, "deps/elixir_make")
+      )
 
     assert :ok = Ops.Lanes.prepare_deps(wt, "mix", [{"HEX_OFFLINE", "1"}])
 

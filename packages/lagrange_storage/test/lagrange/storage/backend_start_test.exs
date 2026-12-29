@@ -1,7 +1,6 @@
 defmodule Lagrange.Storage.BackendStartTest do
   @moduledoc "A program started with a live input behaves the same where the workspace lives (`sandbox/FR-1560`)."
-  # Sync: node_global -- the fixture homes resolve through node-wide persistent terms
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.Storage.Backend

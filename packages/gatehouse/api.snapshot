@@ -119,6 +119,7 @@ fun Gatehouse.Events.signature/1
 fun Gatehouse.Events.write_context/2
 fun Gatehouse.Executable.command/1
 fun Gatehouse.Executable.find/1
+fun Gatehouse.Executable.seat_built?/1
 fun Gatehouse.Finding.blocks?/2
 fun Gatehouse.Finding.describe/1
 fun Gatehouse.Friction.record/3
@@ -286,6 +287,7 @@ fun Gatehouse.SkillBudget.settings/0
 fun Gatehouse.SkillBudget.settings/1
 fun Gatehouse.SourceCache.fetch/4
 fun Gatehouse.SourceCache.fetch/5
+fun Gatehouse.SourceCache.map/2
 fun Gatehouse.SourceCache.memoized/1
 fun Gatehouse.SourceCache.memoized/2
 fun Gatehouse.SourceCache.objects/2

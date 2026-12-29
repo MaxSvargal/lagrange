@@ -217,7 +217,7 @@ defmodule Lagrange.Loop.Warm do
     deps = Path.join(source, "deps")
 
     if File.dir?(deps) do
-      File.cp_r!(deps, Path.join(seed, "deps"))
+      :ok = Gatehouse.Tree.clone(deps, Path.join(seed, "deps"))
       names = dep_apps(deps)
 
       for env <- envs,

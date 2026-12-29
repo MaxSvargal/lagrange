@@ -4,7 +4,8 @@ defmodule Gatehouse.SourceRules.Shell do
   `stat -f` probed first, and bash 4 in operator scripts (`deployment/FR-084`),
   and the two ways a host script names an account instead of reading the map:
   a raw switch (`setpriv`, `sudo -u`, `runuser -u`, `deployment/FR-076`) and a
-  literal account name (`deployment/FR-075`).
+  literal account name (`deployment/FR-075`). Also a tree copy past the clone
+  script (`testing/FR-2058`).
 
   The scripts each rule covers are the project's, under `shell:` in
   `.gatehouse.exs`: `operator:` for the scripts the bash 3.2 rule covers and
@@ -25,6 +26,14 @@ defmodule Gatehouse.SourceRules.Shell do
   @bash4 ~r/(?:declare\s+-[a-zA-Z]*A|local\s+-[a-zA-Z]*A|\bmapfile\b|\breadarray\b|\$\{[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?(?:,,?|\^\^?)\})/
 
   @raw_switch ~r/(?:\bsetpriv\b[^\n]*--reuid(?:=|\s+)(?!\d)|\bsudo\b(?:\s+-[A-Za-z-]+)*?\s+(?:-[A-Za-z]*u\b|--user\b)|\brunuser\b(?:\s+-[A-Za-z-]+)*?\s+-u\s+(?!postgres\b|nobody\b))/
+
+  @clone_script "packages/gatehouse/priv/bin/gatehouse-clone-tree"
+  @shell_globs ["**/*.sh", "**/priv/bin/*"]
+  @elixir_globs ["**/*.{ex,exs}"]
+  @tree_copy "copy `deps` and `_build` with `Gatehouse.Tree.clone/2` or `#{@clone_script}`, which keep mtimes"
+  @tree_name ~r{(?<![\w.-])(?:_build|deps)(?![\w.-])}
+  @cp_command ~r/(?<![\w.-])cp\s[^;&|]*/
+  @recursive ~r/(?:\A|\s)-[A-Za-z]*[rR]/
 
   @impl true
   def rules do
@@ -53,8 +62,47 @@ defmodule Gatehouse.SourceRules.Shell do
         code_lines(&Regex.match?(@raw_switch, &1)),
         "switch accounts through `lagrange-as`, not `setpriv`, `sudo -u` or `runuser -u`"
       ),
-      rule("account_name_literal", &account_literal/1)
+      rule("account_name_literal", &account_literal/1),
+      only_in(
+        "shell_tree_copy",
+        @shell_globs,
+        code_lines(&shell_tree_copy?/1),
+        [@clone_script],
+        @tree_copy
+      ),
+      forbids("elixir_tree_copy", @elixir_globs, ast(&elixir_tree_copy?/1), @tree_copy)
     ]
+  end
+
+  defp shell_tree_copy?(line) do
+    @cp_command
+    |> Regex.scan(line)
+    |> Enum.any?(fn [command] ->
+      Regex.match?(@recursive, command) and Regex.match?(@tree_name, command)
+    end)
+  end
+
+  defp elixir_tree_copy?(
+         {:|>, _, [source, {{:., _, [{:__aliases__, _, [:File]}, copy]}, _, args}]}
+       )
+       when copy in [:cp_r, :cp_r!],
+       do: names_tree?([source | args])
+
+  defp elixir_tree_copy?({{:., _, [{:__aliases__, _, [:File]}, copy]}, _, args})
+       when copy in [:cp_r, :cp_r!],
+       do: names_tree?(args)
+
+  defp elixir_tree_copy?({{:., _, [{:__aliases__, _, [:System]}, :cmd]}, _, ["cp", args | _]}),
+    do: Enum.any?(strings(args), &Regex.match?(@recursive, &1)) and names_tree?(args)
+
+  defp elixir_tree_copy?(_node), do: false
+
+  defp names_tree?(ast), do: Enum.any?(strings(ast), &Regex.match?(@tree_name, &1))
+
+  defp strings(ast) do
+    ast
+    |> Macro.prewalker()
+    |> Enum.filter(&is_binary/1)
   end
 
   defp configured(name, keys, matcher, message) do

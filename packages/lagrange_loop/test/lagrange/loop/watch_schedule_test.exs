@@ -63,13 +63,13 @@ defmodule Lagrange.Loop.WatchScheduleTest do
     assert decision.start == []
     refute_received {:started, _, _, _}
     assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
-    assert reason =~ "held by loop #{String.slice(loop.id, 0, 8)} (waiting)"
+    assert reason == "task 1.1 waits on #{String.slice(run.id, 0, 8)}"
     assert events(loop, "start_refused") == []
   end
 
   @tag scenario: "coding-loop/FR-588/S2"
   test "a line of several changes takes one free slot" do
-    slots = %{dir: "/pool", size: 2, free: 1, parked: [], running: 1}
+    slots = %{dir: "/pool", size: 2, free: 1, waiting: 0, parked: [], running: 1}
     rows = [row("a", ["app"]), row("b", ["app"]), row("c", ["other"])]
 
     decision = Watch.decide(rows, ctx(%{slots: slots, line_tasks: 10}))
