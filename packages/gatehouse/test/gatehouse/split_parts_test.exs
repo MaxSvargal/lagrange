@@ -79,7 +79,9 @@ defmodule Gatehouse.SplitPartsTest do
         {"deployment/FR-499",
          "a browser that lacks a shared library fails naming it, with the converge as the next step"},
         {"the nightly proof's row",
-         "a proof service on another mirror prints a fail row and the probe exits 1"}
+         "a proof service on another mirror prints a fail row and the probe exits 1"},
+        {"deployment/FR-566", "a mirror-only row has its mirror row and no other"},
+        {"deployment/FR-566", "a checked-out row is still probed in full"}
       ]
     },
     %{

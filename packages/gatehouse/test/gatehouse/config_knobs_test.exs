@@ -4,7 +4,8 @@ defmodule Gatehouse.ConfigKnobsTest do
   alias Gatehouse.Config
 
   @packages Path.expand("../../..", __DIR__)
-  @set_for_children ~w(GATEHOUSE_HANDBACK GATEHOUSE_MUTANT GATEHOUSE_PREPARE_WAIT GATEHOUSE_TIER_SCENARIOS)
+  @set_for_children ~w(GATEHOUSE_CODE_LINKS GATEHOUSE_CODE_LINKS_ROOT GATEHOUSE_HANDBACK GATEHOUSE_HEAVY_NO_ROOM
+                        GATEHOUSE_MUTANT GATEHOUSE_PREPARE_WAIT GATEHOUSE_TIER_SCENARIOS)
   @loaded_alone ["gatehouse/lib/gatehouse/mutation/catch.ex"]
 
   defp sources do
