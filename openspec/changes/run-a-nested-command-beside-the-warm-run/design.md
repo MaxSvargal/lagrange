@@ -37,3 +37,27 @@ One predicate in the shim.
 ### Resource bounds
 
 The nested command lives in its parent's room and control group.
+
+### Recursion and re-entry
+
+A nested command may start a further one: it carries the same mark and runs beside the same parent. The shim is left at once each time, so it never waits for a lock its own parent holds.
+
+### Failure and degraded mode
+
+When the parent has ended, or the host has no warm checkout, the command takes its usual route.
+
+### Security and tenancy
+
+None: the same account runs the same tree.
+
+### Public interface
+
+None.
+
+### Observability
+
+A nested command writes no row of the seat queue; its time is part of the parent's step in the gate's verdict row.
+
+### Second and third step
+
+Count the seat queue's entries that a local run started; after this change there are none.
