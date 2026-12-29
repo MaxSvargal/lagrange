@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The hourly sweep of `/tmp/gl-*` fails only when a stale run directory remains, and names it (`deployment/FR-9360`): `find` exits 1 when a run that ends takes its directory away, so the unit failed with nothing wrong on 2026-12-29.
 - The restart of a running watch no longer reads `lagrange_repo_runtime_removed`, a result no task registers: a converge printed two ignored failures for each loop row that had not moved.
 - A self converge runs its modules on the host's own Python (`ansible_python_interpreter=/usr/bin/python3`); it found the one of uvx in root's cache, so each task of another account ended with "Permission denied" (2026-12-28, the first landing that changed a role). The landed commit's copy of `lagrange-self-converge` now takes over before it converges, so a fix of the helper needs no operator converge. Converge the loop hosts once to apply both.
 - A self converge of a landing that changes no role writes `ref main` beside the commit in the host's source record; it kept the ref of the last operator converge, which named another commit.

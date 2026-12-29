@@ -24,14 +24,14 @@ A nightly pass SHALL read every session transcript of the loop accounts changed 
 - **WHEN** `mix lagrange.loop metrics --waste` runs
 - **THEN** it prints a head line and 10 session lines, heaviest first; with `--scan DIR` it records the transcripts first, and with `--json` it prints the rows
 
-### Requirement: `coding-loop/FR-1668` - the health pass alerts on a session past a bound
+### Requirement: `coding-loop/FR-1668` - the health pass alerts on the sessions past a bound
 
-The health pass (`coding-loop/FR-1616`) SHALL find `waste:SESSION` for each session recorded in the last 24 hours whose rounds are over 100, peak context over 200,000 tokens, polls over 20, repeated reads over 5, or output bytes of one command class over 100,000, naming the session, its change and task, and each figure with its bound; a session on a bound or older than a day SHALL give none. It SHALL find `waste-draft:NAME` for each draft the pass wrote in the last 7 days. Each finding SHALL be an alert item of `coding-loop/FR-1617`.
+The health pass (`coding-loop/FR-1616`) SHALL find one `waste:sessions` for all sessions recorded in the last 24 hours whose rounds are over 100, peak context over 200,000 tokens, polls over 20, repeated reads over 5, or output bytes of one command class over 100,000. The finding SHALL give the number of those sessions, the number per bound, and for the three with the most weighted tokens the session, its change and task, and each figure with its bound; a session on a bound or older than a day SHALL not count. It SHALL find one `waste:drafts` for all drafts the pass wrote in the last 7 days, naming each class once with its bytes and path. Each finding SHALL be one alert item of `coding-loop/FR-1617`, its text revised by each pass.
 
 #### Scenario: a session past each bound {#coding-loop/FR-1668/S1}
-- **GIVEN** five sessions of the last day, each past one bound
+- **GIVEN** five sessions of the last day, each past a bound
 - **WHEN** the health pass runs
-- **THEN** it finds one `waste:SESSION` for each, naming the figure and the bound, and opens one alert item for it, kept once and resolved when the session is older than a day
+- **THEN** it finds one `waste:sessions` with the count 5, the count per bound and the costliest three, and opens one alert item for it; a sixth session revises that item and opens none, and the item is resolved when all are older than a day
 
 #### Scenario: a session inside its bounds {#coding-loop/FR-1668/S2}
 - **GIVEN** a session exactly on every bound, a quiet session and a session of two days ago with 500 rounds
@@ -39,9 +39,9 @@ The health pass (`coding-loop/FR-1616`) SHALL find `waste:SESSION` for each sess
 - **THEN** it finds none; a `limits` option overrides a bound
 
 #### Scenario: a draft the pass wrote {#coding-loop/FR-1668/S3}
-- **GIVEN** two `waste_draft` events of one draft in the last week
+- **GIVEN** two `waste_draft` events of one draft and one of another in the last week
 - **WHEN** the health pass runs
-- **THEN** it finds `waste-draft:NAME` once, naming the class, the bytes and the draft's path
+- **THEN** it finds `waste:drafts` once, naming each class once, its bytes and its draft's path
 
 ### Requirement: `coding-loop/FR-1669` - a command class that grows week over week opens or extends a draft change
 
