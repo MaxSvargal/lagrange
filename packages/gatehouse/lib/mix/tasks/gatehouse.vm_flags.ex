@@ -15,7 +15,6 @@ defmodule Mix.Tasks.Gatehouse.VmFlags do
 
   @impl Mix.Task
   def run(_argv) do
-    Mix.Task.run("compile")
     cpus = Gatehouse.HeavyRun.Seat.cpus()
     Mix.shell().info(Gatehouse.Budget.Schedulers.merge(System.get_env(), cpus: cpus))
   end

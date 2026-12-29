@@ -8,6 +8,10 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_prepush_seats_test.exs test/loop_host_prepush_test.exs test/loop_host_lane_gate_env_test.exs` green.
   Fault-injection: `lagrange-prepush` -- drop the budget and weight setenv lines
   Caught-by: `testing/FR-1478/S1` in `packages/lagrange_host/test/loop_host_prepush_seats_test.exs`
+- [x] 1.3 After 1.2, write the silent flags command first in `packages/lagrange_host/test/loop_host_prepush_seats_test.exs` (SCR-001); red while `lagrange-prepush` asks `mix gatehouse.vm_flags` between taking its seat and starting its unit. Then ask inside the unit for at most 60 s, keep the default flags with one log line when no answer comes, and let the task answer without a compile. Oracle: a call without a bound never reaches the gate. {tokens: 15000}
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_prepush_seats_test.exs test/loop_host_prepush_test.exs` green, in a container; `cd packages/gatehouse && mix test test/gatehouse/budget_schedulers_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- `vm_flags` asks without `timeout`
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_seats_test.exs -- "a flags command without an answer in time leaves the run its default flags"
 
 ## 2. The load-red rerun
 
