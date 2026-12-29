@@ -34,6 +34,6 @@ scenarios:
   - id: deployment/FR-9364/S4
     test: test/loop_host_mix_local_test.exs
     app: lagrange_host
-  - id: deployment/FR-12263/S1
+  - id: deployment/FR-12264/S1
     test: test/loop_host_lane_gate_ticket_test.exs
     app: lagrange_host

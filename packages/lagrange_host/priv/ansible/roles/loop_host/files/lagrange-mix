@@ -57,7 +57,7 @@
 #
 #   In an agent's own shell call (CLAUDECODE set, no LAGRANGE_MIX_MAX_WAIT_S) a run that found no seat after a quarter of
 #   that call's time limit (BASH_DEFAULT_TIMEOUT_MS, 120000) exits 75 with its place in the queue and the expected
-#   minutes; the place stays, and the same command of the same work tree takes it again (deployment/FR-12263).
+#   minutes; the place stays, and the same command of the same work tree takes it again (deployment/FR-12264).
 #
 #   A check host whose ssh exits 255 with "Permission denied (publickey" or "Host key verification failed" in its error
 #   output, or 128 with git-shell's "unrecognized command", refuses this host's key (coding-loop/FR-2253): that is no busy

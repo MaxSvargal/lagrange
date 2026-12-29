@@ -261,7 +261,7 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     eventually(fn -> ran(dir) == ["ran precommit 1"] end)
   end
 
-  @tag scenario: "deployment/FR-12263/S1"
+  @tag scenario: "deployment/FR-12264/S1"
   test "a run in a shell call of an agent returns its place and the minutes to a seat, and keeps the place",
        %{tmp_dir: dir, holder: holder} do
     row = Enum.join(~w(2026-12-29T10:00:00Z demo precommit t 0 1 1 1 600 0 0 precommit), "\t")
