@@ -33,7 +33,7 @@
 ## 8. Moved from deploy-every-product-with-the-framework-scripts
 
 - [ ] 8.1 After Axonn takes the pin and drops its scripts, run `mix host.deploy` and then `mix host.gateway` from the Axonn checkout. Verify that `readlink /opt/axonn/gateway/current` names the locked release, `lagrange-status` is all `ok`, and the tenants cluster logs no reserved-slot refusals. (from deploy-every-product-with-the-framework-scripts 8.1)
-  {person: person/001-deploy-axonn-and-switch-its-gateway.md}
+  {person: person/005-deploy-axonn-and-switch-its-gateway.md}
 
 ## 9. Moved from give-the-test-kits-engine-and-hosting-builders
 
@@ -47,7 +47,7 @@
 ## 11. Moved from lagrange-hosting-owns-its-gateway
 
 - [ ] 11.1 After Axonn takes the pin, `mix host.deploy` and `mix host.gateway` from the Axonn checkout; verify the deploy log shows the hosting steps, `readlink /opt/axonn/gateway/current` names the locked release, and `lagrange-status` is all `ok`. (from lagrange-hosting-owns-its-gateway 5.1)
-  {person: person/001-deploy-axonn-and-read-the-hosting-steps.md}
+  {person: person/006-deploy-axonn-and-read-the-hosting-steps.md}
 
 ## 12. Moved from let-extensions-contribute-routes-and-setup
 

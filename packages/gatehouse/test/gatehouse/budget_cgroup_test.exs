@@ -80,6 +80,48 @@ defmodule Gatehouse.BudgetCgroupTest do
     Enum.each(waiters ++ lanes, &Process.exit(&1, :kill))
   end
 
+  # prepush.slice of the check host on 2026-12-29: 62.7 GB of RAM, a 15 GB `memory.high`.
+  defp host!(dir, available) do
+    root =
+      tree!(
+        dir,
+        [{slice(), [{"memory.high", "#{15 * @gb}"}, {"memory.current", "#{4 * @gb}"}]}],
+        available
+      )
+
+    write!(
+      root,
+      "proc/meminfo",
+      "MemTotal: #{63 * 1024 * 1024} kB\nMemAvailable: #{div(available, 1024)} kB\n"
+    )
+
+    root
+  end
+
+  describe "the reserve is a share of what binds" do
+    @describetag scenario: "testing/FR-901/S1"
+
+    setup do
+      Gatehouse.Config.put_scoped(:env, %{})
+      :ok
+    end
+
+    test "a slice keeps a tenth of its own limit, at least 2 GB", %{tmp_dir: dir} do
+      assert %{available: available, reserve: reserve} = Budget.memory(host!(dir, 40 * @gb))
+      assert {available, reserve} == {11 * @gb, 2 * @gb}
+
+      inputs = %{cpus: 64, idle: nil, total: 63 * @gb, available: available, reserve: reserve}
+      inputs = Map.merge(inputs, %{disk: nil, docker: nil, db_connections: nil})
+      assert %{units: 4} = Budget.plan(inputs, cost: 2 * @gb)
+    end
+
+    test "a machine short of memory keeps its own tenth", %{tmp_dir: dir} do
+      assert %{available: available, reserve: reserve} = Budget.memory(host!(dir, 12 * @gb))
+      assert available == 12 * @gb
+      assert reserve == div(63 * @gb, 10)
+    end
+  end
+
   test "a level with no numeric limit is passed over and the machine's memory binds",
        %{tmp_dir: dir} do
     root =

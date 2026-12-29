@@ -16,4 +16,4 @@ lagrange_serve_static_sites:
     adopt: true   # the live file has no role header; the old text is kept as <name>.caddy.pre-adopt
 ```
 
-After the converge, `<name>.caddy.pre-adopt` holds your old text and the site answers as before. Task 4.5 of tasks.md.
+After the converge, `<name>.caddy.pre-adopt` holds your old text and the site answers as before. Task 46.1 of tasks.md.
