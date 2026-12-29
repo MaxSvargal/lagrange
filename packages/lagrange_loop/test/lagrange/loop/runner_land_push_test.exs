@@ -257,6 +257,30 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
       assert events(loop, "finish_parked") == []
       assert [%{data: %{"landing" => "no_pass"}}] = events(loop, HarnessVerdict.requeued())
     end
+
+    # The git shim answers a push as `timeout` does: exit 124 with nothing sent.
+    @tag scenario: "coding-loop/FR-10308/S5"
+    test "a landing push killed at its time limit requeues the change, never parks", %{dir: dir} do
+      {root, origin} = loop_world(dir, "precommit")
+      old = git!(origin, ["rev-parse", "main"])
+      shim = Path.join(dir, "git-shim")
+
+      File.write!(shim, """
+      #!/bin/sh
+      [ "$3" = push ] && exit 124
+      exec #{System.find_executable("git")} "$@"
+      """)
+
+      File.chmod!(shim, 0o755)
+      Gatehouse.Config.put_scoped(:git, shim)
+
+      {{:ok, :waiting, loop}, _} =
+        run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok 1"}}], review: [verdict("pass")])
+
+      assert git!(origin, ["rev-parse", "main"]) == old
+      assert events(loop, "finish_parked") == []
+      assert [%{data: %{"landing" => "push_timeout"}}] = events(loop, HarnessVerdict.requeued())
+    end
   end
 
   defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())
