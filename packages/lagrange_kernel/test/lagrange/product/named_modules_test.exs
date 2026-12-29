@@ -56,7 +56,7 @@ defmodule Lagrange.Product.NamedModulesTest do
     write(root, "lib/router.ex", """
     defmodule Shop.Router do
       if Application.compile_env(:shop, :test_routes) do
-        def page, do: LagrangeWeb.OnlyInTest
+        def first, do: LagrangeWeb.OnlyInTest
       end
 
       if Mix.env() == :test, do: def(other, do: LagrangeWeb.AlsoOnlyInTest)

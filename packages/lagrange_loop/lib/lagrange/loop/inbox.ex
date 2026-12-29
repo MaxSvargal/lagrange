@@ -791,6 +791,12 @@ defmodule Lagrange.Loop.Inbox do
           )
   end
 
+  @done "done on main at "
+
+  @doc "Whether `reason` is `withdraw_done/2`'s."
+  @spec done?(String.t()) :: boolean()
+  def done?(reason), do: String.starts_with?(reason, @done)
+
   @doc """
   Withdraws each waiting run of `root` whose task is ticked, or whose
   change is archived, in the tasks files as they stand at `ref`, the
@@ -814,7 +820,7 @@ defmodule Lagrange.Loop.Inbox do
 
         for run <- runs,
             done[run.change] == :all or run.task in List.wrap(done[run.change]),
-            do: withdrawn(root, run, "done on main at #{String.slice(sha, 0, 7)}")
+            do: withdrawn(root, run, @done <> String.slice(sha, 0, 7))
 
       {:error, {_, out}} ->
         Logger.warning("no run withdrawn as done on main: #{ref} cannot be read: #{out}")

@@ -11,7 +11,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   pass N`; a second conflict, a red or a failed relaunch opens one
   orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`. A report
   whose last line is `NAME-FAILED REASON` opens one orchestrator item
-  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`.
+  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`. A report the account cannot
+  read is left out, and the pass goes on with the others.
 
   A lane that still works (`coding-loop/FR-12414`) is offered too: `lane/NAME`
   checked out in a worktree of the repository, its report unended, its tip
@@ -99,7 +100,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   defp offer(root, dir, name, tip, opts) do
     outcome =
-      case (opts[:ship] || (&ship_cmd/2)).(root, tip) do
+      case (opts[:ship] || (&ship/2)).(root, tip) do
         {out, 0} -> "landed #{landed_sha(out, tip)}"
         {out, _} -> "refused: #{tail(out)}"
       end
@@ -124,8 +125,12 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   end
 
   defp last_match(path, regex) do
-    last = path |> File.read!() |> String.split("\n", trim: true) |> List.last()
-    (last && Regex.run(regex, last)) || nil
+    with {:ok, text} <- File.read(path),
+         last when is_binary(last) <- text |> String.split("\n", trim: true) |> List.last() do
+      Regex.run(regex, last)
+    else
+      _ -> nil
+    end
   end
 
   defp seen(root, dir, {name, why}, opts) do
@@ -158,7 +163,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   defp ship(root, dir, name, opts) do
     branch = "lane/" <> name
 
-    case (opts[:ship] || (&ship_cmd/2)).(root, branch) do
+    case (opts[:ship] || (&ship/2)).(root, branch) do
       {out, 0} ->
         {:landed, landed_sha(out, branch)}
 
@@ -169,7 +174,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     end
   end
 
-  defp ship_cmd(root, branch),
+  @doc "`mix lagrange.ship` of `branch`, a branch or a commit, at `root`: its output and exit status."
+  @spec ship(Path.t(), String.t()) :: {String.t(), non_neg_integer()}
+  def ship(root, branch),
     do:
       Spawn.cmd("mix", ["lagrange.ship", branch],
         cd: root,

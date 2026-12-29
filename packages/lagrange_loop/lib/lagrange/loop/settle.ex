@@ -413,6 +413,12 @@ defmodule Lagrange.Loop.Settle do
     end
   end
 
+  @retried "retried: "
+
+  @doc "Whether `reason` is that of a run withdrawn to be started again."
+  @spec retried?(String.t()) :: boolean()
+  def retried?(reason), do: String.starts_with?(reason, @retried)
+
   @doc "Closes the running `run` as stale for `reason` (`coding-loop/FR-12305`); its loop is the caller's to end."
   @spec close_live(Path.t(), struct(), String.t()) :: struct()
   def close_live(root, run, reason) do
@@ -425,7 +431,7 @@ defmodule Lagrange.Loop.Settle do
     do: decided(Decide.decide(root, {:run, run.id}, text, @by))
 
   defp apply_action(root, run, {verb, reason}) when verb in [:close, :retry] do
-    prefix = if verb == :retry, do: "retried: ", else: "settled: "
+    prefix = if verb == :retry, do: @retried, else: "settled: "
 
     effect = fn {:run, run, _item}, _answer ->
       Inbox.withdraw_run(root, run, prefix <> reason)

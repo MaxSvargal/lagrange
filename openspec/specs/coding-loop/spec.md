@@ -9622,3 +9622,63 @@ A waiting run whose ask is missing, empty or only whitespace SHALL be answerable
 - **GIVEN** a run that waits with an ask that is blank or only whitespace
 - **WHEN** a client answers it
 - **THEN** the answer is recorded and the run resumes; the inbox and the watch name it `the run waits with no recorded ask` instead of an empty text
+
+### Requirement: `coding-loop/FR-10157` - a returned landing's change starts before new work
+
+`Lagrange.Loop.Train.returned/1` SHALL give the changes whose newest handed event (`land_queued`, `land_returned`, `land_red`, `landed`) is `land_returned`. The watch SHALL order those changes before every other startable change, and order each group by `coding-loop/FR-492`, so a free slot resumes a returned run before it starts new work. A returned change SHALL still wait on a conflicting lock, the seat's target and the machine's limit.
+
+#### Scenario: a returned change takes the free slot {#coding-loop/FR-10157/S1}
+- **GIVEN** startable changes a, b and zz, a seat target of one free slot, and zz returned
+- **WHEN** the watch decides
+- **THEN** it starts zz; with nothing returned it starts a
+
+#### Scenario: the newest handed event decides {#coding-loop/FR-10157/S2}
+- **GIVEN** zz queued then returned, y returned then queued again, and x landed
+- **WHEN** the returned changes are read
+- **THEN** they are only zz
+
+### Requirement: `coding-loop/FR-10156` - the seat items name the lock holder most changes wait on
+
+`Lagrange.Loop.Seat.holder/1` SHALL pick, from the watch's waiting lines whose cause is `claim` (`coding-loop/FR-10155`), the holder whose locks the most changes wait on, naming it by its change when the line names one, the first by name on a tie, and nil when no line waits on a lock. The seat-idle item (`coding-loop/FR-564`) and the seat-busy item (`coding-loop/FR-2132`) SHALL append "N changes wait on locks held by H" and up to three of those locks to their reason, and SHALL carry the holder in their data.
+
+#### Scenario: the holder most changes wait on {#coding-loop/FR-10156/S1}
+- **GIVEN** waiting lines of 25-a on the migration lock and of 26-b on the path lock of `docs/roadmap.md`, both "held by loop:/home/gate/loops/resher for change 24-x", 27-c on a shape lock held by d's loop, and 28-e waiting on 24-x
+- **WHEN** the holder is picked
+- **THEN** it is 24-x with 2 changes and those two locks, and a line that only waits on a change names no holder
+
+#### Scenario: the seat-idle item names the holder {#coding-loop/FR-10156/S2}
+- **GIVEN** a seat 3 below its target for 35 minutes with those waiting lines
+- **WHEN** the seat-idle item opens
+- **THEN** its reason holds "2 changes wait on locks held by 24-x: the migration lock" and its data holds the holder 24-x with 2 changes
+
+### Requirement: `coding-loop/FR-2241` - a slot's git deps meet its mix.lock before a turn
+
+After the runner checks a run's branch out in its worktree, and before the
+run's first turn or an answer's turn, it SHALL compare the `HEAD` of each git
+dependency checked out under `deps/<name>` with the commit the worktree's
+`mix.lock` names. On a mismatch it SHALL bring that checkout to the locked
+commit from a local source first: the repository root's `deps/<name>`, another
+slot's of the same pool, or a warm seed's (`coding-loop/FR-446`) that holds
+the commit, by a `git fetch` from it and a detached checkout. When no local
+source holds it, the runner itself SHALL run its refetch (`mix deps.get`). It
+SHALL record one `slot_deps_synced` event naming each dependency moved, its
+old and new commit and its source. A mismatch left after the refetch SHALL
+hold the run before any turn with no ask, as `coding-loop/FR-10018` states,
+its `verdict` event naming each dependency and both commits; it SHALL NOT
+reach an agent's turn. A dependency `deps/` lacks
+is left to the preparation (`coding-loop/FR-447`, `coding-loop/FR-448`).
+
+#### Scenario: a stale dependency is taken from a local source {#coding-loop/FR-2241/S1}
+- **GIVEN** a worktree whose `mix.lock` pins `dep` at commit N, whose `deps/dep` holds commit O after the first task's turn, and a repository root whose `deps/dep` holds N
+- **WHEN** the runner starts the next task
+- **THEN** `deps/dep` holds N before the turn, the refetch did not run, and one `slot_deps_synced` event names `dep`, O, N and the root's `deps/dep`
+
+#### Scenario: a commit no local source holds goes to the runner's refetch {#coding-loop/FR-2241/S2}
+- **GIVEN** a slot whose `deps/dep` holds O against a lock at N, and a local source that holds only O
+- **WHEN** the slot's deps are brought to the lock
+- **THEN** the refetch runs once, `deps/dep` holds N, the move names `deps.get` as its source, and a second pass fetches nothing
+
+#### Scenario: a mismatch the refetch cannot mend holds the run with no ask {#coding-loop/FR-2241/S3}
+- **GIVEN** a worktree whose `deps/dep` holds O against a lock at N, no local source holding N, and a refetch that fails
+- **WHEN** the runner starts the next task
+- **THEN** the task's run is `waiting` with no ask on the hold `env:slot-deps` of `coding-loop/FR-10018`, its `verdict` event names `dep`, O and N, and the coder got no turn for that task
