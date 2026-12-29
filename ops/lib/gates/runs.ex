@@ -484,8 +484,16 @@ defmodule Ops.Gates.Runs do
                stderr_to_stdout: true
              ) do
           {_output, 0} -> Mix.shell().info("tree_guards: #{length(due)} files passed")
-          {output, _status} -> Mix.raise("tree_guards failed:\n" <> output)
+          {output, _status} -> Mix.raise("tree_guards failed:\n" <> from_first_failure(output))
         end
+    end
+  end
+
+  @doc "A suite's `output` from its first failure on; all of it when it names none."
+  def from_first_failure(output) do
+    case Regex.split(~r/^(?=\s*1\) test )/m, output, parts: 2) do
+      [_before, failures] -> failures
+      [_whole] -> output
     end
   end
 

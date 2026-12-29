@@ -70,4 +70,24 @@ defmodule Gatehouse.Tests.UnrelatedRedsTest do
     c = "test/shop/hosting/c_test.exs"
     assert UnrelatedReds.reached(root, [a, c], "main") == MapSet.new([a])
   end
+
+  @tag scenario: "testing/FR-2080/S4"
+  test "a red on the base's own tree counts in every proof of it", %{store: store} do
+    root = Fixture.write!("closure_project", "own-tree")
+    on_exit(fn -> File.rm_rf!(root) end)
+    GitFixture.repo!(root, %{})
+    a = "test/shop/hosting/a_test.exs"
+
+    for tree <- ["lane-a", "lane-b"], do: UnrelatedReds.judge(store, tree, %{a => "boom"}, @none)
+    assert UnrelatedReds.quarantine(store, a) != nil
+
+    for {proof, at} <- Enum.with_index(["main-a", "main-b"]) do
+      GitFixture.put!(root, "lib/shop/hosting/b.ex", "defmodule Shop.Hosting.B#{at} do\nend\n")
+      GitFixture.commit!(root, proof)
+      reached = UnrelatedReds.reached(root, [a], "main")
+
+      assert UnrelatedReds.judge(store, proof, %{a => "boom"}, reached) ==
+               %{red: [a], quarantined: []}
+    end
+  end
 end

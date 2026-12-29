@@ -60,4 +60,13 @@ defmodule Ops.Gates.TreeGuardsTest do
     step = Enum.find(Ops.Gates.list(:precommit), &(&1.name == "tree_guards"))
     assert Gatehouse.Step.load(step) == :steady
   end
+
+  test "a red run is told from its first failure on" do
+    noise = "Compiling 3 files (.ex)\nGenerated lagrange_ops app\n"
+    failure = "  1) test a guard (GuardTest)\n     boom\n"
+
+    assert Ops.Gates.Runs.from_first_failure(noise <> failure) =~ ~r/\A\s*1\) test a guard/
+    refute Ops.Gates.Runs.from_first_failure(noise <> failure) =~ "Compiling"
+    assert Ops.Gates.Runs.from_first_failure(noise) == noise
+  end
 end
