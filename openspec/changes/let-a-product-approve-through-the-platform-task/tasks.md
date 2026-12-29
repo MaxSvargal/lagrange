@@ -23,7 +23,7 @@
 - [x] 4.1 After 3.1, write `verification/FR-1117/S1` to `S3` first in the same file; S1 is red with 3.1 alone, which refuses an approved change with no proposed contract waiting. Then move the files of the proposed tests folder under `--reapprove` by design D5. Verify S1 to S3. Fault-injection plan: move without the named check; S2's `c_test.exs` moves and the test fails. Oracle: writing the status back to `approved` explicitly passes S1; a version that sets `in-progress` fails S1's status assertion, so S1 asserts the status byte for byte. {tier: standard}
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approve/plan.ex -- move a late test without the check that the contract names it
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs -- verification/FR-1117/S2 a late test no contract names moves nothing
-- [ ] 4.2 State in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/references/handback.md` where an agent writes a contract test after approval and that the hand-back names `--reapprove` for the orchestrator, by design D5; mirror it in `docs/agents/gates.md`. Verify `mix gatehouse.step prompt_names` and `mix docs.rules` report nothing new. {no-behavior: skill and doc text; no logic} {tier: standard}
+- [x] 4.2 State in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/references/handback.md` where an agent writes a contract test after approval and that the hand-back names `--reapprove` for the orchestrator, by design D5; mirror it in `docs/agents/gates.md`. Verify `mix gatehouse.step prompt_names` and `mix docs.rules` report nothing new. {no-behavior: skill and doc text; no logic} {tier: standard}
 
 ## 5. Gates
 
