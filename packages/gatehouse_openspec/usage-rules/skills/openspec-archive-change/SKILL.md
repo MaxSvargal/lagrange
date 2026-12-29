@@ -142,6 +142,9 @@ Archive a completed change in the experimental workflow.
      the change (`contract/<name>_test.exs`), and the path of the test that
      carries the behaviour now. Keep the rows sorted by change, then test.
 
+   `mix gatehouse.openspec.archive CHANGE` writes the rows and deletes the
+   directory itself once each contract test has a live test; by hand:
+
    Then delete the change's contract directory, support files and fixtures
    included, before the move: `git rm -r <changeRoot>/contract`.
    `contract.yaml` stays as the record of what was graded, and git history

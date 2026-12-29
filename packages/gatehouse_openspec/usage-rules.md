@@ -19,6 +19,8 @@
 - At archive, each contract test becomes a row of `<root>/promoted.tsv`
   (`change<TAB>test<TAB>live`) naming the live test that grades its
   behaviour, and the change's `contract/` directory is deleted.
+  `mix gatehouse.openspec.archive` does both, and refuses a contract test no
+  live test grades: copy it into the suite with its scenario ids first.
 - Key a test by its scenario id (`@tag scenario: "<cap>/FR-<n>/S<k>"`) or give
   the scenario a row in the `unlinked:` baseline.
 - Ask `Gatehouse.OpenSpec.Roadmap.planned?/3` and
