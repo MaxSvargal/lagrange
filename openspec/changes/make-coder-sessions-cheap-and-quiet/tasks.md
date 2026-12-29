@@ -1,10 +1,10 @@
 ## 1. Spend counts price (target: priced ramp-up at about 21% of the raw sum)
 
-- [ ] 1.1 Write `coding-loop/FR-1649/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs`. Then weigh `before_first_edit` in `Lagrange.Loop.Agent.Stream.figures/2` and keep `before_first_edit_raw`, read both in `packages/lagrange_loop/lib/lagrange/loop/status.ex`, and name the raw sum in the hold reason of `packages/lagrange_loop/lib/lagrange/loop/spend.ex` (design D1). Verify: the test file green on 178. {tokens: 40000} {tier: standard}
+- [x] 1.1 Write `coding-loop/FR-1649/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs`. Then weigh `before_first_edit` in `Lagrange.Loop.Agent.Stream.figures/2` and keep `before_first_edit_raw`, read both in `packages/lagrange_loop/lib/lagrange/loop/status.ex`, and name the raw sum in the hold reason of `packages/lagrange_loop/lib/lagrange/loop/spend.ex` (design D1). Verify: the test file green on 178. {tokens: 40000} {tier: standard}
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex` -- `before_first_edit` sums raw tokens again; S1 finds the raw figure.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` (`coding-loop/FR-1649/S1`).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs:45 -- the tokens before the first edit weigh by price (`coding-loop/FR-1649/S1`), left 103100, right 9000.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/spend.ex` -- the reason drops the raw sum; S2 finds it missing.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` (`coding-loop/FR-1649/S2`).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs:71 -- a spend hold names the weighted sum and the raw sum (`coding-loop/FR-1649/S2`).
 
 ## 2. A round cap per coder turn (target: no reading run past 32 rounds)
 
