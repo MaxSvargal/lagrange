@@ -139,6 +139,26 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
   end
 
+  @tag scenario: "coding-loop/FR-12414/S4"
+  test "the steward's own clone ships a lane only the loops' checkout holds", ctx do
+    %{tip: tip} = live(ctx)
+    git(~w(push -q origin :lane/one), ctx.root)
+    clone = Path.join(ctx.tmp_dir, "steward")
+    git(["clone", "-q", Path.join(ctx.tmp_dir, "origin.git"), clone], ctx.tmp_dir)
+    report(ctx, "one", ["work"])
+    ship = opts(fn -> {"landed: #{tip} at abc123\n", 0} end)
+
+    assert HandbackLand.check(clone, ctx.reports, ship) == []
+    held = [checkouts: [ctx.root]] ++ ship
+    assert HandbackLand.check(clone, ctx.reports, held) == [{"one", "landed abc123"}]
+    assert_received {:ship, ^tip}
+    assert git(["cat-file", "-t", tip], clone) == "commit"
+
+    report(ctx, "one", ["one-DONE #{tip}"])
+    assert HandbackLand.check(clone, ctx.reports, held) == [{"one", "one-LANDED abc123"}]
+    assert_received {:ship, ^tip}
+  end
+
   test "a done lane is shipped once and its report says it landed", ctx do
     report(ctx, "one", ["work", "one-DONE #{ctx.tip}"])
     opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)

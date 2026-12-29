@@ -364,7 +364,8 @@ defmodule Lagrange.Loop.Steward do
   defp land_handbacks(ctx) do
     with {:ok, profile} <- Lagrange.Loop.HostProfile.load(ctx.root) do
       config = Lagrange.Loop.Config.load(ctx.root)
-      HandbackLand.check(ctx.root, profile.lane_reports, config: config)
+      checkouts = Repository.loop_checkouts(ctx.repo)
+      HandbackLand.check(ctx.root, profile.lane_reports, config: config, checkouts: checkouts)
     end
   rescue
     e ->
