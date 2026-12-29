@@ -55,6 +55,7 @@ defmodule Lagrange.Loop.DoctorTest do
     assert Map.delete(lines, "sign-in") == %{
              "base" => "ok",
              "tools" => "ok",
+             "copies" => "ok",
              "environment" => "ok",
              "database" => "ok",
              "protocol" => "ok"

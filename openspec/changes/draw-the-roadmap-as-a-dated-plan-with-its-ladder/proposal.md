@@ -5,7 +5,7 @@ does every change start today? Where are the size and the time frames?
 Why is there no explicit ladder of dependencies and order? Only a couple
 show something, unclearly." The page draws what
 `monitoring-console/FR-003` asks
-(`openspec/changes/watch-the-platform-from-a-console-app/specs/monitoring-console/spec.md:62`):
+(`openspec/changes/archive/2026-12-29-watch-the-platform-from-a-console-app/specs/monitoring-console/spec.md:62`):
 a change not started begins at the latest end of its dependencies, and
 the console computes that itself
 (`apps/lagrange_console/lib/lagrange_console/schedule.ex:169`). A row with
@@ -85,4 +85,4 @@ per stream from the page.
 - `apps/lagrange_console/lib/lagrange_console_web/live/changes_live.ex` and
   the chart hook: lanes, whiskers, baselines, rungs, finish marks, the
   ladder and the unplaced list, in both language catalogues.
-- `openspec/changes/watch-the-platform-from-a-console-app/scr/`: one SCR.
+- `openspec/changes/archive/2026-12-29-watch-the-platform-from-a-console-app/scr/`: one SCR.

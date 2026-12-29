@@ -149,9 +149,14 @@ the person's for production. You never run them against production.
 ## Person steps
 
 - A step only a person runs (a protected path's commit, a granted push)
-  is a runbook, not a shell script: one check, commit, merge, push
-  or prepush step per line. `mix gatehouse.person RUNBOOK` runs it
-  and stops at the first failure.
+  is a runbook, not a shell script: one check, commit, merge, push,
+  prepush, approve or instruct step per line. `mix gatehouse.person
+  RUNBOOK` runs it and stops at the first failure; a second run skips
+  what is done.
+- A decision of the person is a runbook too, never a shell file:
+  `approve CHANGE...` takes them all in one commit, `instruct` records
+  their word. Run `mix gatehouse.person RUNBOOK --dry-run` first and
+  hand it over only when that exits 0. (advisory: no gate reads a hand-over)
 - With the seat's runner (`mix gatehouse.person queue install`, once):
   `mix gatehouse.person queue add RUNBOOK`, then
   `mix gatehouse.person queue approve NAME` when a standing grant covers

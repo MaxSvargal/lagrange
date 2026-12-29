@@ -55,6 +55,10 @@
 #   command, which takes the first of a free seat and the filled checkout. One it made is filled again at the caller's
 #   base when its mix.lock moved, and goes once no run used it for 7 days; one a person placed is only read.
 #
+#   In an agent's own shell call (CLAUDECODE set, no LAGRANGE_MIX_MAX_WAIT_S) a run that found no seat after a quarter of
+#   that call's time limit (BASH_DEFAULT_TIMEOUT_MS, 120000) exits 75 with its place in the queue and the expected
+#   minutes; the place stays, and the same command of the same work tree takes it again (deployment/FR-12264).
+#
 #   A check host whose ssh exits 255 with "Permission denied (publickey" or "Host key verification failed" in its error
 #   output, or 128 with git-shell's "unrecognized command", refuses this host's key (coding-loop/FR-2253): that is no busy
 #   host. It is left out of the run's hosts, said once with the fix, and logged as the row "build:refused:HOST CLASS"
@@ -65,10 +69,11 @@
 #
 #   A command that reads only the source tree runs at once in the caller's own tree, on the build that tree has
 #   (deployment/FR-9364): `format`, `gatehouse.openspec.task`, `gatehouse.openspec.tree_check`, `gatehouse.passed` of
-#   precommit or prepush, and `gatehouse.step` naming only readonly, test_integrity, task_ledger and source_rules. The
+#   precommit or prepush, and `gatehouse.step` naming only steps the project's gates declare steady and with no need of a
+#   compile. The
 #   middle two are what the pre-push hook asks of the caller's own objects and ledger, inside the pusher's time limit. So does `gatehouse.seat.install`, which registers the repository in this account's own
 #   file. It takes no seat, no room and no slot, and compiles nothing. One that cannot start so,
-#   with no build of its task, a formatter plugin that is not built or rule modules the project compiles itself, goes to a
+#   with no build of its task in the caller's build root or its work tree's `_build`, a formatter plugin that is not built or rule modules the project compiles itself, goes to a
 #   seat as above.
 #
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
@@ -86,6 +91,7 @@
 #   is the place the run was sent to, never a host to send it on from. So does a command a beam of this shim starts
 #   (LAGRANGE_MIX_RUN set) with a database server named in PGHOST: the seat would get neither the address nor the
 #   password, which hold beside the parent only.
+#   So does a command a run in the warm checkout starts there, while that run lives (deployment/FR-12263).
 #
 #   LAGRANGE_MIX_CLASS (main, land or lane, the default) is the seat class a run asks of the lane gate
 #   (`--class`, coding-loop/FR-1970); LAGRANGE_MIX_URGENT=1 with land asks `--urgent`.
@@ -123,6 +129,9 @@ slot_max="${LAGRANGE_MIX_SLOT_MAX_S:-7200}"
 ssh_cmd="${LAGRANGE_MIX_SSH:-ssh}"
 key="${LAGRANGE_MIX_KEY:-}"
 poll="${LAGRANGE_MIX_POLL_S:-15}"
+# An agent's own shell call (Claude Code sets CLAUDECODE in it) ends at a limit of its own.
+turn="" turn_wait=$((${BASH_DEFAULT_TIMEOUT_MS:-120000} / 4000))
+[ -z "${CLAUDECODE:-}" ] || [ -n "${LAGRANGE_MIX_MAX_WAIT_S:-}" ] || turn=1
 max_wait="${LAGRANGE_MIX_MAX_WAIT_S:-7200}"
 cache="${LAGRANGE_MIX_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/lagrange-mix}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/lagrange"
@@ -269,6 +278,14 @@ nested() {
     *) return 1 ;;
   esac
 }
+
+# A mix the run in the warm checkout started runs beside it at once (deployment/FR-12263): that run holds the checkout
+# until this one ends, so a seat or a local turn of its own would only be a second wait.
+beside_warm() {
+  case "${LAGRANGE_MIX_RUN:-}" in local:*) nested && [ -d "$warm" ] ;; *) return 1 ;; esac || return 1
+  case "$(pwd -P)/" in "$(readlink -f "$warm")"/*) ;; *) return 1 ;; esac
+}
+! beside_warm || exec "$real" "$@"
 
 # A cleanup of this machine's own worktrees frees the disk the floor measures: held by the floor or by a slot it would wait
 # for the room only it can make, and a check seat would clean its own clone instead.
@@ -455,6 +472,22 @@ read_only() {
 }
 read_only
 
+# The builds a command of the source tree may read, one "ROOT ENV" line each that holds lib/$1: the caller's, then its
+# work tree's own, MIX_ENV first. An account's copy of the tree's build may be an empty shell (deployment/FR-9364).
+builds() {
+  local r e
+  if [ -n "${MIX_BUILD_PATH:-}" ]; then
+    [ ! -e "$MIX_BUILD_PATH/lib/$1" ] || printf '%s %s\n' "$menv" "${MIX_BUILD_ROOT:-_build}"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  for r in "${MIX_BUILD_ROOT:-_build}" "$(git rev-parse --show-toplevel 2> /dev/null || echo .)/_build"; do
+    for e in ${MIX_ENV:-} dev test; do
+      [ ! -e "$r/$e/lib/$1" ] || printf '%s %s\n' "$e" "$r"
+    done
+  done | awk '!seen[$0]++'
+}
+
 # The first env, MIX_ENV or dev then test, whose build in the caller's directory holds lib/$1.
 built_env() {
   local e
@@ -466,10 +499,10 @@ built_env() {
 }
 
 # Runs a command of the source tree alone here, in the caller's tree on its build with no compile (deployment/FR-9364),
-# and exits with its code; returns when it is no such command or cannot start so. Its Mix task is called by module: a
+# and exits with its code; returns when it is no such command or no build of the tree can start it. Its Mix task is called by module: a
 # project's alias of the same name may compile the application first.
 in_place() {
-  local module="" app=gatehouse e build=. n run code
+  local module="" app=gatehouse e root build=. run code why=""
   [ -f mix.exs ] && [ "${args[0]:-}" = "$task" ] || return 0
   case "$task" in
     format) ;;
@@ -483,57 +516,59 @@ in_place() {
     gatehouse.step)
       module=Gatehouse.Step
       [ -n "${args[1]:-}" ] || return 0
-      for n in ${args[1]//,/ }; do
-        case "$n" in readonly | test_integrity | task_ledger | source_rules) ;; *) return 0 ;; esac
-      done
       ;;
     *) return 0 ;;
   esac
   [ -z "$module" ] || build="$app/ebin/Elixir.Mix.Tasks.$module.beam"
-  e="$(built_env "$build")" || return 0
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/lagrange-mix.XXXXXX")"
-  # It compiles nothing, so it does not wait for Mix's build lock while the same tree compiles.
-  run=(nice -n 19 env MIX_ENV="$e" MIX_OS_CONCURRENCY_LOCK=0 LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
-  if [ -n "$module" ]; then
-    run+=(run --no-start --no-compile --no-deps-check -e "$in_place_task" -- "$tmp/started" "$module" "${args[@]:1}")
-  else
-    : > "$tmp/started"
-    run+=("do" loadpaths --no-deps-check --no-compile + format --no-compile "${args[@]:1}")
-  fi
   # A command that reads its input from stdin leaves it whole for the route below.
   case " ${args[*]} " in *" - "*) cat > "$tmp/in" && exec < "$tmp/in" ;; *) : > "$tmp/in" ;; esac
-  "${run[@]}" < "$tmp/in" 2> "$tmp/err" &
-  echo $! > "$tmp/ssh.pid"
-  wait $!
-  code=$?
-  if [ ! -e "$tmp/started" ] ||
-    { [ -z "$module" ] && [ "$code" != 0 ] && grep -q 'Formatter plugin .* cannot be found\|Unknown dependency' "$tmp/err"; }; then
-    say "$task cannot run in place: $(grep -m 1 . "$tmp/err" | head -c 200)"
-    cleanup
-    return 0
-  fi
-  cat "$tmp/err" >&2
-  exit "$code"
+  while read -r e root <&5; do
+    rm -f "$tmp/started"
+    # It compiles nothing, so it does not wait for Mix's build lock while the same tree compiles.
+    run=(nice -n 19 env MIX_ENV="$e" MIX_BUILD_ROOT="$root" MIX_OS_CONCURRENCY_LOCK=0 LAGRANGE_MIX_RUN="local:$$"
+      GATEHOUSE_LOCAL_ONLY=1 "$real")
+    if [ -n "$module" ]; then
+      run+=(run --no-start --no-compile --no-deps-check -e "$in_place_task" -- "$tmp/started" "$module" "${args[@]:1}")
+    else
+      : > "$tmp/started"
+      run+=("do" loadpaths --no-deps-check --no-compile + format --no-compile "${args[@]:1}")
+    fi
+    "${run[@]}" < "$tmp/in" 2> "$tmp/err" 5<&- &
+    echo $! > "$tmp/ssh.pid"
+    wait $!
+    code=$?
+    if [ -e "$tmp/started" ] &&
+      { [ -n "$module" ] || [ "$code" = 0 ] || ! grep -q 'Formatter plugin .* cannot be found\|Unknown dependency' "$tmp/err"; }; then
+      cat "$tmp/err" >&2
+      exit "$code"
+    fi
+    why="$(grep -m 1 . "$tmp/err" | head -c 200)"
+  done 5< <(builds "$build")
+  [ -z "$why" ] || say "$task cannot run in place: $why"
+  cleanup
 }
 # The task's module and its arguments, called once the build is loaded; the file `started` tells the shim it was.
 # shellcheck disable=SC2016
 in_place_task='[started, module | args] = System.argv()
 names = if module == "Gatehouse.Step", do: String.split(hd(args), ",", trim: true), else: []
+names = names -- ~w(readonly test_integrity)
 steps =
-  if names -- ~w(readonly test_integrity) == [] do
+  if names == [] do
     []
   else
     config = Gatehouse.Config.read(Gatehouse.Config.root())
     Enum.flat_map([:precommit, :prepush], &Gatehouse.Gates.steps(&1, config))
   end
-case for(step <- steps, step.name in names, step.needs -- ["deps_own"] != [], do: step.name) do
+reads = for step <- steps, step.load == :steady, step.needs -- ["deps_own"] == [], do: step.name
+case Enum.reject(names, &(&1 != "deps_own" and &1 in reads)) do
   [] ->
     File.touch!(started)
     System.delete_env("MIX_OS_CONCURRENCY_LOCK")
     System.argv(args)
     Module.concat(Mix.Tasks, module).run(args)
   [name | _] ->
-    IO.puts(:stderr, "#{name} needs the project compiled")
+    IO.puts(:stderr, "#{name} needs the project compiled or is no step that only reads sources")
 end'
 in_place
 
@@ -555,6 +590,8 @@ head="$(git rev-parse -q --verify 'HEAD^{commit}')" || fallback "$top has no com
 prefix="$(git rev-parse --show-prefix)"
 repo="$(repo_name)"
 case "$repo" in '' | *[!A-Za-z0-9._-]*) fallback "no repository name for $top" ;; esac
+# The same command of this work tree takes its kept place again.
+[ -z "$turn" ] || ticket="mix-$(printf '%s\0' "$(id -u)" "$top" "$prefix" "$menv" ${args[@]+"${args[@]}"} | git hash-object --stdin)"
 if makes_room; then
   build="$(newest_build "$repo")" && on_build "$build"
   fallback "$repo has no cached build here"
@@ -799,7 +836,7 @@ refused() {
 # runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot. The loop's
 # VM never does: it leaves its newest cached build in `older`, else waits for a seat (coding-loop/FR-2170).
 remote() {
-  local spec="$1" code waited=0 said="" why pwhy first i h flag rc live rclass
+  local spec="$1" code waited=0 said="" place="" why pwhy first i h flag rc live rclass
   while :; do
     first="" why="" pwhy="" rc=3 live=0
     for i in "${!hosts[@]}"; do
@@ -850,6 +887,7 @@ remote() {
           why="$(gate_line)"
           why="every seat of $repo on $h is busy${why:+ ($why)}"
           case "$queued" in *" $h "*) ;; *) [ -z "$ticket" ] || queued="$queued $h " ;; esac
+          [ "$live" != 1 ] || place="$(sed -nE 's/^lagrange-lane-gate: run [^ ]+ of [^ ]+ queued /place /p' "$tmp/err")"
           ;;
         *)
           [ "$live" = 1 ] && return "$code"
@@ -874,6 +912,11 @@ remote() {
     if [ "$live" = 0 ] && [ "$rc" != 4 ]; then
       say "every check host refuses this host's key and the run cannot start here ($room_why); stopped"
       return 69
+    fi
+    if [ -n "$turn" ] && [ -n "$queued" ] && [ "$SECONDS" -ge "$turn_wait" ]; then
+      queued=""
+      say "no seat of $repo after $SECONDS s: ${place:-its place is not known}. The place is kept: go on with other work and run the same command again"
+      return 75
     fi
     [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo; stopped"; return 75; }
     [ -n "$said" ] || say "$pwhy and $room_why; this run waits for the first free seat"

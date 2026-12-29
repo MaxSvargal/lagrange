@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-12-29
+status: approved
+level: process
+skip_specs: true
+blast_radius: contained
+autonomy: attended
+stream: gates
+hold: each task converges or reads a real host, never a loop worktree
+hold_by: orchestrator

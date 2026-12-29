@@ -148,6 +148,8 @@ defmodule Gatehouse.OpenSpec.BackedEdgesTest do
     """)
 
     config(root, validate: ["true"])
+    git_init(root)
+    commit(root, "fixture")
 
     out = capture_io(fn -> Mix.Task.rerun("gatehouse.openspec.approve", ["posts", "--check"]) end)
     assert out =~ "would approve posts"

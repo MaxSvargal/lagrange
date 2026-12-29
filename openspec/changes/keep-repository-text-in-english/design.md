@@ -108,7 +108,7 @@ added.
 | File | Decision |
 |---|---|
 | `openspec/changes/archive/2026-10-29-declare-deliverables-with-spark/specs/agents/spec.md` | allowlisted: the archived record of `openspec/specs/agents/spec.md`, translated with it by task 4.1 |
-| `openspec/changes/read-a-products-openspec-dialect/specs/verification/spec.md` | translated: the scenario describes the non-English rule word instead of quoting it |
+| `openspec/changes/archive/2026-12-19-read-a-products-openspec-dialect/specs/verification/spec.md` | translated: the scenario describes the non-English rule word instead of quoting it |
 | `openspec/specs/agents/spec.md` | allowlisted: read-only to agents; a person translates it (task 4.1) |
 | `openspec/specs/assets/spec.md` | allowlisted: read-only to agents; a person translates it (task 4.1) |
 | `packages/gatehouse/lib/gatehouse/doc_rules.ex` | translated: the `rule_words` example uses German and French words |

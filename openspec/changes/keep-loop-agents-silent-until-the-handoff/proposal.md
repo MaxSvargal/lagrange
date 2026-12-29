@@ -261,7 +261,7 @@ None.
   `PostToolUse` hook `environment-hint.sh` and its entry in
   `hooks/hooks.json`, the lane protocol and orchestrator skills.
 - `ops`: a name-and-text check for the quiet rule across its three homes.
-- `openspec/changes/hand-the-orchestrator-to-a-fresh-session/scr/`: one
+- `openspec/changes/archive/2026-11-23-hand-the-orchestrator-to-a-fresh-session/scr/`: one
   SCR, `001-hand-off-before-compaction-not-after.md`, amending the
   trigger of `coding-loop/FR-198`.
 - `.gatehouse.exs`: `waste: [narration_bytes:]` and `digest: [bytes:]`.

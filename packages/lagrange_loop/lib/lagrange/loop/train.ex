@@ -9,13 +9,14 @@ defmodule Lagrange.Loop.Train do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Gatehouse.OpenSpec.Land.{Lock, Store}
-  alias Lagrange.Loop.{Git, Inbox, Land, Worktree}
+  alias Lagrange.Loop.{GateClass, Git, Inbox, Land, Verdict, Worktree}
   alias Lagrange.Loop.Store.Event
 
   require Ash.Query
 
   @handed ~w(land_queued land_returned land_red landed)
   @window 200
+  @relands 2
 
   @doc """
   Reads the mirror's heads under `land: [intake: PREFIX]`: queues each head
@@ -206,7 +207,9 @@ defmodule Lagrange.Loop.Train do
           loop_landed(root, config, event, head)
 
         %{"outcome" => "failed"} = outcome ->
-          loop_returned(root, event, outcome["step"], outcome["finding"])
+          if harness?(outcome),
+            do: reland(root, event, outcome, Enum.count(settled, &(&1["outcome"] == "requeued"))),
+            else: loop_returned(root, event, outcome["step"], outcome["finding"])
 
         _ when queued? ->
           :queued
@@ -218,6 +221,54 @@ defmodule Lagrange.Loop.Train do
 
     :ok
   end
+
+  # A gate step whose finding is the log's preamble or a named harness cause judged nothing
+  # of the branch (coding-loop/FR-10240).
+  defp harness?(%{"step" => step, "finding" => finding}) when step in ~w(handback prepush) do
+    case Verdict.classify(%{exit: 1, log: finding}) do
+      {:harness, "unknown"} -> GateClass.noise?(finding)
+      {owner, _cause} -> owner == :harness
+    end
+  end
+
+  defp harness?(_outcome), do: false
+
+  defp reland(root, event, _outcome, relands) when relands < @relands do
+    %{"branch" => branch, "lane" => lane} = event.data
+
+    case Queue.enqueue(root, branch, change: event.change, lane: lane) do
+      {:ok, _entry} -> :queued
+      {:error, finding} -> loop_returned(root, event, "queue", finding)
+    end
+  end
+
+  defp reland(root, event, outcome, _relands) do
+    %{"branch" => branch, "lane" => lane} = event.data
+
+    Inbox.open(root, %{
+      kind: "train",
+      addressee: "orchestrator",
+      change: event.change,
+      key: landing_key(event),
+      reason:
+        "#{event.change} is finished and reviewed; the harness failed its landing gate " <>
+          "#{@relands + 1} times (#{outcome["step"]}). " <>
+          land_command(root, branch, event.change, lane),
+      data: Map.take(outcome, ["branch", "head", "step", "finding"])
+    })
+
+    :held
+  end
+
+  defp landing_key(%{data: %{"branch" => branch, "head" => head}}),
+    do: "landing:#{branch}:#{head}"
+
+  @doc "The words that name `branch` and the command that lands it from `lane`, after `first`."
+  @spec land_command(Path.t(), String.t(), String.t(), Path.t(), String.t()) :: String.t()
+  def land_command(root, branch, change, lane, first \\ ""),
+    do:
+      "The branch is #{branch}; land it with, in #{root}: #{first}" <>
+        "mix gatehouse.land enqueue #{branch} --change #{change} --lane #{lane}"
 
   # coding-loop/FR-2070: a failed entry no waiting hand-off names leaves the queue with a
   # `superseded` outcome line and a `train` item naming its head and lane; a lane with
@@ -301,6 +352,7 @@ defmodule Lagrange.Loop.Train do
     tree = Git.run!(root, ["rev-parse", merge <> "^{tree}"])
     landed = %{"merge" => merge, "tree" => tree, "pushed" => pushed, "branch" => branch}
     loop_event(event, "landed", landed)
+    Inbox.close(root, landing_key(event))
     if not pushed, do: unpushed(root, event.change, merge, base)
     if merge != event.data["head"], do: landed_metric(root, event.change, branch, merge)
     remove_lane(root, event.data["lane"])
@@ -321,6 +373,7 @@ defmodule Lagrange.Loop.Train do
       "finding" => to_string(finding)
     })
 
+    Inbox.close(root, landing_key(event))
     remove_lane(root, event.data["lane"])
   end
 

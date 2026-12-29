@@ -247,15 +247,21 @@ defmodule Gatehouse.CommitGate do
     {_, 0} = git(root, ["worktree", "add", "-q", "--detach", dir, commit])
 
     try do
-      clone_build(root, dir)
-      link_deps(root, dir)
-      relink(root, dir)
+      :ok = warm(root, dir)
       {resolve(dir), shadow_env(root)}
     rescue
       error ->
         git(root, ["worktree", "remove", "--force", dir])
         reraise error, __STACKTRACE__
     end
+  end
+
+  @doc "Gives the copy `dir` of the checkout `root` its `_build` and `deps`."
+  @spec warm(Path.t(), Path.t()) :: :ok
+  def warm(root, dir) do
+    clone_build(root, dir)
+    link_deps(root, dir)
+    relink(root, dir)
   end
 
   defp shadow_env(root) do

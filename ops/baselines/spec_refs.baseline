@@ -62,6 +62,7 @@ config/runtime.exs
 config/test.exs
 ops/ansible/site.yml
 ops/host/deploy.sh
+ops/host
 
 # Drift: the requirement no longer holds and needs a change of its own.
 
@@ -99,6 +100,9 @@ ops/host.exs
 ops/ported_references.exs
 packages/ledger/lib/ledger/entry.ex
 lib/stock/lot.ex
+Axonn.Hosting.OrphanedStore
+Axonn.Hosting.ReapStorage
+Axonn.Hosting.Credentials
 
 
 # Illustrative: fixtures and examples in scenarios archived on 2026-11-14.
@@ -157,3 +161,71 @@ openspec/changes/C/tasks.md
 
 # Renamed to Lagrange.Loop.Stand.ReplayCli by prove-no-run-stalls-on-the-simulation-stand (coding-loop/FR-2188); coder-sessions follows when a change next edits it.
 Lagrange.Loop.ReplayCli
+# Planned: the directory of the turn modules coding-loop/FR-2179 names; the runner is still one file.
+packages/lagrange_loop/lib/lagrange/loop/runner/
+# Illustrative: fixtures and examples in scenarios archived on 2026-12-29.
+lib/shop/orders/place.ex
+lib/billing/invoice.ex
+lib/shop/orders/cancel.ex
+lib/shop/orders/
+lib/b/ledger.ex
+lib/new.ex
+lib/c/form.ex
+openspec/changes/repair-main-SHORT-N/
+lib/b.ex
+Fix.A
+lib/product.ex
+apps/web
+apps/core
+openspec/changes/fix-it/
+lib/c1.ex
+lib/c2.ex
+lib/app/priv
+apps/app/priv
+packages/p/lib/p/a.ex
+packages/p/test/p/a_test.exs
+packages/p/lib/
+lib/old.ex
+lib/mix/
+lib/foo.ex
+lib/bar.ex
+lib/baz.ex
+lib/qux.ex
+lib/acl.ex
+ops/x.ceiling
+openspec/changes/x/proposed/contract.yaml
+App.Ledger.post/2
+lib/a/post.ex
+lib/b/form.ex
+lib/a/
+lib/d/x.ex
+lib/report.ex
+packages/p/test/b_test.exs
+docs/guide.md
+ops/ceiling.tsv
+openspec/changes/c/contract.yaml
+openspec/changes/archive/2026-12-01-old/
+lib/visitor_sign_in/store/ecto.ex
+lib/landed_after_green.ex
+lib/fix.ex
+apps/one/assets/package-lock.json
+apps/two/assets/package-lock.json
+openspec/changes/c/contract/x_test.exs
+lib/d.heex
+lib/c.ex
+openspec/changes/archive/*/contract/**
+lib/ui_reach.ex
+config/ui_reachability
+Mix.Tasks.UiReach.Purge
+openspec/principles.md
+ops/baselines/new.tsv
+openspec/changes/archive/2026-12-08-c/
+openspec/changes/archive/2026-12-08-c/contract/c_test.exs
+openspec/specs/orders/spec.md
+openspec/changes/x/proposal.md
+lib/d.ex
+packages/*/_build/test
+packages/a/_build/test
+config/rates.tsv
+config/data
+openspec/changes/NAME/specs/CAPABILITY/spec.md

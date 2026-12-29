@@ -112,7 +112,8 @@ defmodule Lagrange.Loop.HostBehindTest do
     assert [_] = notified(ctx.dir)
 
     host_check(ctx)
-    assert [^item] = items(ctx.root)
+    assert [again] = items(ctx.root)
+    assert {again.id, again.seen} == {item.id, 2}
     assert [_] = notified(ctx.dir)
   end
 

@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.AccountsTest do
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.{Accounts, AccountState, HostProfile, Inbox, LimitHold, Preflight}
-  alias Lagrange.Loop.Agent.Cli
+  alias Lagrange.Loop.Agent.{Cli, Stream}
 
   defmodule PoolAgent do
     @moduledoc false
@@ -360,6 +360,72 @@ defmodule Lagrange.Loop.AccountsTest do
     assert DateTime.to_unix(LimitHold.until(one)) == reset
     assert LimitHold.until(two) == nil
     refute_received {:slept, _}
+  end
+
+  @billing "Claude Code can't use your Claude subscription, usually because a payment is past due"
+  @limit_line "You've hit your 5-hour limit · resets 11:10pm (Europe/Moscow)"
+
+  @call %{
+    "type" => "assistant",
+    "session_id" => "s1",
+    "message" => %{"id" => "m1", "usage" => %{"input_tokens" => 1000, "output_tokens" => 100}}
+  }
+
+  defp unmarked(text),
+    do: [%{"type" => "result", "is_error" => false, "result" => text, "session_id" => "s1"}]
+
+  @tag scenario: "coding-loop/FR-013/S7"
+  test "a billing refusal and a limit line in results not marked errors hold their accounts", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    [one, two, three] = for name <- ~w(one two three), do: Path.join(dir, name)
+    profile = profile!(dir, for(d <- [one, two, three], do: [name: Path.basename(d), dir: d]))
+
+    script =
+      ScriptedAgent.start([
+        %{write: %{"lib/a.ex" => "a"}, replay: [@call | unmarked(@billing)]},
+        %{replay: unmarked(@limit_line)},
+        %{write: %{"lib/a.ex" => "a"}}
+      ])
+
+    {{:ok, outcome, loop}, _} =
+      run_loop(root, ["c"], [],
+        profile: profile,
+        agent: PoolAgent,
+        agent_opts: [script: script, test: self(), refuse: %{}]
+      )
+
+    assert LimitHold.until(one) != nil
+    assert LimitHold.until(two) != nil
+    assert LimitHold.until(three) == nil
+
+    for account <- [one, two, three], do: assert_received({:turn_on, ^account, _})
+    refute_received {:turn_on, _, _}
+    assert outcome == :converged
+    assert ScriptedAgent.left(script) == []
+
+    assert ["quota", "rate_limit"] = for(e <- events(loop, "limit_hold"), do: e.data["kind"])
+
+    notices = Enum.filter(Inbox.items(root), &(&1.kind == "notice"))
+    assert [_, _] = notices
+    assert Enum.all?(notices, &(&1.addressee == "orchestrator"))
+    assert [_] = Enum.filter(notices, &(&1.reason =~ "quota refused on #{one};"))
+    assert [_] = Enum.filter(notices, &(&1.reason =~ "rate_limit refused on #{two};"))
+  end
+
+  @tag scenario: "coding-loop/FR-013/S7"
+  test "a result that only talks about limits or billing is no refusal" do
+    for text <- [
+          "Read `#{@billing}` as a refusal in `stream.ex`.",
+          "The runner now holds the account on \"#{@limit_line}\".",
+          "5-hour limit reached is now read as a refusal.",
+          "Added the usage limit to the billing page; a customer who reached the limit sees it."
+        ],
+        do: assert(Stream.limit(unmarked(text)) == nil)
+
+    for text <- [@billing, @limit_line, "5-hour limit reached"],
+        do: assert(%{source: :text, text: ^text} = Stream.limit(unmarked(text)))
   end
 
   @tag scenario: "coding-loop/FR-240/S7"

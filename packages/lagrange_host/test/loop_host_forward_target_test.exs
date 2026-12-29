@@ -253,9 +253,8 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
   end
 
   defp drain!(mirror) do
-    System.cmd("sh", ["hooks/post-receive"],
+    System.cmd("sh", ["-c", "sh hooks/post-receive </dev/null"],
       cd: mirror,
-      input: "",
       stderr_to_stdout: true,
       env: [{"LAGRANGE_FORWARD_WAIT", "1"}, {"GIT_DIR", "."}]
     )

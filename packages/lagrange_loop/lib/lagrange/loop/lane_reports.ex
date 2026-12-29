@@ -21,6 +21,39 @@ defmodule Lagrange.Loop.LaneReports do
   def finished?(dir, branch),
     do: List.last(markers(dir, branch)) not in [nil, "READY", "RELAUNCHED"]
 
+  @doc """
+  The hand-backs of the reports in `dir`, newest report first, as `{name, sha}`:
+  the commit of the last `READY` or `DONE` line that no `LANDED` line follows;
+  with them how many reports do not read (`coding-loop/FR-12412`).
+  """
+  @spec hand_backs(Path.t()) ::
+          {:ok, [{String.t(), String.t()}], non_neg_integer()} | {:error, File.posix()}
+  def hand_backs(dir) do
+    with {:ok, files} <- File.ls(dir) do
+      read =
+        for file <- files, Path.extname(file) == ".report" do
+          path = Path.join(dir, file)
+
+          with {:ok, text} <- File.read(path),
+               {:ok, %{mtime: mtime}} <- File.stat(path, time: :posix) do
+            name = Path.rootname(file)
+            {mtime, name, hand_back(name, text)}
+          end
+        end
+
+      {unread, read} = Enum.split_with(read, &match?({:error, _}, &1))
+      rows = for {_at, name, sha} <- Enum.sort(read, :desc), sha != nil, do: {name, sha}
+      {:ok, rows, length(unread)}
+    end
+  end
+
+  defp hand_back(name, text) do
+    ~r/^#{Regex.escape(name)}-(?:(?:READY|DONE)[ \t]+([0-9a-f]{7,40})|LANDED)\b/m
+    |> Regex.scan(text, capture: :all_but_first)
+    |> List.last([])
+    |> List.first()
+  end
+
   defp markers(dir, "lane/" <> name) do
     with false <- String.contains?(name, "/"),
          {:ok, text} <- File.read(Path.join(dir, name <> ".report")) do

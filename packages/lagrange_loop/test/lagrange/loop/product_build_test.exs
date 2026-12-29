@@ -4,6 +4,8 @@ defmodule Lagrange.Loop.ProductBuildTest do
   # tree moves on a compiler error, for one tick on a build that did not finish.
   use Lagrange.Loop.Case, async: false, reason: "captures the standard error of the whole VM"
 
+  import LagrangeTestKit.Env, only: [with_env: 1]
+
   alias Lagrange.Loop.{Inbox, ProductBuild}
 
   defp counting(result) do
@@ -170,7 +172,7 @@ defmodule Lagrange.Loop.ProductBuildTest do
     File.ln_s!(target, Path.join(runtime, "dev/lib/yamerl/include"))
     cmd = sequence([{@dep, 1}, {"", 0}])
 
-    LagrangeTestKit.Env.with_env(%{"MIX_BUILD_ROOT" => runtime})
+    with_env(%{"MIX_BUILD_ROOT" => runtime})
     assert ProductBuild.ensure(root, cmd: cmd) == :ok
 
     assert File.read!(Path.join(root, "_build/dev/lib/yamerl/include/yamerl_constr.hrl")) == "hrl"

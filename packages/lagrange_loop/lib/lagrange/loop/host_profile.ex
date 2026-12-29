@@ -42,6 +42,9 @@ defmodule Lagrange.Loop.HostProfile do
   loop's tenant their grants name (`coding-loop/FR-184`, `Lagrange.Loop.Providers`).
   `lane_reports` is the directory of the host's lane briefs and reports, whose
   done lanes the steward lands (`Lagrange.Loop.Steward.HandbackLand`); without it none.
+  `lane_queue` is the file of the lanes to launch next, one name first on each line,
+  and `mirrors` lists the host's bare repositories: `checkin` reads both
+  (`coding-loop/FR-12412`).
   """
   @moduledoc tier: :internal
 
@@ -73,7 +76,9 @@ defmodule Lagrange.Loop.HostProfile do
     :agent_seats,
     :providers,
     :tenant,
-    :lane_reports
+    :lane_reports,
+    :lane_queue,
+    :mirrors
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -575,7 +580,9 @@ defmodule Lagrange.Loop.HostProfile do
         ignore_units: [],
         providers: [],
         tenant: nil,
-        lane_reports: nil
+        lane_reports: nil,
+        lane_queue: nil,
+        mirrors: []
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -647,7 +654,13 @@ defmodule Lagrange.Loop.HostProfile do
        do: {:ok, v}
 
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
-  defp value(:lane_reports, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
+
+  defp value(key, v) when key in [:lane_reports, :lane_queue] and is_binary(v) and v != "",
+    do: {:ok, Path.expand(v)}
+
+  defp value(:mirrors, v) when is_list(v) do
+    if Enum.all?(v, &(is_binary(&1) and Path.type(&1) == :absolute)), do: {:ok, v}, else: :error
+  end
 
   defp value(:agent_seats, v) when is_binary(v) and v != "" do
     if Path.type(v) == :absolute, do: {:ok, v}, else: :error
@@ -767,6 +780,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:ignore_units), do: "expected a list of unit names"
   defp expected(:order), do: "expected a list of distinct repository names"
   defp expected(:agent_seats), do: "expected an absolute directory"
+  defp expected(:mirrors), do: "expected a list of absolute directories"
 
   defp expected(:effect_commands),
     do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"

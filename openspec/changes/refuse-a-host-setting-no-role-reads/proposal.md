@@ -16,7 +16,7 @@ lane gate's settings stop at `lagrange_loop_lane_gate_floor`
 (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:151`),
 and the name appears only in the design of the approved, unimplemented
 `bound-a-heavy-runs-schedulers-by-its-budget`
-(`openspec/changes/bound-a-heavy-runs-schedulers-by-its-budget/design.md:67`).
+(`openspec/changes/archive/2026-12-29-bound-a-heavy-runs-schedulers-by-its-budget/design.md:67`).
 The converge exited 0, so the host looked bounded and was not. The roles
 already treat one family of such names, the old `axonn_` prefix, by name
 (`packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml:5`);

@@ -22,7 +22,7 @@ defmodule LagrangeHost.LoopHostUnitRestartMovedTest do
       assert restarts(dir) == 1, out
       green = git(~w(rev-parse develop), cd: Path.join(dir, "srv/git/demo.git"))
       assert git(~w(rev-parse HEAD), cd: checkout) == green
-      assert {_, 1} = System.cmd("git", ~w(symbolic-ref -q HEAD), cd: checkout)
+      assert git(~w(symbolic-ref -q --short HEAD), cd: checkout) == "develop"
 
       calls = dir |> log() |> Enum.filter(&(&1 =~ ~r/daemon-reload|restart/))
       assert [reload, restart] = Enum.take(calls, -2)

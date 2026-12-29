@@ -63,24 +63,6 @@ gatehouse.openspec.task_commit --subject` SHALL be used as given.
 - **WHEN** `mix gatehouse.openspec.task_commit CHANGE 2.1 --subject "Café menu"` runs
 - **THEN** the commit's subject is `Café menu`
 
-### Requirement: `coding-loop/FR-608` - `rehearse --stale` rehearses every missing record
-
-In the workspace, `mix lagrange.loop rehearse --stale` SHALL select,
-besides the changes of `coding-loop/FR-389`, every open change that is
-not a draft and has no `rehearsal.txt`, whatever base the command
-resolves and whether or not the diff against it changes the loop's
-accounting.
-
-#### Scenario: a missing record with no accounting diff {#coding-loop/FR-608/S1}
-- **GIVEN** a checkout at its base's commit, an approved open change with no `rehearsal.txt`, a draft with none, and an approved change whose record names this lib tree
-- **WHEN** the workspace's selector for `rehearse --stale` runs
-- **THEN** it selects the approved change with no record and neither of the others
-
-#### Scenario: a base that cannot be resolved {#coding-loop/FR-608/S2}
-- **GIVEN** a checkout whose base names no commit, and an approved open change with no `rehearsal.txt`
-- **WHEN** the workspace's selector for `rehearse --stale` runs
-- **THEN** it selects that change
-
 ### Requirement: `coding-loop/FR-609` - `resume --change` hands a failed or stalled change back to the watch
 
 `mix lagrange.loop resume --change NAME [--by orchestrator]` SHALL, besides

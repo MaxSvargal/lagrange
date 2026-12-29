@@ -36,7 +36,7 @@ defmodule Lagrange.Loop.HarnessRedRerunTest do
       findings: [
         %{
           step: step,
-          file: "test/a_test.exs",
+          file: "lib/a.ex",
           line: 3,
           message: "failed",
           fix: nil,

@@ -11,10 +11,10 @@
   Verify: with `.githooks/pre-commit` from SCR-001 (accepted 2026-11-06), `cd packages/gatehouse && mix test test/gatehouse/githooks_pre_commit_test.exs test/gatehouse/commit_msg_repair_test.exs` passes 8 of 8, none skipped; with no hook S1 and S2 fail. Oracle one (format and add every staged file) fails S2 at :96; oracle two (a hook that always runs `mix format --check-formatted`) fails S3 at :114 and S1 at :85.
   Fault-injection: packages/gatehouse/priv/githooks/pre-commit -- every staged file is taken as fully staged (`if true` in place of `git diff --quiet`), so a partly staged file is formatted and staged
   Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs:96 -- "verification/FR-1101/S2 a staged file with unstaged edits is refused and left as it was"
-- [x] 2.2 Name the hook in `docs/agents/gates.md` beside `commit-msg`, with its rule that a partly staged file is refused, not formatted. Verify `mix docs.rules` passes.
+- [x] 2.2 Name the hook in `docs/agents/gates.md` beside `commit-msg`, with its rule that a partly staged file is refused, not formatted. Verify `mix docs.rules` passes. {no-behavior: docs}
   {no-behavior: documentation}
   Verify: `docs/agents/gates.md` names the `pre-commit` hook beside `commit-msg` under Commit, with `verification/FR-1101` as its check; `mix docs.rules` exits 0 (53 rules, 38 unenforced, ceiling 38). The page was over its byte row on the base and stays a `reported:` line.
-- [x] 2.3 Measure the hook's added commit time on a warm build, 3 runs with one staged `.ex` file and 3 with none, and write the medians into the design's Risks as `MEASURED <date>`. Target: under 3 s with one file, under 0.1 s with none.
+- [x] 2.3 Measure the hook's added commit time on a warm build, 3 runs with one staged `.ex` file and 3 with none, and write the medians into the design's Risks as `MEASURED <date>`. Target: under 3 s with one file, under 0.1 s with none. {no-behavior: a measurement}
   {no-behavior: measurement only}
   Verify: 3 runs each on a warm build, load average 4 to 6, the hook run from the top level with a comment line added to `packages/gatehouse/lib/gatehouse/githooks.ex` and staged, then restored: one file 2.12, 1.65, 1.78 s (median 1.78 s, under 3 s); none 0.02, 0.03, 0.02 s (median 0.02 s, under 0.1 s). Written into the design's Risks and `docs/agents/measurements.md` as MEASURED 2026-11-06.
 
@@ -39,7 +39,7 @@
   Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin_stop_test.exs test/claude_plugin_test.exs` 13 of 13 and 23 of 23; 0 of 12 before the hook existed. Second oracle: deleting the `stop_hook_active` line fails only S3 at :182.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/stop-on-running-job.sh -- dropped the reduce that removes finished and stopped jobs, so any background start blocks
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_stop_test.exs:149 -- "verification/FR-1104/S2 a job whose completed notification follows lets the stop through"
-- [x] 4.2 Add the harness rules of design D6 to the `lagrange-lane-protocol` skill and raise its version as `coding-loop/FR-147` requires. Verify the skill's existing tests and `mix docs.rules`.
+- [x] 4.2 Add the harness rules of design D6 to the `lagrange-lane-protocol` skill and raise its version as `coding-loop/FR-147` requires. Verify the skill's existing tests and `mix docs.rules`. {no-behavior: skill text}
   {no-behavior: skill text}
   Verify: `lagrange-lane-protocol/SKILL.md` gains a "Harness" section with D6's seven rules (134 lines); the plugin's version, which versions its skills, goes from 0.1.0 to 0.2.0. `mix test test/claude_plugin_test.exs test/skills_install_test.exs` 37 of 37, `ops/test/orchestrator_skill_names_test.exs` 8 of 8, `mix docs.rules` exits 0.
 
@@ -52,6 +52,6 @@
 
 ## 6. Gates
 
-- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate remove-the-places-agents-get-stuck --strict`. Verify each exits 0.
+- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate remove-the-places-agents-get-stuck --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
   {no-behavior: gate runs; no logic}
   Verify: on the lane head `mix precommit` exits 0 (last row `dead_paths ok`), `mix gatehouse.openspec.ids` prints `id collisions: 0`, and `openspec validate remove-the-places-agents-get-stuck --strict` prints `Change 'remove-the-places-agents-get-stuck' is valid`. Task 5.1 stays open on the owner's Open Question 1; 1.1, 2.1 and 3.2 were ticked once SCR-001's hooks were applied.

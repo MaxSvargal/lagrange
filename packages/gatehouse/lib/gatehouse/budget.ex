@@ -25,6 +25,7 @@ defmodule Gatehouse.Budget do
           idle: float() | nil,
           total: non_neg_integer() | nil,
           available: non_neg_integer() | nil,
+          reserve: non_neg_integer(),
           disk: non_neg_integer() | nil,
           docker: %{memory: non_neg_integer(), cpus: pos_integer()} | nil,
           db_connections: pos_integer() | nil
@@ -44,11 +45,14 @@ defmodule Gatehouse.Budget do
   @doc "This machine's inputs: schedulers, the idle share of the CPU, free memory, free disk, the Docker VM and the test DB's connections."
   @spec inputs(keyword()) :: inputs()
   def inputs(opts \\ []) do
+    memory = memory()
+
     %{
       cpus: System.schedulers_online(),
       idle: idle(),
       total: total(),
-      available: available(),
+      available: memory.available,
+      reserve: memory.reserve,
       disk: disk(),
       docker: docker(),
       db_connections: Keyword.get(opts, :db_connections)
@@ -67,7 +71,7 @@ defmodule Gatehouse.Budget do
   @spec plan(inputs(), keyword()) :: plan()
   def plan(inputs, opts \\ []) do
     cost = Keyword.get(opts, :cost, @fallback["lane"])
-    reserve = Keyword.get_lazy(opts, :reserve, fn -> reserve(inputs) end)
+    reserve = Keyword.get_lazy(opts, :reserve, fn -> inputs[:reserve] || reserve(inputs) end)
     total_cases = opts[:total] || total_cases(inputs)
 
     bounds =
@@ -169,7 +173,7 @@ defmodule Gatehouse.Budget do
   def started_child_env(env, units),
     do: child_env(Map.put(env, "ERL_AFLAGS", Gatehouse.Budget.Schedulers.started(env)), units)
 
-  @doc "The memory kept free: `GATEHOUSE_MEM_RESERVE` (MB), else a tenth of the machine, at least 2 GB."
+  @doc "The memory kept free: `GATEHOUSE_MEM_RESERVE` (MB), else a tenth of `:total`, the machine's or a control group's limit, at least 2 GB."
   def reserve(inputs) do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_MEM_RESERVE") || "") do
       {mb, ""} when mb >= 0 -> mb * @mb
@@ -183,6 +187,34 @@ defmodule Gatehouse.Budget do
       mb when is_integer(mb) and mb > 0 -> mb * @mb
       _ -> fallback(kind)
     end
+  end
+
+  @doc """
+  The free memory that binds a plan and the reserve kept out of it
+  (`testing/FR-901`): of the machine and each limited group up the run's own
+  control group, the one whose room less `reserve/1` of its own size is least.
+  """
+  @spec memory() :: %{available: non_neg_integer() | nil, reserve: non_neg_integer()}
+  def memory do
+    case :os.type() do
+      {:unix, :linux} -> memory("/")
+      _ -> %{available: available(), reserve: reserve(%{total: total()})}
+    end
+  end
+
+  # Read under `root`. Public for its test, which reads a fake root.
+  @doc false
+  @spec memory(Path.t()) :: %{available: non_neg_integer() | nil, reserve: non_neg_integer()}
+  def memory(root) do
+    machine = %{room: meminfo(root, "MemAvailable"), limit: meminfo(root, "MemTotal")}
+    levels = root |> cgroup_chain() |> Enum.flat_map(&level(root, &1))
+
+    [machine | levels]
+    |> Enum.filter(& &1.room)
+    |> Enum.map(&%{available: &1.room, reserve: reserve(%{total: &1.limit})})
+    |> Enum.min_by(&(&1.available - &1.reserve), fn ->
+      %{available: nil, reserve: reserve(%{total: machine.limit})}
+    end)
   end
 
   defp fallback(kind), do: Map.get(@fallback, kind, @fallback["step"])

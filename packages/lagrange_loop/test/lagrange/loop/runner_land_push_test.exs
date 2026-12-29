@@ -1,5 +1,5 @@
 # protects: coding-loop/FR-032 a landed main is pushed to main and green in one atomic leased push
-# protects: coding-loop/FR-600 a landing moves green only on a prepush of the exact tree
+# protects: coding-loop/FR-600 a landing pushes main alone and leaves green to the host's check
 # protects: coding-loop/FR-10026 a red main refuses no landing path; only the merged tree's gate does
 # protects: coding-loop/FR-10308 a landing records M's precommit pass before its push, and a push
 # refused for a missing pass or a land grade the harness failed requeues, never parks
@@ -89,6 +89,7 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     - **THEN** its level is kept
     """
 
+    @tag scenario: "coding-loop/FR-600/S1"
     test "a prepush landing leaves green to the host's check", %{dir: dir} do
       {root, origin} = loop_world(dir, "prepush")
       green = git!(origin, ["rev-parse", "green"])

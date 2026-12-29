@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.ApproveReplayTest do
-  # protects: verification/FR-9156 the readonly step passes what an approval wrote
+  # protects: verification/FR-9156, verification/FR-9170 the readonly step passes what an approval wrote
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -108,5 +108,82 @@ defmodule Gatehouse.OpenSpec.ApproveReplayTest do
              "Approved-By: orchestrator"
 
     assert readonly(root) == :ok
+  end
+
+  describe "an approval of two changes staged and not committed" do
+    setup %{tmp_dir: root} do
+      change(root, "d", %{
+        "proposal.md" => @proposal,
+        "specs/orders/spec.md" => String.replace(@delta, "FR-001", "FR-002"),
+        "tasks.md" => @tasks,
+        "proposed/contract.yaml" => String.replace(@contract, "FR-001", "FR-002")
+      })
+
+      repo!(root)
+
+      assert {:ok, %{approved: ["c", "d"]}} =
+               Approve.approve(root, ["c", "d"], actor: :person, person: "Nobody <n@example.com>")
+
+      git(root, ~w(add -A))
+      :ok
+    end
+
+    defp judged(root, actor) do
+      Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_ACTOR" => actor})
+      Readonly.run(root, base: "main")
+    end
+
+    defp names_both({_outcome, text}) do
+      assert text =~ "openspec/changes/c/contract.yaml: added"
+      assert text =~ "openspec/changes/d/contract.yaml: added"
+    end
+
+    @tag scenario: "verification/FR-9170/S1"
+    test "passes for a person", %{tmp_dir: root} do
+      assert judged(root, "person") == :ok
+    end
+
+    @tag scenario: "verification/FR-9170/S2"
+    test "is refused whole over one more line or one more file", %{tmp_dir: root} do
+      contract = "openspec/changes/d/contract.yaml"
+      approved = File.read!(Path.join(root, contract))
+
+      put(root, contract, approved <> "\n")
+      git(root, ~w(add -A))
+      names_both(judged(root, "person"))
+
+      put(root, contract, approved)
+      put(root, "lib/a.ex", "defmodule A do\nend\n")
+      git(root, ~w(add -A))
+      names_both(judged(root, "person"))
+    end
+
+    @tag scenario: "verification/FR-9170/S2"
+    test "is refused when a written path is left out or edited after the staging", %{
+      tmp_dir: root
+    } do
+      git(root, ~w(reset -q -- openspec/changes/d/.openspec.yaml))
+      names_both(judged(root, "person"))
+
+      git(root, ~w(add -A))
+      put(root, "openspec/changes/d/contract.yaml", "scenarios: []\n")
+      assert {:warned, text} = judged(root, "person")
+      assert text =~ "openspec/changes/d/contract.yaml: added"
+    end
+
+    @tag scenario: "verification/FR-9170/S2"
+    test "leaves the index as it was, so git still sees each later edit", %{tmp_dir: root} do
+      put(root, "openspec/changes/d/tasks.md", @tasks <> "\n")
+      git(root, ~w(add -A))
+      index = Path.join(root, ".git/index")
+      before = File.read!(index)
+      names_both(judged(root, "person"))
+      assert File.read!(index) == before
+    end
+
+    @tag scenario: "verification/FR-9170/S3"
+    test "stays refused for an agent and a runner", %{tmp_dir: root} do
+      for actor <- ~w(agent runner), do: names_both(judged(root, actor))
+    end
   end
 end

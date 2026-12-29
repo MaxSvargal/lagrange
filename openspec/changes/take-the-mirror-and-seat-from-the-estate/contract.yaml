@@ -25,6 +25,9 @@ scenarios:
   - id: verification/FR-058/S5
     test: test/gatehouse/open_spec/consumers_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-058/S6
+    test: test/gatehouse/open_spec/consumers_test.exs
+    app: gatehouse_openspec
   - id: deployment/FR-466/S1
     test: test/loop_cli_wrapper_test.exs
     app: lagrange_host

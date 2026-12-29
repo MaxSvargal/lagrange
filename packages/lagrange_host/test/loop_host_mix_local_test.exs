@@ -3,7 +3,8 @@
 # differs from the warm checkout's wait for a seat as before; coding-loop/FR-1919 the local run, too, starts only while
 # this host's CPU is under its ceiling; deployment/FR-9364 a command of the source tree alone runs at once in the
 # caller's tree on its own build, with no seat and no compile; deployment/FR-12240 the warm checkout is made on its first
-# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build
+# use from the loop's seed, follows a moved mix.lock, goes unused, and never touches the caller's repository or build; deployment/FR-12263 a mix the run in the warm checkout
+# starts there runs beside it, with no seat and no second turn
 defmodule LagrangeHost.LoopHostMixLocalTest do
   use ExUnit.Case, async: true
 
@@ -38,6 +39,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     [ -z "${STUB_HOLD:-}" ] || sleep "$STUB_HOLD"
     echo "build ${MIX_BUILD_ROOT:-none} git ${GIT_DIR:-none}" >> "$STUB_LOG"
     [ "$1" != gaterun ] || echo "base $(git rev-parse main)" >> "$STUB_LOG"
+    [ "$1" != nests ] || { bash "$SHIM" deps.unlock --check-unused; exit $?; }
     if [ "$1" = run ]; then
       seed=; case "$*" in *seed_slot*) seed=1 ;; esac
       while [ "$1" != -- ]; do shift; done
@@ -144,11 +146,11 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     String.trim(out)
   end
 
-  defp mix(dir, args, env) do
+  defp mix(dir, args, env, cwd \\ nil) do
     bin = Path.join(dir, "bin")
 
     System.cmd("bash", [@shim | args],
-      cd: Path.join(dir, "work"),
+      cd: cwd || Path.join(dir, "work"),
       stderr_to_stdout: true,
       env:
         @git_env ++
@@ -178,6 +180,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"MIX_BUILD_ROOT", nil},
             {"LAGRANGE_MIX_RUN", nil},
             {"GATEHOUSE_LOCAL_ONLY", nil},
+            {"CLAUDECODE", nil},
             {"MIX_ENV", nil}
           ] ++ env
     )
@@ -360,6 +363,33 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     File.write!(Path.join(dir, "stub.log"), "")
     {_, _} = mix(dir, ["test"], tl(child) ++ [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/ssh")}])
     refute log(dir) =~ "warm mix test in work"
+  end
+
+  @tag scenario: "deployment/FR-12263/S1"
+  test "a mix the run in the warm checkout starts runs beside it, no seat asked", %{tmp_dir: dir} do
+    assert {_, 3} =
+             mix(dir, ["nests"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}, {"SHIM", @shim}])
+
+    assert log(dir) =~ "warm mix deps.unlock --check-unused in demo nice 19 run local"
+    refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-12263/S2"
+  test "a mix outside the warm checkout, or of a run that ended, asks for a seat", %{
+    tmp_dir: dir,
+    warm: warm
+  } do
+    ssh = {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/ssh")}
+
+    assert {_, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "local:#{System.pid()}"}, ssh])
+    assert log(dir) =~ "seat mix test"
+
+    File.write!(Path.join(dir, "stub.log"), "")
+
+    assert {_, 3} =
+             mix(dir, ["test"], [{"LAGRANGE_MIX_RUN", "local:99999999"}, ssh], warm)
+
+    assert log(dir) =~ "seat mix test"
   end
 
   @tag scenario: "deployment/FR-12240/S1"
@@ -560,9 +590,91 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     assert out =~ "cannot run in place: source_rules needs the project compiled", out
     refute out =~ "Compiling"
 
-    {out, 75} = mix(dir, ~w(gatehouse.step credo), seats_held(dir))
+    {out, 75} = mix(dir, ~w(gatehouse.step credo), env)
+    assert out =~ "cannot run in place: credo needs the project compiled", out
     assert out =~ "waited 0 s for a seat of demo; stopped", out
-    refute log(dir) =~ "warm mix"
+  end
+
+  defp real_mix,
+    do:
+      {"LAGRANGE_MIX_REAL",
+       System.find_executable("elixir") |> Path.dirname() |> Path.join("mix")}
+
+  # Compiles `source` into the ebin of `app` in the project's test build.
+  defp build(work, app, source) do
+    lib = Path.join(work, "_build/test/lib/#{app}")
+    for dir <- ~w(ebin .mix), do: File.mkdir_p!(Path.join(lib, dir))
+    [{module, beam}] = Code.compile_string(source)
+    :code.purge(module)
+    :code.delete(module)
+    File.write!(Path.join(lib, "ebin/#{module}.beam"), beam)
+    File.write!(Path.join(lib, ".mix/compile.elixir"), "")
+  end
+
+  @tag scenario: "deployment/FR-9364/S3"
+  test "an empty copy of the build sends no source command to a seat", %{tmp_dir: dir} do
+    work = source_project(dir)
+
+    build(work, "demo", """
+    defmodule DemoFormat do
+      def features(_opts), do: [extensions: [".ex"]]
+      def format(text, _opts), do: text <> "# formatted\\n"
+    end
+    """)
+
+    File.write!(
+      Path.join(work, ".formatter.exs"),
+      "[inputs: [\"lib/*.ex\"], plugins: [DemoFormat]]\n"
+    )
+
+    copy = Path.join(work, "_build/as-me")
+    File.mkdir_p!(Path.join(copy, "dev/lib/demo/.mix"))
+    env = [{"MIX_BUILD_ROOT", copy}, real_mix() | seats_held(dir)]
+
+    for args <- [~w(format lib/a.ex), ~w(gatehouse.step source_rules)] do
+      {out, code} = mix(dir, args, env)
+      assert code == 0, "#{inspect(args)}: #{out}"
+      refute out =~ "busy", out
+    end
+
+    assert File.read!(Path.join(work, "lib/a.ex")) =~ "# formatted"
+  end
+
+  @tag scenario: "deployment/FR-9364/S4"
+  test "rule modules built from the sources as they are run in place, edited ones wait", %{
+    tmp_dir: dir
+  } do
+    work = source_project(dir)
+    source = Path.join(work, "rules/lib/rules.ex")
+    File.mkdir_p!(Path.dirname(source))
+    File.write!(source, "defmodule DemoRules do\n  def rules, do: []\nend\n")
+    File.touch!(source, System.os_time(:second) - 60)
+    build(work, "rules", File.read!(source))
+
+    File.write!(Path.join(work, "rules/mix.exs"), """
+    defmodule Rules.MixProject do
+      use Mix.Project
+      def project, do: [app: :rules, version: "0.1.0"]
+    end
+    """)
+
+    mix_exs = Path.join(work, "mix.exs")
+    text = File.read!(mix_exs)
+    File.write!(mix_exs, String.replace(text, "deps: [", "deps: [{:rules, path: \"rules\"}, "))
+
+    File.write!(
+      Path.join(work, ".gatehouse.exs"),
+      ~s([base: "main", source_rules: [modules: [DemoRules]], gates: [preset: :product, precommit: [:source_rules]]]\n)
+    )
+
+    env = [real_mix() | seats_held(dir)]
+    {out, code} = mix(dir, ~w(gatehouse.step source_rules), env)
+    assert code == 0, out
+    refute out =~ "busy", out
+
+    File.touch!(source, System.os_time(:second) + 60)
+    {out, 75} = mix(dir, ~w(gatehouse.step source_rules), env)
+    assert out =~ "cannot run in place: source_rules needs the project compiled", out
   end
 
   @tag scenario: "deployment/FR-9364/S1"

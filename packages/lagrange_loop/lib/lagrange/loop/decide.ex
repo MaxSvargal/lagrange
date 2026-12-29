@@ -229,6 +229,27 @@ defmodule Lagrange.Loop.Decide do
     end
   end
 
+  @doc """
+  The `ids` that can name no target of `root` (`coding-loop/FR-12411`): neither
+  the start of an id nor a change that has a run. They are words of a text
+  that was not quoted.
+  """
+  @spec words(Path.t(), [String.t()]) :: [String.t()]
+  def words(root, ids) do
+    case Enum.reject(ids, &(uuid_prefix?(&1) and String.length(&1) >= 4)) do
+      [] ->
+        []
+
+      names ->
+        TaskRun
+        |> Ash.Query.filter(repo_root == ^root and change in ^names)
+        |> Ash.Query.distinct(:change)
+        |> Ash.Query.select([:change])
+        |> Ash.read!()
+        |> then(&(names -- Enum.map(&1, fn run -> run.change end)))
+    end
+  end
+
   @doc "Clears the decision on `target` of `root`, as a failed effect does: the item waits again."
   @spec undecide(Path.t(), target()) :: :ok
   def undecide(root, target) do

@@ -172,7 +172,7 @@ defmodule Lagrange.Loop.Finish do
            ]),
          nil <- build_output(String.split(staged, "\n", trim: true)),
          {:ok, _} <-
-           Git.run(worktree, ["commit", "-q", "-m", "#{change}: archive"],
+           Git.run(worktree, ["commit", "-q", "-m", archive_subject(change)],
              env: Git.runner_env() ++ [{"GATEHOUSE_IN_HOOK", "1"}]
            ) do
       {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
@@ -212,26 +212,74 @@ defmodule Lagrange.Loop.Finish do
   progress, for a repair coder to resolve. The conflicted files' findings,
   or `:regenerated` when only generated files conflicted: they are written
   again by their writers and the merge is committed (`coding-loop/FR-1542`).
+  `:rearchived` when a spec conflicted and `change`, rebased on `old` without its archive
+  commit, archives again with `steps`.
   """
-  @spec conflict(Path.t(), String.t()) :: [map()] | :regenerated
-  def conflict(worktree, old) do
-    _ = Git.run(worktree, ["merge", "--no-commit", "--no-ff", old], env: Git.runner_env())
-
-    files =
-      String.split(Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"]), "\n",
-        trim: true
-      )
-
+  @spec conflict(Path.t(), String.t(), String.t(), [String.t()]) ::
+          [map()] | :regenerated | :rearchived
+  def conflict(worktree, old, change, steps \\ []) do
+    files = merge(worktree, old)
     generated = generated(worktree)
 
-    if files != [] and Enum.all?(files, &Map.has_key?(generated, &1)) and
-         regenerate(worktree, files, generated) == :ok do
-      :regenerated
-    else
-      for file <- files,
-          do: %{finding("the base conflicts here; resolve the conflict markers") | file: file}
+    cond do
+      files != [] and Enum.all?(files, &Map.has_key?(generated, &1)) and
+          regenerate(worktree, files, generated) == :ok ->
+        :regenerated
+
+      Enum.any?(files, &spec?(worktree, &1)) and rearchive(worktree, old, change, steps) == :ok ->
+        :rearchived
+
+      true ->
+        for file <- files,
+            do: %{finding("the base conflicts here; resolve the conflict markers") | file: file}
     end
   end
+
+  defp merge(worktree, old) do
+    _ = Git.run(worktree, ["merge", "--no-commit", "--no-ff", old], env: Git.runner_env())
+
+    worktree
+    |> Git.run!(["diff", "--name-only", "--diff-filter=U"])
+    |> String.split("\n", trim: true)
+  end
+
+  defp spec?(worktree, file) do
+    root = Gatehouse.OpenSpec.settings(worktree)[:root]
+    String.starts_with?(file, Path.join(root, "specs") <> "/")
+  end
+
+  # The archive commit is dropped, the change's own commits replayed on `old`, and the
+  # change archived there; a step that fails leaves the branch and the merge as they were.
+  defp rearchive(worktree, old, change, steps) do
+    head = Git.run!(worktree, ["rev-parse", "HEAD"])
+    _ = Git.run(worktree, ["merge", "--abort"])
+
+    with {:ok, commits} <-
+           Git.run(worktree, ["log", "--format=%H %s", "#{old}..#{head}"]),
+         [archived] <-
+           for(
+             line <- String.split(commits, "\n", trim: true),
+             [sha, subject] = String.split(line, " ", parts: 2),
+             subject == archive_subject(change),
+             do: sha
+           ),
+         {:ok, _} <- replay(worktree, ["--onto", archived <> "^", archived]),
+         {:ok, _} <- replay(worktree, [old]),
+         {:ok, _} <- archive(worktree, change, steps) do
+      :ok
+    else
+      _failed ->
+        _ = Git.run(worktree, ["rebase", "--abort"])
+        Git.run!(worktree, ["reset", "-q", "--hard", head])
+        _ = merge(worktree, old)
+        :error
+    end
+  end
+
+  defp replay(worktree, args),
+    do: Git.run(worktree, ["rebase", "-q" | args], env: Git.runner_env())
+
+  defp archive_subject(change), do: "#{change}: archive"
 
   defp generated(worktree) do
     settings = Gatehouse.OpenSpec.settings(worktree)

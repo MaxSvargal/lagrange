@@ -331,7 +331,6 @@ fun Lagrange.Hosting.Routing.CaddyClient.admin_url/1
 fun Lagrange.Hosting.Routing.CaddyClient.admin_url/2
 fun Lagrange.Hosting.Routing.CaddyClient.crawler_path/0
 fun Lagrange.Hosting.Routing.CaddyClient.failed_header/0
-fun Lagrange.Hosting.Routing.CaddyClient.failed_headers/0
 fun Lagrange.Hosting.Routing.CaddyClient.metrics/0
 fun Lagrange.Hosting.Routing.CaddyClient.metrics/1
 fun Lagrange.Hosting.Routing.CaddyClient.place/2
@@ -444,6 +443,9 @@ fun Lagrange.Hosting.Slots.port/2
 fun Lagrange.Hosting.Slots.sandbox/1
 fun Lagrange.Hosting.Slots.serve/2
 fun Lagrange.Hosting.Slots.serving/1
+fun Lagrange.Hosting.Slots.stand/2
+fun Lagrange.Hosting.Slots.standing/1
+fun Lagrange.Hosting.Slots.unstand/1
 fun Lagrange.Hosting.Sms.deliverables/2
 fun Lagrange.Hosting.StatusWatcher.invalidate/1
 fun Lagrange.Hosting.StatusWatcher.subscribe/2

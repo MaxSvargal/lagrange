@@ -2,20 +2,22 @@ defmodule Lagrange.Loop.HostParityTest do
   # protects: two hosts leave the same records: one recorded scenario,
   # replayed by a stub agent CLI under a `local` profile and under a
   # `staging` profile whose service unit runs `watch`, is started by one
-  # read of the base, reviewed, archived and landed, and gives the same
-  # run events, commits, inbox items, status and prompt bytes once the
-  # closed list of host fields is normalised; a host that behaves
-  # differently fails naming the first record and field, and a widened
-  # normaliser fails.
+  # read of the base, reviewed, archived, landed and deployed to staging,
+  # and gives the same run events, commits, staging tag, inbox items,
+  # status and prompt bytes once the closed list of host fields is
+  # normalised; a host that behaves differently fails naming the first
+  # record and field, and a widened normaliser fails.
   use Lagrange.Loop.Case, async: false
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 
-  alias Lagrange.Loop.{HostProfile, Parity, ServiceManagerStub, Watch}
+  alias Lagrange.Loop.{HostDeployStub, HostProfile, Parity, ServiceManagerStub, Watch}
   alias Lagrange.Loop.Stand.ReplayCli
 
   @skill ".claude/skills/openspec-apply-change/SKILL.md"
   @req "x/FR-#{200 + 2}"
+  # Both hosts deploy at one time, so the tag's day is the same on each.
+  @staged_at ~U[2099-01-01 00:00:00Z]
   @spec_text """
   ## ADDED Requirements
 
@@ -57,11 +59,12 @@ defmodule Lagrange.Loop.HostParityTest do
         home,
         %{
           "c" =>
-            planned("status: approved\n", %{
+            planned("status: approved\nland: whole\n", %{
               tasks: tasks(["1.1 One", "1.2 Two"]),
               spec: @spec_text
             })
         },
+        config: "[staging: [host: :staging]]",
         files: %{@skill => "---\nname: openspec-apply-change\n---\nApply.\n"}
       )
 
@@ -81,9 +84,11 @@ defmodule Lagrange.Loop.HostParityTest do
 
   # Two reads of the base, as a running `watch` makes them: the first
   # starts the approved change and the loop runs to its landing in this
-  # process; the second finds nothing to start and leaves the digest.
+  # process; the second finds nothing to start, leaves the digest
+  # and deploys the landed base, which the host's check has made green.
   defp watch!(checkout, executable) do
     test = self()
+    deploy = HostDeployStub.install!(Path.join(Path.dirname(checkout), "deploy"))
 
     start = fn kind, changes, opts ->
       result =
@@ -107,13 +112,20 @@ defmodule Lagrange.Loop.HostParityTest do
     opts = [
       base: "main",
       profile: HostProfile.load!(checkout),
-      agent_opts: [executable: executable]
+      agent_opts: [executable: executable],
+      staging: [cmd: deploy.cmd, now: @staged_at]
     ]
 
     decision = Watch.tick(checkout, opts ++ [start: start])
     assert [%{changes: ["c"], kind: "code"}] = decision.loops
     assert_received {:ran, {:ok, :converged, loop}}
-    assert %{loops: []} = Watch.tick(checkout, opts ++ [start: start])
+    head = git!(checkout, ["rev-parse", "main"])
+    git!(checkout, ["update-ref", "refs/remotes/origin/green", head])
+
+    assert %{loops: [], staging: {:deployed, %{commit: ^head}}} =
+             Watch.tick(checkout, opts ++ [start: start])
+
+    assert HostDeployStub.calls(deploy) == ["deps.get", "host.deploy --host staging --json"]
     loop
   end
 
@@ -188,6 +200,11 @@ defmodule Lagrange.Loop.HostParityTest do
     subjects = for {:commit, c} <- local, do: c[:subject]
     assert subjects == ["fixture", "C 1.1", "C 1.2", "c: archive", "c"]
     assert Enum.any?(local, &match?({:event, [{:kind, "landed"} | _]}, &1))
+    merge = List.last(for {:commit, c} <- local, do: c[:sha])
+    assert [tag] = for({:staging_tag, t} <- local, do: t)
+    assert tag[:name] == "staging-2099-01-01-1" and tag[:commit] == merge
+    assert tag[:message] =~ "digest: #{HostDeployStub.digest()}"
+    assert tag[:message] =~ "landed: c"
     assert [digest] = for({:inbox, item} <- local, item[:kind] == "digest", do: item)
     assert digest[:kind] == "digest" and digest[:addressee] == "orchestrator"
   end

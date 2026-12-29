@@ -25,7 +25,9 @@ if Mix.env() == :test do
         |> Keyword.get(:glue) ||
           raise(
             ArgumentError,
-            "set config :lagrange_engine, Lagrange.Engine.Test, glue: <module>"
+            "no examples product and no engine glue: name the product of the derived suites with " <>
+              "config :lagrange_test_kit, product: <module>, and the engine's test glue with " <>
+              "config :lagrange_engine, Lagrange.Engine.Test, glue: <module>"
           )
   end
 end

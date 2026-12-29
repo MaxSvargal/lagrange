@@ -58,14 +58,17 @@ defmodule Gatehouse.OpenSpec do
     deep_capabilities: [],
     tenant_fields: ["tenant_id"],
     id_remote: "server",
-    debt: []
+    debt: [],
+    person_gated: [],
+    standing_permissions: []
   ]
 
   @impl true
   def key, do: :openspec
 
   @impl true
-  def validate(section), do: Keyword.validate!(section, @defaults)
+  def validate(section),
+    do: section |> Keyword.validate!(@defaults) |> Gatehouse.OpenSpec.PersonGate.validate!()
 
   @impl true
   def paths,
@@ -94,6 +97,7 @@ defmodule Gatehouse.OpenSpec do
     do:
       Gatehouse.OpenSpec.ArchiveMove.written(root, fork, paths) ++
         Gatehouse.OpenSpec.ApproveReplay.written(root, fork, paths) ++
+        Gatehouse.OpenSpec.ApproveReplay.staged(root, paths) ++
         Gatehouse.OpenSpec.AshSync.written(root, fork, paths)
 
   @doc """
@@ -196,6 +200,11 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-9144`); `deep_capabilities` and `tenant_fields` -- the
     capabilities whose scenario ids and the fields whose names put a task on
     `deep` (`verification/FR-9145`).
+  * `person_gated` -- the word lists, as `["mix", "lagrange.loop", "accept"]`,
+    whose commands the plugin holds until the person answers a question that
+    names them (`verification/FR-1139`); `standing_permissions` -- the
+    `%{id:, command:, recorded:}` entries, `command` a word list, the main
+    session runs with no question (`verification/FR-1140`); `[]`, none.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))

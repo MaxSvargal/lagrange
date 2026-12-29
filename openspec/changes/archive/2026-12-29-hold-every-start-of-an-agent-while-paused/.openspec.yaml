@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-25
+status: approved
+level: platform
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent
+metric: agent_units_started_under_a_pause lower

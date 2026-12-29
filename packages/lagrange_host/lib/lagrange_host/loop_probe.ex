@@ -126,12 +126,14 @@ defmodule LagrangeHost.LoopProbe do
         mirror = Path.join(specs.mirrors, repo <> ".git")
         path = row["path"] || "~/loops/#{repo}"
 
-        [
-          "mirror|#{repo}|#{mirror}",
-          "clone|#{repo}|#{path}",
-          "skill|#{repo}|#{path}|#{@skill}",
-          "unit|#{repo}|#{path}|#{row["watch"] == true}"
-        ] ++ if(row["prepush"] == true, do: ["proof|#{repo}|#{mirror}"], else: [])
+        checkout =
+          [
+            "clone|#{repo}|#{path}",
+            "skill|#{repo}|#{path}|#{@skill}",
+            "unit|#{repo}|#{path}|#{row["watch"] == true}"
+          ] ++ if(row["prepush"] == true, do: ["proof|#{repo}|#{mirror}"], else: [])
+
+        ["mirror|#{repo}|#{mirror}" | if(row["checkout"] == false, do: [], else: checkout)]
       end
 
     specs.pins ++

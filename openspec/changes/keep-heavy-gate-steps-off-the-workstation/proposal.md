@@ -4,7 +4,7 @@ The Mac's one-minute load ran between 15 and 40 on 2026-11-21 while five
 to seven agents queued for its gate slots. Every lane's `mix precommit`
 runs its test lanes, credo and the process checks locally; it moves to
 the loop host only after waiting for a slot or when the load is above
-the cores (`openspec/changes/spend-a-gates-wall-time-on-its-idle-cores/specs/testing/spec.md:1`),
+the cores (`openspec/changes/archive/2026-12-29-spend-a-gates-wall-time-on-its-idle-cores/specs/testing/spec.md:1`),
 and heavy runs pick the seat that finishes first, which can be the Mac
 (`openspec/changes/route-heavy-runs-to-the-seat-that-finishes-first/proposal.md:26`).
 The Mac's own seat is named in `./.gatehouse.exs:232`. So the Mac is

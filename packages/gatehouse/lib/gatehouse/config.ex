@@ -69,6 +69,7 @@ defmodule Gatehouse.Config do
     :ceilings,
     :land,
     :merge_writers,
+    :derived,
     :githooks,
     :extensions
   ]
@@ -144,7 +145,7 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_MACHINE_SLOT", :text, nil, "The machine slot a child lane holds."},
     {"GATEHOUSE_MACHINE_SLOTS", :integer, nil, "The machine's slots; else its schedulers."},
     {"GATEHOUSE_MEM_RESERVE", :integer, nil,
-     "Memory in MB kept free; else a tenth of the machine."},
+     "Memory in MB kept free; else a tenth of the machine or of the control group that binds."},
     {"GATEHOUSE_MIRROR_AHEAD_OK", :flag, nil, "1 accepts a base mirror ahead of its ref."},
     {"GATEHOUSE_MUTANT_CATCH", :path, nil,
      "The file a mutant run records its catching tests in."},

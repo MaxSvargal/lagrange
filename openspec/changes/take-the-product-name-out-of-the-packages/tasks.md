@@ -46,6 +46,6 @@ Run `mix gatehouse.brief` for a package before its group, and that package's tes
 
 ## 7. Window end
 
-- [ ] 7.1 After 2026-12-31, drop the old reads of `axonn_owner`, `axonn:drain` and `X-Axonn-Upstream-Failed` and their window rows. Verify: `old_names_window` is green and the owner and drain tests read only the new names. {tokens: 30000}
-  Fault-injection: the `axonn:drain` subscription stays.
-  Caught-by: `packages/lagrange_kernel/test/lagrange/platform_drain_topic_test.exs`.
+- [x] 7.1 After 2026-12-31, drop the old reads of `axonn_owner`, `axonn:drain` and `X-Axonn-Upstream-Failed` and their window rows. Verify: `old_names_window` is green and the owner and drain tests read only the new names. {tokens: 30000}
+  Fault-injection: a queued job is adopted under a second owner key.
+  Caught-by: `packages/lagrange_kernel/test/lagrange/tenancy/owner_meta_test.exs`.

@@ -3,7 +3,7 @@ created: 2026-11-29
 status: approved
 level: process
 capabilities: [coding-loop]
-depends_on: [keep-the-loop-host-moving]
+depends_on: [keep-the-loop-host-moving, drive-a-loop-from-a-chat-within-limits]
 blast_radius: contained
 stream: loop-host
 origin: orchestrator

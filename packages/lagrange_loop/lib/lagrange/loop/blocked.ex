@@ -45,9 +45,10 @@ defmodule Lagrange.Loop.Blocked do
      ~r/command not found|executable (file )?not found|not installed on|is not installed/i},
     {"template", ~r/\bseat template\b|\btemplate\b[^.\n]{0,40}\bfail/i},
     {"test_db",
-     ~r/\bdocker (daemon|api)\b|docker\.sock|\bdocker or postgres|\btest (database|db)\b|postgres\w* test host/i}
+     ~r/\bdocker (daemon|api)\b|docker\.sock|\bdocker or postgres|\btest (database|db)\b|postgres\w* test host|test template build lost its database/i}
   ]
   @template_red ~r{the test template does not build(?: at (\S+\.exs))?}
+  @template_lost "test template build lost its database"
   @migration ~r{(?:[\w.-]+/)*priv/repo/\w*migrations/\d+_\w+\.exs}
   @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
@@ -227,7 +228,7 @@ defmodule Lagrange.Loop.Blocked do
     case Regex.run(@template_red, text) do
       [_, file] -> file
       [_] -> migration || "migrations"
-      nil -> if text =~ ~r/\btemplate\b/i, do: migration
+      nil -> if text =~ ~r/\btemplate\b/i and not (text =~ @template_lost), do: migration
     end
   end
 
@@ -603,6 +604,12 @@ defmodule Lagrange.Loop.Blocked do
         do: Inbox.withdraw_run(root, run, "the hold #{hold} #{reason}")
   end
 
+  @reread "is read again: "
+
+  @doc "Whether `reason` is `lift/3`'s for a hold it has read again."
+  @spec reread?(String.t()) :: boolean()
+  def reread?(reason), do: reason =~ ~r/\Athe hold \S+ #{@reread}/
+
   @doc "Reads for `lift/3` with `known: true` what `commit` says of each hold."
   @spec read(Path.t(), String.t()) :: :ok
   def read(root, commit) do
@@ -637,7 +644,7 @@ defmodule Lagrange.Loop.Blocked do
   defp lift_reason(root, commit, change, %{"hold" => hold} = data) do
     cond do
       lifted?(root, commit, change, hold) -> "lifted"
-      path = moved_since(root, commit, data) -> "is read again: #{path} moved on the base"
+      path = moved_since(root, commit, data) -> @reread <> "#{path} moved on the base"
       true -> nil
     end
   end

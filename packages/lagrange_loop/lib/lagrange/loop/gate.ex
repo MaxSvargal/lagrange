@@ -910,6 +910,7 @@ defmodule Lagrange.Loop.Gate do
       cond do
         status == 0 -> {findings, environment}
         red = Regex.run(@template_red, out) -> {[agent_finding("migrations", hd(red))], nil}
+        Verdict.template_lost?(out) -> {[], :harness}
         environment != nil -> {findings, environment}
         harness = machine(out, status) -> {[], harness}
         findings == [] -> unnamed(out)

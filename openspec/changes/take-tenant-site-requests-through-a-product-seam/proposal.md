@@ -81,4 +81,4 @@ Read on Lagrange 46282fbd4c and Axonn `axonn-specs-1203`, 2026-12-03.
 | Per-request heap, 2 s, 8 at once, 1 s wait then 429; Origin and Sec-Fetch-Site | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:439` (D11) |
 | Rules 4, 5, 11: scoped handles, contract suite, version | `axonn@cab56c288:openspec/changes/run-simple-projects-on-the-platform/design.md:673` (D21) |
 | The extension behaviour has no `version/0` | `packages/lagrange_resource/lib/lagrange/extension.ex:29` |
-| One supervisor per extension (approved) | `openspec/changes/supervise-each-extension-apart/specs/platform/spec.md:3` (`platform/FR-339`) |
+| One supervisor per extension (approved) | `openspec/changes/archive/2026-12-29-supervise-each-extension-apart/specs/platform/spec.md:3` (`platform/FR-339`) |

@@ -122,7 +122,7 @@
 #   arrival order: it prints "lane-gate: run ID of REPO queued N" and exits 0, and its unit takes a seat once no run
 #   queued before it can (deployment/FR-533). A detach of a queued gate and tree prints that run's id. An attached
 #   entry claims only while the queue is empty; one with --ticket=ID that is refused exits 75 with its own place in the
-#   queue, "lagrange-lane-gate: run ID of REPO queued N", and keeps it while its client asks again with the same ID: a
+#   queue, "lagrange-lane-gate: run ID of REPO queued N[, a seat in about M min]", and keeps it while its client asks again with the same ID: a
 #   ticket not renewed for LANE_GATE_TICKET_S (90) holds nobody back, one not renewed for LANE_GATE_MAX_QUEUE_S goes, and
 #   `cancel ID` drops it at once (deployment/FR-12262). `status ID` and `attach ID` show "queued N"; `cancel ID` removes a
 #   queued run (exit 130, cancelled) or stops a running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires
@@ -2456,6 +2456,16 @@ QUEUE
 
 # Writes this attached run's ticket, new or renewed (deployment/FR-12262).
 renew_ticket() { [ -z "$ticket" ] || printf '%s %s %s\n' "$gate" "$tree" "$(date +%s)" > "$mine"; }
+# This run's place in REPO's queue and, from ten recorded runs on, the minutes to it: the median of the last 40 runs of
+# REPO for each round of the seats before it.
+place_eta() {
+  local n
+  n="$(place_of "$mine")"
+  printf '%s' "$n"
+  awk -F '\t' -v r="$repo" '$2 == r && $9 ~ /^[0-9]+$/ { print $9 }' "$runs_tsv" 2> /dev/null | tail -n 40 | sort -n |
+    awk -v n="$n" -v s="$seats" '{ v[NR] = $1 }
+      END { if (NR >= 10) printf ", a seat in about %d min", int((int((n + s - 1) / s) * v[int((NR + 1) / 2)] + 59) / 60) }'
+}
 # Why this claim cannot take a seat now: its refusal, or for a ticket the runs before it.
 held_back() {
   local w
@@ -2631,7 +2641,7 @@ elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] &&
   done
 elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
-  [ -z "$ticket" ] || printf 'lagrange-lane-gate: run %s of %s queued %s\n' "$ticket" "$repo" "$(place_of "$mine")" >&2
+  [ -z "$ticket" ] || printf 'lagrange-lane-gate: run %s of %s queued %s\n' "$ticket" "$repo" "$(place_eta)" >&2
   exit "$busy"
 fi
 # Free and dead holders' seats first, so a claim never waits on a stale seat while another is free. A free seat whose

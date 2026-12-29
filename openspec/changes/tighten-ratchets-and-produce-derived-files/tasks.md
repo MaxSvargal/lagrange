@@ -21,7 +21,7 @@
 
 - [x] 3.1 Write `packages/gatehouse/test/gatehouse/bookkeeping/lower_on_green_test.exs` for `testing/FR-1038/S1` to `S4` first. Verify red.
   {no-behavior: tests written red first; their faults are under 3.2}
-- [ ] 3.2 Add `lower_all/1` and `mix gatehouse.lower --commit`, and call it after a green background run by D2, committing the rows alone and skipping a dirty tree or a loop session. Verify 3.1, and count hand edits to ratchet files in the next wave's transcripts as `MEASURED`.
+- [x] 3.2 Add `lower_all/1` and `mix gatehouse.lower --commit`, and call it after a green background run by D2, committing the rows alone and skipping a dirty tree or a loop session. Verify 3.1, and count hand edits to ratchet files in the next wave's transcripts as `MEASURED`.
   Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.lower.ex -- the verdict is ignored, so a red run lowers rows
   Caught-by: packages/gatehouse/test/gatehouse/bookkeeping/lower_on_green_test.exs:79 -- "a red run changes no ratchet file"
   Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.lower.ex -- stages with `git add -A` and restores nothing a writer touched
