@@ -4,8 +4,6 @@ defmodule LagrangeHost.LoopHostToolsTest do
 
   @moduletag :local_play
 
-  @moduletag :local_play
-
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

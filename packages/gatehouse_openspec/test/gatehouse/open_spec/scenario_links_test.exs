@@ -210,6 +210,46 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
            ) == []
   end
 
+  @tag subject: "testing/FR-016/S7"
+  test "a tag key given twice at one level is refused with its line and the list form", %{
+    root: root
+  } do
+    put(root, "apps/a/test/route_test.exs", """
+    defmodule RouteTest do
+      use ExUnit.Case, async: true
+      @moduletag :tmp_dir
+      @moduletag subject: "A.Router"
+      @tag subject: "fixture-routing/FR-001/S1"
+      @tag criterion: "a"
+      @tag subject: ["fixture-routing/FR-001/S2"], criterion: "b"
+      test "resolves", do: :ok
+
+      @tag subject: "A.Router"
+      for name <- ["x"] do
+        test "case \#{name}", do: :ok
+      end
+
+      @tag subject: "A.Router"
+      test "one key at each level", do: :ok
+    end
+    """)
+
+    file = "apps/a/test/route_test.exs"
+
+    assert [
+             %{file: ^file, line: 7, message: criterion},
+             %{file: ^file, line: 7, message: subject}
+           ] = root |> of(:doubled_tag) |> Enum.sort_by(& &1.message)
+
+    assert criterion =~ ~s|write one `@tag criterion: ["a", "b"]`|
+
+    assert subject =~
+             ~s|`@tag subject: ["fixture-routing/FR-001/S1", "fixture-routing/FR-001/S2"]`|
+
+    assert [%{message: lost}] = of(root, :unlinked)
+    assert lost =~ "fixture-routing/FR-001/S1"
+  end
+
   @tag subject: "testing/FR-017/S1"
   test "a subject naming no module is reported", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [

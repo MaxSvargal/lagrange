@@ -15,3 +15,10 @@
 - [ ] 2.3 Run a run unit's stop step `mix lagrange.loop reap` on the build as it is, with no deps check and no compile, so it never waits on the build lock (`Lagrange.Loop.MixAlias`). Verify `packages/lagrange_loop/test/lagrange/loop/mix_alias_test.exs`. Oracle: `reap` through the usual path blocks on a held lock over a stale path dependency.
   Fault-injection: packages/lagrange_loop/priv/mix/loop_alias.exs -- `reap` dropped from the lockless commands
   Caught-by: packages/lagrange_loop/test/lagrange/loop/mix_alias_test.exs -- reap runs under a held build lock over a stale path dependency
+
+## 3. A scenario keeps its test (lane lgtidy-1229)
+
+- [x] 3.1 Write "a tag key given twice at one level is refused with its line and the list form" in `packages/gatehouse_openspec/test/gatehouse/open_spec/scenario_links_test.exs`, then report it from `Gatehouse.OpenSpec.ScenarioLinks` as `Gatehouse.Tests.SuiteChecks` reads it, and give each hit in this repository the list form. Verify the file, and `mix openspec.check` exits 0. {tier: standard}
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex -- `doubled` always empty; and, apart, the tags above a `for` kept for the test after it
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scenario_links_test.exs -- "a tag key given twice at one level is refused with its line and the list form" (red for each)
+- [ ] 3.2 Write "an archive writes the row of each contract test and drops contract/", "a contract test no live test grades refuses the archive" and "a row written before the archive keeps its live test under the archive's name" in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_test.exs`, and "a contract test the archive promoted passes, its file gone" in `archive_move_test.exs`, then promote in `Gatehouse.OpenSpec.Archive` through `Gatehouse.OpenSpec.PromotedPointers`. Verify both files. {after: 3.1} {tier: standard}
