@@ -1,6 +1,6 @@
 # SCR-001: recorded runs find missing links and choose no test
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; keep the recorder, and withdraw the selection by coverage in favour of the one graph of `build-one-dependency-graph-from-the-compiler`.
 
@@ -62,7 +62,9 @@ confirmed by a run of the file alone, and a confirmed link only adds tests.
 
 **YES**
 
-`--by coverage` is not built. Nobody uses it today.
+`--by coverage` is not built. Nobody uses it today. RESHER's change 215 waits
+for it: its task 2.1 names tasks 2.3 and 4.2 of this change, and has to name
+the graph's selection or its own `hub:` cap instead.
 
 ## Blast radius
 
@@ -71,11 +73,24 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/testing/spec.md (the sentence of FR-1381; FR-1382 to FR-1384 go)
-- [ ] proposal.md (What Changes, Metric) and design.md (D3 to D6)
-- [ ] tasks.md (1.4 loses the compile edges; 2.1 to 3.2, 5.1 and 5.2 go; 5.3
+- [x] specs/testing/spec.md (the sentence of FR-1381; FR-1382 to FR-1384 go)
+- [x] proposal.md (What Changes, Metric) and design.md (D3 to D6)
+- [x] tasks.md (1.4 loses the compile edges; 2.1 to 3.2, 5.1 and 5.2 go; 5.3
   keeps the map ref and the closing checks)
-- [ ] contract.yaml, a person's commit
+- [x] contract.yaml, a person's commit
+- [ ] RESHER change 215, task 2.1 (in that repository)
+
+Covers: contract.yaml#testing/FR-1382/S1
+Covers: contract.yaml#testing/FR-1382/S2
+Covers: contract.yaml#testing/FR-1382/S3
+Covers: contract.yaml#testing/FR-1382/S4
+Covers: contract.yaml#testing/FR-1382/S5
+Covers: contract.yaml#testing/FR-1383/S1
+Covers: contract.yaml#testing/FR-1383/S2
+Covers: contract.yaml#testing/FR-1383/S3
+Covers: contract.yaml#testing/FR-1383/S4
+Covers: contract.yaml#testing/FR-1384/S1
+Covers: contract.yaml#testing/FR-1384/S2
 
 ## Alternatives considered
 
@@ -91,3 +106,9 @@ Capabilities affected: testing
 The selection by coverage may be smaller than the graph's. That was not
 measured. If the graph stays too wide in a package, this decision can be
 opened again with both figures.
+
+## Decision
+
+By: the owner, in chat
+Date: 2026-12-29
+Rationale: approved with the dependency graph change; one graph chooses the tests, and the recorded runs find what it lacks.
