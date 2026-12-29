@@ -79,7 +79,12 @@ defmodule Gatehouse.OpenSpec.ApproveBatchCommitTest do
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
       cd: Path.expand("../../..", __DIR__),
-      env: [{"GATEHOUSE_ACTOR", ""}, {"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      env:
+        Gatehouse.Tests.ChildEnv.env([
+          {"GATEHOUSE_ACTOR", ""},
+          {"FIXTURE_ROOT", root},
+          {"MIX_ENV", "test"}
+        ]),
       stderr_to_stdout: true
     )
   end
