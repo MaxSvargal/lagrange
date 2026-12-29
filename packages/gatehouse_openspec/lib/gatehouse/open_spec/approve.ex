@@ -27,7 +27,9 @@ defmodule Gatehouse.OpenSpec.Approve do
   approved on the same conditions as a draft and keeps its status, so an amended
   proposed contract becomes its `contract.yaml` (`verification/FR-1103`); an
   approved change is refused without it, and with nothing in its proposed
-  folder, except by a rule (`verification/FR-1116`),
+  folder, except by a rule (`verification/FR-1116`);
+  a contract test written late moves alone when the contract names it
+  (`verification/FR-1117`),
   a change whose delta modifies or removes a requirement of
   `openspec/guards.txt` is refused for `:orchestrator` and, approved by a
   person, records them as `guards:` in its `.openspec.yaml`, listed in the
@@ -355,6 +357,8 @@ defmodule Gatehouse.OpenSpec.Approve do
                  nil <- contract_refusal(root, settings, change, check?),
                  nil <- proposed_refusal(root, settings, change),
                  nil <- forward_refusal(root, change),
+                 nil <-
+                   if(status != "draft" and reapprove?, do: Plan.late(root, settings, change)),
                  {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
                  nil <- escalation(root, settings, by, change) do
               plan

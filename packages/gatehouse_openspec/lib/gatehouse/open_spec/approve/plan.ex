@@ -64,6 +64,41 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
     end
   end
 
+  @doc """
+  Why the proposed tests of an already approved `change` may not move, or nil
+  (`verification/FR-1117`): one whose target exists, unless a proposed contract
+  waits, whose approval judges it (`verification/FR-1212`), or one that neither
+  contract names.
+  """
+  @spec late(Path.t(), keyword(), map()) :: {String.t(), String.t()} | nil
+  def late(root, settings, change) do
+    abs = Path.join(root, change.dir)
+    yaml = settings[:proposed_contract]
+    amends? = yaml_move(abs, yaml) != []
+
+    named =
+      for path <- ["contract.yaml" | List.wrap(yaml)],
+          {:ok, text} <- [File.read(Path.join(abs, path))],
+          {:ok, contract} <- [Contract.parse(text)],
+          %{test: test} <- contract.scenarios,
+          do: test
+
+    Enum.find_value(tests_moves(abs, yaml, tests_dir(yaml, settings[:proposed_contract_dir])), fn
+      {from, to} ->
+        cond do
+          File.exists?(Path.join(abs, to)) ->
+            unless amends?,
+              do: {"approve.late_test", "#{from} would overwrite the approved #{to}"}
+
+          to not in named ->
+            {"approve.late_test", "#{from} is a test the change's contract does not name"}
+
+          true ->
+            nil
+        end
+    end)
+  end
+
   @doc "Whether the proposed folder of `change` holds anything to approve."
   @spec waiting?(Path.t(), keyword(), map()) :: boolean()
   def waiting?(root, settings, change) do

@@ -17,6 +17,7 @@ approve.usage	run `mix gatehouse.openspec.approve CHANGE... [--by person|orchest
 approve.no_change	run `openspec list` for the open changes and name one of them by its id
 approve.status_check	run `mix gatehouse.openspec.status --fix`, then set by hand what `mix gatehouse.openspec.status --list` still names
 approve.in_progress	run `mix gatehouse.openspec.approve CHANGE --reapprove` to approve what waits in the proposed folder of a change that is approved or in progress
+approve.late_test	name the test in the proposed contract, or remove it; a change to an approved test goes with a proposed contract beside it, then run `mix gatehouse.openspec.approve CHANGE --reapprove`
 approve.nothing_waits	nothing is left to approve; to amend the change, write its proposed contract or tests to the proposed folder, then run `mix gatehouse.openspec.approve CHANGE --reapprove`
 approve.not_draft	a verified or archived change is not approved again; open a new change (docs/agents/conventions.md#writing-a-change)
 approve.invalid	run `openspec validate CHANGE --strict` and repair what it names

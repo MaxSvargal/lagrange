@@ -967,4 +967,81 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
       assert output =~ ~r/^fix: .*--reapprove/m
     end
   end
+
+  describe "a contract test written after approval" do
+    @late_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: contract/b_test.exs\n    app: demo\n"
+
+    defp late_fixture(root, files, status \\ "approved") do
+      config(root,
+        proposed_contract: "proposed/contract.yaml",
+        proposed_contract_dir: "proposed/contract"
+      )
+
+      valid(
+        root,
+        "a",
+        Map.merge(
+          %{
+            ".openspec.yaml" => "status: #{status}\n",
+            "contract.yaml" => @late_contract,
+            "proposed/contract/b_test.exs" => @a_test
+          },
+          files
+        )
+      )
+
+      git_init(root)
+      commit(root, "fixture")
+    end
+
+    @tag scenario: "verification/FR-1117/S1"
+    test "moves under --reapprove, and the contract and the status stay", %{tmp_dir: root} do
+      for status <- ~w(approved in-progress) do
+        at = Path.join(root, status)
+        late_fixture(at, %{}, status)
+
+        assert {output, 0} = approve_task(at, "", ~w(a --reapprove --commit))
+        assert output =~ "approved a"
+        assert status(at, "a") == "status: #{status}\n"
+
+        assert git_out(at, ~w(show --no-renames --name-status --format= HEAD))
+               |> String.split("\n", trim: true)
+               |> Enum.sort() == [
+                 "A\topenspec/changes/a/contract/b_test.exs",
+                 "D\topenspec/changes/a/proposed/contract/b_test.exs"
+               ]
+
+        assert git_out(at, ~w(status --porcelain)) == ""
+      end
+    end
+
+    @tag scenario: "verification/FR-1117/S2"
+    test "that no contract names, or that overwrites one, moves nothing", %{tmp_dir: root} do
+      for {path, named} <- [
+            {"proposed/contract/c_test.exs", "proposed/contract/c_test.exs"},
+            {"contract/b_test.exs", "proposed/contract/b_test.exs would overwrite"}
+          ] do
+        at = Path.join(root, Path.dirname(path))
+        late_fixture(at, %{path => "defmodule Other do\nend\n"})
+        before = files_of(at)
+
+        assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.late_test"]}} =
+                 Approve.approve(at, ~w(a), actor: :person, reapprove: true)
+
+        assert reason =~ named
+        assert files_of(at) == before
+        assert git_out(at, ~w(status --porcelain)) == ""
+      end
+    end
+
+    @tag scenario: "verification/FR-1117/S3"
+    test "is not moved by an agent", %{tmp_dir: root} do
+      late_fixture(root, %{})
+
+      assert {output, exit} = approve_task(root, "agent", ~w(a --reapprove))
+      assert exit != 0
+      assert output =~ "GATEHOUSE_ACTOR is agent"
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+  end
 end
