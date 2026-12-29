@@ -318,6 +318,9 @@ defmodule Lagrange.Loop.Config do
   end
 
   @impl true
+  def lane_changes(root, name), do: Lagrange.Loop.LaneQueue.changes(root, name)
+
+  @impl true
   def loop_tasks(root, change), do: Lagrange.Loop.Claims.loop_tasks(root, change)
 
   @impl true

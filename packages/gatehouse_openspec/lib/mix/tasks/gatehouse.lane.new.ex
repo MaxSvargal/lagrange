@@ -11,7 +11,8 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   (`testing/FR-1109`). It refuses an existing branch or directory. With
   `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`) and
   prints the tasks of CHANGE the loop runs or converged unlanded, which the
-  lane does not do.
+  lane does not do. The changes the host's lane queue names for NAME are claimed
+  with it; one refusal claims none.
   `--after LANE` (a lane name or a branch) starts a continuation at the
   predecessor's pushed tip while the base does not hold it, else at the base.
   `--branch` names the branch in place of `lane/NAME`. `--kit PATH` writes the

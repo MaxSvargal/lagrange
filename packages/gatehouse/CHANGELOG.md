@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A configuration section may answer `lane_changes/2`, the changes the host's lane queue names for a lane (`coding-loop/FR-403`).
 - `Gatehouse.Clone.with_checkout/2` gives the commands run on its clone the checkout's real `deps` as `MIX_DEPS_PATH`: through the clone's link a product with the platform as a git dependency saw every Hex package as not locked, so no rehearsal of a runbook with a `mix` step passed (`coding-loop/FR-2163`).
 - `source_rules` asks for no compile while each rule module `.gatehouse.exs` names is built from its application's sources as they are (`deployment/FR-9364`).
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).

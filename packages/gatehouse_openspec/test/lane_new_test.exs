@@ -302,6 +302,44 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert out =~ "the loop runs these; do not do them"
   end
 
+  defmodule QueueSection do
+    @moduledoc false
+    @behaviour Gatehouse.Config.Section
+
+    @impl true
+    def key, do: :queueing
+
+    @impl true
+    def validate(section), do: section
+
+    @impl true
+    def lane_changes(_root, "rsspeed"), do: {:ok, ["263-speed", "255-gates"]}
+    def lane_changes(_root, "lost"), do: {:error, "lost names 999, no one change here"}
+    def lane_changes(_root, _name), do: {:ok, []}
+  end
+
+  @tag subject: "coding-loop/FR-403/lane-new-claims-the-queued-changes"
+  test "a lane claims each change its queue row names, and none when one is taken", ctx do
+    mirror!(ctx)
+    put(ctx.main, ".gatehouse.exs", "[extensions: [#{inspect(QueueSection)}]]")
+    holder = &IdClaims.holder(ctx.main, "server", &1, "refs/claims/")
+    new = &LaneNew.create(ctx.main, &1, base: "local", dir: ctx.wt, env: ctx.env)
+
+    assert {:error, msg} = new.("lost")
+    assert msg =~ "names 999, no one change here; nothing created"
+
+    :ok = IdClaims.claim(ctx.main, "server", "255-gates", "lane/other", "refs/claims/")
+    assert {:error, msg} = new.("rsspeed")
+    assert msg =~ "255-gates is claimed by lane/other"
+    assert holder.("263-speed") == nil
+    refute File.exists?(ctx.wt)
+
+    IdClaims.release(ctx.main, "server", "255-gates", "refs/claims/")
+    assert {:ok, _} = new.("rsspeed")
+    assert holder.("263-speed") =~ "lane/rsspeed"
+    assert holder.("255-gates") =~ "lane/rsspeed"
+  end
+
   defp mirror!(ctx) do
     mirror = Path.join(ctx.tmp_dir, "mirror.git")
     {_, 0} = System.cmd("git", ["init", "-q", "--bare", "-b", "main", mirror])

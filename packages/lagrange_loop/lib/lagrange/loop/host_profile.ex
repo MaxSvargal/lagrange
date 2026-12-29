@@ -42,7 +42,8 @@ defmodule Lagrange.Loop.HostProfile do
   loop's tenant their grants name (`coding-loop/FR-184`, `Lagrange.Loop.Providers`).
   `lane_reports` is the directory of the host's lane briefs and reports, whose
   done lanes the steward lands (`Lagrange.Loop.Steward.HandbackLand`); without it none.
-  `lane_queue` is the file of the lanes to launch next, one name first on each line,
+  `lane_queue` is the file of the lanes to launch next, one name first on each line
+  and the changes of the lane in a word `changes=ID,ID` (`Lagrange.Loop.LaneQueue`),
   and `mirrors` lists the host's bare repositories: `checkin` reads both
   (`coding-loop/FR-12412`).
   `push: true` pushes each landing to the host's mirror where the repository's

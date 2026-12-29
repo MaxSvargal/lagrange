@@ -598,6 +598,8 @@ defmodule Lagrange.Loop.Commands do
          "keeps the loop off each CHANGE for this branch; one refusal takes none"},
         {"claim --branch NAME CHANGE...",
          "keeps the loop off CHANGE for branch NAME, from any checkout"},
+        {"claim --branch NAME",
+         "as above, for the changes the host's lane queue names on the row of NAME"},
         {"claim --auto --branch NAME CHANGE...",
          "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
