@@ -16,6 +16,13 @@ defmodule Lagrange.Hosting.OutageNotice do
   @notified "outage_notified"
   @resolved "outage_resolved"
 
+  @doc "The seconds until an outage that began at `first_down_at` is due its notice, 0 when it is."
+  @spec due_in(DateTime.t()) :: non_neg_integer()
+  def due_in(first_down_at) do
+    due = DateTime.add(first_down_at, @after_minutes, :minute)
+    max(DateTime.diff(due, DateTime.utc_now()), 0)
+  end
+
   @doc "After a failed start of an outage that began at `first_down_at`."
   @spec failed(struct(), DateTime.t(), String.t() | nil) :: :ok
   def failed(record, first_down_at, last_failure) do

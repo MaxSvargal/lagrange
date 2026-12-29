@@ -14,6 +14,10 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  setup do
+    Gatehouse.Config.put_scoped(:base_env, :unset)
+  end
+
   @drop_notes """
   defmodule Shop.Repo.Migrations.DropNotes do
     use Ecto.Migration
@@ -127,6 +131,17 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
     assert in_shop(dir, []) == :ok
   end
 
+  @tag scenario: "testing/FR-1556/S5"
+  @tag subject: "testing/FR-1556/S5/a-stale-local-main"
+  test "a migration landed on origin/main past a stale local main is not read", %{tmp_dir: dir} do
+    shop(dir, %{}, %{"20261001000000_drop_notes.exs" => @drop_notes})
+    git(dir, ["update-ref", "refs/remotes/origin/main", "HEAD"])
+
+    said = ExUnit.CaptureIO.capture_io(fn -> in_shop(dir, []) end)
+    assert said =~ "lagrange.migrations.check: base origin/main (default)"
+    assert said =~ "lagrange.migrations.check: 0 migration(s) checked"
+  end
+
   @tag scenario: "deployment/FR-072/S1"
   @tag subject: "deployment/FR-072/S1/a-drop-without-the-contraction-mark"
   test "the failure names the operation, and the mark lets it through" do
@@ -192,6 +207,7 @@ defmodule Mix.Tasks.Lagrange.Migrations.CheckTest do
     end
     """)
 
+    File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
     migrations = Path.join(dir, "priv/repo/migrations")
     File.mkdir_p!(migrations)
     git(dir, ["init", "--quiet", "--initial-branch=main"])

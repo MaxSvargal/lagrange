@@ -81,7 +81,7 @@ defmodule Gatehouse.GatesBaseScopeTest do
     # The run is still inside its step: the test reads no mirror and no ref of it.
     assert Config.override(:base_mirror) == nil
     assert Config.override(:base) == nil
-    assert Base.describe(work) == "base: main (from default)"
+    assert Base.describe(work) == "base: origin/main (from default)"
 
     send(step, :go)
     Task.await(run, 60_000)

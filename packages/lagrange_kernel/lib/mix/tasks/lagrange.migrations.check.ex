@@ -21,7 +21,9 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
       mix lagrange.migrations.check --base origin/main --paths 'packages/*/priv/repo/migrations'
       mix lagrange.migrations.check priv/repo/migrations/20261025000000_x.exs
 
-  `--base` defaults to the merge base of `main` and `HEAD`. `--paths`, which
+  `--base` defaults to where `HEAD` left the base of the precommit,
+  `Gatehouse.Base` (`testing/FR-1556`), or the local `main` where gatehouse is
+  not loaded; the run prints which. `--paths`, which
   may repeat and may hold a glob, names the migration directories; by
   default they are `priv/repo/migrations` of each app of the Mix project.
   Paths given as arguments are checked whether or not they are new.
@@ -42,7 +44,7 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
 
     paths =
       if files == [],
-        do: added(opts[:base] || merge_base(), dirs(Keyword.get_values(opts, :paths))),
+        do: added(opts[:base] || base(), dirs(Keyword.get_values(opts, :paths))),
         else: files
 
     sources = for path <- paths, {:ok, source} <- [File.read(path)], do: {path, source}
@@ -116,10 +118,18 @@ defmodule Mix.Tasks.Lagrange.Migrations.Check do
 
   defp dirs(globs), do: Enum.flat_map(globs, &Path.wildcard/1)
 
-  defp merge_base do
-    case System.cmd("git", ["merge-base", "main", "HEAD"], stderr_to_stdout: true) do
+  # ⚠️ gatehouse is a tool of the project that runs the check, no dependency of this package.
+  defp base do
+    {ref, source} =
+      if Code.ensure_loaded?(Gatehouse.Base),
+        do: apply(Gatehouse.Base, :resolve, []),
+        else: {"main", :default}
+
+    Mix.shell().info("lagrange.migrations.check: base #{ref} (#{source})")
+
+    case System.cmd("git", ["merge-base", ref, "HEAD"], stderr_to_stdout: true) do
       {sha, 0} -> String.trim(sha)
-      _no_main -> "HEAD"
+      _no_base -> "HEAD"
     end
   end
 

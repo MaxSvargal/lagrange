@@ -4,6 +4,7 @@ defmodule Gatehouse.LinesPerTaskTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  @tag scenario: "testing/FR-12198/S1"
   test "two ticked tasks, 120 lib and 48 test lines", %{tmp_dir: dir} do
     done = Enum.map_join(1..9, "\n", &"- [x] 1.#{&1} Task #{&1}") <> "\n"
     put(dir, ".gatehouse.exs", ~s([base: "main"]))

@@ -3,7 +3,9 @@ defmodule Lagrange.Hosting.Workers.RestartApplication do
   Starts again the application of a running sandbox that stopped answering,
   backing off 30 s, 2 min, 8 min, then every 30 min, and recording each
   attempt (`sandbox/FR-284`). A sandbox a repair or a publish holds, and an
-  application younger than 15 minutes, are left for a later attempt.
+  application younger than 15 minutes, are left for a later attempt. A
+  sandbox a failed attempt settled `failed` is started no more, and the job
+  waits to send the notice of its outage (`sandbox/FR-291`).
   """
   @moduledoc tier: :public
   use Oban.Worker,
@@ -45,8 +47,24 @@ defmodule Lagrange.Hosting.Workers.RestartApplication do
           locked(record, first_down_at)
         end)
 
+      {:ok, %{state: :failed, failure_reason: :application_failed} = record} ->
+        settled(record, first_down_at)
+
       _stopped_or_gone ->
         :ok
+    end
+  end
+
+  # `sandbox/FR-304` starts a settled application no more, and `sandbox/FR-291` still
+  # owes the operators the notice of its outage.
+  defp settled(record, first_down_at) do
+    case OutageNotice.due_in(first_down_at) do
+      0 ->
+        cause = (record.failure_detail || "not recorded") |> String.split("\n") |> hd()
+        OutageNotice.failed(record, first_down_at, cause)
+
+      seconds ->
+        {:snooze, seconds}
     end
   end
 

@@ -10,7 +10,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Archive, Tree}
+  alias Gatehouse.OpenSpec.{Archive, ArchiveOrder, Tree}
 
   @dated ~r/\A\d{4}-\d{2}-\d{2}-(.+)\z/
 
@@ -44,39 +44,20 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     dirty = dirty(root, paths)
 
     staged =
-      {"HEAD", for({source, _} <- moves(root, "HEAD", changes), do: Path.basename(source)),
-       for(p <- paths, by_path[p] == nil, do: p), &File.read(Path.join(root, &1))}
+      {"HEAD", archived(root, "HEAD", changes), for(p <- paths, by_path[p] == nil, do: p),
+       &File.read(Path.join(root, &1))}
 
     commits =
-      for {sha, archived} <- archive_commits(root, fork, changes),
-          do:
-            {sha <> "^", archived, for(p <- paths, by_path[p] == [sha], p not in dirty, do: p),
-             &blob(root, sha, &1)}
+      for {[sha], mine} <- Enum.group_by(paths -- dirty, &by_path[&1]),
+          do: {sha <> "^", archived(root, sha <> "^", changes, sha), mine, &blob(root, sha, &1)}
 
-    for {parent, archived, mine, read} <- [staged | commits],
-        archived != [] and mine != [],
-        path <- replayed(root, parent, spec_root, changes, archived, mine, read),
+    for {parent, [_ | _] = archived, [_ | _] = mine, read} <- [staged | commits],
+        path <- replayed(root, parent, spec_root, archived, mine, read),
         do: path
   end
 
-  defp archive_commits(root, fork, changes) do
-    case git(root, log(fork, ["--diff-filter=D", "--", changes])) do
-      {:ok, out} ->
-        for {sha, files} <- commits(out),
-            archived =
-              for(
-                f <- files,
-                [c | _] <- [Path.split(String.replace_prefix(f, changes <> "/", ""))],
-                c != "archive",
-                uniq: true,
-                do: c
-              ),
-            archived != [],
-            do: {sha, archived}
-
-      :error ->
-        []
-    end
+  defp archived(root, fork, changes, to \\ nil) do
+    for {source, _} <- moves(root, fork, changes, to), do: Path.basename(source)
   end
 
   defp commits_by_path(root, fork, paths) do
@@ -117,16 +98,13 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     end
   end
 
-  defp replayed(root, parent, spec_root, changes, archived, paths, read) do
+  defp replayed(root, parent, spec_root, archived, paths, read) do
     tmp = Gatehouse.TempPath.path("gatehouse-archive")
+    changes = Tree.changes_dir(spec_root)
 
     try do
       with :ok <- base_tree(root, parent, spec_root, tmp),
-           true <-
-             archived
-             |> Enum.with_index(1)
-             |> Enum.all?(fn {change, n} -> archive(tmp, change, n, length(archived)) == :ok end),
-           :ok <- Archive.records(tmp) do
+           :ok <- replay(tmp, spec_root, archived, read) do
         Enum.filter(paths, &(read.(&1) == File.read(replay_path(tmp, changes, &1))))
       else
         _ -> []
@@ -160,16 +138,15 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     end
   end
 
-  defp moves(root, fork, changes) do
+  # The changes open at `fork` that the commit `to`, or the working tree, holds
+  # in the archive and no longer open.
+  defp moves(root, fork, changes, to \\ nil) do
     archive = Path.join(changes, "archive")
-    at_fork = MapSet.new(names(root, fork, changes))
-    archived_at_fork = MapSet.new(names(root, fork, archive))
+    open = names(root, fork, changes) -- names(root, to, changes)
 
-    for name <- ls(Path.join(root, archive)),
+    for name <- names(root, to, archive) -- names(root, fork, archive),
         [_, change] <- [Regex.run(@dated, name)],
-        change in at_fork,
-        name not in archived_at_fork,
-        not File.exists?(Path.join([root, changes, change])),
+        change in open,
         do: {Path.join(changes, change), Path.join(archive, name)}
   end
 
@@ -224,10 +201,9 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
 
     try do
       with :ok <- base_tree(root, fork, spec_root, tmp),
-           :ok <- replay(root, tmp, moves) do
-        for path <- paths,
-            File.read(Path.join(root, path)) == File.read(Path.join(tmp, path)),
-            do: path
+           read = &File.read(Path.join(root, &1)),
+           :ok <- replay(tmp, spec_root, as_archived(root, tmp, moves), read) do
+        Enum.filter(paths, &(read.(&1) == File.read(Path.join(tmp, &1))))
       else
         _ -> []
       end
@@ -260,21 +236,37 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     end
   end
 
-  defp replay(root, tmp, moves) do
-    moves
-    |> Enum.sort_by(&elem(&1, 1))
-    |> Enum.with_index(1)
-    |> Enum.reduce_while(:ok, fn {{source, dir}, n}, :ok ->
+  # Puts each change of `moves` into `tmp` as its archive holds it.
+  defp as_archived(root, tmp, moves) do
+    for {source, dir} <- moves do
       File.rm_rf!(Path.join(tmp, source))
       File.cp_r!(Path.join(root, dir), Path.join(tmp, source))
-
-      case archive(tmp, Path.basename(source), n, length(moves)) do
-        :ok -> {:cont, :ok}
-        {:error, _} -> {:halt, :error}
-      end
-    end)
-    |> then(&if(&1 == :ok, do: Archive.records(tmp), else: &1))
+      Path.basename(source)
+    end
   end
+
+  # Archives `names` in `tmp` in the order that gives the specs `read` holds.
+  defp replay(tmp, spec_root, names, read) do
+    ordered =
+      names
+      |> Enum.map(&{&1, deltas(tmp, spec_root, &1)})
+      |> ArchiveOrder.of(&body(read.("#{spec_root}/specs/#{&1}/spec.md")))
+
+    archived? = fn {change, n} -> archive(tmp, change, n, length(ordered)) == :ok end
+
+    if ordered |> Enum.with_index(1) |> Enum.all?(archived?),
+      do: Archive.records(tmp),
+      else: :error
+  end
+
+  defp deltas(tmp, spec_root, change) do
+    for file <- Path.wildcard("#{tmp}/#{Tree.changes_dir(spec_root)}/#{change}/specs/*/spec.md"),
+        into: %{},
+        do: {file |> Path.dirname() |> Path.basename(), File.read!(file)}
+  end
+
+  defp body({:ok, body}), do: body
+  defp body({:error, _}), do: ""
 
   # Says which archive it replays: a step silent past its bound is stopped as hung.
   defp archive(tmp, change, n, total) do
@@ -282,17 +274,17 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     Archive.run(tmp, change, validate: false, promote: false, records: false)
   end
 
-  defp names(root, fork, dir) do
-    case git(root, ["ls-tree", "--name-only", "#{fork}:./#{dir}"]) do
-      {:ok, out} -> String.split(out, "\n", trim: true)
-      :error -> []
+  defp names(root, nil, dir) do
+    case File.ls(Path.join(root, dir)) do
+      {:ok, names} -> Enum.sort(names)
+      {:error, _} -> []
     end
   end
 
-  defp ls(dir) do
-    case File.ls(dir) do
-      {:ok, names} -> names
-      {:error, _} -> []
+  defp names(root, rev, dir) do
+    case git(root, ["ls-tree", "--name-only", "#{rev}:./#{dir}"]) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      :error -> []
     end
   end
 

@@ -88,9 +88,30 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
     perform(StartApplication, ctx.record)
     executed = Enum.count(Mechanism.calls(ctx.record), &(&1 == :execute))
 
-    assert :ok = perform(RestartApplication, ctx.record)
+    assert {:snooze, _seconds} = perform(RestartApplication, ctx.record)
     assert Enum.count(Mechanism.calls(ctx.record), &(&1 == :execute)) == executed
     assert %{state: :failed, failure_reason: :application_failed} = reload(ctx.record)
+  end
+
+  @tag scenario: "sandbox/FR-291/S1"
+  test "a site its first failed restart settled is told to the operators once after 30 minutes",
+       ctx do
+    app(3_600, @silent_log)
+    down_at = DateTime.utc_now()
+
+    assert {:snooze, _seconds} = perform(RestartApplication, ctx.record, down_at)
+    assert %{state: :failed} = reload(ctx.record)
+    assert {:snooze, seconds} = perform(RestartApplication, ctx.record, down_at)
+    assert seconds in 1_790..1_800
+    assert down_alerts(ctx.record) == []
+
+    down_at = DateTime.add(down_at, -31, :minute)
+    assert :ok = perform(RestartApplication, ctx.record, down_at)
+    assert :ok = perform(RestartApplication, ctx.record, DateTime.add(down_at, -9, :minute))
+
+    assert [%{rule: rule}] = down_alerts(ctx.record)
+    assert rule =~ "down 31 min, last failure: the application did not answer"
+    refute rule =~ "0.0.0.0:4001"
   end
 
   @tag subject: "sandbox/FR-304/S5"
@@ -134,10 +155,13 @@ defmodule Lagrange.Hosting.ApplicationFailureTest do
     end)
   end
 
-  defp perform(worker, record) do
+  defp down_alerts(record),
+    do: Lagrange.Observability.firing_alerts!("site.down: #{record.id}", authorize?: false)
+
+  defp perform(worker, record, first_down_at \\ DateTime.utc_now()) do
     args = %{
       "sandbox_id" => record.id,
-      "first_down_at" => DateTime.to_iso8601(DateTime.utc_now())
+      "first_down_at" => DateTime.to_iso8601(first_down_at)
     }
 
     worker.perform(%Oban.Job{args: args, attempt: 1, max_attempts: 1})

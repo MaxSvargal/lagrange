@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-12305 a live fix run whose findings are gone from main ends as stale; coding-loop/FR-12247 every movement of main that lands code gets one review, whoever landed it, and each blocking finding ends as a fix run or an inbox item
+# protects: coding-loop/FR-12416 a step that waits reads the names of the range alone; coding-loop/FR-12305 a live fix run whose findings are gone from main ends as stale; coding-loop/FR-12247 every movement of main that lands code gets one review, whoever landed it, and each blocking finding ends as a fix run or an inbox item
 defmodule Lagrange.Loop.TrainReviewTest do
   use Lagrange.Loop.Case, async: true
 
@@ -189,6 +189,20 @@ defmodule Lagrange.Loop.TrainReviewTest do
     assert request.prompt =~ "lib/second.ex"
     assert request.prompt =~ "lib/third.ex"
     refute request.prompt =~ "resource_snapshots"
+  end
+
+  @tag scenario: "coding-loop/FR-12416/S3"
+  test "a step that waits builds no patch of the range", %{dir: dir} do
+    root = repo!(dir, %{}, config: @config)
+    step(root)
+    land!(root, %{"lib/first.ex" => "a"})
+    assert {:reviewed, _} = review(root, dir, ScriptedAgent.start([verdict("pass")]))
+    land!(root, %{"lib/second.ex" => "b"})
+
+    # Git runs the converter for a patch alone, and it fails.
+    File.write!(Path.join(root, ".git/info/attributes"), "*.ex diff=refused\n")
+    git!(root, ["config", "diff.refused.textconv", "false"])
+    assert {:waiting, "the last review is under a day old"} = step(root)
   end
 
   @tag scenario: "coding-loop/FR-12247/S3"
