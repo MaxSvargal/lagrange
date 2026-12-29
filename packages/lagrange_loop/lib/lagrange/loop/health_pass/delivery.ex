@@ -183,8 +183,14 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
     end
   end
 
-  defp holds?(root, stamp, pin),
-    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", pin, stamp]))
+  # What a converge writes on a host, as `lagrange-self-converge` reads it: when none of it differs, the self
+  # converge moves the source record alone and the scripts keep the older stamp (`coding-loop/FR-12415`).
+  @roles [":(glob)packages/*/priv/ansible/**", "services.env"]
+
+  defp holds?(root, stamp, pin) do
+    match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", pin, stamp])) or
+      match?({:ok, _}, Git.run(root, ["diff", "--quiet", stamp, pin, "--" | @roles]))
+  end
 
   defp short(stamp), do: String.slice(stamp, 0, 9)
 

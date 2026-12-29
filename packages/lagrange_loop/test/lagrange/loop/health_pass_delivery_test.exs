@@ -5,10 +5,13 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
   # protects: coding-loop/FR-2134 a lane-gate stamp, the host's own or a check host's, that
   # lacks the host's pin over the bound after the pin moved is one delivery:stamp:HOST alert;
   # a host that does not answer is one on its third pass.
+  # protects: coding-loop/FR-12415 a stamp older than the pin is no alert while the roles of
+  # both commits are the same.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.HealthPass
 
+  @role "packages/lagrange_host/priv/ansible/roles/loop_host/files/gate"
   @t0 ~U[2026-11-29 12:00:00Z]
   @green "refs/remotes/origin/green"
 
@@ -19,7 +22,7 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
     git!(root, ["config", "core.logAllRefUpdates", "true"])
     old = commit!(root, "a", -600)
     mid = commit!(root, "b", -180)
-    new = commit!(root, "c", -60)
+    new = commit!(root, @role, -60)
     green!(root, old, -590)
     green!(root, mid, -150)
     green!(root, new, -30)
@@ -31,6 +34,7 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
   defp at(minutes), do: @t0 |> DateTime.add(minutes * 60) |> DateTime.to_iso8601()
 
   defp commit!(root, name, minutes) do
+    File.mkdir_p!(Path.dirname(Path.join(root, name)))
     File.write!(Path.join(root, name), name)
     git!(root, ["add", name])
     env = [{"GIT_COMMITTER_DATE", at(minutes)}, {"GIT_AUTHOR_DATE", at(minutes)}]
@@ -192,6 +196,21 @@ defmodule Lagrange.Loop.HealthPassDeliveryTest do
     assert stamps(ctx, ctx.mid, host_repo: repo) == []
     assert stamps(ctx, ctx.new, host_repo: repo, now: DateTime.add(@t0, 3 * 3600)) == []
     assert [_] = stamps(ctx, ctx.mid, host_repo: repo, now: DateTime.add(@t0, 3 * 3600))
+  end
+
+  @tag scenario: "coding-loop/FR-12415/S1"
+  test "a pin that changed no role gives nothing: the scripts are the pin's own", ctx do
+    code = commit!(ctx.root, "code", -50)
+    repo = host_repo!(ctx, code, -90)
+    assert stamps(ctx, ctx.new, host_repo: repo) == []
+    assert [%{cause: cause}] = stamps(ctx, ctx.mid, host_repo: repo)
+    assert cause =~ short(ctx.mid)
+  end
+
+  @tag scenario: "coding-loop/FR-12415/S2"
+  test "a stamp the checkout does not know stays an alert", ctx do
+    repo = host_repo!(ctx, ctx.new, -90)
+    assert [_] = stamps(ctx, String.duplicate("d", 40), host_repo: repo)
   end
 
   @tag scenario: "coding-loop/FR-2134/S3"
