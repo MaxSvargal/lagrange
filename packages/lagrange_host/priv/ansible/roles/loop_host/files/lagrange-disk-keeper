@@ -59,7 +59,7 @@ state="${LAGRANGE_DISK_KEEPER_STATE:-}"
 wall="${LAGRANGE_DISK_KEEPER_WALL:-540}"
 deadline=$(( wall / 3 ))
 
-path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held= lanes= reports=
+path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held='' lanes='' reports=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --path) path="${2:?--path needs a path}"; shift 2 ;;
