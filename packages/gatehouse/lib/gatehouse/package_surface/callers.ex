@@ -139,8 +139,6 @@ defmodule Gatehouse.PackageSurface.Callers do
   defp module(package, beam) do
     case :beam_lib.chunks(String.to_charlist(beam), [:debug_info]) do
       {:ok, {module, [debug_info: {:debug_info_v1, _backend, {:elixir_v1, map, _specs}}]}} ->
-        defined = MapSet.new(map.definitions, &elem(&1, 0))
-
         rel =
           case Path.relative_to(map.file, Path.expand(package)) do
             "/" <> _ -> map.relative_file
@@ -154,20 +152,23 @@ defmodule Gatehouse.PackageSurface.Callers do
           file: rel
         }
 
-        found =
-          for {{name, arity}, _kind, _meta, clauses} <- map.definitions,
-              clause <- clauses,
-              reduce: [] do
-            found -> calls(clause, {module, name, arity}, defined, found)
-          end
-
         defs =
           for {{name, arity}, kind, _meta, _clauses} <- map.definitions, do: {name, arity, kind}
 
-        {module, entry, defs, found}
+        {module, entry, defs, found(module, map)}
 
       _other ->
         nil
+    end
+  end
+
+  @doc "The calls, named tuples and builder actions in the `definitions` of `module`'s debug information."
+  @spec found(module(), %{definitions: [tuple()]}) :: [tuple()]
+  def found(module, %{definitions: definitions}) do
+    defined = MapSet.new(definitions, &elem(&1, 0))
+
+    for {{name, arity}, _kind, _meta, clauses} <- definitions, clause <- clauses, reduce: [] do
+      found -> calls(clause, {module, name, arity}, defined, found)
     end
   end
 

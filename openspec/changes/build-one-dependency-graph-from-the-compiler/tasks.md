@@ -1,6 +1,13 @@
 ## 1. The record
 
-- [ ] 1.1 Write `testing/FR-12202/S1` to `S4` first in `packages/gatehouse/test/gatehouse/code_links/record_test.exs`, then add `Gatehouse.CodeLinks.Tracer` and `Gatehouse.CodeLinks.Record` (design D1). Start from the walk of `PackageSurface.Callers`. Rung: `case`, over small projects compiled in a scratch directory. Oracle: the links of each fixture, written by hand. Fault-injection plan: drop the compile-time dependencies from the key, and S4 fails; keep strings from the configuration, and S2 fails; ignore macro events, and S1 fails. Verify S1 to S4. {tier: deep}
+- [x] 1.1 Write `testing/FR-12202/S1` to `S4` first in `packages/gatehouse/test/gatehouse/code_links/record_test.exs`, then add `Gatehouse.CodeLinks.Tracer` and `Gatehouse.CodeLinks.Record` (design D1). Start from the walk of `PackageSurface.Callers`. Rung: `case`, over small projects compiled in a scratch directory. Oracle: the links of each fixture, written by hand. Fault-injection plan: drop the compile-time dependencies from the key, and S4 fails; keep strings from the configuration, and S2 fails; ignore macro events, and S1 fails. Verify S1 to S4. {tier: deep}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/code_links/record_test.exs` passes, 6 tests; all 6 failed before the modules existed.
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:89 -- `write/3` keeps no path of `deps`, so the key holds the source file alone
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:198 -- "testing/FR-12202/S4 a changed macro writes the record of its user again"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:105 -- `configuration/4` keeps the values of the environment, strings included
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:149 -- "testing/FR-12202/S2 a configuration gives its module names and no other value"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/definitions.ex:112 -- `run/2` ignores the macro events
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:56 -- "testing/FR-12202/S1 a call through a macro and one through an import both link"
 - [ ] 1.2 Load the tracer in the compile step and in `Gatehouse.Tests.Recorder.attach/0`, and store the records beside the passes. Record here, as `MEASURED <date>` with the host, the time of a full compile of `packages/gatehouse` with and without it, and of a compile after one changed file. Rung: `case`. Oracle: a file compiled once by the step and a test file loaded once by a run each have one record. Fault-injection plan: raise inside the tracer, and the compile still passes and names the file. Verify that the full compile grows by at most 40 %. {tier: standard} {after: 1.1}
 
 ## 2. The graph
