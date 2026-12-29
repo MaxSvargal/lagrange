@@ -1,6 +1,7 @@
 # protects: coding-loop/FR-10324 one raising watch tick step is a critical item naming it, every
 # other step still runs and only a complete tick is stamped; coding-loop/FR-10325 one raising
-# health check is a critical finding naming it and the other checks still run.
+# health check is a critical finding naming it, the other checks still run and the items it
+# opened before stay open.
 defmodule Lagrange.Loop.WatchTickStepsTest do
   use Lagrange.Loop.Case, async: true
 
@@ -75,5 +76,38 @@ defmodule Lagrange.Loop.WatchTickStepsTest do
     end
 
     assert "alert:health-check:disk" =~ ~r/#{Item.critical()}/
+  end
+
+  @tag scenario: "coding-loop/FR-10325/S1"
+  test "a pass whose check raises keeps the items that check opened", %{dir: dir} do
+    root = repo!(dir, %{})
+    repo = HealthPass.repository(root)
+
+    pass =
+      &HealthPass.run(root, [log: Path.join(dir, "none.log"), units: nil, verdicts: nil] ++ &1)
+
+    full = [disk: [dir], df: fn _ -> {:ok, 1, 100} end]
+    assert [disk] = Enum.filter(pass.(full).opened, &(&1 =~ "disk"))
+    assert [%{id: id}] = open(repo, disk)
+
+    assert pass.([fault: :disk] ++ full).resolved == []
+    assert [%{id: ^id}] = open(repo, disk)
+    assert [_] = open(repo, "alert:health-check:disk")
+
+    assert disk in pass.(fault: :steward).resolved, "another raised check holds no disk item"
+    assert open(repo, "alert:health-check:disk") == []
+    assert [_] = open(repo, "alert:health-check:steward")
+
+    pass.(full)
+    [%{id: id}] = open(repo, disk)
+
+    Lagrange.Loop.Repo.query!(
+      "UPDATE items SET data = data - 'check' WHERE id = $1",
+      [Ecto.UUID.dump!(id)]
+    )
+
+    pass.(fault: :steward)
+    assert [_] = open(repo, disk), "an item that names no check waits for a whole pass"
+    assert disk in pass.([]).resolved
   end
 end

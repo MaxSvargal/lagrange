@@ -60,12 +60,12 @@ the line, the call and the facade of the longest matching route, or the
 no `facades:` key the step SHALL behave as before.
 
 #### Scenario: a call outside a facade fails {#testing/FR-1258/S1}
-- **GIVEN** `facades: [Shop.Resource]`, `from: "Lagrange"`, a route `{"Lagrange.Resource", Shop.Resource}` and a `lib/` module `Shop.Web.Page` that calls `Lagrange.Resource.get/1`
+- **GIVEN** `facades:` with one facade module of a product, `from: "Lagrange"`, a route from `"Lagrange.Resource"` to that facade and a page module under `lib/` that calls `Lagrange.Resource.get/1`
 - **WHEN** the surface step runs
-- **THEN** it fails naming `Shop.Web.Page`, its file and line, the call and `Shop.Resource`
+- **THEN** it fails naming the page module, its file and line, the call and the facade
 
 #### Scenario: a facade, an exempt module and a test pass {#testing/FR-1258/S2}
-- **WHEN** `Shop.Resource.Post`, an `exempt:` module and a test module each call `Lagrange.Resource.get/1`
+- **WHEN** a submodule of the facade, an `exempt:` module and a test module each call `Lagrange.Resource.get/1`
 - **THEN** the step reports nothing for them
 
 #### Scenario: a capture counts {#testing/FR-1258/S3}

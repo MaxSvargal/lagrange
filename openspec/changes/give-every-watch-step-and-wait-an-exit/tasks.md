@@ -4,6 +4,10 @@
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs` green.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the old `ticked/3` with no step wrapper (origin/main 374fa16219)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs -- "each step raising alone leaves the others running and the tick unstamped"
+- [x] 1.5 Keep the items of a check that raised open until that check runs again (SCR-002, `coding-loop/FR-10325/S1`): each finding names its check, the item keeps the name, and a pass closes an item only when its check answered. {tokens: 10000} {tier: standard}
+  Verify: `packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass.ex -- the `answered?/2` filter of `resolved` removed
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_tick_steps_test.exs -- "a pass whose check raises keeps the items that check opened"
 - [x] 1.2 Write `coding-loop/FR-10326/S1`..`S3` and `coding-loop/FR-10327/S1`, `S2` in `hold_expiry_test.exs`, `hold_lifters_scan_test.exs` and `watch_liveness_property_test.exs`, then require `Hold.until` with `Hold.Bound` and its migration, write the reset of a limit hold into `until`, and add the watch step `HoldExpiry.tick/2` (design D4, D5). {tokens: 50000} {tier: standard}
   Verify: the three files green on a seat.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex -- `latest/1` parsing the `lifts` text (`{:ok, at, _} = DateTime.from_iso8601(...)`)
