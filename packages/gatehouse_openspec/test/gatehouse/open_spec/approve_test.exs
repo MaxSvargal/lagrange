@@ -886,4 +886,45 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
       assert git_out(root, ~w(status --porcelain)) == ""
     end
   end
+
+  describe "a person's autonomy" do
+    defp autonomies(root) do
+      config(root, [])
+
+      for {id, autonomy} <- [{"a", "attended"}, {"b", "human-authored"}, {"c", "human"}],
+          do: valid(root, id, %{".openspec.yaml" => contained(autonomy)})
+
+      git_init(root)
+      commit(root, "fixture")
+    end
+
+    defp contained(autonomy),
+      do: "status: draft\nblast_radius: contained\nautonomy: #{autonomy}\n"
+
+    @tag scenario: "verification/FR-1115/S1"
+    test "the orchestrator approves the attended draft and leaves the person's", %{tmp_dir: root} do
+      autonomies(root)
+
+      assert {output, exit} =
+               approve_task(root, "", ~w(a b c --by orchestrator --commit))
+
+      assert exit != 0
+      assert output =~ "approved a\n"
+      assert output =~ "b  the person's to decide: it is `autonomy: human-authored`"
+      assert output =~ "c  the person's to decide: it is `autonomy: human`"
+      assert status(root, "a") =~ "status: approved\n"
+      assert status(root, "b") == contained("human-authored")
+      assert status(root, "c") == contained("human")
+    end
+
+    @tag scenario: "verification/FR-1115/S2"
+    test "the person approves it by name", %{tmp_dir: root} do
+      autonomies(root)
+
+      assert {:ok, %{approved: ~w(b c), refused: []}} =
+               Approve.approve(root, ~w(b c), actor: :person)
+
+      assert status(root, "b") =~ "status: approved\n"
+    end
+  end
 end

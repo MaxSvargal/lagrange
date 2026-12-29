@@ -2,8 +2,9 @@ defmodule Gatehouse.OpenSpec.Escalation do
   @moduledoc """
   What an orchestrator's approval leaves to the person, as far as the
   change's files show it (`verification/FR-1008`): a change that edits the
-  principles or the OpenSpec settings, a `critical` change, and a proposed
-  contract naming a resource or a scenario app its proposal does not.
+  principles or the OpenSpec settings, a `critical` change, one whose
+  `autonomy:` is `human-authored` or `human` (`verification/FR-1115`), and a
+  proposed contract naming a resource or a scenario app its proposal does not.
 
   A change edits the principles when a patch at its folder's top, under
   `patches/` or under `person/` targets a `principles.md` or a line of its
@@ -32,7 +33,7 @@ defmodule Gatehouse.OpenSpec.Escalation do
 
     principles(targets, tasks) ++
       openspec_settings(targets, tasks) ++
-      critical(change) ++ widened(dir, settings[:proposed_contract])
+      critical(change) ++ autonomy(change) ++ widened(dir, settings[:proposed_contract])
   end
 
   defp principles(targets, tasks) do
@@ -56,6 +57,11 @@ defmodule Gatehouse.OpenSpec.Escalation do
     if Metadata.text(change.metadata, "blast_radius") == "critical",
       do: ["is `blast_radius: critical`"],
       else: []
+  end
+
+  defp autonomy(change) do
+    value = Metadata.text(change.metadata, "autonomy")
+    if value in ["human-authored", "human"], do: ["is `autonomy: #{value}`"], else: []
   end
 
   defp widened(_dir, nil), do: []

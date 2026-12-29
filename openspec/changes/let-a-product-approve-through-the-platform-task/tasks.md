@@ -7,7 +7,9 @@
 
 ## 2. Autonomy
 
-- [ ] 2.1 Write `verification/FR-1115/S1` and `S2` first in the same file; S1 is red on `main`. Then add `autonomy:` to `Gatehouse.OpenSpec.Escalation.reasons/3` by design D3. Verify S1, S2 and `verification/FR-1008/S6`. Fault-injection plan: match only `human`; the `human-authored` fixture of S1 is approved and the test fails. Oracle: refusing every non-`unattended` value passes S1's refusal and fails its attended draft's approval.
+- [x] 2.1 Write `verification/FR-1115/S1` and `S2` first in the same file; S1 is red on `main`. Then add `autonomy:` to `Gatehouse.OpenSpec.Escalation.reasons/3` by design D3. Verify S1, S2 and `verification/FR-1008/S6`. Fault-injection plan: match only `human`; the `human-authored` fixture of S1 is approved and the test fails. Oracle: refusing every non-`unattended` value passes S1's refusal and fails its attended draft's approval.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex -- match only `human`, not `human-authored`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs -- verification/FR-1115/S1 the orchestrator approves the attended draft and leaves the person's
 
 ## 3. Already approved
 

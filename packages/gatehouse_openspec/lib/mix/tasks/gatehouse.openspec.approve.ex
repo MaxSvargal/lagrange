@@ -10,8 +10,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `runner`. `--by orchestrator` marks an approval the orchestrator makes
   without asking the person, and leaves to the person, naming the reason,
   a change that edits the principles or the OpenSpec settings, a
-  `critical` change, and a proposed contract naming a resource or app its
-  proposal does not.
+  `critical` change, one whose `autonomy:` is `human-authored` or `human`
+  (`verification/FR-1115`), and a proposed contract naming a resource or
+  app its proposal does not.
 
   `--reapprove` approves an `in-progress` change on the same conditions
   and keeps its status, moving its amended proposed contract into
