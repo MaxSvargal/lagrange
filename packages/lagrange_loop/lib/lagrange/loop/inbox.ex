@@ -1018,7 +1018,7 @@ defmodule Lagrange.Loop.Inbox do
   def abandon_gone(root, now \\ DateTime.utc_now()) do
     since = DateTime.add(now, -@gone_s)
 
-    loops =
+    idle =
       Loop
       |> Ash.Query.filter(
         exists(TaskRun, loop_id == parent(id) and state == :waiting and inserted_at < ^since) and
@@ -1028,9 +1028,9 @@ defmodule Lagrange.Loop.Inbox do
                repo_root == parent(repo_root) and kind != "abandoned" and inserted_at >= ^since
              ))
       )
-      |> Ash.read!()
-      |> Enum.filter(&host_gone?(root, &1))
-      |> Map.new(&{&1.id, &1})
+
+    loops =
+      for loop <- Ash.read!(idle), host_gone?(root, loop), into: %{}, do: {loop.id, loop}
 
     runs =
       TaskRun
