@@ -92,9 +92,7 @@ defmodule Lagrange.Billing.PayingProviderTest do
   A payment is confirmed and refunded at the provider that took it, not at
   the release's default (`billing/FR-025`, `billing/FR-030`).
   """
-  use Lagrange.Platform.DataCase,
-    async: false,
-    reason: "sets the offered providers in the application env"
+  use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 

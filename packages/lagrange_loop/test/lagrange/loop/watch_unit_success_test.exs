@@ -46,6 +46,7 @@ defmodule Lagrange.Loop.WatchUnitSuccessTest do
 
   defp waiting_run!(root) do
     loop = Ash.create!(Loop, %{repo_root: root, changes: ["c"], base: "main"}, action: :start)
+    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
 
     TaskRun
     |> Ash.create!(

@@ -21,7 +21,9 @@ cause line, the path of its evidence and a suggested act:
   newest `waiting` verdict, one `asks:ROOT` per repository root;
 - a lagrange timer whose last trigger is older than 2 of its periods (its
   `OnUnitActiveSec`, else the span from its last to its next calendar
-  elapse), `timer:SCOPE:ID`, read from the collector's `timers-SCOPE.txt`.
+  elapse), `timer:SCOPE:ID`, read from the collector's `timers-SCOPE.txt`;
+  a timer in the substate `running` is one whose pass still runs, and its
+  finding SHALL say so and ask for no restart.
 
 #### Scenario: a failing steward is a streak and a drought {#coding-loop/FR-1616/S1}
 - **GIVEN** a decision log whose last 6 `result` rows failed with `no model runner for the steward on this host` and whose last `ok` row is 26 hours old
@@ -47,6 +49,11 @@ cause line, the path of its evidence and a suggested act:
 - **GIVEN** `timers-system.txt` holding `lagrange-steward.timer` with `OnUnitActiveUSec=5min` last triggered at 09:00, and a daily calendar timer last triggered at 05:00
 - **WHEN** the health pass runs at 09:09 and at 09:11
 - **THEN** the first finds nothing and the second finds only `timer:system:lagrange-steward.timer`, over 2 periods of 300 s
+
+#### Scenario: a timer whose pass still runs {#coding-loop/FR-1616/S6}
+- **GIVEN** `lagrange-steward.timer` with `OnUnitActiveUSec=5min`, last triggered at 09:00, in the substate `running`
+- **WHEN** the health pass runs at 09:11
+- **THEN** the finding `timer:system:lagrange-steward.timer` says the pass started at 09:00 still runs, slower than its period, and asks for the journal, not a restart
 
 ### Requirement: `coding-loop/FR-1617` - each finding is one alert item for the orchestrator until its check passes
 

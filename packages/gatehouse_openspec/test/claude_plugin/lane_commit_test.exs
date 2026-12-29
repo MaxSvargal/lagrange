@@ -148,9 +148,12 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
     red_head!(ctx)
     red = git!(ctx.project, ["rev-parse", "HEAD"])
 
-    assert {:refused, output} = session_commit(ctx, "a.txt", "a")
-    assert output =~ String.slice(red, 0, 12)
-    assert output =~ "format"
+    File.write!(Path.join(ctx.project, "a.txt"), "a\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {output, 0} = hook(ctx, "precommit.sh", "git commit -qm a")
+    assert output =~ "Warning: commit #{String.slice(red, 0, 12)} has a red precommit verdict"
+    assert output =~ "format: lib/a.ex"
   end
 
   defp agent_commit(ctx, actor, file \\ "a.txt") do

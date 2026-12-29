@@ -148,7 +148,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
     path = Application.app_dir(:lagrange_loop, "priv/steward.example.exs")
 
     assert {:ok, %{caps: %{turns_per_day: 40}, entries: entries}} = Policy.read(path)
-    assert Enum.all?(entries, &(&1.action in ~w(answer rerun land converge deploy approve)a))
+    assert Enum.all?(entries, &(&1.action in ~w(answer close rerun land converge deploy)a))
     refute Enum.any?(entries, &(&1.action == :approve))
   end
 end

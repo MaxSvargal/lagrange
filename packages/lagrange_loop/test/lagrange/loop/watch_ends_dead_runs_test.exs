@@ -362,9 +362,9 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert Slot.owner(gone) == nil
       assert Slot.owner(good) == nil
       assert %{free: 2} = Watch.slots(pool)
-      assert [item] = items("slot_broken")
-      assert item.reason =~ "slot #{gone} failed its return"
-      assert item.reason =~ "nothing was moved"
+      assert items("slot_broken") == []
+      assert Path.wildcard(gone <> ".broken-*") == []
+      refute Enum.any?(Ash.read!(Event), &(&1.kind == "slot_broken"))
     end
 
     @tag scenario: "coding-loop/FR-2047/S1"

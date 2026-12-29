@@ -5,7 +5,8 @@
 # _build/gatehouse_prepared holds the lock's hash, the env and the steps that
 # passed (testing/FR-1069), then the deps and build paths set. A matching
 # stamp skips the steps it names; gatehouse.githooks always runs, and once a
-# step runs every later one does. A deps/ copied from the shared cache of this
+# step runs every later one does. Where mix is lagrange-mix a lone
+# gatehouse.githooks is a git config here, never a seat run (coding-loop/FR-2128). A deps/ copied from the shared cache of this
 # lock (its .gatehouse_deps_cache holds the first 16 hex digits of the lock's
 # sha256) needs no deps.get (testing/FR-1109); a deps/ or _build/ that links elsewhere is
 # first replaced by a clone of its own, copy-on-write where the disk allows,
@@ -203,7 +204,19 @@ for step in deps.get compile gatehouse.githooks; do
   run+=("$step")
 done
 
+# coding-loop/FR-2128
+seat_hooks() {
+  [ "$(basename "$(readlink -f "$(command -v mix)")")" = lagrange-mix ] || return 1
+  local path
+  path=$(git config core.hooksPath) && [ -d "$path" ] && return 0
+  for path in packages/gatehouse/priv/githooks deps/gatehouse/priv/githooks; do
+    [ -d "$path" ] && git config core.hooksPath "$path" && return 0
+  done
+  return 1
+}
+
 if [ "${run[*]}" = gatehouse.githooks ]; then
+  seat_hooks && exit 0
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
   exit 0
 fi

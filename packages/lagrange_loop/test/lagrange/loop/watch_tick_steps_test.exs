@@ -87,7 +87,7 @@ defmodule Lagrange.Loop.WatchTickStepsTest do
       &HealthPass.run(root, [log: Path.join(dir, "none.log"), units: nil, verdicts: nil] ++ &1)
 
     full = [disk: [dir], df: fn _ -> {:ok, 1, 100} end]
-    assert [disk] = Enum.filter(pass.(full).opened, &(&1 =~ "disk"))
+    assert [disk] = Enum.filter(pass.(full).opened, &(&1 =~ ~r/disk:(?!margin:)/))
     assert [%{id: id}] = open(repo, disk)
 
     assert pass.([fault: :disk] ++ full).resolved == []
