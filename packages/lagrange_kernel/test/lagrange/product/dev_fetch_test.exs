@@ -1,6 +1,7 @@
 defmodule Lagrange.Product.DevFetchTest do
   @moduledoc "A dev `mix deps.get` fetches what a product's tests compile (`platform/FR-319`)."
-  use ExUnit.Case, async: true
+  # Sync: node_global -- in_project changes the folder of the whole node, under the files still loading.
+  use ExUnit.Case, async: false
 
   @packages Path.expand("../../../..", __DIR__)
 
