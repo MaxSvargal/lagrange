@@ -4,6 +4,8 @@ defmodule Lagrange.Loop.CommandsTest do
   # describes every switch its command takes.
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureIO
+
   alias Lagrange.Loop.{Commands, Mcp}
 
   defp switches(text) do
@@ -32,15 +34,12 @@ defmodule Lagrange.Loop.CommandsTest do
   end
 
   test "coding-loop/FR-437 help names the usage lines of the command it is asked for" do
-    Mix.shell(Mix.Shell.Process)
-    Mix.Tasks.Lagrange.Loop.run(["help", "resume"])
-    assert_received {:mix_shell, :info, [text]}
+    text = capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["help", "resume"]) end)
     assert switches(text) == taken("resume")
     refute text =~ "mix lagrange.loop pause"
 
-    Mix.Tasks.Lagrange.Loop.run(["help"])
-    assert_received {:mix_shell, :info, [text]}
-    assert text == Commands.usage_block()
+    all = capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["help"]) end)
+    assert String.trim_trailing(all) == String.trim_trailing(Commands.usage_block())
   end
 
   test "each MCP tool describes every switch its command takes" do
