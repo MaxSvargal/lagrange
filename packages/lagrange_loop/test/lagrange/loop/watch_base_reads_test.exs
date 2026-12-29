@@ -42,6 +42,7 @@ defmodule Lagrange.Loop.WatchBaseReadsTest do
     end
   end
 
+  @tag scenario: "coding-loop/FR-417/S5"
   test "a first reading of the base opens each file of the view once", %{dir: dir} do
     root = chain!(dir)
     counts = reads(fn -> tick(root) end) |> Enum.frequencies()
@@ -54,6 +55,7 @@ defmodule Lagrange.Loop.WatchBaseReadsTest do
     end
   end
 
+  @tag scenario: "coding-loop/FR-417/S6"
   test "a restarted watch parses the metadata of a changed change alone", %{dir: dir} do
     text = &"status: approved\npriority: #{&1}\n"
     cached = fn -> dir |> Path.join("yaml-cache/*.json") |> Path.wildcard() |> length() end

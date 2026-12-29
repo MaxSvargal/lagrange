@@ -8,7 +8,10 @@ When the watch withdraws the waiting runs whose task the picker now skips
 that reading for every waiting run of the tick and for each later tick on the
 same commit. A tick on another commit SHALL read them again. A pick on any
 tree other than the watch's view SHALL read that tree on every call, as
-before.
+before. A tick that reads a base SHALL open each `.openspec.yaml`, `tasks.md`
+and `contract.yaml` of that base at most once. The parsed metadata and
+contracts SHALL be kept by their content outside the watch's process, so a
+restarted watch parses only a text it has not seen.
 
 #### Scenario: five waiting runs, one reading {#coding-loop/FR-417/S1}
 - **GIVEN** a fixture repository with five waiting runs of one change, and a `git` first on the PATH that counts its calls by subcommand
@@ -29,6 +32,16 @@ before.
 - **GIVEN** a lane worktree whose task's Verify names `mix fixture.new`, which no file defines, and one pick of it that skipped the task
 - **WHEN** an untracked `lib/mix/tasks/fixture.new.ex` is written and the worktree is picked again
 - **THEN** the second pick runs the task
+
+#### Scenario: a first tick opens each file once {#coding-loop/FR-417/S5}
+- **GIVEN** a fixture repository with eight changes, each depending on the ones before it
+- **WHEN** a new watch ticks for the first time
+- **THEN** each change's `.openspec.yaml`, `tasks.md` and `contract.yaml` was opened exactly once
+
+#### Scenario: a restart parses only what changed {#coding-loop/FR-417/S6}
+- **GIVEN** metadata that an earlier process read and kept
+- **WHEN** a new process reads the same text and then a changed text
+- **THEN** the YAML parser ran for the changed text only
 
 ### Requirement: `coding-loop/FR-418` - a tick reports where its time went
 

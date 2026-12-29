@@ -65,28 +65,11 @@ defmodule Ops.PrepareDeps do
     end
   end
 
+  @clone_tree Path.expand("../../packages/gatehouse/priv/bin/gatehouse-clone-tree", __DIR__)
+
   @doc "Copies `source` to `target` whole or not at all, copy-on-write where the disk has it."
-  def clone(source, target) do
-    partial =
-      Path.join(
-        Path.dirname(target),
-        "../.seeding-#{System.pid()}-#{System.unique_integer([:positive])}-#{Path.basename(target)}"
-      )
-
-    with :ok <- copy(source, partial), do: File.rename(partial, target)
-    File.rm_rf!(partial)
-  end
-
-  defp copy(source, target) do
-    case System.cmd("cp", ["-c", "-p", "-R", source, target], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
-
-      _ ->
-        File.rm_rf!(target)
-        with {:ok, _} <- File.cp_r(source, target), do: :ok
-    end
-  end
+  def clone(source, target),
+    do: System.cmd(@clone_tree, [source, target], stderr_to_stdout: true)
 
   defp physical(dir) do
     case System.cmd("pwd", ["-P"], cd: dir) do

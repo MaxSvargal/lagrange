@@ -70,6 +70,75 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     ]
   end
 
+  defp live(ctx, box \\ "x") do
+    git(~w(checkout -q lane/one), ctx.root)
+    path = Path.join(ctx.root, "openspec/changes/c/tasks.md")
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, "- [#{box}] 1.1 First.\n- [ ] 1.2 Next.\n")
+    git(~w(add openspec), ctx.root)
+    git(~w(commit -q -m tasks), ctx.root)
+    git(~w(checkout -q main), ctx.root)
+    tree = Path.join(ctx.tmp_dir, "tree")
+    git(["worktree", "add", "-q", tree, "lane/one"], ctx.root)
+    %{tree: tree, tip: git(~w(rev-parse HEAD), tree)}
+  end
+
+  @tag scenario: "coding-loop/FR-12414/S1"
+  test "a working lane's ticked commit is shipped by its id, once, and nothing of the lane changes",
+       ctx do
+    %{tree: tree, tip: tip} = live(ctx)
+    File.write!(Path.join(tree, "half.txt"), "half\n")
+    report(ctx, "one", ["one-READY #{ctx.tip}"])
+    opts = opts(fn -> {"landed: #{tip} at abc123\n", 0} end)
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == [{"one", "landed abc123"}]
+    assert_received {:ship, ^tip}
+    assert last(ctx, "one") == "one-READY #{ctx.tip}"
+    assert git(~w(rev-parse HEAD), tree) == tip
+    assert git(~w(status --porcelain), tree) == "?? half.txt"
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    refute_received {:ship, _}
+    refute_received {:launch, _}
+  end
+
+  @tag scenario: "coding-loop/FR-12414/S2"
+  test "a refused tip is not relaunched and is offered again when the lane commits", ctx do
+    %{tree: tree} = live(ctx)
+    report(ctx, "one", ["work"])
+    out = "conflicted, for one agent: merge origin/main ...\n  x: one.txt\n"
+    opts = opts(fn -> {out, 1} end)
+
+    assert [{"one", "refused: " <> _}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    assert last(ctx, "one") == "work"
+    refute_received {:launch, _}
+    refute_received {:alert, _}
+
+    git(~w(commit -q --allow-empty -m next), tree)
+    assert [{"one", "refused: " <> _}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+  end
+
+  @tag scenario: "coding-loop/FR-12414/S3"
+  test "a working lane with no newly ticked task, or whose report ended, is not offered", ctx do
+    live(ctx, " ")
+    opts = opts(fn -> flunk("shipped") end)
+    report(ctx, "one", ["work"])
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+
+    git(~w(checkout -q --detach), Path.join(ctx.tmp_dir, "tree"))
+    git(~w(worktree remove --force #{Path.join(ctx.tmp_dir, "tree")}), ctx.root)
+    git(~w(checkout -q lane/one), ctx.root)
+    File.write!(Path.join(ctx.root, "openspec/changes/c/tasks.md"), "- [x] 1.1 First.\n")
+    git(~w(commit -q -a -m tick), ctx.root)
+    report(ctx, "one", ["one-LAND-REFUSED red"])
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+
+    git(~w(checkout -q main), ctx.root)
+    report(ctx, "one", ["work"])
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+  end
+
   test "a done lane is shipped once and its report says it landed", ctx do
     report(ctx, "one", ["work", "one-DONE #{ctx.tip}"])
     opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)

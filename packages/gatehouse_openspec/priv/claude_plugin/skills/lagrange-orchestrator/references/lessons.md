@@ -279,7 +279,7 @@ them. They bind you and every agent you brief.
     the work done. (advisory: lane.push prints the missing line; running the check is yours)
 
 30. **R3 One mechanism.** Before you write or brief a mechanism, search
-    for one: `docs/agents/codemap.md`, `mix gatehouse.tier --points`,
+    for one: the codemap, `mix gatehouse.tier --points`,
     `git log --grep`, the specs. Extend what you find. Lesson 5 is the
     product-copy form.
     Why: the loop and the lanes grew two build-copy mechanisms for one

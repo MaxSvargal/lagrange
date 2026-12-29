@@ -122,9 +122,9 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp clone(from, to) do
     if File.dir?(from) do
-      cp = :os.find_executable(~c"cp", String.to_charlist(Lagrange.Env.get("PATH", ""))) || ~c"cp"
+      cp = :os.find_executable(~c"cp", String.to_charlist(Lagrange.Env.get("PATH", "")))
 
-      Gatehouse.Clone.copy(from, to, cp: to_string(cp))
+      Gatehouse.Clone.copy(from, to, cp: cp && to_string(cp))
     end
   end
 

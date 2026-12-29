@@ -213,6 +213,7 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert late.act =~ "restart lagrange-steward.timer"
     end
 
+    @tag scenario: "coding-loop/FR-1616/S6"
     test "a timer whose pass still runs past two periods says so and asks for no restart", ctx do
       File.mkdir_p!(ctx.units)
 

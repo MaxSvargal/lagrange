@@ -16,7 +16,7 @@ When a gate of a loop finds no free check seat and waits, the runner SHALL recor
 
 ### Requirement: `coding-loop/FR-12303` - a loop that waits for a check seat is named as waiting
 
-While the newest of a live loop's `seat_wait`, `seat_taken` and `gate_run` events is a `seat_wait` of the last two hours, the loop SHALL be named as waiting for a check seat, with the minutes, its place when the wait began and the reason, wherever the loop would otherwise be named as silent, without output or as a cause of an idle host. It SHALL open no `silent` and no `no_output` item, and one `seat_wait` item for the orchestrator SHALL stand in place of the `silent` one until the wait ends.
+While the newest of a live loop's `seat_wait`, `seat_taken` and `gate_run` events is a `seat_wait` of the last two hours, the loop SHALL be named as waiting for a check seat, with the minutes, its place when the wait began and the reason, wherever the loop would otherwise be named as silent, without output or as a cause of an idle host. It SHALL open no `silent` and no `no_output` item, and one `seat_wait` item for the orchestrator SHALL stand in place of the `silent` one until the wait ends. A run that waits for the host's load, for a turn or for the second run of a load-red gate, SHALL record a `turn_waiting` event of source `load`. The loops whose last event is such a wait, older than the silence bound, while a `load:` hold stands SHALL share one `load_wait` item for the orchestrator that names the runs and the host's figures, revised as they change, and SHALL open no `silent` item.
 
 #### Scenario: the inbox names the wait {#coding-loop/FR-12303/S1}
 - **GIVEN** a live loop whose last event is a `seat_wait` at place 3
@@ -37,6 +37,11 @@ While the newest of a live loop's `seat_wait`, `seat_taken` and `gate_run` event
 - **GIVEN** a loop past its median that waits for a check seat
 - **WHEN** the vitals record it
 - **THEN** its entry says that it waits for a check seat
+
+#### Scenario: the runs that wait for the host's room share one item {#coding-loop/FR-12303/S5}
+- **GIVEN** two live loops whose last event is a wait for the host's load, 62 minutes old, and a `load:` hold that reads `load 44 over 32 cores`
+- **WHEN** the watch ticks, ticks again after one of them recorded a turn, and again once the hold is lifted
+- **THEN** the first tick opens one `load_wait` item that names both runs and the figures, the second leaves it naming the other run alone, and the third closes it and names that run as silent
 
 ### Requirement: `coding-loop/FR-12304` - a bound counts work, not the wait for a seat
 

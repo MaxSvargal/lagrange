@@ -80,10 +80,11 @@ defmodule Ops.PrepareWorktreeTest do
         ".gitignore" => "deps/\n_build/\n"
       })
 
-    File.mkdir_p!(Path.join(main, "deps"))
-
-    {_, 0} =
-      System.cmd("cp", ["-R", Path.join(@root, "deps/elixir_make"), Path.join(main, "deps/")])
+    :ok =
+      Gatehouse.Tree.clone(
+        Path.join(@root, "deps/elixir_make"),
+        Path.join(main, "deps/elixir_make")
+      )
 
     refute File.exists?(Path.join(wt, "deps"))
 
@@ -104,8 +105,8 @@ defmodule Ops.PrepareWorktreeTest do
     assert File.regular?(Path.join(wt, "deps/elixir_make/mix.exs"))
     assert File.exists?(Path.join(wt, "first_step.ran"))
 
-    assert first_entries([:precommit, :prepush]) ==
-             %{precommit: "&prepare_deps/1", prepush: "&prepare_deps/1"}
+    assert first_entries([:precommit, :check]) ==
+             %{precommit: "&prepare_deps/1", check: "&prepare_deps/1"}
 
     assert File.read!(Path.join(@root, "mix.exs")) =~
              "for({name, step} <- Gatehouse.StepAlias.aliases(), do: {name, [&prepare_deps/1, step]})"

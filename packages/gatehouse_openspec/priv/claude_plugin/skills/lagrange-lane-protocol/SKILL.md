@@ -97,7 +97,7 @@ pattern's fix are in skill `lagrange-reviewer`, `references/code-quality.md`.
 
 - **Database first.** Filter, count, sum, sort, group and limit in the query: `Ash.Query.filter`, `Ash.count`, aggregates, calculations; write many rows with `Ash.bulk_create/update/destroy` or an upsert; let an identity, a check constraint or a default hold a rule. Never read rows and then filter, count or sum them in Elixir, and never call the database inside a loop. (check: elixir_filter)
 - **Bound growing data.** A read of a table that grows takes a key, a window or a limit; a full pass streams (`Ash.stream!`, keyset pages). A new filter brings its index. (advisory: the reviewer reads the query and its index)
-- **Reuse before writing.** Grep for the helper, read the module you extend and its neighbours, and run `mix gatehouse.tier --points`; use the existing DSL section, extension point or function. (advisory: duplication is judged in review)
+- **Reuse before writing product code.** Grep for the helper, read the module you extend and its neighbours, and run `mix gatehouse.tier --points`; use the existing DSL section, extension point or function. (advisory: duplication is judged in review)
 - **The least code that does the job**: no option, layer or branch the task does not need; delete what your change makes dead. (advisory: size is judged in review)
 - **Metaprogramming** only where it removes repetition across three or more sites and stays readable; a function where a function fits. (advisory: judged in review)
 
@@ -107,7 +107,7 @@ The reviewer refuses a hand-back that breaks one (skill `lagrange-reviewer`).
 
 - **R1 Root, not symptom.** Before a fix, write the invariant the user needs ("a change with no takeable task is never prepared"); the fix lands with an end-to-end test of that invariant and a fault run. The same symptom fixed twice: stop and find the shared root. (advisory: the reviewer refuses a fix without its invariant test)
 - **R2 Landed is not delivered.** A fix is done when a live check on the host shows its number moved. Name it before the push: `mix gatehouse.lane.note live-check "COMMAND -> EXPECTED"`; the pushed hand-back block prints it as `Live check:`, or `missing`. (advisory: lane.push prints a missing live check; the orchestrator runs it)
-- **R3 One mechanism.** Before writing a mechanism, search for one (`docs/agents/codemap.md`, `mix gatehouse.tier --points`, `git log --grep`, the specs) and extend it; a second copy is refused in review. (advisory: duplication is judged in review)
+- **R3 One mechanism.** Before writing a mechanism, search for one (the codemap, `mix gatehouse.tier --points`, `git log --grep`, the specs) and extend it; a second copy is refused in review. (advisory: duplication is judged in review)
 - **R4 Platform tools, not scripts.** No personal script for a recurring act; a missing command becomes a platform command with docs, or a `decision` note proposing it. (advisory: a session's scripts are not scanned)
 
 ## Budget

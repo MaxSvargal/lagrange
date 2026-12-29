@@ -40,6 +40,9 @@ ids. A ref that cannot be read SHALL be skipped.
 AGE old, CHANGES`, its age counted from the committer time of its head, and `--json` SHALL hold the same under
 `handbacks`. At each tick the watch SHALL keep one open `handback:BRANCH` alert item, for the orchestrator, for each
 hand-back older than 30 minutes, announced once, and SHALL close it once the branch is held by `origin/main` or gone.
+On a host whose profile names `lane_reports`, the watch SHALL count a branch `lane/NAME` for the alert only when
+`NAME.report` there holds a `NAME-READY` or `NAME-DONE` line. The status line and the refusal of `coding-loop/FR-10011`
+SHALL still name every unlanded branch.
 
 #### Scenario: status lists a hand-back with its age {#coding-loop/FR-10012/S1}
 - **GIVEN** `origin` holds `lane/fix-1`, unlanded, whose head was committed 45 minutes ago with `Change: fix-it`
@@ -50,6 +53,11 @@ hand-back older than 30 minutes, announced once, and SHALL close it once the bra
 - **GIVEN** the hand-back of S1, and `lane/new-1` committed 10 minutes ago
 - **WHEN** the watch's hand-back step runs, then `lane/fix-1` is merged into `origin/main` and it runs again
 - **THEN** the first run opens one `handback:lane/fix-1` item and none for `lane/new-1`, and the second closes it
+
+#### Scenario: a branch without a hand-back in its lane's report alerts nobody {#coding-loop/FR-10012/S3}
+- **GIVEN** `lane/base-1` and `lane/fix-1`, both unlanded for 45 minutes, and a report of `fix-1` with a `READY` line
+- **WHEN** the watch's hand-back step runs
+- **THEN** one item stands, for `lane/fix-1`
 
 ### Requirement: `coding-loop/FR-10013` - the orchestrator lands before it re-briefs
 

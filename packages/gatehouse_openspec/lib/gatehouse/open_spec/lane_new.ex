@@ -86,13 +86,17 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       setup(root, name, stages, %{"warm" => warm?, "pool" => pooled?})
 
       with {:ok, ^dir} <- prepared,
-           :ok <- if(opts[:no_ready], do: :ok, else: ready(dir, env)) do
+           :ok <- if(opts[:no_ready] || seat_ready?(dir, env), do: :ok, else: ready(dir, env)) do
         DepsCache.link(dir)
         DepsCache.gc(dir)
         {:ok, dir}
       end
     end
   end
+
+  # `coding-loop/FR-2128`: a seat reads its own dependencies, never the lane's.
+  defp seat_ready?(dir, env),
+    do: Gatehouse.Executable.seat_built?(mix_in(env) || "mix") and DepsCache.cached?(dir)
 
   # `coding-loop/FR-832`: the prepared lane's dependencies match its lock, fetched once if not.
   defp ready(dir, env) do
@@ -500,13 +504,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   defp config_mtime(from, to) do
-    files = fn root ->
-      Gatehouse.SourceRules.listed(root, "config/**/*.exs")
-    end
+    names = config_files(to)
 
-    names = ["mix.lock" | Enum.sort(files.(to))]
-
-    if names == ["mix.lock" | Enum.sort(files.(from))] and
+    if names != nil and names == config_files(from) and
          Enum.all?(names, &(File.read(Path.join(from, &1)) == File.read(Path.join(to, &1)))) do
       mtimes =
         for name <- names,
@@ -516,6 +516,20 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       Enum.max(mtimes, fn -> 0 end)
     else
       0
+    end
+  end
+
+  # ⚠️ No `--modified`: it reads every tracked file once the index's stats are stale.
+  defp config_files(root) do
+    case git(root, ~w(ls-files -z --cached --others --exclude-standard -- config)) do
+      {out, 0} ->
+        files =
+          out |> String.split(<<0>>, trim: true) |> Enum.filter(&(Path.extname(&1) == ".exs"))
+
+        ["mix.lock" | files |> Enum.uniq() |> Enum.sort()]
+
+      _ ->
+        nil
     end
   end
 

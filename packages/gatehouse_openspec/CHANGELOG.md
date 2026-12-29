@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.lane.new` and the session hook wait for no seat on a host whose `mix` is `lagrange-mix` (`coding-loop/FR-2128`): the hook sets `core.hooksPath` with git, and a lane on its lock's cached dependencies runs no ready check. The copy lists the config files without reading every tracked file (`testing/FR-9176`).
 - The link check refuses a tag key given twice above one test, or twice at module or describe level (rule `doubled_tag`, `testing/FR-016`): ExUnit keeps only the last, so the first scenario lost its test. The finding gives the line and the list form, `@tag scenario: [a, b]`.
 - `mix gatehouse.openspec.archive` writes the `promoted.tsv` row of each contract test and deletes the archived `contract/` (`testing/FR-080`); a contract test no live test grades refuses the archive before anything is written. `Gatehouse.OpenSpec.Archive.run/3` takes `promote: false` for a tree without the suite.
 - An open task that by its own mark writes no behaviour (`{no-behavior: REASON}` in every spelling, `{person:}`, `{later:}`) holds no task of a dependent change, and a dependency with nothing else open is met before its archive (`verification/FR-9123`). A scope deferral signed with any `hold_by:` but `orchestrator` frees its dependents (`verification/FR-10634`). `mix gatehouse.openspec.roadmap --chains` prints the approved changes with a free task, `runnable` in `--json`.

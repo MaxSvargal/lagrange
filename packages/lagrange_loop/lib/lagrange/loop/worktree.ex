@@ -357,27 +357,13 @@ defmodule Lagrange.Loop.Worktree do
   on a check host's seat, never here.
   """
   @spec seat_built?(String.t()) :: boolean()
-  def seat_built?(exe) do
-    case System.find_executable(exe) do
-      nil -> false
-      path -> Path.basename(resolved(path, 8)) == "lagrange-mix"
-    end
-  end
+  def seat_built?(exe), do: Gatehouse.Executable.seat_built?(exe)
 
   defp remote?(opts) do
     cond do
       mix = opts[:mix] -> seat_built?(mix)
       opts[:cmd] -> false
       true -> seat_built?("mix")
-    end
-  end
-
-  defp resolved(path, 0), do: path
-
-  defp resolved(path, hops) do
-    case File.read_link(path) do
-      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
-      {:error, _} -> path
     end
   end
 
