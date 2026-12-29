@@ -36,6 +36,7 @@ defmodule Gatehouse.SourceRules.FamiliesTest do
     :ok
   end
 
+  @tag scenario: "testing/FR-12197/S1"
   test "a new family module with no exit is named with its family and hint", %{tmp_dir: dir} do
     put(dir, "small.ceiling", "1\n")
     put(dir, "lib/app/new.ex", validation("App.New"))
@@ -47,6 +48,7 @@ defmodule Gatehouse.SourceRules.FamiliesTest do
     assert over.message =~ "small_validation has 2 modules with no exit, over 1"
   end
 
+  @tag scenario: "testing/FR-12197/S2"
   test "a reason in either attribute is the exit, a blank one is a finding", %{tmp_dir: dir} do
     exit = ~s([family: :small_validation, reason: "history decides"])
     put(dir, "lib/app/a.ex", validation("App.A", "@moduledoc manual_exit: #{exit}"))
@@ -63,6 +65,7 @@ defmodule Gatehouse.SourceRules.FamiliesTest do
              findings(dir)
   end
 
+  @tag scenario: "testing/FR-12197/S1"
   test "a module the base holds, moved or edited, and one over max_lines pass", %{tmp_dir: dir} do
     File.rm!(Path.join(dir, "lib/app/old.ex"))
     put(dir, "lib/app/moved/old.ex", validation("App.Old", "@x 1"))
@@ -94,6 +97,7 @@ defmodule Gatehouse.SourceRules.FamiliesTest do
              ["App.DayTotal", "App.K", "App.Open", "AppWeb.L"]
   end
 
+  @tag scenario: "testing/FR-12197/S3"
   test "an agent lowers a ceiling and does not raise it", %{tmp_dir: dir} do
     put(dir, "small.ceiling", "2\n")
     commit(dir)

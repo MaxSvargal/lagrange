@@ -1,4 +1,6 @@
 [
+  # `origin` is the public copy here, behind the `main` lanes land on.
+  base: "main",
   gates: Ops.Gates,
   planner: Ops.DiffScope,
   table: "docs/agents/gates.md",
@@ -501,7 +503,7 @@
     tick_requires: ["Fault-injection:", "Caught-by:"],
     # Tasks the loop leaves to a person or the orchestrator (coding-loop/FR-891).
     person_markers: ["Person step", "by the orchestrator"],
-    trees: ["packages", "ops"],
+    trees: ["packages", "ops", "apps"],
     source_dirs: ["lib", "test_kit", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
     unlinked: "ops/baselines/unlinked_scenarios.baseline",

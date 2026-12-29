@@ -34,7 +34,12 @@ defmodule Ops.PackageTestLoadsTest do
     File.mkdir_p!(Path.join(dir, "test"))
     File.write!(Path.join(dir, "mix.exs"), @mix)
     File.write!(Path.join(dir, "lib/scratch.ex"), @root_module)
-    File.write!(Path.join(dir, "test/test_helper.exs"), "ExUnit.start()\n")
+
+    File.write!(Path.join(dir, "test/test_helper.exs"), """
+    File.write!("database", System.get_env("LAGRANGE_TEST_DB_NAME", ""))
+    ExUnit.start()
+    """)
+
     File.write!(Path.join(dir, "test/scratch_test.exs"), test)
     dir
   end
@@ -65,6 +70,7 @@ defmodule Ops.PackageTestLoadsTest do
     assert error.message =~ "using \\| to escape the closing of an uppercase sigil is deprecated"
     assert error.message =~ "test/scratch_test.exs:5"
     refute File.exists?(ran)
+    assert File.read!(Path.join(root, "packages/scratch/database")) =~ ~r/_scratch\z/
 
     assert :ok = Runs.boundary_packages([], root)
     package(root, test_file(ran, "~S(a|b)"))

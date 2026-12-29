@@ -35,25 +35,45 @@ defmodule Gatehouse.OpenSpec.Related do
     for {score, e} <- scored(root, words), e.id in ids, into: %{}, do: {e.id, score}
   end
 
-  defp scored(root, words) do
-    tree = Tree.load(root, Gatehouse.OpenSpec.settings(root))
+  @doc """
+  The score of each open change's own text against each other open change
+  (`verification/FR-9125`), `{from, to} => score`, zero scores left out.
+  """
+  @spec pair_scores(Path.t()) :: %{{String.t(), String.t()} => float()}
+  def pair_scores(root) do
+    indexed = indexed(root)
+    {total, df} = weights(indexed)
+    changes = for {%{kind: "change" <> _} = e, ts} <- indexed, do: {e.id, ts}
 
-    entries =
-      Enum.map(tree.changes, &change(root, &1)) ++ Enum.flat_map(tree.specs, &requirements/1)
+    holders =
+      for {id, ts} <- changes, {t, n} <- Enum.frequencies(ts), reduce: %{} do
+        acc -> Map.update(acc, t, [{id, n}], &[{id, n} | &1])
+      end
+
+    lengths = Map.new(changes, fn {id, ts} -> {id, length(ts)} end)
+
+    for {from, ts} <- changes, {to, sum} <- sums(from, ts, holders, total, df), into: %{} do
+      {{from, to}, sum / :math.sqrt(max(lengths[to], 1))}
+    end
+  end
+
+  defp sums(from, ts, holders, total, df) do
+    for t <- Enum.uniq(ts), {to, n} <- holders[t], to != from, reduce: %{} do
+      acc ->
+        weight = n * :math.log(total / df[t])
+        Map.update(acc, to, weight, &(&1 + weight))
+    end
+  end
+
+  defp scored(root, words) do
+    indexed = indexed(root)
+    {total, df} = weights(indexed)
 
     words =
       case words do
-        {:change, id} -> Enum.find_value(entries, "", &(&1.id == id and &1.text))
+        {:change, id} -> Enum.find_value(indexed, "", fn {e, _} -> e.id == id and e.text end)
         text -> text
       end
-
-    total = length(entries)
-    indexed = for e <- entries, do: {e, terms(e.text)}
-
-    df =
-      Enum.reduce(indexed, %{}, fn {_, ts}, acc ->
-        ts |> Enum.uniq() |> Enum.reduce(acc, &Map.update(&2, &1, 1, fn n -> n + 1 end))
-      end)
 
     query = words |> terms() |> Enum.uniq()
 
@@ -66,6 +86,23 @@ defmodule Gatehouse.OpenSpec.Related do
 
       {score, e}
     end)
+  end
+
+  defp indexed(root) do
+    tree = Tree.load(root, Gatehouse.OpenSpec.settings(root))
+
+    for e <-
+          Enum.map(tree.changes, &change(root, &1)) ++ Enum.flat_map(tree.specs, &requirements/1),
+        do: {e, terms(e.text)}
+  end
+
+  defp weights(indexed) do
+    df =
+      Enum.reduce(indexed, %{}, fn {_, ts}, acc ->
+        ts |> Enum.uniq() |> Enum.reduce(acc, &Map.update(&2, &1, 1, fn n -> n + 1 end))
+      end)
+
+    {length(indexed), df}
   end
 
   defp terms(text) do

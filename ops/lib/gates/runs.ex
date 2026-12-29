@@ -213,13 +213,19 @@ defmodule Ops.Gates.Runs do
       {output, status} =
         System.cmd("mix", ["test", "--warnings-as-errors", "--dry-run"],
           cd: Path.join(root, project),
-          env: env,
+          env: [{"LAGRANGE_TEST_DB_NAME", load_database(project)} | env],
           stderr_to_stdout: true
         )
 
       {project, status, output}
     end)
     |> Enum.flat_map(&load_failures/1)
+  end
+
+  # Two packages' test support may create the same table from different migrations.
+  defp load_database(project) do
+    base = System.get_env("LAGRANGE_TEST_DB_NAME", "lagrange_kernel_test")
+    base <> "_" <> Path.basename(project)
   end
 
   defp load_failures({_project, 0, _output}), do: []

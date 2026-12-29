@@ -2,7 +2,8 @@ defmodule Gatehouse.Base do
   @moduledoc """
   The base ref every diff check compares against (`verification/FR-1003`):
   `mix gatehouse.run --base REF` when given, else `GATEHOUSE_BASE`, else the
-  `base:` setting of `.gatehouse.exs`, else `main` (`resolve/1` names which).
+  `base:` setting of `.gatehouse.exs`, else the origin default branch, and
+  the local `main` only without one (`testing/FR-1556`; `resolve/1` names which).
   A check compares the working tree, plus
   the files git does not track and does not ignore, with the commit where
   HEAD left the ref (`git merge-base REF HEAD`). Commits the ref gained
@@ -34,8 +35,9 @@ defmodule Gatehouse.Base do
   The base ref for the project at `root` and the source that gave it
   (`testing/FR-1214`), in this order: the `--base` flag (`:flag`), the
   `GATEHOUSE_BASE` environment variable (`:env`), the `base:` setting of
-  `.gatehouse.exs` (`:config`), `main` (`:default`). No other variable decides
-  the base, so a product's stale variable cannot override the repository.
+  `.gatehouse.exs` (`:config`), then `:default`: `origin/HEAD`, else
+  `origin/main`, else the local `main` (`testing/FR-1556`). No other variable
+  decides the base, so a product's stale variable cannot override the repository.
   """
   @spec resolve(Path.t()) :: {String.t(), source()}
   def resolve(root \\ Config.root()) do
@@ -43,7 +45,39 @@ defmodule Gatehouse.Base do
       flag = Config.override(:base) -> {flag, :flag}
       env = env() -> {env, :env}
       setting = Config.get(:base, nil, root) -> {setting, :config}
-      true -> {"main", :default}
+      true -> {default(root), :default}
+    end
+  end
+
+  defp default(root),
+    do: Gatehouse.SourceCache.once({__MODULE__, :default, root}, fn _ -> find_default(root) end)
+
+  defp find_default(root) do
+    head =
+      case git(root, ["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"]) do
+        {:ok, ref} -> [ref]
+        {:error, _} -> []
+      end
+
+    Enum.find(head ++ ["origin/main"], "main", &remote_ref?(root, &1))
+  end
+
+  defp remote_ref?(root, ref),
+    do: match?({:ok, _}, git(root, ["rev-parse", "--verify", "-q", "refs/remotes/" <> ref]))
+
+  @doc """
+  Why a run would judge two bases, or `nil` (`testing/FR-1556`): `GATEHOUSE_BASE`
+  and the product's own variable, which `base_env:` of `.gatehouse.exs` names,
+  are both set and differ.
+  """
+  @spec disagreement(Path.t()) :: String.t() | nil
+  def disagreement(root \\ Config.root()) do
+    with name when is_binary(name) <- Config.get(:base_env, nil, root),
+         ours when is_binary(ours) <- env(),
+         theirs when theirs not in [nil, "", ours] <- Config.env(name) do
+      "two bases in one run: #{@env}=#{ours} and #{name}=#{theirs}; unset one or give both the same ref"
+    else
+      _one_base -> nil
     end
   end
 
@@ -132,11 +166,20 @@ defmodule Gatehouse.Base do
           | {:behind, String.t(), String.t(), String.t()}
           | {:error, String.t()}
   def mirror(root \\ Config.root(), opts \\ []) do
-    {branch, source} = resolve(root)
+    {branch, source} = local_branch(root)
 
     case upstream(root, branch) do
       nil -> {:ok, nil}
       {remote, ref} -> mirror(root, branch, source, remote, ref, opts)
+    end
+  end
+
+  # The default is a mirror ref already; what can be behind it is the local
+  # branch of the same name (`testing/FR-1234`).
+  defp local_branch(root) do
+    case resolve(root) do
+      {"origin/" <> branch, :default} -> {branch, :default}
+      resolved -> resolved
     end
   end
 
@@ -293,12 +336,12 @@ defmodule Gatehouse.Base do
 
   @doc """
   A warning when `GATEHOUSE_BASE` is set and differs from the `base:` setting
-  of `.gatehouse.exs` (or from `main` without one), else `nil`
+  of `.gatehouse.exs` (or from the default without one), else `nil`
   (`testing/FR-1215`).
   """
   @spec override_warning(Path.t()) :: String.t() | nil
   def override_warning(root \\ Config.root()) do
-    setting = Config.get(:base, nil, root) || "main"
+    setting = Config.get(:base, nil, root) || default(root)
 
     case env() do
       nil -> nil

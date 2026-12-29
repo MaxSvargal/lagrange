@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Gatehouse.Lane.Done do
   @moduledoc """
   Removes the worktree `mix gatehouse.lane.new NAME` made, or the one at
   PATH, and its branch (`lane/NAME`, the one checked out at PATH, or the one
-  `--branch` names), only when the branch is an ancestor of the local
+  `--branch` names), only when the branch is an ancestor of the
   `origin/main` (`coding-loop/FR-257`). An unmerged branch is refused with
   its commits named, a worktree with uncommitted files is kept with each
   path named, and nothing is removed; both exit 1. `git worktree remove`

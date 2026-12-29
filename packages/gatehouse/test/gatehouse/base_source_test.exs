@@ -56,6 +56,9 @@ defmodule Gatehouse.BaseSourceTest do
     assert output =~ "base: develop (from GATEHOUSE_BASE)"
     assert output =~ ~r/warning:.*GATEHOUSE_BASE=develop.*main/
 
+    # A verdict holds for the variables its run had (`gates/FR-1594`).
+    Gatehouse.Config.put_scoped(:base_env, "develop")
+
     assert %{"base" => "develop", "base_source" => "GATEHOUSE_BASE"} =
              Verdicts.fetch(repo, tree, "precommit")
   end

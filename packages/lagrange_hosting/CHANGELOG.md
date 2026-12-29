@@ -8,6 +8,7 @@
 
 ### Changes
 
+- A site whose first failed restart settled its sandbox `failed` for the tenant's reasons is told to the operators once after 30 minutes, as one that keeps failing already was (`sandbox/FR-291`).
 - A start or restart inside an open merge whose conflicted files still hold markers runs the environment's proven commit, or `HEAD` when none is proven, in slot `"a"` on the same address; the workspace and its merge stay as they were, and the first start after the merge is resolved runs the workspace again (`sandbox/FR-1593`). `Lagrange.Hosting.site_facts/1` and `/2` name it as `open_merge: %{commit: sha, paths: [path]}`, else `nil` (`sandbox/FR-1594`).
 - The `builder_storage` and `gateway` roles' includes hand their role's tag to the tasks they load (`builder_storage`, `gateway_prewarm`), so a converge under that tag runs them (`deployment/FR-444`).
 - Depends on `lagrange_boundary` at compile time: the `Lagrange.Hosting` domain, `Lagrange.Hosting.Release` and the install task have Boundary's checks on, no longer opted out, and export the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
