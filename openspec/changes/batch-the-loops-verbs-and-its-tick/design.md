@@ -18,7 +18,7 @@
 
 ### Options
 
-Two-way door. A `tick` command beside `checkin` was the other option; two commands would answer the same question and drift.
+Two-way door: each part can be removed alone. A `tick` command beside `checkin` was the other option; two commands would answer the same question and drift.
 
 ### Load and time budget
 
