@@ -851,4 +851,39 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
       assert findings.() == []
     end
   end
+
+  describe "the tests that move with their contract" do
+    @tag scenario: "verification/FR-1114/S1"
+    test "the approval commit holds the contract and the test it names", %{tmp_dir: root} do
+      named_tests(root, %{"proposed/contract/a_test.exs" => @a_test})
+
+      assert {:ok, %{approved: ["a"], commit: sha}} =
+               Approve.approve(root, ~w(a), actor: :person, commit: true)
+
+      dir = "openspec/changes/a"
+      assert git_out(root, ["show", "#{sha}:#{dir}/contract.yaml"]) == @named_test
+      assert git_out(root, ["show", "#{sha}:#{dir}/contract/a_test.exs"]) == @a_test
+      refute File.exists?(Path.join([root, dir, "proposed"]))
+      assert status(root, "a") == "status: approved\n"
+    end
+
+    @tag scenario: "verification/FR-1114/S3"
+    test "a contract/ folder already there refuses the change and nothing moves", %{
+      tmp_dir: root
+    } do
+      named_tests(root, %{
+        "proposed/contract/a_test.exs" => @a_test,
+        "contract/old_test.exs" => @a_test
+      })
+
+      before = files_of(root)
+
+      assert {:ok, %{approved: [], refused: [{"a", reason}]}} =
+               Approve.approve(root, ~w(a), actor: :person, commit: true)
+
+      assert reason =~ "contract/ already exists"
+      assert files_of(root) == before
+      assert git_out(root, ~w(status --porcelain)) == ""
+    end
+  end
 end
