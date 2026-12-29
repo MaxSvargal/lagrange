@@ -15,6 +15,8 @@ defmodule Gatehouse.OpenSpec.Tree do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.SourceCache
+
   defstruct root: ".",
             dir: "openspec",
             present?: false,
@@ -50,7 +52,7 @@ defmodule Gatehouse.OpenSpec.Tree do
   def load(root \\ Gatehouse.Config.root(), settings \\ nil) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
 
-    Gatehouse.SourceCache.once({__MODULE__, root, settings}, fn _ -> read_tree(root, settings) end)
+    SourceCache.once({__MODULE__, root, settings}, fn _ -> read_tree(root, settings) end)
   end
 
   defp read_tree(root, settings) do
@@ -70,7 +72,7 @@ defmodule Gatehouse.OpenSpec.Tree do
         dir: dir,
         present?: true,
         entries: entries,
-        changes: entries |> Enum.map(&change(root, changes, &1)) |> Enum.reject(&is_nil/1),
+        changes: entries |> SourceCache.map(&change(root, changes, &1)) |> Enum.reject(&is_nil/1),
         specs: read_all(root, Path.join(dir, "specs/*/spec.md"), -2),
         archived_deltas: read_all(root, Path.join(changes, "archive/*/specs/*/spec.md"), -4)
       }
@@ -87,9 +89,7 @@ defmodule Gatehouse.OpenSpec.Tree do
     yaml_path = Path.join(dir, ".openspec.yaml")
     tasks_path = Path.join(dir, "tasks.md")
 
-    if File.exists?(Path.join(root, yaml_path)) do
-      yaml = File.read!(Path.join(root, yaml_path))
-
+    if yaml = read(root, yaml_path) do
       {metadata, error} =
         case Gatehouse.OpenSpec.Metadata.parse(yaml) do
           {:ok, metadata} -> {metadata, nil}
@@ -111,7 +111,7 @@ defmodule Gatehouse.OpenSpec.Tree do
   end
 
   defp read(root, path) do
-    case File.read(Path.join(root, path)) do
+    case SourceCache.read(Path.join(root, path)) do
       {:ok, body} -> body
       {:error, _} -> nil
     end
@@ -123,7 +123,8 @@ defmodule Gatehouse.OpenSpec.Tree do
     |> Path.wildcard()
     |> Enum.sort()
     |> Enum.map(fn path ->
-      {path |> Path.split() |> Enum.at(index), Path.relative_to(path, root), File.read!(path)}
+      {:ok, body} = SourceCache.read(path)
+      {path |> Path.split() |> Enum.at(index), Path.relative_to(path, root), body}
     end)
   end
 end

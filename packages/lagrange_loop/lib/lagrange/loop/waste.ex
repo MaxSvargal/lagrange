@@ -25,6 +25,8 @@ defmodule Lagrange.Loop.Waste do
     waste_growth_sessions: 5
   ]
   @day 86_400
+  # How many of the sessions past a bound the alert names.
+  @named 3
 
   @doc "The bounds of the checks, each overridable by `opts[:limits]`."
   @spec limits() :: keyword()
@@ -169,9 +171,10 @@ defmodule Lagrange.Loop.Waste do
   defp top_class(_row), do: {"-", 0}
 
   @doc """
-  The health findings (`coding-loop/FR-1668`): one `waste:SESSION` per session
-  of the last day past a bound, and one `waste-draft:NAME` per draft the pass
-  wrote in the last week. Options: `:now` and `:limits`.
+  The health findings (`coding-loop/FR-1668`): one `waste:sessions` for all
+  sessions of the last day past a bound, with the count per bound and the
+  costliest three, and one `waste:drafts` for all drafts the pass wrote in the
+  last week. Options: `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [map()]
   def findings(opts \\ []) do
@@ -180,32 +183,61 @@ defmodule Lagrange.Loop.Waste do
 
     sessions =
       for r <- rows(DateTime.add(now, -@day)), passed = passed(r, limits), passed != [] do
-        %{
-          key: "waste:" <> String.slice(r["session"], 0, 8),
-          cause:
-            "session #{String.slice(r["session"], 0, 8)} of #{r["change"] || "no change"} " <>
-              "#{if r["task"], do: "task #{r["task"]} "}passed #{Enum.join(passed, ", ")}",
-          evidence: "mix lagrange.loop metrics --waste",
-          act:
-            "read the session's classes in the waste table and cut the cause in its prompt, tools or task size"
-        }
+        {r, passed}
       end
 
-    drafts =
-      for e <- events(DateTime.add(now, -7 * @day), "waste_draft") |> Enum.uniq_by(& &1.change) do
-        %{
-          key: "waste-draft:" <> e.change,
-          cause:
-            "agent output of `#{e.data["class"]}` grew from #{e.data["previous"]} to #{e.data["this"]} bytes " <>
-              "per session week over week",
-          evidence: e.data["path"],
-          act: "move the draft into a lane, find the cause and write its requirement"
-        }
-      end
+    drafts = now |> DateTime.add(-7 * @day) |> events("waste_draft") |> Enum.uniq_by(& &1.change)
 
-    sessions ++ drafts
+    session_finding(sessions) ++ draft_finding(drafts)
   end
 
+  defp session_finding([]), do: []
+
+  defp session_finding(sessions) do
+    counts =
+      sessions
+      |> Enum.flat_map(fn {_r, passed} -> passed |> Enum.map(&elem(&1, 0)) |> Enum.uniq() end)
+      |> Enum.frequencies()
+      |> Enum.sort_by(fn {name, n} -> {-n, name} end)
+      |> Enum.map_join(", ", fn {name, n} -> "#{name} #{n}" end)
+
+    [
+      %{
+        key: "waste:sessions",
+        cause:
+          "#{length(sessions)} sessions of the last day passed a bound (#{counts}); costliest: " <>
+            (sessions |> Enum.take(@named) |> Enum.map_join("; ", &named/1)),
+        evidence: "mix lagrange.loop metrics --waste",
+        act:
+          "read the sessions' classes in the waste table and cut the common cause in the prompt, tools or task size"
+      }
+    ]
+  end
+
+  defp named({r, passed}) do
+    "session #{String.slice(r["session"], 0, 8)} of #{r["change"] || "no change"} " <>
+      "#{if r["task"], do: "task #{r["task"]} "}passed #{Enum.map_join(passed, ", ", &elem(&1, 1))}"
+  end
+
+  defp draft_finding([]), do: []
+
+  defp draft_finding(drafts) do
+    classes =
+      Enum.map_join(drafts, ", ", fn e ->
+        "`#{e.data["class"]}` from #{e.data["previous"]} to #{e.data["this"]}"
+      end)
+
+    [
+      %{
+        key: "waste:drafts",
+        cause: "agent output grew in bytes per session week over week: #{classes}",
+        evidence: Enum.map_join(drafts, ", ", & &1.data["path"]),
+        act: "move each draft into a lane, find the cause and write its requirement"
+      }
+    ]
+  end
+
+  # Each figure of `r` past its bound, as `{bound, text}`.
   defp passed(r, limits) do
     bounds = [
       {"rounds", :waste_rounds, "rounds"},
@@ -217,12 +249,14 @@ defmodule Lagrange.Loop.Waste do
     figures =
       for {field, limit, name} <- bounds,
           (r[field] || 0) > limits[limit],
-          do: "#{name} #{r[field]} over #{limits[limit]}"
+          do: {name, "#{name} #{r[field]} over #{limits[limit]}"}
 
     classes =
       for {class, v} <- Enum.sort(r["classes"] || %{}),
           v["bytes"] > limits[:waste_class_bytes],
-          do: "#{class} output #{v["bytes"]} bytes over #{limits[:waste_class_bytes]}"
+          do:
+            {"output of one class",
+             "#{class} output #{v["bytes"]} bytes over #{limits[:waste_class_bytes]}"}
 
     figures ++ classes
   end

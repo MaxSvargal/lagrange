@@ -1,9 +1,8 @@
 defmodule Lagrange.Loop.GateYieldTest do
   # protects: a light gate check waits while a heavy run is on the machine
   # and the load is over the halved bound, starts once the load falls, waits
-  # at most its limit, and a heavy or remote check never waits
-  # (`coding-loop/FR-673`); a proof unit of any account on the host counts
-  # as a running proof (`coding-loop/FR-413`).
+  # at most its limit, and a heavy or remote check never waits; a proof unit
+  # of any account on the host counts as a running proof (`coding-loop/FR-673`).
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
@@ -129,7 +128,7 @@ defmodule Lagrange.Loop.GateYieldTest do
     refute_received {:slept, _}
   end
 
-  @tag scenario: "coding-loop/FR-413/S2"
+  @tag scenario: "coding-loop/FR-673/S5"
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a proof unit of another account on the host is a running proof", %{tmp_dir: dir} do
     cgroup = Path.join(dir, "cgroup")

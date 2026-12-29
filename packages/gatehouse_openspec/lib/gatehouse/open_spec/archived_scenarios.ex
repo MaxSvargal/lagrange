@@ -17,7 +17,7 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.{Contract, PromotedPointers, Tree}
+  alias Gatehouse.OpenSpec.{PromotedPointers, Tree}
 
   @impl true
   def findings(root) do
@@ -216,20 +216,8 @@ defmodule Gatehouse.OpenSpec.ArchivedScenarios do
           |> Path.join("*/contract.yaml")
           |> Path.wildcard()
           |> Enum.sort(),
-        test <- declared_tests(File.read!(yaml)),
+        {test, _ids} <- PromotedPointers.contract_tests(File.read!(yaml)),
         do: {yaml |> Path.dirname() |> Path.basename(), Path.relative_to(yaml, root), test}
-  end
-
-  # verification/FR-1047: read through the one contract parser, so a
-  # flow-style or quoted-key entry declares its test as a block one does.
-  defp declared_tests(text) do
-    case Contract.parse(text) do
-      {:ok, contract} ->
-        for %{test: test} <- contract.scenarios, String.starts_with?(test, "contract/"), do: test
-
-      {:error, _} ->
-        []
-    end
   end
 
   defp finding(file, line, message),

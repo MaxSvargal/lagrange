@@ -299,9 +299,7 @@ defmodule Lagrange.Loop.Slot do
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- clean(path),
          {:ok, ""} <- status(path) do
-      uid = Keyword.get_lazy(opts, :uid, &uid/0)
-      own_build(path, uid)
-      own_deps(path, uid)
+      own(path, Keyword.get_lazy(opts, :uid, &uid/0))
       link_skills(path)
       record_user(path)
       :ok
@@ -458,6 +456,14 @@ defmodule Lagrange.Loop.Slot do
     Git.run(path, ["switch", "-q", "--detach"])
     File.rm(path <> ".hold")
     File.write!(path <> ".owner", "broken")
+  end
+
+  @doc "Gives account `uid` (this process's) the build and dependency files of the slot at `path`."
+  @spec own(Path.t(), String.t()) :: :ok
+  def own(path, uid \\ uid()) do
+    own_build(path, uid)
+    own_deps(path, uid)
+    :ok
   end
 
   @doc """
@@ -646,7 +652,9 @@ defmodule Lagrange.Loop.Slot do
   defp tree([".", env, dir | _]), do: Path.join(env, dir)
   defp tree(_), do: nil
 
-  defp uid do
+  @doc "This process's user id."
+  @spec uid() :: String.t()
+  def uid do
     {out, 0} = Lagrange.Loop.Spawn.cmd("id", ["-u"], deadline: 10_000)
     String.trim(out)
   end

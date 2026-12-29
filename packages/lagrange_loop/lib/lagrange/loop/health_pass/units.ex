@@ -390,15 +390,22 @@ defmodule Lagrange.Loop.HealthPass.Units do
         period = period(fields, last),
         is_integer(period) and period > 0,
         DateTime.diff(now, last) > limits[:timer_periods] * period do
-      %{
-        key: "timer:#{scope}:#{id}",
-        cause:
-          "#{id} last ran at #{iso(last)}, over #{limits[:timer_periods]} periods of #{period} s ago",
-        evidence: file,
-        act: "read `systemctl list-timers` and the journal of its service, then restart #{id}"
-      }
+      late = "over #{limits[:timer_periods]} periods of #{period} s ago"
+      {cause, act} = lateness(fields["SubState"], id, iso(last), late)
+      %{key: "timer:#{scope}:#{id}", cause: cause, evidence: file, act: act}
     end
   end
+
+  # A timer is `running` while the service it started runs.
+  defp lateness("running", id, last, late),
+    do:
+      {"the pass #{id} started at #{last}, #{late}, still runs: it is slower than its period",
+       "read the journal of its service for the step it stands in; the timer needs no restart"}
+
+  defp lateness(_state, id, last, late),
+    do:
+      {"#{id} last ran at #{last}, #{late}",
+       "read `systemctl list-timers` and the journal of its service, then restart #{id}"}
 
   defp fields(block) do
     for line <- String.split(block, "\n", trim: true),

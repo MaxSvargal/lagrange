@@ -42,15 +42,15 @@ defmodule Lagrange.Loop.Steward.AskRules do
   def closes, do: @closes
 
   @doc """
-  Whether `ask` is still open in `rows`: no later `closed` row and no later
-  `ask` row of its run.
+  The ids of the asks still open in `rows`: no later `closed` row and no
+  later `ask` row of their run.
   """
-  @spec open?(map(), [map()]) :: boolean()
-  def open?(ask, rows) do
-    rows
-    |> Enum.filter(&(&1["run"] == ask["run"] and &1["row"] in ["ask", "closed"]))
-    |> List.last(%{})
-    |> Map.get("id") == ask["id"]
+  @spec open([map()]) :: MapSet.t(String.t())
+  def open(rows) do
+    for(%{"row" => row} = r when row in ["ask", "closed"] <- rows, into: %{}, do: {r["run"], r})
+    |> Map.values()
+    |> Enum.filter(&(&1["row"] == "ask"))
+    |> MapSet.new(& &1["id"])
   end
 
   @doc """

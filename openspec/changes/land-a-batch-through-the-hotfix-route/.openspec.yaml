@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-24
-status: draft
+status: approved
 metric: lane_branches_landed_per_landing_run higher
 level: process
 depends_on: [register-every-merge-driver-in-train-and-loop-clones]

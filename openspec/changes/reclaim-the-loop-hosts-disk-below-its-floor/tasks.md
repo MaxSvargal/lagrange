@@ -8,6 +8,10 @@
   Verify: the same test file green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-disk-keeper -- `home_walk` is one `find` of the whole home
   Caught-by: packages/lagrange_host/test/loop_host_disk_keeper_test.exs -- `deployment/FR-9183/S3` (the deep cache of a repository goes)
+- [x] 1.4 Write `deployment/FR-9183/S4` first in `packages/lagrange_host/test/loop_host_disk_keeper_test.exs` (SCR-001), red while an ended lane keeps its fresh caches. Then add `--lanes` and `--lane-reports` to `files/lagrange-disk-keeper` and pass them from the owner's `lane_reports`. {after: 1.3} {tokens: 25000} {tier: standard}
+  Verify: the same test file green with local plays.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-disk-keeper -- `ended_lane` ignores the report's last marker, then the running unit, then the live process, then the bundle
+  Caught-by: packages/lagrange_host/test/loop_host_disk_keeper_test.exs -- "every pass removes an ended lane's build caches, however new, and nothing of another lane" (each of the four alone: the caches of `ready`, `unit`, `held`, the bundle go)
 
 ## 2. Gates
 

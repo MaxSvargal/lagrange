@@ -11,8 +11,10 @@
 
 ## 2. The shim's run here (`deployment/FR-2640`)
 
-- [ ] 2.1 Write `deployment/FR-2640/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs` with a recording `systemd-run` stand-in. Then make `idle_run` in `lagrange-mix` plain `nice -n 19`, and drop `idle()`. No living requirement names the idle scope. The draft `admit-a-fallback-run-under-a-cpu-ceiling` does (its FR-1919 text), so drop the scope from that draft's text as well. {tokens: 20000} {tier: standard}
+- [x] 2.1 Write `deployment/FR-2640/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs` with a recording `systemd-run` stand-in. Then make `idle_run` in `lagrange-mix` plain `nice -n 19`, and drop `idle()`. No living requirement names the idle scope. The draft `admit-a-fallback-run-under-a-cpu-ceiling` does (its FR-1919 text), so drop the scope from that draft's text as well. {tokens: 20000} {tier: standard}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_mix_test.exs test/loop_host_mix_local_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- `idle_run` starts its run through `systemd-run --user --scope --property=CPUWeight=idle` again
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- "every seat busy and the loop host at 79% CPU: the run overflows here, niced, with the alert" (`deployment/FR-2640/S1`) and "a light gate in the warm checkout stays in its caller's cgroup, niced" (`deployment/FR-2640/S2`)
 
 ## 3. Measurements for the follow-ups
 

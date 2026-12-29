@@ -28,7 +28,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
   case "$*" in
     *list-units*) echo "lagrange-$scope-x.service loaded failed failed X of $scope" ;;
     *list-timers*) echo "Sat 2026-11-28 10:00:00 UTC 1min Sat 2026-11-28 09:58:00 UTC 1min ago lagrange-$scope.timer lagrange-$scope.service" ;;
-    *show*) for a; do last=$a; done; printf "Id=%s\nLastTriggerUSec=TZ=%s\n" "$last" "$TZ" ;;
+    *show*) for a; do last=$a; done; printf "Id=%s\nLastTriggerUSec=TZ=%s\n" "$last" "$TZ"
+      case "$*" in *,SubState,*) echo SubState=running ;; esac ;;
   esac
   """
 
@@ -162,6 +163,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "TZ=UTC"
+    assert File.read!(Path.join(out, "timers-system.txt")) =~ "SubState=running"
 
     log = File.read!(Path.join(dir, "log"))
 
@@ -332,7 +334,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_health_units_script" => script,
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1", "dev2"],
-        "lagrange_agent_share_accounts" => ["dev1", "dev2"]
+        "lagrange_agent_share_accounts" => ["dev1", "dev2"],
+        "lagrange_loop_check_hosts" => [%{"host" => "check1"}, %{"host" => "check2"}]
       },
       ["health.yml"],
       []
@@ -340,6 +343,9 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
     assert File.stat!(script).mode |> Bitwise.band(0o111) != 0
     service = File.read!(Path.join(units, "lagrange-health.service"))
+
+    assert service =~
+             " --gate-stamp /usr/local/bin/lagrange-gate.stamp --check-hosts check1,check2 --check-key /etc/lagrange/check-host.key "
 
     assert service =~
              "ExecStartPre=+/usr/bin/timeout 20 #{script} /run/lagrange-health dev1 dev2\n"

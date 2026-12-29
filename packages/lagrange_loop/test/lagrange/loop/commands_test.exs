@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.CommandsTest do
   end
 
   test "each usage block names the switches its command refuses others for" do
-    for row <- Commands.listed() ++ [Commands.get("deliver")] do
+    for row <- Commands.listed() ++ Enum.map(["deliver", "after_landing"], &Commands.get/1) do
       named = row.usage |> Enum.map_join(" ", &elem(&1, 0)) |> switches()
       assert {row.name, named} == {row.name, taken(row.name)}
     end

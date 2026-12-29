@@ -68,6 +68,7 @@ defmodule Lagrange.Loop.Runner do
     PlanCheck,
     LaunchWindow,
     LimitHold,
+    MachineCheck,
     MainRepair,
     MainStatic,
     PlanRun,
@@ -88,6 +89,7 @@ defmodule Lagrange.Loop.Runner do
     TaskGate,
     Tasks,
     Train,
+    TrainReview,
     Turn,
     Verdict,
     Weights,
@@ -770,6 +772,7 @@ defmodule Lagrange.Loop.Runner do
           ),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress],
+      load_reader: opts[:load_reader],
       stale: Keyword.get(opts, :stale, &Lagrange.Loop.Crashes.stale/0)
     }
 
@@ -3230,6 +3233,8 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-2241`: a slot's git deps meet its `mix.lock` before any turn.
   defp sync_deps(%{worktree: wt} = st, run, change) do
+    # `coding-loop/FR-2062`
+    if match?(%{kind: "slot_owner"}, run), do: Slot.own(wt)
     warm = with %{warm: warm} <- HostProfile.pool(st[:profile]), do: warm
 
     sources = SlotDeps.sources(wt, st.root, warm)
@@ -3811,7 +3816,7 @@ defmodule Lagrange.Loop.Runner do
   defp gated(st, dir, gate, opts) do
     case st.check.(dir, gate, st.base, opts) do
       %{environment: :load_red} = first ->
-        case under_budget(Map.get(st, :waits, [])) do
+        case under_budget(st, Map.get(st, :waits, [])) do
           :ok -> st.check.(dir, gate, st.base, opts)
           {:over, waited} -> Map.put(first, :load_over_s, div(waited, 1000))
         end
@@ -3825,8 +3830,8 @@ defmodule Lagrange.Loop.Runner do
 
   @load_limit :timer.minutes(60)
 
-  defp under_budget(waits, waited \\ 0) do
-    load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0)
+  defp under_budget(st, waits, waited \\ 0) do
+    load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0).()
     sleep = Keyword.get(waits, :sleep, &Process.sleep/1)
     budget = Keyword.get_lazy(waits, :budget, &load_budget/0)
 
@@ -3834,15 +3839,22 @@ defmodule Lagrange.Loop.Runner do
       Keyword.get_lazy(waits, :limit, fn -> Gatehouse.HeavyRun.wait_limit() || @load_limit end)
 
     cond do
-      load.() < budget ->
+      load < budget ->
         :ok
 
       waited >= limit ->
         {:over, waited}
 
       true ->
+        if waited == 0 do
+          reason =
+            "waiting: load #{load} over the budget of #{budget} for a gate that ended load-red"
+
+          record(st, nil, nil, "turn_waiting", %{"source" => "load", "reason" => reason})
+        end
+
         sleep.(@load_poll)
-        under_budget(waits, waited + @load_poll)
+        under_budget(st, waits, waited + @load_poll)
     end
   end
 
@@ -4152,6 +4164,11 @@ defmodule Lagrange.Loop.Runner do
     cond do
       hold = file_hold(st, task.change) ->
         held_stop(st, run, task, hold)
+
+      reason = TrainReview.stale(st.root, task.change, base_ref(st)) ->
+        {:ok, _ref} = keep(st, run, task)
+        Settle.close_live(st.root, run, reason)
+        {stop(st, %{by: "runner", reason: reason}), :stopped}
 
       reason = Spend.check(st.root, task.change, st.config, passed(st)) ->
         park(st, run, task, reason, %{"hold" => "change:#{task.change}"})
@@ -5641,7 +5658,7 @@ defmodule Lagrange.Loop.Runner do
   defp owned(_check), do: nil
 
   defp clear(st, cause) when cause in ["load-timeouts", "admission"],
-    do: under_budget(Map.get(st, :waits, []))
+    do: under_budget(st, Map.get(st, :waits, []))
 
   defp clear(st, "cold-build"), do: if(st[:refetch], do: st.refetch.(st.worktree))
   defp clear(_st, _cause), do: :ok
@@ -6443,14 +6460,18 @@ defmodule Lagrange.Loop.Runner do
 
     with {:ok, split} <- result do
       :ok = insert_under(wt, task, split.lines)
+      message = "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
 
-      {:ok, sha} =
-        Worktree.commit(
-          wt,
-          "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
-        )
+      case Worktree.commit(wt, message) do
+        {:ok, sha} ->
+          {:ok, Map.put(split, :commit, sha)}
 
-      {:ok, Map.put(split, :commit, sha)}
+        # A hook that refused or outran its bound: the kept diff stays under `ref`.
+        {:error, reason} ->
+          :ok = Git.unlock(wt)
+          :ok = Worktree.clear(wt)
+          {:error, "the split's commit was refused: #{one_line(reason)}"}
+      end
     end
   end
 
@@ -6614,7 +6635,8 @@ defmodule Lagrange.Loop.Runner do
         blocked_park(%{st | last_note: note}, run, task, b, ref)
 
       nil ->
-        park_kept(%{st | last_note: note}, run, task, "blocked: task #{task.id}: #{reason}", ref)
+        ask = "blocked: task #{task.id}: #{reason}"
+        park_kept(%{st | last_note: note}, run, task, ask, ref, %{"blocked_kind" => nil})
 
       b ->
         blocked_park(%{st | last_note: note}, run, task, %{b | text: first_line(b.text)}, ref)
@@ -6832,7 +6854,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp park_kept(st, run, task, ask, ref, data \\ %{}) do
-    kind = park_kind(st, task, data)
+    {kind, ask, data} = machine_cause(st, park_kind(st, task, data), ask, data)
 
     # `coding-loop/FR-795`: the base commit the branch held when it parked.
     data =
@@ -6856,6 +6878,25 @@ defmodule Lagrange.Loop.Runner do
     )
 
     {%{st | session: nil, last_check: nil}, :waiting}
+  end
+
+  # `coding-loop/FR-2061`: a coder's stop off the escalation list whose cause the runner can
+  # check is the machine's, not a person's.
+  defp machine_cause(st, kind, ask, data) do
+    host = %{
+      wall_time: kind == "wall_time",
+      per_core: st.config[:load_per_core],
+      reading: Map.get(st, :load_reader) || (&HostProfile.reading/0)
+    }
+
+    stop? = Map.has_key?(data, "blocked_kind") and data["blocked_kind"] not in Blocked.kinds()
+
+    with true <- kind == "wall_time" or (kind == "agent" and stop?),
+         {:fail, cause, evidence} <- MachineCheck.run(st.worktree, host) do
+      {cause, "#{ask}; the runner's check: #{cause}: #{evidence}", Map.put(data, "cause", cause)}
+    else
+      _ -> {kind, ask, data}
+    end
   end
 
   # `coding-loop/FR-792`: the kind is read from the runner's facts, not the ask.
@@ -7264,7 +7305,8 @@ defmodule Lagrange.Loop.Runner do
       [
         env: env(st, change, task),
         run: st.loop.id,
-        log_dir: HostProfile.gates_dir(st.profile)
+        log_dir: HostProfile.gates_dir(st.profile),
+        seat_wait: &record(st, nil, change, &1, Map.put(&2, "task", task))
       ] ++ if(placed = st[:placed], do: [placed: placed], else: [])
 
   defp env(st, change, task, model \\ nil, effort \\ nil) do

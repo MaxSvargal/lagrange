@@ -1,6 +1,6 @@
 ## Why
 
-Finished lane branches of two repositories land today through three personal scripts on the check host. They hold the lock, merge each branch, repair what the unions leave, compile, check and push. `mix gatehouse.hotfix.land` lands one checked-out branch, and `mix lagrange.ship` exists in one repository only and builds once per branch. So a batch has no platform command, and what the scripts repair is written down nowhere a test reads.
+Finished lane branches of two repositories land today through three personal scripts on the check host. They hold the lock, merge each branch, repair what the unions leave, compile, check and push. `mix gatehouse.hotfix.land` (`packages/gatehouse/lib/mix/tasks/gatehouse.hotfix.land.ex:38`) lands one checked-out branch, and `mix lagrange.ship` exists in one repository only and builds once per branch. So a batch has no platform command, and what the scripts repair is written down nowhere a test reads.
 
 ## What Changes
 

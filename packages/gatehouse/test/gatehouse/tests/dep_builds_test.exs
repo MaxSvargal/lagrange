@@ -62,6 +62,26 @@ defmodule Gatehouse.Tests.DepBuildsTest do
     assert manifest?(lib, :ash)
   end
 
+  test "a git dependency older than one its app file names is marked", %{
+    package: package,
+    lib: lib
+  } do
+    git = {:git, "https://example.test/a.git", "47f0", [tag: "v1"]}
+    lock = Map.put(@lock, :ash_sandbox, git)
+    for {app, at} <- [spark: 100, ash: 300, ash_sandbox: 200], do: built(lib, app, lock[app], at)
+    File.write!(Path.join(package, "mix.lock"), inspect(lock, limit: :infinity))
+    File.mkdir_p!(Path.join(lib, "ash_sandbox/ebin"))
+    app = {:application, :ash_sandbox, [applications: [:kernel, :ash]]}
+
+    File.write!(
+      Path.join(lib, "ash_sandbox/ebin/ash_sandbox.app"),
+      :io_lib.format("~p.~n", [app])
+    )
+
+    assert DepBuilds.mark_stale(package, []) == %{lib => [:ash_sandbox]}
+    refute manifest?(lib, :ash_sandbox)
+  end
+
   test "a build compiled in order marks nothing", %{package: package, lib: lib} do
     for {app, at} <- [spark: 100, jason: 100, ash: 200, ash_backpex: 300],
         do: built(lib, app, @lock[app], at)

@@ -198,7 +198,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     {out, 0} = mix(dir, ["gaterun", "tree1"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}])
 
     assert out =~
-             "every seat of demo on gate@seat is busy; the light run goes to the warm checkout",
+             "every seat of demo on gate@seat is busy (all 1 lane-gate seats of demo are busy: seat 1); the light run goes to the warm checkout",
            out
 
     refute out =~ "waits for the first free seat"
@@ -584,6 +584,24 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
 
     assert log(dir) =~
              ~r/Gatehouse\.Openspec\.Task c 1\.1 in #{Path.basename(work)} nice 19 run local only 1/
+  end
+
+  @tag requirement: "coding-loop/FR-684"
+  test "the seat registration runs on this host's build, never on a seat", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    beam = "lib/gatehouse/ebin/Elixir.Mix.Tasks.Gatehouse.Seat.Install.beam"
+    built = Path.join([dir, "root/dev", beam])
+    File.mkdir_p!(Path.dirname(built))
+    File.write!(built, "")
+
+    env = [{"MIX_BUILD_ROOT", Path.join(dir, "root")} | seats_held(dir)]
+    {out, 4} = mix(dir, ~w(gatehouse.seat.install), env)
+    refute out =~ "busy", out
+
+    assert log(dir) =~
+             ~r/Gatehouse\.Seat\.Install in #{Path.basename(work)} nice 19 run local only 1/
   end
 
   defp wait_again(path, tries) do

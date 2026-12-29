@@ -1,6 +1,6 @@
 ## Why
 
-A gate that only waits still holds what a working gate needs. With `--wait` a heavy gate takes its seat, then queues for the heavy run (`deployment/FR-560`). It promises its peak memory and cost before its `mix gatehouse.heavy` child is admitted, so `growth_due` counts memory nobody uses. A run cut at its wall does not say how long it waited and how long it worked. A platform prepush starts its next heavy step while a product run queues.
+A gate that only waits still holds what a working gate needs. With `--wait` a heavy gate takes its seat, then queues for the heavy run (`deployment/FR-560`). It promises its peak memory and cost before its `mix gatehouse.heavy` child is admitted, so `growth_due` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1754`) counts memory nobody uses. A run cut at its wall does not say how long it waited and how long it worked. A platform prepush starts its next heavy step while a product run queues.
 
 ## What Changes
 

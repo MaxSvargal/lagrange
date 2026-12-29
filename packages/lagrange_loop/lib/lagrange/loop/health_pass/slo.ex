@@ -83,7 +83,7 @@ defmodule Lagrange.Loop.HealthPass.Slo do
   end
 
   @doc """
-  How long, in seconds, this host's open load hold (`coding-loop/FR-412`)
+  How long, in seconds, this host's open load hold (`coding-loop/FR-1922`)
   has held turns back while no gate ran on the check host: from the later of
   the hold's start and the newest remote gate run. `nil` with no open hold.
   """

@@ -56,14 +56,25 @@ defmodule Lagrange.Loop.HandbacksTest do
     handback(root, "lane/fix-1", "fix-it", 45)
     handback(root, "lane/new-1", "new-it", 10)
 
-    Handbacks.tick(root, [], @now)
+    Handbacks.tick(root, [], nil, @now)
     assert handback_keys(root) == ["handback:fix-it"]
 
     git!(root, ["merge", "-q", "--ff-only", "lane/fix-1"])
     git!(root, ["push", "-q", "origin", "main"])
 
-    Handbacks.tick(root, [], @now)
+    Handbacks.tick(root, [], nil, @now)
     assert handback_keys(root) == []
+  end
+
+  test "a branch without a hand-back in its lane's report alerts nobody", %{root: root, dir: dir} do
+    handback(root, "lane/base-1", "fix-it", 45)
+    head = handback(root, "lane/fix-1", "new-it", 45)
+    reports = Path.join(dir, "reports")
+    write!(reports, "fix-1.report", "Findings: none\nfix-1-READY #{head}\n")
+
+    Handbacks.tick(root, [], reports, @now)
+
+    assert handback_keys(root) == ["handback:new-it"]
   end
 
   @tag scenario: "coding-loop/FR-12295/S6"
@@ -71,7 +82,7 @@ defmodule Lagrange.Loop.HandbacksTest do
     handback(root, "lane/fix-1", "fix-it", 90)
     handback(root, "lane/fix-2", "fix-it", 45)
 
-    Handbacks.tick(root, [], @now)
+    Handbacks.tick(root, [], nil, @now)
 
     assert [%{key: "handback:fix-it", change: "fix-it", reason: reason}] = Inbox.rows(root)
     assert reason =~ ~r/^lane\/fix-2 at .*older and not on main: lane\/fix-1 at /

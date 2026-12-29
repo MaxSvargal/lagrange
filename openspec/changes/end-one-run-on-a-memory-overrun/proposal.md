@@ -4,6 +4,7 @@ On a loop host one stalled group ended the work of every other. Ubuntu's stock d
 whole `user@UID.service` at 50 % memory pressure. Once any slice below it stalls, oomd ends the leaf units under the
 manager one after another for as long as the pressure stays. The watches are marked `avoid`, so the runs, answers,
 seats and landings go first, though their slice may not stall at all and ending them relieves nothing.
+The role sets which group oomd judges at `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/slices.yml:106`.
 
 ## Evidence
 

@@ -74,7 +74,7 @@ git --git-dir="$scratch" update-ref refs/heads/lane-run "$commit"
 git --git-dir="$scratch" bundle create -q "$tmp/run.bundle" refs/heads/lane-run --not "$base" 2> "$tmp/err" ||
   { say "no bundle of $top: $(head -c 200 "$tmp/err")"; exit 2; }
 
-# Asks HOST with FLAGS; the seat's stdout goes to this stdout, its stderr to this stderr and to $tmp/err.
+# Asks HOST with FLAGS; the seat's stdout goes to this stdout and $tmp/out, its stderr to this stderr and $tmp/err.
 ask() {
   local h="$1"
   shift
@@ -82,7 +82,7 @@ ask() {
     "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$h" lagrange-lane-gate "$repo" "$gate" "$@" < "$tmp/run.bundle" \
       2>&1 1>&3 3>&-
     echo $? > "$tmp/exit"
-  } | tee "$tmp/err" >&2; } 3>&1
+  } | tee "$tmp/err" >&2; } 3>&1 | tee "$tmp/out"
   return "$(cat "$tmp/exit" 2> /dev/null || echo 1)"
 }
 
@@ -133,12 +133,12 @@ while :; do
     h="${hosts[$i]}"
     if [ "$i" -eq 0 ]; then ask "$h" "${detach[@]}"; else ask "$h" --fallback "${detach[@]}"; fi
     code=$?
-    id=$(awk -v r="$repo" '$1 == "lane-gate:" && $2 == "run" && $4 == "of" && $5 == r && ($6 == "detached" || $6 == "queued") { print $3; exit }' "$tmp/err")
+    id=$(awk -v r="$repo" '$1 == "lane-gate:" && $2 == "run" && $4 == "of" && $5 == r && ($6 == "detached" || $6 == "queued") { print $3; exit }' "$tmp/out" "$tmp/err")
     if [ "$code" -eq 0 ] && [ -n "$id" ]; then
       mkdir -p "$runs" && printf '%s %s\n' "$h" "$id" > "$state"
       attach "$h" "$id"
     fi
-    grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" && { record "$code" "$h"; exit "$code"; }
+    grep -q '^lane-gate: seat [0-9]* of ' "$tmp/out" "$tmp/err" && { record "$code" "$h"; exit "$code"; }
     case "$code" in
       75 | 255) [ -n "$first" ] || first="$code" why="$(busy "$code" "$h")" ;;
       *)

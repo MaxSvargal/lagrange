@@ -465,7 +465,7 @@ defmodule Lagrange.Loop.Blocked do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(kind == "stopped" and change == ^change and task == ^id)
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.sort([inserted_at: :desc, seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do
@@ -572,7 +572,7 @@ defmodule Lagrange.Loop.Blocked do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.sort([inserted_at: :desc, seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do

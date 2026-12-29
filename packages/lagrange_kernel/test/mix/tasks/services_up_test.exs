@@ -22,5 +22,9 @@ defmodule Mix.Tasks.Lagrange.ServicesUpTest do
 
     assert [%{"host_ip" => "127.0.0.1", "published" => "5434", "target" => 5432}] =
              postgres["ports"]
+
+    # A probe each second only while it starts: later ones pile up on a busy host.
+    assert %{"interval" => "1m0s", "start_interval" => "1s", "start_period" => "1m0s"} =
+             postgres["healthcheck"]
   end
 end

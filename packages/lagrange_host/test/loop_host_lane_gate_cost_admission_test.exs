@@ -91,6 +91,7 @@ exit "$code"
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
@@ -222,7 +223,12 @@ exit "$code"
       history(dir, @median_ten)
       admitted(dir, [{"a", "prepush", 12}, {"b", "precommit", 14}])
 
-      {out, 75} = entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "3"}], ["prepush", "--wait"])
+      {out, 75} =
+        entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "3"}], [
+          "prepush",
+          "--grant=loop-train",
+          "--wait"
+        ])
 
       assert out =~
                "lagrange-lane-gate: place 1, cost 10, 26 of 32 cores in use; the run waits in the heavy queue",
@@ -247,7 +253,7 @@ exit "$code"
       history(dir, @median_ten)
       admitted(dir, [{"a", "prepush", 12}])
 
-      {out, 0} = entry(dir, bundle, [], ["prepush", "--wait"])
+      {out, 0} = entry(dir, bundle, [], ["prepush", "--grant=loop-train", "--wait"])
 
       assert out =~ "lane-gate: admitted at cost 10 with 22 of 32 cores in use", out
       assert out =~ "gate ran", out
@@ -266,7 +272,11 @@ exit "$code"
       admitted(dir, [{"a", "precommit", 28}])
 
       {out, 75} =
-        entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "3"}], ["step:credo", "--wait"])
+        entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "3"}], [
+          "step:gatehouse.lanes",
+          "--grant=loop-train",
+          "--wait"
+        ])
 
       assert out =~
                "lagrange-lane-gate: place 1, cost 5.5, 28 of 32 cores in use; the run waits in the heavy queue",
@@ -291,7 +301,8 @@ exit "$code"
       sleep 60
       """)
 
-      {out, 75} = entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush"])
+      {out, 75} =
+        entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush", "--grant=loop-train"])
 
       assert out =~ "alone reruns started", out
       assert out =~ @pending, out
@@ -311,7 +322,8 @@ exit "$code"
       sleep 60
       """)
 
-      {out, 75} = entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush"])
+      {out, 75} =
+        entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush", "--grant=loop-train"])
 
       assert out =~
                "overload at its wall time of 2 s; alone reruns pending: none; load 40.00 of the ceiling 32",
@@ -324,7 +336,8 @@ exit "$code"
       bundle = lane_bundle(dir)
       gate(dir, "echo 'suite started'; sleep 60\n")
 
-      {out, 124} = entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush"])
+      {out, 124} =
+        entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "2"}], ["prepush", "--grant=loop-train"])
 
       assert out =~ "lane-gate: seat 1 of demo ran over its wall time of 2 s; stopped", out
       refute out =~ "overload", out

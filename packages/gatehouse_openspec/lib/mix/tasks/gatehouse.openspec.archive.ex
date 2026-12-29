@@ -4,8 +4,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Archive do
   @moduledoc """
   Runs `openspec archive CHANGE --yes`, then writes the archive index and,
   when `openspec: [lock:]` is set, the obligation lock
-  (`verification/FR-1301`). A refused archive exits non-zero with the
-  refusal and writes neither.
+  (`verification/FR-1301`). Each contract test gets its row in
+  `<root>/promoted.tsv`, naming the live test keyed by its scenarios, and the
+  archived `contract/` directory is deleted (`testing/FR-080`). A contract test
+  no live test grades refuses the archive; a refused archive exits non-zero
+  with the refusal and writes nothing.
 
       mix gatehouse.openspec.archive CHANGE
   """

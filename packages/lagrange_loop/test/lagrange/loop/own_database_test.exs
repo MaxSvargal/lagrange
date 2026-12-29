@@ -41,6 +41,9 @@ defmodule Lagrange.Loop.OwnDatabaseTest do
       text = File.read!(compose)
       assert text =~ ~s("127.0.0.1:${LAGRANGE_LOOP_DB_PORT:-54329}:5432")
       assert text =~ "lagrange-loop-pg18:/var/lib/postgresql"
+      # A probe each second only while it starts: later ones would pile up on a busy host.
+      assert text =~ "interval: 60s"
+      assert text =~ "start_interval: 1s"
     end
 
     test "names Docker and LAGRANGE_LOOP_DATABASE_URL when Docker is missing" do

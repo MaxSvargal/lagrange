@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Gatehouse.Tests.SuiteChecks.tests/2` lists in `doubled` each tag key given twice at one level, and the tags above a `for` or `if` go to the first test inside it only.
+- CPU pressure holds no loop turn any more, only a gate run and a heavy run (`testing/FR-9330`): a turn needs one idle core, and turns waited for hours on a host with 14 of 64 cores idle.
 - `Gatehouse.MergeDrivers.regenerate/3` writes a file with a generated Ash region by `mix gatehouse.openspec.ash_sync`, so a product declares its `contract.md` files `merge=regenerate` and names no writer (`coding-loop/FR-2691`).
 - A gate step that takes the gate's VM over its memory ceiling is killed and red, and the steps after it run; the VM halted with 137 before (`verification/FR-10635`).
 - Credo runs in a child VM of at most 8 schedulers, over selected files too (`verification/FR-10636`): beside the tables a compile left in the gate's VM it passed the ceiling, and the gate ended with 137.

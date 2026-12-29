@@ -32,8 +32,10 @@ defmodule Lagrange.Loop.Config do
     `converge_hours:`, the `slot_wait`, `steward_silent` and `host_behind`
     items (`coding-loop/FR-590` to `coding-loop/FR-592`);
     `harness_pressure:`, the memory pressure in percent that classes a thrash
-    red harness (`coding-loop/FR-1590`); and `output_minutes:`, the window
-    of the no-output item (`coding-loop/FR-578`).
+    red harness (`coding-loop/FR-1590`); `output_minutes:`, the window
+    of the no-output item (`coding-loop/FR-578`); and `host_repo:`, the path of the
+    host's repository, whose Lagrange pin its gate scripts are held to
+    (`coding-loop/FR-2134`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
     `archive_gate:`, the commands that judge an archive run's archived tree
     (`coding-loop/FR-269`);
@@ -54,7 +56,7 @@ defmodule Lagrange.Loop.Config do
     `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
   - `shared_paths:` and `exclusive_paths:` are read by nothing: no path
-    lock keeps a run from starting (`coding-loop/FR-402`); a config that
+    lock keeps a run from starting (`coding-loop/FR-403`); a config that
     names them still loads.
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
@@ -253,6 +255,7 @@ defmodule Lagrange.Loop.Config do
     slot_wait_minutes: 30,
     steward_silent_minutes: nil,
     converge_hours: 24,
+    host_repo: nil,
     harness_pressure: 30,
     output_minutes: 120
   ]
@@ -722,7 +725,12 @@ defmodule Lagrange.Loop.Config do
             "loop: [health: [idle_use: #{inspect(use)}]] is not a share from 0 to 1"
     end
 
-    for {key, value} <- Keyword.delete(section, :idle_use),
+    if not (is_nil(section[:host_repo]) or is_binary(section[:host_repo])) do
+      raise ArgumentError,
+            "loop: [health: [host_repo: #{inspect(section[:host_repo])}]] is not a path"
+    end
+
+    for {key, value} <- Keyword.drop(section, [:idle_use, :host_repo]),
         not (is_integer(value) and value >= 0),
         value != nil or key in @no_nil do
       raise ArgumentError,

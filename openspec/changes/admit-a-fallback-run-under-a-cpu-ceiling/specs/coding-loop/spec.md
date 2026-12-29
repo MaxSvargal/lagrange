@@ -21,7 +21,7 @@ work tree each have `LAGRANGE_MIX_DISK_FLOOR_KB` (8 GB) free; the load average i
 test. A run on the loop host SHALL hold one of the host's
 `LAGRANGE_MIX_LOCAL_SLOTS` fallback slots (the cores divided by 4, at least
 1), taken only once the room test passes, and SHALL run at the lowest
-priority, nice 19 and, where a systemd user scope starts, `CPUWeight=idle`.
+priority, nice 19, in the cgroup of its caller (`deployment/FR-2640`).
 The same room and slot admit a light gate's run in the warm checkout
 (`deployment/FR-2022`). A run on the loop host SHALL use the deps of its
 tree's `mix.lock`, fetched into the shim's cache keyed by that lock,
@@ -29,7 +29,9 @@ never a shared deps directory the caller names. Before its disk test the
 shim SHALL remove its own `stale-*` and `*.part` directories under its
 cache that are older than an hour. Each fallback run SHALL say `build:fallback:HOST
 REASON` once, HOST the host it ran on, and append its row to the account's
-`build-fallback.log`. Otherwise the command SHALL wait, say once why, test
+`build-fallback.log`, one row for each. REASON, and the line that says a run
+waits, SHALL carry each check host that refused the run and the refusal its
+lane gate gave. Otherwise the command SHALL wait, say once why, test
 every host and the room again every poll, and take the first free seat or
 room. `mix gatehouse.seat.prune` on a host that runs it itself SHALL wait
 for neither the room nor a slot, since it frees the disk the floor
@@ -46,7 +48,7 @@ floor are role settings.
 #### Scenario: every seat busy and the loop host's CPU under the ceiling {#coding-loop/FR-1919/S2}
 - **GIVEN** a check host that refuses for busy seats and a loop host whose CPU is 79% busy
 - **WHEN** a mix command runs
-- **THEN** it runs on the loop host as a fallback in an idle scope, says `build:fallback:130` once naming the busy seats, and never on the seat
+- **THEN** it runs on the loop host as a fallback at nice 19, says `build:fallback:130` once naming the busy seats, and never on the seat
 
 #### Scenario: every seat busy and the loop host's CPU at the ceiling {#coding-loop/FR-1919/S3}
 - **GIVEN** a check host that refuses once for busy seats and a loop host whose CPU is 80% busy
@@ -87,6 +89,16 @@ floor are role settings.
 - **GIVEN** a check host that does not answer, a loop host whose CPU is 79% busy and 8191 MB of memory available
 - **WHEN** a mix command runs, then again with 8192 MB available
 - **THEN** the first says the memory is under the floor of 8192 MB, waits and never runs on the loop host; the second runs there as a fallback
+
+#### Scenario: each check host's own refusal is said and logged {#coding-loop/FR-1919/S11}
+- **GIVEN** two check hosts, the first refusing for its busy seats and the second for its CPU ceiling
+- **WHEN** a mix command runs with the loop host at its CPU ceiling, then again with the loop host under it
+- **THEN** the line that says the first run waits, and the `build:fallback:130` line and the log row of the second, name both hosts, each with the refusal of its lane gate
+
+#### Scenario: a reason of several lines is one row {#coding-loop/FR-1919/S12}
+- **GIVEN** a work tree whose bundle git refuses with a message of three lines
+- **WHEN** a mix command falls back to the loop host
+- **THEN** the log gains one row, with the first line of the message
 
 ### Requirement: `coding-loop/FR-1920` - the health pass raises a build on the loop host and a fallback
 

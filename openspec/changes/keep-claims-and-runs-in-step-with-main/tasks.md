@@ -6,6 +6,10 @@
 - [x] 1.2 Re-measure the gaps of design.md, Decision 1 on `origin/main` when 1.1 lands and add a row under this change's heading in `docs/agents/measurements.md`; keep `claim_lapse` at 6 h unless the 3 h knee moved. Oracle: the new row names n and the share of gaps at most 3 h and 6 h. {after: 1.1} {tokens: 8000}
   Fault-injection: docs/agents/measurements.md -- the new row was appended beside the old line instead of replacing it
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_measured_test.exs -- a lane records a figure: the year file gains it, the page swaps its line
+- [x] 1.3 Write the running lane's case first in `packages/lagrange_loop/test/lagrange/loop/claims_lapse_merged_test.exs` (SCR-002); red while a landed hand-back frees the change of a lane that works on (`lane/rs59h-1228`, `lane/rs52d-1227`). Then add `Lagrange.Loop.LaneReports` and let `Claims.lapse/3` end a claim as `merged` only for the claimant's own finished lane. Oracle: a lapse that ignores the lane's report fails it. {after: 1.1} {tokens: 20000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/claims_lapse_merged_test.exs test/lagrange/loop/claims_lapse_test.exs test/lagrange/loop/claims_test.exs test/lagrange/loop/claim_auto_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/claims.ex -- every landed claim counted as a finished lane's
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/claims_lapse_merged_test.exs -- "a landed hand-back keeps the claim of a lane that works on, until its time"
 
 ## 2. Automatic claims
 

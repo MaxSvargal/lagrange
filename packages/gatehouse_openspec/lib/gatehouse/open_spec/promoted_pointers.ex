@@ -5,8 +5,11 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   is gone, and their repair through git's recorded renames (`testing/FR-023`).
   A live column that points outside the repository names the scenario id its
   test keys instead of a path (`testing/FR-943`); `rekey/3` rewrites such paths.
+  An archive writes a change's rows itself (`targets/2`, `record/3`).
   """
   @moduledoc tier: :public
+
+  alias Gatehouse.OpenSpec.{Contract, ScenarioLinks, Tree}
 
   @type row :: %{change: String.t(), test: String.t(), live: String.t(), line: pos_integer()}
 
@@ -136,11 +139,125 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
     {rekeyed |> Enum.reverse() |> Enum.map(&Map.delete(&1, :line)), Enum.reverse(left)}
   end
 
+  @doc "Each test a contract `text` declares under `contract/`, with the scenario ids it grades."
+  @spec contract_tests(String.t()) :: [{String.t(), [String.t()]}]
+  def contract_tests(text) do
+    case Contract.parse(text) do
+      {:ok, contract} ->
+        contract.scenarios
+        |> Enum.filter(&String.starts_with?(&1.test, "contract/"))
+        |> Enum.group_by(& &1.test, & &1.id)
+        |> Enum.sort()
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  @doc """
+  The live test of each contract test the open `change` declares, as
+  `{test, live}`: the one its ledger row names, else the suite's test file
+  keyed by most of the test's scenarios, else a scenario id an `upstream:`
+  test keys. `{:error, message}` names each test with none.
+  """
+  @spec targets(Path.t(), String.t()) :: {:ok, [{String.t(), String.t()}]} | {:error, String.t()}
+  def targets(root, change) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    yaml = Path.join([root, Tree.changes_dir(settings[:root]), change, "contract.yaml"])
+    tests = if File.regular?(yaml), do: contract_tests(File.read!(yaml)), else: []
+    recorded = for row <- of_change(root, settings[:root], change), into: %{}, do: {row.test, row}
+    unrecorded = for {test, ids} <- tests, not is_map_key(recorded, test), id <- ids, do: id
+    roots = [root | Enum.map(settings[:upstream], &Path.expand(&1, root))]
+
+    links =
+      if unrecorded == [],
+        do: [],
+        else: Enum.map(roots, &ScenarioLinks.linking_tests(&1, unrecorded))
+
+    found = for {test, ids} <- tests, do: {test, ids, live(root, recorded[test], ids, links)}
+
+    case for {test, ids, nil} <- found, do: "#{test} (#{Enum.join(ids, ", ")})" do
+      [] ->
+        {:ok, for({test, _ids, live} <- found, do: {test, live})}
+
+      missing ->
+        {:error,
+         "#{change}: no live test grades #{Enum.join(missing, "; ")}. An archived contract test " <>
+           "stops running: copy each into the suite with its `@tag scenario:` ids, make it pass, then archive again"}
+    end
+  end
+
+  defp live(root, %{live: live}, _ids, _links),
+    do: if(id?(live) or File.regular?(Path.join(root, live)), do: live)
+
+  defp live(_root, nil, ids, [own | upstream]) do
+    files = for id <- ids, {file, _line} <- Enum.uniq_by(own[id], &elem(&1, 0)), do: file
+
+    case files |> Enum.frequencies() |> Enum.sort_by(fn {file, n} -> {-n, file} end) do
+      [{file, _} | _] -> file
+      [] -> Enum.find(ids, fn id -> Enum.any?(upstream, &(&1[id] != [])) end)
+    end
+  end
+
+  @doc """
+  Writes the ledger rows of `change`, archived as the directory `archived`,
+  sorted among the others, and deletes the `contract/` files they account for.
+  """
+  @spec record(Path.t(), String.t(), [{String.t(), String.t()}]) :: :ok
+  def record(_root, _archived, []), do: :ok
+
+  def record(root, archived, targets) do
+    dir = Gatehouse.OpenSpec.settings(root)[:root]
+    file = Path.join(root, ledger(dir))
+    text = if File.exists?(file), do: File.read!(file), else: "# change\ttest\tlive\n"
+    <<_date::binary-size(11), change::binary>> = archived
+    stale = MapSet.new(of_change(root, dir, change, archived), & &1.line)
+
+    kept =
+      for {line, n} <- text |> String.split("\n") |> Enum.with_index(1),
+          line != "" and not MapSet.member?(stale, n),
+          do: line
+
+    {comments, rows} = Enum.split_with(kept, &String.starts_with?(&1, "#"))
+    added = for {test, live} <- targets, do: Enum.join([archived, test, live], "\t")
+    File.write!(file, Enum.map_join(comments ++ Enum.sort(rows ++ added), &(&1 <> "\n")))
+
+    archived = Path.join([Tree.changes_dir(dir), "archive", archived])
+
+    drop(
+      root,
+      Path.join(archived, "contract"),
+      for({t, _} <- targets, do: Path.join(archived, t))
+    )
+  end
+
+  # A test file the contract does not declare has no row, so it stays for the check to name.
+  defp drop(root, contract, tests) do
+    files = Gatehouse.SourceRules.listed(root, contract <> "/**/*_test.exs", excluded: true)
+
+    if files -- tests == [],
+      do: File.rm_rf!(Path.join(root, contract)),
+      else: Enum.each(tests, &File.rm(Path.join(root, &1)))
+
+    :ok
+  end
+
+  # The rows of `change` a hand wrote before its archive: under the name the
+  # archive just made, or one no directory has.
+  defp of_change(root, dir, change, archived \\ nil) do
+    archive = Path.join([root, Tree.changes_dir(dir), "archive"])
+
+    for %{} = row <- read(root, dir),
+        Regex.match?(~r/\A\d{4}-\d{2}-\d{2}-#{Regex.escape(change)}\z/, row.change),
+        row.change == archived or not File.dir?(Path.join(archive, row.change)),
+        do: row
+  end
+
   defp contract_ids(root, dir, row) do
     path =
       Path.join([
         root,
-        Gatehouse.OpenSpec.Tree.changes_dir(dir),
+        Tree.changes_dir(dir),
         "archive",
         row.change,
         "contract.yaml"

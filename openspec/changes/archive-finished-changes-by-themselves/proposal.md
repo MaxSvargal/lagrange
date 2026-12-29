@@ -39,12 +39,17 @@ started (lane report `/home/gate/manual/lanes-1218/rsarch-1219.report`:
   stable staging deploy in a unit of its own at the loop's weight; a run
   unit's `reap` stop step loads the build as it is and takes no build lock.
   Tasks 2.1 to 2.3; their requirement text is written on approval.
+- Lane lgtidy-1229 (2026-12-29): a tag key given twice above one test is a
+  finding of the link check (ExUnit keeps only the last, so five tests had
+  each lost a scenario in this repository), and `mix gatehouse.openspec.archive`
+  promotes a change's contract tests itself. Tasks 3.1 and 3.2.
 
 ## Capabilities
 
 ### Modified Capabilities
 - `coding-loop`: `coding-loop/FR-269` sends an archive-only red to a repair run.
 - `verification`: `verification/FR-1002` lets a key-only test diff pass.
+- `testing`: `testing/FR-016` refuses a tag key given twice; `testing/FR-080` has the archive write its promotion rows.
 
 ## Impact
 

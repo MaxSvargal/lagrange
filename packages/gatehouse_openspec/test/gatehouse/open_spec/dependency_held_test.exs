@@ -142,18 +142,18 @@ defmodule Gatehouse.OpenSpec.DependencyHeldTest do
        %{tmp_dir: root} do
     put(
       root,
-      "openspec/changes/C/specs/shop/spec.md",
-      "## ADDED Requirements\n\n### Requirement: `shop/FR-001` - a ledger\n\n### Requirement: `shop/FR-002` - a report\n"
+      "openspec/changes/C/specs/fixture-shop/spec.md",
+      "## ADDED Requirements\n\n### Requirement: `fixture-shop/FR-001` - a ledger\n\n### Requirement: `fixture-shop/FR-002` - a report\n"
     )
 
     open(root, "C", "status: approved\n", """
-    - [ ] 1.1 Ledger `shop/FR-001` in `lib/c/ledger.ex`
-    - [x] 1.2 Report `shop/FR-002` in `lib/c/report.ex`
-    - [ ] 2.1 Gates of `shop/FR-001` and `shop/FR-002` {no-behavior: gates}
+    - [ ] 1.1 Ledger `fixture-shop/FR-001` in `lib/c/ledger.ex`
+    - [x] 1.2 Report `fixture-shop/FR-002` in `lib/c/report.ex`
+    - [ ] 2.1 Gates of `fixture-shop/FR-001` and `fixture-shop/FR-002` {no-behavior: gates}
     """)
 
     open(root, "D", "status: approved\ndepends_on: [C]\n", """
-    - [ ] 1.1 Read `shop/FR-001` in `lib/d/x.ex`
+    - [ ] 1.1 Read `fixture-shop/FR-001` in `lib/d/x.ex`
     - [ ] 1.2 Edit `lib/d/y.ex`
     """)
 
@@ -161,13 +161,13 @@ defmodule Gatehouse.OpenSpec.DependencyHeldTest do
       root,
       "E",
       "status: approved\ndepends_on: [C]\n",
-      "- [ ] 1.1 `shop/FR-002` in `lib/e.ex`\n"
+      "- [ ] 1.1 `fixture-shop/FR-002` in `lib/e.ex`\n"
     )
 
     assert %{free: ["1.2"], held: %{"1.1" => ["C"]}, waiting_reasons: %{"C" => why}} =
              row(root, "D")
 
-    assert why =~ "`shop/FR-001`, open in task 1.1"
+    assert why =~ "`fixture-shop/FR-001`, open in task 1.1"
     refute why =~ "2.1"
     assert %{state: :startable} = row(root, "E")
   end
@@ -176,20 +176,20 @@ defmodule Gatehouse.OpenSpec.DependencyHeldTest do
        %{tmp_dir: root} do
     put(
       root,
-      "openspec/changes/C/specs/shop/spec.md",
-      "## ADDED Requirements\n\n### Requirement: `shop/FR-001` - a ledger\n"
+      "openspec/changes/C/specs/fixture-shop/spec.md",
+      "## ADDED Requirements\n\n### Requirement: `fixture-shop/FR-001` - a ledger\n"
     )
 
     open(root, "C", "status: approved\n", """
     - [ ] 1.1 The ledger in `lib/c/ledger.ex`
-    - [ ] 2.1 Gates of `shop/FR-001` {no-behavior: gates}
+    - [ ] 2.1 Gates of `fixture-shop/FR-001` {no-behavior: gates}
     """)
 
     open(
       root,
       "D",
       "status: approved\ndepends_on: [C]\n",
-      "- [ ] 1.1 `shop/FR-001` in `lib/d.ex`\n"
+      "- [ ] 1.1 `fixture-shop/FR-001` in `lib/d.ex`\n"
     )
 
     assert %{free: [], held: %{"1.1" => ["C"]}} = row(root, "D")

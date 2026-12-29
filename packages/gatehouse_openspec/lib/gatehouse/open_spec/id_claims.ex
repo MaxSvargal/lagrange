@@ -72,8 +72,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   Claims `id` for `branch` on `remote`: `:ok`, `:taken` when a ref already
   holds it, or `:error` when the remote does not answer. `fields` may set
   `checkout:` (the claimant checkout recorded, `""` for none), `head:` and
-  `base:` (commits recorded with the claim), `locks:` (the locks the
-  claim holds, one a line, `coding-loop/FR-402`), and `host:` and `pid:`
+  `base:` (commits recorded with the claim), `locks:` (lines recorded with
+  the claim that refuse no start, `coding-loop/FR-403`), and `host:` and `pid:`
   (the holder's, when another refreshes its claim, `coding-loop/FR-344`).
   """
   @spec claim(Path.t(), String.t(), String.t(), String.t(), String.t(), keyword()) ::

@@ -31,6 +31,10 @@ case "$*" in
     kill -KILL $walk
     exit 1
     ;;
+  *"$STUB_SLOW")
+    printf "$STUB_READ"
+    exec sleep 30
+    ;;
 esac
 for c in /usr/bin/du /bin/du; do [ -x "$c" ] && exec "$c" "$@"; done
 exit 127
@@ -62,6 +66,7 @@ exit 127
             {"STUB_HOMES", Path.join(dir, "homes")},
             {"STUB_DU", Path.join(dir, "du.log")},
             {"STUB_STOP_AT", "/nowhere"},
+            {"STUB_SLOW", "/nowhere"},
             {"LAGRANGE_WALK_LOCK", Path.join(dir, "walk.lock")},
             {"LAGRANGE_ID", Path.join(bin, "id")},
             {"LAGRANGE_MIX_CONF", Path.join(dir, "no-mix.env")}
@@ -190,6 +195,41 @@ exit 127
     assert walked(dir) == before, out
     assert lines(dir) =~ "seat ", out
     assert lines(dir) =~ clone and lines(dir) =~ late
+  end
+
+  @tag scenario: "deployment/FR-9393"
+  test "a seat whose walk the budget cuts keeps its last line, and with none shows what was read",
+       %{tmp_dir: dir, bin: bin, clone: clone} do
+    cut = [
+      {"STUB_SLOW", clone},
+      {"STUB_READ", "4096\\t#{clone}/a\\n3000000000\\t#{clone}/b\\n"},
+      {"LAGRANGE_WALK_HOUR_SECONDS", "2"}
+    ]
+
+    {out, 0} = run(dir, bin, cut)
+    assert lines(dir) == "seat 3000004096 0 #{clone}\n", out
+    File.rm!(Path.join(dir, "units/.walk-budget-disk"))
+
+    {_, 0} = run(dir, bin, [])
+    whole = lines(dir)
+    refute whole =~ "3000004096"
+    File.rm!(Path.join(dir, "units/.walk-budget-disk"))
+
+    {out, 0} = run(dir, bin, @expired ++ [{"LAGRANGE_SEATDISK_MAX_SECONDS", "0"} | cut])
+    assert length(walked(dir)) == 3
+    assert lines(dir) == whole, out
+  end
+
+  @tag scenario: "deployment/FR-9393"
+  test "a seat of which nothing was read is unread", %{tmp_dir: dir, bin: bin, clone: clone} do
+    {out, 0} =
+      run(dir, bin, [
+        {"STUB_SLOW", clone},
+        {"STUB_READ", ""},
+        {"LAGRANGE_WALK_HOUR_SECONDS", "2"}
+      ])
+
+    assert lines(dir) == "unread #{clone} du gave no total\n", out
   end
 
   test "a pass that only reprints its lines spends nothing of the hour's budget", %{

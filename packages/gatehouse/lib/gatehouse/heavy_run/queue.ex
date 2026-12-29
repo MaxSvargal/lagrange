@@ -20,8 +20,11 @@ defmodule Gatehouse.HeavyRun.Queue do
   so light work holds, and admitted over the ceiling at twice that
   (`testing/FR-1408`). The head a busy seat keeps back starts as the guest of
   a holder that left its seat idle (`testing/FR-1512`).
-  (`testing/FR-1408`). A run enqueued under `GATEHOUSE_HEAVY_CLASS=main` or
-  `land`, as `lagrange-lane-gate --class` sets it, heads the queue before
+  A command that finds no room of its own writes why to the file
+  `GATEHOUSE_HEAVY_NO_ROOM` names and ends: its seat is free again and its ticket is
+  queued as before, asked again a few seconds later (`deployment/FR-361`).
+  A run enqueued under `GATEHOUSE_HEAVY_CLASS=main` or `land`, as
+  `lagrange-lane-gate --class` sets it, heads the queue before
   every other run, `main` first, and takes a free seat over the ceiling.
   """
   @moduledoc tier: :internal
@@ -46,6 +49,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @route_ms 30_000
   @lease_s 300
   @refused_s 60
+  @no_room_s 5
   @lost 255
   @state_exit 2
   @starve_after_s 900
@@ -810,6 +814,9 @@ defmodule Gatehouse.HeavyRun.Queue do
     over = Seat.over(loads, ceiling) || Room.held(room_kind(mine))
 
     cond do
+      no_room?(mine) ->
+        :wait
+
       next(tickets)["id"] != mine["id"] ->
         unhead(queue, mine)
         :wait
@@ -883,7 +890,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       mine
       |> Map.merge(extra)
       |> Map.merge(%{"admitted" => System.os_time(:microsecond), "state" => "running"})
-      |> Map.drop(["waiting", "load_wait_since"])
+      |> Map.drop(["waiting", "no_room_until"])
 
     :ok = Tickets.write(queue, ticket)
     ticket
@@ -1122,9 +1129,6 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp run_admitted(queue, {:ok, ticket, token, release}) do
-    waited = div(ticket["admitted"] - ticket["enqueued"], 1000)
-    if ticket["root"], do: HeavyRun.record_wait(ticket["root"], Tickets.label(ticket), waited)
-
     sampler = Sampler.start()
     started = System.monotonic_time(:millisecond)
 
@@ -1140,6 +1144,36 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     load_max = Sampler.max_since(sampler, started)
     Sampler.stop(sampler)
+
+    case Tickets.no_room(queue, ticket["id"]) do
+      reason when is_binary(reason) and extra == %{} ->
+        give_back(queue, ticket["id"], reason)
+        release.()
+        run_admitted(queue, wait_seat(queue, ticket["id"]))
+
+      _ ->
+        finish(queue, ticket, {code, extra}, started, load_max)
+        release.()
+    end
+  end
+
+  # The command had no room of its own: the run waits in the queue, never on its seat (`deployment/FR-361`).
+  defp give_back(queue, id, reason) do
+    Tickets.locked(queue, fn ->
+      back = %{
+        "state" => "queued",
+        "waiting" => reason,
+        "no_room_until" => System.os_time(:second) + @no_room_s
+      }
+
+      ticket = queue |> Tickets.read(id) |> Map.merge(back) |> Map.drop(["admitted", "guest_of"])
+      :ok = Tickets.write(queue, ticket)
+    end)
+  end
+
+  defp finish(queue, ticket, {code, extra}, started, load_max) do
+    waited = div(ticket["admitted"] - ticket["enqueued"], 1000)
+    if ticket["root"], do: HeavyRun.record_wait(ticket["root"], Tickets.label(ticket), waited)
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     ended = Map.merge(extra, %{"exit" => code, "ended" => System.os_time(:microsecond)})
 
@@ -1160,8 +1194,6 @@ defmodule Gatehouse.HeavyRun.Queue do
       record_end(final)
       IO.puts("heavy run: #{ending(final)}")
     end
-
-    release.()
   end
 
   defp here(queue, ticket, seat, reason, lost) do
@@ -1429,15 +1461,32 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # The oldest queued ticket of the first class whose `after` run has ended, is lost or is gone.
+  # The oldest queued ticket of the first class whose `after` run has ended, is lost or is gone. A run whose command
+  # found no room is passed over until it is asked again, and so is each later run of that command, so the first keeps
+  # its place for the room (`deployment/FR-361`).
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
 
     tickets
     |> queued()
     |> Enum.filter(&(states[&1["after"]] not in ["queued", "running"]))
-    |> Enum.min_by(&rank/1, fn -> nil end)
+    |> Enum.sort_by(&rank/1)
+    |> first_with_room([])
   end
+
+  defp first_with_room([], _full), do: nil
+
+  defp first_with_room([ticket | rest], full) do
+    command = List.first(ticket["command"] || [])
+
+    cond do
+      no_room?(ticket) -> first_with_room(rest, [command | full])
+      command in full -> first_with_room(rest, full)
+      true -> ticket
+    end
+  end
+
+  defp no_room?(ticket), do: (ticket["no_room_until"] || 0) > System.os_time(:second)
 
   defp rank(%{"gate_class" => "main"}), do: 0
   defp rank(%{"gate_class" => "land"}), do: 1

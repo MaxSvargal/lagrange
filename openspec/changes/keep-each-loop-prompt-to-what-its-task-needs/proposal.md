@@ -4,7 +4,7 @@ Owner 2026-12-22, about repair prompts of 259-289 thousand tokens (translated): 
 
 MEASURED 2026-12-22 on host 178, database `lagrange_loop_gate`, events `kind=turn`, field `start_context`: ordinary first prompts open at p10/p50/p90 24k/28k/35k tokens; every `repair-main` first and continue prompt at 286-290k (max 327k), so 16 repair changes stopped in 24 hours before their first tool call. The prompt of `repair-main-a948e4842-2` was 292,012 characters, 288,876 of them the section "Branch log since the base:" with 3766 commits.
 
-The loop started from `origin/green` (`coding-loop/FR-261`), which had not moved since 2026-12-07 and was 3997 commits behind main; a generated repair change is absent on both refs, so it always counted as "the same". The handoff then inlined the whole log from there. The same prompt's check command named `31m/home/gate/prepush/resher/test/...`, a colour code and the proving host's path, so it could not run.
+The loop started from `origin/green` (`coding-loop/FR-261`), which had not moved since 2026-12-07 and was 3997 commits behind main; a generated repair change is absent on both refs, so it always counted as "the same". The handoff (`packages/lagrange_loop/lib/lagrange/loop/handoff.ex:40`) then inlined the whole log from there. The same prompt's check command named `31m/home/gate/prepush/resher/test/...`, a colour code and the proving host's path, so it could not run.
 
 ## What Changes
 

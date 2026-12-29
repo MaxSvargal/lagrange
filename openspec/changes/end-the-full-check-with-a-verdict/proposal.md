@@ -1,7 +1,8 @@
 ## Why
 
 The full check of RESHER main at f9388b587 (11168 source files) ended `lost`: Credo took the gate VM to 4201 MB, past
-its ceiling of 3584 MB, the watchdog of `verification/FR-1179` halted the VM with status 137, and no step after Credo
+its ceiling of 3584 MB, the watchdog of `verification/FR-1179` halted the VM with status 137
+(`packages/gatehouse/lib/gatehouse/ceiling.ex:18`), and no step after Credo
 ran. `lagrange-prepush` ran the gate once more at the same size, which halted at 6766 MB. Nobody learned which step
 was red, and the same tree would end the same way every time.
 

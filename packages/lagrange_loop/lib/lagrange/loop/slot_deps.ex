@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.SlotDeps do
   def sync(dir, opts \\ []) do
     relinked(dir)
 
-    case stale(dir) do
+    case behind(dir) do
       [] -> {:ok, []}
       stale -> bring(dir, stale, opts)
     end
@@ -85,7 +85,7 @@ defmodule Lagrange.Loop.SlotDeps do
     fetch = if Enum.any?(moved, &(elem(&1, 1) == nil)), do: (opts[:fetch] || (&deps_get/1)).(dir)
     Slot.share(dir)
 
-    case stale(dir) do
+    case behind(dir) do
       [] ->
         {:ok, for({dep, via} <- moved, do: synced(dep, via || "deps.get"))}
 
@@ -126,7 +126,9 @@ defmodule Lagrange.Loop.SlotDeps do
 
   defp last(out), do: out |> String.split("\n", trim: true) |> List.last("")
 
-  defp stale(dir) do
+  @doc "The git dependencies of `dir` whose checkout is off its `mix.lock`: `%{name, from, to}` each."
+  @spec behind(Path.t()) :: [%{name: String.t(), from: String.t() | nil, to: String.t()}]
+  def behind(dir) do
     for {name, rev} <- locked(dir),
         checkout = Path.join([dir, "deps", name]),
         File.dir?(checkout),

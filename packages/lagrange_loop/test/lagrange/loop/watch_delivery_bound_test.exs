@@ -167,7 +167,7 @@ defmodule Lagrange.Loop.WatchDeliveryBoundTest do
     unit_tick(root, bin, 0)
     calls = lines(bin, "systemd-run.calls")
     assert length(calls) == 2
-    assert Enum.all?(calls, &(&1 =~ "-p RuntimeMaxSec=10800 "))
+    assert Enum.all?(calls, &(&1 =~ "-p RuntimeMaxSec=21600 "))
     Delivery.began(root, rec(root, live))
     Delivery.began(root, rec(root, gone))
 
@@ -192,6 +192,38 @@ defmodule Lagrange.Loop.WatchDeliveryBoundTest do
                "journalctl --user -u #{unit(live)}",
                "journalctl --user -u #{unit(gone)}"
              ])
+  end
+
+  @tag scenario: "coding-loop/FR-12304/S3"
+  test "a delivery's waits for a check seat are not counted to its wall bound", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = fakes(dir)
+    waited = waiting_run!(root, "c1")
+    worked = waiting_run!(root, "c2")
+    for run <- [waited, worked], do: record!(root, run, "go on")
+    Limits.set_turns(2)
+
+    unit_tick(root, bin, 0)
+    for run <- [waited, worked], do: Delivery.began(root, rec(root, run))
+    now = DateTime.utc_now()
+
+    for {kind, minutes} <- [{"seat_wait", 10}, {"seat_taken", 100}] do
+      Ash.Seed.seed!(Event, %{
+        loop_id: waited.loop_id,
+        repo_root: root,
+        kind: kind,
+        data: %{},
+        inserted_at: DateTime.add(now, minutes * 60)
+      })
+    end
+
+    unit_tick(root, bin, 181)
+    assert lines(bin, "stopped") == [unit(worked)]
+
+    unit_tick(root, bin, 271)
+    assert unit(waited) in lines(bin, "stopped")
+    assert [failed] = failures(waited)
+    assert failed.data["reason"] =~ "ran past the wall bound of 180 minutes"
   end
 
   @tag scenario: "coding-loop/FR-1976/S3"

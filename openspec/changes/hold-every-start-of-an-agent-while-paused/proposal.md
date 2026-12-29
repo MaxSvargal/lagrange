@@ -1,6 +1,6 @@
 ## Why
 
-A person or the orchestrator pauses the whole loop so that nothing new runs: before a deploy, a repair of the host, a change of accounts. The pause held only new changes. While it stood, the watch still started repairs of main, reviews and repairs of a landed train, and deliveries to answered and parked runs. A main proof the host had killed also counted as a red main and started a repair of code nobody had found wrong.
+A person or the orchestrator pauses the whole loop so that nothing new runs: before a deploy, a repair of the host, a change of accounts. The pause (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:3806`) held only new changes. While it stood, the watch still started repairs of main, reviews and repairs of a landed train, and deliveries to answered and parked runs. A main proof the host had killed also counted as a red main and started a repair of code nobody had found wrong.
 
 ## Evidence
 

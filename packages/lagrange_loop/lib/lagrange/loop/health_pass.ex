@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.HealthPass do
   @moduledoc """
   The loop host's health pass (`coding-loop/FR-1616`): the steward's last
   results, the failed system units and the loop accounts' failed user units,
-  each watch's last tick, the runs that wait on an ask, the timers that
+  each watch's last tick, its slow ticks (`coding-loop/FR-2156`), the runs that wait on an ask,
+  the decided answers no delivery took (`coding-loop/FR-2155`), the timers that
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`), the lane-gate seats over their size or garbage bound
@@ -32,6 +33,7 @@ defmodule Lagrange.Loop.HealthPass do
     AskStream,
     Causes,
     Config,
+    GateWait,
     Inbox,
     Invariants,
     LaunchWindow,
@@ -70,6 +72,9 @@ defmodule Lagrange.Loop.HealthPass do
     steward_success_hours: 24,
     tick_periods: 3,
     ask_minutes: 30,
+    undelivered_minutes: 15,
+    slow_ticks: 3,
+    tick_budget_seconds: 30,
     timer_periods: 2,
     units_age_s: 600,
     restarts_15min: 3,
@@ -82,6 +87,7 @@ defmodule Lagrange.Loop.HealthPass do
     seat_max_gb: 20,
     seat_garbage_mb: 1024,
     delivery_lag_hours: 2,
+    stamp_lag_hours: 1,
     killall_units: 10,
     gate_env_day: 3,
     green_age_hours: 24,
@@ -93,7 +99,14 @@ defmodule Lagrange.Loop.HealthPass do
   @prefix "alert:"
   @source "/etc/lagrange/lagrange-source"
 
-  @type finding :: %{key: String.t(), cause: String.t(), evidence: String.t(), act: String.t()}
+  @type tick :: {non_neg_integer(), [{String.t(), non_neg_integer()}]}
+  @type finding :: %{
+          required(:key) => String.t(),
+          required(:cause) => String.t(),
+          required(:evidence) => String.t(),
+          required(:act) => String.t(),
+          optional(:check) => atom()
+        }
 
   @doc "The thresholds of the checks, each overridable by `opts[:limits]`."
   @spec limits() :: keyword()
@@ -145,7 +158,14 @@ defmodule Lagrange.Loop.HealthPass do
     Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
     Endings.tasks(root, findings)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
-    resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
+    raised = for %{key: "health-check:" <> check} <- findings, do: check
+
+    resolved =
+      for {key, item} <- open,
+          not MapSet.member?(keep, key),
+          answered?(item, raised),
+          do: resolve(repo, item)
+
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
     Inbox.expire(opts[:now] || DateTime.utc_now())
     Inbox.clear(root)
@@ -187,12 +207,20 @@ defmodule Lagrange.Loop.HealthPass do
           reason: reason,
           evidence: f.evidence,
           key: key,
-          data: %{"key" => f.key, "act" => f.act}
+          data: %{"key" => f.key, "act" => f.act, "check" => to_string(f.check)}
         })
 
         true
     end
   end
+
+  # `coding-loop/FR-10325`: a check that raised says nothing of what it found before,
+  # so its items stay open, as do those that name no check while any check raised.
+  defp answered?(_item, []), do: true
+  defp answered?(%{key: @prefix <> "health-check:" <> _}, _raised), do: true
+
+  defp answered?(%{data: data}, raised),
+    do: is_binary(data["check"]) and data["check"] not in raised
 
   defp reason(f), do: "#{f.cause}; act: #{f.act}"
 
@@ -232,7 +260,8 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:slo` (true to check the host SLOs), `:heartbeat` (`{path, host}` of
   a collector heartbeat to check, `coding-loop/FR-1956`), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
-  no delivery check), `:main` (the checkout whose land queue's record of
+  no delivery check), `:stamps` (the gate stamps held to the pin of
+  `health: [host_repo:]`, `Delivery.stamps/5`, `nil` for none), `:main` (the checkout whose land queue's record of
   `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
   landed tests, `coding-loop/FR-2052`; `nil` for none), `:source` (the
   host's source record), `:agent_share` (the options of
@@ -263,7 +292,9 @@ defmodule Lagrange.Loop.HealthPass do
       loop_checkout: fn -> LoopCheckout.findings(units) end,
       idle: fn -> idle(units, now, limits) end,
       ticks: fn -> ticks(now, limits) end,
+      slow: fn -> slow(limits) end,
       asks: fn -> asks(now, limits) end,
+      undelivered: fn -> undelivered(now, limits) end,
       directions: fn -> directions(now, config) end,
       accounts: &accounts/0,
       launch_window: fn -> LaunchWindow.findings(now) end,
@@ -275,6 +306,10 @@ defmodule Lagrange.Loop.HealthPass do
       gate_env: fn -> GateEnv.findings(opts[:gate_env], now, limits) end,
       delivery: fn ->
         Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
+      end,
+      stamps: fn ->
+        stamps = Keyword.put(opts[:stamps] || [], :repo, config[:health][:host_repo])
+        Delivery.stamps(opts[:delivery], opts[:source] || @source, stamps, now, limits)
       end,
       green_behind: fn -> Green.behind(opts[:mirrors] || [], now, limits) end,
       green_proofs: fn ->
@@ -298,11 +333,12 @@ defmodule Lagrange.Loop.HealthPass do
   # `coding-loop/FR-10325`: a check that raises is one critical finding naming it; the rest run.
   defp check(name, check, fault) do
     if fault == name, do: raise("injected fault in health check #{name}")
-    check.()
+    for f <- check.(), do: Map.put(f, :check, name)
   rescue
     e ->
       [
         %{
+          check: name,
           key: "health-check:#{name}",
           cause: "the health check #{name} raised: #{Exception.message(e)}",
           evidence: :error |> Exception.format(e, __STACKTRACE__) |> String.slice(0, 600),
@@ -383,15 +419,42 @@ defmodule Lagrange.Loop.HealthPass do
   defp heartbeat(nil, _now), do: []
   defp heartbeat({path, host}, now), do: Invariants.heartbeat(path, host, now)
 
-  @doc "Records that the watch of `root`, ticking every `interval` seconds, ticked at `at`."
-  @spec ticked(Path.t(), pos_integer(), DateTime.t(), map()) :: :ok
-  def ticked(root, interval, at \\ DateTime.utc_now(), work \\ %{}) do
-    value =
-      JSON.encode!(Map.merge(work, %{"at" => DateTime.to_iso8601(at), "interval" => interval}))
+  @doc """
+  Records that the watch of `root`, ticking every `interval` seconds, ticked at
+  `at`, with the work it left, and the tick's length and hot frames as `tick`,
+  kept for the last `slow_ticks` ticks (`coding-loop/FR-2156`).
+  """
+  @spec ticked(Path.t(), pos_integer(), DateTime.t(), map(), tick() | nil) :: :ok
+  def ticked(root, interval, at \\ DateTime.utc_now(), work \\ %{}, tick \\ nil) do
+    row = %{
+      "at" => DateTime.to_iso8601(at),
+      "interval" => interval,
+      "ticks" => lengths(root, tick)
+    }
+
+    value = JSON.encode!(Map.merge(work, row))
 
     Ash.create!(Setting, %{key: @tick <> root, value: value}, action: :put)
     :ok
   end
+
+  defp lengths(root, tick) do
+    new = with {ms, hot} <- tick, do: %{"ms" => ms, "hot" => Map.new(hot)}
+    last = tick_rows(Ash.Query.filter(Setting, key == ^(@tick <> root)))[root]["ticks"] || []
+    Enum.take(last ++ List.wrap(new), -@limits[:slow_ticks])
+  end
+
+  # The watches' last tick rows by root; one that does not parse is absent.
+  defp tick_rows(query \\ Setting) do
+    for %{key: @tick <> root, value: value} <- Ash.read!(query),
+        {:ok, %{"at" => at, "interval" => interval} = tick} <- [JSON.decode(value)],
+        {:ok, time, _} <- [DateTime.from_iso8601(at)],
+        into: %{},
+        do: {root, Map.merge(tick, %{"time" => time, "interval" => interval})}
+  end
+
+  defp stale?(tick, now, limits),
+    do: DateTime.diff(now, tick["time"]) > limits[:tick_periods] * tick["interval"]
 
   # The steward: a streak of failed results at the end of its log, and no
   # success for `steward_success_hours` while it kept acting.
@@ -516,11 +579,13 @@ defmodule Lagrange.Loop.HealthPass do
   defp watched, do: for(%{key: @tick <> root} <- Ash.read!(Setting), do: root)
 
   defp idle(nil, _now, _limits), do: []
-  defp idle(units, now, limits), do: Idle.findings(units, now, limits, work(units), refused?(now))
+
+  defp idle(units, now, limits),
+    do: Idle.findings(units, now, limits, work(units, now), refused?(now))
 
   # `coding-loop/FR-1947`: the work that waits, its top cause first: live loops held
-  # on a turn wait, the changes each watch could start, open asks, queued lanes.
-  defp work(units) do
+  # on a turn wait or waiting for a check seat, the changes each watch could start, open asks, queued lanes.
+  defp work(units, now) do
     live = Loop |> Ash.Query.filter(is_nil(outcome)) |> Ash.count!()
 
     held =
@@ -556,7 +621,23 @@ defmodule Lagrange.Loop.HealthPass do
         n -> [%{n: n, what: "lane entries queued", cause: "queued lanes wait on a train"}]
       end
 
+    seats =
+      case Map.values(GateWait.open(now)) do
+        [] ->
+          []
+
+        [wait | _] = waits ->
+          [
+            %{
+              n: length(waits),
+              what: "live loops wait for a check seat",
+              cause: GateWait.said(wait, now)
+            }
+          ]
+      end
+
     Enum.take(held, 1) ++
+      seats ++
       Enum.sort_by(ready, & &1.n, :desc) ++ Enum.sort_by(asks, & &1.n, :desc) ++ queued
   end
 
@@ -571,18 +652,89 @@ defmodule Lagrange.Loop.HealthPass do
   end
 
   defp ticks(now, limits) do
-    for %{key: @tick <> root, value: value} <- Ash.read!(Setting),
-        {:ok, %{"at" => at, "interval" => interval}} <- [JSON.decode(value)],
-        {:ok, time, _} <- [DateTime.from_iso8601(at)],
-        DateTime.diff(now, time) > limits[:tick_periods] * interval do
+    for {root, tick} <- tick_rows(), stale?(tick, now, limits) do
+      last =
+        case List.last(tick["ticks"] || []) do
+          nil -> ""
+          entry -> "; its last tick took #{entry["ms"]} ms" <> hottest([entry])
+        end
+
       %{
         key: "watch:" <> root,
         cause:
-          "the watch of #{root} last ticked at #{at}, over #{limits[:tick_periods]} periods of #{interval} s ago",
+          "the watch of #{root} last ticked at #{tick["at"]}, over #{limits[:tick_periods]} " <>
+            "periods of #{tick["interval"]} s ago" <> last,
         evidence: "loop database settings row #{@tick}#{root}",
         act: "read the watch unit's journal and start the watch of #{root} again"
       }
     end
+  end
+
+  # `coding-loop/FR-2156`: the last `slow_ticks` ticks each ran over their budget.
+  defp slow(limits) do
+    budget = limits[:tick_budget_seconds]
+
+    for {root, %{"ticks" => ticks}} <- tick_rows(),
+        length(ticks) >= limits[:slow_ticks],
+        Enum.all?(ticks, &(&1["ms"] > budget * 1000)) do
+      %{
+        key: "watch:slow:" <> root,
+        cause:
+          "the last #{length(ticks)} ticks of the watch of #{root} took " <>
+            Enum.map_join(ticks, ", ", &"#{&1["ms"]} ms") <>
+            ", over the budget of #{budget} s" <> hottest(ticks),
+        evidence: "loop database settings row #{@tick}#{root}",
+        act: "profile the frame it names and make it cheaper, or move it off the tick"
+      }
+    end
+  end
+
+  # The frame with the highest share of any of `ticks`.
+  defp hottest(ticks) do
+    case Enum.flat_map(ticks, &Map.to_list(&1["hot"])) do
+      [] ->
+        ""
+
+      frames ->
+        {frame, share} = Enum.max_by(frames, &elem(&1, 1))
+        "; hottest frame #{frame}=#{share}%"
+    end
+  end
+
+  # `coding-loop/FR-2155`: the decided answers no delivery took, one finding per root.
+  defp undelivered(now, limits) do
+    minutes = limits[:undelivered_minutes]
+    late = now |> DateTime.add(-minutes * 60) |> Lagrange.Loop.Delivery.undelivered()
+    rows = if late == [], do: %{}, else: tick_rows()
+
+    for {root, [{run, item} | _] = answers} <- Enum.group_by(late, &elem(&1, 0).repo_root) do
+      {watch, act} = watch_of(root, rows[root], now, limits)
+
+      %{
+        key: "answer:undelivered:" <> root,
+        cause:
+          "#{length(answers)} answers wait over #{minutes} min for a delivery in #{root}; oldest " <>
+            "#{String.slice(run.id, 0, 8)} #{run.change} #{run.task}, decided at " <>
+            "#{iso(item.decided_at)}; #{watch}",
+        evidence: "mix lagrange.loop inbox (in #{root})",
+        act: act
+      }
+    end
+  end
+
+  defp watch_of(root, nil, _now, _limits),
+    do:
+      {"no watch has ticked for #{root}",
+       "start a watch for #{root} and set `watch: true` on its repository row"}
+
+  defp watch_of(root, tick, now, limits) do
+    if stale?(tick, now, limits),
+      do:
+        {"the watch of #{root} last ticked at #{tick["at"]}",
+         "read the watch unit's journal and start the watch of #{root} again"},
+      else:
+        {"a watch ticks for #{root}; its waiting work's cause is #{tick["cause"] || "none named"}",
+         "fix the cause it names, or read why the watch holds the delivery in its journal"}
   end
 
   # The runs that wait on an unanswered ask past `ask_minutes`, one finding per

@@ -5,18 +5,20 @@ defmodule Lagrange.Loop.AfterLanding do
   under the repository's common git directory, runs each command of the
   `loop:` section's `after_landing:` in order in the checkout, records one
   `after_landing` event per command (command, head, exit, seconds), then
-  records the head. A command that fails, or runs past 600 s, opens one
+  records the head. A command that fails, or runs past an hour, opens one
   inbox item keyed `after-landing: COMMAND` naming the head and its last
   lines; the item closes when the command passes again. Nothing a command
   does stops the other commands or the tick. The watch starts them with
-  `start/3`, off the tick, one run per checkout at a time.
+  `start/4`, off the tick, one run per checkout at a time: under units in a
+  unit of their own (`mix lagrange.loop after_landing`), which a restart of
+  the watch leaves running.
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Git, Inbox}
   alias Lagrange.Loop.Store.Event
 
-  @timeout_ms 600_000
+  @timeout_ms 3_600_000
   @tail_lines 20
 
   @doc """
@@ -25,36 +27,38 @@ defmodule Lagrange.Loop.AfterLanding do
   """
   @spec run(Path.t(), keyword(), String.t()) :: :ran | :current
   def run(root, config, commit) do
-    commands = config[:after_landing] || []
-    marker = marker(root)
-
-    cond do
-      commands == [] ->
-        :current
-
-      File.read(marker) == {:ok, commit} ->
-        :current
-
-      true ->
-        keys = Enum.map(commands, &key/1)
-        Enum.each(commands, &step(root, config, commit, &1, keys))
-        File.mkdir_p!(Path.dirname(marker))
-        File.write!(marker, commit)
-        :ran
+    if current?(root, config, commit) do
+      :current
+    else
+      commands = config[:after_landing]
+      keys = Enum.map(commands, &key/1)
+      Enum.each(commands, &step(root, config, commit, &1, keys))
+      marker = marker(root)
+      File.mkdir_p!(Path.dirname(marker))
+      File.write!(marker, commit)
+      :ran
     end
   end
 
+  defp current?(root, config, commit),
+    do: (config[:after_landing] || []) == [] or File.read(marker(root)) == {:ok, commit}
+
   @doc """
-  `run/3` in a process of its own, so the tick does not wait on the
-  commands: `:started`, or `:running` while the last one is still going.
+  Starts `run/3` where the tick does not wait on it, unless `commit` is
+  current: through `detach`, which starts its unit, else in a process of its
+  own. `:started`, or `:running` while the last one is still going.
   """
-  @spec start(Path.t(), keyword(), String.t()) :: :started | :running | :current
-  def start(root, config, commit) do
+  @spec start(Path.t(), keyword(), String.t(), (-> :started | :running) | nil) ::
+          :started | :running | :current
+  def start(root, config, commit, detach \\ nil) do
     name = {__MODULE__, root}
 
     cond do
-      (config[:after_landing] || []) == [] ->
+      current?(root, config, commit) ->
         :current
+
+      detach ->
+        detach.()
 
       :global.whereis_name(name) != :undefined ->
         :running
@@ -117,23 +121,9 @@ defmodule Lagrange.Loop.AfterLanding do
   end
 
   defp cmd(root, exe, args) do
-    task =
-      Task.async(fn ->
-        try do
-          Lagrange.Loop.Spawn.cmd(exe, args,
-            cd: root,
-            stderr_to_stdout: true,
-            deadline: 3_600_000
-          )
-        rescue
-          error -> {Exception.message(error), 127}
-        end
-      end)
-
-    case Task.yield(task, @timeout_ms) || Task.shutdown(task, :brutal_kill) do
-      {:ok, result} -> result
-      _ -> {"ran past #{div(@timeout_ms, 1_000)} s", 124}
-    end
+    Lagrange.Loop.Spawn.cmd(exe, args, cd: root, stderr_to_stdout: true, deadline: @timeout_ms)
+  rescue
+    error -> {Exception.message(error), 127}
   end
 
   defp key(argv), do: "after-landing: " <> Enum.join(argv, " ")

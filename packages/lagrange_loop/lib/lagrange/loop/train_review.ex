@@ -260,6 +260,60 @@ defmodule Lagrange.Loop.TrainReview do
 
   defp described(f), do: Finish.place(f) <> if(f[:input], do: " (input: #{f.input})", else: "")
 
+  @doc """
+  Why the fix run `change` has nothing left to repair at `base` (`coding-loop/FR-12305`): the line
+  of each of its findings stands nowhere there. `nil` for a change that landed a task, a finding with
+  no line and any other change.
+  """
+  @spec stale(Path.t(), String.t(), String.t()) :: String.t() | nil
+  def stale(root, "repair-train-" <> short = change, base) do
+    with %{"to" => to, "findings" => findings} <- reviewed(root, short),
+         [_ | _] = places <-
+           for(%{"became" => "fix run " <> ^change} = f <- findings, do: f["at"]),
+         false <- landed?(root, change),
+         true <- Enum.all?(places, &gone?(root, to, base, &1)) do
+      "what #{change} repairs no longer stands at #{base}: #{Enum.join(places, ", ")}"
+    else
+      _ -> nil
+    end
+  end
+
+  def stale(_root, _change, _base), do: nil
+
+  defp reviewed(root, short) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "train_reviewed" and fragment("starts_with(?->>'to', ?)", data, ^short)
+    )
+    |> Ash.Query.sort([seq: :desc], prepend?: true)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> then(&(&1 && &1.data))
+  end
+
+  defp landed?(root, change) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "task_landed" and change == ^change)
+    |> Ash.exists?()
+  end
+
+  defp gone?(root, to, base, at) do
+    with [_, file, line] <- Regex.run(~r/^(.+):(\d+)$/, at),
+         {:ok, body} <- Git.run(root, ["show", "#{to}:#{file}"], trim: false),
+         text when text not in [nil, ""] <-
+           body |> String.split("\n") |> Enum.at(String.to_integer(line) - 1) |> trimmed(),
+         {:error, {1, _}} <- Git.run(root, ["grep", "-q", "-F", "-e", text, base]) do
+      true
+    else
+      _ -> false
+    end
+  end
+
+  defp trimmed(nil), do: nil
+  defp trimmed(text), do: String.trim(text)
+
   @doc "The files of the generated fix change of `request`, one task per finding, by path."
   @spec files(map()) :: %{String.t() => String.t()}
   def files(request) do

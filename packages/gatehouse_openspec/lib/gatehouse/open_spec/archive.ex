@@ -4,20 +4,31 @@ defmodule Gatehouse.OpenSpec.Archive do
   index (`verification/FR-1291`) and, when `openspec: [lock:]` is set, the
   obligation lock rewritten from the living specs (`verification/FR-1301`).
   The deferred tasks of a change whose open tasks are all deferred move to
-  their targets first (`verification/FR-10633`). A refused archive writes
-  nothing.
+  their targets first (`verification/FR-10633`). Each contract test takes its
+  promotion row and the archived `contract/` goes (`testing/FR-080`); one no
+  live test grades refuses the archive. A refused archive writes nothing.
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{ArchiveIndex, Later, ObligationLock}
+  alias Gatehouse.OpenSpec.{ArchiveIndex, Later, ObligationLock, PromotedPointers, Tree}
 
   @doc """
   Archives `change` under `root`. `env:` adds variables to the `openspec`
-  run; `validate: false` skips its validation. `:ok`, or `{:error, output}`
+  run; `validate: false` skips its validation; `promote: false` leaves the
+  contract tests, for a tree without the suite. `:ok`, or `{:error, output}`
   with the exit status and the CLI's text.
   """
   @spec run(Path.t(), String.t(), keyword()) :: :ok | {:error, String.t()}
   def run(root, change, opts \\ []) do
+    promoted =
+      if Keyword.get(opts, :promote, true),
+        do: PromotedPointers.targets(root, change),
+        else: {:ok, nil}
+
+    with {:ok, targets} <- promoted, do: archive(root, change, targets, opts)
+  end
+
+  defp archive(root, change, targets, opts) do
     skip = if Keyword.get(opts, :validate, true), do: [], else: ["--no-validate"]
     args = ["archive", change, "--yes" | skip]
     moved = Later.move(root, change)
@@ -28,6 +39,7 @@ defmodule Gatehouse.OpenSpec.Archive do
            env: [{"OPENSPEC_TELEMETRY", "0"} | Keyword.get(opts, :env, [])]
          ) do
       {_, 0} ->
+        if targets, do: PromotedPointers.record(root, archived(root, change), targets)
         ArchiveIndex.write(root)
         if Gatehouse.OpenSpec.settings(root)[:lock], do: ObligationLock.write(root)
         :ok
@@ -36,5 +48,16 @@ defmodule Gatehouse.OpenSpec.Archive do
         Later.restore(moved)
         {:error, "openspec archive #{change} exited #{status}: " <> String.trim(out)}
     end
+  end
+
+  # The newest directory of `change`: an earlier archive may hold the name.
+  defp archived(root, change) do
+    dir = Path.join(Tree.changes_dir(Gatehouse.OpenSpec.settings(root)[:root]), "archive")
+
+    [root, dir, "????-??-??-" <> change]
+    |> Path.join()
+    |> Path.wildcard()
+    |> List.last()
+    |> Path.basename()
   end
 end

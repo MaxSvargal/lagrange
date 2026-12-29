@@ -297,7 +297,8 @@ run_live() {
   [ -n "$queue" ] && [ ! -s "$PREPUSH_LOGS/prepush-$s.exit" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ] || return 1
   id="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.queue")"
   # shellcheck disable=SC2086
-  (cd "$qdir" && $queue status 2>/dev/null) | grep -qF -- "$id"
+  case "$(cd "$qdir" && $queue status 2>/dev/null)" in *"$id"*) return 0 ;; esac
+  return 1
 }
 
 # The handle of the run of short sha $1: its queue id when it has one, then its unit, log and exit file.
@@ -543,6 +544,14 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   fi
 fi
 
+# An admitted run without a prepush seat gives its heavy seat back: it writes why to the file the queue named and ends,
+# and the queue asks it again (deployment/FR-361). A queue that names no file is older, and the run waits.
+give_back() {
+  [ -n "${GATEHOUSE_HEAVY_NO_ROOM:-}" ] || return 0
+  printf '%s\n' "$1" > "$GATEHOUSE_HEAVY_NO_ROOM"
+  exit 75
+}
+
 acquire
 if [ -z "$admitted" ]; then attach_same; siblings; fi
 
@@ -551,6 +560,7 @@ kept=""
 [ -n "$admitted" ] || kept="$(kept_run)"
 [ -z "$admitted" ] || [ ! -s "$PREPUSH_LOGS/prepush-$s.after" ] || kept="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.after")"
 if [ -n "$kept" ] && systemctl --user is-active --quiet "lagrange-prepush-$kept"; then
+  [ -z "$admitted" ] || give_back "the run lagrange-prepush-$kept it refreshes still runs"
   [ -n "$admitted" ] || printf 'kept %s, refresh %s queued\n' "$kept" "$s"
   rm -rf "$lock"; trap - EXIT
   while systemctl --user is-active --quiet "lagrange-prepush-$kept"; do sleep "${LAGRANGE_PREPUSH_POLL:-2}"; done
@@ -583,11 +593,11 @@ while :; do
     case "$busy" in *" $n "*) ;; *) seat="$n"; break ;; esac
   done
   [ -z "$seat" ] || break
+  names="$(printf '%s' "$running" | tr '\n' ' ')"
   if [ -z "$admitted" ]; then
-    names="$(printf '%s' "$running" | tr '\n' ' ')"
     die "all $seats seats of $(id -un) are busy: ${names% } still running; wait for one with 'lagrange-prepush --wait SHORTSHA' or stop one with 'lagrange-prepush --cancel SHORTSHA'"
   fi
-  # An admitted run holds a heavy seat already: it waits for a prepush seat instead of being refused.
+  give_back "all $seats prepush seats are busy: ${names% }"
   rm -rf "$lock"; trap - EXIT
   sleep "${LAGRANGE_PREPUSH_POLL:-2}"
   acquire
@@ -639,15 +649,10 @@ fi
 # slice halted the green proof of a large one in credo on a slice three quarters free.
 [ -z "${PREPUSH_VM_CEILING:-}" ] || unit_env+=(--setenv=GATEHOUSE_VM_CEILING="$PREPUSH_VM_CEILING")
 
-# The gate VM's own schedulers follow its share of the host's core budget (testing/FR-1478): the rule lives in
-# `mix gatehouse.vm_flags`; a clone that cannot print it leaves the VM unbounded, as before.
-budget_env=()
+# The unit reads its VM flags from this share of the host's core budget (testing/FR-1478).
 if [ -n "${PREPUSH_BUDGET_CORES:-}" ] && [ -n "${PREPUSH_HEAVY_WEIGHT:-}" ]; then
   unit_env+=(--setenv=GATEHOUSE_BUDGET_CORES="$PREPUSH_BUDGET_CORES" --setenv=GATEHOUSE_RUN_WEIGHT="$PREPUSH_HEAVY_WEIGHT")
-  budget_env=(GATEHOUSE_BUDGET_CORES="$PREPUSH_BUDGET_CORES" GATEHOUSE_RUN_WEIGHT="$PREPUSH_HEAVY_WEIGHT")
 fi
-vm_flags="$(cd "$clone" && env GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" ${budget_env[@]+"${budget_env[@]}"} mix gatehouse.vm_flags 2>/dev/null | tail -n 1)" || vm_flags=""
-case "$vm_flags" in *"+S "*) unit_env+=(--setenv=ERL_AFLAGS="$vm_flags") ;; esac
 # Why a run runs here, the log's first line (deployment/FR-580): the start's own reason, else the one the queue gave
 # the run it kept here or took back from a seat that refused it.
 route_line=""
@@ -665,6 +670,7 @@ fi
 unit_env+=(--setenv=PREPUSH_START_LOAD="${PREPUSH_START_LOAD:-}" --setenv=PREPUSH_START_WAIT="${PREPUSH_START_WAIT:-20}")
 [ -z "${LAGRANGE_PREPUSH_LOADAVG:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_LOADAVG="$LAGRANGE_PREPUSH_LOADAVG")
 [ -z "${LAGRANGE_PREPUSH_POLL:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_POLL="$LAGRANGE_PREPUSH_POLL")
+[ -z "${LAGRANGE_PREPUSH_FLAGS_S:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_FLAGS_S="$LAGRANGE_PREPUSH_FLAGS_S")
 
 # One check of main at a time runs in check.slice, whose memory and CPU share no lane or seat takes; a second one
 # shares prepush.slice with the other proofs.
@@ -744,11 +750,21 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
         waited="$(awk -v w="$waited" -v p="$poll" "BEGIN { print w + p }")"
       done
     }
+    # The gate VM takes its schedulers from `mix gatehouse.vm_flags` (testing/FR-1478), asked in the unit, where the
+    # build it may start is bounded; without an answer in time the run keeps the default flags.
+    vm_flags() {
+      flags="$(timeout -k 5 "${LAGRANGE_PREPUSH_FLAGS_S:-60}" mix gatehouse.vm_flags 2>/dev/null </dev/null | tail -n 1)"
+      case "$flags" in
+        *"+S "*) export ERL_AFLAGS="$flags" ;;
+        *) echo "vm flags: no answer from mix gatehouse.vm_flags within ${LAGRANGE_PREPUSH_FLAGS_S:-60} s; the run keeps the default flags" ;;
+      esac
+    }
     # The fetch, the forced checkout, the clean, the merge with main (deployment/FR-416), the installs and the derive
     # phase (coding-loop/FR-389) are the --refresh entry of this helper, which the gate runs again when it finds its
     # base moved after its wait (testing/FR-1316).
     { [ -z "$route_line" ] || printf "%s\n" "$route_line"
     start_wait
+    vm_flags
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
       && { run_moved; ran=$?
            # A run the host stopped (no room: 75, killed: 137) runs once more; its green steps are cached.

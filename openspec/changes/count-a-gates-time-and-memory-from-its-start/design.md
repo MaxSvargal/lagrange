@@ -27,7 +27,7 @@ These figures come from the owner's brief of 2026-12-25; this draft did not meas
 
 ### Options
 
-Open for the approver: how the host tells the platform from a product without a new variable. Recommended: the repository whose gate runs the `gatehouse` package from its own tree is the platform. Two-way door: each part reverts alone.
+Two-way door: each part reverts alone. Open for the approver: how the host tells the platform from a product without a new variable. Recommended: the repository whose gate runs the `gatehouse` package from its own tree is the platform.
 
 ### Load and time budget
 

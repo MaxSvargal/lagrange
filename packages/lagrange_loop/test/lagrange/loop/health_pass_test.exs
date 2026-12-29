@@ -209,7 +209,28 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert HealthPass.findings(opts ++ [now: at(9)]) == []
       assert [late] = HealthPass.findings(opts ++ [now: at(11)])
       assert late.key == "timer:system:lagrange-steward.timer"
-      assert late.cause =~ "2 periods of 300 s"
+      assert late.cause =~ "last ran at" and late.cause =~ "2 periods of 300 s"
+      assert late.act =~ "restart lagrange-steward.timer"
+    end
+
+    test "a timer whose pass still runs past two periods says so and asks for no restart", ctx do
+      File.mkdir_p!(ctx.units)
+
+      File.write!(Path.join(ctx.units, "timers-system.txt"), """
+      TimersMonotonic={ OnUnitActiveUSec=5min ; next_elapse=infinity }
+      NextElapseUSecRealtime=
+      LastTriggerUSec=Sat 2026-11-28 09:00:00 UTC
+      Id=lagrange-steward.timer
+      ActiveState=active
+      SubState=running
+      """)
+
+      File.touch!(Path.join(ctx.units, "timers-system.txt"), DateTime.to_unix(at(11)))
+
+      assert [late] = HealthPass.findings(log: ctx.log, units: ctx.units, now: at(11))
+      assert late.key == "timer:system:lagrange-steward.timer"
+      assert late.cause =~ "started at 2026-11-28T09:00:00Z" and late.cause =~ "still runs"
+      assert late.act =~ "journal" and late.act =~ "no restart"
     end
   end
 

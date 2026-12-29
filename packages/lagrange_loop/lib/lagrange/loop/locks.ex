@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Locks do
     ["contract.yaml" | List.wrap(settings[:proposed_contract])]
     |> Enum.map(&Path.join([root, dir, &1]))
     |> Enum.find_value(fn path ->
-      with {:ok, text} <- File.read(path),
+      with {:ok, text} <- Gatehouse.SourceCache.read(path),
            {:ok, %{keys: keys}} <- Gatehouse.OpenSpec.Contract.parse(text) do
         keys
       else

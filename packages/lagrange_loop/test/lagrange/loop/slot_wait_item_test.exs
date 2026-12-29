@@ -88,7 +88,8 @@ defmodule Lagrange.Loop.SlotWaitItemTest do
     assert [_] = notified(ctx.dir)
 
     tick(ctx.root, ctx.config, live, minutes(wait.inserted_at, 33))
-    assert [^item] = items(ctx.root)
+    assert [again] = items(ctx.root)
+    assert {again.id, again.seen} == {item.id, item.seen + 1}
     assert [_] = notified(ctx.dir)
   end
 

@@ -1,4 +1,4 @@
-# protects: `lagrange-prepush` bounds its gate VM by the run's share of the host's core budget: it passes the budget and the weight and the flags `mix gatehouse.vm_flags` prints as `ERL_AFLAGS` (testing/FR-1478/S1)
+# protects: `lagrange-prepush` bounds its gate VM by the run's share of the host's core budget: it passes the budget and the weight and, asked in its unit under a bound, the flags `mix gatehouse.vm_flags` prints as `ERL_AFLAGS` (testing/FR-1478/S1)
 defmodule LagrangeHost.LoopHostPrepushSeatsTest do
   use ExUnit.Case, async: true
 
@@ -22,6 +22,8 @@ defmodule LagrangeHost.LoopHostPrepushSeatsTest do
     "mix" => ~S"""
     #!/bin/sh
     if [ "$1" = gatehouse.vm_flags ]; then
+      echo "flags asked" >> "$STUB_LOG"
+      [ -z "$STUB_FLAGS_LATE" ] || sleep 30
       seats=${GATEHOUSE_HEAVY_RUNS:-1}
       [ -z "$GATEHOUSE_BUDGET_CORES" ] || seats=$((GATEHOUSE_BUDGET_CORES / ${GATEHOUSE_RUN_WEIGHT:-1}))
       n=$((32 / seats))
@@ -32,6 +34,7 @@ defmodule LagrangeHost.LoopHostPrepushSeatsTest do
     """,
     "systemd-run" => ~S"""
     #!/bin/sh
+    echo "unit started" >> "$STUB_LOG"
     while [ "${1#--}" != "$1" ]; do
       case "$1" in
         --working-directory=*) cd "${1#--working-directory=}" ;;
@@ -81,7 +84,7 @@ defmodule LagrangeHost.LoopHostPrepushSeatsTest do
     )
   end
 
-  defp prepush_gate(dir) do
+  defp prepush_gate(dir, extra) do
     helper =
       System.cmd(Path.join(dir, "bin/lagrange-prepush"), ["develop"],
         stderr_to_stdout: true,
@@ -92,23 +95,31 @@ defmodule LagrangeHost.LoopHostPrepushSeatsTest do
           {"STUB_HOMES", Path.join(dir, "homes")},
           {"STUB_LOG", Path.join(dir, "log")},
           {"LAGRANGE_PREPUSH_POLL", "0.1"},
+          {"LAGRANGE_PREPUSH_LOADAVG", Path.join(dir, "no-such-loadavg")},
+          {"ERL_AFLAGS", nil},
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          | extra
         ]
       )
 
     assert {_out, 0} = helper
     lines = dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
-    Enum.find(lines, &String.starts_with?(&1, "mix prepush"))
+
+    assert ["unit started", "flags asked"] =
+             Enum.filter(lines, &(&1 in ["unit started", "flags asked"]))
+
+    Enum.find(lines, &String.starts_with?(&1, "mix gatehouse.run prepush")) ||
+      flunk(Enum.join(lines, "\n"))
   end
 
-  defp start(dir, budget) do
+  defp start(dir, budget, extra \\ []) do
     seed_mirror(dir)
     {_, 0} = converge(dir, budget)
-    prepush_gate(dir)
+    prepush_gate(dir, extra)
   end
 
   @tag scenario: "testing/FR-1478/S1"
-  test "a heavy prepush's gate VM carries its share of the budget", %{tmp_dir: dir} do
+  test "the gate VM of a heavy prepush carries its share of the budget", %{tmp_dir: dir} do
     gate = start(dir, %{"cores" => 40, "heavy_weight" => 13, "light_weight" => 4})
 
     assert gate =~ "aflags=+S 10:10 ", gate
@@ -121,5 +132,21 @@ defmodule LagrangeHost.LoopHostPrepushSeatsTest do
 
     assert gate =~ "aflags=+S 10:10 ", gate
     assert gate =~ "budget= weight=", gate
+  end
+
+  @tag scenario: "testing/FR-1478/S1"
+  test "a flags command without an answer in time leaves the run its default flags", %{
+    tmp_dir: dir
+  } do
+    gate =
+      start(dir, %{"cores" => 40, "heavy_weight" => 13, "light_weight" => 4}, [
+        {"STUB_FLAGS_LATE", "1"},
+        {"LAGRANGE_PREPUSH_FLAGS_S", "1"}
+      ])
+
+    assert gate =~ "aflags= budget=40", gate
+
+    [log] = Path.wildcard(Path.join(dir, "homes/dev1/loops/logs/prepush-*.log"))
+    assert File.read!(log) =~ "vm flags: no answer from mix gatehouse.vm_flags within 1 s"
   end
 end

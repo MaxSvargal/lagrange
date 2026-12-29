@@ -2,10 +2,12 @@ defmodule Lagrange.Loop.MachineParks do
   @moduledoc """
   The changes held only by runs the machine parked (`coding-loop/FR-795`):
   each waiting run of the change has the kind `harness`, `base_moved` or
-  `stale_approval` (`coding-loop/FR-792`). `heads/4` reads one head per such
+  `stale_approval` (`coding-loop/FR-792`) or one of
+  `Lagrange.Loop.MachineCheck` (`coding-loop/FR-2061`). `heads/4` reads one head per such
   change: `:moved` once the base moved past the commit each park recorded
   and the steward retries nothing, or once the park's backoff passed
-  (`coding-loop/FR-10465`), `:kept` until then, and `:spent` after the
+  (`coding-loop/FR-10465`) or its check passes on this host
+  (`coding-loop/FR-2062`), `:kept` until then, and `:spent` after the
   `machine_retries` of one of its tasks. A change that also holds a run
   parked otherwise reads `:agent` and waits on that run's ask. `retry/2`
   withdraws the runs of a moved head, for the watch to start the change
@@ -15,11 +17,12 @@ defmodule Lagrange.Loop.MachineParks do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Decide, Delivery, Git, Inbox}
+  alias Lagrange.Loop.{Decide, Delivery, Git, HostProfile, Inbox, MachineCheck}
   alias Lagrange.Loop.Steward.{Pause, Policy, Repository}
   alias Lagrange.Loop.Store.{Event, TaskRun}
 
-  @kinds ~w(harness base_moved stale_approval)
+  @checked MachineCheck.kinds()
+  @kinds ~w(harness base_moved stale_approval) ++ @checked
   @per_run 2
   @backoff_minutes 15
   @reason "retried on a moved base"
@@ -42,7 +45,8 @@ defmodule Lagrange.Loop.MachineParks do
   `opts[:load]` the host's load, under which a harness park's cause is gone,
   `opts[:retries]` the tries of a task (default #{@per_run}), `opts[:backoff]`
   the minutes after a park before its first retry, doubled at each try
-  (default #{@backoff_minutes}), and `opts[:now]` the clock.
+  (default #{@backoff_minutes}), `opts[:host]` what a `Lagrange.Loop.MachineCheck` reads
+  of this host, and `opts[:now]` the clock.
   """
   @spec heads(Path.t(), String.t() | nil, %{String.t() => struct()}, keyword()) ::
           %{String.t() => head()}
@@ -72,7 +76,8 @@ defmodule Lagrange.Loop.MachineParks do
     do: Enum.each(runs, &Inbox.withdraw_run(root, &1, Map.get(head, :reason, @reason)))
 
   @doc """
-  Records `resume` by `rule:machine` on each `harness` run past its backoff that
+  Records `resume` by `rule:machine` on each `harness` run past its backoff, and
+  each run whose machine check passes now, that
   no restart of its change reaches: its loop lives, or its change also waits on
   another ask. Options as `heads/4`'s. The runs whose tries are spent.
   """
@@ -82,10 +87,10 @@ defmodule Lagrange.Loop.MachineParks do
     decided = MapSet.new(Delivery.recorded(root), fn {run, _item} -> run.id end)
 
     for run <- Inbox.waiting(root),
-        run.kind == "harness" and run.id not in decided,
+        run.kind in ["harness" | @checked] and run.id not in decided,
         match?(%{case: :agent}, Map.get(heads, run.change, %{case: :agent})),
         tried = tried(root, run.change, run.task),
-        tried >= ctx.retries or backed_off?(root, run, tried, ctx),
+        tried >= ctx.retries or ready?(root, run, tried, ctx),
         reduce: [] do
       spent ->
         if tried >= ctx.retries do
@@ -135,6 +140,7 @@ defmodule Lagrange.Loop.MachineParks do
     %{
       load: opts[:load],
       retries: opts[:retries] || @per_run,
+      host: opts[:host] || %{per_core: nil, reading: &HostProfile.reading/0},
       backoff: (opts[:backoff] || @backoff_minutes) * 60,
       now: opts[:now] || DateTime.utc_now()
     }
@@ -187,6 +193,9 @@ defmodule Lagrange.Loop.MachineParks do
           blocker: "#{said}; run #{short(run)} waits on the orchestrator"
         }
 
+      waiting = Enum.find_value(runs, &waiting(root, &1, ctx)) ->
+        %{case: :kept, runs: runs, line: waiting, blocker: waiting}
+
       not ctx.steward and
           Enum.all?(runs, &(moved?(root, commit, &1) or cleared?(root, &1, ctx.load))) ->
         retrying(:moved, run, runs, tried, ctx)
@@ -229,6 +238,17 @@ defmodule Lagrange.Loop.MachineParks do
     DateTime.diff(ctx.now, at) >= ctx.backoff * Integer.pow(2, tried)
   end
 
+  defp ready?(root, %{kind: kind} = run, _tried, ctx) when kind in @checked,
+    do: waiting(root, run, ctx) == nil
+
+  defp ready?(root, run, tried, ctx), do: backed_off?(root, run, tried, ctx)
+
+  # `coding-loop/FR-2062`: read on the host the loop runs on now, this watch's.
+  defp waiting(root, run, ctx) do
+    with evidence when is_binary(evidence) <- MachineCheck.waiting(run.kind, root, ctx.host),
+         do: "waiting: #{run.kind}: #{evidence}"
+  end
+
   # `coding-loop/FR-1946`: a harness park's cause is gone once the host's load is
   # under its cores and its disk over the floor; the watch retries it with no answer.
   defp cleared?(root, %{kind: "harness"}, load) do
@@ -236,14 +256,14 @@ defmodule Lagrange.Loop.MachineParks do
       match?(:ok, Gatehouse.Disk.status(:precommit, root: root))
   end
 
-  defp cleared?(_root, _run, _load), do: false
+  defp cleared?(_root, %{kind: kind}, _load), do: kind in @checked
 
   # The park's verdict row: the base commit it recorded, its time and its cause.
   defp park(root, run) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.sort([inserted_at: :desc, seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do

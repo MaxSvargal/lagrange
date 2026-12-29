@@ -195,7 +195,7 @@
     # Back to the default when hold-a-stream-only-for-the-parks-its-agents-caused lands.
     park_ceiling: 0.8,
     standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
-    finish: [critical: ["mix gatehouse.mutate"], merged: ["mix lagrange.loop rehearse --stale"]],
+    finish: [critical: ["mix gatehouse.mutate"]],
     land: [handoff: true],
     read_only: ["openspec_check"],
     after_landing: [["mix", "gatehouse.seat.install"]],

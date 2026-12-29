@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-12-29
+status: approved
+level: process
+blast_radius: coupled
+origin: orchestrator
+metric: loop_slot_minutes_waiting_for_a_seat_per_day lower

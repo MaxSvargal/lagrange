@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Stand.World do
   alias Lagrange.Loop.Stand.{ScriptedAgent, WorldCoder}
 
   @terminal [:converged, :stalled, :refused, :failed]
-  @watch_kinds ~w(harness base_moved wall_time heavy_run)
+  @watch_kinds ~w(harness base_moved wall_time heavy_run) ++ Lagrange.Loop.MachineCheck.kinds()
 
   # A loop clone (the fixture checkout, detached) and a person's clone of a
   # bare mirror whose `main` and `green` start at the fixture; an observer

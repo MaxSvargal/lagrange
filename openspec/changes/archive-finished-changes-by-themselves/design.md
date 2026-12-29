@@ -22,6 +22,13 @@ them.
   test or writing one fixes them. They go through the finish's existing
   repair (`finish_repairs:`); any other reason (an undecided SCR) still
   parks with a person item.
+- **D4. The archive refuses an ungraded contract test and copies none.** Only
+  the change's author knows which package's suite takes a test, and a test
+  written before its code often needs an edit to compile there. The refusal
+  names the test and its scenarios. The loop archives through the same call,
+  so it gets the reason as an `after archive:` one and repairs it (D3).
+- **D5. A replay promotes nothing.** `Gatehouse.OpenSpec.ArchiveMove` replays an
+  archive over a tree that holds only `openspec/`, so it passes `promote: false`.
 
 ## Forward review
 

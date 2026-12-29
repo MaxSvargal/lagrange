@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Watch do
 
   @answer_unit "lagrange-answer-"
   @staging_unit "lagrange-staging-"
+  @after_landing_unit "lagrange-after-landing-"
 
   require Ash.Query
   require Logger
@@ -53,11 +54,12 @@ defmodule Lagrange.Loop.Watch do
     Handback
   }
 
-  alias Lagrange.Loop.{HarnessVerdict, Inbox, Locks}
+  alias Lagrange.Loop.{GateWait, HarnessVerdict, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.{MachineParks, PushedClaims}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
   alias Lagrange.Loop.{ServiceUnit, Units}
+  alias Gatehouse.SourceCache
   alias Lagrange.Loop.Watch.Beside
 
   @type row :: %{
@@ -286,12 +288,14 @@ defmodule Lagrange.Loop.Watch do
 
       beside(opts, "after_landing", fn ->
         step(root, "after_landing", fn ->
-          Lagrange.Loop.AfterLanding.start(root, config, commit)
+          detach = after_landing_detach(root, base, opts)
+          Lagrange.Loop.AfterLanding.start(root, config, commit, detach)
         end)
       end)
 
       beside(opts, "handbacks", fn ->
-        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config) end)
+        reports = opts[:profile] && opts[:profile].lane_reports
+        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config, reports) end)
       end)
 
       effect = effect_opts(opts)
@@ -359,35 +363,37 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
 
     with {:ok, settings} <-
-           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
-      roadmap = Roadmap.build(view, settings)
-      rows = read(view, settings, roadmap)
-      defined = defined(view, commit)
+           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end),
+         do: {:ok, SourceCache.memoized(fn _run -> reading(view, commit, settings) end)}
+  end
 
-      pick = [
-        line: Enum.map(rows, & &1.id),
-        settings: settings,
-        roadmap: roadmap,
-        defined: defined
-      ]
+  # `coding-loop/FR-417`: one run of the cache, so the reading opens each file of the view once.
+  defp reading(view, commit, settings) do
+    roadmap = Roadmap.build(view, settings)
+    rows = read(view, settings, roadmap)
+    defined = defined(view, commit)
 
-      picks =
-        for r <- rows,
-            r.planned and r.status in ["approved", "in-progress"],
-            into: %{},
-            do: {r.id, Tasks.pick(view, r.id, pick)}
+    pick = [
+      line: Enum.map(rows, & &1.id),
+      settings: settings,
+      roadmap: roadmap,
+      defined: defined
+    ]
 
-      {:ok,
-       %{
-         commit: commit,
-         view: view,
-         settings: settings,
-         roadmap: roadmap,
-         rows: rows,
-         defined: defined,
-         picks: picks
-       }}
-    end
+    picks =
+      for(r <- rows, r.planned and r.status in ["approved", "in-progress"], do: r.id)
+      |> SourceCache.map(&{&1, Tasks.pick(view, &1, pick)})
+      |> Map.new()
+
+    %{
+      commit: commit,
+      view: view,
+      settings: settings,
+      roadmap: roadmap,
+      rows: rows,
+      defined: defined,
+      picks: picks
+    }
   end
 
   # coding-loop/FR-013: the probe session the settle pass runs before it retries
@@ -522,7 +528,8 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, clock: clock} = at
     beside? = opts[:beside] != nil
     live = live(root, pool(opts))
-    lapse = [lapse_hours: config[:claim_lapse_hours]]
+    reports = opts[:profile] && opts[:profile].lane_reports
+    lapse = [lapse_hours: config[:claim_lapse_hours], lane_reports: reports]
     stopped = stopped(root)
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
@@ -610,6 +617,10 @@ defmodule Lagrange.Loop.Watch do
       load: opts[:host_load] && opts[:host_load].(),
       retries: config[:health][:machine_retries],
       backoff: config[:health][:machine_backoff_minutes],
+      host: %{
+        per_core: config[:load_per_core],
+        reading: opts[:load_reader] || (&Lagrange.Loop.HostProfile.reading/0)
+      },
       now: crash.now
     ]
 
@@ -1009,19 +1020,39 @@ defmodule Lagrange.Loop.Watch do
   defp staging_detach(root, base, opts) do
     if opts[:start] == :unit do
       fn _green ->
-        name = @staging_unit <> Integer.to_string(:erlang.phash2(root), 36)
         command = ["deploy", "--staging", "--base", base, "--by", "rule:watch"]
 
-        cond do
-          active?(name, path(opts)) ->
-            {:waiting, "the staging deploy runs in #{name}"}
-
-          true ->
-            case systemd_run(root, {name, nil}, [], command, opts) do
-              {_, 0} -> {:started, name}
-              {out, code} -> {:waiting, "systemd-run exited #{code}: #{String.trim(out)}"}
-            end
+        case detached(root, @staging_unit, command, opts) do
+          {:running, name} -> {:waiting, "the staging deploy runs in #{name}"}
+          {:error, why} -> {:waiting, why}
+          started -> started
         end
+      end
+    end
+  end
+
+  # `coding-loop/FR-684`: a slow after-landing command holds no tick and outlives the watch.
+  defp after_landing_detach(root, base, opts) do
+    if opts[:start] == :unit do
+      fn ->
+        case detached(root, @after_landing_unit, ["after_landing", "--base", base], opts) do
+          {:error, why} -> raise "the after-landing commands did not start: #{why}"
+          {state, _name} -> state
+        end
+      end
+    end
+  end
+
+  # `mix lagrange.loop COMMAND` in the unit of `prefix` and this checkout, one at a time.
+  defp detached(root, prefix, command, opts) do
+    name = prefix <> Integer.to_string(:erlang.phash2(root), 36)
+
+    if active?(name, path(opts)) do
+      {:running, name}
+    else
+      case systemd_run(root, {name, nil}, [], command, opts) do
+        {_, 0} -> {:started, name}
+        {out, code} -> {:error, "systemd-run exited #{code}: #{String.trim(out)}"}
       end
     end
   end
@@ -1654,38 +1685,85 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # `coding-loop/FR-886`: one notice per live loop whose last event is older than
-  # `silent_after` seconds, closed once the loop records an event again.
+  # `silent_after` seconds, closed once the loop records an event again; a loop
+  # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`), and
+  # the loops that wait for the host to have room share one item.
   defp silent(root, live, silent_after, now) do
-    keys =
+    waits = GateWait.open(now)
+
+    late =
       for %{loop: loop} <- live,
           event <- List.wrap(last_event(root, loop)),
           age = DateTime.diff(now, event.inserted_at),
-          age > silent_after do
-        key = "silent:#{loop.id}"
+          age > silent_after,
+          do: {loop, event, age}
+
+    {roomless, late} = Enum.split_with(late, &roomless?/1)
+    load_wait(root, Enum.map(roomless, &elem(&1, 0)))
+
+    keys =
+      for {loop, event, age} <- late do
+        wait = waits[loop.id]
+        kind = if wait, do: "seat_wait", else: "silent"
+        key = "#{kind}:#{loop.id}"
         holds = Enum.map_join(silent_holds(loop), ", ", &"#{&1.target} (#{&1.reason})")
 
+        said =
+          if wait,
+            do: GateWait.said(wait, now),
+            else:
+              "recorded no event for #{div(age, 60)} min; " <>
+                "last #{event.kind}; holds: #{if holds == "", do: "none", else: holds}"
+
         Inbox.open(root, %{
-          kind: "silent",
+          kind: kind,
           addressee: "orchestrator",
           change: Enum.join(loop.changes, "+"),
           key: key,
-          reason:
-            "loop #{String.slice(loop.id, 0, 8)} recorded no event for #{div(age, 60)} min; " <>
-              "last #{event.kind}; holds: #{if holds == "", do: "none", else: holds}",
+          reason: "loop #{String.slice(loop.id, 0, 8)} #{said}",
           evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
         })
 
         key
       end
 
-    Inbox.close(root, "silent:", keys)
+    for prefix <- ["silent:", "seat_wait:"], do: Inbox.close(root, prefix, keys)
+  end
+
+  defp roomless?({loop, %{kind: "turn_waiting", data: %{"source" => "load"}}, _age}),
+    do: load_holds(loop) != []
+
+  defp roomless?(_late), do: false
+
+  defp load_holds(loop),
+    do: Enum.filter(silent_holds(loop), &String.starts_with?(&1.target, "load:"))
+
+  @load_wait "load_wait:host"
+
+  defp load_wait(root, loops) do
+    ids = loops |> Enum.map(&String.slice(&1.id, 0, 8)) |> Enum.sort() |> Enum.join(", ")
+
+    items =
+      for loop <- Enum.take(loops, 1) do
+        figures = loop |> load_holds() |> Enum.map_join("; ", & &1.reason)
+
+        %{
+          kind: "load_wait",
+          addressee: "orchestrator",
+          key: @load_wait,
+          reason: "#{length(loops)} runs wait for the host to have room (#{ids}): #{figures}",
+          evidence: "mix lagrange.loop status"
+        }
+      end
+
+    Inbox.sync(root, @load_wait, items)
   end
 
   defp last_event(root, loop) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(loop_id == ^loop.id)
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.sort([inserted_at: :desc, seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
   end
@@ -1979,7 +2057,9 @@ defmodule Lagrange.Loop.Watch do
     by_id = Map.new(tree.changes, &{&1.id, &1})
     dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
 
-    for row <- roadmap.changes, change = by_id[row.id] do
+    pairs = for row <- roadmap.changes, change = by_id[row.id], do: {row, change}
+
+    SourceCache.map(pairs, fn {row, change} ->
       keys = Locks.contract_keys(view, change.dir, settings)
       all = Tasks.all(view, row.id)
 
@@ -2012,7 +2092,7 @@ defmodule Lagrange.Loop.Watch do
         hold_by: Metadata.text(change.metadata, "hold_by"),
         metadata: metadata_finding(change, settings)
       }
-    end
+    end)
   end
 
   # A row whose one unmet dependency is in the land queue starts on that
@@ -2711,7 +2791,7 @@ defmodule Lagrange.Loop.Watch do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
-    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.sort([inserted_at: :desc, seq: :desc], prepend?: true)
     |> Ash.Query.limit(1)
     |> Ash.read_one!()
     |> case do
@@ -3361,6 +3441,9 @@ defmodule Lagrange.Loop.Watch do
         "its loop already ended #{loop.outcome}"
 
       loop.outcome != nil ->
+        nil
+
+      silent > bound and is_map_key(GateWait.open(now), loop.id) ->
         nil
 
       silent > bound and not turn_waits?(events, now) and not agent?(unit, path, cgroups) ->
@@ -4302,6 +4385,9 @@ defmodule Lagrange.Loop.Watch do
 
   defp last_lines(_tail), do: ""
 
+  # A delivery ends at this many wall bounds whatever it waited for; systemd cannot tell a wait from work.
+  @with_waits 2
+
   # `coding-loop/FR-1976`: the bounds of a delivery, in seconds, and the
   # tick's clock.
   defp delivery_bounds(config, opts) do
@@ -4314,12 +4400,18 @@ defmodule Lagrange.Loop.Watch do
 
   # Why the newest delivery of `rec` under `owner` is past a bound, or nil:
   # its command did not begin within the begin bound of its start, or it
-  # is older than the wall bound.
-  defp past_bound(root, rec, owner, bounds) do
-    age = DateTime.diff(bounds.now, Delivery.last(root, rec).inserted_at)
+  # worked longer than the wall bound, its gates' waits for a seat not counted
+  # (`coding-loop/FR-12304`).
+  defp past_bound(root, {run, _item} = rec, owner, bounds) do
+    from = Delivery.last(root, rec).inserted_at
+    age = DateTime.diff(bounds.now, from)
 
     cond do
-      age >= bounds.wall ->
+      age >= bounds.wall * @with_waits ->
+        "its delivery #{owner} ran past #{div(bounds.wall * @with_waits, 60)} minutes, its waits " <>
+          "for a check seat included"
+
+      age >= bounds.wall and age - GateWait.seconds(run.loop_id, from, bounds.now) >= bounds.wall ->
         "its delivery #{owner} ran past the wall bound of #{div(bounds.wall, 60)} minutes"
 
       age >= bounds.begin and not Delivery.began?(root, rec) ->
@@ -4439,7 +4531,7 @@ defmodule Lagrange.Loop.Watch do
 
   # The delivery runs `mix lagrange.loop deliver RUN` in the transient unit
   # `lagrange-answer-<run8>` where loops run in units, else in this node; the
-  # unit's `RuntimeMaxSec` is the wall bound (`coding-loop/FR-1976`).
+  # unit's `RuntimeMaxSec` holds the wall bound with its waits (`coding-loop/FR-1976`).
   defp start_delivery(root, {run, _item} = rec, opts) do
     short = String.slice(run.id, 0, 8)
 
@@ -4448,7 +4540,7 @@ defmodule Lagrange.Loop.Watch do
         name = @answer_unit <> short
         Delivery.started(root, rec, name)
         command = ["deliver", short] ++ cli(opts)
-        wall = ["RuntimeMaxSec=#{opts[:delivery_bounds].wall}"]
+        wall = ["RuntimeMaxSec=#{opts[:delivery_bounds].wall * @with_waits}"]
 
         case systemd_run(root, {name, String.slice(run.loop_id, 0, 8)}, wall, command, opts) do
           {_, 0} -> :ok

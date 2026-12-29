@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Vitals do
   require Logger
 
   alias Gatehouse.HeavyRun.Seat
-  alias Lagrange.Loop.{Inbox, Orchestrator}
+  alias Lagrange.Loop.{GateWait, Inbox, Orchestrator}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, Loop}
 
   @hand ["person", "orchestrator"]
@@ -471,6 +471,7 @@ defmodule Lagrange.Loop.Vitals do
   defp loop_waits(root, now) do
     loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
     since = DateTime.add(now, -@week_s)
+    waits = GateWait.open(now)
 
     ended =
       for l <- loops,
@@ -485,7 +486,8 @@ defmodule Lagrange.Loop.Vitals do
         "run" => l.id,
         "kind" => "loop " <> l.kind,
         "elapsed_s" => DateTime.diff(now, l.inserted_at),
-        "median_s" => if(length(samples) >= @least, do: Seat.median(samples))
+        "median_s" => if(length(samples) >= @least, do: Seat.median(samples)),
+        "seat_wait" => if(wait = waits[l.id], do: GateWait.said(wait, now))
       }
     end
   end
@@ -524,9 +526,11 @@ defmodule Lagrange.Loop.Vitals do
         _ -> ""
       end
 
+    seat = if said = wait["seat_wait"], do: "; it " <> String.slice(said, 0, 120), else: ""
+
     text =
       "vitals wait: #{wait["kind"]} #{wait["run"]} #{span(wait["elapsed_s"])} against a 7-day median of " <>
-        "#{span(wait["median_s"])}#{step}; idle: load #{read["load_per_core"] || "unread"}/core, " <>
+        "#{span(wait["median_s"])}#{step}#{seat}; idle: load #{read["load_per_core"] || "unread"}/core, " <>
         "#{read["free_seats"] || "?"} free seats, #{read["free_lanes"]} of #{read["lane_cap"]} lanes free, " <>
         "#{length(read["runnable"])} runnable"
 

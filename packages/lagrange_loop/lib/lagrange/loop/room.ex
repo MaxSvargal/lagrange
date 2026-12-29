@@ -1,9 +1,10 @@
 defmodule Lagrange.Loop.Room do
   @moduledoc """
   Whether this machine has room for a new turn (`coding-loop/FR-1922`): no
-  page swapped out over one second, and the host's one admission decision
-  (`Gatehouse.HeavyRun.Room`, `testing/FR-9330`) lets a turn in, product work
-  behind better-ranked waiters. The check seats never hold a turn.
+  page swapped out over one second while its memory pressure shows it pages,
+  and the host's one admission decision (`Gatehouse.HeavyRun.Room`,
+  `testing/FR-9330`) lets a turn in, product work behind better-ranked
+  waiters. The check seats never hold a turn.
   """
   @moduledoc tier: :internal
 
@@ -20,10 +21,13 @@ defmodule Lagrange.Loop.Room do
     off = Lagrange.Loop.Config.room() == :off
     read = opts[:load_reader] || if(off, do: fn -> %{swapped: 0} end, else: &reading/0)
 
-    case Map.get(read.(), :swapped, 0) do
-      swapped when swapped > 0 -> {:wait, "waiting: #{swapped} pages swapped out in 1 s"}
-      _ -> host(off and not Keyword.has_key?(opts, :reading), opts)
-    end
+    reading = read.()
+    swapped = Map.get(reading, :swapped, 0)
+
+    # A host with free memory still swaps out cold pages: no shortage while nothing stalls on it.
+    if swapped > 0 and Gatehouse.HeavyRun.Room.pages?(reading[:mem_some]),
+      do: {:wait, "waiting: #{swapped} pages swapped out in 1 s"},
+      else: host(off and not Keyword.has_key?(opts, :reading), opts)
   end
 
   defp host(true, _opts), do: :ok
@@ -35,11 +39,15 @@ defmodule Lagrange.Loop.Room do
     end
   end
 
-  @doc "This machine's `HostProfile.reading/0` with `:swapped`, pages swapped out over one second."
+  @doc """
+  This machine's `HostProfile.reading/0` with `:swapped`, pages swapped out over one second, and
+  `:mem_some`, its memory pressure.
+  """
   @spec reading() :: map()
   def reading do
     swapped = swapped(~w(pswpout))
-    Map.put(HostProfile.reading(), :swapped, swapped)
+    mem_some = Gatehouse.HeavyRun.Room.memory_pressure()
+    Map.merge(HostProfile.reading(), %{swapped: swapped, mem_some: mem_some})
   end
 
   @doc "The pages this machine swapped over one second, by the `/proc/vmstat` counters `names`."

@@ -1174,23 +1174,24 @@ SHALL be stopped.
 - **WHEN** B's watch ticks
 - **THEN** B's wait line reads that its share is 4 of 8 and A holds 8
 
-### Requirement: `coding-loop/FR-523` - the load bound reads the load net of steal, and a host may set it
+### Requirement: `coding-loop/FR-523` - the load is read net of steal, holds no turn, and a host may set the bound
 
-The load that `coding-loop/FR-412` compares with its bound SHALL be the
-one-minute load times the share of CPU time not in the steal column of
-`/proc/stat` since the previous reading. A host without a steal column SHALL
-read steal 0. `load_per_core` SHALL be one of the keys a host profile may
-replace (`coding-loop/FR-140`).
+The machine's reading (`Lagrange.Loop.HostProfile.reading/0`) SHALL carry the
+steal share: the share of CPU time in the steal column of `/proc/stat` since
+the previous reading. A host without a steal column SHALL read steal 0. The
+load SHALL hold no turn (`coding-loop/FR-1922`). `load_per_core` SHALL be one
+of the keys a host profile may replace (`coding-loop/FR-140`); it bounds no
+turn and stays the default of the gate's route floor (`coding-loop/FR-723`).
 
 #### Scenario: stolen time does not hold a turn {#coding-loop/FR-523/S1}
-- **GIVEN** 16 cores, load 30, steal 0.4, `load_per_core` 1.0 and one running turn
+- **GIVEN** 16 cores, load 30, steal 0.4 and one running turn
 - **WHEN** the loop ticks
-- **THEN** the load read is 18, over the bound of 16, and status says `waiting: load 18 over 16`; with steal 0.5 the load read is 15 and a turn starts
+- **THEN** a turn starts and status shows no load wait; the steal read between two `/proc/stat` samples is the stolen share of the CPU time, and 0 without a steal column
 
 #### Scenario: the host profile sets the bound {#coding-loop/FR-523/S2}
 - **GIVEN** a repository with `load_per_core: 2.0` and a host profile with `load_per_core: 3.0`
 - **WHEN** the loop reads its config on that host
-- **THEN** the bound is 3.0 times the cores
+- **THEN** the config holds `load_per_core` 3.0, from the profile
 
 ### Requirement: `coding-loop/FR-524` - a red only a person can clear parks the task at once with one ask
 
@@ -1427,52 +1428,24 @@ change.
 - **WHEN** `mix lagrange.loop rehearse --stale` runs
 - **THEN** it exits non-zero naming the three changes and no `rehearsal.txt` changes
 
-### Requirement: `coding-loop/FR-402` - a lane's claim is derived from its change
-
-`Lagrange.Loop.Locks` SHALL derive a change's claim from its files, in
-addition to the locks of `coding-loop/FR-016`: a `path:` lock for each path
-an open task of `tasks.md` names, a `path:` lock for the tree of each
-contract app when an open task names no path, and a `req:` lock for each
-requirement its spec deltas modify, remove or rename. Two `path:` locks
-SHALL conflict when one path is a prefix of the other; two `req:` locks
-SHALL conflict when they name one requirement. Requirement ids a change
-only adds SHALL NOT be claimed, since `id_next` reserves them
-(`verification/FR-1105`). The claim SHALL be written with the change's
-claim ref (`refs/claims/<change>`), so a reader on another host sees it.
-
-#### Scenario: two changes on one file {#coding-loop/FR-402/S1}
-- **GIVEN** change A with an open task naming `packages/lagrange_loop/lib/lagrange/loop/locks.ex` and change B with one naming `packages/lagrange_loop/lib/lagrange/loop`
-- **WHEN** their claims are compared
-- **THEN** they conflict on the `path:` lock, and the conflict names both paths
-
-#### Scenario: two changes modify one requirement {#coding-loop/FR-402/S2}
-- **GIVEN** changes A and B whose spec deltas both hold `MODIFIED` `verification/FR-005`
-- **WHEN** their claims are compared
-- **THEN** they conflict on `req:verification/FR-005`
-
-#### Scenario: added requirements do not conflict {#coding-loop/FR-402/S3}
-- **GIVEN** changes A and B that only add requirements to `verification` and name disjoint paths
-- **WHEN** their claims are compared
-- **THEN** they do not conflict
-
-### Requirement: `coding-loop/FR-403` - every start path refuses a lane whose claim overlaps a live one
+### Requirement: `coding-loop/FR-403` - every start path takes a change whatever claims its work overlaps
 
 The loop's watch, `mix lagrange.loop claim CHANGE` and the lane start
-command SHALL each ask one claim check before a lane starts work, and SHALL
-refuse a start whose claim conflicts with a live claim, naming the lock,
-the holder, its host and the change it holds. A lapsed claim
-(`lapse-claims-without-a-heartbeat`) SHALL NOT refuse a start. A refused
-start SHALL leave no claim ref and no worktree behind.
+command SHALL refuse a start only when another holder claims the same
+change (`coding-loop/FR-241`). A claim SHALL hold no lock: a change whose
+paths, resources or requirements overlap a live claim on another change
+SHALL start, and the overlapping work SHALL merge at the serial landing,
+which merges main into the branch.
 
 #### Scenario: a second lane on one requirement {#coding-loop/FR-403/S1}
-- **GIVEN** a live claim of change A by `lane/a` on host `laptop`, holding `req:verification/FR-005`
-- **WHEN** `mix lagrange.loop claim B` runs for a change B that modifies `verification/FR-005`
-- **THEN** it exits non-zero naming `req:verification/FR-005`, `lane/a`, `laptop` and A, and no ref for B exists
+- **GIVEN** a live claim of change A by `lane/a` on host `laptop`, and a change B that modifies the same requirement
+- **WHEN** `mix lagrange.loop claim B` runs, or the lane start command claims B
+- **THEN** B is claimed
 
 #### Scenario: the watch waits {#coding-loop/FR-403/S2}
-- **GIVEN** the same claim of A and an approved, prioritized change B that conflicts with it
+- **GIVEN** two approved changes whose contracts modify one resource and whose tasks name one path, and a live claim on a third change that modifies the same requirement
 - **WHEN** the watch ticks
-- **THEN** B is not started and `status` shows it waiting on the lock held by `lane/a`
+- **THEN** both changes start in that tick and neither waits on a lock; the watch waits only for a change another holder claims by name (`coding-loop/FR-241/S1`)
 
 #### Scenario: a lapsed claim does not refuse {#coding-loop/FR-403/S3}
 - **GIVEN** A's claim lapsed
@@ -3203,7 +3176,9 @@ refetching dependencies), run the product's commit gate there, and on a
 green gate answer the run with the merge commit. A gate that fails, or any
 other conflicted path, SHALL leave the ask for its addressee with the
 attempt named. Every rule answer SHALL append an audit row naming the rule,
-the paths and the merge commit.
+the paths and the merge commit. A base merge whose every conflicted path the
+merged tree ignores (build output such as a package's `_build`) SHALL drop
+those paths from the index and merge at once in the run, with no ask.
 
 #### Scenario: append-only paths {#coding-loop/FR-364/S1}
 - **GIVEN** a base-conflict ask on `docs/measurements.md` and a `CHANGELOG.md`, both with `merge=union`
@@ -3224,6 +3199,11 @@ the paths and the merge commit.
 - **GIVEN** a union-only conflict whose merged tree fails the commit gate
 - **WHEN** the gate ends
 - **THEN** the ask stays open, the item names the merge attempt and the failed step, and the branch is unchanged
+
+#### Scenario: ignored build output {#coding-loop/FR-364/S5}
+- **GIVEN** a branch that edited a gitignored build file and a base that stopped tracking it
+- **WHEN** the runner merges the base before the next task
+- **THEN** the merge drops the file from the index, no ask opens, and the task runs
 
 ### Requirement: `coding-loop/FR-1648` - the health pass alerts on a green behind main and on two red nightly proofs
 
@@ -3482,3 +3462,36 @@ legacy forms.
 - **GIVEN** the setting and task of S1
 - **WHEN** `mix gatehouse.needs_person --migrate --write` runs
 - **THEN** the task line carries `{person: person/<file>}` and no `PERSON-COMMIT`
+
+### Requirement: `coding-loop/FR-1922` - a new turn waits while this machine pages
+
+Before it takes a turn slot, every loop turn (coder, reviewer and planner) SHALL ask `Lagrange.Loop.Room` whether this machine has room, and SHALL wait while a page was swapped out over one second and the memory pressure `some avg60` is at or over 5, or cannot be read. Pages swapped out under a lower pressure SHALL hold no turn: they are cold, and nothing stalls on memory. Neither the load nor the check seats SHALL hold a start: no `load_per_core` bound, no halving while a proof runs or a heavy run is aged, no check seat asked. While a turn waits, status SHALL show the hold `load:<turns dir>` with the swap growth, and the hold SHALL lift once the swap stops growing or the pressure falls under 5. Running turns SHALL NOT be stopped.
+
+#### Scenario: swap growth stops starts, load does not {#coding-loop/FR-1922/S1}
+- **GIVEN** 4 cores at load 5.0 with no swap growth, or load 1.0 with 12 pages swapped out in the second read and no pressure to read
+- **WHEN** a turn asks to start
+- **THEN** the first starts and status shows no load wait; the second waits, status says `waiting: 12 pages swapped out in 1 s`, and it starts once the swap stops growing
+
+#### Scenario: the room asks no check seat and reads no load {#coding-loop/FR-1922/S2}
+- **GIVEN** a machine at load 0.5 reading 2 pages swapped out and no memory pressure
+- **WHEN** a turn asks the room
+- **THEN** the room answers `waiting: 2 pages swapped out in 1 s`, naming neither the load nor a check seat
+
+#### Scenario: cold pages swapped out hold no turn {#coding-loop/FR-1922/S3}
+- **GIVEN** 1416 pages swapped out in the second read
+- **WHEN** a turn asks the room at memory pressure 1.26, 4.99, 5.0 and 12.4, and once with none to read
+- **THEN** it starts at 1.26 and 4.99, and waits at 5.0, at 12.4 and without a reading
+
+### Requirement: `coding-loop/FR-1923` - the number of accounts never changes how many turns start
+
+An account of the pool (`coding-loop/FR-240`) SHALL only be the sign-in a turn runs on: the turn SHALL take the signed-in, unheld account with the fewest running turns. No account SHALL cap its turns, and no count of accounts SHALL enter any limit; an account row of the host profile naming `turns:` SHALL load with the key ignored and a warning naming its row, and the `loop_host` role SHALL neither write such a key nor set a turn limit from the rows. A held, limited or signed-out account SHALL be skipped and SHALL NOT lower the number of turns that start. When no account may take the turn, the turn SHALL wait and say so once (`coding-loop/FR-013`).
+
+#### Scenario: one account or two start alike {#coding-loop/FR-1923/S1}
+- **GIVEN** a pool of one account and a pool of two on an idle machine, and a host profile whose row names `turns: 1`
+- **WHEN** five turns ask to start on each pool, and then three more on each with the load at the cores
+- **THEN** the profile naming `turns` loads with a warning naming its row, and the role renders rows without `turns`; five turns run on each pool, the two-account pool on both accounts; then none starts on either
+
+#### Scenario: a held account is skipped and the count holds {#coding-loop/FR-1923/S2}
+- **GIVEN** a pool of two accounts, the first held for quota
+- **WHEN** four turns ask to start on an idle machine
+- **THEN** all four run, each on the second account

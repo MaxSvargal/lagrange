@@ -1,0 +1,12 @@
+--- a/openspec/changes/start-work-by-server-load-only/contract.yaml
++++ b/openspec/changes/start-work-by-server-load-only/contract.yaml
+@@ -28,3 +28,9 @@
+   - id: coding-loop/FR-1923/S1
+     test: packages/lagrange_host/test/loop_host_turns_test.exs
+     app: lagrange_host
++  - id: coding-loop/FR-1922/S3
++    test: packages/lagrange_loop/test/lagrange/loop/load_admission_test.exs
++    app: lagrange_loop
++  - id: coding-loop/FR-673/S5
++    test: packages/lagrange_loop/test/lagrange/loop/gate_yield_test.exs
++    app: lagrange_loop

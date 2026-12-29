@@ -1,4 +1,4 @@
-# protects: with a heavy-run queue set, `lagrange-prepush REPO BRANCH SHA` enqueues the run and prints its queue id instead of refusing on busy seats, the admitted run waits for a prepush seat, runs in prepush.slice through the gate wrapper so a green run records its pass, and writes a green verdict row, holding only the queue's heavy seat, whose token reaches the gate in the unit (deployment/FR-361/S1), and a red run records no pass and writes a red verdict row naming the failed step (deployment/FR-361/S2)
+# protects: with a heavy-run queue set, `lagrange-prepush REPO BRANCH SHA` enqueues the run and prints its queue id instead of refusing on busy seats, an admitted run without a prepush seat gives its heavy seat back, starts when a prepush seat frees, runs in prepush.slice through the gate wrapper so a green run records its pass, and writes a green verdict row, holding only the queue's heavy seat, whose token reaches the gate in the unit (deployment/FR-361/S1), and a red run records no pass and writes a red verdict row naming the failed step (deployment/FR-361/S2)
 # protects: with every prepush seat busy a start enqueues into the real heavy-run queue and prints `queued <id>` (deployment/FR-386/S1), `--wait <id>` on a queued run returns its exit code and log tail (deployment/FR-386/S2), a start of a descendant sha supersedes the queued run of its branch with exit 130 (deployment/FR-386/S3), and a queued run of main or of a sibling sha is left alone (deployment/FR-386/S4), and a start with the host heavy seats full and the prepush seats free is queued and listed (deployment/FR-422/S2)
 defmodule LagrangeHost.LoopHostPrepushQueueTest do
   use ExUnit.Case, async: true
@@ -52,7 +52,7 @@ exec "$@"
     "systemctl" => ~S|#!/bin/sh
 case "$2" in
   list-units)
-    # The rehearsal ends on the third look: the admitted run polled twice while every seat was held.
+    # The rehearsal ends on the third look since the test held the seats.
     n=$(cat "$STUB_ACTIVE.n" 2>/dev/null); n=$(( ${n:-0} + 1 )); echo $n > "$STUB_ACTIVE.n"
     [ $n -ge 3 ] && : > "$STUB_ACTIVE"
     [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
@@ -117,6 +117,7 @@ esac
       {"STUB_Q", Path.join(dir, "queue")},
       {"STUB_ACTIVE", Path.join(dir, "active")},
       {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+      {"GATEHOUSE_HEAVY_NO_ROOM", nil},
       {"LAGRANGE_PREPUSH_POLL", "0.1"},
       {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
     ]
@@ -164,6 +165,8 @@ esac
   end
 
   defp hold_both_seats(dir) do
+    File.write!(Path.join(dir, "active.n"), "0\n")
+
     File.write!(
       Path.join(dir, "active"),
       "lagrange-prepush-deadbeef\nlagrange-prepush-feedface\n"
@@ -189,9 +192,20 @@ esac
       refute Enum.any?(log_lines(dir), &(&1 =~ "systemd-run")),
              "it started before a seat was free"
 
-      {done, 0} = admit(dir)
-      polls = dir |> Path.join("active.n") |> File.read!() |> String.trim() |> String.to_integer()
-      assert polls >= 3, "the admitted run did not wait for a seat"
+      hold_both_seats(dir)
+      no_room = Path.join(dir, "no-room")
+      {given_back, 75} = admit(dir, [{"GATEHOUSE_HEAVY_NO_ROOM", no_room}])
+
+      assert File.read!(no_room) ==
+               "all 2 prepush seats are busy: lagrange-prepush-deadbeef lagrange-prepush-feedface\n",
+             given_back
+
+      refute Enum.any?(log_lines(dir), &(&1 =~ "systemd-run")), given_back
+
+      File.write!(Path.join(dir, "active"), "")
+      File.rm!(no_room)
+      {done, 0} = admit(dir, [{"GATEHOUSE_HEAVY_NO_ROOM", no_room}])
+      refute File.exists?(no_room)
       assert done =~ "passed", done
 
       lines = log_lines(dir)
@@ -210,6 +224,15 @@ esac
 
       row = verdict(dir, short)
       assert %{"gate" => "prepush", "status" => "ok", "commit" => ^sha, "repo" => "other"} = row
+    end
+
+    test "a run whose queue names no file for the reason waits for the seat itself",
+         %{tmp_dir: dir, sha: sha} do
+      hold_both_seats(dir)
+      {_, 0} = helper(dir, ["other", "develop", sha])
+      hold_both_seats(dir)
+      {done, 0} = admit(dir)
+      assert done =~ "passed", done
     end
 
     test "a queued run holds one heavy seat: the queue's, counted from the account's heavy runs",
@@ -313,6 +336,11 @@ if [ "$1 $2" = "gatehouse.run prepush" ]; then
 fi
 |
         |> String.replace("CODE_PATH", code_path),
+      # The queue runs its command under `mise exec --` where a host has mise, whose tools would hide the stubs.
+      "mise" => ~S|#!/bin/sh
+shift 2
+exec "$@"
+|,
       "systemd-run" => ~S|#!/bin/sh
 # The queue's own runner falls back to a detached process; a prepush unit runs in the foreground with the
 # user manager's environment, not the caller's: no heavy-run variable passes unless set.
@@ -426,6 +454,7 @@ esac
     root = Path.join(dir, "gatehouse-root")
     File.mkdir_p!(root)
     {_, 0} = System.cmd("git", ~w(init -b main -q), cd: root)
+    File.write!(Path.join(dir, "loadavg"), "0.10 0.10 0.10 1/100 1\n")
     File.write!(Path.join(root, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
     # The queue lock is 31 below the first seat; the block holds both.
     port = free_block(40) + 33
@@ -470,10 +499,16 @@ esac
       {"XDG_STATE_HOME", Path.join(dir, "state")},
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HEAVY_NO_ROOM", nil},
       {"GATEHOUSE_HEAVY_RUNS", nil},
       {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_HEAVY_WAIT_MS", nil},
       {"LAGRANGE_PREPUSH_POLL", "0.1"},
+      {"LAGRANGE_PREPUSH_LOADAVG", Path.join(dir, "no-such-loadavg")},
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      # The host the tests run on may be under pressure: an empty `/proc` holds nothing.
+      {"GATEHOUSE_PROC", Path.join(dir, "no-such-proc")},
+      {"GATEHOUSE_ROOM", Path.join(dir, "room")},
       {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
     ]
   end
@@ -510,13 +545,27 @@ esac
   defp log(dir), do: File.read!(Path.join(dir, "log"))
   defp short(sha), do: String.slice(sha, 0, 8)
 
-  # A run of develop's first commit holds the one heavy seat, waiting for a prepush seat that never frees.
-  defp hold_heavy_seat(context, shas) do
-    hold_both_seats(context.tmp_dir)
-    holder = start(context, "develop", shas.f)
-    assert_event(context, "busy")
-    assert state(context, holder) == "running"
-    holder
+  defp hold_heavy_seat(context), do: until(fn -> take_port(context.port) end)
+
+  defp take_port(port) do
+    case :gen_tcp.listen(port, ip: {127, 0, 0, 1}) do
+      {:ok, socket} -> socket
+      {:error, :eaddrinuse} -> nil
+    end
+  end
+
+  defp until(check, tries \\ 600) do
+    cond do
+      value = check.() ->
+        value
+
+      tries == 0 ->
+        flunk("it never came")
+
+      true ->
+        Process.sleep(100)
+        until(check, tries - 1)
+    end
   end
 
   describe "deployment/FR-386/S1" do
@@ -532,10 +581,13 @@ esac
       assert %{"branch" => "lane", "sha" => sha} = ticket(context, id)
       assert sha == shas.l1
 
-      # Admitted to the heavy seat, the run found both prepush seats busy, looked again, and started no unit.
+      # Admitted to the heavy seat, the run found both prepush seats busy and gave it back; asked again, it did so again.
       assert_event(context, "busy")
+      until(fn -> (ticket(context, id)["waiting"] || "") =~ "all 2 prepush seats are busy" end)
       assert_event(context, "busy")
-      assert state(context, id) == "running"
+      seat = hold_heavy_seat(context)
+      until(fn -> state(context, id) == "queued" end)
+      :gen_tcp.close(seat)
 
       refute log(context.tmp_dir) =~ "unit=lagrange-prepush-#{short(shas.l1)}",
              log(context.tmp_dir)
@@ -557,7 +609,7 @@ esac
     test "wait on a queued id returns when the run ends, with its exit code and log tail",
          %{shas: shas} = context do
       File.write!(Path.join(context.tmp_dir, "mix_fails"), shas.l1)
-      predecessor = hold_heavy_seat(context, shas)
+      seat = hold_heavy_seat(context)
       id = start(context, "lane", shas.l1)
       assert state(context, id) == "queued"
 
@@ -565,12 +617,11 @@ esac
       assert_event(context, "wait #{id}")
       assert state(context, id) == "queued", "the run was admitted before the wait began"
 
-      free_seats(context.tmp_dir)
+      :gen_tcp.close(seat)
       {out, code} = Task.await(waiter, 120_000)
       assert code == 3, out
       assert out =~ "prepush #{short(shas.l1)} failed with 3", out
       assert out =~ "the prepush of #{shas.l1} failed", out
-      assert {_, 0} = helper(context, ["--wait", predecessor])
     end
   end
 
@@ -579,7 +630,7 @@ esac
 
     test "a start of a descendant sha supersedes the queued run of its branch",
          %{shas: shas} = context do
-      hold_heavy_seat(context, shas)
+      hold_heavy_seat(context)
       older = start(context, "lane", shas.l1)
       newer = start(context, "lane", shas.l2)
 
@@ -595,7 +646,7 @@ esac
 
     test "a descendant of main and a sibling sha of lane leave the queued runs alone",
          %{shas: shas} = context do
-      hold_heavy_seat(context, shas)
+      hold_heavy_seat(context)
       main = start(context, "main", shas.m1)
       lane = start(context, "lane", shas.l1)
       start(context, "main", shas.m2)
@@ -613,7 +664,7 @@ esac
 
     test "with the host's heavy seat held and the prepush seats free a start is queued and listed",
          %{shas: shas} = context do
-      {:ok, seat} = :gen_tcp.listen(context.port, ip: {127, 0, 0, 1})
+      seat = hold_heavy_seat(context)
       free_seats(context.tmp_dir)
 
       {out, 0} = helper(context, ["other", "lane", shas.l1])

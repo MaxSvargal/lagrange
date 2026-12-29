@@ -181,4 +181,4 @@ person to confirm.
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/lessons.ex:101`,
 `packages/lagrange_loop/lib/lagrange/loop/inbox.ex:50`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/digest.ex:41`,
-`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:216`.
+`lagrange@a1dceb4587:packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md:216`.
