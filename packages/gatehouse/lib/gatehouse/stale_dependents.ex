@@ -1,7 +1,7 @@
 defmodule Gatehouse.StaleDependents do
   @moduledoc """
-  Marks for a clean rebuild each built Hex dependency compiled against
-  another lock entry of a dependency it has at any depth, the way
+  Marks for a clean rebuild each built dependency compiled against another
+  lock entry of a dependency it has at any depth, the way
   `mix deps.get` marks the dependents of what it fetches. Mix rebuilds a
   dependency whose own lock entry moved and keeps the builds that depend on
   it, so a lock moved by git, or a build seeded from another checkout, keeps
@@ -36,7 +36,7 @@ defmodule Gatehouse.StaleDependents do
   @doc "Marks the stale dependents in the build directory `lib` against `lock`; the build directories marked."
   @spec mark_lib(Path.t(), map()) :: [Path.t()]
   def mark_lib(lib, lock) do
-    below = below(lock)
+    below = below(lock, lib)
     states = Map.new(lock, fn {app, entry} -> {app, state(dir(lib, app), entry)} end)
 
     built = for {app, {:built, mtime}} <- states, into: %{}, do: {app, mtime}
@@ -117,11 +117,26 @@ defmodule Gatehouse.StaleDependents do
     |> Base.encode16(case: :lower)
   end
 
-  defp below(lock) do
+  @doc false
+  # The dependencies the lock entry of a Hex package names. A git entry names
+  # none, so a git dependency reads the applications of its built `.app` file.
+  @spec reads(atom(), tuple(), Path.t()) :: [atom()]
+  def reads(_app, {:hex, _, _, _, _, deps, _, _}, _lib) when is_list(deps),
+    do: for({dep, _, _} <- deps, do: dep)
+
+  def reads(app, _entry, lib) do
+    file = Path.join(dir(lib, app), "ebin/#{app}.app")
+
+    case :file.consult(String.to_charlist(file)) do
+      {:ok, [{:application, ^app, props}]} -> Keyword.get(props, :applications, [])
+      _ -> []
+    end
+  end
+
+  defp below(lock, lib) do
     direct =
-      Map.new(lock, fn
-        {app, {:hex, _, _, _, _, deps, _, _}} -> {app, for({dep, _, _} <- deps, do: dep)}
-        {app, _} -> {app, []}
+      Map.new(lock, fn {app, entry} ->
+        {app, app |> reads(entry, lib) |> Enum.filter(&is_map_key(lock, &1))}
       end)
 
     Map.new(direct, fn {app, _} -> {app, closure(direct, direct[app], MapSet.new())} end)

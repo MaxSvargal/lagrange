@@ -586,6 +586,37 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
              ~r/Gatehouse\.Openspec\.Task c 1\.1 in #{Path.basename(work)} nice 19 run local only 1/
   end
 
+  @tag scenario: "deployment/FR-9364/S1"
+  test "the checks of a push run on the caller's build, no seat asked", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    for beam <- ~w(gatehouse/ebin/Elixir.Mix.Tasks.Gatehouse.Passed.beam
+                   gatehouse_openspec/ebin/Elixir.Mix.Tasks.Gatehouse.Openspec.TreeCheck.beam) do
+      built = Path.join([dir, "root/dev/lib", beam])
+      File.mkdir_p!(Path.dirname(built))
+      File.write!(built, "")
+    end
+
+    env = [{"MIX_BUILD_ROOT", Path.join(dir, "root")} | seats_held(dir)]
+    here = "in #{Path.basename(work)} nice 19 run local only 1"
+
+    for {args, ran} <- [
+          {~w(gatehouse.passed precommit abc), "Gatehouse.Passed precommit abc"},
+          {~w(gatehouse.passed prepush abc), "Gatehouse.Passed prepush abc"},
+          {~w(gatehouse.openspec.tree_check abc), "Gatehouse.Openspec.TreeCheck abc"}
+        ] do
+      {out, code} = mix(dir, args, env)
+      assert code == 4, out
+      refute out =~ "busy", out
+      assert log(dir) =~ "#{ran} #{here}"
+    end
+
+    {out, 75} = mix(dir, ~w(gatehouse.passed openspec.check abc), env)
+    assert out =~ "busy", out
+    refute log(dir) =~ "Gatehouse.Passed openspec.check"
+  end
+
   @tag requirement: "coding-loop/FR-684"
   test "the seat registration runs on this host's build, never on a seat", %{
     tmp_dir: dir,
