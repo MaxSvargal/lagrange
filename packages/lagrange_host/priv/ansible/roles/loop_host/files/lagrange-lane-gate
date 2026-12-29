@@ -6,9 +6,10 @@
 #   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
 #   lagrange-lane-gate REPO load
 #
-#   GATE is precommit (the default), prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]. A prepush or a
-#   step runs as `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's
-#   heavy seats and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
+#   GATE is precommit (the default), prepush, step:NAME, precommit-step:NAME or files:PATH[,PATH...]. A step:NAME of
+#   class lane runs as precommit-step:NAME, but for step:gatehouse.lanes. A prepush or any other step runs as
+#   `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats
+#   and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
 #   `mix gatehouse.step NAME --all` outside it and is light as a precommit is: its floor, its wall time, no heavy queue.
 #   A files gate (deployment/FR-1623) is light too. Each PATH is a `*_test.exs` file under a `test/` directory,
 #   relative to the tree, with an optional :LINE; `mix test` runs exactly those files in the directory that holds that
@@ -402,6 +403,12 @@ case "${class:=lane}" in
   land) rank=2 ;;
   lane) rank=3 ;;
   *) die "--class takes main, land or lane, not $class" ;;
+esac
+# A step of class lane is the light gate precommit-step (testing/FR-1476): it takes no seat of the heavy queue, where it
+# would stand behind a full check. The whole suite, step:gatehouse.lanes, stays heavy.
+case "$class $gate" in
+  "lane step:gatehouse.lanes") ;;
+  "lane step:"*) gate="precommit-$gate" ;;
 esac
 if [ -n "$urgent" ]; then
   [ "$class" = land ] || die "--urgent goes with --class land"

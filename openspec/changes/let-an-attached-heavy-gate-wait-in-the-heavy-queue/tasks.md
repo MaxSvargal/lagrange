@@ -8,6 +8,10 @@
   Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_load_wait_test.exs test/loop_host_lane_gate_aged_test.exs test/loop_host_lane_gate_detach_test.exs`: 12 tests, 0 failures, run in a container (dev2 is a converged host, where local plays refuse); S1 to S3 red on the base, S4 green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- skip the door check for every attached claim; second: set the deadline at the unit's start, not at `heavy run ID: running`
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_load_wait_test.exs:292 -- S4 gets no exit 75 (the claim waits until the test times out); second: :229 -- S1 ends 124, "ran over its wall time of 6 s"
+- [x] 1.3 After 1.2, write the lane's step first in `packages/lagrange_host/test/loop_host_lane_gate_test.exs` (`testing/FR-1476/S1`, SCR-001); red while `step:NAME` of class lane waits in the heavy queue behind a full check. Then run it as `precommit-step:NAME`; `step:gatehouse.lanes` and the classes `main` and `land` stay heavy. Oracle: a lane step that asks for a heavy seat fails S1. {tokens: 15000}
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_test.exs test/loop_host_lane_gate_ticket_test.exs`: 43 tests, 0 failures, in a container.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- drop the `lane step:` case
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_test.exs -- "step:test of a lane runs on a busy check host at once" (exit 75, heavy gates hold 2 of 3 seats); "a lane's step beside a held heavy slot leaves the seat free for a light run"
 
 ## 2. Take the heavy run down with the lane-gate run (target: 0 heavy runs alive past the 60 s cancel bound)
 

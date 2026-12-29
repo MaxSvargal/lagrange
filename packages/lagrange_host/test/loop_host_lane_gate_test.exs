@@ -359,10 +359,12 @@ exit 0
              Enum.join(log_lines(dir), "\n")
     end
 
-    test "a step runs as mix gatehouse.step NAME --all inside the queue", %{tmp_dir: dir} do
+    test "a landing's step runs as mix gatehouse.step NAME --all inside the queue", %{
+      tmp_dir: dir
+    } do
       %{bundle: bundle} = lane_bundle(dir)
 
-      {out, 0} = entry(dir, bundle, [], ["step:sobelow"])
+      {out, 0} = entry(dir, bundle, [], ["step:sobelow", "--class", "land"])
 
       assert out =~ "heavy runs gatehouse.heavy -- mix gatehouse.step sobelow --all", out
     end
@@ -432,7 +434,8 @@ exit 0
     test "a step with --files runs on those files, not --all", %{tmp_dir: dir} do
       %{bundle: bundle} = lane_bundle(dir)
 
-      {out, 0} = entry(dir, bundle, [], ["step:format", "--files", "lib/a.ex,lib/b.ex"])
+      {out, 0} =
+        entry(dir, bundle, [], ["step:format", "--files", "lib/a.ex,lib/b.ex", "--class", "land"])
 
       assert out =~
                "heavy runs gatehouse.heavy -- mix gatehouse.step format --files lib/a.ex,lib/b.ex",
@@ -506,6 +509,23 @@ exit 0
       refute File.exists?(Path.join(logs(dir), "lane-gate-demo-8.lock"))
     end
 
+    test "a lane's step beside a held heavy slot leaves the seat free for a light run", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      env = seats!(dir, 3)
+      for n <- 1..2, do: hold_gate(dir, n, "prepush")
+
+      for gate <- ["step:test", "precommit"] do
+        {out, 0} = entry(dir, bundle, env, [gate])
+        assert out =~ "lane-gate: seat 3 of demo runs tree", out
+        refute File.exists?(Path.join(logs(dir), "lane-gate-demo-3.lock"))
+      end
+
+      refute Enum.any?(log_lines(dir), &(&1 =~ "gatehouse.heavy")),
+             Enum.join(log_lines(dir), "\n")
+    end
+
     test "a step counts as heavy, and a prepush takes a seat while heavy gates hold fewer", %{
       tmp_dir: dir
     } do
@@ -547,31 +567,34 @@ exit 0
   describe "testing/FR-1476/S1" do
     @describetag scenario: "testing/FR-1476/S1"
 
-    test "a precommit step reruns on a busy check host at once", %{tmp_dir: dir} do
-      %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
-      env = seats!(dir, 3)
-      for n <- 1..2, do: hold_gate(dir, n, "prepush")
-      # The five-minute load is at the heavy ceiling; the one-minute load leaves 12 idle cores.
-      File.write!(Path.join(dir, "loadavg"), "4.00 24.00 18.00 9/400 4321\n")
+    for gate <- ["precommit-step:test", "step:test"] do
+      @tag gate: gate
+      test "#{gate} of a lane runs on a busy check host at once", %{tmp_dir: dir, gate: gate} do
+        %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
+        env = seats!(dir, 3)
+        for n <- 1..2, do: hold_gate(dir, n, "prepush")
+        # The five-minute load is at the heavy ceiling; the one-minute load leaves 12 idle cores.
+        File.write!(Path.join(dir, "loadavg"), "4.00 24.00 18.00 9/400 4321\n")
 
-      {out, 75} = entry(dir, bundle, env, ["step:test"])
-      assert out =~ "heavy gates hold 2 of 3 lane-gate seats of demo", out
+        {out, 75} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
+        assert out =~ "heavy gates hold 2 of 3 lane-gate seats of demo", out
 
-      File.write!(Path.join(dir, "log"), "")
-      {out, 0} = entry(dir, bundle, env, ["precommit-step:test"])
+        File.write!(Path.join(dir, "log"), "")
+        {out, 0} = entry(dir, bundle, env, [gate])
 
-      assert out =~ "lane-gate: seat 3 of demo runs tree #{tree} in lagrange-runs.slice", out
-      refute out =~ "heavy runs", out
+        assert out =~ "lane-gate: seat 3 of demo runs tree #{tree} in lagrange-runs.slice", out
+        refute out =~ "heavy runs", out
 
-      assert Enum.any?(
-               log_lines(dir),
-               &(&1 =~
-                   ~r/^mix gatehouse.step test --all in #{seat(dir, 3)} at #{commit} local_only=1$/)
-             ),
-             Enum.join(log_lines(dir), "\n")
+        assert Enum.any?(
+                 log_lines(dir),
+                 &(&1 =~
+                     ~r/^mix gatehouse.step test --all in #{seat(dir, 3)} at #{commit} local_only=1$/)
+               ),
+               Enum.join(log_lines(dir), "\n")
 
-      refute Enum.any?(log_lines(dir), &(&1 =~ "gatehouse.heavy")),
-             Enum.join(log_lines(dir), "\n")
+        refute Enum.any?(log_lines(dir), &(&1 =~ "gatehouse.heavy")),
+               Enum.join(log_lines(dir), "\n")
+      end
     end
 
     test "a precommit step keeps the precommit's idle floor and names its step", %{tmp_dir: dir} do
@@ -593,7 +616,7 @@ exit 0
     test "a prepush step reruns in the heavy queue", %{tmp_dir: dir} do
       %{bundle: bundle, commit: commit} = lane_bundle(dir)
 
-      {out, 0} = entry(dir, bundle, [], ["step:test"])
+      {out, 0} = entry(dir, bundle, [], ["step:test", "--class", "land"])
 
       assert out =~ "heavy runs gatehouse.heavy -- mix gatehouse.step test --all", out
 
@@ -921,7 +944,7 @@ exit 0
       {out, 0} = entry(dir, bundle, [], ["step:test", "--class", "land"])
       assert out =~ "heavy class land", out
 
-      {out, 0} = entry(dir, bundle, [], ["step:credo"])
+      {out, 0} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
       assert out =~ "heavy class lane", out
     end
   end
