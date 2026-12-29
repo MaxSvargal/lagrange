@@ -8,6 +8,18 @@
   Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:149 -- "testing/FR-12202/S2 a configuration gives its module names and no other value"
   Fault-injection: packages/gatehouse/lib/gatehouse/code_links/definitions.ex:112 -- `run/2` ignores the macro events
   Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:56 -- "testing/FR-12202/S1 a call through a macro and one through an import both link"
+  Verify: after the fixes to the same-second edit, the checkout's path and the tree outside git, `cd packages/gatehouse && mix test test/gatehouse/code_links` passes, 12 tests; the four new ones failed before the fixes.
+  MEASURED 2026-12-29: of the 3490 stored records, over 2425 source files of 27 packages, none holds the path of its checkout.
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:275 -- `late?/3` does not compare the size and digest Mix holds for a source
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:244 -- "a file edited in the second its compile started has no record, one Mix touched has one"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:182 -- `built/1` takes the tracer's start for Mix's, so a source Mix touched counts as edited
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:244 -- "a file edited in the second its compile started has no record, one Mix touched has one"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:258 -- `late/3` takes a script written in the second the run started
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:277 -- "a script written in the second its run started has no record"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:132 -- `portable?/2` passes every record
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:300 -- "a file whose record would hold the path of its checkout has none"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:40 -- `compile/2` asks for the store of a tree outside git
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/compile_test.exs:103 -- "a tree outside git compiles untraced and in silence"
 - [x] 1.2 Load the tracer in the compile step and in `Gatehouse.Tests.Recorder.attach/0`, and store the records beside the passes. Record here, as `MEASURED <date>` with the host, the time of a full compile of `packages/gatehouse` with and without it, and of a compile after one changed file. Rung: `case`. Oracle: a file compiled once by the step and a test file loaded once by a run each have one record. Fault-injection plan: raise inside the tracer, and the compile still passes and names the file. Verify that the full compile grows by at most 40 %. {tier: standard} {after: 1.1}
   MEASURED 2026-12-29 on an Apple M3 Max with 14 cores, shared with other sessions, `mix compile` of `packages/gatehouse` in the test environment, writing the records included, runs with and without the tracer interleaved. The load average over a minute was 37 to 184, so wall time varies more between equal runs than between the two kinds; processor time is the steadier figure.
   - Full compile, 382 files, processor time, 5 runs each: median 24.03 s without, 25.19 s with, 5 % more. Wall time of the same runs: 11.72 s without, 13.81 s with, 18 % more.

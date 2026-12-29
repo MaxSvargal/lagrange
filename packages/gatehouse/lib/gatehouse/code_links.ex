@@ -17,6 +17,7 @@ defmodule Gatehouse.CodeLinks do
   # A `mix` that is a script of another language is run as it is.
   @traced ~S"""
   tracer=$1; shift
+  [ "$tracer" ] || exec "$@"
   mix=$(command -v "$1") && IFS= read -r first < "$mix" 2>/dev/null
   case $first in
     '#!'*elixir*) ;;
@@ -29,12 +30,14 @@ defmodule Gatehouse.CodeLinks do
   Runs `command`, a `mix` compile, with the tracer loaded and records each
   file it compiled. Returns the output and status of the command, which no
   failure to record changes. `opts`: `root:` the repository, `cd:`, `env:`,
-  and `store:` the pass store, else the repository's.
+  and `store:` the pass store, else the repository's. A tree outside git
+  has none and is compiled untraced.
   """
   @spec compile([String.t()], keyword()) :: {String.t(), non_neg_integer()}
   def compile(command, opts) do
     root = Path.expand(opts[:root])
     cd = Path.expand(opts[:cd])
+    store = opts[:store] || store(root)
 
     Gatehouse.TempPath.with_path("gatehouse-code-links", fn out ->
       env = [
@@ -43,14 +46,13 @@ defmodule Gatehouse.CodeLinks do
       ]
 
       result =
-        System.cmd("/bin/sh", ["-c", @traced, "sh", tracer() | command],
+        System.cmd("/bin/sh", ["-c", @traced, "sh", if(store, do: tracer(), else: "") | command],
           cd: cd,
           env: opts[:env] ++ env,
           stderr_to_stdout: true
         )
 
-      if File.regular?(out),
-        do: reporting(fn -> record(out, opts[:store] || Store.default(root)) end)
+      if File.regular?(out), do: reporting(fn -> record(out, store) end)
 
       result
     end)
@@ -76,6 +78,15 @@ defmodule Gatehouse.CodeLinks do
     end)
   end
 
+  defp store(root) do
+    case System.cmd("git", ["rev-parse", "--git-dir"], cd: root, stderr_to_stdout: true) do
+      {_dir, 0} -> Store.default(root)
+      _outside -> nil
+    end
+  rescue
+    error -> report(error)
+  end
+
   defp record(out, store),
     do: out |> File.read!() |> :erlang.binary_to_term() |> Record.write(dir(store), :compiled)
 
@@ -83,7 +94,12 @@ defmodule Gatehouse.CodeLinks do
     fun.()
     :ok
   rescue
-    error -> IO.puts(:stderr, "code links: no records: #{Exception.message(error)}")
+    error -> report(error)
+  end
+
+  defp report(error) do
+    IO.puts(:stderr, "code links: no records: #{Exception.message(error)}")
+    nil
   end
 
   defp tracer, do: Application.app_dir(:gatehouse, "priv/code_links/tracer.ex")
