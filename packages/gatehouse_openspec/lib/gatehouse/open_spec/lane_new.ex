@@ -16,7 +16,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   creates nothing when the claim is taken or the remote does not answer,
   dropping the claim when the worktree is not added; the tasks of the change
   the loop runs or converged unlanded go to the lane report's `loop_tasks`
-  and the output, marked for the lane not to do. A
+  and the output, marked for the lane not to do. The changes a section's
+  `lane_changes/2` names for the lane are held to the same, all or none. A
   base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
   fetched tip; any other base must be a commit some remote holds, and `local`
   starts the lane at the invoking checkout's HEAD. With a predecessor (`:after`), the lane
@@ -59,7 +60,6 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   def create(root, name, opts \\ []) do
     branch = opts[:branch] || "lane/" <> name
     dir = Path.expand(opts[:dir] || default_dir(root, name))
-    base = opts[:base] || continued(root, opts[:change]) || default_base(root)
 
     kit = opts[:kit] && Path.expand(opts[:kit])
     env = opts[:env] || []
@@ -67,16 +67,18 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
     with :ok <- check_kit(kit),
          :ok <- check_name(name),
+         {:ok, changes} <- changes(root, name, opts[:change]),
+         base = opts[:base] || continued(root, changes) || default_base(root),
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          {:ok, from} <- base(root, base),
          {:ok, from} <- after_base(root, from, opts[:after]),
-         :ok <- carried(root, branch, opts[:change], base),
-         :ok <- claim(root, branch, opts[:change]),
+         :ok <- carried(root, branch, changes, base),
+         :ok <- claim(root, branch, changes),
          {:ok, worktree_s} <-
-           timed(fn -> root |> add(branch, dir, from) |> unclaim(root, opts[:change]) end),
+           timed(fn -> root |> add(branch, dir, from) |> unclaim(root, changes) end),
          :ok <- writable(dir, as),
-         :ok <- loop_tasks(root, dir, opts[:change]),
+         :ok <- loop_tasks(root, dir, changes),
          {pool_ms, pooled?} = :timer.tc(fn -> !as and pooled(root, dir) end, :millisecond),
          warm? = pooled? or warm?(root, dir),
          {:ok, copy_s} <-
@@ -232,35 +234,52 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  # A change handed back on an unlanded lane goes on from that lane's newest tip.
-  defp continued(_root, nil), do: nil
+  defp changes(root, name, change) do
+    with section when section != nil <- extension(root, :lane_changes, 2),
+         {:ok, queued} <- section.lane_changes(root, name) do
+      {:ok, Enum.uniq(List.wrap(change) ++ queued)}
+    else
+      nil -> {:ok, List.wrap(change)}
+      {:error, text} -> {:error, text <> "; nothing created"}
+    end
+  end
 
-  defp continued(root, change) do
-    root
-    |> Gatehouse.OpenSpec.Carried.of(change)
+  # A change handed back on an unlanded lane goes on from that lane's newest tip.
+  defp continued(root, changes) do
+    changes
+    |> Enum.flat_map(&Gatehouse.OpenSpec.Carried.of(root, &1))
     |> Enum.filter(&Map.has_key?(&1, :branch))
     |> List.last()
     |> then(&(&1 && "origin/" <> &1.branch))
   end
 
   # The lane the new one starts from carries the change by design.
-  defp carried(_root, _branch, nil, _base), do: :ok
+  defp carried(root, branch, changes, base) do
+    Enum.find_value(changes, :ok, &carried_by_other(root, branch, &1, base))
+  end
 
-  defp carried(root, branch, change, base) do
+  defp carried_by_other(root, branch, change, base) do
     found =
       for carrier <- Gatehouse.OpenSpec.Carried.of(root, change, except: branch),
           base not in [carrier[:branch], "origin/#{carrier[:branch]}"],
           do: carrier
 
     case found do
-      [] -> :ok
+      [] -> nil
       found -> {:error, Gatehouse.OpenSpec.Carried.refusal(change, found) <> "\nnothing created"}
     end
   end
 
-  defp claim(_root, _branch, nil), do: :ok
+  defp claim(root, branch, changes) do
+    Enum.reduce_while(changes, :ok, fn change, :ok ->
+      case claim_one(root, branch, change) do
+        :ok -> {:cont, :ok}
+        refused -> {:halt, unclaim(refused, root, Enum.take_while(changes, &(&1 != change)))}
+      end
+    end)
+  end
 
-  defp claim(root, branch, change) do
+  defp claim_one(root, branch, change) do
     case extension(root, :lane_claim, 3) do
       nil -> ref_claim(root, branch, change)
       section -> section_claim(section, root, branch, change)
@@ -293,11 +312,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   # `coding-loop/FR-241`: the tasks of the change the loop runs go to the lane's brief.
-  defp loop_tasks(_root, _dir, nil), do: :ok
-
-  defp loop_tasks(root, dir, change) do
+  defp loop_tasks(root, dir, changes) do
     with section when section != nil <- extension(root, :loop_tasks, 2),
-         [_ | _] = lines <- section.loop_tasks(dir, change) do
+         [_ | _] = lines <- Enum.flat_map(changes, &section.loop_tasks(dir, &1)) do
       Gatehouse.LaneReport.write(dir, %{"loop_tasks" => lines})
       Mix.shell().info(Enum.join(["the loop runs these; do not do them:" | lines], "\n  "))
     end
@@ -305,11 +322,12 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     :ok
   end
 
-  defp unclaim(:ok, _root, _change), do: :ok
-  defp unclaim(error, _root, nil), do: error
+  defp unclaim(:ok, _root, _changes), do: :ok
 
-  defp unclaim(error, root, change) do
-    if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
+  defp unclaim(error, root, changes) do
+    if remote = changes != [] && IdClaims.remote(root),
+      do: Enum.each(changes, &IdClaims.release(root, remote, &1, "refs/claims/"))
+
     error
   end
 

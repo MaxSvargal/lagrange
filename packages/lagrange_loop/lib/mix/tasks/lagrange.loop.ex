@@ -166,6 +166,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @stall_bounds [queue_target: 20_000, timeout: 60_000]
 
   @impl Mix.Task
+  def run(["help" | names]),
+    do: Mix.shell().info(Lagrange.Loop.Commands.help(List.first(names)))
+
   def run(args), do: command(args, [])
 
   # `coding-loop/FR-509`: configures the apps without compiling the
@@ -236,6 +239,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     held_target = held_target(opts)
     provider = opts[:provider]
     holder = opts[:holder]
+    branch = opts[:branch]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(cwd())
 
@@ -465,6 +469,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["review"] ->
         with_repo(fn -> review(opts, profile) end)
+
+      ["claim"] when is_binary(branch) ->
+        claim(queued!(branch), branch, opts[:auto] == true)
 
       ["claim" | [_ | _] = changes] ->
         claim(changes, opts[:branch], opts[:auto] == true)
@@ -2464,6 +2471,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case DateTime.from_iso8601(text) do
       {:ok, at, _offset} -> at
       _ -> Mix.raise("handoff: --since #{inspect(text)} is not an ISO 8601 time")
+    end
+  end
+
+  defp queued!(name) do
+    case Lagrange.Loop.LaneQueue.changes(cwd(), name) do
+      {:ok, [_ | _] = changes} -> changes
+      {:ok, []} -> Mix.raise("claim: the host's lane queue names no change for #{name}")
+      {:error, reason} -> Mix.raise("claim: " <> reason)
     end
   end
 

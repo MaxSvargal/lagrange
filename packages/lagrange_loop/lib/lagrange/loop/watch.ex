@@ -1691,7 +1691,7 @@ defmodule Lagrange.Loop.Watch do
   # `silent_after` seconds, closed once the loop records an event again; a loop
   # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`), and
   # the loops that wait for the host to have room share one item. A turn's
-  # session record is read as well (`coding-loop/FR-12416`).
+  # session record is read as well (`coding-loop/FR-12434`).
   defp silent(root, live, silent_after, now, sessions) do
     waits = GateWait.open(now)
 
@@ -3032,7 +3032,7 @@ defmodule Lagrange.Loop.Watch do
     Inbox.close(root, "diverged:")
   end
 
-  # coding-loop/FR-12417: a base `diverged/5` already named gets no second item;
+  # coding-loop/FR-12435: a base `diverged/5` already named gets no second item;
   # one it cannot judge (no upstream set) is named here until it follows again.
   defp land_follow(root, base, push) do
     followed = Lagrange.Loop.Land.follow(root, base, push)
@@ -3242,7 +3242,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # coding-loop/FR-1645, coding-loop/FR-12417: a non-merge commit is the
+  # coding-loop/FR-1645, coding-loop/FR-12435: a non-merge commit is the
   # runner's only with its `Loop-Run:` trailer; a merge's local-only parents
   # are listed and tested on their own.
   defp runner_commit?(commit, email) do
@@ -3263,7 +3263,8 @@ defmodule Lagrange.Loop.Watch do
       addressee: "person",
       reason:
         "base #{branch} diverged from its upstream only by the runner's commits, but the " <>
-          "loop settings do not set `loop: [push: true]` (coding-loop/FR-1545), so a heal " <>
+          "loop settings do not set `loop: [push: true]` and the host profile gives no " <>
+          "`push: true` (coding-loop/FR-1545), so a heal " <>
           "would land on the local #{branch} alone and diverge again; set push: or rebuild " <>
           "by hand; local only: #{listed(commits)}",
       evidence: "git log --format='%h %an <%ae> %s' #{branch}@{upstream}..#{branch}",

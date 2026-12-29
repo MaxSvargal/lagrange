@@ -40,6 +40,7 @@ defmodule Lagrange.Loop.HealthPass do
     LaunchWindow,
     Sessions,
     Tokens,
+    Unpushed,
     Waste,
     Weights
   }
@@ -145,7 +146,7 @@ defmodule Lagrange.Loop.HealthPass do
             Invariants.findings(repo, invariants)
           end,
           opts[:fault]
-        )
+        ) ++ check(:unpushed, fn -> unpushed(root, opts[:now]) end, opts[:fault])
 
     open =
       for i <- Inbox.rows(repo),
@@ -174,6 +175,16 @@ defmodule Lagrange.Loop.HealthPass do
     Inbox.expire(opts[:now] || DateTime.utc_now())
     Inbox.clear(root)
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
+  end
+
+  # `coding-loop/FR-1507`: the item of each repository whose landings stay local.
+  defp unpushed(root, now) do
+    for root <- Enum.uniq([root | watched()]), File.dir?(root) do
+      base = root |> Gatehouse.Base.ref() |> String.replace_prefix("origin/", "")
+      Unpushed.sync(root, Config.load(root), base, now || DateTime.utc_now())
+    end
+
+    []
   end
 
   @doc """

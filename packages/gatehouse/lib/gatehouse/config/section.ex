@@ -28,6 +28,14 @@ defmodule Gatehouse.Config.Section do
               :ok | {:error, String.t()}
 
   @doc """
+  The changes the host's lane queue names for the lane `name`, which the lane
+  start command claims with its own (`coding-loop/FR-403`): `{:error, text}`
+  when a row names one that `root` does not hold.
+  """
+  @callback lane_changes(root :: Path.t(), name :: String.t()) ::
+              {:ok, [String.t()]} | {:error, String.t()}
+
+  @doc """
   The tasks of `change` the loop runs or converged and `root`'s `tasks.md`
   leaves open, one line each (`CHANGE ID STATE`), which the lane start
   command writes to the lane's brief as the tasks the lane does not do.
@@ -60,6 +68,7 @@ defmodule Gatehouse.Config.Section do
                       paths: 0,
                       handback: 3,
                       lane_claim: 3,
+                      lane_changes: 2,
                       loop_tasks: 2,
                       lane_build: 2,
                       defaults: 0,

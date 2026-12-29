@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-1644 a host whose landings do not push keeps a diverged base and asks once; coding-loop/FR-12417 every commit the runner makes heals, and one item names what stops it; coding-loop/FR-1645 the runner's commits carry Loop-Run and the heal requires it
+# protects: coding-loop/FR-1644 a host whose landings do not push keeps a diverged base and asks once; coding-loop/FR-12435 every commit the runner makes heals, and one item names what stops it; coding-loop/FR-1645 the runner's commits carry Loop-Run and the heal requires it
 defmodule Lagrange.Loop.HealUnpushedTest do
   use Lagrange.Loop.Case, async: false, reason: "captures the standard error of the whole VM"
 
@@ -120,8 +120,8 @@ defmodule Lagrange.Loop.HealUnpushedTest do
     assert item.reason =~ String.slice(local, 0, 7)
   end
 
-  # guards: coding-loop/FR-12417
-  @tag scenario: "coding-loop/FR-12417/S1"
+  # guards: coding-loop/FR-12435
+  @tag scenario: "coding-loop/FR-12435/S1"
   test "a landing's own commit without a change is healed as the runner's", %{dir: dir} do
     w = world(dir, "[push: true]")
     commit!(w.root, "lib/task.ex", "work on lib/task.ex\n\nChange: c\nLoop-Run: r1")
@@ -136,8 +136,8 @@ defmodule Lagrange.Loop.HealUnpushedTest do
     assert apart(w.root) == []
   end
 
-  # guards: coding-loop/FR-12417
-  @tag scenario: "coding-loop/FR-12417/S2"
+  # guards: coding-loop/FR-12435
+  @tag scenario: "coding-loop/FR-12435/S2"
   test "a base the heal keeps is named by one item, which closes with the divergence",
        %{dir: dir} do
     w = world(dir, "[push: true]")
@@ -153,8 +153,8 @@ defmodule Lagrange.Loop.HealUnpushedTest do
     assert apart(w.root) == []
   end
 
-  # guards: coding-loop/FR-12417
-  @tag scenario: "coding-loop/FR-12417/S3"
+  # guards: coding-loop/FR-12435
+  @tag scenario: "coding-loop/FR-12435/S3"
   test "a base with no upstream set is named once and closes with the divergence", %{dir: dir} do
     w = world(dir, "[push: true]")
     git!(w.root, ["branch", "--unset-upstream", "main"])

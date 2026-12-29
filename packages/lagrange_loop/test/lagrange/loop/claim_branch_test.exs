@@ -44,6 +44,31 @@ defmodule Lagrange.Loop.ClaimBranchTest do
     File.cd!(dir, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
   end
 
+  @tag subject: "coding-loop/FR-403/claim-takes-the-queued-changes"
+  test "claim --branch takes the changes the lane queue names for the lane", %{dir: dir} do
+    root = repo!(dir, %{"263-speed" => planned(), "255-gates" => planned(), "26-a" => planned()})
+    {remote, host} = shared!(dir, root)
+    queue = Path.join(dir, "queue.txt")
+    File.write!(LagrangeTestKit.Env.get("LAGRANGE_LOOP_HOST"), inspect(lane_queue: queue))
+
+    File.write!(queue, "rsold dev model\nrsspeed dev model resher changes=263,255-gates\n")
+    mix_loop(host, ["claim", "--branch", "lane/rsspeed"])
+    assert claim_text(remote, "263-speed") =~ "lane/rsspeed"
+    assert claim_text(remote, "255-gates") =~ "lane/rsspeed"
+    assert claim_ref(remote, "26-a") == ""
+    assert Lagrange.Loop.Config.lane_changes(host, "rsold") == {:ok, []}
+
+    error = assert_raise Mix.Error, fn -> mix_loop(host, ["claim", "--branch", "lane/rsold"]) end
+    assert error.message =~ "names no change for lane/rsold"
+
+    File.write!(queue, "rsspeed changes=999\n")
+
+    error =
+      assert_raise Mix.Error, fn -> mix_loop(host, ["claim", "--branch", "lane/rsspeed"]) end
+
+    assert error.message =~ "names 999, no one change here"
+  end
+
   @tag scenario: "coding-loop/FR-391/S1"
   test "the loop clone claims for a lane and the watch starts nothing for it", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})

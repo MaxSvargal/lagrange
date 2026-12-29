@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.SilentRunTest do
   # protects: coding-loop/FR-886 a live loop with no event past silent_after gets one
   # notice for the orchestrator naming its last event, its age and its holds, closed
-  # once the loop records an event again; coding-loop/FR-12416 a run whose coder
+  # once the loop records an event again; coding-loop/FR-12434 a run whose coder
   # session still writes its record is not silent.
   use Lagrange.Loop.Case, async: true
 
@@ -98,8 +98,8 @@ defmodule Lagrange.Loop.SilentRunTest do
     assert reason =~ "62 min; last turn_waiting"
   end
 
-  # guards: coding-loop/FR-12416
-  @tag scenario: "coding-loop/FR-12416/S1"
+  # guards: coding-loop/FR-12434
+  @tag scenario: "coding-loop/FR-12434/S1"
   test "a run whose session or subagent still writes is not silent", %{dir: dir} do
     {root, loop, store, at} = in_turn!(dir)
 
@@ -119,7 +119,7 @@ defmodule Lagrange.Loop.SilentRunTest do
     assert key == "silent:#{loop.id}"
   end
 
-  @tag scenario: "coding-loop/FR-12416/S2"
+  @tag scenario: "coding-loop/FR-12434/S2"
   test "a run whose session stopped writing is silent", %{dir: dir} do
     {root, loop, store, at} = in_turn!(dir)
     path = Path.join([store, "-srv-slots-one", "s1.jsonl"])

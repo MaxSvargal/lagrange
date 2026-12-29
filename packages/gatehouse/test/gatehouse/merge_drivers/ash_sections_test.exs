@@ -53,7 +53,7 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
     assert git(repo, ~w(rev-list --count HEAD)) == "2"
   end
 
-  # guards: coding-loop/FR-12417
+  # guards: coding-loop/FR-12435
   test "a derived commit names the loop run it was made for", %{repo: repo, mix: mix} do
     GitFixture.repo!(repo, %{
       @contract => "<!-- ash-derived:start -->\nstale\n<!-- ash-derived:end -->\n",

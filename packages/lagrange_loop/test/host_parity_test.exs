@@ -77,7 +77,7 @@ defmodule Lagrange.Loop.HostParityTest do
       name: name,
       service: service,
       root: root,
-      database: Lagrange.Loop.Repo.config()[:url]
+      database: Application.fetch_env!(:lagrange_loop, Lagrange.Loop.Repo)[:url]
     ]
 
     File.write!(profile, inspect(settings))

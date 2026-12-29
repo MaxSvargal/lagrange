@@ -2,7 +2,9 @@ defmodule Lagrange.Loop.CommandsTest do
   # protects: coding-loop/FR-437 the usage lines of each `mix lagrange.loop`
   # command name every switch it takes, and coding-loop/FR-009 each MCP tool
   # describes every switch its command takes.
-  use ExUnit.Case, async: true
+  use ExUnit.Case
+
+  import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Commands, Mcp}
 
@@ -31,12 +33,22 @@ defmodule Lagrange.Loop.CommandsTest do
     end
   end
 
+  test "coding-loop/FR-437 help names the usage lines of the command it is asked for" do
+    text = capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["help", "resume"]) end)
+    assert switches(text) == taken("resume")
+    refute text =~ "mix lagrange.loop pause"
+
+    all = capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["help"]) end)
+    assert String.trim_trailing(all) == String.trim_trailing(Commands.usage_block())
+  end
+
   test "each MCP tool describes every switch its command takes" do
     assert Mcp.tools() == Enum.map(Commands.tools(), & &1.name)
 
     assert Enum.sort(Mcp.tools()) ==
              Enum.sort(
-               for(r <- Commands.listed(), do: r.name) -- ["mcp", "setup", "doctor", "migrate"]
+               for(r <- Commands.listed(), do: r.name) --
+                 ["mcp", "setup", "doctor", "migrate", "help"]
              )
 
     for tool <- Mcp.handle(~s({"jsonrpc":"2.0","id":1,"method":"tools/list"}))["result"]["tools"] do
