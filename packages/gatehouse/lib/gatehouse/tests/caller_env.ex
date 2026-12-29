@@ -9,6 +9,7 @@ defmodule Gatehouse.Tests.CallerEnv do
 
   @kept ~w(
     GATEHOUSE_CLOSURE
+    GATEHOUSE_COVERAGE_DIR
     GATEHOUSE_HEAP_CAP
     GATEHOUSE_HEAVY_PORT
     GATEHOUSE_HEAVY_ROUTE

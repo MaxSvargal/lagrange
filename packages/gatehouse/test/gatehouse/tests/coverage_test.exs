@@ -4,6 +4,7 @@ defmodule Gatehouse.Tests.CoverageTest do
 
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Coverage
+  alias Gatehouse.Tests.CoverageRecorder
 
   @a "test/shop/a_test.exs"
   @b "test/shop/b_test.exs"
@@ -72,6 +73,60 @@ defmodule Gatehouse.Tests.CoverageTest do
              tests: %{@a => ["Shop.X", "Shop.Y"], @b => ["Shop.Y"]},
              load: %{"" => ["Shop.G", "Shop.H"]}
            }
+  end
+
+  describe "the coverage formatter" do
+    @describetag :tmp_dir
+
+    # The reader returns these in turn: at the start, at the module's start
+    # and finish, and at the suite's end, where `Shop.Late` first grew.
+    @readings [%{}, %{}, %{"Shop.X" => 1}, %{"Shop.X" => 1, "Shop.Late" => 1}]
+
+    test "writes the VM's part at the suite's end, the load set included", %{tmp_dir: dir} do
+      root = Path.join(dir, "repo")
+      {:ok, readings} = Agent.start_link(fn -> @readings end)
+      reader = fn -> Agent.get_and_update(readings, fn [one | rest] -> {one, rest} end) end
+
+      {:ok, state} =
+        CoverageRecorder.init(
+          coverage: [
+            dir: Path.join(dir, "parts"),
+            root: root,
+            app: "packages/shop",
+            loaded: ["Shop.Application"],
+            reader: reader
+          ]
+        )
+
+      module = %ExUnit.TestModule{
+        name: ATest,
+        file: Path.join(root, "packages/shop/test/shop/a_test.exs")
+      }
+
+      events = [
+        {:module_started, module},
+        {:module_finished, module},
+        {:suite_finished, %{run: 0, async: 0, load: 0}}
+      ]
+
+      Enum.reduce(events, state, fn event, state ->
+        {:noreply, state} = CoverageRecorder.handle_cast(event, state)
+        state
+      end)
+
+      assert [part_file] = Path.wildcard(Path.join([dir, "parts", "*.etf"]))
+      assert Path.basename(part_file) == "packages-shop-#{System.pid()}.etf"
+
+      assert part_file |> File.read!() |> :erlang.binary_to_term() == %{
+               app: "packages/shop",
+               tests: %{"packages/shop/test/shop/a_test.exs" => ["Shop.X"]},
+               load: ["Shop.Application", "Shop.Late"]
+             }
+    end
+  end
+
+  test "the attach keeps the variable that turns recording on" do
+    assert "GATEHOUSE_COVERAGE_DIR" in Gatehouse.Tests.CallerEnv.kept()
   end
 
   describe "the map ref" do
