@@ -170,13 +170,8 @@ defmodule Lagrange.Loop.ProductBuildTest do
     File.ln_s!(target, Path.join(runtime, "dev/lib/yamerl/include"))
     cmd = sequence([{@dep, 1}, {"", 0}])
 
-    System.put_env("MIX_BUILD_ROOT", runtime)
-
-    try do
-      assert ProductBuild.ensure(root, cmd: cmd) == :ok
-    after
-      System.delete_env("MIX_BUILD_ROOT")
-    end
+    LagrangeTestKit.Env.with_env(%{"MIX_BUILD_ROOT" => runtime})
+    assert ProductBuild.ensure(root, cmd: cmd) == :ok
 
     assert File.read!(Path.join(root, "_build/dev/lib/yamerl/include/yamerl_constr.hrl")) == "hrl"
     assert {:ok, ^target} = File.read_link(Path.join(runtime, "dev/lib/yamerl/include"))

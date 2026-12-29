@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.RuntimeDepEnvUpgradeTest do
   @moduledoc "The kernel upgrader compiles a product's runtime Lagrange dependencies in its own `Mix.env()` (`testing/FR-1464`)."
-  # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Igniter.Test, only: [test_project: 1, apply_igniter!: 1, assert_unchanged: 1]
 

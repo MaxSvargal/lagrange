@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.SpawnTest do
 
   alias Lagrange.Loop.Spawn
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @poison %{
     "MIX_BUILD_ROOT" => "/sentinel/build-root",

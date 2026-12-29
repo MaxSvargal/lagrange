@@ -189,14 +189,17 @@ defmodule Lagrange.Loop.WatchBesideTest do
     IO.puts("git spawns of an idle tick, of a tick after main moved: #{inspect(many)}")
   end
 
-  # The git processes `fun` starts, each one a trace file.
+  # The git processes `fun` starts, each one a trace file: git traces only while the
+  # directory `test_helper.exs` names exists.
   defp spawned(fun) do
-    trace = Path.join(System.tmp_dir!(), "spawns-#{System.unique_integer([:positive])}")
+    trace = System.fetch_env!("GIT_TRACE2_EVENT")
     File.mkdir_p!(trace)
-    System.put_env("GIT_TRACE2_EVENT", trace)
-    fun.()
-    length(File.ls!(trace))
-  after
-    System.delete_env("GIT_TRACE2_EVENT")
+
+    try do
+      fun.()
+      length(File.ls!(trace))
+    after
+      File.rm_rf!(Path.dirname(trace))
+    end
   end
 end

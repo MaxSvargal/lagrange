@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.MemoryHoldTest do
 
   alias Lagrange.Loop.Limits
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp meminfo(dir, available_mb) do
     path = Path.join(dir, "meminfo-#{available_mb}")

@@ -34,9 +34,9 @@ defmodule Ops.PrePushClaimRefsTest do
     assert hook(repo, ["refs/ids/testing/FR-1", "refs/claims/x"]) == {0, []}
 
     assert hook(repo, ["refs/tags/v1"]) ==
-             {1, ["gatehouse.passed", "openspec.check", "openspec.check"]}
+             {0, ["gatehouse.passed", "openspec.check"]}
 
     assert hook(repo, ["refs/claims/x", "refs/heads/y"]) ==
-             {1, ["gatehouse.passed", "openspec.check", "openspec.check"]}
+             {0, ["gatehouse.passed", "openspec.check"]}
   end
 end

@@ -217,7 +217,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     put(root, "apps/a/test/route_test.exs", """
     defmodule RouteTest do
       use ExUnit.Case, async: true
-      @moduletag :tmp_dir
+      @moduletag tmp_dir: true
       @moduletag subject: "A.Router"
       @tag subject: "fixture-routing/FR-001/S1"
       @tag criterion: "a"

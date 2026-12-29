@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.SpawnSentinelTest do
   alias Lagrange.Loop.{Gate, MainStatic, TaskGate, Worktree}
   alias Lagrange.Loop.Agent.Cli
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @poison %{
     "MIX_BUILD_ROOT" => "/sentinel/build-root",
