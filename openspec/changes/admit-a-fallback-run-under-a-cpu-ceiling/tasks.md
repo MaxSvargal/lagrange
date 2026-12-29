@@ -28,6 +28,10 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- drop the memory test of `room_here`.
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S10` (the run falls back with 8191 MB available).
   Verify: as 1.1.
+- [ ] 1.8 The wait line, the fallback line and the log row of `lagrange-mix` carry each check host's own refusal, and one refusal is one row of the log. Evidence: `build-fallback.log` of dev2bel on 178 on 2026-12-29 held 1268 lines, 112 of them the second and third line of git's "ambiguous argument" message, and each row named the first host alone, without its reason. {tokens: 8000} {tier: standard}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- keep the first host's reason alone in `pwhy`; log `$1` and the whole `bundle.err` as they are.
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- `coding-loop/FR-1919/S11` (no second host in the wait line) and `coding-loop/FR-1919/S12` (three lines in the log).
+  Verify: as 1.1.
 
 ## 2. The routing-fault alert (`coding-loop/FR-1920`)
 

@@ -4,12 +4,13 @@ defmodule Lagrange.Loop.Handbacks do
   their status lines and JSON, each aged from its head's committer time, and
   the watch's one `handback:CHANGE` alert item per change with a hand-back older
   than 30 minutes, naming its branches newest first, closed once each is landed
-  or gone.
+  or gone. On a host with lane reports only a branch whose report hands it back
+  alerts (`Lagrange.Loop.LaneReports`): one kept as the base of a later lane does not.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Carried
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Inbox, LaneReports}
 
   @alert_after 30 * 60
 
@@ -35,14 +36,15 @@ defmodule Lagrange.Loop.Handbacks do
     end
   end
 
-  @doc "Keeps the `handback:` alert items of the hand-backs older than 30 minutes."
-  @spec tick(Path.t(), keyword() | nil, integer()) :: :ok
-  def tick(root, config, now \\ System.os_time(:second)) do
+  @doc "Keeps the `handback:` alert items of the hand-backs older than 30 minutes, `reports` the lane reports directory."
+  @spec tick(Path.t(), keyword() | nil, Path.t() | nil, integer()) :: :ok
+  def tick(root, config, reports, now \\ System.os_time(:second)) do
     wanted =
       for {subject, [newest | older]} <-
             root
             |> Carried.handbacks()
             |> Enum.filter(&(now - &1.committed > @alert_after))
+            |> Enum.filter(&(is_nil(reports) or LaneReports.handed_back?(reports, &1.branch)))
             |> Enum.reverse()
             |> Enum.group_by(&(List.first(&1.changes) || &1.branch)) do
         %{

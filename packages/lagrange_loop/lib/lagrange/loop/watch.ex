@@ -59,6 +59,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{MachineParks, PushedClaims}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
   alias Lagrange.Loop.{ServiceUnit, Units}
+  alias Gatehouse.SourceCache
   alias Lagrange.Loop.Watch.Beside
 
   @type row :: %{
@@ -293,7 +294,8 @@ defmodule Lagrange.Loop.Watch do
       end)
 
       beside(opts, "handbacks", fn ->
-        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config) end)
+        reports = opts[:profile] && opts[:profile].lane_reports
+        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config, reports) end)
       end)
 
       effect = effect_opts(opts)
@@ -361,35 +363,37 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
 
     with {:ok, settings} <-
-           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
-      roadmap = Roadmap.build(view, settings)
-      rows = read(view, settings, roadmap)
-      defined = defined(view, commit)
+           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end),
+         do: {:ok, SourceCache.memoized(fn _run -> reading(view, commit, settings) end)}
+  end
 
-      pick = [
-        line: Enum.map(rows, & &1.id),
-        settings: settings,
-        roadmap: roadmap,
-        defined: defined
-      ]
+  # `coding-loop/FR-417`: one run of the cache, so the reading opens each file of the view once.
+  defp reading(view, commit, settings) do
+    roadmap = Roadmap.build(view, settings)
+    rows = read(view, settings, roadmap)
+    defined = defined(view, commit)
 
-      picks =
-        for r <- rows,
-            r.planned and r.status in ["approved", "in-progress"],
-            into: %{},
-            do: {r.id, Tasks.pick(view, r.id, pick)}
+    pick = [
+      line: Enum.map(rows, & &1.id),
+      settings: settings,
+      roadmap: roadmap,
+      defined: defined
+    ]
 
-      {:ok,
-       %{
-         commit: commit,
-         view: view,
-         settings: settings,
-         roadmap: roadmap,
-         rows: rows,
-         defined: defined,
-         picks: picks
-       }}
-    end
+    picks =
+      for(r <- rows, r.planned and r.status in ["approved", "in-progress"], do: r.id)
+      |> SourceCache.map(&{&1, Tasks.pick(view, &1, pick)})
+      |> Map.new()
+
+    %{
+      commit: commit,
+      view: view,
+      settings: settings,
+      roadmap: roadmap,
+      rows: rows,
+      defined: defined,
+      picks: picks
+    }
   end
 
   # coding-loop/FR-013: the probe session the settle pass runs before it retries
@@ -524,7 +528,8 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, clock: clock} = at
     beside? = opts[:beside] != nil
     live = live(root, pool(opts))
-    lapse = [lapse_hours: config[:claim_lapse_hours]]
+    reports = opts[:profile] && opts[:profile].lane_reports
+    lapse = [lapse_hours: config[:claim_lapse_hours], lane_reports: reports]
     stopped = stopped(root)
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
@@ -1681,15 +1686,23 @@ defmodule Lagrange.Loop.Watch do
 
   # `coding-loop/FR-886`: one notice per live loop whose last event is older than
   # `silent_after` seconds, closed once the loop records an event again; a loop
-  # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`).
+  # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`), and
+  # the loops that wait for the host to have room share one item.
   defp silent(root, live, silent_after, now) do
     waits = GateWait.open(now)
 
-    keys =
+    late =
       for %{loop: loop} <- live,
           event <- List.wrap(last_event(root, loop)),
           age = DateTime.diff(now, event.inserted_at),
-          age > silent_after do
+          age > silent_after,
+          do: {loop, event, age}
+
+    {roomless, late} = Enum.split_with(late, &roomless?/1)
+    load_wait(root, Enum.map(roomless, &elem(&1, 0)))
+
+    keys =
+      for {loop, event, age} <- late do
         wait = waits[loop.id]
         kind = if wait, do: "seat_wait", else: "silent"
         key = "#{kind}:#{loop.id}"
@@ -1715,6 +1728,35 @@ defmodule Lagrange.Loop.Watch do
       end
 
     for prefix <- ["silent:", "seat_wait:"], do: Inbox.close(root, prefix, keys)
+  end
+
+  defp roomless?({loop, %{kind: "turn_waiting", data: %{"source" => "load"}}, _age}),
+    do: load_holds(loop) != []
+
+  defp roomless?(_late), do: false
+
+  defp load_holds(loop),
+    do: Enum.filter(silent_holds(loop), &String.starts_with?(&1.target, "load:"))
+
+  @load_wait "load_wait:host"
+
+  defp load_wait(root, loops) do
+    ids = loops |> Enum.map(&String.slice(&1.id, 0, 8)) |> Enum.sort() |> Enum.join(", ")
+
+    items =
+      for loop <- Enum.take(loops, 1) do
+        figures = loop |> load_holds() |> Enum.map_join("; ", & &1.reason)
+
+        %{
+          kind: "load_wait",
+          addressee: "orchestrator",
+          key: @load_wait,
+          reason: "#{length(loops)} runs wait for the host to have room (#{ids}): #{figures}",
+          evidence: "mix lagrange.loop status"
+        }
+      end
+
+    Inbox.sync(root, @load_wait, items)
   end
 
   defp last_event(root, loop) do
@@ -2015,7 +2057,9 @@ defmodule Lagrange.Loop.Watch do
     by_id = Map.new(tree.changes, &{&1.id, &1})
     dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
 
-    for row <- roadmap.changes, change = by_id[row.id] do
+    pairs = for row <- roadmap.changes, change = by_id[row.id], do: {row, change}
+
+    SourceCache.map(pairs, fn {row, change} ->
       keys = Locks.contract_keys(view, change.dir, settings)
       all = Tasks.all(view, row.id)
 
@@ -2048,7 +2092,7 @@ defmodule Lagrange.Loop.Watch do
         hold_by: Metadata.text(change.metadata, "hold_by"),
         metadata: metadata_finding(change, settings)
       }
-    end
+    end)
   end
 
   # A row whose one unmet dependency is in the land queue starts on that

@@ -550,6 +550,10 @@ lagrange_disk_keeper_floor: 25
 lagrange_disk_keeper_quiet_days: 2
 lagrange_disk_keeper_dead_days: 7
 lagrange_disk_keeper_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1') | list }}"
+# Each pass, whatever is free, also removes the build caches of the owner's lanes whose report ends in the hand-back;
+# without `lane_reports` in the owner's row, none.
+lagrange_disk_keeper_lanes: "/home/{{ lagrange_loop_owner.name }}/loops/_loop/worktrees"
+lagrange_disk_keeper_lane_reports: "{{ lagrange_loop_owner.lane_reports | default('') | regex_replace('^~', '/home/' ~ lagrange_loop_owner.name) }}"
 # The hourly end-to-end canary (deployment/FR-1673, coding-loop/FR-1913): the name of a lagrange_loop_repos row whose
 # mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
 # health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.

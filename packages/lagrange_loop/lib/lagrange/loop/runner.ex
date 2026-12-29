@@ -3816,7 +3816,7 @@ defmodule Lagrange.Loop.Runner do
   defp gated(st, dir, gate, opts) do
     case st.check.(dir, gate, st.base, opts) do
       %{environment: :load_red} = first ->
-        case under_budget(Map.get(st, :waits, [])) do
+        case under_budget(st, Map.get(st, :waits, [])) do
           :ok -> st.check.(dir, gate, st.base, opts)
           {:over, waited} -> Map.put(first, :load_over_s, div(waited, 1000))
         end
@@ -3830,8 +3830,8 @@ defmodule Lagrange.Loop.Runner do
 
   @load_limit :timer.minutes(60)
 
-  defp under_budget(waits, waited \\ 0) do
-    load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0)
+  defp under_budget(st, waits, waited \\ 0) do
+    load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0).()
     sleep = Keyword.get(waits, :sleep, &Process.sleep/1)
     budget = Keyword.get_lazy(waits, :budget, &load_budget/0)
 
@@ -3839,15 +3839,22 @@ defmodule Lagrange.Loop.Runner do
       Keyword.get_lazy(waits, :limit, fn -> Gatehouse.HeavyRun.wait_limit() || @load_limit end)
 
     cond do
-      load.() < budget ->
+      load < budget ->
         :ok
 
       waited >= limit ->
         {:over, waited}
 
       true ->
+        if waited == 0 do
+          reason =
+            "waiting: load #{load} over the budget of #{budget} for a gate that ended load-red"
+
+          record(st, nil, nil, "turn_waiting", %{"source" => "load", "reason" => reason})
+        end
+
         sleep.(@load_poll)
-        under_budget(waits, waited + @load_poll)
+        under_budget(st, waits, waited + @load_poll)
     end
   end
 
@@ -5651,7 +5658,7 @@ defmodule Lagrange.Loop.Runner do
   defp owned(_check), do: nil
 
   defp clear(st, cause) when cause in ["load-timeouts", "admission"],
-    do: under_budget(Map.get(st, :waits, []))
+    do: under_budget(st, Map.get(st, :waits, []))
 
   defp clear(st, "cold-build"), do: if(st[:refetch], do: st.refetch.(st.worktree))
   defp clear(_st, _cause), do: :ok

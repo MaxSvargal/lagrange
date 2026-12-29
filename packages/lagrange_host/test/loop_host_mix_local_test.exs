@@ -198,7 +198,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     {out, 0} = mix(dir, ["gaterun", "tree1"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}])
 
     assert out =~
-             "every seat of demo on gate@seat is busy; the light run goes to the warm checkout",
+             "every seat of demo on gate@seat is busy (all 1 lane-gate seats of demo are busy: seat 1); the light run goes to the warm checkout",
            out
 
     refute out =~ "waits for the first free seat"

@@ -12,7 +12,7 @@ defmodule Gatehouse.OpenSpec.Metadata do
   @doc "The keys of a `.openspec.yaml` body, or `{:error, reason}` when it is no YAML mapping."
   @spec parse(String.t()) :: {:ok, t()} | {:error, String.t()}
   def parse(text) do
-    case YamlElixir.read_from_string(text) do
+    case Gatehouse.OpenSpec.Contract.yaml(text) do
       {:ok, map} when is_map(map) -> {:ok, map}
       {:ok, nil} -> {:ok, %{}}
       {:ok, other} -> {:error, "holds #{inspect(other)}, not a mapping of keys"}

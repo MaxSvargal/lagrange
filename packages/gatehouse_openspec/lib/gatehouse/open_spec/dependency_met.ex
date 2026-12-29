@@ -19,6 +19,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.SourceCache
   alias Gatehouse.OpenSpec.{Contract, Ids, Metadata, ScenarioLinks, Tasks, Tier, Tree}
 
   @type anchors :: %{ids: [String.t()], modules: [String.t()]}
@@ -92,7 +93,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
 
     modules =
       for name <- ["contract.yaml" | List.wrap(settings[:proposed_contract])],
-          {:ok, text} <- [File.read(Path.join([tree.root, change.dir, name]))],
+          {:ok, text} <- [SourceCache.read(Path.join([tree.root, change.dir, name]))],
           {:ok, contract} <- [Contract.parse(text)],
           %{"module" => module} <- List.wrap(contract.keys["resources"]),
           is_binary(module),
@@ -246,7 +247,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   defp text(tree, change) do
     files =
       for name <- ["proposal.md", "design.md"],
-          {:ok, body} <- [File.read(Path.join([tree.root, change.dir, name]))],
+          {:ok, body} <- [SourceCache.read(Path.join([tree.root, change.dir, name]))],
           do: body
 
     Enum.join(files ++ [change.tasks || ""] ++ Enum.map(change.deltas, &elem(&1, 2)), "\n")

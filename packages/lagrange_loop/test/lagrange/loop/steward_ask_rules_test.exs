@@ -54,6 +54,26 @@ defmodule Lagrange.Loop.StewardAskRulesTest do
     git!(ctx.root, ["commit", "-q", "-m", "tasks"])
   end
 
+  # The queries this process sends to the loop's database while `fun` runs.
+  defp queries(fun) do
+    id = {__MODULE__, self()}
+    event = [:lagrange, :loop, :repo, :query]
+    :ok = :telemetry.attach(id, event, &__MODULE__.sent/4, self())
+    fun.()
+    :telemetry.detach(id)
+    drain(0)
+  end
+
+  def sent(_event, _took, _meta, pid), do: if(self() == pid, do: send(pid, :query))
+
+  defp drain(n) do
+    receive do
+      :query -> drain(n + 1)
+    after
+      0 -> n
+    end
+  end
+
   defp received(verb) do
     receive do
       {:steward, {^verb, text}, id} -> [{id, text} | received(verb)]
@@ -213,6 +233,22 @@ defmodule Lagrange.Loop.StewardAskRulesTest do
       pass(ctx, later(4))
       assert [{"ask:b", _}] = received(:answer)
       assert Enum.any?(Digest.entries(ctx.root, @now), &(&1["kind"] == "budget"))
+    end
+
+    test "closed asks cost a pass no read of the database", ctx do
+      policy!(ctx, [entry("conflicts", :answer, "base_conflict")])
+      pass(ctx, now: @now)
+      idle = queries(fn -> pass(ctx, later(1)) end)
+
+      for n <- 1..12 do
+        ask!(ctx, "ask:#{n}", @conflict)
+        row!(ctx, %{"row" => "closed", "id" => "closed:#{n}", "run" => "run-ask:#{n}"})
+      end
+
+      assert queries(fn -> pass(ctx, later(2)) end) == idle
+
+      ask!(ctx, "ask:open", @conflict)
+      assert queries(fn -> pass(ctx, later(3)) end) > idle
     end
 
     @tag scenario: "coding-loop/FR-1654/S1"

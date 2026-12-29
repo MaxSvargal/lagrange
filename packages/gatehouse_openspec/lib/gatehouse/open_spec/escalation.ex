@@ -61,10 +61,10 @@ defmodule Gatehouse.OpenSpec.Escalation do
   defp widened(_dir, nil), do: []
 
   defp widened(dir, proposed) do
-    with {:ok, text} <- File.read(Path.join(dir, proposed)),
+    with {:ok, text} <- Gatehouse.SourceCache.read(Path.join(dir, proposed)),
          {:ok, contract} <- Contract.parse(text) do
       proposal =
-        case File.read(Path.join(dir, "proposal.md")) do
+        case Gatehouse.SourceCache.read(Path.join(dir, "proposal.md")) do
           {:ok, proposal} -> proposal
           {:error, _} -> ""
         end

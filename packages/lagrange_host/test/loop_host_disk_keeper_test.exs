@@ -12,7 +12,9 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # fails while still under it, and walks no checkout, seat or database cluster;
   # coding-loop/FR-10191 it keeps a deps cache a build link points into;
   # deployment/FR-9393 a pass ends at its wall inside a large entry or log directory, the next
-  # one goes on from there, after a kill too, and no test keeps state in the host's directory.
+  # one goes on from there, after a kill too, and no test keeps state in the host's directory;
+  # deployment/FR-9183 an ended lane's build caches go at the next pass, those of a running,
+  # held or unfinished lane and the commits of any stay.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -479,6 +481,69 @@ echo "/dev/x 1000 900 100 90% /"
     assert File.exists?(Path.join(home, "lanes/live/mix.exs")), out
   end
 
+  test "every pass removes an ended lane's build caches, however new, and nothing of another lane",
+       %{tmp_dir: dir} do
+    lanes = Path.join(System.tmp_dir!(), "dkl#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(lanes) end)
+    reports = Path.join(dir, "reports")
+    cgroups = Path.join(dir, "cgroup")
+
+    markers = %{
+      "done" => "done-READY aaa\ndone-DONE bbb\ntext after it",
+      "landed" => "landed-DONE aaa\nlanded-LANDED aaa",
+      "held" => "held-DONE aaa",
+      "unit" => "unit-DONE aaa",
+      "bundle" => "bundle-DONE aaa",
+      "ready" => "ready-READY aaa",
+      "again" => "again-DONE aaa\nagain-RELAUNCHED pass 2",
+      "refused" => "refused-DONE aaa\nrefused-LAND-REFUSED red",
+      "other" => "done-DONE aaa"
+    }
+
+    for {name, text} <- markers do
+      file!(reports, "#{name}.report", 0)
+      File.write!(Path.join(reports, "#{name}.report"), text <> "\n")
+
+      for f <-
+            ~w(.git mix.exs lib/a.ex _build/x.beam packages/p/mix.exs packages/p/_build/x.beam packages/p/deps/d/x),
+          do: file!(lanes, "demo/lanes/#{name}/#{f}", 0)
+
+      File.ln_s!(reports, Path.join(lanes, "demo/lanes/#{name}/deps"))
+    end
+
+    file!(lanes, "demo/lanes/noreport/mix.exs", 0)
+    file!(lanes, "demo/lanes/noreport/_build/x.beam", 0)
+    bundle = file!(lanes, "demo/lanes/bundle/_build/bundle.bundle", 0)
+    File.mkdir_p!(Path.join(cgroups, "user.slice/lane-unit.service"))
+    hold!(Path.join(lanes, "demo/lanes/held/lib"))
+
+    {out, 0} =
+      keep!(dir, [{"LAGRANGE_DISK_KEEPER_CGROUPS", cgroups}], [
+        "--lanes",
+        lanes,
+        "--lane-reports",
+        reports
+      ])
+
+    caches = ~w(_build packages/p/_build packages/p/deps)
+    at = fn name, f -> Path.join([lanes, "demo/lanes", name, f]) end
+
+    for name <- ~w(done landed), f <- caches, do: refute(File.exists?(at.(name, f)), out)
+
+    for name <- Map.keys(markers),
+        f <- ~w(.git mix.exs lib/a.ex deps packages/p/mix.exs),
+        do: assert(File.exists?(at.(name, f)), "#{name}/#{f}\n#{out}")
+
+    for name <- ~w(held unit ready again refused other),
+        f <- caches,
+        do: assert(File.exists?(at.(name, f)), "#{name}/#{f}\n#{out}")
+
+    assert File.exists?(bundle), out
+    assert File.exists?(at.("noreport", "_build/x.beam")), out
+    assert File.exists?(Path.join(reports, "done.report")), out
+    assert out =~ ~r/freed \d+ MiB: ended lanes in /, out
+  end
+
   @tag scenario: "deployment/FR-9183/S2"
   test "at or over the floor the keeper reclaims nothing and exits 0", %{tmp_dir: dir} do
     {home, tmp, gone, kept} = reclaim_tree!(dir)
@@ -687,7 +752,8 @@ echo "/dev/x 1000 900 100 90% /"
           "lagrange_disk_keeper_units" => units,
           "lagrange_disk_keeper_file_owner" => user(),
           "lagrange_disk_keeper_start" => false,
-          "lagrange_loop_scratch_accounts" => ["dev1", "dev2"]
+          "lagrange_loop_scratch_accounts" => ["dev1", "dev2"],
+          "lagrange_loop_owner" => %{"name" => "dev1", "lane_reports" => "~/reports"}
         },
         ["disk_keeper.yml"],
         []
@@ -702,6 +768,7 @@ echo "/dev/x 1000 900 100 90% /"
                "--logs /home/dev1/loops/logs --logs /home/dev2/loops/logs " <>
                "--logs /home/dev1/orch --logs /home/dev2/orch " <>
                "--logs /home/dev1/lanes --logs /home/dev2/lanes " <>
+               "--lanes /home/dev1/loops/_loop/worktrees --lane-reports /home/dev1/reports " <>
                "--floor 25 --quiet-days 2 --dead-days 7 --home /home/dev1 --home /home/dev2\n"
 
     timer = File.read!(Path.join(units, "lagrange-disk-keeper.timer"))

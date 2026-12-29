@@ -25,6 +25,12 @@
   - 5 waiting runs: first tick 1146 ms, `grep` 2 (from 10); second tick 697 ms, `grep` 0 (from 10).
   - 20 waiting runs: first tick 1122 ms, `grep` 2 (from 40); second tick 581 ms, `grep` 0 (from 40).
   Every other subcommand's count is unchanged from 1.1. An unmoved base shows 0 `git grep`.
+- [x] 2.4 {tokens: 60000} After 2.3, write `coding-loop/FR-417/S5` and `S6` first in `packages/lagrange_loop/test/lagrange/loop/watch_base_reads_test.exs` (SCR-001); red while a first tick opens each change's files more than once. Then let `see/3` of `Lagrange.Loop.Watch` read a base inside one `Gatehouse.SourceCache` memo and keep parsed YAML by its content. MEASURED 2026-12-28 on the Lagrange tree (1096 changes, 962 picks, host load 140): 118 s before (tree 37, roadmap 45, reads 32, picks 3); 28.7 s after with an empty cache and 19.5 s on a restart.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/watch_base_reads_test.exs test/lagrange/loop/watch_read_parse_once_test.exs test/lagrange/loop/watch_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `see/3` reads the base outside the memo
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_base_reads_test.exs -- "a first reading of the base opens each file of the view once" (a file is opened more than once)
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metadata.ex -- the metadata is parsed past the kept YAML
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_base_reads_test.exs -- "a restarted watch parses the metadata of a changed change alone"
 
 ## 3. Gates
 

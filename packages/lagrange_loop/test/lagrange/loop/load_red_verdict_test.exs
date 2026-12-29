@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.LoadRedVerdictTest do
 
     me = self()
 
-    {{:ok, status, _loop}, script} =
+    {{:ok, status, loop}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
         check: fn d, g, b, o -> Gate.check(d, g, b, o ++ [command: [gate]]) end,
         waits: [load: load, budget: 40, sleep: fn ms -> send(me, {:slept, ms}) end]
@@ -68,6 +68,9 @@ defmodule Lagrange.Loop.LoadRedVerdictTest do
     assert_received {:slept, _}
     assert_received {:slept, _}
     refute_received {:slept, _}
+
+    assert [%{data: %{"source" => "load", "reason" => reason}}] = events(loop, "turn_waiting")
+    assert reason =~ "load 50 over the budget of 40"
   end
 
   @tag scenario: "testing/FR-1479/S2"

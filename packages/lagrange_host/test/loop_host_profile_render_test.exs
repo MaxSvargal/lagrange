@@ -74,6 +74,11 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
   end
 
   describe "a row's own loop config" do
+    test "the row's lane_reports reaches the host profile", %{tmp_dir: dir} do
+      assert profile(dir, %{"lane_reports" => "~/reports"})[:lane_reports] == "~/reports"
+      refute Keyword.has_key?(profile(dir, %{}), :lane_reports)
+    end
+
     test "the row's keys go over the account's, the others stay", %{tmp_dir: dir} do
       terms = profile(dir, %{"slots" => 6, "lanes" => 4}, %{"slots" => 20})
 

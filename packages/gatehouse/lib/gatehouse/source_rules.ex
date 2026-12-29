@@ -257,7 +257,7 @@ defmodule Gatehouse.SourceRules do
     cond do
       top == nil -> if File.dir?(dir), do: find(dir), else: []
       is_binary(top) and Gatehouse.SourceCache.memoized?() -> shared_files(top, dir)
-      true -> list(dir, false).files
+      true -> list(dir).files
     end
   end
 
@@ -288,12 +288,19 @@ defmodule Gatehouse.SourceRules do
     prefix = if dir == top, do: "", else: Path.relative_to(dir, top) <> "/"
 
     with %{git?: true} = listing <- listing(top),
-         false <- Enum.any?(listing.own, &own?(prefix, &1)),
+         false <- Enum.any?(listing.own ++ ignored_dirs(top, listing), &own?(prefix, &1)),
          [_ | _] = files <- under(listing.files, prefix) do
       files
     else
-      _own -> list(dir, false).files
+      _own -> list(dir).files
     end
+  end
+
+  # The tracked directories git ignores: only a directory taking its files by prefix asks.
+  defp ignored_dirs(top, listing) do
+    Gatehouse.SourceCache.once({:ignored, top}, fn {:ignored, top} ->
+      top |> ignored(listing.tracked) |> Enum.map(&(&1 <> "/"))
+    end)
   end
 
   defp own?(prefix, dir), do: String.starts_with?(prefix, dir)
@@ -309,18 +316,16 @@ defmodule Gatehouse.SourceRules do
   # by path, for `Gatehouse.SourceCache.fetch/4` (`verification/FR-1308`).
   defp listing(top) do
     if Gatehouse.SourceCache.memoized?(),
-      do: Gatehouse.SourceCache.once({:listing, top}, fn {:listing, top} -> list(top, true) end),
-      else: list(top, false)
+      do: Gatehouse.SourceCache.once({:listing, top}, fn {:listing, top} -> list(top) end),
+      else: list(top)
   end
 
-  defp list(dir, shared?) do
+  defp list(dir) do
     with true <- File.dir?(dir),
          {out, 0} <-
            git(dir, ~w(ls-files -z -t --stage --cached --modified --others --exclude-standard)),
-         listing = git_files(dir, out),
-         ignored = ignored(dir, shared?, listing.tracked),
-         false <- "." in ignored do
-      %{listing | own: Enum.map(ignored, &(&1 <> "/")) ++ listing.own}
+         false <- match?({_, 0}, git(dir, ~w(check-ignore -q .))) do
+      git_files(dir, out)
     else
       false -> %{git?: false, files: [], objects: %{}, own: [], tracked: []}
       _find -> %{git?: false, files: find(dir), objects: %{}, own: [], tracked: []}
@@ -336,14 +341,10 @@ defmodule Gatehouse.SourceRules do
   defp prefixes(parts),
     do: parts |> Enum.scan(&Path.join(&2, &1)) |> Enum.reverse()
 
-  defp ignored(dir, false, _tracked) do
-    if match?({_, 0}, git(dir, ~w(check-ignore -q .))), do: ["."], else: []
-  end
-
   # ⚠️ The paths go through a file: an argument cannot hold the NUL that ends each.
-  defp ignored(dir, true, tracked) do
+  defp ignored(dir, tracked) do
     Gatehouse.TempPath.with_path("gatehouse-ignored", fn input ->
-      File.write!(input, Enum.map_join(["." | dirs(tracked)], &(&1 <> <<0>>)))
+      File.write!(input, Enum.map_join(dirs(tracked), &(&1 <> <<0>>)))
 
       case System.cmd("sh", ["-c", "exec git check-ignore --stdin -z < \"$1\"", "sh", input],
              cd: dir,
