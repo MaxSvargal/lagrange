@@ -644,6 +644,21 @@ defmodule Lagrange.Loop.Inbox do
     |> Ash.read!()
   end
 
+  @doc "The waiting runs of `root` that hold their tasks: a stopped loop's hold none (`coding-loop/FR-397`)."
+  @spec holding(Path.t()) :: [struct()]
+  def holding(root) do
+    runs = waiting(root)
+    loops = Enum.map(runs, & &1.loop_id)
+
+    stopped =
+      Loop
+      |> Ash.Query.filter(id in ^loops and outcome == :stopped)
+      |> Ash.read!()
+      |> MapSet.new(& &1.id)
+
+    Enum.reject(runs, &(&1.loop_id in stopped))
+  end
+
   defp group_key(run) do
     case Causes.cause_shape(run.ask) do
       nil -> {run.change, run.task, run.ask && Spend.shape(run.ask)}

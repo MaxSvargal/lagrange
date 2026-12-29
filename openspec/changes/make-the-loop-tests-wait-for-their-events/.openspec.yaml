@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: loop_tests_red_on_a_loaded_seat_and_green_on_an_idle_one lower

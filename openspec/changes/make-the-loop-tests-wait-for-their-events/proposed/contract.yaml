@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12423/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stop_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12423/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stop_test.exs
+    app: lagrange_loop
+  - id: testing/FR-12276/S1
+    test: packages/lagrange_loop/test/lagrange/loop/provider_limits_test.exs
+    app: lagrange_loop
+  - id: testing/FR-12276/S2
+    test: packages/lagrange_loop/test/host_parity_test.exs
+    app: lagrange_loop
