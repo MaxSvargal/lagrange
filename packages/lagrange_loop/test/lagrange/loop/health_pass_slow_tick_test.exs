@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.HealthPassSlowTickTest do
   # protects: coding-loop/FR-2156 a watch whose last ticks all ran over their budget is
   # one alert that names their lengths and the hottest frame.
-  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.HealthPass
 

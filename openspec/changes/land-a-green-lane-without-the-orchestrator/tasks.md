@@ -33,6 +33,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_after_landing_test.exs -- "a slow command runs in its own unit, the tick starts a change, the newest head runs once"
   Result: red as well with the check of the running unit dropped (a second unit started) and with the recorded head ignored (a unit at a head already run).
 
+- [x] 3.3 Write the test of SCR-003 (`deployment/FR-12262/S1`, proposed; tagged `coding-loop/FR-684` until it is accepted) first in `packages/lagrange_host/test/loop_host_mix_local_test.exs`, red on the base, where `gatehouse.seat.install`, an after-landing command, waits for a seat; then add it to the commands `lagrange-mix` runs in place. {after: 3.2} {tokens: 10000} {tier: standard} {subject: Move the seat registration into an approved change}
+  Built: 143eb08ce5.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- the `gatehouse.seat.install` line of `in_place` dropped
+  Caught-by: packages/lagrange_host/test/loop_host_mix_local_test.exs -- "the seat registration runs on this host's build, never on a seat"
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_mix_local_test.exs` green (15 tests).
+
 ## 4. The push guard
 
 - [x] 4.1 Write `coding-loop/FR-685/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs`, with a local bare `origin` and, for S2, `remote.origin.pushurl` set to `ssh://git@example.invalid/x.git`; S2 red on the base, where the push is tried. Then add the check of design D5 to `Lagrange.Loop.Land`. Oracle: a check of the fetch URL alone passes the pushurl of S2 and fails it. {tokens: 40000}

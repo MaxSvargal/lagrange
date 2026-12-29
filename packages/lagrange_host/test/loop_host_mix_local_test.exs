@@ -586,7 +586,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
              ~r/Gatehouse\.Openspec\.Task c 1\.1 in #{Path.basename(work)} nice 19 run local only 1/
   end
 
-  @tag scenario: "deployment/FR-9364/S3"
+  @tag requirement: "coding-loop/FR-684"
   test "the seat registration runs on this host's build, never on a seat", %{
     tmp_dir: dir,
     work: work

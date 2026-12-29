@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.HealthPassUndeliveredTest do
   # protects: coding-loop/FR-2155 a decided ask whose delivery never started is one
   # alert per repository, which names the count, the oldest run and its watch.
-  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Delivery, HealthPass}
 
