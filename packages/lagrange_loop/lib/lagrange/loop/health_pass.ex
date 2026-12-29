@@ -86,6 +86,7 @@ defmodule Lagrange.Loop.HealthPass do
     seat_max_gb: 20,
     seat_garbage_mb: 1024,
     delivery_lag_hours: 2,
+    stamp_lag_hours: 1,
     killall_units: 10,
     gate_env_day: 3,
     green_age_hours: 24,
@@ -237,7 +238,8 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:slo` (true to check the host SLOs), `:heartbeat` (`{path, host}` of
   a collector heartbeat to check, `coding-loop/FR-1956`), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
-  no delivery check), `:main` (the checkout whose land queue's record of
+  no delivery check), `:stamps` (the gate stamps held to the pin of
+  `health: [host_repo:]`, `Delivery.stamps/5`, `nil` for none), `:main` (the checkout whose land queue's record of
   `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
   landed tests, `coding-loop/FR-2052`; `nil` for none), `:source` (the
   host's source record), `:agent_share` (the options of
@@ -282,6 +284,10 @@ defmodule Lagrange.Loop.HealthPass do
       gate_env: fn -> GateEnv.findings(opts[:gate_env], now, limits) end,
       delivery: fn ->
         Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits)
+      end,
+      stamps: fn ->
+        stamps = Keyword.put(opts[:stamps] || [], :repo, config[:health][:host_repo])
+        Delivery.stamps(opts[:delivery], opts[:source] || @source, stamps, now, limits)
       end,
       green_behind: fn -> Green.behind(opts[:mirrors] || [], now, limits) end,
       green_proofs: fn ->

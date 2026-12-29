@@ -6,12 +6,17 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
   product root a watch ticks in, against that checkout's `origin/green`, which
   lagrange-health-probe.service fetches (`deployment/FR-2637`). A commit that green moved past over `delivery_lag_hours` ago, by the
   reflog of `origin/green`, else by green's committer time, is one
-  `delivery:lag:WHAT` finding.
+  `delivery:lag:WHAT` finding. `stamps/5` holds the lane-gate scripts of the host and
+  its check hosts to the host's pin (`coding-loop/FR-2134`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Pin}
+  require Ash.Query
+  require Logger
+
+  alias Lagrange.Loop.{Git, Pin, Spawn}
   alias Lagrange.Loop.Steward.Repository
+  alias Lagrange.Loop.Store.Setting
 
   @green "refs/remotes/origin/green"
 
@@ -44,13 +49,24 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
   end
 
   defp stamp(source) do
-    with {:ok, text} <- File.read(source),
-         [_, commit] <- Regex.run(~r/^commit ([0-9a-f]{7,40})$/m, text) do
-      {:ok, host} = :inet.gethostname()
-      [{"host:#{host}", commit, source}]
-    else
-      _ -> []
+    case commit_line(source) do
+      nil -> []
+      commit -> [{"host:#{hostname()}", commit, source}]
     end
+  end
+
+  defp commit_line(path) do
+    with {:ok, text} <- File.read(path),
+         [_, commit] <- Regex.run(~r/^commit ([0-9a-f]{7,40})$/m, text) do
+      commit
+    else
+      _ -> nil
+    end
+  end
+
+  defp hostname do
+    {:ok, host} = :inet.gethostname()
+    to_string(host)
   end
 
   defp checkout(root) do
@@ -99,6 +115,111 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
   defp committed(root, sha) do
     {:ok, seconds} = Git.run(root, ["log", "-1", "--format=%ct", sha])
     DateTime.from_unix!(String.to_integer(seconds))
+  end
+
+  @unread "stamp_unread:"
+  @unread_passes 3
+
+  @doc """
+  The `delivery:stamp:HOST` findings: each lane-gate stamp that lacks the host's pin
+  over `limits[:stamp_lag_hours]` after the pin moved. `stamps` holds `:file`, the
+  host's own stamp (`nil`: no check), `:repo`, the host repository whose `mix.lock`
+  holds the pin, else `source` does, `:hosts`, the check hosts read over `:ssh` with
+  `:key`. A host that does not answer is a finding on its third unread pass in a row.
+  """
+  @spec stamps(Path.t() | nil, Path.t(), keyword(), DateTime.t(), keyword()) :: [map()]
+  def stamps(root, source, stamps, now, limits) do
+    if root && stamps[:file] do
+      case locked(stamps[:repo]) || recorded(source) do
+        nil ->
+          Logger.warning("health: no Lagrange pin in #{inspect(stamps[:repo])} or #{source}")
+          []
+
+        {pin, moved, from} ->
+          age = DateTime.diff(now, moved)
+
+          if age > limits[:stamp_lag_hours] * 3600,
+            do: lagging(root, stamps, pin, age, from),
+            else: []
+      end
+    else
+      []
+    end
+  end
+
+  defp locked(nil), do: nil
+
+  defp locked(repo) do
+    with {:ok, lock} <- Git.run(repo, ["show", "HEAD:mix.lock"]),
+         pin when pin != nil <- Pin.of(lock),
+         {:ok, at} when at != "" <-
+           Git.run(repo, ["log", "-1", "-S" <> pin, "--format=%ct", "--", "mix.lock"]) do
+      {pin, DateTime.from_unix!(String.to_integer(at)), Path.join(repo, "mix.lock")}
+    else
+      _ -> nil
+    end
+  end
+
+  defp recorded(source) do
+    with pin when pin != nil <- commit_line(source),
+         {:ok, %{mtime: at}} <- File.stat(source, time: :posix) do
+      {pin, DateTime.from_unix!(at), source}
+    end
+  end
+
+  defp lagging(root, stamps, pin, age, from) do
+    own = {hostname(), commit_line(stamps[:file]) || "missing"}
+
+    for {host, stamp} <- [own | Enum.map(stamps[:hosts] || [], &{&1, asked(&1, stamps)})],
+        stamp != nil and not holds?(root, stamp, pin) do
+      %{
+        key: "delivery:stamp:" <> host,
+        cause:
+          "the gate scripts of #{host} are of Lagrange #{short(stamp)}, without the pin #{short(pin)} " <>
+            "it took #{div(age, 60)} min ago",
+        evidence: from,
+        act: "converge the gate scripts of #{host}: `mix host.converge --tags lane_gate`"
+      }
+    end
+  end
+
+  defp holds?(root, stamp, pin),
+    do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", pin, stamp]))
+
+  defp short(stamp), do: String.slice(stamp, 0, 9)
+
+  # The stamp the usage line of `host`'s lagrange-lane-gate names (`deployment/FR-1603`):
+  # `nil` for a host unread on fewer than `@unread_passes` passes in a row.
+  defp asked(host, stamps) do
+    key = if stamps[:key], do: ["-i", stamps[:key]], else: []
+
+    args =
+      key ++ ["-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "lagrange-lane-gate"]
+
+    {out, _} =
+      Spawn.cmd(stamps[:ssh] || "ssh", args, stderr_to_stdout: true, deadline: 20_000)
+
+    case Regex.run(~r/scripts of lagrange ([0-9a-f]{7,40})|no stamp at /, out) do
+      nil -> unread(host, out)
+      read -> read(host, Enum.at(read, 1, "missing"))
+    end
+  end
+
+  defp read(host, stamp) do
+    Setting
+    |> Ash.Query.filter(key == ^(@unread <> host))
+    |> Ash.bulk_destroy!(:destroy, %{}, return_errors?: true)
+
+    stamp
+  end
+
+  defp unread(host, out) do
+    last = out |> String.trim() |> String.split("\n") |> List.last()
+    Logger.warning("health: the gate stamp of #{host} is unknown: #{last}")
+    row = Ash.get!(Setting, @unread <> host, error?: false)
+    passes = if row, do: String.to_integer(row.value) + 1, else: 1
+    Ash.create!(Setting, %{key: @unread <> host, value: "#{passes}"}, action: :put)
+    if passes >= @unread_passes, do: "unknown"
   end
 
   defp finding(what, commit, from, green, made, limits) do

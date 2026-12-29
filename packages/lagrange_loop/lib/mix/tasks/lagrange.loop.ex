@@ -1471,6 +1471,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
         agent_share: if(opts[:agent_share], do: []),
         heartbeat: heartbeat(opts[:heartbeat]),
         delivery: cwd(),
+        stamps: [
+          file: opts[:gate_stamp],
+          hosts: String.split(opts[:check_hosts] || "", ",", trim: true),
+          key: opts[:check_key]
+        ],
         main: cwd(),
         mirrors: paths(opts[:mirrors]),
         reviews: Path.join(profile.root, "reviews")

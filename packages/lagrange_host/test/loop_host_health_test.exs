@@ -332,7 +332,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_health_units_script" => script,
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1", "dev2"],
-        "lagrange_agent_share_accounts" => ["dev1", "dev2"]
+        "lagrange_agent_share_accounts" => ["dev1", "dev2"],
+        "lagrange_loop_check_hosts" => [%{"host" => "check1"}, %{"host" => "check2"}]
       },
       ["health.yml"],
       []
@@ -340,6 +341,9 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
     assert File.stat!(script).mode |> Bitwise.band(0o111) != 0
     service = File.read!(Path.join(units, "lagrange-health.service"))
+
+    assert service =~
+             " --gate-stamp /usr/local/bin/lagrange-gate.stamp --check-hosts check1,check2 --check-key /etc/lagrange/check-host.key "
 
     assert service =~
              "ExecStartPre=+/usr/bin/timeout 20 #{script} /run/lagrange-health dev1 dev2\n"

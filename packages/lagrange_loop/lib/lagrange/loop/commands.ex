@@ -92,6 +92,9 @@ defmodule Lagrange.Loop.Commands do
     disk_floor: :integer,
     seat_max_gb: :integer,
     seat_garbage_mb: :integer,
+    gate_stamp: :string,
+    check_hosts: :string,
+    check_key: :string,
     canary: :string,
     slo: :boolean,
     agent_share: :boolean,
@@ -350,6 +353,9 @@ defmodule Lagrange.Loop.Commands do
         :disk_floor,
         :seat_max_gb,
         :seat_garbage_mb,
+        :gate_stamp,
+        :check_hosts,
+        :check_key,
         :canary,
         :slo,
         :agent_share,
@@ -357,8 +363,8 @@ defmodule Lagrange.Loop.Commands do
         :mirrors
       ],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--seat-max-gb N] [--seat-garbage-mb N] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
-         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955); --seat-max-gb and --seat-garbage-mb bound each lane-gate seat's size and aborted-fetch garbage (coding-loop/FR-2242)"}
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--seat-max-gb N] [--seat-garbage-mb N] [--gate-stamp PATH] [--check-hosts HOST,HOST] [--check-key PATH] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955); --seat-max-gb and --seat-garbage-mb bound each lane-gate seat's size and aborted-fetch garbage (coding-loop/FR-2242); --gate-stamp, with --check-hosts read over ssh with --check-key, holds the deployed gate scripts to the host's pin (coding-loop/FR-2134)"}
       ]
     },
     %{
