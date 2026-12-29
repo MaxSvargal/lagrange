@@ -1,11 +1,11 @@
 ## 1. No admission lock (`coding-loop/FR-403`, `coding-loop/FR-402` removed)
 
-- [ ] 1.1 Remove the lock admission: `Lagrange.Loop.Locks` keeps only the contract's `shape:` marks; the watch's start rule, `Claims.check/3`, `Claims.wait/1`, `Claims.refusal/1`, the claim's `locks` field and the `apart` line rule go; `loop: [shared_paths:, exclusive_paths:]` load and are read by nothing. {tokens: 60000}
+- [ ] 1.1 Remove the lock admission: `Lagrange.Loop.Locks` keeps only the contract's `shape:` marks; the watch's start rule, `Claims.check/3`, `Claims.wait/1`, `Claims.refusal/1`, the claim's `locks` field and the `apart` line rule go; `loop: [shared_paths:, exclusive_paths:]` load and are read by nothing. {tokens: 60000} {tier: deep}
   Verify: `lagrange-lane-run lagrange files:...locks_test.exs,claim_check_test.exs,priority_test.exs,claims_test.exs,claims_race_test.exs,line_affinity_test.exs,...` green; `batch_property_test.exs` green locally.
 
 ## 2. No run holds its slot on an ask (`coding-loop/FR-364`)
 
-- [ ] 2.1 A base merge conflicting only on ignored paths drops them and merges in the run; a harness fault parks its task and the run goes on. {tokens: 40000}
+- [ ] 2.1 A base merge conflicting only on ignored paths drops them and merges in the run; a harness fault parks its task and the run goes on. {tokens: 40000} {tier: deep}
   Verify: `ask_moves_on_test.exs` on a seat green.
 
 ## 3. Gates
