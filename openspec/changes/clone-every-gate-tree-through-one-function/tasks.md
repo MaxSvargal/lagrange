@@ -11,7 +11,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tree_test.exs -- "a failed copy leaves nothing" (testing/FR-2057/S3)
   Fault-injection: packages/gatehouse/priv/bin/gatehouse-clone-tree -- hash the target's `mix.lock` path instead of the source's
   Caught-by: packages/gatehouse/test/gatehouse/tree_test.exs -- "a clone keeps mtimes and stamps the build" (testing/FR-2057/S1)
-- [ ] 1.2 Move the nine sites onto it: `Gatehouse.Tree.clone/2` in `commit_gate.ex`, `handback.ex`, `tests/repeat.ex`,
+- [x] 1.2 Move the nine sites onto it: `Gatehouse.Tree.clone/2` in `commit_gate.ex`, `handback.ex`, `tests/repeat.ex`,
   `worktrees/add.ex`, `lane_new.ex` (with `-H`) and `task_gate.ex`; the script in `prepare_deps.exs`, and through one
   `clone_tree` in `gate-lib.sh` for `gate-worker.sh` and `session-start.sh`; `lagrange.upgrade.ex` as the open question
   decides. Delete each site's own flag list. {tokens: 40000}
