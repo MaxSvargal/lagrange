@@ -171,6 +171,16 @@ defmodule Gatehouse.OpenSpec.ApproveReplayTest do
       assert text =~ "openspec/changes/d/contract.yaml: added"
     end
 
+    @tag scenario: "verification/FR-9170/S2"
+    test "leaves the index as it was, so git still sees each later edit", %{tmp_dir: root} do
+      put(root, "openspec/changes/d/tasks.md", @tasks <> "\n")
+      git(root, ~w(add -A))
+      index = Path.join(root, ".git/index")
+      before = File.read!(index)
+      names_both(judged(root, "person"))
+      assert File.read!(index) == before
+    end
+
     @tag scenario: "verification/FR-9170/S3"
     test "stays refused for an agent and a runner", %{tmp_dir: root} do
       for actor <- ~w(agent runner), do: names_both(judged(root, actor))

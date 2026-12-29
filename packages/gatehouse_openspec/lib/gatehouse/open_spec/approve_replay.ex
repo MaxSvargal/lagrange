@@ -50,21 +50,38 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
          names = Enum.map(touched, &change(&1, changes)),
          true <- Enum.all?(names) do
       replay(root, "HEAD", names, fn tmp ->
-        if index?(root, tmp),
-          do: for(path <- paths, path in touched, index?(root, root, path), do: path),
-          else: []
+        index = index_copy(root)
+
+        try do
+          if index?(root, index, tmp),
+            do: for(path <- paths, path in touched, index?(root, index, root, path), do: path),
+            else: []
+        after
+          File.rm(index)
+        end
       end)
     else
       _ -> []
     end
   end
 
-  # Whether the index holds exactly the files of `tree`, or its `path`.
-  defp index?(root, tree, path \\ ".") do
-    at = ["--work-tree=" <> Path.expand(tree)]
+  # `git diff` refreshes the index it reads. Refreshed against another tree it stops checking the files staged in
+  # the same second by content, and an edit of the same length is hidden from `status` and `add`: compare a copy.
+  defp index_copy(root) do
+    {:ok, index} = git(root, ~w(rev-parse --git-path index))
+    copy = Gatehouse.TempPath.path("gatehouse-approve-index")
+    File.cp!(Path.expand(index, root), copy)
+    copy
+  end
 
-    git(root, at ++ ["diff", "--name-only", "--", path]) == {:ok, ""} and
-      git(root, at ++ ["ls-files", "--others", "--exclude-standard", "--", path]) == {:ok, ""}
+  # Whether the index holds exactly the files of `tree`, or its `path`.
+  defp index?(root, index, tree, path \\ ".") do
+    at = ["--work-tree=" <> Path.expand(tree)]
+    env = [{"GIT_INDEX_FILE", index}]
+
+    git(root, at ++ ["diff", "--name-only", "--", path], env) == {:ok, ""} and
+      git(root, at ++ ["ls-files", "--others", "--exclude-standard", "--", path], env) ==
+        {:ok, ""}
   end
 
   defp change(path, changes) do
@@ -146,8 +163,8 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
     end
   end
 
-  defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+  defp git(root, args, env \\ []) do
+    case System.cmd("git", args, cd: root, env: env, stderr_to_stdout: true) do
       {out, 0} -> {:ok, String.trim(out)}
       _ -> :error
     end
