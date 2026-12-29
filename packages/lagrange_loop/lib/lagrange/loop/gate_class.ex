@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.GateClass do
   @compile_error ~r/== Compilation error|\(CompileError\)|\(SyntaxError\)|\(TokenMissingError\)/
   @named ~w(disk port network clock rehearsal-clone)
   @error ~r/\berror\b|\*\* \(|can't find|could not |^fatal:|^red: |lock mismatch|not available|no space left|connection refused|permission denied/i
-  @noise ~r/^(?:route |lagrange-[\w-]+: |lane-gate: |\{"name"|error: Repository lacks|error: [0-9a-f]{40}\b)|\[(?:error|warning|notice|info|debug)\]/
+  @noise ~r/^(?:route |mise WARN |lagrange-[\w-]+: |lane-gate: |\{"name"|error: Repository lacks|error: [0-9a-f]{40}\b)|\[(?:error|warning|notice|info|debug)\]/
   @token ~r/[A-Za-z0-9+=:]{40,}/
   @shown 300
 
@@ -122,6 +122,11 @@ defmodule Lagrange.Loop.GateClass do
         Gatehouse.Events.signature(cause <> ": " <> String.replace(key, @token, "<token>")),
       "outside" => outside
     }
+
+  @doc "Whether each line of `log` is a gate's preamble, so it says nothing of the tree."
+  @spec noise?(String.t()) :: boolean()
+  def noise?(log),
+    do: log |> String.split("\n") |> Enum.all?(&(String.trim(&1) == "" or &1 =~ @noise))
 
   defp error_line(log) do
     log
