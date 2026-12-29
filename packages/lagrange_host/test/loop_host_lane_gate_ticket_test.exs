@@ -219,6 +219,8 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     end
   end
 
+  # Six gates in a row: under a full host one of them took 18 s on 2026-12-29.
+  @tag timeout: 300_000
   @tag scenario: "deployment/FR-12262/S1"
   test "an attached run that waits goes before five detached runs that came later", %{
     tmp_dir: dir,
@@ -232,7 +234,7 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     release(holder)
 
     assert_receive {^port, {:exit_status, 0}}, 60_000
-    eventually(fn -> length(ran(dir)) == 6 end)
+    eventually(fn -> length(ran(dir)) == 6 end, 1800)
     assert ["ran attached main" | rest] = ran(dir)
     assert Enum.sort(rest) == for(n <- 1..5, do: "ran precommit #{n}")
     eventually(fn -> queue(dir) == [] end)
