@@ -49,15 +49,41 @@ defmodule Gatehouse.CodeLinks do
           stderr_to_stdout: true
         )
 
-      if File.regular?(out), do: record(File.read!(out), opts[:store] || Store.default(root))
+      if File.regular?(out),
+        do: reporting(fn -> record(out, opts[:store] || Store.default(root)) end)
+
       result
     end)
   end
 
-  defp record(facts, store) do
-    facts |> :erlang.binary_to_term() |> Record.write(dir(store), :compiled)
+  @doc """
+  Traces the scripts the test run `run` loads from now on, and records each
+  at the end of its suite, with the modules its configuration names.
+  """
+  @spec attach(map()) :: :ok
+  def attach(run) do
+    reporting(fn ->
+      %{root: root, store: store} = run
+      [{tracer, _} | _] = Code.compile_file(tracer())
+      tracer.start(root)
+      %{file: file, config: config} = tracer.facts().project
+      [file | config] = Enum.map([file | config], &Path.relative_to(&1, root, force: true))
+      Record.configuration(root, dir(store), file, config)
+
+      ExUnit.after_suite(fn _result ->
+        reporting(fn -> Record.write(tracer.facts(), dir(store), :loaded) end)
+      end)
+    end)
+  end
+
+  defp record(out, store),
+    do: out |> File.read!() |> :erlang.binary_to_term() |> Record.write(dir(store), :compiled)
+
+  defp reporting(fun) do
+    fun.()
+    :ok
   rescue
-    error -> Mix.shell().error("code links: no records: #{Exception.message(error)}")
+    error -> IO.puts(:stderr, "code links: no records: #{Exception.message(error)}")
   end
 
   defp tracer, do: Application.app_dir(:gatehouse, "priv/code_links/tracer.ex")

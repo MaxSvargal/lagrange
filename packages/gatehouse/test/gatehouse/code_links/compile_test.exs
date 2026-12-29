@@ -1,0 +1,101 @@
+defmodule Gatehouse.CodeLinks.CompileTest do
+  # protects: testing/FR-12202, a compile that leaves no record widens every selection
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.CodeLinks
+  alias Gatehouse.CodeLinks.Record
+  alias Gatehouse.Tests.{Affected, Closure, Lanes, Store}
+
+  @moduletag timeout: 300_000
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @ebin Path.dirname(to_string(:code.which(Gatehouse.Tests.Recorder)))
+
+  @env [
+    {"MIX_ENV", "test"},
+    {"MIX_DEPS_PATH", nil},
+    {"MIX_BUILD_PATH", nil},
+    {"MIX_BUILD_ROOT", nil}
+  ]
+
+  defp project!(root, files) do
+    files =
+      Map.put(files, "mix.exs", """
+      defmodule Scratch.MixProject do
+        use Mix.Project
+        def project, do: [app: :scratch, version: "0.1.0", deps: []]
+      end
+      """)
+
+    for {path, body} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(root, path)))
+      File.write!(Path.join(root, path), body)
+    end
+
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
+  end
+
+  defp records(root) do
+    dir = CodeLinks.dir(Store.default(root))
+
+    dir
+    |> File.ls!()
+    |> Enum.map(&(dir |> Path.join(&1) |> File.read!() |> :erlang.binary_to_term()).file)
+    |> Enum.sort()
+  end
+
+  @tag scenario: "testing/FR-12202/S3"
+  test "a file the step compiles and a test file a run loads have one record each", %{
+    tmp_dir: root
+  } do
+    project!(root, %{
+      ".gitignore" => "_build\ndeps\n",
+      "lib/a.ex" => "defmodule A do\n  def run, do: :ok\nend\n",
+      "test/test_helper.exs" => """
+      Code.prepend_path(#{inspect(@ebin)})
+      Gatehouse.Tests.Recorder.attach()
+      Code.require_file("support/fixture.exs", __DIR__)
+      ExUnit.start()
+      """,
+      "test/support/fixture.exs" => "defmodule Fixture do\n  def run, do: A.run()\nend\n",
+      "test/a_test.exs" => """
+      defmodule ATest do
+        use ExUnit.Case
+        test "a", do: assert(Fixture.run() == :ok)
+      end
+      """
+    })
+
+    store = Store.default(root)
+    selection = root |> Closure.build() |> then(&Affected.selection(&1, store, &1.tests))
+    lanes = [{"scratch", "", [], [{"GATEHOUSE_TEST_PASSES", selection.run} | @env]}]
+
+    Lanes.compile_lane_dirs(lanes, root, nil, 1)
+    assert records(root) == ["lib/a.ex"]
+
+    assert :ok = Lanes.run(lanes, selection, root: root, compile: false)
+
+    assert records(root) ==
+             ["lib/a.ex", "mix.exs", "test/a_test.exs", "test/support/fixture.exs"]
+
+    assert %{"test/a_test.exs" => record} =
+             Record.read(root, CodeLinks.dir(store), ["test/a_test.exs"])
+
+    assert {{ATest, {:"test a", 1}}, :call, {Fixture, {:run, 0}}, 3} in record.links
+  end
+
+  test "a tracer that fails names the file and the compile passes", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => """
+      defmodule A do
+        :ets.delete(Gatehouse.CodeLinks.Tracer)
+        def run, do: String.length("a")
+      end
+      """
+    })
+
+    assert {output, 0} = CodeLinks.compile(["mix", "compile"], root: root, cd: root, env: @env)
+    assert output =~ ~r"code links: \S*lib/a.ex has no record: "
+    assert File.regular?(Path.join(root, "_build/test/lib/scratch/ebin/Elixir.A.beam"))
+    refute File.dir?(CodeLinks.dir(Store.default(root)))
+  end
+end

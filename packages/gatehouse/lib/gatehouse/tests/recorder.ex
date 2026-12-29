@@ -50,6 +50,8 @@ defmodule Gatehouse.Tests.Recorder do
         formatters: formatters ++ [__MODULE__],
         exclude: Keyword.get(configuration, :exclude, []) ++ Derived.exclude(run)
       )
+
+      Gatehouse.CodeLinks.attach(run)
     end
 
     :ok

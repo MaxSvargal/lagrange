@@ -1,11 +1,3 @@
-Code.require_file("support/fixture.exs", __DIR__)
-Code.require_file("support/mutation_fixture.exs", __DIR__)
-Code.require_file("support/git_fixture.exs", __DIR__)
-Code.require_file("support/ports.exs", __DIR__)
-Code.require_file("support/heavy_queue_fixture.exs", __DIR__)
-Code.require_file("support/heavy_seats_fixture.exs", __DIR__)
-Code.require_file("support/one_compile_fixture.exs", __DIR__)
-Code.require_file("support/commit_gate_fixture.exs", __DIR__)
 Mix.shell(Mix.Shell.Process)
 
 # A test takes the heavy-run seats it sets up, never the host's: a host
@@ -34,6 +26,15 @@ Gatehouse.Config.put_override(:loadavg, 0.5)
 scratch? = System.get_env("LAGRANGE_PREPUSH") || System.get_env("GATEHOUSE_SCRATCH_PROJECT")
 
 Gatehouse.Tests.Recorder.attach()
+
+Code.require_file("support/fixture.exs", __DIR__)
+Code.require_file("support/mutation_fixture.exs", __DIR__)
+Code.require_file("support/git_fixture.exs", __DIR__)
+Code.require_file("support/ports.exs", __DIR__)
+Code.require_file("support/heavy_queue_fixture.exs", __DIR__)
+Code.require_file("support/heavy_seats_fixture.exs", __DIR__)
+Code.require_file("support/one_compile_fixture.exs", __DIR__)
+Code.require_file("support/commit_gate_fixture.exs", __DIR__)
 
 # A test takes the heavy-run seats it sets up, never the host's: the attach
 # cleared the host's heavy-run binding (`testing/FR-1231`, `testing/FR-1404`).

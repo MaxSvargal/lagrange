@@ -8,7 +8,16 @@
   Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:149 -- "testing/FR-12202/S2 a configuration gives its module names and no other value"
   Fault-injection: packages/gatehouse/lib/gatehouse/code_links/definitions.ex:112 -- `run/2` ignores the macro events
   Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:56 -- "testing/FR-12202/S1 a call through a macro and one through an import both link"
-- [ ] 1.2 Load the tracer in the compile step and in `Gatehouse.Tests.Recorder.attach/0`, and store the records beside the passes. Record here, as `MEASURED <date>` with the host, the time of a full compile of `packages/gatehouse` with and without it, and of a compile after one changed file. Rung: `case`. Oracle: a file compiled once by the step and a test file loaded once by a run each have one record. Fault-injection plan: raise inside the tracer, and the compile still passes and names the file. Verify that the full compile grows by at most 40 %. {tier: standard} {after: 1.1}
+- [x] 1.2 Load the tracer in the compile step and in `Gatehouse.Tests.Recorder.attach/0`, and store the records beside the passes. Record here, as `MEASURED <date>` with the host, the time of a full compile of `packages/gatehouse` with and without it, and of a compile after one changed file. Rung: `case`. Oracle: a file compiled once by the step and a test file loaded once by a run each have one record. Fault-injection plan: raise inside the tracer, and the compile still passes and names the file. Verify that the full compile grows by at most 40 %. {tier: standard} {after: 1.1}
+  MEASURED 2026-12-29 on an Apple M3 Max with 14 cores, shared with other sessions, `mix compile` of `packages/gatehouse` in the test environment, writing the records included, runs with and without the tracer interleaved. The load average over a minute was 37 to 184, so wall time varies more between equal runs than between the two kinds; processor time is the steadier figure.
+  - Full compile, 382 files, processor time, 5 runs each: median 24.03 s without, 25.19 s with, 5 % more. Wall time of the same runs: 11.72 s without, 13.81 s with, 18 % more.
+  - Full compile, wall time, 7 runs each before that: median 17.31 s without (7.37 to 24.04), 13.51 s with (8.70 to 28.81).
+  - After one changed file, which compiles 3, wall time, 7 runs each: median 2.60 s without (1.59 to 5.03), 2.23 s with (1.96 to 3.31).
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/code_links` passes, 8 tests; the full compile grows by less than 40 %.
+  Fault-injection: packages/gatehouse/priv/code_links/tracer.ex:37 -- `trace/2` without its rescue, so what the tracer raises reaches the compiler
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/compile_test.exs:86 -- "a tracer that fails names the file and the compile passes"
+  Fault-injection: packages/gatehouse/priv/code_links/tracer.ex:67 -- `count/4` raises on each remote call; the compile exits 0 and names the file, which gets no record
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/compile_test.exs:47 -- "a file the step compiles and a test file a run loads have one record each"
 
 ## 2. The graph
 

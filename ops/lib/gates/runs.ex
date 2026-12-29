@@ -128,7 +128,11 @@ defmodule Ops.Gates.Runs do
         strict(project) ++ force(root, project, marked)
 
     {output, status} =
-      System.cmd(mix, args, cd: Path.join(root, project), env: env, stderr_to_stdout: true)
+      Gatehouse.CodeLinks.compile([mix | args],
+        root: root,
+        cd: Path.join(root, project),
+        env: env
+      )
 
     {project, status, output}
   end

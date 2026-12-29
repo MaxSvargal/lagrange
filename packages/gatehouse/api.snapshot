@@ -64,6 +64,7 @@ fun Gatehouse.Clone.copy/2
 fun Gatehouse.Clone.copy/3
 fun Gatehouse.Clone.full_copy/1
 fun Gatehouse.Clone.full_copy/2
+fun Gatehouse.CodeLinks.attach/1
 fun Gatehouse.CodeLinks.compile/2
 fun Gatehouse.CodeLinks.dir/1
 fun Gatehouse.Config.ash_domains/1
