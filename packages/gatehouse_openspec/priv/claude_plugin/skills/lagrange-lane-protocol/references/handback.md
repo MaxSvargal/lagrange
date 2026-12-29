@@ -45,6 +45,16 @@ the orchestrator requests: it pushes `HEAD` to your `lane/NAME` branch on
 prints the hand-back block with the pushed head. Use that head in the
 final message. It is the only push a lane makes.
 
+## A contract test after approval
+
+Write a contract test that the approved contract names and lacks to the
+change's proposed tests folder (`proposed/contract/`), never to
+`contract/`. Name the command for the orchestrator under **Open
+questions**: `mix gatehouse.openspec.approve CHANGE --by orchestrator
+--reapprove --commit`. It moves the file and keeps the status; it refuses
+a file no contract names and one that would overwrite an approved test.
+(check: `approve.late_test`)
+
 ## Hand-back, field by field
 
 - **Head**: the full sha of your last commit and the branch. Check it

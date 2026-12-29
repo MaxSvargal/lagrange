@@ -173,6 +173,13 @@ from them; `mix gates.check` fails on a step with no fix.
   pass line names that commit. A lost task stays a finding.
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)
 
+- **A contract test written after approval goes through `--reapprove`**
+  (`verification/FR-1117`): an agent writes it to the change's
+  `proposed/contract/`, never to `contract/`, and the hand-back names
+  `mix gatehouse.openspec.approve CHANGE --by orchestrator --reapprove
+  --commit`, which moves it when the contract names it and keeps the status.
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_test.exs)
+
 ### Debt
 
 - **A debt marker the work adds carries its annotation**
