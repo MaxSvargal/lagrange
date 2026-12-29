@@ -3,9 +3,9 @@
 - [ ] 1.1 Set the hooks in every landing command and run the commit hook's guards over the range; `landing/FR-010/S1` and `S2` in `packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs`. {tokens: 20000} {tier: standard}
 - [ ] 1.2 Answer a dry run per branch, leave a red branch out and hold a branch by patch id; `landing/FR-011/S1` to `S3` in the same file. {tokens: 40000} {tier: standard}
 
-## 2. The loop (`coding-loop/FR-12415`, `coding-loop/FR-12416`)
+## 2. The loop (`coding-loop/FR-12417`, `coding-loop/FR-12416`)
 
-- [ ] 2.1 Name the run in each commit a landing makes, heal each such commit, and keep one item; `coding-loop/FR-12415/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs`. {tokens: 30000} {tier: standard}
+- [ ] 2.1 Name the run in each commit a landing makes, heal each such commit, and keep one item; `coding-loop/FR-12417/S1` to `S3` in `packages/lagrange_loop/test/lagrange/loop/heal_unpushed_test.exs`. {tokens: 30000} {tier: standard}
 - [ ] 2.2 Read the session's record before a run counts as silent; `coding-loop/FR-12416/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/silent_run_test.exs`. {tokens: 20000} {tier: standard}
 
 ## 3. The tree check (`verification/FR-10637`)

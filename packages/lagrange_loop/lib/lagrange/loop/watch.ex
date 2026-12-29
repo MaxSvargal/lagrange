@@ -3020,7 +3020,7 @@ defmodule Lagrange.Loop.Watch do
     Inbox.close(root, "diverged:")
   end
 
-  # coding-loop/FR-12415: a base `diverged/5` already named gets no second item;
+  # coding-loop/FR-12417: a base `diverged/5` already named gets no second item;
   # one it cannot judge (no upstream set) is named here until it follows again.
   defp land_follow(root, base, push) do
     followed = Lagrange.Loop.Land.follow(root, base, push)
@@ -3230,7 +3230,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  # coding-loop/FR-1645, coding-loop/FR-12415: a non-merge commit is the
+  # coding-loop/FR-1645, coding-loop/FR-12417: a non-merge commit is the
   # runner's only with its `Loop-Run:` trailer; a merge's local-only parents
   # are listed and tested on their own.
   defp runner_commit?(commit, email) do

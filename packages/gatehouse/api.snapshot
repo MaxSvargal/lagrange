@@ -193,6 +193,7 @@ fun Gatehouse.Handback.loop_host/1
 fun Gatehouse.Handback.main/1
 fun Gatehouse.Handback.main/2
 fun Gatehouse.Handback.main/3
+fun Gatehouse.Handback.remote_base/1
 fun Gatehouse.Handback.run/1
 fun Gatehouse.Handback.run/2
 fun Gatehouse.Kit.catalogue/1
@@ -356,6 +357,7 @@ fun Gatehouse.StaticCheck.run/1
 fun Gatehouse.StaticCheck.run/2
 fun Gatehouse.StaticCheck.run/3
 fun Gatehouse.StaticCheck.steps/1
+fun Gatehouse.StaticCheck.steps/2
 fun Gatehouse.StaticCheck.unparsed/1
 fun Gatehouse.StaticCheck.unparsed/2
 fun Gatehouse.Step.load/1
