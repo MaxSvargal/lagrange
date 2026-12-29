@@ -11,15 +11,20 @@ defmodule Gatehouse.HotfixLand do
   (`landing/FR-009`): on a detached `main` it merges each branch, a branch that
   conflicts skipped and named, rewrites the `merge=regenerate` files by their
   `merge_writers:`, formats, and runs the same checks once over all of them. A
-  `main` that moved is merged and proved again, three times in all. After the
+  `main` that moved is merged and proved again, three times in all. A batch that
+  is red is merged again one branch at a time, and the branch that turns it red is
+  left out (`landing/FR-011`). After the
   push `land: [prove: COMMAND]` is queued as a heavy run, not waited on.
+
+  Every landing sets the hooks of the tree it works in and runs the commit hook's
+  guards over the whole range it pushes (`landing/FR-010`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.{Base, Config, Events, Gates, Githooks, MergeDrivers}
   alias Gatehouse.Handback.Slot
   alias Gatehouse.MergeDrivers.Append
-  alias Gatehouse.Tests.{Affected, Store}
+  alias Gatehouse.Tests.{Affected, Closure, Store}
 
   @switches [
     remote: :string,
@@ -28,9 +33,10 @@ defmodule Gatehouse.HotfixLand do
     skip_tests: :boolean,
     dry_run: :boolean
   ]
-  @steps ~w(clean fetch batch merge deps regenerate compile format ash_sections static openspec tests
-            rehearse refetch tree_check push prove)a
+  @steps ~w(clean fetch batch merge deps regenerate compile format ash_sections static guards openspec
+            tests rehearse refetch tree_check push prove)a
   @batch ~w(batch deps regenerate format openspec prove)a
+  @proofs ~w(deps regenerate compile format ash_sections static guards openspec)a
   @tries 3
   @codes %{
     clean: 3,
@@ -48,11 +54,13 @@ defmodule Gatehouse.HotfixLand do
     deps: 18,
     regenerate: 17,
     format: 19,
-    openspec: 20
+    openspec: 20,
+    guards: 21
   }
   @rehearsal_message "Rehearse the open changes on the hotfix's tree"
   @format_message "Format the landed files"
   @tail 30
+  @shown 5
 
   @type opts :: %{
           optional(:branches) => [String.t()],
@@ -166,7 +174,9 @@ defmodule Gatehouse.HotfixLand do
       old: nil,
       tries: @tries,
       merged: [],
-      skipped: []
+      skipped: [],
+      apart: false,
+      told: []
     }
 
     if batch?(opts), do: alone(root, fn -> walk(plan(opts), ctx) end), else: walk(plan(opts), ctx)
@@ -192,7 +202,10 @@ defmodule Gatehouse.HotfixLand do
     end
   end
 
-  defp walk([], ctx), do: finish(ctx)
+  defp walk([], ctx) do
+    answer(ctx)
+    finish(ctx)
+  end
 
   defp walk([step | rest], ctx) do
     case step(step, ctx) do
@@ -214,10 +227,56 @@ defmodule Gatehouse.HotfixLand do
         {:error, code(step)}
 
       {:error, line, detail} ->
-        say(line)
-        if detail != "", do: say(tail(detail))
-        {:error, code(step)}
+        if step in @proofs and match?(%{apart: false, merged: [_, _ | _]}, ctx) do
+          say(line <> "; merging one branch at a time")
+          back(ctx.root, "HEAD")
+          steps = Enum.drop_while(plan(ctx.opts), &(&1 != :batch))
+          walk(steps, %{ctx | apart: true, merged: [], skipped: [], told: []})
+        else
+          answer(ctx)
+          say(line)
+          if detail != "", do: say(tail(detail))
+          {:error, code(step)}
+        end
     end
+  end
+
+  # A dry run's answer: one line per branch, a merged one with its own commits and the tests that cover them.
+  defp answer(%{told: []}), do: :ok
+
+  defp answer(ctx) do
+    graph =
+      if ctx.merged != [], do: quiet(fn -> Affected.graph(ctx.root, Store.default(ctx.root)) end)
+
+    Enum.each(ctx.told, fn
+      {line, nil} ->
+        say(line)
+
+      {line, ref} ->
+        {out, 0} = git(ctx.root, ["diff", "--name-only", "--no-renames", ctx.old <> "..." <> ref])
+        changed = String.split(out, "\n", trim: true)
+        tests = for {test, _cause} <- Closure.affected_in(graph, changed, base: ctx.old), do: test
+        say(line <> covering(tests))
+    end)
+  end
+
+  defp covering([]), do: "; no test covers it"
+
+  defp covering(tests) do
+    {shown, more} = tests |> Enum.uniq() |> Enum.split(@shown)
+
+    "; tests " <>
+      Enum.join(shown, ", ") <> if(more == [], do: "", else: " and #{length(more)} more")
+  end
+
+  defp tell(ctx, line, ref \\ nil)
+
+  defp tell(%{opts: %{dry_run: true}} = ctx, line, ref),
+    do: %{ctx | told: ctx.told ++ [{line, ref}]}
+
+  defp tell(ctx, line, _ref) do
+    say(line)
+    ctx
   end
 
   # What landed is on main; the status says a branch stayed out.
@@ -288,7 +347,7 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp step(:regenerate, ctx) do
-    case MergeDrivers.regenerate(ctx.root, ctx.old, [{"MIX_ENV", Atom.to_string(Mix.env())}]) do
+    case MergeDrivers.regenerate(ctx.root, ctx.old, derived_env()) do
       :ok -> {:ok, "regenerate: generated files current on the merged tree", ctx}
       {:error, out} -> {:error, "regenerate: red", out}
     end
@@ -336,9 +395,7 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp step(:ash_sections, ctx) do
-    env = [{"MIX_ENV", Atom.to_string(Mix.env())}]
-
-    case Gatehouse.MergeDrivers.ash_sections(ctx.root, env) do
+    case MergeDrivers.ash_sections(ctx.root, derived_env()) do
       :ok -> {:ok, "ash_sections: current on the merged tree", ctx}
       {:error, out} -> {:error, "ash_sections: the regeneration failed", out}
     end
@@ -354,6 +411,21 @@ defmodule Gatehouse.HotfixLand do
 
       {:error, found} ->
         {:error, "static: red on the merged tree", Enum.map_join(found, "\n", & &1.message)}
+    end
+  end
+
+  # The commit hook's own guards, over every commit of the range: a commit made without the hook meets them here.
+  defp step(:guards, ctx) do
+    case mix(ctx.root, ["gatehouse.step", "readonly,test_integrity"], [
+           {"GATEHOUSE_BASE", ctx.old}
+         ]) do
+      {_out, 0} ->
+        {:ok,
+         "guards: #{commits(ctx.root, ctx.old, "HEAD")} commits pass the commit hook's guards",
+         ctx}
+
+      {out, _status} ->
+        {:error, "guards: red over the range", out}
     end
   end
 
@@ -437,6 +509,7 @@ defmodule Gatehouse.HotfixLand do
 
     with {_out, 0} <- git(ctx.root, ["fetch", "-q", "--prune", ctx.remote, refspec]),
          :ok <- Githooks.merge_drivers(ctx.root) do
+      Githooks.install(ctx.root)
       {:ok, rev(ctx.root, ctx.ref)}
     else
       {:error, names} -> missing(ctx.root, names)
@@ -465,21 +538,64 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp join({branch, ref}, ctx) do
-    if match?({_, 0}, git(ctx.root, ["merge-base", "--is-ancestor", ref, "HEAD"])) do
-      say("HELD #{branch}")
-      ctx
+    if held?(ctx.root, ref) do
+      tell(ctx, "HELD #{branch}")
     else
-      case merge(ctx.root, ref, ["--no-ff"]) do
-        {:ok, _files} ->
-          say("MERGED #{branch}")
-          %{ctx | merged: ctx.merged ++ [branch]}
+      before = rev(ctx.root, "HEAD")
 
+      with {:ok, _files} <- merge(ctx.root, ref, ["--no-ff"]),
+           {:ok, ctx} <- proved(ctx) do
+        own = if ctx.opts.dry_run, do: ": #{commits(ctx.root, ctx.old, ref)} commits", else: ""
+        tell(%{ctx | merged: ctx.merged ++ [branch]}, "MERGED #{branch}#{own}", ref)
+      else
         {:conflict, files, _out} ->
-          say("CONFLICT #{branch}: #{Enum.join(files, ", ")}")
-          %{ctx | skipped: ctx.skipped ++ [branch]}
+          leave(ctx, branch, "CONFLICT #{branch}: #{Enum.join(files, ", ")}")
+
+        {:error, line, detail} ->
+          back(ctx.root, before)
+          finding = detail |> String.split("\n", trim: true) |> List.first("")
+          leave(ctx, branch, "RED #{branch}: #{line}: #{String.slice(finding, 0, 200)}")
       end
     end
   end
+
+  # The landing's own steps judge the commits it derives, so their commit hook runs no gate.
+  defp derived_env,
+    do: [{"MIX_ENV", Atom.to_string(Mix.env())}, {"GATEHOUSE_IN_HOOK", "1"}]
+
+  defp back(root, rev) do
+    {_, 0} = git(root, ["reset", "-q", "--hard", rev])
+    {_, 0} = git(root, ["clean", "-fdq", "-e", "_build", "-e", "deps"])
+  end
+
+  defp leave(ctx, branch, line), do: tell(%{ctx | skipped: ctx.skipped ++ [branch]}, line)
+
+  # The branch is an ancestor, or each of its commits is on main under another hash (`landing/FR-011`).
+  defp held?(root, ref) do
+    match?({_, 0}, git(root, ["merge-base", "--is-ancestor", ref, "HEAD"])) or
+      case git(root, ["cherry", "HEAD", ref]) do
+        {out, 0} when out != "" -> not (out =~ ~r/^\+/m)
+        _ -> false
+      end
+  end
+
+  defp proved(%{apart: false} = ctx), do: {:ok, ctx}
+
+  defp proved(ctx) do
+    Enum.reduce_while(@proofs, {:ok, ctx}, fn step, {:ok, ctx} ->
+      case step(step, ctx) do
+        {:ok, _line, ctx} -> {:cont, {:ok, ctx}}
+        red -> {:halt, red}
+      end
+    end)
+  end
+
+  defp commits(root, from, to),
+    do:
+      root
+      |> git(["rev-list", "--count", "--no-merges", from <> ".." <> to])
+      |> elem(0)
+      |> String.trim()
 
   defp merge(root, ref, flags \\ []) do
     merge = ["-c", "core.hooksPath=/dev/null", "merge", "-q", "--no-edit"] ++ flags

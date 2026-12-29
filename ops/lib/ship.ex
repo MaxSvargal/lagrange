@@ -405,9 +405,15 @@ defmodule Ops.Ship do
     end
   end
 
+  # A fresh clone names no hooks (`landing/FR-010`).
+  defp hooks(root) do
+    Gatehouse.Githooks.install(root)
+    :ok
+  end
+
   defp fetch(ctx) do
     case cmd(ctx.root, ["fetch", "--prune", "origin"], ctx.env) do
-      {_, 0} -> :ok
+      {_, 0} -> hooks(ctx.root)
       {out, _} -> {:error, "fetch origin failed in #{ctx.root}:\n" <> String.trim(out)}
     end
   end
