@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.StewardBacklogTest do
 
   import Lagrange.Loop.Test.StewardCase, only: [log_rows: 1, pass: 2]
 
-  alias Lagrange.Loop.Steward.Digest
+  alias Lagrange.Loop.Steward.{Digest, Repository}
   alias Lagrange.Loop.Store.Loop
 
   @index "openspec/changes/archive/INDEX.tsv"
@@ -107,6 +107,14 @@ defmodule Lagrange.Loop.StewardBacklogTest do
     assert open(ctx) == ["add-x", "add-y"]
     assert listed(ctx) =~ "add-x stays open: a live loop runs it"
     refute listed(ctx) =~ "add-y"
+  end
+
+  # `coding-loop/FR-12414`: the steward looks for lanes in these checkouts.
+  test "the checkouts of a repository's loops are named once, the newest loop's first" do
+    for {root, at} <- Enum.with_index(~w(/a/shop /b/shop /a/shop /a/workshop)),
+        do: Ash.create!(Loop, %{repo_root: root, changes: ["add-#{at}"]}, action: :start)
+
+    assert Repository.loop_checkouts("shop") == ~w(/a/shop /b/shop)
   end
 
   test "a landing that fails leaves the change open and says why", %{dir: dir} do

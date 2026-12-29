@@ -7,7 +7,10 @@ defmodule Lagrange.Loop.Steward.Repository do
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Store.Loop
 
   @doc "The name of the repository `root` is a checkout of."
   @spec name(Path.t()) :: String.t()
@@ -44,6 +47,19 @@ defmodule Lagrange.Loop.Steward.Repository do
       true ->
         {:ok, Git.run!(path, ["rev-parse", "--show-toplevel"])}
     end
+  end
+
+  @doc "The checkouts the loops of the repository `name` run in, the newest loop's first."
+  @spec loop_checkouts(String.t()) :: [Path.t()]
+  def loop_checkouts(name) do
+    Loop
+    |> Ash.Query.filter(fragment("? LIKE '%/' || ?", repo_root, ^name))
+    |> Ash.Query.distinct(:repo_root)
+    |> Ash.Query.distinct_sort(inserted_at: :desc)
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.select([:repo_root])
+    |> Ash.read!()
+    |> Enum.map(& &1.repo_root)
   end
 
   @doc "Whether the checkout at `root` has a remote `origin`."
