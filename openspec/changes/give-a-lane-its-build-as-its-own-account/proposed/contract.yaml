@@ -4,9 +4,9 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: testing/FR-12201/S1
+  - id: testing/FR-12277/S1
     test: test/gatehouse/open_spec/lane_new_reuse_build_test.exs
     app: gatehouse_openspec
-  - id: testing/FR-12201/S2
+  - id: testing/FR-12277/S2
     test: test/gatehouse/open_spec/lane_new_reuse_build_test.exs
     app: gatehouse_openspec

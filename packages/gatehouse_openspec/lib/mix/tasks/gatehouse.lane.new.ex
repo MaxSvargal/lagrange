@@ -21,7 +21,7 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   the lane's dependencies are checked against its `mix.lock` and fetched once
   when they do not match; `--no-ready` skips that (`coding-loop/FR-832`).
   `--account ACCOUNT` names the host account that works in the lane: its build is
-  copied once, as that account, which then owns it (`testing/FR-12201`).
+  copied once, as that account, which then owns it (`testing/FR-12277`).
   It first waits its turn in the host's waiting room (`testing/FR-9332`), ranked by
   the change's value, until the host has room for a lane; a deferred change takes no place.
 

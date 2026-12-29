@@ -6,13 +6,13 @@
 
 ## 2. Conditions that are over
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-12420/S1` and `S2` first in the same file; red on the base, where `Inbox.clear/1` leaves the person's rows and `Inbox.close_ended/1` reads one checkout. Then widen both filters and call them from the tick. {tokens: 40000} {tier: standard}
+- [ ] 2.1 After 1.1, write `coding-loop/FR-12431/S1` and `S2` first in the same file; red on the base, where `Inbox.clear/1` leaves the person's rows and `Inbox.close_ended/1` reads one checkout. Then widen both filters and call them from the tick. {tokens: 40000} {tier: standard}
   Verify: the test file green.
   Fault-injection plan: the reset time ignored, then the filter on `repo_root` put back; S1 and S2 fail.
 
 ## 3. A class in one call
 
-- [ ] 3.1 After 2.1, write `coding-loop/FR-12421/S1` and `S2` first in the same file. Then add `--match`, `--dry-run` and `--apply` to `decide`, as one filter and one bulk update. {tokens: 40000} {tier: standard}
+- [ ] 3.1 After 2.1, write `coding-loop/FR-12432/S1` and `S2` first in the same file. Then add `--match`, `--dry-run` and `--apply` to `decide`, as one filter and one bulk update. {tokens: 40000} {tier: standard}
   Verify: the test file green.
   Fault-injection plan: `--dry-run` applies; the person's items not left out; S1 and S2 fail.
 

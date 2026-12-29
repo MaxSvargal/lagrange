@@ -14,8 +14,8 @@ the counts of that day, three things stay open:
 ## What Changes
 
 - **`coding-loop/FR-12419`: one row per machine cause and repository**, with the count and the changes.
-- **`coding-loop/FR-12420`: a row whose condition is over closes at the next tick**, whoever it is addressed to.
-- **`coding-loop/FR-12421`: `decide --match KIND[,KEY-GLOB] ANSWER --dry-run|--apply`** settles a class in one call.
+- **`coding-loop/FR-12431`: a row whose condition is over closes at the next tick**, whoever it is addressed to.
+- **`coding-loop/FR-12432`: `decide --match KIND[,KEY-GLOB] ANSWER --dry-run|--apply`** settles a class in one call.
 
 ## Consumers
 
@@ -43,7 +43,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-12419`, `coding-loop/FR-12420` and `coding-loop/FR-12421`.
+- `coding-loop`: adds `coding-loop/FR-12419`, `coding-loop/FR-12431` and `coding-loop/FR-12432`.
 
 ## Impact
 

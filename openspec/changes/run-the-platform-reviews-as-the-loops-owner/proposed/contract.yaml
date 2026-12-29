@@ -7,9 +7,9 @@ scenarios:
   - id: deployment/FR-12265/S1
     test: test/loop_host_steward_test.exs
     app: lagrange_host
-  - id: coding-loop/FR-12423/S1
+  - id: coding-loop/FR-12433/S1
     test: test/lagrange/loop/review_daily_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-12423/S2
+  - id: coding-loop/FR-12433/S2
     test: test/lagrange/loop/review_daily_test.exs
     app: lagrange_loop

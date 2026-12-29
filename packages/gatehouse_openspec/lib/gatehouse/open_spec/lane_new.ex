@@ -50,7 +50,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   it as `LAGRANGE_PATH`, `verification/FR-1300`), and `:no_ready` (true skips
   the readiness check that follows the preparation, `coding-loop/FR-832`), and
   `:account` (the host account that works in the lane: the build is copied and the
-  lane prepared as that account, `testing/FR-12201`; `:as` holds the options
+  lane prepared as that account, `testing/FR-12277`; `:as` holds the options
   of `Gatehouse.Executable.as/3`).
   A created worktree appends `lane_setup`, the seconds of each stage and
   whether its build was warm (`verification/FR-1352`).
@@ -170,7 +170,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  # testing/FR-12201
+  # testing/FR-12277
   defp writable(_dir, nil), do: :ok
 
   defp writable(dir, {account, cfg}) do

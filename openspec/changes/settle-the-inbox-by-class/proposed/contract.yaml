@@ -7,15 +7,15 @@ scenarios:
   - id: coding-loop/FR-12419/S1
     test: test/lagrange/loop/inbox_class_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-12420/S1
+  - id: coding-loop/FR-12431/S1
     test: test/lagrange/loop/inbox_class_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-12420/S2
+  - id: coding-loop/FR-12431/S2
     test: test/lagrange/loop/inbox_class_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-12421/S1
+  - id: coding-loop/FR-12432/S1
     test: test/lagrange/loop/inbox_class_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-12421/S2
+  - id: coding-loop/FR-12432/S2
     test: test/lagrange/loop/inbox_class_test.exs
     app: lagrange_loop

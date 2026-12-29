@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
-  # protects: a lane made from a built checkout compiles only what differs from it, in the session hook's githooks step or after it (testing/FR-9176); a lane for an account is copied and prepared by that account, once (testing/FR-12201)
+  # protects: a lane made from a built checkout compiles only what differs from it, in the session hook's githooks step or after it (testing/FR-9176); a lane for an account is copied and prepared by that account, once (testing/FR-12277)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture

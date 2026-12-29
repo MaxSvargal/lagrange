@@ -8,7 +8,7 @@ lgdebt-1229 measured the second copy at about 30 s and 228 MB per lane.
 
 ## What Changes
 
-- **`testing/FR-12201`: `--account ACCOUNT`.** The command copies the build once, as the account that will compile in it,
+- **`testing/FR-12277`: `--account ACCOUNT`.** The command copies the build once, as the account that will compile in it,
   and prepares the lane as that account. A worktree the account cannot write is refused before the copy.
 
 ## Consumers
@@ -35,7 +35,7 @@ None.
 
 ### Modified Capabilities
 
-- `gates`: adds `testing/FR-12201`.
+- `gates`: adds `testing/FR-12277`.
 
 ## Impact
 
