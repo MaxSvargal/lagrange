@@ -16,6 +16,8 @@ A landing still needs steps a person writes by hand:
 - A run is silent only when its session record is quiet as well (`coding-loop/FR-12434`).
 - `tree_check` takes the newer of the ref and its upstream (`verification/FR-12276`).
 
+The code is in `gatehouse` (the landing), `gatehouse_openspec` (`tree_check`, `lane.push`) and `lagrange_loop` (the heal, the `silent` item).
+
 ## Non-Goals
 
 - A second landing command.
