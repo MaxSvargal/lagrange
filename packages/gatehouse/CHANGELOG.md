@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `package_surface` keeps each call of a file once in its cache: this repository's fell from 201 MB to 7 MB, and `new_exports` no longer passes its heap cap when a change adds a public function (`verification/FR-904`).
 - The coverage recorder credits what a test file runs while a reading is taken to that file (`testing/FR-1381`): a file that ended meanwhile lost it.
 - `mix gatehouse.reach --against-runs` runs each test file whose coverage record holds a module its closure lacks once more alone, and prints each module that runs again. `--write` adds them to `tests: [recorded_links:]` (default `ops/baselines/recorded_links.tsv`), whose rows the node closure takes as links (`testing/FR-12206`). A row whose whole module another source gives is printed as one to delete.
 - A source that creates a module with the last name of one it writes, as a listener of `Ash.Signals` does, gets a compiler record again (`testing/FR-12202`): it was taken for a source traced only in part.
