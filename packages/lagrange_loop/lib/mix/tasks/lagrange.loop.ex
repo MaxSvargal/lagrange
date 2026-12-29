@@ -166,6 +166,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @stall_bounds [queue_target: 20_000, timeout: 60_000]
 
   @impl Mix.Task
+  def run(["help" | names]),
+    do: Mix.shell().info(Lagrange.Loop.Commands.help(List.first(names)))
+
   def run(args), do: command(args, [])
 
   # `coding-loop/FR-509`: configures the apps without compiling the

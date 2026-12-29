@@ -102,10 +102,10 @@ defmodule Lagrange.Loop.MixAliasTest do
     assert mtimes(dir) == before
   end
 
-  # guards: coding-loop/FR-509 a run unit's stop step `reap` runs on the build as
+  # guards: coding-loop/FR-509 a run unit's stop step `reap`, and `help`, run on the build as
   # it is, stale or not, while another process holds the build lock.
   @tag timeout: 300_000
-  test "reap runs under a held build lock over a stale path dependency", %{tmp_dir: dir} do
+  test "reap and help run under a held build lock over a stale path dependency", %{tmp_dir: dir} do
     dep = Path.join(dir, "loop_dep")
     File.mkdir_p!(Path.join(dep, "lib"))
 
@@ -147,6 +147,11 @@ defmodule Lagrange.Loop.MixAliasTest do
       reap = Task.async(fn -> mix(dir, ["lagrange.loop", "reap", "--loop", "ab12"]) end)
       assert {:ok, {out, 0}} = Task.yield(reap, 60_000) || Task.shutdown(reap, :brutal_kill)
       assert out =~ "loop ran reap --loop ab12"
+      refute out =~ "Compiling"
+
+      help = Task.async(fn -> mix(dir, ["lagrange.loop", "help", "resume"]) end)
+      assert {:ok, {out, 0}} = Task.yield(help, 60_000) || Task.shutdown(help, :brutal_kill)
+      assert out =~ "loop ran help resume"
       refute out =~ "Compiling"
     after
       Port.close(port)

@@ -806,6 +806,12 @@ defmodule Lagrange.Loop.Commands do
         {"deps_drift [--remote NAME] [--base REF]",
          "a lane for each dependency bump the base needs, pushed green or red"}
       ]
+    },
+    %{
+      name: "help",
+      takes: [],
+      mcp: false,
+      usage: [{"help [COMMAND]", "the usage lines of one command, or of every command"}]
     }
   ]
 
@@ -831,9 +837,11 @@ defmodule Lagrange.Loop.Commands do
 
   @doc "The usage block of the task's moduledoc."
   @spec usage_block() :: String.t()
-  def usage_block do
+  def usage_block, do: usage_block(listed())
+
+  defp usage_block(rows) do
     lines =
-      for row <- listed(),
+      for row <- rows,
           {text, summary} <- row.usage,
           do: {"mix lagrange.loop " <> text, summary}
 
@@ -843,6 +851,10 @@ defmodule Lagrange.Loop.Commands do
       "    " <> String.pad_trailing(text, width) <> "  # " <> summary
     end)
   end
+
+  @doc "The usage lines of the command `name`, else of every command."
+  @spec help(String.t() | nil) :: String.t()
+  def help(name), do: usage_block(List.wrap(get(name) || listed()))
 
   @doc "The one line an unknown command prints."
   @spec usage() :: String.t()

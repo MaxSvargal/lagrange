@@ -31,12 +31,25 @@ defmodule Lagrange.Loop.CommandsTest do
     end
   end
 
+  test "coding-loop/FR-437 help names the usage lines of the command it is asked for" do
+    Mix.shell(Mix.Shell.Process)
+    Mix.Tasks.Lagrange.Loop.run(["help", "resume"])
+    assert_received {:mix_shell, :info, [text]}
+    assert switches(text) == taken("resume")
+    refute text =~ "mix lagrange.loop pause"
+
+    Mix.Tasks.Lagrange.Loop.run(["help"])
+    assert_received {:mix_shell, :info, [text]}
+    assert text == Commands.usage_block()
+  end
+
   test "each MCP tool describes every switch its command takes" do
     assert Mcp.tools() == Enum.map(Commands.tools(), & &1.name)
 
     assert Enum.sort(Mcp.tools()) ==
              Enum.sort(
-               for(r <- Commands.listed(), do: r.name) -- ["mcp", "setup", "doctor", "migrate"]
+               for(r <- Commands.listed(), do: r.name) --
+                 ["mcp", "setup", "doctor", "migrate", "help"]
              )
 
     for tool <- Mcp.handle(~s({"jsonrpc":"2.0","id":1,"method":"tools/list"}))["result"]["tools"] do
