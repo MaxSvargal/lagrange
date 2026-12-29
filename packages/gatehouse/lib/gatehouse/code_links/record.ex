@@ -8,7 +8,7 @@ defmodule Gatehouse.CodeLinks.Record do
   reader gets the modules and links of all that hold.
   """
 
-  alias Gatehouse.CodeLinks.Definitions
+  alias Gatehouse.CodeLinks.{Bytecode, Definitions}
 
   @format 3
 
@@ -186,8 +186,8 @@ defmodule Gatehouse.CodeLinks.Record do
     for module <- source.modules,
         not List.keymember?(traced, module, 0) and module not in begun,
         not written?(module, traced, Path.join(root, file)),
-        beam = Path.join(source.ebin, "#{module}.beam"),
-        {:ok, {_, [{~c"Dbgi", chunk}]}} <- [:beam_lib.chunks(to_charlist(beam), [~c"Dbgi"])],
+        {:ok, beam} <- [File.read(Path.join(source.ebin, "#{module}.beam"))],
+        chunk = Bytecode.chunk(beam),
         do: {module, chunk}
   end
 
@@ -204,7 +204,7 @@ defmodule Gatehouse.CodeLinks.Record do
   defp record(_file, [], []), do: nil
 
   defp record(file, modules, events) do
-    decoded = for {module, chunk} <- Enum.sort(modules), do: {module, Definitions.decode(chunk)}
+    decoded = for {module, chunk} <- Enum.sort(modules), do: {module, Bytecode.decode(chunk)}
 
     unless List.keymember?(decoded, nil, 1) do
       by_module = Enum.group_by(events, fn {{_file, {module, _}, _, _, _}, _} -> module end)
