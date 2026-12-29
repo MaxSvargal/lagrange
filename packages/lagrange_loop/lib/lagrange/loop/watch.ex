@@ -1660,15 +1660,23 @@ defmodule Lagrange.Loop.Watch do
 
   # `coding-loop/FR-886`: one notice per live loop whose last event is older than
   # `silent_after` seconds, closed once the loop records an event again; a loop
-  # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`).
+  # whose gate waits for a seat is named as waiting (`coding-loop/FR-12303`), and
+  # the loops that wait for the host to have room share one item.
   defp silent(root, live, silent_after, now) do
     waits = GateWait.open(now)
 
-    keys =
+    late =
       for %{loop: loop} <- live,
           event <- List.wrap(last_event(root, loop)),
           age = DateTime.diff(now, event.inserted_at),
-          age > silent_after do
+          age > silent_after,
+          do: {loop, event, age}
+
+    {roomless, late} = Enum.split_with(late, &roomless?/1)
+    load_wait(root, Enum.map(roomless, &elem(&1, 0)))
+
+    keys =
+      for {loop, event, age} <- late do
         wait = waits[loop.id]
         kind = if wait, do: "seat_wait", else: "silent"
         key = "#{kind}:#{loop.id}"
@@ -1694,6 +1702,35 @@ defmodule Lagrange.Loop.Watch do
       end
 
     for prefix <- ["silent:", "seat_wait:"], do: Inbox.close(root, prefix, keys)
+  end
+
+  defp roomless?({loop, %{kind: "turn_waiting", data: %{"source" => "load"}}, _age}),
+    do: load_holds(loop) != []
+
+  defp roomless?(_late), do: false
+
+  defp load_holds(loop),
+    do: Enum.filter(silent_holds(loop), &String.starts_with?(&1.target, "load:"))
+
+  @load_wait "load_wait:host"
+
+  defp load_wait(root, loops) do
+    ids = loops |> Enum.map(&String.slice(&1.id, 0, 8)) |> Enum.sort() |> Enum.join(", ")
+
+    items =
+      for loop <- Enum.take(loops, 1) do
+        figures = loop |> load_holds() |> Enum.map_join("; ", & &1.reason)
+
+        %{
+          kind: "load_wait",
+          addressee: "orchestrator",
+          key: @load_wait,
+          reason: "#{length(loops)} runs wait for the host to have room (#{ids}): #{figures}",
+          evidence: "mix lagrange.loop status"
+        }
+      end
+
+    Inbox.sync(root, @load_wait, items)
   end
 
   defp last_event(root, loop) do
