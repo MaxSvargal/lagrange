@@ -1,6 +1,6 @@
 ## Why
 
-The steward of a loop host runs from its own checkout of the platform. Only the play of a converge moves that checkout, and since `deployment/FR-12260` a landing that changes no role runs no play. So a landed fix of the steward's code reached the host only with the next change of a role. On 2026-12-30 the host recorded commit `dacc30564a` as converged at 00:45 MSK while the steward ran `4e8cb277d7`, and passed over three lanes whose ticked tasks the new code lands.
+The steward of a loop host runs from its own checkout of the platform (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward.yml:26`). Only the play of a converge moves that checkout, and since `deployment/FR-12260` a landing that changes no role runs no play. So a landed fix of the steward's code reached the host only with the next change of a role. On 2026-12-30 the host recorded commit `dacc30564a` as converged at 00:45 MSK while the steward ran `4e8cb277d7`, and passed over three lanes whose ticked tasks the new code lands.
 
 ## What Changes
 
