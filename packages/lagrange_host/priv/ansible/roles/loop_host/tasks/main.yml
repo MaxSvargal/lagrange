@@ -182,7 +182,7 @@
   ansible.builtin.include_tasks:
     file: steward_checkout.yml
     apply:
-      tags: [steward_checkout]
+      tags: [loop_host, steward_checkout]
   when: lagrange_steward_enabled | bool and 'steward_checkout' in ansible_run_tags
   tags: [steward_checkout]
 

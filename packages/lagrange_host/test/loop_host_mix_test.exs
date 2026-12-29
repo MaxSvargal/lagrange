@@ -858,7 +858,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     units =
       for path <- Path.wildcard(Path.join(@role, "templates/*.service.j2")),
           File.exists?(String.replace_suffix(path, ".service.j2", ".timer.j2")),
-          text = File.read!(path),
+          text = with_includes(path),
           text =~ "mix lagrange.loop",
           do: {Path.basename(path, ".service.j2"), text}
 
@@ -868,6 +868,12 @@ defmodule LagrangeHost.LoopHostMixTest do
       assert text =~ ~r/^Environment=LAGRANGE_MIX_MAX_WAIT_S=0$/m, name
       assert text =~ ~r/^SuccessExitStatus=75$/m == (name != "lagrange-health"), name
     end
+  end
+
+  defp with_includes(path) do
+    Regex.replace(~r/^{% include '([^']+)' %}$/m, File.read!(path), fn _, name ->
+      File.read!(Path.join(Path.dirname(path), name))
+    end)
   end
 
   @tag scenario: "coding-loop/FR-2171/S1"
