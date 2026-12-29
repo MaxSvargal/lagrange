@@ -104,6 +104,26 @@ defmodule Gatehouse.OpenSpec.TaskLedgerGateTest do
     assert {:error, _} = run(dir, gate_result: result(dir, ["test/a_test.exs"]))
   end
 
+  test "verification/FR-10453 a tick whose text quotes a later marker in backticks holds no deferral",
+       %{tmp_dir: dir} do
+    tick(
+      dir,
+      "- [x] 2.2 Add the read-only step.\n",
+      @record <> "  Verify: `deferred?/1` reads `{later: REASON}`.\n"
+    )
+
+    assert run(dir, []) == :ok
+
+    tick(
+      dir,
+      "- [x] 2.2 Add the read-only step.\n",
+      @record <> "  Verify: `deferred?/1` reads it. {later: v3}\n"
+    )
+
+    assert {:error, message} = run(dir, [])
+    assert message =~ "{later:}"
+  end
+
   test "a behaviour tick whose record says its tests did not run is refused in the task gate and by the record check",
        %{tmp_dir: dir} do
     for note <- [
