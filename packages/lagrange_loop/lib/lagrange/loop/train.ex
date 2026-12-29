@@ -273,12 +273,15 @@ defmodule Lagrange.Loop.Train do
   # coding-loop/FR-2070: a failed entry no waiting hand-off names leaves the queue with a
   # `superseded` outcome line and a `train` item naming its head and lane; a lane with
   # uncommitted files stays (coding-loop/FR-10394).
+  # An entry whose owner lives is a run landing one task from its own slot: the run settles it,
+  # and its lane is the slot its next task works in.
   defp superseded(root, config, queue, outcomes, waiting) do
     named = MapSet.new(waiting, & &1.data["branch"])
     intake = get_in(config, [:land, :intake])
 
     for %{"branch" => branch, "head" => head} = entry <- queue,
         not MapSet.member?(named, branch),
+        not Lock.live?(entry["owner"]),
         not (is_binary(intake) and String.starts_with?(branch, intake)),
         match?(
           %{"outcome" => "failed"},

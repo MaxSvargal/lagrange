@@ -351,6 +351,20 @@ defmodule Lagrange.Loop.LandHandoffTest do
       assert File.read!(Path.join(queued["lane"], "lib/c1.ex")) == "uncommitted\n"
     end
 
+    @tag scenario: "coding-loop/FR-2070/S2"
+    test "a failed entry whose run still lives stays in the queue with its lane", %{dir: dir} do
+      root = fixture(dir)
+      {loop, queued} = handed!(root)
+      queued_event!(root, loop, "loop/c/newer", queued["head"])
+      {:ok, _} = Queue.enqueue(root, queued["branch"], lane: queued["lane"], owner: true)
+      failed = Map.take(queued, ["branch", "head", "lane"])
+      Queue.Store.log(Queue.Store.dir(root), Map.put(failed, "outcome", "failed"))
+
+      assert :ok = Train.handed_off(root, push: false)
+      assert [%{"owner" => %{}}] = Queue.queue(root)
+      assert File.dir?(queued["lane"])
+    end
+
     defp assert_returned(root, %{"branch" => branch, "head" => head}) do
       assert %{"outcome" => "superseded", "reason" => "returned"} =
                root |> Queue.status() |> Map.fetch!(:outcomes) |> List.last()
