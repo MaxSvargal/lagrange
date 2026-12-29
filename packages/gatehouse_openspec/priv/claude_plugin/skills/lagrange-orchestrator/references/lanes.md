@@ -86,6 +86,8 @@ of collisions (`mix gatehouse.openspec.ids`).
 With `lane_reports:` in the host profile the steward does this for you:
 a report ending `NAME-DONE SHA` goes through `mix lagrange.ship lane/NAME`,
 and one ending `NAME-FAILED REASON` opens `lane_failed:NAME` in the inbox.
+A lane that still works is offered too: the committed tip that ticks a new
+task ships by its id, the lane goes on, and `NAME.offered` holds the outcome.
 Never land hand-backs with a script of your own (`references/tools.md`,
 "One command per act").
 

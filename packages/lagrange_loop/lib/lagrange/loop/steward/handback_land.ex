@@ -12,12 +12,20 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`. A report
   whose last line is `NAME-FAILED REASON` opens one orchestrator item
   `lane_failed:NAME` and ends `NAME-FAILED-SEEN`.
+
+  A lane that still works (`coding-loop/FR-12414`) is offered too: `lane/NAME`
+  checked out in a worktree of the repository, its report unended, its tip
+  ticking a task `origin/main` has open. The commit is shipped by its id, so
+  the branch, its worktree and the report stay as they are; `NAME.offered`
+  holds the last tip offered and its outcome.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Inbox, Spawn}
+  alias Gatehouse.OpenSpec.Tasks
+  alias Lagrange.Loop.{Git, Inbox, LaneReports, Spawn}
 
   @deadline 3_600_000
+  @idle_hours 6
 
   @doc """
   Acts on the done reports in `dir` for the repository at `root`; the
@@ -31,15 +39,73 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   def check(root, dir, opts) do
     Git.run(root, ["fetch", "-q", "origin"])
 
-    for {name, sha} <- done(dir), lane?(root, name) do
-      outcome =
-        if landed?(root, sha),
-          do: {:landed, sha},
-          else: ship(root, dir, name, opts)
+    ended =
+      for {name, sha} <- done(dir), lane?(root, name) do
+        outcome =
+          if landed?(root, sha),
+            do: {:landed, sha},
+            else: ship(root, dir, name, opts)
 
-      {name, finish(root, dir, name, outcome, opts)}
-    end ++
-      Enum.map(failed(dir), &seen(root, dir, &1, opts))
+        {name, finish(root, dir, name, outcome, opts)}
+      end
+
+    failed = Enum.map(failed(dir), &seen(root, dir, &1, opts))
+    offered = for {name, tip} <- working(root, dir, opts), do: offer(root, dir, name, tip, opts)
+    ended ++ failed ++ offered
+  end
+
+  defp working(root, dir, opts) do
+    hours = opts[:config][:claim_lapse_hours] || @idle_hours
+    since = System.os_time(:second) - hours * 3600
+    format = "%(refname:lstrip=3)%09%(objectname)%09%(committerdate:unix)%09%(worktreepath)"
+
+    for line <- lines(root, ["for-each-ref", "--format=" <> format, "refs/heads/lane/"]),
+        [name, tip, at, <<_, _::binary>>] <- [String.split(line, "\t")],
+        String.to_integer(at) > since,
+        File.exists?(Path.join(dir, name <> ".report")),
+        not LaneReports.finished?(dir, "lane/" <> name),
+        not offered?(dir, name, tip),
+        not landed?(root, tip),
+        ticks?(root, tip),
+        do: {name, tip}
+  end
+
+  defp offered?(dir, name, tip) do
+    case File.read(Path.join(dir, name <> ".offered")) do
+      {:ok, text} -> String.starts_with?(text, tip)
+      _ -> false
+    end
+  end
+
+  defp ticks?(root, tip) do
+    root
+    |> lines(["diff", "--name-only", "origin/main...#{tip}", "--", "openspec/changes/*/tasks.md"])
+    |> Enum.any?(&(ticked(root, tip, &1) -- ticked(root, "origin/main", &1) != []))
+  end
+
+  defp ticked(root, ref, path) do
+    case Git.run(root, ["show", "#{ref}:#{path}"]) do
+      {:ok, body} -> for %{id: id, box: :ticked} <- Tasks.parse(body), do: id
+      _ -> []
+    end
+  end
+
+  defp lines(root, args) do
+    case Git.run(root, args) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      _ -> []
+    end
+  end
+
+  defp offer(root, dir, name, tip, opts) do
+    outcome =
+      case (opts[:ship] || (&ship_cmd/2)).(root, tip) do
+        {out, 0} -> "landed #{landed_sha(out, tip)}"
+        {out, _} -> "refused: #{tail(out)}"
+      end
+
+    File.write!(Path.join(dir, name <> ".offered"), "#{tip} #{outcome}\n")
+    {name, outcome}
   end
 
   defp done(dir) do
