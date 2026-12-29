@@ -280,59 +280,21 @@ When a loop unit stops, for any reason and on each restart, the unit SHALL end e
 - **WHEN** the owner's pool sudoers entry and the `lagrange-as` helper are rendered
 - **THEN** both are the same as before this requirement, so the reap runs under the existing grant
 
-### Requirement: `coding-loop/FR-412` - a new turn waits while the machine's load is over a bound
-
-Before it takes a turn slot, the loop SHALL read the one-minute load average.
-While it exceeds `load_per_core` (default 2.0) times the number of cores, no
-new turn SHALL start, and the loop's status SHALL say it is waiting and give
-the load and the bound. Running turns SHALL NOT be stopped. When no turn runs,
-a turn SHALL start whatever the load. A `nil` `load_per_core` SHALL turn the
-check off.
-
-#### Scenario: a turn waits for the load {#coding-loop/FR-412/S1}
-- **GIVEN** 4 cores, load 9.5, a free slot, a queued change and one running turn
-- **WHEN** the loop ticks
-- **THEN** it starts no turn and status says `waiting: load 9.5 over 8`
-
-#### Scenario: the turn starts when the load falls {#coding-loop/FR-412/S2}
-- **GIVEN** the state of S1
-- **WHEN** the load reads 3.0 on the next tick
-- **THEN** the turn starts
-
-#### Scenario: an idle loop is never starved {#coding-loop/FR-412/S3}
-- **GIVEN** load 50 on 4 cores and no running turn
-- **WHEN** the loop ticks
-- **THEN** one turn starts
-
-### Requirement: `coding-loop/FR-413` - a running proof lowers the bound for new turns
-
-While a `prepush.slice` unit of any account on the machine is active, the
-bound of `coding-loop/FR-412` SHALL be half its value. On Linux the loop
-SHALL read the units from the cgroup tree every account may read, so a proof
-of one product's account halves the bound of every loop on the host; where
-that tree is missing it SHALL ask its own account's user manager.
-
-#### Scenario: a proof halves the bound {#coding-loop/FR-413/S1}
-- **GIVEN** 4 cores, load 5.0, a running turn, a free slot and an active proof unit
-- **WHEN** the loop ticks
-- **THEN** no turn starts (bound 4), and with no proof unit one starts (bound 8)
-
-#### Scenario: a proof of another account counts {#coding-loop/FR-413/S2}
-- **GIVEN** a cgroup tree whose only `prepush.slice` unit belongs to another account's user manager
-- **WHEN** the loop reads whether a proof runs
-- **THEN** it reads true, and with no unit under any `prepush.slice` it reads false
-
 ### Requirement: `coding-loop/FR-673` - a light gate check waits for a heavy run on the machine
 
 Before it starts a gate check that is not a heavy run (`testing/FR-935`) on
-its own machine, the loop SHALL read the load as `coding-loop/FR-412` does.
-While a proof runs (`coding-loop/FR-413`) or a heavy run is aged
-(`coding-loop/FR-605`), and the load is over the bound they halve, the check
-SHALL NOT start: the loop SHALL print once that it waits, with the load and
-the bound, and read again every minute. The check SHALL start once the load
-falls to the bound, once no heavy run is there, or after 30 minutes of
-waiting. A heavy gate, a check on a verify host and a `nil` `load_per_core`
-SHALL NOT wait. A running check SHALL NOT be stopped.
+its own machine, the loop SHALL read the one-minute load net of steal
+(`coding-loop/FR-523`) and the machine's cores. While a proof runs or a heavy
+run is aged (`coding-loop/FR-605`), and the load is over half of
+`load_per_core` times the cores, the check SHALL NOT start: the loop SHALL
+print once that it waits, with the load and the bound, and read again every
+minute. A proof runs while a `prepush.slice` unit of any account on the
+machine is active. On Linux the loop SHALL read the units from the cgroup tree
+every account may read; where that tree is missing it SHALL ask its own
+account's user manager. The check SHALL start once the load falls to the
+bound, once no heavy run is there, or after 30 minutes of waiting. A heavy
+gate, a check on a verify host and a `nil` `load_per_core` SHALL NOT wait. A
+running check SHALL NOT be stopped.
 
 #### Scenario: a light check waits for the heavy run's load {#coding-loop/FR-673/S1}
 - **GIVEN** 4 cores, load 5.0, `load_per_core` 2.0 and an active proof unit
@@ -353,3 +315,8 @@ SHALL NOT wait. A running check SHALL NOT be stopped.
 - **GIVEN** 16 cores, load 40 and an active proof unit
 - **WHEN** the loop starts a `prepush` check, a `precommit` check on a verify host, or a check with `load_per_core` nil
 - **THEN** each starts at once
+
+#### Scenario: a proof of another account counts {#coding-loop/FR-673/S5}
+- **GIVEN** a cgroup tree whose only `prepush.slice` unit belongs to another account's user manager
+- **WHEN** the loop reads whether a proof runs
+- **THEN** it reads true, and with no unit under any `prepush.slice` it reads false

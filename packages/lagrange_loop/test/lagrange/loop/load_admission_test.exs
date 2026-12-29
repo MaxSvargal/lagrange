@@ -85,7 +85,7 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
     refute Status.report(dir) =~ "waiting: load"
   end
 
-  @tag scenario: "coding-loop/FR-412/S2"
+  @tag scenario: "coding-loop/FR-1922/S1"
   test "the turn starts when the swap stops growing, whatever the load", %{dir: dir} do
     profile = profile!(dir)
     {agent, reader} = reading!(%{@idle | load: 9.5, swapped: 3})
