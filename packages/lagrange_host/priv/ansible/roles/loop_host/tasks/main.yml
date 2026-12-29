@@ -178,6 +178,14 @@
       are not written by this role and stay as they are
   when: lagrange_serve_units_retired.stdout is search('^kept-foreign ', multiline=True)
 
+- name: The steward's checkout alone, for a landing that changes no role (deployment/FR-12260)
+  ansible.builtin.include_tasks:
+    file: steward_checkout.yml
+    apply:
+      tags: [steward_checkout]
+  when: lagrange_steward_enabled | bool and 'steward_checkout' in ansible_run_tags
+  tags: [steward_checkout]
+
 - name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
   ansible.builtin.include_tasks:
     file: steward.yml
