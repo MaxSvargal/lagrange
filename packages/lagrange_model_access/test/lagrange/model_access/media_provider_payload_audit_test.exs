@@ -3,8 +3,7 @@ defmodule Lagrange.ModelAccess.MediaProviderPayloadAuditTest do
   `model-access/FR-058`: what each real provider sends holds no tenant or run
   field, even when the request it is given carries one.
   """
-  # Sync: app_env -- Media.providers/0 reads the node's routes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Lagrange.ModelAccess.Media
 

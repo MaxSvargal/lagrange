@@ -58,9 +58,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
   configured (`yookassa`), unknown (`nowhere`) and nil, before the lookups
   move behind `Lagrange.Billing.Payments.resolve/2`.
   """
-  use Lagrange.Platform.DataCase,
-    async: false,
-    reason: "sets the offered providers in the application env"
+  use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 

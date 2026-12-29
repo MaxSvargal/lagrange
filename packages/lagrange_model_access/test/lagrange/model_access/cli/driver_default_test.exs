@@ -1,6 +1,5 @@
 defmodule Lagrange.ModelAccess.Cli.DriverDefaultTest do
-  # Sync: node_global -- with_config moves the engine's app env
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
