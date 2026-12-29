@@ -4,7 +4,7 @@
 
 `Gatehouse.HeavyRun.Room.held/3` SHALL answer, for a start of kind `turn`,
 `lane`, `gate` or `heavy`, nil or the reason it does not fit, in this order:
-CPU pressure `some avg60` at or over 20; idle vCPUs, the vCPUs times the
+for a `gate` or `heavy` start CPU pressure `some avg60` at or over 20; idle vCPUs, the vCPUs times the
 idle share of the `cpu` ticks between two readings with steal and IO wait
 busy, under the kind's cores; for a `gate` or `heavy` start IO pressure
 `full avg60` at or over 10, for a `lane` at or over 35 (`deployment/FR-9362`),
@@ -16,7 +16,7 @@ ask it after the load ceiling.
 #### Scenario: each pressed resource holds and names itself {#testing/FR-9330/S1}
 - **GIVEN** a quiet reading, then CPU pressure 32.45, IO pressure 11.76, or 9000 MB available with 6400 MB of swap in use
 - **WHEN** `held/3` is asked
-- **THEN** the quiet reading answers nil and each other names its resource and bound; IO pressure 44.03 holds no turn
+- **THEN** the quiet reading answers nil and each other names its resource and bound for a `gate` start; IO pressure 44.03 holds no turn, and CPU pressure 27.02 holds none while a core is idle
 
 #### Scenario: steal counts as busy {#testing/FR-9330/S2}
 - **GIVEN** the two `/proc/stat` lines read on 178, 21.8% of the ticks stolen
