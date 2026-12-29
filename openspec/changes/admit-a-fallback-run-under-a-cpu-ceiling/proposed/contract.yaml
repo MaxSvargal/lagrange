@@ -31,6 +31,12 @@ scenarios:
   - id: coding-loop/FR-1919/S10
     test: test/loop_host_mix_test.exs
     app: lagrange_host
+  - id: coding-loop/FR-1919/S11
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1919/S12
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
   - id: coding-loop/FR-1920/S2
     test: test/lagrange/loop/health_pass_test.exs
     app: lagrange_loop

@@ -274,10 +274,10 @@ makes_room() { [ "$task" = gatehouse.seat.prune ]; }
 # own VM never takes a slot (coding-loop/FR-2170).
 admit_here() { nested || makes_room || { room_here && { [ "$task" = lagrange.loop ] || take_slot; }; }; }
 
-# Appends the row "TIME DIRECTORY TEXT" to the fallback log.
+# Appends the one row "TIME DIRECTORY TEXT" to the fallback log, a text of several lines joined.
 logged() {
   mkdir -p "$state" 2>/dev/null || return 0
-  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" >> "$state/build-fallback.log" 2>/dev/null || true
+  printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "${1//$'\n'/ }" >> "$state/build-fallback.log" 2>/dev/null || true
 }
 
 # Says "build:fallback:HOST REASON" once and logs its row.
@@ -635,7 +635,7 @@ bundle() {
   refs+=("$ref")
   git update-ref "$ref" "$wc"
   git bundle create -q "$tmp/in.bundle" "$ref" --not "$base" 2> "$tmp/bundle.err" ||
-    fallback "no bundle of $top: $(head -c 200 "$tmp/bundle.err")"
+    fallback "no bundle of $top: $(head -n 1 "$tmp/bundle.err" | head -c 200)"
   git update-ref -d "$ref"
   refs=()
 }
@@ -768,6 +768,12 @@ refusal_class() {
   fi
 }
 
+# The refusal a check host's lane gate printed last in $tmp/err, less the place in the queue and the run's spec.
+gate_line() {
+  sed -nE '/^lagrange-lane-gate: run [^ ]+ of [^ ]+ queued /d; s/ mix:[A-Za-z0-9+\/=]+/ mix/g; s/^lagrange-lane-gate: //p' \
+    "$tmp/err" | tail -n 1 | head -c 300
+}
+
 # A check host that refuses this host's key stays out of the run's hosts (coding-loop/FR-2253): one line, one row
 # "build:refused:HOST CLASS" in the fallback log, and the host is never asked again by this run.
 gone=" "
@@ -825,14 +831,15 @@ remote() {
       case "$code" in 255 | 128) rclass="$(refusal_class "$tmp/err")" ;; esac
       if [ -n "$rclass" ]; then
         refused "$h" "$rclass"
-        [ -n "$first" ] || first=75 pwhy="the check host $h refuses this host's key ($rclass)"
+        first="${first:-75}" pwhy="${pwhy:+$pwhy; }the check host $h refuses this host's key ($rclass)"
         live=$((live - 1))
         continue
       fi
       case "$code" in
         255) why="the check host $h does not answer: $(tail -n 1 "$tmp/err" | head -c 200)" ;;
         75)
-          why="every seat of $repo on $h is busy"
+          why="$(gate_line)"
+          why="every seat of $repo on $h is busy${why:+ ($why)}"
           case "$queued" in *" $h "*) ;; *) [ -z "$ticket" ] || queued="$queued $h " ;; esac
           ;;
         *)
@@ -840,7 +847,7 @@ remote() {
           why="the check host $h refused with exit $code: $(tail -n 1 "$tmp/err" | head -c 200)"
           ;;
       esac
-      [ -n "$first" ] || first="$code" pwhy="$why"
+      first="${first:-$code}" pwhy="${pwhy:+$pwhy; }$why"
     done
     if [ "$first" = 75 ] && [ -n "$light" ] && [ -z "$cold" ]; then
       warm_run "$pwhy" "$spec"

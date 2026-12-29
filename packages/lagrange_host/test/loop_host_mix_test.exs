@@ -981,6 +981,51 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute out =~ "build:fallback"
   end
 
+  @refused_seat "every seat of demo on gate@seat is busy (all 1 lane-gate seats of demo are busy: seat 1)"
+  @refused_second "every seat of demo on gate@second is busy (CPU 80.0% busy, at or over the fallback ceiling " <>
+                    "of 80%; the host is busy)"
+
+  @tag scenario: "coding-loop/FR-1919/S11"
+  test "the wait and the log row carry the refusal of each check host", %{tmp_dir: dir} do
+    {out, 75} = mix(dir, ["test"], pair(dir, 80))
+    assert out =~ "lagrange-mix: #{@refused_seat}; #{@refused_second} and ", out
+    assert out =~ ~r/^lagrange-mix: .*; this run waits for the first free seat$/m
+
+    {out, 0} = mix(dir, ["test"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)} | pair(dir, 80)])
+    assert out =~ "build:fallback:130 #{@refused_seat}; #{@refused_second}\n", out
+
+    assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
+             "work #{@refused_seat}; #{@refused_second} on 130\n"
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S12"
+  test "a refusal of several lines is one row of the log", %{tmp_dir: dir, work: work} do
+    bin = Path.join(dir, "lines")
+    File.mkdir_p!(bin)
+
+    File.write!(Path.join(bin, "git"), """
+    #!/bin/sh
+    case "$1" in
+      bundle) printf "fatal: ambiguous argument 'x'\\nUse '--' to separate paths\\n'git <command>'\\n" >&2; exit 128 ;;
+    esac
+    exec #{System.find_executable("git")} "$@"
+    """)
+
+    File.chmod!(Path.join(bin, "git"), 0o755)
+    path = bin <> ":" <> (dir |> mix_env([]) |> List.keyfind("PATH", 0) |> elem(1))
+    {out, 0} = mix(dir, ["test"], [{"PATH", path}, {"LAGRANGE_MIX_STAT", stat(dir, 79)}])
+
+    assert out =~ "build:fallback:130 no bundle of #{work}: fatal: ambiguous argument 'x'\n"
+
+    assert [row] =
+             dir
+             |> Path.join("state/lagrange/build-fallback.log")
+             |> File.read!()
+             |> String.split("\n", trim: true)
+
+    assert row =~ ~r/Z .*work no bundle of .*: fatal: ambiguous argument 'x' on 130$/
+  end
+
   @tag scenario: "coding-loop/FR-1919/S6"
   test "a second check host takes the fallback run under its ceiling, said and logged once", %{
     tmp_dir: dir
@@ -998,7 +1043,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "local mix"
 
     assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
-             ~r/Z .*work every seat of demo on gate@seat is busy on gate@second\n/
+             "work #{@refused_seat} on gate@second\n"
   end
 
   @tag scenario: "testing/FR-9162/S4"
