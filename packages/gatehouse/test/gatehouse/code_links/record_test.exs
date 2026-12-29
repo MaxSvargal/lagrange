@@ -281,12 +281,24 @@ defmodule Gatehouse.CodeLinks.RecordTest do
         if Code.loaded?(Stop), do: raise("stop")
       end
       """,
+      "lib/c.ex" => """
+      defmodule C do
+        def go, do: :ok
+      end
+
+      if Code.loaded?(Stop), do: raise("stop")
+
+      defmodule D do
+        def go, do: B.run()
+      end
+      """,
       "lib/b.ex" => "defmodule B do\n  def run, do: 1\nend\n",
       "stop.exs" => """
       defmodule Stop do
       end
 
-      {:error, _, _} = Kernel.ParallelCompiler.require(["lib/a.ex"], return_diagnostics: true)
+      for file <- ["lib/a.ex", "lib/c.ex"],
+          do: {:error, _, _} = Kernel.ParallelCompiler.require([file], return_diagnostics: true)
       """,
       # Mix touches the manifest of a build whose dependencies it compiled again.
       "touch.exs" => """
@@ -298,6 +310,88 @@ defmodule Gatehouse.CodeLinks.RecordTest do
     File.rm_rf!(CodeLinks.dir(store(root)))
     compile!(root, ["mix", "do", "run", "touch.exs", "+", "run", "stop.exs"])
     refute record(root, "lib/a.ex")
+    refute record(root, "lib/c.ex")
+  end
+
+  test "a module a source creates, at its own path or a dependency's, is in its record", %{
+    tmp_dir: root
+  } do
+    project!(root, %{
+      "lib/a.ex" => """
+      defmodule A do
+        made = quote(do: def(run, do: B.run()))
+        Module.create(A.Here, made, Macro.Env.location(__ENV__))
+      end
+      """,
+      "lib/b.ex" => "defmodule B do\n  def run, do: 1\nend\n",
+      "lib/c.ex" => """
+      defmodule C do
+        for {name, file} <- [{C.Own, __ENV__.file}, {C.There, Path.expand("deps/m/lib/m.ex")}] do
+          :erlang.apply(Module, :create, [name, quote(do: def(run, do: B.run())), [file: file]])
+        end
+      end
+      """
+    })
+
+    compile!(root)
+    assert %{modules: [%{name: A}, %{name: A.Here}]} = here = record(root, "lib/a.ex")
+    assert links(here, {A.Here, {:run, 0}}) == [call: {B, {:run, 0}}]
+
+    assert %{modules: [%{name: C}, %{name: C.Own}, %{name: C.There}]} =
+             there = record(root, "lib/c.ex")
+
+    for made <- [C.Own, C.There],
+        do: assert(links(there, {made, {:run, 0}}) == [call: {B, {:run, 0}}])
+  end
+
+  test "a source two builds compile to different code keeps the links of both", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/b.ex" => "defmodule B do\n  def run, do: :ok\nend\n",
+      "lib/c.ex" => "defmodule C do\n  def run, do: :ok\nend\n",
+      "lib/same_deps.ex" => """
+      defmodule SameDeps do
+        if Code.ensure_loaded?(Extra) do
+          def go, do: B.run()
+          def more, do: :ok
+        else
+          def go, do: C.run()
+        end
+      end
+      """,
+      "lib/other_deps.ex" => """
+      if Code.ensure_loaded?(Extra) do
+        defmodule OtherDeps do
+          import B
+          def go, do: run()
+        end
+      end
+      """,
+      "lib/user.ex" => "defmodule User do\n  import SameDeps\n  def through, do: go()\nend\n"
+    })
+
+    with_extra = [
+      "mix",
+      "do",
+      "run",
+      "--no-compile",
+      "--no-start",
+      "-e",
+      "defmodule(Extra, do: nil)"
+    ]
+
+    compile!(root, with_extra ++ ["+", "compile", "--force"])
+    compile!(root, ["mix", "compile", "--force"])
+
+    same = record(root, "lib/same_deps.ex")
+    assert links(same, {SameDeps, {:go, 0}}) == [call: {B, {:run, 0}}, call: {C, {:run, 0}}]
+    assert [%{name: SameDeps, functions: [{:def, :go, 0}, {:def, :more, 0}]}] = same.modules
+
+    other = record(root, "lib/other_deps.ex")
+    assert [%{name: OtherDeps}] = other.modules
+    assert links(other, {OtherDeps, {:go, 0}}) == [call: {B, {:run, 0}}]
+
+    assert links(record(root, "lib/user.ex"), {User, {:through, 0}}) ==
+             [call: {SameDeps, {:go, 0}}]
   end
 
   @tag scenario: "testing/FR-12202/S3"

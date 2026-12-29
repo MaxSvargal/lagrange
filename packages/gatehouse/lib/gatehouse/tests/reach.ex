@@ -10,7 +10,9 @@ defmodule Gatehouse.Tests.Reach do
   """
   @moduledoc tier: :public
 
-  defstruct root: nil, edges: %{}, mods: %{}, scans: %{}, wiring: %{}
+  alias Gatehouse.RawFile
+
+  defstruct root: nil, files: MapSet.new(), edges: %{}, mods: %{}, scans: %{}, wiring: %{}
 
   @defs [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp, :defn, :defnp]
   @public [:def, :defmacro, :defguard, :defn]
@@ -189,13 +191,15 @@ defmodule Gatehouse.Tests.Reach do
   """
   def graph(%{root: root, scans: scans} = input) do
     listed = MapSet.new(Map.get(input, :files, Map.keys(scans)))
-    scans = with_evaluated(root, scans, listed)
+    base = %{root: Path.expand(root), listed: listed, literals: %{}}
+    {scans, literals} = with_evaluated(scans, scans, base)
     mods = modules(scans, inert(Map.get(input, :inert_uses, [])))
-    ctx = %{root: Path.expand(root), listed: listed, mods: mods, scans: scans}
+    ctx = Map.merge(base, %{literals: literals, mods: mods, scans: scans})
     edges = Enum.reduce(scans, %{}, &file_edges(&1, &2, ctx))
 
     %__MODULE__{
       root: root,
+      files: listed,
       edges: Map.new(edges, fn {node, out} -> {node, Enum.uniq(out)} end),
       mods: mods,
       scans: scans,
@@ -390,7 +394,7 @@ defmodule Gatehouse.Tests.Reach do
   defp resolve({:lit, literal}, owner, path, ctx) do
     evaluates = if owner, do: ctx.mods[owner].paths[path].evals, else: ctx.scans[path].evals
 
-    for file <- literal_files(ctx, path, literal) do
+    for file <- ctx.literals[{Path.dirname(path), literal}] do
       if evaluates and Path.basename(file) != "mix.exs" and code?(ctx.scans[file], ctx),
         do: {:source, file},
         else: {file, :file}
@@ -401,7 +405,7 @@ defmodule Gatehouse.Tests.Reach do
     ctx.root
     |> Path.join(Path.dirname(path))
     |> Path.join(pattern <> ".heex")
-    |> Path.wildcard()
+    |> RawFile.wildcard()
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
   end
 
@@ -425,19 +429,21 @@ defmodule Gatehouse.Tests.Reach do
 
   # ⚠️ A listed file is a regular file, so the file system is asked only for a glob, or when
   # an unlisted file near the code could shadow a listed one at the root.
-  defp literal_files(ctx, path, literal) do
-    dir = Path.dirname(Path.join(ctx.root, path))
+  defp literal_files(ctx, dir, literal) do
+    dir = Path.join(ctx.root, dir)
     [near, far] = [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
 
     if String.contains?(literal, "*") do
       [near, far]
       |> Enum.find_value([], fn full ->
-        case full |> wildcard() |> Enum.filter(&File.regular?/1) do
-          [] -> nil
-          files -> files
-        end
+        files =
+          for path <- wildcard(full),
+              file = String.replace_prefix(path, ctx.root <> "/", ""),
+              MapSet.member?(ctx.listed, file) or RawFile.regular?(path),
+              do: file
+
+        if files != [], do: files
       end)
-      |> Enum.map(&Path.relative_to(&1, ctx.root))
       |> Enum.filter(&MapSet.member?(ctx.listed, &1))
     else
       [rel_near, rel_far] = Enum.map([near, far], &Path.relative_to(&1, ctx.root))
@@ -446,7 +452,7 @@ defmodule Gatehouse.Tests.Reach do
         dir_literal?(literal) -> dir_files(ctx.listed, [rel_near, rel_far])
         MapSet.member?(ctx.listed, rel_near) -> [rel_near]
         near == far or not MapSet.member?(ctx.listed, rel_far) -> []
-        File.regular?(near) -> []
+        RawFile.regular?(near) -> []
         true -> [rel_far]
       end
     end
@@ -472,36 +478,55 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp wildcard(pattern) do
-    Path.wildcard(pattern)
+    RawFile.wildcard(pattern)
   rescue
     ErlangError -> []
   end
 
-  defp with_evaluated(root, scans, listed, fresh \\ nil) do
-    ctx = %{root: Path.expand(root), listed: listed}
+  # The scans with the files an evaluated literal of `fresh` names, and the
+  # files each literal names from the directory of its file.
+  defp with_evaluated(fresh, scans, ctx) do
+    keys =
+      for {path, scan} <- fresh,
+          dir = Path.dirname(path),
+          {_local, refs} <- scan.refs,
+          {:lit, literal} <- refs,
+          key = {dir, literal},
+          not is_map_key(ctx.literals, key),
+          uniq: true,
+          do: key
+
+    # ⚠️ Whole chunks, for each task copies the listed files.
+    literals =
+      keys
+      |> Enum.chunk_every(100)
+      |> Task.async_stream(
+        &for({dir, literal} = key <- &1, do: {key, literal_files(ctx, dir, literal)}),
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.reduce(ctx.literals, fn {:ok, found}, known -> Enum.into(found, known) end)
 
     missing =
-      for {path, scan} <- fresh || scans,
+      for {path, scan} <- fresh,
           {local, refs} <- scan.refs,
           evaluates?(scan, local),
           {:lit, literal} <- refs,
-          file <- literal_files(ctx, path, literal),
+          file <- literals[{Path.dirname(path), literal}],
           Path.extname(file) in [".ex", ".exs"],
           not is_map_key(scans, file),
           uniq: true,
           do: file
 
-    case missing do
-      [] ->
-        scans
+    if missing == [] do
+      {scans, literals}
+    else
+      parsed =
+        Map.new(missing, fn file ->
+          {file, file |> then(&File.read!(Path.join(ctx.root, &1))) |> parse(file)}
+        end)
 
-      files ->
-        parsed =
-          Map.new(files, fn file ->
-            {file, file |> then(&File.read!(Path.join(root, &1))) |> parse(file)}
-          end)
-
-        with_evaluated(root, Map.merge(scans, parsed), listed, parsed)
+      with_evaluated(parsed, Map.merge(scans, parsed), %{ctx | literals: literals})
     end
   end
 
