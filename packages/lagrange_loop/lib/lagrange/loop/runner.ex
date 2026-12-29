@@ -1890,19 +1890,26 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `coding-loop/FR-10308`: a push the trunk hook refused only for a missing recorded pass
-  # is the harness's, requeued; any other refusal parks.
-  @no_pass ~r/^.*has no recorded pass.*$/m
+  # `coding-loop/FR-10308`: a push the trunk hook refused only for a missing recorded pass,
+  # or one killed at its time limit, is the harness's, requeued; any other refusal parks.
+  @unpushed [
+    {"no_pass", ~r/^.*has no recorded pass.*$/m},
+    {"push_timeout", ~r/^git push .* timed out after .*$/m}
+  ]
 
   defp land_refused(st, change, detail, old) do
-    case is_map(detail) and Regex.run(@no_pass, detail[:output] || "") do
-      [line] ->
+    said = if is_map(detail), do: detail[:output] || "", else: ""
+
+    case Enum.find_value(@unpushed, fn {why, at} ->
+           (line = Regex.run(at, said)) && {why, line}
+         end) do
+      {why, [line]} ->
         requeue(st, change, %{
           said: "the landing push of #{change} was refused: #{String.trim(line)}",
-          data: %{"landing" => "no_pass"}
+          data: %{"landing" => why}
         })
 
-      _ ->
+      nil ->
         park(st, change, "the landing failed: #{inspect(detail, limit: 20)}", "land:#{old}")
     end
   end

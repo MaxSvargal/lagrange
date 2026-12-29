@@ -17,3 +17,6 @@
   Fault-injection: drop the `in_place` call (S1 red); drop `MIX_OS_CONCURRENCY_LOCK=0` (S1 waits on the lock until its timeout); accept every step whatever it needs (S2 red); `built?` ignoring the project's modules (S2 red in gatehouse); empty `@diff_guards` (S1 red in ops).
   Caught-by: `deployment/FR-9364/S1`, `deployment/FR-9364/S2`.
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_mix_local_test.exs` green.
+- [ ] 3.3 (built on 2026-12-29 with a landing fix; tick it once the change is approved) Run `gatehouse.openspec.tree_check` and `gatehouse.passed` of `precommit` or `prepush` in place too, so a push waits on no check seat. Verify `deployment/FR-9364/S1`: `mix test test/loop_host_mix_local_test.exs` in packages/lagrange_host green on Linux. {tier: standard}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:477 -- dropped the `tree_check` case; the test found it waiting for a seat of demo
+  Caught-by: packages/lagrange_host/test/loop_host_mix_local_test.exs:590 -- the checks of a push run on the caller's build, no seat asked

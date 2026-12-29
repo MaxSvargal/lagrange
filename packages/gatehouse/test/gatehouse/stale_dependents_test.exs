@@ -63,4 +63,21 @@ defmodule Gatehouse.StaleDependentsTest do
 
     assert marked(lib, moved) == ["ash", "ash_sql"]
   end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Gatehouse.StaleDependents/git-entry-reads-its-app"
+  test "a git dependency is marked once a dependency its app file names moves", %{tmp_dir: lib} do
+    lock = Map.put(@lock, :ash_sandbox, {:git, "https://example.test/a.git", "47f0", [tag: "v1"]})
+    for app <- Map.keys(lock), do: build(lib, app, lock[app], 100)
+    app = {:application, :ash_sandbox, [applications: [:kernel, :ash], modules: []]}
+    file = Path.join(lib, "ash_sandbox/ebin/ash_sandbox.app")
+    File.write!(file, :io_lib.format("~p.~n", [app]))
+    File.touch!(file, 100)
+    assert marked(lib, lock) == []
+
+    moved = %{lock | ash: put_elem(lock.ash, 2, "3.42.1")}
+    build(lib, :ash, moved.ash, 100)
+
+    assert marked(lib, moved) == ["ash_sandbox", "ash_sql"]
+  end
 end

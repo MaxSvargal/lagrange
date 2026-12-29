@@ -6,6 +6,8 @@ defmodule Gatehouse.Tests.DepBuilds do
   whose build lost a beam its app file names (`testing/FR-1731`).
   """
 
+  alias Gatehouse.StaleDependents
+
   @scm_manifest ".mix/compile.elixir_scm"
 
   @doc """
@@ -70,7 +72,11 @@ defmodule Gatehouse.Tests.DepBuilds do
           into: %{},
           do: {app, built(lib, app, entry)}
 
-    reads = for {app, entry} <- lock, Map.has_key?(built, app), into: %{}, do: {app, reads(entry)}
+    reads =
+      for {app, entry} <- lock,
+          Map.has_key?(built, app),
+          into: %{},
+          do: {app, StaleDependents.reads(app, entry, lib)}
 
     changed = for {app, :changed} <- built, do: app
 
@@ -124,15 +130,6 @@ defmodule Gatehouse.Tests.DepBuilds do
   rescue
     ArgumentError -> nil
   end
-
-  defp reads(entry) when is_tuple(entry) and tuple_size(entry) >= 6 do
-    case elem(entry, 5) do
-      deps when is_list(deps) -> for {app, _req, _opts} <- deps, do: app
-      _ -> []
-    end
-  end
-
-  defp reads(_entry), do: []
 
   defp dependents(seeds, reads) do
     parents = for {app, deps} <- reads, Enum.any?(deps, &(&1 in seeds)), do: app
