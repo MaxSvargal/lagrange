@@ -67,7 +67,7 @@ defmodule Gatehouse.SourceRules.UiReachability do
 
   # The base's rows as one text, so a row moved between files is no new debt; `nil` when the base has none.
   defp base_rows(root, dir) do
-    base = Gatehouse.Config.get(:base, "main", root)
+    base = Gatehouse.Base.ref(root)
 
     with {out, 0} <- git(root, ["ls-tree", "--name-only", base, dir <> "/"]),
          [_ | _] = files <-

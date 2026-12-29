@@ -129,6 +129,6 @@ defmodule Gatehouse.BaseMirrorTest do
     assert Base.mirror(work, fetch_age: 0) == {:ok, nil}
 
     line = Gatehouse.Config.with_scoped(:base_mirror, :none, fn -> Base.describe(work) end)
-    assert line == "base: main (from default), no mirror"
+    assert line == "base: origin/main (from default), no mirror"
   end
 end

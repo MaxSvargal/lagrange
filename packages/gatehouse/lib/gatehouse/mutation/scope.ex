@@ -27,7 +27,7 @@ defmodule Gatehouse.Mutation.Scope do
 
     diffed =
       if not explicit? or Keyword.has_key?(opts, :base),
-        do: diffed(root, Keyword.get(opts, :base, "main"), source(opts)),
+        do: diffed(root, opts[:base] || Gatehouse.Base.ref(root), source(opts)),
         else: []
 
     (named ++ diffed)
