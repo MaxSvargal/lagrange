@@ -3,14 +3,15 @@ defmodule Gatehouse.OpenSpec.Later do
   Where a task deferred by `{later: TARGET}` goes (`verification/FR-10632`):
   TARGET, the marker's first word, names an open change or a file of the
   repository. When every open task of a change is deferred, its archive
-  first appends each one to its target and ticks its line naming the target
-  (`verification/FR-10633`).
+  first appends each one to its target, with the person files it names, and
+  ticks its line naming the target (`verification/FR-10633`).
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.{Tasks, Tree}
+  alias Gatehouse.OpenSpec.{PersonFiles, Tasks, Tree}
 
   @later ~r/\s*\{later:[^}]*\}/
+  @person ~r/person\/[\w.-]*\w/
 
   @doc "The target `value` of a `{later:}` marker names under `root`, or `nil`."
   @spec target(String.t() | nil, Path.t(), String.t()) ::
@@ -63,12 +64,13 @@ defmodule Gatehouse.OpenSpec.Later do
         | Enum.map(Enum.uniq(Enum.map(moves, &elem(&1, 1))), &save(root, changes, &1))
       ]
 
-      moves
-      |> Enum.group_by(&elem(&1, 1))
-      |> Enum.each(fn {to, ts} -> append(root, changes, to, change, lines, ts) end)
+      copied =
+        moves
+        |> Enum.group_by(&elem(&1, 1))
+        |> Enum.flat_map(fn {to, ts} -> append(root, changes, to, change, lines, ts) end)
 
       File.write!(path, tick(lines, moves))
-      saved
+      saved ++ copied
     end
   end
 
@@ -109,16 +111,69 @@ defmodule Gatehouse.OpenSpec.Later do
           {"## Moved from #{change}", fn _ -> "" end}
       end
 
+    names =
+      names(root, changes, to, change, Enum.map(ts, fn {t, _} -> {t, block(lines, t.line)} end))
+
+    renamed = &Regex.replace(@person, &1, fn name -> elem(Map.get(names, name, {name}), 0) end)
+
     items =
       ts
       |> Enum.with_index(1)
       |> Enum.map_join("\n", fn {{t, _}, i} ->
         [first | rest] = block(lines, t.line)
         text = String.trim(Regex.replace(@later, Tasks.line(first).text, ""))
-        Enum.join(["- [ ] #{number.(i)}#{text} (from #{change} #{t.id})" | strip(rest)], "\n")
+
+        ["- [ ] #{number.(i)}#{text} (from #{change} #{t.id})" | strip(rest)]
+        |> Enum.join("\n")
+        |> renamed.()
       end)
 
     File.write!(path, String.trim_trailing(body) <> "\n\n#{head}\n\n#{items}\n")
+
+    for {from, {name, id}} <- names,
+        do: copy(root, Path.join(changes, change), from, Path.join(Path.dirname(path), name), id)
+  end
+
+  # Each person file of `change` the moved `blocks` name, with its next free name in the
+  # target change and the first task that names it. A file target holds no person files.
+  defp names(_root, _changes, {:doc, _}, _change, _blocks), do: %{}
+
+  defp names(root, changes, {:change, id}, change, blocks) do
+    held = PersonFiles.files(root, Path.join(changes, change))
+
+    last =
+      for path <- PersonFiles.files(root, Path.join(changes, id)),
+          {n, _} <- [path |> Path.basename() |> Integer.parse()],
+          reduce: 0,
+          do: (last -> max(last, n))
+
+    named =
+      for {t, block} <- blocks,
+          [name] <- Regex.scan(@person, Enum.join(block, "\n")),
+          Path.join([changes, change, name]) in held,
+          do: {name, t.id}
+
+    named
+    |> Enum.uniq_by(&elem(&1, 0))
+    |> Enum.with_index(last + 1)
+    |> Map.new(fn {{name, task}, n} ->
+      rest = name |> Path.basename() |> String.replace(~r/^\d+-/, "")
+      {name, {"person/#{n |> to_string() |> String.pad_leading(3, "0")}-#{rest}", task}}
+    end)
+  end
+
+  defp copy(root, dir, from, path, task) do
+    text = File.read!(Path.join([root, dir, from]))
+
+    note =
+      if PersonFiles.kind(from) == :action,
+        do:
+          "\nMoved here from task #{task} of `#{Path.basename(dir)}`, the change this text speaks of.\n",
+        else: ""
+
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, text <> note)
+    {path, nil}
   end
 
   defp block(lines, first) do
