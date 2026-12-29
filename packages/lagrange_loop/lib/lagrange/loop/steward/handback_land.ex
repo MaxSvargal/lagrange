@@ -19,6 +19,10 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   ticking a task `origin/main` has open. The commit is shipped by its id, so
   the branch, its worktree and the report stay as they are; `NAME.offered`
   holds the last tip offered and its outcome.
+
+  The steward's checkout need not be the one the lanes are worktrees of, so
+  their branches are looked for in each of `opts[:checkouts]` too, the ones the
+  loops of the repository run in, and a commit found there is fetched by path.
   """
   @moduledoc tier: :internal
 
@@ -31,7 +35,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   @doc """
   Acts on the done reports in `dir` for the repository at `root`; the
   `{name, outcome}` of each. Options: `:ship` and `:launch` (the verbs),
-  `:alert` (the item opener), `:config`.
+  `:alert` (the item opener), `:config`, `:checkouts` (the lanes' other
+  checkouts; an item is opened under the first).
   """
   @spec check(Path.t(), Path.t() | nil, keyword()) :: [{String.t(), String.t()}]
   def check(root, dir, opts \\ [])
@@ -41,17 +46,19 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     Git.run(root, ["fetch", "-q", "origin"])
 
     ended =
-      for {name, sha} <- done(dir), lane?(root, name) do
+      for {name, sha} <- done(dir), ref = shippable(root, name, sha, opts) do
         outcome =
           if landed?(root, sha),
             do: {:landed, sha},
-            else: ship(root, dir, name, opts)
+            else: ship(root, dir, {name, ref}, opts)
 
         {name, finish(root, dir, name, outcome, opts)}
       end
 
     failed =
-      for {name, why} <- failed(dir), ours?(root, name), do: seen(root, dir, {name, why}, opts)
+      for {name, why} <- failed(dir),
+          ours?(root, name, opts),
+          do: seen(root, dir, {name, why}, opts)
 
     offered = for {name, tip} <- working(root, dir, opts), do: offer(root, dir, name, tip, opts)
     ended ++ failed ++ offered
@@ -62,15 +69,35 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     since = System.os_time(:second) - hours * 3600
     format = "%(refname:lstrip=3)%09%(objectname)%09%(committerdate:unix)%09%(worktreepath)"
 
-    for line <- lines(root, ["for-each-ref", "--format=" <> format, "refs/heads/lane/"]),
+    for tree <- trees(root, opts),
+        line <-
+          lines(tree, trust(tree) ++ ["for-each-ref", "--format=" <> format, "refs/heads/lane/"]),
         [name, tip, at, <<_, _::binary>>] <- [String.split(line, "\t")],
         String.to_integer(at) > since,
         File.exists?(Path.join(dir, name <> ".report")),
         not LaneReports.finished?(dir, "lane/" <> name),
         not offered?(dir, name, tip),
+        fetched?(root, tree, name, tip),
         not landed?(root, tip),
         ticks?(root, tip),
         do: {name, tip}
+  end
+
+  defp trees(root, opts),
+    do: Enum.uniq([root | Enum.filter(opts[:checkouts] || [], &File.dir?/1)])
+
+  # Another account's checkout: git reads it only when it is named as trusted.
+  defp trust(tree),
+    do: ["-c", "safe.directory=" <> tree, "-c", "safe.directory=" <> Path.join(tree, ".git")]
+
+  defp fetched?(root, root, _name, _tip), do: true
+
+  defp fetched?(root, tree, name, tip) do
+    pack = Enum.join(["git" | trust(tree)] ++ ["upload-pack"], " ")
+    fetch = ["fetch", "-q", "--no-tags", "--upload-pack", pack, tree, "refs/heads/lane/" <> name]
+
+    match?({:ok, _}, Git.run(root, fetch)) and
+      match?({:ok, _}, Git.run(root, ["cat-file", "-e", tip <> "^{commit}"]))
   end
 
   defp offered?(dir, name, tip) do
@@ -157,24 +184,31 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     end
   end
 
-  defp lane?(root, name),
-    do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "origin/lane/" <> name]))
+  # What `mix lagrange.ship` takes for a done lane: its branch of `origin`, else
+  # its commit from the checkout that has the branch, else nil.
+  defp shippable(root, name, sha, opts) do
+    cond do
+      Git.ancestor?(root, sha, "origin/lane/" <> name) -> "lane/" <> name
+      Enum.any?(holders(root, name, opts), &fetched?(root, &1, name, sha)) -> sha
+      ref?(root, "origin/lane/" <> name) -> "lane/" <> name
+      true -> nil
+    end
+  end
 
   # A lane that failed may never have pushed its branch.
-  defp ours?(root, name),
-    do:
-      lane?(root, name) or
-        match?(
-          {:ok, _},
-          Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/lane/" <> name])
-        )
+  defp ours?(root, name, opts),
+    do: ref?(root, "origin/lane/" <> name) or holders(root, name, opts) != []
+
+  defp holders(root, name, opts),
+    do: Enum.filter(trees(root, opts), &ref?(&1, "refs/heads/lane/" <> name))
+
+  defp ref?(tree, ref),
+    do: match?({:ok, _}, Git.run(tree, trust(tree) ++ ["rev-parse", "--verify", "-q", ref]))
 
   defp landed?(root, sha),
     do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", sha, "origin/main"]))
 
-  defp ship(root, dir, name, opts) do
-    branch = "lane/" <> name
-
+  defp ship(root, dir, {name, branch}, opts) do
     case (opts[:ship] || (&ship/2)).(root, branch) do
       {out, 0} ->
         {:landed, landed_sha(out, branch)}
@@ -278,8 +312,11 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   defp alert(root, opts, attrs) do
     case opts[:alert] do
-      nil -> Inbox.alert(root, opts[:config], attrs)
-      fun -> fun.(attrs)
+      nil ->
+        Inbox.alert(List.first((opts[:checkouts] || []) -- [root], root), opts[:config], attrs)
+
+      fun ->
+        fun.(attrs)
     end
   end
 
