@@ -123,6 +123,8 @@ defmodule Ops.Gates do
     "graph" => "Lagrange is the framework: gatehouse.api checks every package's api.snapshot",
     "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
     "connection" => "Lagrange is the framework: it sets no product config",
+    "settings" =>
+      "every gate run reads .gatehouse.exs through Gatehouse.Config.read/0 before its first step and stops on a setting it refuses",
     "template_lock" => "Lagrange is the framework: its test template builds against its own lock",
     "domain_boundaries" =>
       "Lagrange is the framework: boundary.packages compiles every package's boundaries",

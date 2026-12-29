@@ -344,7 +344,7 @@ defmodule ShopFloor.MixProject do
         setup: ["deps.get"],
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
-        prepush: [&fetch_locked/1, "gatehouse.run prepush"],
+        check: [&fetch_locked/1, "gatehouse.run prepush"],
         "assets.deploy": ["tailwind shop_floor --minify"]
       ]
     ]

@@ -2744,6 +2744,10 @@ clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
 # The seat's branches are the mirror's, so a prepush judges against the base the mirror holds now (deployment/FR-471).
 "$seat_fetch" "$clone" -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'
+# The coverage map the nightly proof recorded (deployment/FR-430); a mirror without one leaves the clone's ref as it is.
+if git -C "$clone" ls-remote --exit-code -q origin refs/gatehouse/coverage > /dev/null; then
+  "$seat_fetch" "$clone" -q origin +refs/gatehouse/coverage:refs/gatehouse/coverage
+fi
 "$seat_fetch" "$clone" -q "$incoming" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then

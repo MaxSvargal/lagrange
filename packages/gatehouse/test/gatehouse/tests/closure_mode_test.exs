@@ -7,6 +7,7 @@ defmodule Gatehouse.Tests.ClosureModeTest do
   # protects: testing/FR-1298
   use ExUnit.Case, async: true
 
+  alias Gatehouse.CodeLinksFixture
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
@@ -87,6 +88,7 @@ defmodule Gatehouse.Tests.ClosureModeTest do
   @tag scenario: "testing/FR-1298/S3"
   test "the way back", %{tmp_dir: root} do
     unreached_g!(root)
+    CodeLinksFixture.record(root, Store.default(root))
 
     assert Affected.since(graph(root, :node), "HEAD") == []
     assert Affected.since(graph(root, :module), "HEAD") == [{@test, @a}]

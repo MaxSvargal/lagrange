@@ -1,6 +1,8 @@
 defmodule KitTest.Examples.ObjectsEnvTest do
   use ExUnit.Case, async: true
 
+  @moduletag :integration_docker
+
   setup_all do
     %{objects: LagrangeTestKit.objects_env(System.get_env())}
   end

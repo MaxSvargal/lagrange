@@ -138,11 +138,13 @@ defmodule Gatehouse.SourceRules.NewExports do
   defp judge(root, packages, added) do
     settings = PackageSurface.settings(root)
     exports = Map.new(packages, &{&1, MapSet.new(PackageSurface.exports(&1))})
-    compiled = compiled(root, packages, settings)
+    compiled = compiled(root, packages, settings, added)
     lib = PackageSurface.uses(lib_roots(root, packages, settings))
 
+    test_roots = Enum.flat_map(packages, &[Path.join(&1, "test"), Path.join(&1, "dev")])
+
     tests =
-      PackageSurface.uses(Enum.flat_map(packages, &[Path.join(&1, "test"), Path.join(&1, "dev")]))
+      if Enum.any?(added, &attribute?/1), do: PackageSurface.uses(test_roots).calls, else: %{}
 
     for %{package: package, file: file, mfa: {module, name, arity} = mfa, min: min} = def <- added,
         MapSet.member?(exports[package], {module, name, min, arity}),
@@ -150,10 +152,10 @@ defmodule Gatehouse.SourceRules.NewExports do
         not Callers.callback?(compiled, settings[:callbacks], module, name, arity),
         not lib_caller?(compiled, lib, module, name, min..arity//1),
         not named?(package, module, name) do
-      tested? = Enum.any?(min..arity//1, &Map.has_key?(tests.calls, {module, name, &1}))
+      tested? = Enum.any?(min..arity//1, &Map.has_key?(tests, {module, name, &1}))
 
       message =
-        if arity == 0 and attribute?(def.body) and tested?,
+        if attribute?(def) and tested?,
           do:
             "`#{inspect(module)}.#{name}/0` returns a bare module attribute only tests call: #{@attribute_hint}",
           else:
@@ -163,7 +165,7 @@ defmodule Gatehouse.SourceRules.NewExports do
     end
   end
 
-  defp compiled(root, packages, settings) do
+  defp compiled(root, packages, settings, added) do
     consumers =
       for glob <- settings[:consumers],
           mix <- Path.wildcard(Path.join(root, glob <> "/mix.exs")),
@@ -178,7 +180,7 @@ defmodule Gatehouse.SourceRules.NewExports do
       end
     end)
     |> Map.new()
-    |> Callers.read()
+    |> Callers.read(MapSet.new(added, fn %{mfa: {module, name, _}} -> {module, name} end))
   end
 
   defp lib_roots(root, packages, settings) do
@@ -222,10 +224,11 @@ defmodule Gatehouse.SourceRules.NewExports do
     end)
   end
 
-  defp attribute?([[do: {:@, _, [{attr, _, context}]}]]) when is_atom(attr) and is_atom(context),
-    do: true
+  defp attribute?(%{mfa: {_, _, 0}, body: [[do: {:@, _, [{attr, _, context}]}]]})
+       when is_atom(attr) and is_atom(context),
+       do: true
 
-  defp attribute?(_body), do: false
+  defp attribute?(_def), do: false
 
   defp label({module, name, arity}), do: "#{inspect(module)}.#{name}/#{arity}"
 

@@ -24,13 +24,14 @@ defmodule Gatehouse.Tests.Closure do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.CodeLinks
   alias Gatehouse.RawFile
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
   @scan 6
   @dep_scan {@scan, :refs}
-  @reach_scan 7
+  @reach_scan 11
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -46,6 +47,7 @@ defmodule Gatehouse.Tests.Closure do
       deps: %{files: %{}, apps: %{}},
       mode: :module,
       reach: nil,
+      links: nil,
       tree: [],
       walkers: []
     ]
@@ -96,7 +98,8 @@ defmodule Gatehouse.Tests.Closure do
 
   @doc """
   The graph of `root`. `cache:` names a file holding each source's parse by
-  content hash, read before and rewritten after.
+  content hash, read before and rewritten after. The node graph passes
+  `store:`, `links:` and `compile:` to `Gatehouse.CodeLinks.graph/2`.
   """
   def build(root, opts \\ []) do
     settings = Keyword.get_lazy(opts, :settings, fn -> Settings.get(root) end)
@@ -218,11 +221,14 @@ defmodule Gatehouse.Tests.Closure do
         inert_uses: graph.settings.inert_uses
       })
 
+    links = CodeLinks.graph(%Graph{graph | reach: reach}, opts)
+    reach = %{reach | edges: Map.new(links.links, fn {from, tos} -> {from, Map.keys(tos)} end)}
+
     edges =
       for {from, tos} <- reach.edges,
-          file <- Reach.file_of(from),
+          [file] = Reach.file_of(from),
           to <- tos,
-          other <- Reach.file_of(to),
+          [other] = Reach.file_of(to),
           other != file,
           reduce: %{} do
         acc -> Map.update(acc, file, [other], &[other | &1])
@@ -237,6 +243,7 @@ defmodule Gatehouse.Tests.Closure do
       graph
       | mode: :node,
         reach: reach,
+        links: links,
         edges: Map.new(edges, fn {file, tos} -> {file, Enum.uniq(tos)} end),
         names: Map.new(reach.scans, fn {path, scan} -> {path, Reach.names(scan)} end),
         defs: Map.new(reach.mods, fn {m, mod} -> {m, mod.paths |> Map.keys() |> Enum.sort()} end)
@@ -357,7 +364,8 @@ defmodule Gatehouse.Tests.Closure do
       )
 
   # The app's `mix.exs` is a leaf, its bytes in the key.
-  defp node_starts(graph, test) do
+  @doc false
+  def node_starts(graph, test) do
     helper = helper(graph.settings, test)
     for path <- [test | local_globals(graph, test)], path in [test, helper], do: {:source, path}
   end
@@ -396,12 +404,13 @@ defmodule Gatehouse.Tests.Closure do
 
   def keys_in(%Graph{mode: :node} = graph, tests, keep) do
     {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
-    entries = node_entries(graph.reach)
+    starts = Map.new(walked, &{&1, node_starts(graph, &1)})
+    table = node_table(graph.reach, starts, keep)
     slim = for_keys(graph)
 
     walked
-    |> Enum.chunk_every(chunk(walked))
-    |> Task.async_stream(&node_keys(slim, entries, &1, keep), timeout: :infinity)
+    |> spread()
+    |> Task.async_stream(&node_keys(slim, table, &1, keep), timeout: :infinity)
     |> Enum.flat_map(fn {:ok, keys} -> keys end)
     |> Map.new()
     |> Map.merge(file_keys(slim, Enum.map(tree, &{&1, nil}), keep))
@@ -412,33 +421,81 @@ defmodule Gatehouse.Tests.Closure do
 
   # ⚠️ Each key task gets a copy of what it is given: pass only what a key reads, never the
   # parsed sources and name tables.
-  defp for_keys(%Graph{reach: reach} = graph),
-    do: %Graph{graph | names: %{}, defs: %{}, reach: reach && %Reach{edges: reach.edges}}
+  defp for_keys(%Graph{} = graph),
+    do: %Graph{graph | names: %{}, defs: %{}, reach: nil, links: nil}
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 
-  defp node_entries(%Reach{scans: scans}) do
-    for {path, %{hashes: hashes}} <- scans, {local, hash} <- hashes, into: %{} do
-      {{path, local}, node_entry(path, local, hash)}
-    end
+  # Neighbours in a sorted list reach alike, so each task takes every nth test.
+  defp spread(tests) do
+    tests
+    |> Enum.with_index(&{rem(&2, System.schedulers_online()), &1})
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.values()
+  end
+
+  # The node graph over ids. The ids follow the order of the nodes' entries in a key, so
+  # sorting a test's ids sorts its entries.
+  defp node_table(%Reach{scans: scans, edges: edges}, starts, keep) do
+    rows =
+      for({from, tos} <- edges, node <- [from | tos], uniq: true, do: node)
+      |> Enum.concat(starts |> Map.values() |> Enum.concat())
+      |> Enum.uniq()
+      |> Enum.map(&node_row(&1, scans))
+      |> Enum.sort()
+
+    ids = rows |> Enum.with_index() |> Map.new(fn {{_entry, node}, id} -> {node, id} end)
+    out = for {_entry, node} <- rows, do: edges |> Map.get(node, []) |> Enum.map(&ids[&1])
+
+    %{
+      rows: List.to_tuple(rows),
+      out: List.to_tuple(out),
+      starts: Map.new(starts, fn {test, nodes} -> {test, Enum.map(nodes, &ids[&1])} end),
+      dropped: for(path <- Map.keys(scans), not keep.(path), into: MapSet.new(), do: path)
+    }
+  end
+
+  defp node_row({path, local} = node, scans) when is_binary(path) and local != :file do
+    hashes = Map.get(scans[path] || %{}, :hashes, %{})
+    {node_entry(path, local, Map.get(hashes, local, "none")), node}
+  end
+
+  defp node_row(node, _scans), do: {"", node}
+
+  defp walk_ids([], _out, seen), do: Map.keys(seen)
+
+  defp walk_ids([id | rest], out, seen) do
+    {rest, seen} =
+      Enum.reduce(elem(out, id), {rest, seen}, fn
+        to, acc when is_map_key(elem(acc, 1), to) -> acc
+        to, {rest, seen} -> {[to | rest], Map.put(seen, to, true)}
+      end)
+
+    walk_ids(rest, out, seen)
   end
 
   defp node_entry(path, local, hash),
     do: IO.iodata_to_binary([?n, path, 0, inspect(local), 0, hash, ?\n])
 
-  defp node_keys(graph, entries, tests, keep) do
+  defp node_keys(graph, table, tests, keep) do
     parts =
       for test <- tests do
+        starts = table.starts[test]
+
         {code, leaves} =
-          graph.reach
-          |> Reach.reach(node_starts(graph, test))
-          |> Enum.reduce({[], []}, fn
-            {path, :file}, {code, leaves} -> {code, [path | leaves]}
-            {path, local}, {code, leaves} when is_binary(path) -> {[{path, local} | code], leaves}
-            _join, acc -> acc
+          starts
+          |> walk_ids(table.out, Map.new(starts, &{&1, true}))
+          |> Enum.sort(:desc)
+          |> Enum.reduce({[], []}, fn id, {code, leaves} ->
+            case elem(table.rows, id) do
+              {_entry, {path, :file}} -> {code, [path | leaves]}
+              {entry, {path, _local}} when is_binary(path) -> {[{path, entry} | code], leaves}
+              _join -> {code, leaves}
+            end
           end)
 
-        deps = dep_paths(graph, test, leaves ++ Enum.map(code, &elem(&1, 0)))
+        deps =
+          dep_paths(graph, test, leaves ++ Enum.dedup(Enum.map(code, &elem(&1, 0))))
 
         files =
           Enum.uniq(
@@ -446,7 +503,8 @@ defmodule Gatehouse.Tests.Closure do
               graph.globals ++ local_globals(graph, test) ++ [test | listing(graph, test) ++ deps]
           )
 
-        {test, Enum.filter(code, &keep.(elem(&1, 0))), Enum.filter(files, keep)}
+        entries = for {path, entry} <- code, not MapSet.member?(table.dropped, path), do: entry
+        {test, entries, Enum.filter(files, keep)}
       end
 
     missing =
@@ -459,16 +517,9 @@ defmodule Gatehouse.Tests.Closure do
     hashes = Map.merge(graph.hashes, hash_all(missing, graph.root))
 
     for {test, code, files} <- parts do
-      nodes =
-        Enum.map(code, fn {path, local} = node ->
-          Map.get_lazy(entries, node, fn -> node_entry(path, local, "none") end)
-        end)
-
-      entries =
-        [mode_entry(:node) | nodes] ++ Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
-
-      {test,
-       entries |> Enum.sort() |> then(&:crypto.hash(:sha256, &1)) |> Base.encode16(case: :lower)}
+      files = Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
+      entries = [Enum.sort([mode_entry(:node) | files]) | code]
+      {test, :sha256 |> :crypto.hash(entries) |> Base.encode16(case: :lower)}
     end
   end
 

@@ -3,8 +3,7 @@ defmodule Lagrange.Product.UpgradeRetargetNoticeTest do
   `platform/FR-141`: the upgrade step that retargets a call names each call
   site it rewrote and the answers the new function gives.
   """
-  # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: platform/FR-141 -- a product learns each call that now answers a refusal it never saw
 

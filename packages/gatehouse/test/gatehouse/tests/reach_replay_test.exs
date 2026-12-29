@@ -78,6 +78,7 @@ defmodule Gatehouse.Tests.ReachReplayTest do
 
     # Its own repository, so the scan cache stays under the fixture.
     Gatehouse.GitFixture.repo!(root, %{})
+    Gatehouse.CodeLinksFixture.record(root, Gatehouse.Tests.Store.default(root))
 
     Map.new(files, fn {path, _} -> {path, File.read!(Path.join(root, path))} end)
   end

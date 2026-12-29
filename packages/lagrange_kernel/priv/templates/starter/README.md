@@ -9,7 +9,7 @@ in dev and test.
 mix test
 ```
 
-The tests need PostgreSQL: Docker, or `DATABASE_URL`.
+The tests need PostgreSQL: Docker, an installed PostgreSQL 18, or `DATABASE_URL`.
 
 A real model answers in dev when `ANTHROPIC_API_KEY` is set in the
 environment (`config/runtime.exs`).

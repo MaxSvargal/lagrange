@@ -57,7 +57,12 @@ defmodule Ops.AnsibleLintScriptTest do
   defp run(script, bin, env \\ []) do
     System.cmd(script, [],
       stderr_to_stdout: true,
-      env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"TMPDIR", Path.dirname(bin)} | env]
+      env: [
+        {"PATH", bin <> ":" <> System.get_env("PATH")},
+        {"TMPDIR", Path.dirname(bin)},
+        {"HOME", Path.dirname(bin)},
+        {"XDG_CACHE_HOME", nil} | env
+      ]
     )
   end
 
@@ -72,5 +77,24 @@ defmodule Ops.AnsibleLintScriptTest do
   test "a failed collection install prints why and fails", %{script: script, bin: bin} do
     assert {out, 2} = run(script, bin, [{"STUB_GALAXY_FAIL", "1"}])
     assert out =~ "galaxy is down"
+  end
+
+  @tag scenario: "testing/FR-1599/S1"
+  test "a tree with no collections lints from the kept ones while Galaxy is down", ctx do
+    collections = Path.join(ctx.tmp_dir, "packages/lagrange_host/priv/ansible/.collections")
+    assert {_, 0} = run(ctx.script, ctx.bin)
+
+    for old <- [fn -> File.rm!(collections) end, fn -> stale!(collections) end] do
+      old.()
+      assert {out, 0} = run(ctx.script, ctx.bin, [{"STUB_GALAXY_FAIL", "1"}])
+      assert out =~ "lint-ran"
+      assert {:ok, _kept} = File.read_link(collections)
+    end
+  end
+
+  defp stale!(collections) do
+    File.rm!(collections)
+    File.mkdir_p!(collections)
+    File.write!(Path.join(collections, ".requirements.sha256"), "old")
   end
 end

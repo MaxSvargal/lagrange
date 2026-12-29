@@ -178,7 +178,11 @@ defmodule Gatehouse.EventsTest do
     results = Gates.run([pass("compile"), fail("format")])
     :ok = Catches.record(root, "precommit", results, env: %{})
     error = assert_raise Mix.Error, fn -> Gates.report("precommit", results) end
-    rows = for [_time | row] <- ledger(root), do: row
+
+    rows =
+      for [_time, gate, step, status, _seconds | rest] <- ledger(root),
+          do: [gate, step, status | rest]
+
     {error.message, Enum.take(rows, -2)}
   end
 

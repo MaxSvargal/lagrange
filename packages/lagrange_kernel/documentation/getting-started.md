@@ -10,8 +10,8 @@ cd my_product
 mix test
 ```
 
-The tests need PostgreSQL: Docker, so the test kit can start one, or
-`DATABASE_URL`. Nothing calls a model provider. With `ANTHROPIC_API_KEY` in
+The tests need PostgreSQL: Docker or an installed PostgreSQL 18, so the test
+kit can start one, or `DATABASE_URL`. Nothing calls a model provider. With `ANTHROPIC_API_KEY` in
 the environment, `config/runtime.exs` binds the real model outside tests.
 
 ## The generated files

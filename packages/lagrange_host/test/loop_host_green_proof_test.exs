@@ -479,11 +479,13 @@ exit 0
                "mix deps.get at " <> deps,
                "mix prepush at " <> a,
                "mix help test.tiers at " <> help,
-               "LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers at " <> b
+               "LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers at " <> b,
+               "mix help gatehouse.coverage.record at " <> helped,
+               "mix gatehouse.coverage.record --publish at " <> recorded
              ] = mix_lines(dir)
 
       assert String.starts_with?(queued, tip <> " ")
-      assert Enum.all?([flags, deps, a, help, b], &(&1 == tip))
+      assert Enum.all?([flags, deps, a, help, b, helped, recorded], &(&1 == tip))
       assert File.read!(full(mirror)) == "#{tip}\tpassed\n"
       assert ref(mirror, "green") == tip
       refute File.exists?(marker(mirror))

@@ -85,10 +85,10 @@ defmodule LagrangeGen.FetchLockedTest do
   end
 
   @tag subject: "LagrangeGen/aliases-start-with-the-fetch"
-  test "a generated app's test, precommit and prepush aliases start with the fetch" do
+  test "a generated app's test, precommit and check aliases start with the fetch" do
     template = File.read!(@template)
 
-    for name <- ~w(test precommit prepush),
+    for name <- ~w(test precommit check),
         do: assert(template =~ ~r/^        #{name}: \[&fetch_locked\/1, /m)
   end
 end

@@ -326,6 +326,7 @@ defmodule Ops.OrchestratorSkillNamesTest do
     File.mkdir_p!(target)
     File.cp_r!(Path.join(@root, "openspec"), Path.join(target, "openspec"))
     File.cp!(Path.join(@root, "mix.exs"), Path.join(target, "mix.exs"))
+    File.ln_s!(Path.join(@root, "packages"), Path.join(target, "packages"))
     target
   end
 

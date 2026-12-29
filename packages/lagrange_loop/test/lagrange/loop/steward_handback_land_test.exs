@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
 
   alias Lagrange.Loop.Steward.HandbackLand
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @git_env [
     {"GIT_CONFIG_GLOBAL", "/dev/null"},

@@ -51,6 +51,9 @@ bake digest; each file keeps one `:cold_image` test that builds it fresh.
 A tier changes no key: a pass is keyed over the test's closure under
 `GATEHOUSE_CLOSURE` (`module`, the default, or `node`; gates.md).
 
+The nightly whole proof records which modules each test file ran and pushes
+that map to the mirror's `refs/gatehouse/coverage` (`deployment/FR-430`).
+
 ## Writing a tier's switch
 
 * **Probe, do not assume.** Probe the dependency and exclude the tier, so a

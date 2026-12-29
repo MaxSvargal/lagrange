@@ -8,6 +8,7 @@ defmodule Ops.Platform.PlatformLawsBillingTest do
   # protects: testing/FR-1636
   use ExUnit.Case, async: true
 
+  @moduletag :integration_docker
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 1_800_000
 

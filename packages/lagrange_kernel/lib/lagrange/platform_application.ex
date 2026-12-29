@@ -423,39 +423,19 @@ defmodule Lagrange.Platform.Application do
 
   defp unrouted_sources(nil), do: :ok
 
-  defp unrouted_sources(declaration) do
-    case {declaration.sources, routers()} do
-      {[], _routers} ->
-        :ok
+  defp unrouted_sources(%{sources: []}), do: :ok
 
-      {_sources, []} ->
-        :ok
+  defp unrouted_sources(%{sources: sources}) do
+    routers = Lagrange.Discovery.modules(exports: {:__routes__, 0}, named: ".Router")
 
-      {sources, routers} ->
-        if Enum.any?(routers, &webhook_route?/1),
-          do: :ok,
-          else:
-            {:error,
-             "the inbound sources " <>
-               Enum.map_join(sources, ", ", &inspect(&1.name)) <>
-               " have no route: no router mounts `/webhooks/:source`. Call " <>
-               "`lagrange_routes()` in the product's router."}
-    end
-  end
-
-  defp routers do
-    listed =
-      for {app, _description, _version} <- Application.loaded_applications(),
-          module <- Application.spec(app, :modules) || [],
-          do: module
-
-    loaded = for {module, _file} <- :code.all_loaded(), do: module
-
-    for module <- Enum.uniq(listed ++ loaded),
-        String.ends_with?(Atom.to_string(module), ".Router"),
-        Code.ensure_loaded?(module),
-        function_exported?(module, :__routes__, 0),
-        do: module
+    if routers == [] or Enum.any?(routers, &webhook_route?/1),
+      do: :ok,
+      else:
+        {:error,
+         "the inbound sources " <>
+           Enum.map_join(sources, ", ", &inspect(&1.name)) <>
+           " have no route: no router mounts `/webhooks/:source`. Call " <>
+           "`lagrange_routes()` in the product's router."}
   end
 
   defp webhook_route?(router),

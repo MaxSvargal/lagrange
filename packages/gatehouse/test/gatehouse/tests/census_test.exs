@@ -16,7 +16,7 @@ defmodule Gatehouse.Tests.CensusTest do
     "stand_in_exe_test.exs" => """
     defmodule A.StandInExeTest do
       use ExUnit.Case
-      @tag :tmp_dir
+      @tag tmp_dir: true
       test "b", %{tmp_dir: dir} do
         path = Path.join(dir, "git")
         File.write!(path, "#!/bin/sh\\nexit 0\\n")
@@ -42,7 +42,7 @@ defmodule Gatehouse.Tests.CensusTest do
     """
   }
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "coding-loop/FR-1907/S1"
   test "coding-loop/FR-1907/S1 the census counts stand-ins and real boundaries", %{tmp_dir: root} do
     test_dir = Path.join(root, "packages/demo/test/demo")

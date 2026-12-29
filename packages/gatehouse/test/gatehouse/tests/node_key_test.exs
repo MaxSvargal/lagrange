@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.NodeKeyTest do
   # protects: testing/FR-1297
   use ExUnit.Case, async: true
 
+  alias Gatehouse.CodeLinksFixture
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
@@ -53,10 +54,16 @@ defmodule Gatehouse.Tests.NodeKeyTest do
     """
   end
 
-  defp key(root), do: Closure.key(root, @test, mode: :node, ports: %{})
+  defp store(root), do: Path.join(root, ".store/fx-test-passes")
 
-  defp since(root),
-    do: root |> Closure.build(mode: :node, ports: %{}) |> Affected.since("HEAD")
+  # The node graph over the records of the tree as it is.
+  defp graph(root) do
+    CodeLinksFixture.record(root, store(root))
+    Closure.build(root, mode: :node, ports: %{}, store: store(root))
+  end
+
+  defp key(root), do: root |> graph() |> Closure.keys_in([@test]) |> Map.fetch!(@test)
+  defp since(root), do: root |> graph() |> Affected.since("HEAD")
 
   # The key before and after `a.ex` becomes `after_a`, and what the change
   # from the committed base selects.
@@ -209,11 +216,36 @@ defmodule Gatehouse.Tests.NodeKeyTest do
 
     assert :none =
              Affected.select(root, ["--since", "HEAD", "--explain", "--dry-run"],
-               graph: Closure.build(root, mode: :node, ports: %{}),
-               store: Path.join(root, ".store/fx-test-passes")
+               graph: graph(root),
+               store: store(root)
              )
 
     assert_received {:mix_shell, :info, ["  test/fx/a_test.exs  <- priv/rules.txt"]}
+  end
+
+  test "a key over the test tree holds no library function", %{tmp_dir: root} do
+    project!(root, %{
+      @a => "defmodule Fx.A do\n  def f, do: :ok\nend\n",
+      "test/support/help.ex" => "defmodule Fx.Help do\n  def h, do: Fx.A.f()\nend\n",
+      ".gatehouse.exs" => String.replace(@settings, ~s("lib/**/*.ex"), ~s("{lib,test}/**/*.ex")),
+      @test => test_calling("Fx.Help.h()")
+    })
+
+    keys = fn ->
+      graph = graph(root)
+      tree = Closure.keys_in(graph, [@test], &String.starts_with?(&1, "test/"))
+      {Closure.keys_in(graph, [@test])[@test], tree[@test]}
+    end
+
+    {full, tree} = keys.()
+
+    put!(root, @a, "defmodule Fx.A do\n  def f, do: :changed\nend\n")
+    {full_after, tree_after} = keys.()
+    assert full_after != full
+    assert tree_after == tree
+
+    put!(root, "test/support/help.ex", "defmodule Fx.Help do\n  def h, do: {Fx.A.f()}\nend\n")
+    assert elem(keys.(), 1) != tree
   end
 
   test "GATEHOUSE_CLOSURE names the mode, the module closure by default" do
@@ -230,13 +262,12 @@ defmodule Gatehouse.Tests.NodeKeyTest do
       @test => test_calling("Fx.A.f()")
     })
 
-    store = Path.join(root, ".store/fx-test-passes")
-    :ok = Store.record(store, key(root))
+    :ok = Store.record(store(root), key(root))
     put!(root, @a, "defmodule Fx.A do\n  def f, do: :ok\n  def g, do: :changed\nend\n")
 
-    refute @test in Closure.unpassed(root, store, mode: :node, ports: %{})
+    refute @test in Closure.unpassed_in(graph(root), store(root))
 
     put!(root, @a, "defmodule Fx.A do\n  def f, do: :changed\n  def g, do: :changed\nend\n")
-    assert @test in Closure.unpassed(root, store, mode: :node, ports: %{})
+    assert @test in Closure.unpassed_in(graph(root), store(root))
   end
 end

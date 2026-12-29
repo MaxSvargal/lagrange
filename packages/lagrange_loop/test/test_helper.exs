@@ -23,5 +23,12 @@ Application.put_env(
 
 LagrangeTestKit.start()
 
+# Git writes no trace while this directory is missing; a test that counts git processes
+# makes it for the count.
+System.put_env(
+  "GIT_TRACE2_EVENT",
+  Path.join(System.tmp_dir!(), "lagrange-loop-git-#{System.pid()}/trace")
+)
+
 watch_dir = Path.expand(".") <> ".loop"
 unless File.exists?(watch_dir), do: ExUnit.after_suite(fn _ -> File.rm_rf(watch_dir) end)

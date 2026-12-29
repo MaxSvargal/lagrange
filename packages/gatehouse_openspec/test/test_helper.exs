@@ -1,5 +1,5 @@
-Code.require_file("support/tree_fixture.exs", __DIR__)
 Gatehouse.Tests.Recorder.attach()
+Code.require_file("support/tree_fixture.exs", __DIR__)
 Code.require_file("support/history_fixture.exs", __DIR__)
 Code.require_file("support/skill_checks.exs", __DIR__)
 

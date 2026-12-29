@@ -2,7 +2,7 @@ defmodule Gatehouse.StepRunGuardBuildTest do
   @moduledoc "A commit guard reads the tree on the build in place and compiles nothing (`testing/FR-9166`)."
   # protects: testing/FR-9166
   # guards: a scratch Mix project with its own build; no ladder rung builds and runs a project.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag :scratch_project
   @moduletag timeout: 600_000

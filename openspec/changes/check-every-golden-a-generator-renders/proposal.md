@@ -80,10 +80,9 @@ Three gaps let this happen, each MEASURED 2026-12-01 in this worktree:
   `lagrange_gen` source whose literal is relative to `priv/templates`.
   `testing/FR-1639` adds that reader cause on the same selection code and
   keeps its rule that a priv file is not a source.
-- `select-tests-by-what-they-cover` (approved, `testing/FR-1381` to
-  `FR-1384`): selects by a coverage map, which a template is not in; its
-  design leaves non-code files to static selection, which is what
-  `testing/FR-1639` extends. No shared code beyond `Gatehouse.Tests.Closure`.
+- `select-tests-by-what-they-cover` (approved, `testing/FR-1381`): records a
+  coverage map, which a template is not in, and chooses no test (its SCR-001).
+  No shared code.
 - `format-a-touched-file-without-compiling-the-umbrella` (draft,
   `verification/FR-1583`): where a format of one file runs and what it may
   compile; `verification/FR-9108` is what that format produces for a

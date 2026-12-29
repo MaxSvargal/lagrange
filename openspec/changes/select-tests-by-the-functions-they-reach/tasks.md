@@ -25,10 +25,11 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:312 -- "the app's mix.exs is a leaf of the closure"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the comparison kept the edges out of files the module graph does not scan
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:257 -- "the comparison counts apart the pairs through a file evaluated as code"
-- [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine. {tier: standard}
+- [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine. {after: build-one-dependency-graph-from-the-compiler#2.3} {tier: standard}
   {no-behavior: a performance measurement; the result is graded by 1.1}
   Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
   Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s), and each key task gets the graph without its parsed sources (7.6 to 9.0 s), the keys unchanged; the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
+  Note: 2026-12-29, partial: the key pass numbers the nodes once in entry order (node keys 28.8 to 29.4 s before, 10.2 to 11.1 s after, the keys unchanged); `node_key_test.exs` now grades the path filter of a key. The build and every closure take 3.32 to 4.10 times the module build on a quiet host, so the 1.5 times bound is missed and the task stays open.
 - [x] 1.4 Write `testing/FR-1296/S13` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-004): an app whose `mix.exs` names a path dependency `only: [:dev, :test], runtime: false`, and a test that calls none of its functions. Done when `reach_test.exs` grades S13 green on the current code. Oracle: a reach that follows a `mix.exs` dependency as code fails S13.
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs` (S13 green before any code change)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- each test file reached as code every scanned file under the path dependencies its app's `mix.exs` names
@@ -48,6 +49,18 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:201 -- "a Mix task run by its name"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `task_names/1` named each part with `String.downcase/1` in place of `Macro.underscore/1`
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:219 -- "a Mix task run by its name", its `fx_kit.down` clause
+
+- [x] 1.7 Keep a compared name and a settings file from reaching what they name (SCR-009): write the three tests first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs`, then the rules in `Gatehouse.Tests.Reach`. A Mix task's name in a pattern is no edge, an evaluated file is code only when its calls can run something it names, and a named `mix.exs` is a leaf. Done when `reach_test.exs` grades them green, the other selection tests still pass, and design.md Decisions 7 and 8 hold the new figures. Oracle: a reach that keeps the old rule for any of the three fails its test; one that makes every evaluated file data fails the `project`, `handed`, `applied` and `bound` clauses.
+  Note: the reach scan version is now 8, so every cached reach scan is parsed again once. `Ops.Ship` names its pathspec with `**`, which git reads the same and the reach does not follow.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/closure_mode_test.exs test/gatehouse/tests/closure_triggers_test.exs test/gatehouse/tests/settings_test.exs` (75 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a task's name in a pattern recorded as a task reference
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:225 -- "a Mix task's name in a pattern runs nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- every call in an evaluated file made it code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:418 -- "an evaluated file whose calls run nothing it names is data"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- no call made an evaluated file code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:418 -- "an evaluated file whose calls run nothing it names is data"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a named `mix.exs` followed as code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:499 -- "a mix.exs a test names is a leaf"
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
@@ -95,7 +108,7 @@
 
 ## 4. Evidence on this tree
 
-- [x] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
+- [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run. {after: build-one-dependency-graph-from-the-compiler#2.3}
   {no-behavior: a measurement; no logic}
   Note: decided by the orchestrator on 2026-11-16 (standing permission 13), the replay first gets a time limit per `mix test` run like `mix gatehouse.mutate`'s (`Gatehouse.Mutation.Runner.mix_test/6`): `--baseline-timeout` (30 minutes) and `--timeout` (ten times the run without a fault, at least 30 seconds). A fault whose run times out runs again over its unselected test files only; when that times out too, the replay names them and exits non-zero. It prints one line per function: the test files run, selected and failed.
   Note: SCR-005 (accepted 2026-11-17): the replay runs after task 1.5, with `inert_uses: ["Boundary"]` in `.gatehouse.exs`, so a miss it finds counts against the list.
@@ -104,6 +117,7 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run ran its whole run set again in place of the unselected test files
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:149 -- "a fault that hangs only selected tests is not a miss"
   Note: run 2026-11-17 on the developer Mac (design.md Decision 9): 18 faults, 11 misses. 2 were a defect of the replay (the node selection of a global file skipped the globals rule, now fixed), 1 is a Mix task named by a string (SCR-007), 8 did not fail again under the same fault (load, SCR-008). Stays open until a run after SCR-007 and SCR-008 (tasks 1.6 and 3.3) reports no miss.
+  Note: checked again 2026-12-29 on the developer Mac (design.md Decision 9): one miss in 24 faults, and 29 of 326 traced test files call a function outside their node reach. Calls in `~H` templates, modules named only in a package's configuration and code run from a string are not followed. Stays open; task 5.2 keeps `module`.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `node_selection/2` without its globals branch, walking only the node's reverse edges for a global file
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:138 -- "a fault in a global file is no miss"
 - [x] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
@@ -123,7 +137,7 @@
   Note: after task 1.5 (design.md Decision 8): node 175 of 1612, own reach p50 251; the selection target is met, the own reach target is not.
   Note: SCR-006 (accepted 2026-11-17 by the owner) drops the own reach target; the own reach is recorded with no target.
   Verify: `rg -n "175 of 1612" openspec/changes/select-tests-by-the-functions-they-reach/design.md docs/agents/measurements.md` (Decision 8, after SCR-005: node 175 of 1612, under 200; own reach p10 3, p50 251, p90 906, max 1765; full closure p50 1116, 885 without the globals)
-- [ ] 5.2 Make `node` the default when 4.1 reports no miss and 5.1 is done (Decision 8, SCR-006), and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes. {tier: standard}
+- [ ] 5.2 Make `node` the default when 4.1 reports no miss and 5.1 is done (Decision 8, SCR-006), and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes. {after: build-one-dependency-graph-from-the-compiler#2.3} {tier: standard}
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
 - [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
   {no-behavior: documentation}
@@ -131,7 +145,7 @@
 
 ## 6. Land
 
-- [ ] 6.1 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and the next full run on `main` is green or `warned`. {tier: standard}
+- [ ] 6.1 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and the next full run on `main` is green or `warned`. {after: build-one-dependency-graph-from-the-compiler#2.3} {tier: standard}
   {no-behavior: a landing}
 - [ ] 6.2 Watch the next three full runs of `block-the-next-landing-on-a-red-full-run` after the landing and record in design.md each closure miss and its mode. Done when design.md holds the three results; a miss under `node` sets the default back to `module` and opens a change that widens the rule. {tier: standard}
   {no-behavior: an observation after landing}

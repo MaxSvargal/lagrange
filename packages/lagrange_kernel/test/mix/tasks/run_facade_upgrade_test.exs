@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.RunFacadeUpgradeTest do
   @moduledoc "The kernel upgrader moves a product's run signals onto the run facade (`engine/FR-547`)."
-  # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Igniter.Test, only: [test_project: 1]
 

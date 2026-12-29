@@ -13,12 +13,15 @@ defmodule Gatehouse.Tests.Affected do
   whole-file skip; with either and `--unpassed`, that selection less the
   files with such a record (`testing/FR-1532`). A diff also narrows the
   derived tests of a selected file to the declarations it touched
-  (`testing/FR-1271`). Before it selects, the passes of the read-only shared store
-  `GATEHOUSE_SHARED_PASSES` (or `shared:`) join the local one, and an
-  unreachable one is said in one line (`testing/FR-2079`).
+  (`testing/FR-1271`). `--explain` prints each cause, and over the node graph
+  the links to it with their sources (`testing/FR-12203`). Before it selects,
+  the passes of the read-only shared store `GATEHOUSE_SHARED_PASSES` (or
+  `shared:`) join the local one, and an unreachable one is said in one line
+  (`testing/FR-2079`).
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.CodeLinks
   alias Gatehouse.Config
   alias Gatehouse.Tests.Closure, as: TestClosure
   alias Gatehouse.Tests.Derived
@@ -43,7 +46,7 @@ defmodule Gatehouse.Tests.Affected do
   `:none`, or `{:run, selection}` with the selected `tests`, the
   `machine_global` ones among them and the `run` file the recorder reads.
   `opts`: `graph:` the graph to select from (else `graph/2`), `store:` the
-  pass store.
+  pass store, `links:` as in `Gatehouse.CodeLinks.graph/2`.
   """
   def select(root, args, opts \\ []) do
     {flags, _rest} = OptionParser.parse!(args, strict: @switches)
@@ -64,6 +67,9 @@ defmodule Gatehouse.Tests.Affected do
 
       steps = Store.beside(store, "steps")
       Mix.shell().info("Pruned #{Store.prune(steps, @prune_days)} recorded step keys")
+
+      links = CodeLinks.dir(store)
+      Mix.shell().info("Pruned #{Store.prune(links, @prune_days)} recorded code links")
     end
 
     if args == ["--prune"] do
@@ -105,8 +111,11 @@ defmodule Gatehouse.Tests.Affected do
     if !opts[:dry_run], do: record_selection(graph.root, length(tests), length(graph.tests))
 
     if opts[:explain] || opts[:dry_run] do
+      chains = if opts[:explain], do: chains(graph, chosen), else: %{}
+
       Enum.each(chosen, fn {test, cause} ->
         Mix.shell().info(if opts[:explain], do: "  #{test}  <- #{cause}", else: "  #{test}")
+        for link <- Map.get(chains, test, []), do: Mix.shell().info("    #{link}")
       end)
     end
 
@@ -124,6 +133,11 @@ defmodule Gatehouse.Tests.Affected do
       do: :none,
       else: {:run, selection(graph, store, tests, narrowed.skip)}
   end
+
+  defp chains(%{mode: :node} = graph, [_ | _] = chosen),
+    do: CodeLinks.Graph.chains(graph.links, graph, chosen)
+
+  defp chains(_graph, _chosen), do: %{}
 
   # testing/FR-1594: each selection of a gate run appends `N/M` to the worktree's
   # selection file, which a precommit clears when it starts; the parts of one
@@ -292,7 +306,7 @@ defmodule Gatehouse.Tests.Affected do
   tree it started on.
   """
   def snapshot(root, store, opts \\ []) do
-    graph = TestClosure.build(Path.expand(root), Keyword.put_new(opts, :cache, cache(store)))
+    graph = TestClosure.build(Path.expand(root), Keyword.merge(building(store), opts))
     :persistent_term.put(@snapshot, graph)
     graph
   end
@@ -327,9 +341,12 @@ defmodule Gatehouse.Tests.Affected do
 
     case :persistent_term.get(@snapshot, nil) do
       %TestClosure.Graph{root: ^root} = graph -> graph
-      _ -> TestClosure.build(root, cache: cache(store))
+      _ -> TestClosure.build(root, building(store))
     end
   end
+
+  # No step of a gate has compiled yet when it selects, so a node graph compiles what changed.
+  defp building(store), do: [cache: cache(store), store: store, compile: true]
 
   @doc """
   The tests whose pass was recorded in `store` under `graph`'s key at or
@@ -343,8 +360,8 @@ defmodule Gatehouse.Tests.Affected do
           mtime >= since,
           do: {test, key}
 
-    now =
-      TestClosure.build(graph.root, Keyword.merge([cache: cache(store), mode: graph.mode], opts))
+    defaults = [cache: cache(store), store: store, mode: graph.mode]
+    now = TestClosure.build(graph.root, Keyword.merge(defaults, opts))
 
     present = MapSet.new(now.tests)
     current = TestClosure.keys_in(now, for({test, _} <- recorded, test in present, do: test))

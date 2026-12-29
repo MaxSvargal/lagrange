@@ -1,7 +1,6 @@
 defmodule Lagrange.Product.UpgradeLineCountTest do
   @moduledoc "`platform/FR-212`: an upgrade notice says how many calls its line holds."
-  # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: platform/FR-212 -- a line with two retargeted calls gets one notice that says 2 calls
 

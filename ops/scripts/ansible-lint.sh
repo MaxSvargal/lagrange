@@ -12,23 +12,37 @@ fi
 # shellcheck source=../../packages/lagrange_host/priv/bin/pins.sh
 . ../bin/pins.sh || exit 2
 
+# The cache of `LagrangeHost.Tools`: a fresh tree links to it and asks Galaxy for nothing.
+case "$(uname)" in
+Darwin) cache="$HOME/Library/Caches" ;;
+*) cache="${XDG_CACHE_HOME:-$HOME/.cache}" ;;
+esac
 hash="$(shasum -a 256 requirements.yml | cut -d' ' -f1)"
-if [ "$(cat .collections/.requirements.sha256 2>/dev/null)" != "$hash" ]; then
-  fresh=".collections.$$-$RANDOM"
-  install_log="$(mktemp)" || exit 2
-  trap 'rm -rf "$fresh" "$install_log"' EXIT
-  if ! uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
-    ansible-galaxy collection install -r requirements.yml -p "$fresh" --force >"$install_log" 2>&1; then
-    cat "$install_log" >&2
-    exit 2
+kept="$cache/lagrange/collections/$hash"
+
+stamped() { [ "$(cat "$1/.requirements.sha256" 2>/dev/null)" = "$hash" ]; }
+swap() { perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$1" "$2"; }
+
+if ! stamped .collections; then
+  own="$$-$RANDOM"
+  if ! stamped "$kept"; then
+    fresh="$kept.$own"
+    install_log="$(mktemp)" || exit 2
+    trap 'rm -rf "$fresh" "$install_log"' EXIT
+    mkdir -p "$(dirname "$kept")" || exit 2
+    if ! uv tool run --from "ansible-core==${ANSIBLE_CORE}" \
+      ansible-galaxy collection install -r requirements.yml -p "$fresh" --force >"$install_log" 2>&1; then
+      cat "$install_log" >&2
+      exit 2
+    fi
+    printf %s "$hash" >"$fresh/.requirements.sha256"
+    swap "$fresh" "$kept" || stamped "$kept" || exit 2
   fi
-  printf %s "$hash" >"$fresh/.requirements.sha256"
-  if ! perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$fresh" .collections &&
-    [ "$(cat .collections/.requirements.sha256 2>/dev/null)" != "$hash" ]; then
-    stale=".collections.stale.$$-$RANDOM"
-    perl -e 'rename $ARGV[0], $ARGV[1]' .collections "$stale"
-    perl -e 'rename $ARGV[0], $ARGV[1] or exit 1' "$fresh" .collections || exit 2
-    rm -rf "$stale"
+  ln -s "$kept" ".collections.$own" || exit 2
+  if ! swap ".collections.$own" .collections; then
+    swap .collections ".collections.stale.$own"
+    swap ".collections.$own" .collections || stamped .collections || exit 2
+    rm -rf ".collections.stale.$own" ".collections.$own"
   fi
 fi
 

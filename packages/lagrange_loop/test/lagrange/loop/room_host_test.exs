@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.RoomHostTest do
 
   alias Lagrange.Loop.Room
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @quiet %{
     cpu_some: 2.0,
