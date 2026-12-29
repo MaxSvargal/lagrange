@@ -30,16 +30,16 @@ A new delta `specs/deployment/spec.md`:
 
 > ## ADDED Requirements
 >
-> ### Requirement: `deployment/FR-12262` - registering a seat repository takes no seat and compiles nothing
+> ### Requirement: `deployment/FR-12263` - registering a seat repository takes no seat and compiles nothing
 >
 > `lagrange-mix` SHALL run `gatehouse.seat.install`, which writes this account's own list of repositories, at once in the caller's tree on the build that tree has, with no lane-gate seat, no fallback slot, no Mix build lock and no compile.
 >
-> #### Scenario: the seat registration takes no seat {#deployment/FR-12262/S1}
+> #### Scenario: the seat registration takes no seat {#deployment/FR-12263/S1}
 > - **GIVEN** every seat of the repository held and a build of Gatehouse in the caller's tree
 > - **WHEN** `gatehouse.seat.install` runs through the shim
 > - **THEN** it runs at once on that build, on this host, and exits with the task's exit
 
-Contract entry: `deployment/FR-12262/S1` in `test/loop_host_mix_local_test.exs` (`lagrange_host`).
+Contract entry: `deployment/FR-12263/S1` in `test/loop_host_mix_local_test.exs` (`lagrange_host`).
 
 ## Behavior change?
 
@@ -55,7 +55,7 @@ Capabilities affected: deployment
 ## Downstream regeneration required
 
 - [x] tasks.md (task 3.3)
-- [x] tests for deployment/FR-12262/S1
+- [x] tests for deployment/FR-12263/S1
 - [ ] contract.yaml, by the person's approval
 
 ## Alternatives considered
