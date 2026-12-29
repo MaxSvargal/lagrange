@@ -70,6 +70,7 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
     File.rm(path(queue, id))
     File.rm(log_path(queue, id))
     File.rm(signal_path(queue, id))
+    File.rm(no_room_path(queue, id))
     :ok
   end
 
@@ -84,6 +85,23 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @doc "The path where run `id`'s guard records each signal it got and its sender."
   @spec signal_path(Path.t(), String.t()) :: Path.t()
   def signal_path(queue, id), do: Path.join(queue, "#{id}.signal")
+
+  @doc "The path where run `id`'s command says why it found no room of its own (`deployment/FR-361`)."
+  @spec no_room_path(Path.t(), String.t()) :: Path.t()
+  def no_room_path(queue, id), do: Path.join(queue, "#{id}.no-room")
+
+  @doc "Takes what run `id`'s command wrote there, or nil."
+  @spec no_room(Path.t(), String.t()) :: String.t() | nil
+  def no_room(queue, id) do
+    path = no_room_path(queue, id)
+
+    with {:ok, text} <- File.read(path) do
+      File.rm!(path)
+      String.trim(text)
+    else
+      _ -> nil
+    end
+  end
 
   @doc "The first seat port a queue directory belongs to."
   @spec port_of(Path.t()) :: pos_integer()
