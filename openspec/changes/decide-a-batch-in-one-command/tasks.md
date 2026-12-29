@@ -19,4 +19,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate decide-a-batch-in-one-command --strict`; each exits 0. {after: 2.2} {tokens: 10000} {tier: standard}
+- [x] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate decide-a-batch-in-one-command --strict`; each exits 0. {after: 2.2} {tokens: 10000} {tier: standard}
