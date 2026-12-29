@@ -1,6 +1,6 @@
 # SCR-003: the after-landing seat registration waits for a seat or compiles, to write one line of the account's own list
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; `lagrange-mix` runs `gatehouse.seat.install` in place on the build the tree has.
 
@@ -64,6 +64,6 @@ A longer limit for the command: rejected, it still takes a seat from a gate run.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: The registration writes one line of the account itself, so it needs neither a seat nor a compile. The radius is contained; the row of the contract stays with a person.

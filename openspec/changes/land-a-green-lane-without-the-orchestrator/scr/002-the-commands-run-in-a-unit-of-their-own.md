@@ -1,6 +1,6 @@
 # SCR-002: `coding-loop/FR-684` has the watch itself run the after-landing commands, so a slow one ends with the watch
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the watch starts the commands in a unit of their own, one per checkout, and the unit reads the newest base head.
 
@@ -65,6 +65,6 @@ still ends the command.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: The commands after a landing run in a unit of their own, so a slow one no longer holds the watch of the loop. The radius is contained, the tests of both sides are in the branch.
