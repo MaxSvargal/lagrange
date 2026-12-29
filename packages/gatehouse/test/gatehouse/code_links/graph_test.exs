@@ -150,6 +150,7 @@ defmodule Gatehouse.CodeLinks.GraphTest do
     assert graph.unrecorded == MapSet.new(["lib/b.ex"])
 
     assert links(graph, {:source, "lib/b.ex"}) == %{
+             {:module, "lib/b.ex"} => [:module],
              {"lib/b.ex", :top} => [:module],
              {"lib/b.ex", {:all, [:B]}} => [:module],
              {"lib/b.ex", {:body, [:B]}} => [:module],
@@ -181,6 +182,83 @@ defmodule Gatehouse.CodeLinks.GraphTest do
              "    lib/c.ex: C -> lib/c.ex: C.go  compiler"
            ]
   end
+
+  test "a file with no record reaches what the code its macros write calls", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => module("A", "require B\ndef go, do: B.go()"),
+      "lib/b.ex" => module("B", "defmacro go, do: Writer.call()"),
+      "lib/writer.ex" => module("Writer", "def call, do: quote(do: C.run())"),
+      "lib/c.ex" => module("C", "def run, do: D.run()"),
+      "lib/d.ex" => module("D", "def run, do: :ok"),
+      "lib/e.ex" => module("E", "def run, do: :ok"),
+      @test_a => module("ATest", "def run, do: A.go()")
+    })
+
+    GitFixture.put!(root, "lib/a.ex", File.read!(Path.join(root, "lib/a.ex")) <> "# edited\n")
+    GitFixture.commit!(root, "edited")
+    before = closure(root)
+    assert before.links.unrecorded == MapSet.new(["lib/a.ex"])
+
+    for {name, selected} <- [{"c", 1}, {"d", 1}, {"b", 1}, {"writer", 1}, {"e", 0}] do
+      path = "lib/#{name}.ex"
+      text = File.read!(Path.join(root, path))
+      GitFixture.put!(root, path, String.replace(text, "run, do:", "run, do: 0 ||") <> "# edited")
+      closure = closure(root)
+      moved = Closure.key(root, @test_a, mode: :node, ports: %{}) != key(before, @test_a)
+
+      assert {path, length(Closure.affected_in(closure, [path], base: "HEAD")), moved} ==
+               {path, selected, selected == 1}
+
+      assert {path, length(Closure.node_selection(before, {path, :file}))} == {path, selected}
+      GitFixture.put!(root, path, text)
+    end
+  end
+
+  test "a tree with no records has the selection of the module closure", %{tmp_dir: root} do
+    tests =
+      for name <- ~w(A B Kind Port Text E), do: {"test/#{String.downcase(name)}_test.ex", name}
+
+    files = %{
+      "lib/a.ex" => module("A", "require B\ndef go, do: B.go()"),
+      "lib/b.ex" => module("B", "defmacro go, do: Writer.call()"),
+      "lib/writer.ex" => module("Writer", "def call, do: quote(do: C.run())"),
+      "lib/c.ex" => module("C", "def run, do: :ok"),
+      "lib/kind.ex" => "defprotocol Kind do\ndef of(value)\nend\n",
+      "lib/kinds.ex" => "defimpl Kind, for: C do\ndef of(_), do: Text\nend\n",
+      "lib/port.ex" => module("Port", "def run, do: :ok"),
+      "lib/impl.ex" => module("Impl", "def run, do: A.go()"),
+      "lib/text.ex" => module("Text", "def run, do: File.read!(\"lib/note.txt\")"),
+      "lib/note.txt" => "note",
+      "lib/e.ex" => module("E", "def run, do: :ok"),
+      "lib/far.ex" => module("Lib.Far", "def run, do: :ok"),
+      "test/named_test.ex" => module("NamedTest", "def run, do: apply_in(\"Lib.Far\")")
+    }
+
+    GitFixture.repo!(
+      root,
+      Map.merge(@project, files)
+      |> Map.merge(
+        Map.new(tests, fn {path, name} ->
+          {path, module(name <> "Test", "def run, do: #{name}")}
+        end)
+      )
+    )
+
+    opts = [ports: %{Port => Impl}]
+    node = closure(root, opts)
+    modules = closure(root, [mode: :module] ++ opts)
+    assert MapSet.member?(node.links.unrecorded, "lib/a.ex")
+
+    for path <- Map.keys(files) ++ Enum.map(tests, &elem(&1, 0)) do
+      selected = modules |> Closure.affected_in([path]) |> Enum.map(&elem(&1, 0))
+      assert {path, Closure.node_selection(node, {path, :file})} == {path, selected}
+
+      assert {path, node |> Closure.affected_in([path]) |> Enum.map(&elem(&1, 0))} ==
+               {path, selected}
+    end
+  end
+
+  defp key(closure, test), do: closure |> Closure.keys_in([test]) |> Map.fetch!(test)
 
   # Compiles the tree as it was but for `lib/c.ex`, so the edited `lib/b.ex` keeps no record.
   defp compile_only_c!(root) do
@@ -264,6 +342,53 @@ defmodule Gatehouse.CodeLinks.GraphTest do
       compile!(root, tool)
       GitFixture.put!(root, "tool/lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1"))
       assert selected(root) == ["tool/test/one_test.ex <- tool/lib/a.ex: A.one"]
+    end
+
+    test "compiles the package that uses a macro of the changed one", %{tmp_dir: root} do
+      for dir <- ~w(lib test mix.exs), do: File.rm_rf!(Path.join(root, dir))
+      gen = &module("Gen", "defmacro run, do: quote(do: Out.#{&1}())")
+
+      project = fn app, deps ->
+        """
+        defmodule #{Macro.camelize(app)}.MixProject do
+          use Mix.Project
+          def project, do: [app: :#{app}, version: "0.1.0", deps: #{deps}, elixirc_paths: ["lib", "test"]]
+        end
+        """
+      end
+
+      for {path, body} <- %{
+            "packages/one/mix.exs" => project.("one", "[]"),
+            "packages/one/lib/gen.ex" => gen.("first"),
+            "packages/one/lib/out.ex" => module("Out", "def first, do: 1\ndef second, do: 2"),
+            "packages/two/mix.exs" => project.("two", "[{:one, path: \"../one\"}]"),
+            "packages/two/lib/a.ex" => module("A", "require Gen\ndef one, do: Gen.run()"),
+            "packages/two/lib/b.ex" => module("B", "def one, do: Out.second()"),
+            "packages/two/test/a_test.ex" => module("ATest", "def run, do: A.one()"),
+            ".gatehouse.exs" => """
+            [
+              tests: [
+                sources: ["packages/*/lib/**/*.ex"],
+                tests: ["packages/*/test/**/*_test.ex"],
+                app_depth: 2,
+                store: "fx-test-passes"
+              ]
+            ]
+            """
+          },
+          do: GitFixture.put!(root, path, body)
+
+      GitFixture.commit!(root, "two packages")
+      for app <- ~w(one two), do: compile!(root, Path.join([root, "packages", app]))
+      assert closure(root).links.unrecorded == MapSet.new()
+
+      GitFixture.put!(root, "packages/one/lib/gen.ex", gen.("second"))
+      links = closure(root, compile: true).links
+
+      assert links.unrecorded == MapSet.new()
+
+      assert links(links, {"packages/two/lib/a.ex", {:fun, [:A], :one}})
+             |> Map.has_key?({"packages/one/lib/out.ex", {:fun, [:Out], :second}})
     end
 
     test "reads the links of a source an untraced compile has taken", %{tmp_dir: root} do

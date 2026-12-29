@@ -22,8 +22,8 @@ defmodule Gatehouse.CodeLinks do
   holds the links of the text, by the records beside the pass store
   (`store:`, else the repository's), with `links:` from elsewhere, each
   `{from, to, source}` in the terms of a record, else the recorded links. With `compile: true` a
-  recorded app with a source no record is of is compiled first; one that
-  does not compile keeps the records it has.
+  recorded app with a source no record is of, or one that depends on such a
+  source, is compiled first; one that does not compile keeps the records it has.
   """
   @spec graph(%Gatehouse.Tests.Closure.Graph{}, keyword()) :: Graph.t()
   def graph(closure, opts) do

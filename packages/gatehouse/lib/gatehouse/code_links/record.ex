@@ -155,11 +155,22 @@ defmodule Gatehouse.CodeLinks.Record do
     |> Map.new(fn {:ok, pair} -> pair end)
   end
 
-  @doc "Those of `paths` whose text no record in `dir` is of."
+  @doc """
+  Those of `paths` whose text no record in `dir` is of, and those with a
+  record that depends on one of them.
+  """
   @spec changed(Path.t(), Path.t(), [Path.t()]) :: [Path.t()]
   def changed(root, dir, paths) do
     state = state(root, dir, %{})
-    Enum.reject(paths, &is_map_key(state.names, head(&1, state)))
+    names = Map.new(paths, &{&1, Map.get(state.names, head(&1, state), [])})
+    changed = for {path, []} <- names, do: path
+
+    changed ++
+      for {path, names} <- names,
+          Enum.any?(names, fn name ->
+            Enum.any?(load(name, state).deps, &(elem(&1, 0) in changed))
+          end),
+          do: path
   end
 
   # Another checkout reads the record under the same key.

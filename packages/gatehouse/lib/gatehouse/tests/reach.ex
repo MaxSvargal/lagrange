@@ -6,7 +6,8 @@ defmodule Gatehouse.Tests.Reach do
   A node is `{path, local}`, `local` being `{:fun, module, name}`, `{:body, module}`,
   `{:attr, module, name}`, `{:docs, module}`, `:top` (a file's code outside any module) or
   `:file` (a file read as data, a leaf). `{path, {:all, module}}` (all of a module) and
-  `{:source, path}` (a file as code) join nodes.
+  `{:source, path}` (a file as code) join nodes, as is `{:module, path}`, a file in the
+  module closure of one with no compiler record.
   """
   @moduledoc tier: :public
 
@@ -332,7 +333,7 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   @doc "The file a node lives in, in a list."
-  def file_of({:source, path}), do: [path]
+  def file_of({join, path}) when join in [:source, :module], do: [path]
   def file_of({path, _local}), do: [path]
 
   @doc "The module names a scan references."
