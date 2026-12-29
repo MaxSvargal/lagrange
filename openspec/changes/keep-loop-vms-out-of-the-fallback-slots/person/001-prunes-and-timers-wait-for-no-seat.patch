@@ -1,3 +1,6 @@
+Recommended: yes, the code it describes lands with lane lgtidy-1229 (scr/001)
+Blast-radius: contained
+
 --- a/openspec/changes/keep-loop-vms-out-of-the-fallback-slots/contract.yaml
 +++ b/openspec/changes/keep-loop-vms-out-of-the-fallback-slots/contract.yaml
 @@ -13,6 +13,12 @@

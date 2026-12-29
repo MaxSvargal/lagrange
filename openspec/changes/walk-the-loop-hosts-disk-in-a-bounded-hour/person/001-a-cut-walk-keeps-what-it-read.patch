@@ -1,3 +1,6 @@
+Recommended: yes, the code it describes lands with lane lgtidy-1229 (scr/001)
+Blast-radius: contained
+
 diff --git a/openspec/changes/walk-the-loop-hosts-disk-in-a-bounded-hour/contract.yaml b/openspec/changes/walk-the-loop-hosts-disk-in-a-bounded-hour/contract.yaml
 index 7381a1961a..e86768b737 100644
 --- a/openspec/changes/walk-the-loop-hosts-disk-in-a-bounded-hour/contract.yaml
