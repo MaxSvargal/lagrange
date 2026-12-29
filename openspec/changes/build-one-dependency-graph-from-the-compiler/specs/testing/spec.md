@@ -63,8 +63,8 @@ that names a Mix task SHALL link to the task where the code runs it or where
 it stands in a test file; a table of gate steps SHALL link to no task, and
 running one of its steps by a literal name SHALL link to the task of that
 step. A generator's template SHALL link the generator to each module and
-function of the graph the template names. A string in a test file that is the
-full name of a module SHALL link to that module.
+function of the graph the template names. A string in a test file that is or
+holds the full name of a module SHALL link to that module.
 
 #### Scenario: a finder links what it asks for {#testing/FR-12204/S1}
 - **GIVEN** three fixture modules, two of which export `__routes__/0`, and a function that calls the finder with `exports: {:__routes__, 0}`
@@ -88,8 +88,8 @@ full name of a module SHALL link to that module.
 
 ### Requirement: `testing/FR-12205` - what the graph cannot follow is widened for one file or listed
 
-A source file with no usable compiler record SHALL take the module-level links
-of `testing/FR-001` for that file alone, and every other file SHALL keep its
+A source file with no usable compiler record SHALL reach every file of its
+module closure of `testing/FR-001`, and every other file SHALL keep its
 function-level links. `--explain` SHALL name the file and the reason. A
 function that lists loaded modules outside a finder, or that evaluates text
 that is no literal, SHALL be listed by `mix gatehouse.reach --unresolved` with
@@ -116,8 +116,8 @@ SHALL run the test file alone and SHALL count the link as missing only when
 the module runs again. It SHALL print each missing link and, with `--write`,
 SHALL add it to the file of recorded links. The graph SHALL hold each recorded
 link with the source `recorded`. A module that a run did not execute SHALL
-remove no link and SHALL deselect no test. A recorded link that another
-source gives SHALL be printed as one to delete.
+remove no link and SHALL deselect no test. A recorded link SHALL be printed
+as one to delete when another source gives all of its module.
 
 #### Scenario: a link the graph lacks {#testing/FR-12206/S1}
 - **GIVEN** a coverage record in which test `t` ran module `M`, a closure of `t` without `M`, and a run of `t` alone that runs `M`

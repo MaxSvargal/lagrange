@@ -1,6 +1,6 @@
 # SCR-001: a string that holds a module name links to it
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the text then matches the rule the graph already applies.
 
@@ -56,9 +56,9 @@ isolated. Capabilities affected: testing.
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml: the statement of `testing/FR-12204`
-- [ ] specs/testing/spec.md: the last sentence of `testing/FR-12204`
-- [ ] tasks.md: none
+- [x] contract.yaml: none; it holds no statement text
+- [x] specs/testing/spec.md: the last sentence of `testing/FR-12204`
+- [x] tasks.md: none
 
 ## Alternatives considered
 
@@ -68,6 +68,6 @@ isolated. Capabilities affected: testing.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permissions item 1, no behaviour change)
+Date: 2026-12-30
+Rationale: the wider rule is what the graph does and what the call traces need. contract.yaml holds no statement text, so it needs no edit.
