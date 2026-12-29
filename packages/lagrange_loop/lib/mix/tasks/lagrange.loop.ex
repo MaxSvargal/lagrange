@@ -2648,7 +2648,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     pools = if pool = Lagrange.Loop.HostProfile.pool(profile), do: [pool.dir], else: []
 
     report =
-      Lagrange.Loop.Checkin.run(since: since, pools: pools, mirrors: paths(opts[:mirrors]))
+      Lagrange.Loop.Checkin.run(
+        since: since,
+        pools: pools,
+        mirrors: if(opts[:mirrors], do: paths(opts[:mirrors]), else: profile.mirrors),
+        lane_reports: profile.lane_reports,
+        lane_queue: profile.lane_queue
+      )
 
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(report)),
