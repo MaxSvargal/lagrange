@@ -156,6 +156,15 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> flunk("shipped") end)) == []
   end
 
+  test "a report the account cannot read stops no other hand-back", ctx do
+    report(ctx, "locked", ["locked-DONE abc1234"])
+    File.chmod!(Path.join(ctx.reports, "locked.report"), 0)
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+
+    assert [{"one", _}] =
+             HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {"landed: x at 1\n", 0} end))
+  end
+
   test "a failed report opens one orchestrator item, once", ctx do
     report(ctx, "one", ["one-FAILED gate red"])
     opts = opts(fn -> flunk("shipped") end)

@@ -11,7 +11,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   pass N`; a second conflict, a red or a failed relaunch opens one
   orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`. A report
   whose last line is `NAME-FAILED REASON` opens one orchestrator item
-  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`.
+  `lane_failed:NAME` and ends `NAME-FAILED-SEEN`. A report the account cannot
+  read is left out, and the pass goes on with the others.
 
   A lane that still works (`coding-loop/FR-12414`) is offered too: `lane/NAME`
   checked out in a worktree of the repository, its report unended, its tip
@@ -124,8 +125,12 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   end
 
   defp last_match(path, regex) do
-    last = path |> File.read!() |> String.split("\n", trim: true) |> List.last()
-    (last && Regex.run(regex, last)) || nil
+    with {:ok, text} <- File.read(path),
+         last when is_binary(last) <- text |> String.split("\n", trim: true) |> List.last() do
+      Regex.run(regex, last)
+    else
+      _ -> nil
+    end
   end
 
   defp seen(root, dir, {name, why}, opts) do
