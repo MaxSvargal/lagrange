@@ -291,7 +291,8 @@ defmodule Lagrange.Loop.Watch do
       end)
 
       beside(opts, "handbacks", fn ->
-        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config) end)
+        reports = opts[:profile] && opts[:profile].lane_reports
+        step(root, "handbacks", fn -> Lagrange.Loop.Handbacks.tick(root, config, reports) end)
       end)
 
       effect = effect_opts(opts)
