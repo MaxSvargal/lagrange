@@ -1,6 +1,6 @@
 # SCR-001: a walk the budget cuts reads as a seat nobody can read
 
-Status: proposed
+Status: accepted
 
 Recommended: extend `deployment/FR-9393` with scenario S6 (`person/001-a-cut-walk-keeps-what-it-read.patch`).
 
@@ -51,6 +51,6 @@ A larger hour's budget. Rejected: some seat still stands at the deadline, and th
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: A larger budget only moves the cut; the last line of a cut seat keeps the alert honest.

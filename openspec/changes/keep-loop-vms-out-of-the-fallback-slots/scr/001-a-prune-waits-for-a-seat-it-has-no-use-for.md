@@ -1,6 +1,6 @@
 # SCR-001: a housekeeping timer waits for a check seat until its unit is killed
 
-Status: proposed
+Status: accepted
 
 Recommended: extend `coding-loop/FR-2170` with scenarios S3 and S4 (`person/001-prunes-and-timers-wait-for-no-seat.patch`).
 
@@ -53,6 +53,6 @@ A longer start limit of the unit. Rejected: the run would still hold a queue pla
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: A seat can prune only its own clone; measured one hour of waiting until the unit was ended.
