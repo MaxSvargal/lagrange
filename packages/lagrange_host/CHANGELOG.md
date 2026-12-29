@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `lagrange-mix` answers `gatehouse.openspec.tree_check` and `gatehouse.passed` of `precommit` or `prepush` in the caller's tree (`deployment/FR-9364`): the pre-push hook asked a check seat for both, and with every seat busy a landing push was killed at its 120 s limit (2026-12-29).
 - A lane seat whose `du` the disk walk's budget ends keeps its last line, or shows the sum of what was read, and goes first in the next pass (`deployment/FR-9393`). It raised `could not be measured: du gave no total` each hour for a seat larger than the seconds left. Converge the loop hosts to apply it.
 - A run of `lagrange-mix` on the loop host stays in the cgroup of its caller at nice 19 (`deployment/FR-2640`). It started in a `systemd-run --user --scope` of its own, which lands in `app.slice`, outlives its caller and dies when that slice reaches its memory limit (2026-12-29, after 44 minutes of tests). Converge the loop hosts to apply it.
 - `mix gatehouse.seat.prune` and the `mix gatehouse.lanes.prune` it starts in each repository ask no check seat and run at once on the newest cached build (`coding-loop/FR-2170`); on 2026-12-29 the daily prune waited for a seat until its unit was killed. The timers of the steward, the reviews, the waste pass and the worktree sweep end green when no build is at hand and name the wait; the health pass ends red. Converge the loop and check hosts to apply it.
