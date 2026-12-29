@@ -1,6 +1,6 @@
 # SCR-001: `release` of several changes is all or nothing here and per target in a later change
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; `release` drops each claim it may and names the others, `claim` stays all or nothing.
 
@@ -58,6 +58,7 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 12, contained)
+Date: 2026-12-29
+Rationale: The later approved `coding-loop/FR-12411` already names `release` among the verbs that act per target, and
+dropping one's own claim harms no other holder. The contract row and the delta text are a person's step.
