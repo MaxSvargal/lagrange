@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: draft
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: verification
+origin: agent
+metric: state_changes_without_a_race_test lower

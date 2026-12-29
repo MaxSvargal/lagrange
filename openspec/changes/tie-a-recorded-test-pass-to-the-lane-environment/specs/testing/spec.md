@@ -2,10 +2,10 @@
 
 ### Requirement: `testing/FR-1179` - a recorded pass holds the runtime environment it passed in
 
-A test's key SHALL include an environment fingerprint over the OTP
-release, the Elixir version, the operating system and architecture,
-and the real path and content hash of the `sh` that the test's PATH
-resolves. A pass recorded under one fingerprint SHALL NOT excuse the
+A test's key SHALL include, in every closure mode, an environment
+fingerprint over the OTP release, the ERTS version, the Elixir version,
+the operating system and architecture, and the real path and content
+hash of the `sh` that the test's PATH resolves. A pass recorded under one fingerprint SHALL NOT excuse the
 test under another.
 
 #### Scenario: a pass under another shell does not excuse the test {#testing/FR-1179/S1}

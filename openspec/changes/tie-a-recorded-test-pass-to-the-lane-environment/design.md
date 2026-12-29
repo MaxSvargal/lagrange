@@ -2,15 +2,18 @@
 
 See proposal.md, Why, for what the key holds today and where passes
 live. The passes are shared by every checkout of the repository, so
-one environment's pass reaches all the others.
+one environment's pass reaches all the others. A key is built by
+`node_keys/4` in the node mode and by `file_keys/3` in the module mode
+and for a test that reads the whole tree.
 
 ## Decisions
 
 ### D1. The fingerprint is one global entry
 
 `Closure.build/2` already adds `.gatehouse.exs tests:` to `globals`
-and `hashes`. Add `.environment` the same way, so every test's closure
-holds it and `digest/2` is unchanged. No store layout change.
+and `hashes`. Add `.environment` the same way. Both key builders take
+`graph.globals`, so one entry reaches every closure mode and neither
+builder changes. No store layout change.
 
 ### D2. What the fingerprint holds
 
