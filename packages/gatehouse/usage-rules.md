@@ -316,6 +316,13 @@
   `mix gatehouse.coverage.record [--publish]` runs every lane with
   `GATEHOUSE_COVERAGE_DIR` set and merges the parts. It runs the full suite,
   so a lane or agent cannot run it.
+- `mix gatehouse.reach --against-runs --write` holds the node closure of
+  each test file against that map (`testing/FR-12206`). A module it lacks and
+  that runs again with the file alone becomes a row of `tests:
+  [recorded_links:]`, and the closure takes each row as a link. Delete a row
+  the task prints as one to delete. The map counts modules: when the closure
+  holds some functions of a module and a call trace shows others, add the row
+  by hand.
 - `Gatehouse.Tests.Golden.check/3` compares a `path => contents` map with a
   file recorded under a directory, for a generator's output or a route table.
   `GOLDEN_RECORD=1` records it.

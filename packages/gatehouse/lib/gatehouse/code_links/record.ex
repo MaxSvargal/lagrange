@@ -155,11 +155,22 @@ defmodule Gatehouse.CodeLinks.Record do
     |> Map.new(fn {:ok, pair} -> pair end)
   end
 
-  @doc "Those of `paths` whose text no record in `dir` is of."
+  @doc """
+  Those of `paths` whose text no record in `dir` is of, and those with a
+  record that depends on one of them.
+  """
   @spec changed(Path.t(), Path.t(), [Path.t()]) :: [Path.t()]
   def changed(root, dir, paths) do
     state = state(root, dir, %{})
-    Enum.reject(paths, &is_map_key(state.names, head(&1, state)))
+    names = Map.new(paths, &{&1, Map.get(state.names, head(&1, state), [])})
+    changed = for {path, []} <- names, do: path
+
+    changed ++
+      for {path, names} <- names,
+          Enum.any?(names, fn name ->
+            Enum.any?(load(name, state).deps, &(elem(&1, 0) in changed))
+          end),
+          do: path
   end
 
   # Another checkout reads the record under the same key.
@@ -174,16 +185,21 @@ defmodule Gatehouse.CodeLinks.Record do
 
     for module <- source.modules,
         not List.keymember?(traced, module, 0) and module not in begun,
-        not written?(module, Path.join(root, file)),
+        not written?(module, traced, Path.join(root, file)),
         beam = Path.join(source.ebin, "#{module}.beam"),
         {:ok, {_, [{~c"Dbgi", chunk}]}} <- [:beam_lib.chunks(to_charlist(beam), [~c"Dbgi"])],
         do: {module, chunk}
   end
 
-  defp written?(module, path) do
-    name = module |> Atom.to_string() |> String.split(".") |> List.last()
-    path |> File.read!() |> String.match?(~r/defmodule\s+([\w.]+\.)?#{Regex.escape(name)}\b/)
+  # The source writes the last name of `module` more often than it was traced.
+  defp written?(module, traced, path) do
+    name = last_name(module)
+    writes = ~r/defmodule\s+(?:[\w.]+\.)?#{Regex.escape(name)}(?![\w.])/
+    written = writes |> Regex.scan(File.read!(path)) |> length()
+    written > Enum.count(traced, fn {module, _chunk} -> last_name(module) == name end)
   end
+
+  defp last_name(module), do: module |> Atom.to_string() |> String.split(".") |> List.last()
 
   defp record(_file, [], []), do: nil
 

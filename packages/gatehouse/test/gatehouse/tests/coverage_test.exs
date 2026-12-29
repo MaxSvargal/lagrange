@@ -8,6 +8,7 @@ defmodule Gatehouse.Tests.CoverageTest do
 
   @a "test/shop/a_test.exs"
   @b "test/shop/b_test.exs"
+  @c "test/shop/c_test.exs"
   @ref "refs/gatehouse/coverage"
 
   defp run(events, opts \\ []) do
@@ -174,6 +175,47 @@ defmodule Gatehouse.Tests.CoverageTest do
       assert written(dir, pid).tests == %{@a => ["Shop.X", "Shop.Y"], @b => ["Shop.X", "Shop.Y"]}
     end
 
+    test "what a test file ran while a reading was taken is its own", %{tmp_dir: dir} do
+      [a, b, c] =
+        for {name, file} <- [{ATest, @a}, {BTest, @b}, {CTest, @c}], do: module(dir, name, file)
+
+      {:ok, taken} = Agent.start_link(fn -> 0 end)
+
+      # `Shop.A` and `Shop.C` run after the reading that is taken meanwhile.
+      reader = fn ->
+        case Agent.get_and_update(taken, &{&1, &1 + 1}) do
+          1 ->
+            GenServer.cast(self(), {:module_finished, a})
+            %{}
+
+          2 ->
+            for event <- [{:module_finished, b}, {:module_started, c}, {:module_finished, c}],
+                do: GenServer.cast(self(), event)
+
+            GenServer.cast(self(), {:suite_finished, %{}})
+            %{"Shop.A" => 1}
+
+          0 ->
+            %{}
+
+          _last ->
+            %{"Shop.A" => 1, "Shop.C" => 1}
+        end
+      end
+
+      opts = [dir: Path.join(dir, "parts"), root: dir, reader: reader]
+      {:ok, state} = CoverageRecorder.init(coverage: opts)
+
+      for event <- [{:module_started, a}, {:module_started, b}], reduce: state do
+        state -> event |> CoverageRecorder.handle_cast(state) |> elem(1)
+      end
+
+      [part] = Path.wildcard(Path.join([dir, "parts", "*.etf"]))
+      assert %{tests: tests, load: []} = part |> File.read!() |> :erlang.binary_to_term()
+      both = ["Shop.A", "Shop.C"]
+      assert tests == %{@a => ["Shop.A"], @b => both, @c => both}
+    end
+
     test "what a test helper ran before the first reading is in the load set", %{tmp_dir: dir} do
       pid = start!(dir, fn -> %{"Shop.Helper" => 1, "Shop.Idle" => 0} end)
       GenServer.cast(pid, {:suite_finished, %{}})
@@ -191,6 +233,12 @@ defmodule Gatehouse.Tests.CoverageTest do
         refute Atom.to_string(own) in counted
         assert inspect(own) in loaded
       end
+    end
+
+    test "a run asked for some modules counts those alone" do
+      asked = ["Gatehouse.Config", "Gatehouse.Tests.Coverage", "Gatehouse.Gone"]
+      {beams, _loaded} = CoverageRecorder.plan(Gatehouse.Config.root(), asked)
+      assert Enum.map(beams, &Path.basename/1) == ["Elixir.Gatehouse.Config.beam"]
     end
   end
 

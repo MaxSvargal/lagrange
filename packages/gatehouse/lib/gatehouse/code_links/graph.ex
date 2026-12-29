@@ -3,8 +3,8 @@ defmodule Gatehouse.CodeLinks.Graph do
   The links between the nodes of `testing/FR-1296`, each with its sources
   (`testing/FR-12203`): those between code from the compiler's records, those
   to attributes, docs and files from the text, and those only a declaration or a
-  string gives from `Gatehouse.CodeLinks.Declared`. A file with no record takes
-  the module links of `testing/FR-001`, and a place no link can follow is
+  string gives from `Gatehouse.CodeLinks.Declared`. A file with no record has
+  its module closure of `testing/FR-001`, and a place no link can follow is
   listed (`testing/FR-12205`). All of a module is `{path, {:all, module}}`,
   one node for each file that defines it.
   """
@@ -40,9 +40,10 @@ defmodule Gatehouse.CodeLinks.Graph do
   ]
 
   @doc """
-  The graph over the scans of the node closure `closure` and the `records`
-  of its files and projects, by path. `given` are links from elsewhere,
-  `{from, to, source}` in the terms of a record.
+  The graph over the scans of the node closure `closure`, whose edges are the
+  module closure's, and the `records` of its files and projects, by path.
+  `given` are links from elsewhere, `{from, to, source}` in the terms of a
+  record, where `{:source, path}` is a file and a module can be its name as text.
   """
   @spec build(%Closure.Graph{}, map(), [tuple()]) :: t()
   def build(%{reach: reach, root: root} = closure, records, given) do
@@ -77,31 +78,35 @@ defmodule Gatehouse.CodeLinks.Graph do
 
     strings =
       for {rule, node, to} <- Declared.strings(closure),
-          to <- if(is_list(elem(to, 0)), do: named(to, places), else: [to]),
+          to <- if(is_list(elem(to, 0)), do: nodes(to, nil, places), else: [to]),
           do: {rule, [{node, to}]}
 
-    by_rule =
+    rules =
       [
         code: Enum.flat_map(from_code, &elem(&1, 0)),
-        no_record: Enum.flat_map(bare, &unrecorded(&1, places)),
+        no_record: Enum.flat_map(bare, &unrecorded(&1, places)) ++ widened(bare, closure.edges),
         text: for({from, tos} <- reach.edges, to <- tos, do: {from, to}),
         port: ports(reach, places),
         configured: configured(closure, projects, places),
         finder: found
       ] ++ strings
 
+    # A tree with no record at all has the links of the module closure alone.
+    rules = if code == %{}, do: Keyword.take(rules, [:no_record]), else: rules
     sources = Map.new(Rules.all(), &{&1.name, &1.source})
 
     derived =
-      for {rule, links} <- by_rule,
+      for {rule, links} <- rules,
           source = Map.fetch!(sources, rule),
           {from, to} <- links,
           do: {from, to, source}
 
+    named = for {parts, _paths} <- places, into: %{}, do: {name(parts), parts}
+
     recorded =
-      for {from, to, source} <- given,
+      for {from, {module, what}, source} <- given,
           node <- nodes(from, nil, places),
-          to <- nodes(to, elem(node, 0), places),
+          to <- nodes({Map.get(named, module, module), what}, elem(node, 0), places),
           do: {node, to, source}
 
     %__MODULE__{
@@ -149,6 +154,12 @@ defmodule Gatehouse.CodeLinks.Graph do
     end
   end
 
+  @doc "The name of the module `parts` holds, as text."
+  @spec name([atom()]) :: String.t()
+  def name(parts), do: parts |> Enum.join(".") |> String.replace_prefix("Elixir.", "")
+
+  defp parts(known) when not is_atom(known), do: List.wrap(known)
+
   # A module no text of the repository names keeps its whole name as one part.
   defp parts(module) do
     case Atom.to_string(module) do
@@ -160,6 +171,7 @@ defmodule Gatehouse.CodeLinks.Graph do
   end
 
   # The nodes of `{module, what}`: in the file `here` when it defines the module, else in each that does.
+  defp nodes({:source, path} = node, _here, _places) when is_binary(path), do: [node]
   defp nodes({module, what}, here, places), do: located(parts(module), what, here, places)
 
   defp located(parts, what, here, places) do
@@ -167,8 +179,6 @@ defmodule Gatehouse.CodeLinks.Graph do
     paths = if is_map_key(defining, here), do: [here], else: Map.keys(defining)
     for path <- paths, do: {path, local(what, parts, defining[path].names)}
   end
-
-  defp named({parts, what}, places), do: located(parts, what, nil, places)
 
   defp local(what, parts, _names) when what in [:all, :body], do: {what, parts}
 
@@ -289,12 +299,31 @@ defmodule Gatehouse.CodeLinks.Graph do
           do: Enum.map(located(known, :all, path, places), &{{:source, path}, &1})
 
     implemented =
-      for {target, impl} <- scan.impls,
+      for {target, impl} <- implementations(scan, places),
           from <- located(target, :body, path, places),
           do: {from, {path, {:all, impl}}}
 
     Enum.flat_map(own, &[{&1, {:source, path}}, {{:source, path}, &1}]) ++
       Enum.concat(named) ++ implemented
+  end
+
+  # Each implementation by the type it is for, or by the protocol when the type
+  # is of another repository.
+  defp implementations(scan, places) do
+    for {target, impl} <- scan.impls,
+        not (List.starts_with?(impl, target) and
+               is_map_key(places, Enum.drop(impl, length(target)))),
+        do: {target, impl}
+  end
+
+  # The module closure of each file with no record: `{:module, path}` is a file in one.
+  defp widened(bare, edges) do
+    paths = Map.keys(bare)
+
+    for(path <- paths, do: {{:source, path}, {:module, path}}) ++
+      for path <- Reach.reach(%Reach{edges: edges}, paths),
+          to <- [{path, :file} | Enum.map(Map.get(edges, path, []), &{:module, &1})],
+          do: {{:module, path}, to}
   end
 
   # The module `parts` names, or the longest prefix the repository defines.
@@ -365,7 +394,7 @@ defmodule Gatehouse.CodeLinks.Graph do
         do: (acc -> Map.update(acc, cause, [node], &[node | &1]))
   end
 
-  defp causes({:source, path}), do: [path]
+  defp causes({join, path}) when join in [:source, :module], do: [path]
   defp causes({path, {:all, _module}}), do: [path]
   defp causes({path, local}), do: [path, Closure.node_cause(path, local)]
 
@@ -398,7 +427,7 @@ defmodule Gatehouse.CodeLinks.Graph do
     end
   end
 
-  defp label({:source, path}), do: path
+  defp label({join, path}) when join in [:source, :module], do: path
   defp label({path, :file}), do: path
   defp label({path, {:all, module}}), do: "#{path}: #{Enum.join(module, ".")}"
   defp label({path, local}), do: Closure.node_cause(path, local)
