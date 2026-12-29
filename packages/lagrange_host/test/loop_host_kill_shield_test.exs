@@ -149,6 +149,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
   end
 
   @tag scenario: "deployment/FR-1690/S2"
+  @tag :flock
   test "the run command starts under the shield, and without it when its check fails", %{
     tmp_dir: dir
   } do

@@ -7,6 +7,7 @@
 defmodule LagrangeHost.LoopHostHealthSeatDiskIncrementalTest do
   use ExUnit.Case, async: true
 
+  @moduletag :flock
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role Path.join(LagrangeHost.priv(), "ansible/roles/loop_host")

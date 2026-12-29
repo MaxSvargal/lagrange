@@ -19,6 +19,7 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
 
+  @moduletag :flock
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role Path.join(LagrangeHost.package_roles(), "loop_host")
