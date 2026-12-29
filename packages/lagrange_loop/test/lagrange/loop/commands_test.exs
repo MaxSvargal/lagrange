@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.CommandsTest do
   # protects: coding-loop/FR-437 the usage lines of each `mix lagrange.loop`
   # command name every switch it takes, and coding-loop/FR-009 each MCP tool
   # describes every switch its command takes.
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false, reason: "runs the mix task"
 
   import ExUnit.CaptureIO
 
