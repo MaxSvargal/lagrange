@@ -55,8 +55,9 @@ defmodule Gatehouse.Clone do
   Calls `fun` with a throwaway clone of the git checkout `root` and removes it
   after: the same refs, HEAD, index, configuration, hooks and working files,
   the uncommitted and untracked ones included, a copy of `_build` and a link
-  to `deps`. No remote takes a push from it. `{:error, reason}` when git
-  cannot make it.
+  to `deps`, whose real path the commands `fun` starts get as
+  `MIX_DEPS_PATH` (`Gatehouse.Config.child_env/0`). No remote takes a push
+  from it. `{:error, reason}` when git cannot make it.
   """
   @spec with_checkout(Path.t(), (Path.t() -> result)) :: result | {:error, String.t()}
         when result: term()
@@ -73,9 +74,21 @@ defmodule Gatehouse.Clone do
            :ok <- files(top, index, dir) do
         copy = Path.join(dir, prefix)
         :ok = Gatehouse.CommitGate.warm(root, copy)
-        fun.(copy)
+        with_deps(Path.join([top, prefix, "deps"]), fn -> fun.(copy) end)
       end
     end)
+  end
+
+  # ⚠️ The directory by its real path, not the clone's link: a path dependency
+  # of a dependency resolves the link, `mix` then sees two paths for one
+  # package and reports every Hex package as not locked.
+  defp with_deps(deps, fun) do
+    if File.dir?(deps) do
+      env = Map.put(Map.new(Gatehouse.Config.child_env()), "MIX_DEPS_PATH", deps)
+      Gatehouse.Config.with_scoped(:env, env, fun)
+    else
+      fun.()
+    end
   end
 
   defp settings(shared, store, prefix) do
