@@ -436,7 +436,11 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   defp contents(root, changes) do
     for change <- changes,
-        path <- Path.wildcard(Path.join([root, change.dir, "**"]), match_dot: true),
+        file <-
+          root
+          |> git!(~w(ls-files -z --cached --others --exclude-standard --) ++ [change.dir])
+          |> String.split("\0", trim: true),
+        path = Path.join(root, file),
         File.regular?(path),
         into: %{},
         do: {path, File.read!(path)}
