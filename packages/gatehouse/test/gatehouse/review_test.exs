@@ -55,6 +55,32 @@ defmodule Gatehouse.ReviewTest do
     %{dir: dir}
   end
 
+  test "the affected source names the test that calls the changed module, and no other", %{
+    tmp_dir: tmp
+  } do
+    dir = Path.join(tmp, "project")
+    File.mkdir_p!(dir)
+
+    test_calling = fn module, call ->
+      "defmodule #{module} do\n  use ExUnit.Case\n  test \"it\", do: #{call}\nend\n"
+    end
+
+    repo!(dir, %{
+      ".gatehouse.exs" =>
+        ~s([tests: [sources: ["lib/**/*.ex"], tests: ["test/**/*_test.exs"], globals: []]]),
+      "lib/a.ex" => "defmodule A do\n  def a, do: 1\nend\n",
+      "test/a_test.exs" => test_calling.("ATest", "A.a()"),
+      "test/b_test.exs" => test_calling.("BTest", ":ok")
+    })
+
+    put!(dir, "lib/a.ex", "defmodule A do\n  def a, do: 2\nend\n")
+
+    diff = %Gatehouse.Review.Diff{root: dir, base: "main"}
+    assert {:ok, [finding]} = Gatehouse.Review.Affected.run(diff, [])
+    assert %{source: :affected, file: "test/a_test.exs"} = finding
+    assert finding.claim =~ "lib/a.ex"
+  end
+
   @tag scenario: "verification/FR-906/S2"
   test "nothing found while a source could not run names it and does not call the diff clean",
        %{dir: dir} do

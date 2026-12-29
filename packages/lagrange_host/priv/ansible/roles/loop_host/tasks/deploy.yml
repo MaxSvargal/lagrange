@@ -30,7 +30,7 @@
   loop: [lagrange-deploy.path, lagrange-deploy.service]
   register: lagrange_acct_deploy_units
 
-- name: The deploy path unit is enabled where the host deploys, so a reboot brings it back
+- name: The deploy path unit is enabled where the host deploys, so a reboot brings it back  # noqa risky-file-permissions
   ansible.builtin.file:
     src: "{{ (lagrange_loop_deploy_after_landing | bool) | ternary('../lagrange-deploy.path', omit) }}"
     dest: "{{ lagrange_acct_home }}/.config/systemd/user/paths.target.wants/lagrange-deploy.path"

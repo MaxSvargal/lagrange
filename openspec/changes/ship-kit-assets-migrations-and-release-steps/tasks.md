@@ -46,28 +46,32 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/platform_release_steps_test.exs -- "only the seeds leave the release"
 - [x] 3.2 After 3.1, write `deployment/FR-517/S5` first in `packages/lagrange_host/test/release_starter_commit_test.exs` over a starter written by `lagrange_kernel.install` into a temporary git repository, red while the starter declares no release. Then add the release to `packages/lagrange_kernel/priv/templates/starter/mix.exs`, the installer's notice for a release that lacks a step, and a README line. Verify S5 and `lagrange_kernel_install_test.exs`. Oracle: S5 fails when the starter's release omits `write_commit/1`. {tokens: 30000}
   Verify: release_starter_commit_test.exs 1/1 (S5): the kernel's starter mix.exs, in a real git checkout, through release.sh build with a stub mix that applies the release's declared steps; lagrange_kernel_install_test.exs 8/10, both new cases green, the two red cases fail on base ca862c15d too; platform_starter_output_test.exs green after re-recording the starter goldens. The starter is the installer's template on disk, since lagrange_host cannot load the installer.
-  Fault-injection: write_commit/1 removed from the starter's release; then the release removed whole.
-  Caught-by: S5 red both times ("the release names , not <sha>"; the stub finds no steps).
+  Fault-injection: packages/lagrange_kernel/priv/templates/starter/mix.exs -- write_commit/1 removed from the starter's release; then the release removed whole
+  Caught-by: packages/lagrange_host/test/release_starter_commit_test.exs -- "a starter product passes the host's commit check", red both times ("the release names , not <sha>"; the stub finds no steps)
 - [x] 3.3 Write `hosting/FR-009/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/release_boot_test.exs` and `packages/lagrange_hosting/test/mix/tasks/lagrange_hosting_install_test.exs`, red while no `Lagrange.Hosting.Release` exists. Then move Axonn's `write_sandbox_boot/1` and `root_relative/1` into `Lagrange.Hosting.Release.sandbox_boot/1`, and make `lagrange_hosting.install` add the step. Verify S1, S2 and the install test's existing cases. Oracle: S1 fails when a path keeps `$RELEASE_LIB/`. {tokens: 25000}
   Verify: release_boot_test.exs 1/1 (S1) over Mix.Release.from_config! of the hosting project with an app installed beside OTP's, so RELEASE_LIB is OTP's lib as on a host; lagrange_hosting_install_test.exs: S2 and the no-steps notice case green; the existing "registers hosting" case fails on base ca862c15d too (empty product.ex diff). api.snapshot rewritten for kernel (2.1-3.1 modules) and hosting.
-  Fault-injection: sandbox_boot keeps each {:path, _} as systools wrote it; the installer without its once-guard; the base installer.
-  Caught-by: S1 red ("$RELEASE_LIB/kernel-.../ebin"); S2 red (mix.exs changed on the second run); S2 and the notice case red on base.
+  Fault-injection: packages/lagrange_hosting/lib/mix/lagrange/hosting_release.ex -- sandbox_boot keeps each {:path, _} as systools wrote it
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/release_boot_test.exs -- "the boot file starts the two base applications" (S1 red, "$RELEASE_LIB/kernel-.../ebin")
+  Fault-injection: packages/lagrange_hosting/lib/mix/tasks/lagrange_hosting.install.ex -- the installer without its once-guard; then the base installer
+  Caught-by: packages/lagrange_hosting/test/mix/tasks/lagrange_hosting_install_test.exs -- "the install step adds the sandbox boot once" (S2 red, mix.exs changed on the second run); on base S2 and the notice case red
 
 ## 4. Prod config env (`testing/FR-1463`)
 
 - [x] 4.1 Write `testing/FR-1463/S2` and `S3` first in `packages/lagrange_kernel/test/lagrange/product/names_test.exs`, red while `example_env/2` does not exist. Then read `example:` in `Lagrange.Product.Names` (add it to `@reads`), add `example_env/2`, and declare `example:` on the kernel rows of design D5. Verify S2, S3 and `runtime_config_test.exs`. Oracle: S3 fails when rows are read from every package rather than from the product's registered extensions. {tokens: 25000}
   Verify: names_test.exs 5/5 (S2, S3, and example: dropped by Names.schema/1) and runtime_config_test.exs 8/8 green. Kernel rows with example:: LAGRANGE_BASE_URL, LAGRANGE_IDENTITY_FROM, LAGRANGE_SECRET_KEY (32 bytes Base64), DATABASE_URL; the deidentification and token keys take the 64-character placeholder. S3's unregistered fixture declares SANDBOX_CREDENTIAL_KEY, since the kernel's suite cannot load hosting.
-  Fault-injection: example_env reads the rows of every loaded module with config_keys/0; example_env ignores example:.
-  Caught-by: S3 and S2 red under the first; S2 red under the second.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/names.ex -- example_env reads the rows of every loaded module with config_keys/0
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/names_test.exs -- "a row the product does not register is absent" (S3 and S2 red)
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/names.ex -- example_env ignores example:
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/names_test.exs -- "a new required row arrives in the map" (S2 red)
 - [x] 4.2 After 4.1, write `testing/FR-1463/S1` first in `packages/lagrange_hosting/test/lagrange/hosting/prod_example_env_test.exs` over a fixture product that registers hosting and every extension in its dependencies (design D5). Then declare `example:` on every row it reports, in each package. Verify S1, and that each touched package's suite passes. Oracle: S1 fails when the placeholder alone is used for `LAGRANGE_SECRET_KEY`. {tokens: 30000}
   Verify: prod_example_env_test.exs 1/1 (S1) over a product registering hosting, model access, storage and billing (engine and observability run always); S1 also checks LAGRANGE_SECRET_KEY with Secrets.Key.check/1 and SANDBOX_CREDENTIAL_KEY as 32 Base64 bytes. example: added on LAGRANGE_TENANT_DB_HOST (both rows), LAGRANGE_TENANT_DB_PORT and SANDBOX_CREDENTIAL_KEY in hosting and model access. The touched modules' tests ran, not whole suites (the brief bans full suites): hosting sandbox_settings, variable_names, extension 26/26; model_access credential_key_check, extension_contract 18/18; kernel config_keys and playbook tests 11/11.
-  Fault-injection: example: removed from the kernel's LAGRANGE_SECRET_KEY row, so the placeholder alone is used; the base, with no example: on the hosting rows.
-  Caught-by: S1 red both times (Secrets.Key.check/1 is not :ok; String.to_integer/1 raises on the port).
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_kernel.ex -- example: removed from the kernel's LAGRANGE_SECRET_KEY row, so the placeholder alone is used; also the base, with no example: on the hosting rows
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/prod_example_env_test.exs -- "every framework row is satisfied" (S1 red both times: Secrets.Key.check/1 is not :ok; String.to_integer/1 raises on the port)
 
 ## 5. Products (after the pin moves past groups 1 to 4)
 
-- [ ] 5.1 Reelsberry: replace the three `LAGRANGE_PATH` reads in `config/config.exs` with `Mix.Project.deps_paths()` lookups, and take its release steps from the kernel, deleting `write_commit/1`. Run `mix lagrange_web_kit.upgrade` and `mix lagrange_web_kit.sources`. Verify that `Lagrange.Product.Wiring.findings/1` names nothing in `config/` or `assets/`, that `mix assets.build` exits 0, that `mix release` writes `COMMIT`, and that `mix precommit` exits 0. {no-behavior: product adoption graded by FR-321, FR-331 and FR-517} {tokens: 25000} {tier: standard}
-- [ ] 5.2 After 5.1, Axonn, in two parts. {tier: standard}
+- [ ] 5.1 {later: adopt-finished-platform-changes-in-the-products} Reelsberry: replace the three `LAGRANGE_PATH` reads in `config/config.exs` with `Mix.Project.deps_paths()` lookups, and take its release steps from the kernel, deleting `write_commit/1`. Run `mix lagrange_web_kit.upgrade` and `mix lagrange_web_kit.sources`. Verify that `Lagrange.Product.Wiring.findings/1` names nothing in `config/` or `assets/`, that `mix assets.build` exits 0, that `mix release` writes `COMMIT`, and that `mix precommit` exits 0. {no-behavior: product adoption graded by FR-321, FR-331 and FR-517} {tokens: 25000} {tier: standard}
+- [ ] 5.2 {later: adopt-finished-platform-changes-in-the-products} After 5.1, Axonn, in two parts. {tier: standard}
   - Delete:
     - the `lagrange` binding and its uses in `config/config.exs` and `config/dev.exs`;
     - the two `@source` lines;
@@ -85,7 +89,7 @@
   - `mix precommit` exits 0.
 
   {no-behavior: product adoption graded by FR-321, FR-329, FR-330, FR-517, FR-009 and FR-1463} {tokens: 40000}
-- [ ] 5.3 After 5.2, Axonn: build a release with `LAGRANGE_RELEASE_COMMIT` set to a sha other than HEAD (design D4). Verify the release holds no `LAGRANGE_COMMIT` file, its `COMMIT` holds the variable's sha, `git grep -n 'LAGRANGE_COMMIT\b\|lagrange_commit' -- mix.exs` prints nothing, and with the variable unset `COMMIT` holds HEAD. {no-behavior: product adoption graded by FR-517} {tokens: 8000} {tier: standard}
+- [ ] 5.3 {later: adopt-finished-platform-changes-in-the-products} After 5.2, Axonn: build a release with `LAGRANGE_RELEASE_COMMIT` set to a sha other than HEAD (design D4). Verify the release holds no `LAGRANGE_COMMIT` file, its `COMMIT` holds the variable's sha, `git grep -n 'LAGRANGE_COMMIT\b\|lagrange_commit' -- mix.exs` prints nothing, and with the variable unset `COMMIT` holds HEAD. {no-behavior: product adoption graded by FR-517} {tokens: 8000} {tier: standard}
 
 ## 6. Gates
 

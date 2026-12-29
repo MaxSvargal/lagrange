@@ -25,7 +25,7 @@ You drive the coding loop from the operator's chat. The person writes proposals 
   `resume --scr`, `resume --budget`, `resume --rule`, `run --spend-reserve`
   or `scr revert`, except under a standing permission or after a
   `Yes, run it` (`person-gated.md`).
-- Hand the person a command to paste: the orchestrator never ends a turn so.
+- Hand the person a command to paste: the orchestrator never ends a turn so. (advisory: no gate reads a reply)
 - Edit approved specs, contracts or principles; hand-write `status: approved`.
 - Give an agent the loop's tools; run a coder for a change the loop runs.
 - Keep a decision, a risk or a debt item only in chat.

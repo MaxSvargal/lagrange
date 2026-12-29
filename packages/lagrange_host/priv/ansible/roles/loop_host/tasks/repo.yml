@@ -611,7 +611,7 @@
   ansible.builtin.debug:
     msg: >-
       warning: the loop unit {{ lagrange_repo_unit }} of {{ lagrange_acct.name }} did not change as watch asks:
-      {{ ((item.stderr | default('')) | trim).split('\n')[-1] }}
+      {{ ((item.stderr | default('')) | trim).splitlines() | last | default('') }}
   loop: "{{ [lagrange_repo_unit_on | default({}), lagrange_repo_unit_off | default({})] }}"
   loop_control:
     label: "{{ lagrange_repo_unit }}"
@@ -623,7 +623,7 @@
   ansible.builtin.debug:
     msg: >-
       warning: the loop unit {{ lagrange_repo_unit }} of {{ lagrange_acct.name }} was not restarted onto the new code:
-      {{ ((lagrange_repo_unit_restart.stderr | default('')) | trim).split('\n')[-1] }}
+      {{ ((lagrange_repo_unit_restart.stderr | default('')) | trim).splitlines() | last | default('') }}
   when:
     - lagrange_repo_unit_restart is not skipped
     - lagrange_repo_unit_restart.rc != 0

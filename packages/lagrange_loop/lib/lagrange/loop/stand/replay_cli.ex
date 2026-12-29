@@ -101,7 +101,7 @@ defmodule Lagrange.Loop.Stand.ReplayCli do
     }
   end
 
-  @doc "One recorded reviewer turn of session `session` answering `verdict` with no findings."
+  @doc "One recorded reviewer turn of session `session` that reads ten files and answers `verdict` with no findings."
   def verdict(session, verdict) do
     %{
       write: %{},
@@ -117,7 +117,8 @@ defmodule Lagrange.Loop.Stand.ReplayCli do
               "cache_read_input_tokens" => 0,
               "output_tokens" => 10
             },
-            "content" => [%{"type" => "tool_use", "id" => "t1", "name" => "Read"}]
+            "content" =>
+              for(n <- 1..10, do: %{"type" => "tool_use", "id" => "t#{n}", "name" => "Read"})
           }
         },
         %{

@@ -458,3 +458,11 @@ MEASURED 2026-12-18 on 178 seats, `precommit-step:package_surface` alone. Before
 ## From the pin moves of a product's watch (`keep-the-loop-checkout-ready-before-a-command-runs`, `coding-loop/FR-741`)
 
 MEASURED 2026-12-24 on 178, RESHER watch, by the orchestrator: 5 restarts by exit 75 (01:53, 02:55, 08:50, 12:15, 13:16 MSK), each followed by 25 to 47 min with no watch event; the move that began at 13:16:47 ended at 13:47:32. At 13:36 a child `mix` of the watch had used 13 CPU minutes in 4 minutes and no brief, answer or start went through. Record: the change's task 1.1.
+
+## Moved from admit-every-start-through-one-measured-room
+
+- [ ] Record MEASURED in design.md: load5 per core, CPU and IO pressure and DBConnection errors per hour a day after the landing, against 2026-12-19. {tier: deep} (from admit-every-start-through-one-measured-room 4.2)
+
+## Moved from cut-a-loop-hosts-writes-on-a-rotational-disk
+
+- [ ] Record MEASURED in design.md: IO pressure `full avg60`, jbd2 and seat write MB/s, against 2026-12-20. {tier: deep} (from cut-a-loop-hosts-writes-on-a-rotational-disk 5.2)

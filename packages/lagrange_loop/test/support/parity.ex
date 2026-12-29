@@ -25,9 +25,9 @@ defmodule Lagrange.Loop.Parity do
   ]
 
   # The record kinds of design D3, and the prompt bytes the stub agent
-  # CLI read (coding-loop/FR-143/S3). The verdict record, review note and
-  # staging tag have no writer in the runner yet; their kinds are known so
-  # the records join the check when the runner writes them.
+  # CLI read (coding-loop/FR-143/S3). The verdict record and the review
+  # note have no writer in the runner yet; their kinds are known so the
+  # records join the check when the runner writes them.
   @kinds [:event, :commit, :status, :prompt, :verdict, :review_note, :inbox, :staging_tag]
 
   @timestamps ["inserted_at", "updated_at", "at", "started_at", "ended_at", "closed_at"]
@@ -42,8 +42,8 @@ defmodule Lagrange.Loop.Parity do
   @doc """
   The records of `loop` in the checkout `root` on `base`: every run event
   in order, every commit on the base and on the run's branches that are
-  still there, the inbox items with their addressees, `status --json`
-  under `profile`, and the replayed `prompts`.
+  still there, the staging tags, the inbox items with their addressees,
+  `status --json` under `profile`, and the replayed `prompts`.
   """
   def records(root, loop, profile, prompts, base \\ "main") do
     events =
@@ -61,7 +61,7 @@ defmodule Lagrange.Loop.Parity do
        |> Enum.sort()}
 
     prompts = for p <- prompts, do: {:prompt, [bytes: p]}
-    events ++ commits ++ inbox(root) ++ [status] ++ prompts
+    events ++ commits ++ staging_tags(root) ++ inbox(root) ++ [status] ++ prompts
   end
 
   @doc """
@@ -266,6 +266,21 @@ defmodule Lagrange.Loop.Parity do
     end)
     |> Enum.sort_by(&{&1[:kind], &1[:change], &1[:task], &1[:reason]})
     |> Enum.map(&{:inbox, &1})
+  end
+
+  # The annotated tags of the staging deploys (coding-loop/FR-045).
+  defp staging_tags(root) do
+    format = "--format=%(refname:short)%1f%(*objectname)%1f%(contents)%00"
+
+    root
+    |> Git.run!(["for-each-ref", format, "refs/tags/staging-*"])
+    |> String.split(<<0>>)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.map(fn entry ->
+      [name, commit, message] = String.split(entry, <<0x1F>>)
+      {:staging_tag, [name: name, commit: commit, message: message]}
+    end)
   end
 
   defp loop_branches(events) do

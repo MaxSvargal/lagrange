@@ -216,6 +216,7 @@ defmodule LagrangeGen.PageRenderTest do
   end
 
   describe "a submitted form returns to its whole address (platform/FR-239)" do
+    @tag scenario: "platform/FR-239/S1"
     test "a searched list stays searched after a saved and a refused submission (S1)" do
       page = request(:get, "/?page=2&q=milk") |> controller().home(%{})
       assert page.assigns.return_to == "/?page=2&q=milk"
@@ -226,7 +227,8 @@ defmodule LagrangeGen.PageRenderTest do
       end
     end
 
-    test "the plain form carries its address and the live form does not (S2)" do
+    @tag scenario: "platform/FR-239/S2"
+    test "the plain form carries its address, the live form does not and its page stays put (S2)" do
       operation = %{
         kind: :create,
         slug: "add",
@@ -242,8 +244,14 @@ defmodule LagrangeGen.PageRenderTest do
       assert plain =~ ~s(<input type="hidden" name="_return" value={@return_to} />)
       refute live =~ "_return"
       assert LagrangeGen.Forms.call(ReturnWeb, operation) =~ "return_to={assigns[:return_to]}"
+
+      page = live_project() |> gen("page", ["/board"]) |> content("lib/test_web/board_live.ex")
+
+      assert page =~ "TestWeb.Live.submitted(event, params, socket)"
+      refute page =~ ~r/push_(patch|navigate)|redirect\(/
     end
 
+    @tag scenario: "platform/FR-239/S3"
     test "an address on another host or one the application does not serve is not followed (S3)" do
       for return <- ["//elsewhere.example/", "/not-served?q=1", "https://elsewhere.example/", ""] do
         sent = submit(%{"name" => "milk", "_page" => "jobs", "_return" => return})

@@ -8,6 +8,7 @@ defmodule LagrangeHost.DriftUnitsTest do
   test "a path unit watches the build tree's HEAD and starts the drift service" do
     unit = File.read!(Path.join(@role, "templates/lagrange-drift.path.j2"))
     assert unit =~ "PathChanged={{ lagrange_drift_tree }}/.git/HEAD"
+    assert unit =~ "PathChanged={{ lagrange_drift_tree }}/deps/lagrange/.git/HEAD"
     assert unit =~ "Unit={{ lagrange_drift_unit }}.service"
 
     tasks = YamlElixir.read_from_file!(Path.join(@role, "tasks/units.yml"))

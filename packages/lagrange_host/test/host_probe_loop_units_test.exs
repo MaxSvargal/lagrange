@@ -1,4 +1,4 @@
-# protects: the loop probe's items as units (deployment/FR-253/S5, deployment/FR-255/S4, deployment/FR-499/S1 to S2)
+# protects: the loop probe's items as units (deployment/FR-253/S5, deployment/FR-255/S4, deployment/FR-499/S1 to S2, deployment/FR-566/S1 to S2)
 defmodule LagrangeHost.HostProbeLoopUnitsTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -51,6 +51,49 @@ defmodule LagrangeHost.HostProbeLoopUnitsTest do
       {out, result} = probe(dir, root, [])
       assert out =~ ~r/^fail dev1:unit:lagrange .*inactive.*watch/m, out
       assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-566" do
+    defp second_row!(root, row) do
+      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+
+      File.write!(
+        loop,
+        String.replace(
+          File.read!(loop),
+          "branch: develop}\n",
+          "branch: develop}\n  - {name: ash_sdui, branch: main, #{row}}\n"
+        )
+      )
+    end
+
+    defp rows_of(out, repo), do: Regex.scan(~r/^\w+ dev1:\w+:#{repo} .*$/m, out)
+
+    @tag scenario: "deployment/FR-566/S1"
+    test "a mirror-only row has its mirror row and no other", %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      {before, :ok} = probe(dir, root, [])
+
+      second_row!(root, "checkout: false")
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^ok dev1:mirror:ash_sdui /m, out
+      refute out =~ ~r/dev1:(clone|skill|unit):ash_sdui/, out
+      assert rows_of(out, "lagrange") == rows_of(before, "lagrange")
+      assert result == :ok, out
+    end
+
+    @tag scenario: "deployment/FR-566/S2"
+    test "a checked-out row is still probed in full", %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      second_row!(root, "checkout: true")
+
+      {out, _result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:clone:ash_sdui /m, out
+      assert out =~ ~r/^ok dev1:unit:ash_sdui /m, out
+      assert out =~ ~r/^ok dev1:clone:lagrange /m, out
     end
   end
 
@@ -142,8 +185,6 @@ defmodule LagrangeHost.HostProbeLoopUnitsTest do
   end
 
   describe "deployment/FR-499" do
-    @describetag subject: "LagrangeHost.LoopProbe.items/4"
-
     @shell ".cache/ms-playwright/chromium_headless_shell-1200/chrome-headless-shell-linux64/chrome-headless-shell"
 
     defp assets!(root) do

@@ -18,13 +18,12 @@
   vars:
     lagrange_marker_source: "{{ lagrange_source | default({}) }}"
   ansible.builtin.copy:
-    content: >-
-      {{ (['loop_host']
+    content: "{{ (['loop_host']
           + (['commit: ' ~ lagrange_marker_source.commit] if lagrange_marker_source.get('commit') else [])
           + (['dirty: true'] if lagrange_marker_source.get('dirty') | bool else [])
           + ['source: ' ~ lagrange_source_repo ~ ' ' ~ lagrange_source_ref,
              'at: ' ~ lagrange_converge_at.stdout | trim])
-         | join('\n') ~ '\n' }}
+         | join('\n') ~ '\n' }}"
     dest: "{{ lagrange_loop_converged_marker }}"
     owner: "{{ lagrange_loop_marker_owner }}"
     group: "{{ lagrange_loop_marker_group }}"

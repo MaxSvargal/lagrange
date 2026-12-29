@@ -8,7 +8,7 @@ X ended stalled at T; the watch does not start it again"
 up to `unit_retries` for a unit (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:725-789`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1312-1313`).
 `restart-a-loop-that-crashed-on-the-platform` (approved) restarts platform
 crashes and leaves stalled loops out on purpose
-(`openspec/changes/restart-a-loop-that-crashed-on-the-platform/proposal.md:62`).
+(`openspec/changes/archive/2026-12-29-restart-a-loop-that-crashed-on-the-platform/proposal.md:62`).
 
 On 2026-11-16 the dev1 watch held 26 changes this way. Many stalled on
 2026-11-14 on causes fixed since (a shard consolidation race, host

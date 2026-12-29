@@ -4,7 +4,7 @@ The loop closes a change when its tasks are ticked and its gates are green. Gate
 
 ## Evidence
 
-1. `openspec/changes/start-loop-worktrees-from-a-warm-build/tasks.md` task 7.1, ticked: "Lagrange misses three thresholds: slot wall median 67.1 s, 90th percentile 249.8 s, hit rate 49.8 %; `_loop/warm` holds 6 keys over the bound 4". The change is `approved` with 10 of 10 tasks ticked.
+1. `openspec/changes/archive/2026-12-05-start-loop-worktrees-from-a-warm-build/tasks.md` task 7.1, ticked: "Lagrange misses three thresholds: slot wall median 67.1 s, 90th percentile 249.8 s, hit rate 49.8 %; `_loop/warm` holds 6 keys over the bound 4". The change is `approved` with 10 of 10 tasks ticked.
 2. `openspec/changes/seed-each-packages-dependency-build-into-a-slot/tasks.md`: 0 of 4 tasks ticked on main, while the code is on main (`1479969e3`, `eb147e6d3`) through `00091ef34` "Hotfix lgslotbuild-1128: merge lane/lgslotbuild-1128 onto main without the gate". The lane report (dev1 `~/lanes/lgslotbuild-1128.md`) says the change was proved only by stand-in tests and that the first real seed after landing would be the proof; that figure was never taken.
 3. The loops host 130, read on 2026-11-29 as dev1, read-only:
    - `_loop/warm/f09ffad529.../COMPLETE` (sealed 06:14Z) and `5a9cc22738.../COMPLETE` (01:37Z), the two RESHER seeds built after `coding-loop/FR-1600` landed: `deps/lagrange/packages/` lists 25 Lagrange packages, and none of them is under the seed's `_build/test/lib`. The only package build either seed holds is RESHER's own `packages/dated_records`.

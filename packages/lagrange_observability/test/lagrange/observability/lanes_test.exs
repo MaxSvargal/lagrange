@@ -41,7 +41,8 @@ defmodule Lagrange.Observability.LanesTest do
     |> then(&(&1 && &1.value))
   end
 
-  test "a lane holds the gate running in it from its first step until the gate ends {#observability/FR-022/S6}",
+  @tag scenario: "observability/FR-022/S6"
+  test "a lane holds the gate running in it from its first step until the gate ends",
        %{
          source: source,
          token: token

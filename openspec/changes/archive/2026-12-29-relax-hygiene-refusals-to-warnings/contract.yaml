@@ -1,0 +1,57 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: gates/FR-1994/S1
+    test: test/gatehouse/commit_msg_repair_test.exs
+    app: gatehouse
+  - id: gates/FR-1994/S2
+    test: test/gatehouse/commit_msg_repair_test.exs
+    app: gatehouse
+  - id: gates/FR-1995/S1
+    test: test/gatehouse/githooks_pre_commit_test.exs
+    app: gatehouse
+  - id: gates/FR-1996/S1
+    test: test/gatehouse/githooks_pre_commit_test.exs
+    app: gatehouse
+  - id: gates/FR-1997/S1
+    test: test/gatehouse/githooks_pre_commit_test.exs
+    app: gatehouse
+  - id: gates/FR-1998/S1
+    test: test/gatehouse/githooks_pre_push_tree_test.exs
+    app: gatehouse
+  - id: gates/FR-1998/S2
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1033/S1
+    test: test/claude_plugin/background_gate_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1033/S2
+    test: test/claude_plugin/background_gate_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1033/S3
+    test: test/claude_plugin/background_gate_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1033/S4
+    test: test/claude_plugin/background_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1208/S1
+    test: test/gatehouse/commit_msg_subject_fold_test.exs
+    app: gatehouse
+  - id: verification/FR-1208/S2
+    test: test/gatehouse/commit_msg_subject_fold_test.exs
+    app: gatehouse
+  - id: verification/FR-1208/S3
+    test: test/gatehouse/commit_msg_subject_fold_test.exs
+    app: gatehouse
+  - id: verification/FR-1106/S1
+    test: test/gatehouse/friction_test.exs
+    app: gatehouse
+  - id: verification/FR-1106/S2
+    test: test/gatehouse/open_spec/friction_record_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1106/S3
+    test: test/gatehouse/friction_test.exs
+    app: gatehouse

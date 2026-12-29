@@ -77,8 +77,11 @@ A worktree has no `.env`; source the main checkout's. Every role must report
 
 The drift unit `<product>-drift` re-runs the site in check mode from
 `/opt/<product>/build` and writes `/var/lib/<product>/drift.json`, with the tree
-commit and Lagrange pin it read; `lagrange-status` reports it, and a summary of
-an older tree reads as pending.
+commit, `deps/lagrange` commit and pin it read. A move of the tree or of its
+`deps/lagrange` starts it; it writes a summary only of a run during which
+neither moved and the framework stood at its pin (`deployment/FR-550`).
+`lagrange-status` reports the summary, and one of an older tree or an
+unsettled one reads as pending.
 
 ### The git primary of a fleet
 

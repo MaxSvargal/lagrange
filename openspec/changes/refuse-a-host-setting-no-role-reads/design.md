@@ -11,7 +11,7 @@ designed, is ignored by Ansible, and the converge reports success.
   0.
 - MEASURED 2026-11-23 on `origin/main` (`c75688f9c`): `git grep -l
   lagrange_loop_lane_gate_budget` finds one file,
-  `openspec/changes/bound-a-heavy-runs-schedulers-by-its-budget/design.md`,
+  `openspec/changes/archive/2026-12-29-bound-a-heavy-runs-schedulers-by-its-budget/design.md`,
   at line 67; no file under `packages/lagrange_host` names it.
 - MEASURED 2026-11-23 on `origin/main`: the roles under
   `packages/lagrange_host/priv/ansible/roles` name 1018 distinct

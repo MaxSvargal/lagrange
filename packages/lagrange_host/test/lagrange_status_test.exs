@@ -137,6 +137,46 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert out =~ "warn drift checked ccccccccc, tree at ddddddddd; a check is pending"
     end
 
+    @tag scenario: "deployment/FR-550/S2"
+    test "a framework behind its pin, or moved since the check, is a pending check", ctx do
+      [tree, live, pin] = Enum.map(["d", "e", "f"], &String.duplicate(&1, 40))
+      build = Path.join(ctx.root, "build")
+      File.mkdir_p!(Path.join(build, "deps/lagrange/.git"))
+
+      stub(
+        ctx.bin,
+        "git",
+        ~s(case "$*" in *deps/lagrange*\) echo #{live} ;; *\) echo #{tree} ;; esac)
+      )
+
+      given = fn pin, checked ->
+        File.write!(
+          Path.join(build, "mix.lock"),
+          ~s(%{"lagrange": {:git, "git@example.com:o/lagrange.git", "#{pin}", []}})
+        )
+
+        File.write!(
+          Path.join(ctx.state, "drift.json"),
+          ~s({"checked_at": "#{DateTime.to_iso8601(DateTime.utc_now(:second))}", "changed": 2, "failed": 3, "tree": "#{tree}", "lagrange": "#{checked}"})
+        )
+
+        status(ctx)
+      end
+
+      assert {out, 0} = given.(pin, pin)
+
+      assert out =~
+               "warn drift deps/lagrange at eeeeeeeee, mix.lock pins fffffffff; a check is pending"
+
+      assert {out, 0} = given.(live, pin)
+
+      assert out =~
+               "warn drift checked lagrange fffffffff, now at eeeeeeeee; a check is pending"
+
+      assert {out, 1} = given.(live, live)
+      assert out =~ "fail drift 5 findings"
+    end
+
     test "a stale drift summary, a failed unit and a full volume each fail", ctx do
       File.write!(
         Path.join(ctx.state, "drift.json"),

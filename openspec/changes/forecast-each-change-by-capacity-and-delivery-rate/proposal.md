@@ -7,7 +7,7 @@ schedule itself (`apps/lagrange_console/lib/lagrange_console/schedule.ex:138`),
 and a change not started starts at the later of now and its dependencies'
 ends (`apps/lagrange_console/lib/lagrange_console/schedule.ex:169`), as
 `monitoring-console/FR-003` asks
-(`openspec/changes/watch-the-platform-from-a-console-app/specs/monitoring-console/spec.md:62`).
+(`openspec/changes/archive/2026-12-29-watch-the-platform-from-a-console-app/specs/monitoring-console/spec.md:62`).
 Nothing limits how many changes run at once, so every approved change with
 no open dependency starts now. Run over the live reported state of both
 loops with the console's own `Schedule.build`, 509 of 551 Lagrange changes

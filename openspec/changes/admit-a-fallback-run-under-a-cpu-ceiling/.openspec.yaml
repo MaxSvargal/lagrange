@@ -1,9 +1,9 @@
 schema: lagrange
 created: 2026-12-05
-status: draft
+status: approved
 metric: loop_host_cpu_busy_pct_during_fallback lower
 level: process
-depends_on: []
+depends_on: [build-and-test-only-on-the-check-host]
 blast_radius: contained
 autonomy: attended
 stream: hosts

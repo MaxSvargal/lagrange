@@ -382,7 +382,9 @@ defmodule Lagrange.Loop.MainRepair do
   end
 
   defp units do
-    if System.find_executable("systemd-run"),
+    path = String.to_charlist(Lagrange.Env.get("PATH", ""))
+
+    if :os.find_executable(~c"systemd-run", path),
       do: :ok,
       else: {:error, "no systemd-run on this host, so no repair session starts"}
   end

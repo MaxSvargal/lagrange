@@ -259,7 +259,6 @@ defmodule LagrangeHost.BackupsResticLocksTest do
   end
 
   @tag scenario: "deployment/FR-411/S1"
-  @tag subject: "LagrangeHost/files-prune-clears-a-dead-holders-lock"
   test "a lock whose holder is gone is cleared and named, then forget, prune and check run",
        ctx do
     helper = render(ctx, "product-restic-unlock.j2")
@@ -281,7 +280,6 @@ defmodule LagrangeHost.BackupsResticLocksTest do
   end
 
   @tag scenario: "deployment/FR-411/S2"
-  @tag subject: "LagrangeHost/files-prune-keeps-a-live-lock"
   test "a lock whose holder is alive is kept, nothing is logged, and forget waits for it", ctx do
     render(ctx, "product-restic-unlock.j2")
 
@@ -295,7 +293,6 @@ defmodule LagrangeHost.BackupsResticLocksTest do
   end
 
   @tag scenario: "deployment/FR-411/S3"
-  @tag subject: "LagrangeHost/restic-unlock-failure-names-its-cause"
   test "an unlock that fails stops the prune and the snapshot with the cause in the detail file",
        ctx do
     render(ctx, "product-restic-unlock.j2")
@@ -316,7 +313,6 @@ defmodule LagrangeHost.BackupsResticLocksTest do
   end
 
   @tag scenario: "deployment/FR-411/S4"
-  @tag subject: "LagrangeHost/unlock-never-widens-removal"
   test "no script widens the unlock, and the helper runs once before each locking step", ctx do
     helper = render(ctx, "product-restic-unlock.j2")
     prune = render(ctx, "product-files-prune.j2")

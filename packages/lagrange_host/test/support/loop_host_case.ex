@@ -66,13 +66,14 @@ defmodule LagrangeHost.LoopHostCase do
   path that `vars` leave set (`real_paths/2`). A file given as
   `{file, :imported}` is imported tagged `loop_host`, as the generated loop
   play does. The watch floor's system drop-ins go under `dir/systemd` unless
-  `vars` name a place.
+  `vars` name a place, and the loop account is this user unless they name one.
   """
   def play(dir, vars, files, env, args \\ []) do
     vars =
       vars
       |> Map.put_new("lagrange_loop_watch_units", Path.join(dir, "systemd"))
       |> Map.put_new("lagrange_loop_slice_units", Path.join(dir, "systemd"))
+      |> Map.put_new("lagrange_loop_owner", %{"name" => user()})
 
     names =
       Enum.map(files, fn
@@ -287,6 +288,11 @@ tail -n +2 "$turn"
 |,
     "npm" => ~S|#!/bin/sh
 echo "npm $* in $(pwd)" >> "$STUB_LOG"
+if [ "$1 $2 $3" = "install -g --prefix" ]; then
+  mkdir -p "$4/bin"
+  if [ ! -e "$4/bin/claude" ]; then ln -s "$(command -v claude)" "$4/bin/claude"; fi
+  exit 0
+fi
 if [ -e "$STUB_NPM_FAIL" ]; then mkdir -p node_modules; echo "npm ERR! boom" >&2; exit 1; fi
 mkdir -p node_modules/playwright-core
 printf '{\n  "browsers": [\n    {\n      "name": "chromium",\n      "revision": "1248"\n    },\n    {\n      "name": "chromium-headless-shell",\n      "revision": "1248"\n    },\n    {\n      "name": "webkit",\n      "revision": "2370",\n      "revisionOverrides": {\n        "mac14": "2251"\n      }\n    }\n  ]\n}\n' > node_modules/playwright-core/browsers.json

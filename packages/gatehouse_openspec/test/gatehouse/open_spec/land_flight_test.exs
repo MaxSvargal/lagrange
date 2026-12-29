@@ -8,17 +8,20 @@ defmodule Gatehouse.OpenSpec.LandFlightTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  @shared Enum.map_join(1..9, &"line #{&1}\n")
+
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "repo")
     put(main, "README.md", "fixture\n")
-    put(main, "lib/a.ex", "a\n")
+    put(main, "lib/a.ex", @shared)
     git_init(main)
     commit(main, "init")
 
     git(main, ["branch", "lane/a", "main"])
     lane = Path.join(dir, "wt-a")
     git(main, ["worktree", "add", "-q", lane, "lane/a"])
-    put(lane, "lib/a.ex", "a changed\n")
+    put(lane, "lib/a.ex", "changed\n" <> @shared)
+    put(lane, "docs/x/one.md", "one\n")
     commit(lane, "Change a")
     head = rev(lane, "HEAD")
     git(main, ["worktree", "remove", lane])
@@ -36,8 +39,8 @@ defmodule Gatehouse.OpenSpec.LandFlightTest do
     String.trim(out)
   end
 
-  defp hotfix(main, path) do
-    put(main, path, "hotfix\n")
+  defp hotfix(main, path, text \\ "hotfix\n") do
+    put(main, path, text)
     commit(main, "Hotfix " <> path)
     rev(main, "main")
   end
@@ -64,9 +67,14 @@ defmodule Gatehouse.OpenSpec.LandFlightTest do
   end
 
   @tag scenario: "coding-loop/FR-1890/S2"
-  test "a shared path requeues", %{main: main, train: train, log: log, old: old} do
+  test "a shared path requeues though it merges cleanly", %{
+    main: main,
+    train: train,
+    log: log,
+    old: old
+  } do
     head = rev(train.worktree, "HEAD")
-    new = hotfix(main, "lib/a.ex")
+    new = hotfix(main, "lib/a.ex", @shared <> "hotfix\n")
 
     assert {:requeue, "base moved"} = keep(main, train, old, new, log)
     assert rev(train.worktree, "HEAD") == head
@@ -83,6 +91,16 @@ defmodule Gatehouse.OpenSpec.LandFlightTest do
     assert rev(train.worktree, "HEAD") == head
     refute File.exists?(Path.join([main, ".git", "worktrees", "t1", "MERGE_HEAD"]))
     assert Store.outcomes(log, 10) == []
+  end
+
+  @tag scenario: "coding-loop/FR-1890/S3"
+  test "a conflict of disjoint paths is aborted", %{main: main, train: train, log: log, old: old} do
+    head = rev(train.worktree, "HEAD")
+    new = hotfix(main, "docs/x")
+
+    assert {:requeue, "base moved"} = keep(main, train, old, new, log)
+    assert rev(train.worktree, "HEAD") == head
+    refute File.exists?(Path.join([main, ".git", "worktrees", "t1", "MERGE_HEAD"]))
   end
 
   test "keep_flight: false requeues every base move", %{

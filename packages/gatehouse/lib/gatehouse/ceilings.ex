@@ -84,7 +84,8 @@ defmodule Gatehouse.Ceilings do
     persons = persons(root, base)
     commits = for c <- walk(root, base), person?(c, persons), into: %{}, do: {c.sha, c}
 
-    with {:ok, fork} <- Base.fork(root, base),
+    with true <- commits != %{},
+         {:ok, fork} <- Base.fork(root, base),
          do: Enum.filter(rels, &only_by?(root, fork, &1, commits)),
          else: (_ -> [])
   end

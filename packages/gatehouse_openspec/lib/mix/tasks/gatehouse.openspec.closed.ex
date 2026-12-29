@@ -24,12 +24,13 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Closed do
   end
 
   defp ticked(root, ref) do
-    args = ["grep", "-E", "^\\s*- \\[x\\] ", ref, "--", "openspec/changes/**/tasks.md"]
+    args = ["grep", "-E", "^[[:space:]]*- \\[x\\] ", ref, "--", "openspec/changes/**/tasks.md"]
 
     case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
       {out, status} when status in [0, 1] ->
         for line <- String.split(out, "\n", trim: true),
-            [_, change, id] <- [Regex.run(~r{/([^/]+)/tasks\.md:\s*- \[x\] (\S+)}, line)],
+            [_, change, task] <- [Regex.run(~r{/([^/]+)/tasks\.md:(.*)}, line)],
+            %{box: :ticked, id: id} when is_binary(id) <- [Gatehouse.OpenSpec.Tasks.line(task)],
             into: MapSet.new(),
             do: {String.replace(change, ~r/^\d{4}-\d{2}-\d{2}-/, ""), id}
 

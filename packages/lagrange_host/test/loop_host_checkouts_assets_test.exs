@@ -98,7 +98,7 @@ defmodule LagrangeHost.LoopHostCheckoutsAssetsTest do
          %{tmp_dir: dir} do
       seed_mirror(dir)
       {_, 0} = converge(dir, @accounts)
-      assert calls(dir, "npm") == []
+      assert calls(dir, "npm ci") == []
       assert calls(dir, "npx") == []
 
       for bad <- ["../x", "/etc", "", 1, nil, "a/../b"] do

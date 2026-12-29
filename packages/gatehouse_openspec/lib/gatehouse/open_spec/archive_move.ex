@@ -29,7 +29,7 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
           []
 
         moves ->
-          moved = Enum.filter(paths, &moved?(root, fork, moves, &1))
+          moved = moved(root, fork, changes, moves, paths)
           specs = Enum.filter(paths -- moved, &String.starts_with?(&1, spec_root <> "/specs/"))
           moved ++ synced(root, fork, spec_root, moves, specs)
       end
@@ -123,7 +123,10 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
     try do
       with :ok <- base_tree(root, parent, spec_root, tmp),
            true <-
-             Enum.all?(archived, &(Archive.run(tmp, &1, validate: false, promote: false) == :ok)) do
+             archived
+             |> Enum.with_index(1)
+             |> Enum.all?(fn {change, n} -> archive(tmp, change, n, length(archived)) == :ok end),
+           :ok <- Archive.records(tmp) do
         Enum.filter(paths, &(read.(&1) == File.read(replay_path(tmp, changes, &1))))
       else
         _ -> []
@@ -170,28 +173,48 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
         do: {Path.join(changes, change), Path.join(archive, name)}
   end
 
-  defp moved?(root, fork, moves, path) do
-    Enum.any?(moves, fn {source, dir} ->
+  # The paths whose blob at `fork` is the one at the other end of their move.
+  defp moved(root, fork, changes, moves, paths) do
+    pairs = for path <- paths, pair = pair(moves, path), do: {path, pair}
+    held = blobs(root, fork, changes)
+    now = hashes(root, for({_, {_, new}} <- pairs, uniq: true, do: new))
+    for {path, {old, new}} <- pairs, blob = held[old], now[new] == blob, do: path
+  end
+
+  defp pair(moves, path) do
+    Enum.find_value(moves, fn {source, dir} ->
       cond do
-        rest = below(path, source) -> same?(root, fork, path, Path.join(dir, rest))
-        rest = below(path, dir) -> same?(root, fork, Path.join(source, rest), path)
-        true -> false
+        rest = below(path, source) -> {path, Path.join(dir, rest)}
+        rest = below(path, dir) -> {Path.join(source, rest), path}
+        true -> nil
       end
     end)
   end
 
-  defp below(path, dir) do
-    if String.starts_with?(path, dir <> "/"), do: String.replace_prefix(path, dir <> "/", "")
+  defp blobs(root, fork, dir) do
+    case git(root, ["ls-tree", "-r", "-z", fork, "--", dir <> "/"]) do
+      {:ok, out} ->
+        for row <- String.split(out, <<0>>, trim: true),
+            [meta, path] = String.split(row, "\t", parts: 2),
+            into: %{},
+            do: {path, meta |> String.split() |> List.last()}
+
+      :error ->
+        %{}
+    end
   end
 
-  defp same?(root, fork, held, moved) do
-    with {:ok, blob} <- git(root, ["rev-parse", "--verify", "-q", "#{fork}:./#{held}"]),
-         true <- File.regular?(Path.join(root, moved)),
-         {:ok, ^blob} <- git(root, ["hash-object", "--", moved]) do
-      true
-    else
-      _ -> false
-    end
+  defp hashes(root, paths) do
+    for chunk <-
+          paths |> Enum.filter(&File.regular?(Path.join(root, &1))) |> Enum.chunk_every(500),
+        {:ok, out} <- [git(root, ["hash-object", "--" | chunk])],
+        pair <- Enum.zip(chunk, String.split(out, "\n")),
+        into: %{},
+        do: pair
+  end
+
+  defp below(path, dir) do
+    if String.starts_with?(path, dir <> "/"), do: String.replace_prefix(path, dir <> "/", "")
   end
 
   defp synced(_root, _fork, _spec_root, _moves, []), do: []
@@ -240,15 +263,23 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   defp replay(root, tmp, moves) do
     moves
     |> Enum.sort_by(&elem(&1, 1))
-    |> Enum.reduce_while(:ok, fn {source, dir}, :ok ->
+    |> Enum.with_index(1)
+    |> Enum.reduce_while(:ok, fn {{source, dir}, n}, :ok ->
       File.rm_rf!(Path.join(tmp, source))
       File.cp_r!(Path.join(root, dir), Path.join(tmp, source))
 
-      case Archive.run(tmp, Path.basename(source), validate: false, promote: false) do
+      case archive(tmp, Path.basename(source), n, length(moves)) do
         :ok -> {:cont, :ok}
         {:error, _} -> {:halt, :error}
       end
     end)
+    |> then(&if(&1 == :ok, do: Archive.records(tmp), else: &1))
+  end
+
+  # Says which archive it replays: a step silent past its bound is stopped as hung.
+  defp archive(tmp, change, n, total) do
+    Mix.shell().info("replaying the archive of #{change}, #{n} of #{total}")
+    Archive.run(tmp, change, validate: false, promote: false, records: false)
   end
 
   defp names(root, fork, dir) do

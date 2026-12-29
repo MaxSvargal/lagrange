@@ -13,7 +13,7 @@
   Fault-injection: packages/lagrange_host/lib/lagrange_host/fleet.ex -- match entries by `name` only; skip the check of `forwards`.
   Caught-by: packages/lagrange_host/test/host_fleet_converge_test.exs -- `deployment/FR-2235/S2` (the entry is an ssh address; the forward is written).
   Verify: as 1.1.
-- [ ] 2.3 `mix host.fleet add --role loop` takes `--checks NAME[,NAME]` and refuses without it; update `packages/lagrange_host/usage-rules/hosts.md` for `checks` and `forbidden`. {tokens: 8000} {tier: standard}
+- [x] 2.3 `mix host.fleet add --role loop` takes `--checks NAME[,NAME]` and refuses without it; update `packages/lagrange_host/usage-rules/hosts.md` for `checks` and `forbidden`. {tokens: 8000} {tier: standard}
   Fault-injection: packages/lagrange_host/lib/mix/tasks/host.fleet.ex -- write the loop row without `checks`.
   Caught-by: packages/lagrange_host/test/host_fleet_add_test.exs -- the add of a loop row with no `--checks` is refused.
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/host_fleet_add_test.exs` green.

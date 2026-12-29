@@ -35,3 +35,41 @@ When a fork carries a run's open question and the product's `on_fork/3` refuses 
 - **GIVEN** a run parked at a gate, whose lifecycle's `on_fork/3` returns an error
 - **WHEN** the thread is forked at that run
 - **THEN** the fork returns `{:ok, %{thread: thread, run: nil}}`, the new thread holds no run, and the log names the run and the reason
+
+### Requirement: `agents/FR-1951` - workspace changes only justify continuation for a writing role
+
+The engine SHALL infer that a successful harness invocation ran out of room from workspace status only when the stage role may write that workspace. The engine SHALL continue to interpret explicit harness turn limits under the current continuation rules.
+
+#### Scenario: a read-only role sees pre-existing changes {#agents/FR-1951/S1}
+
+- **WHEN** a non-writing role returns a failed result with a successful harness status and the workspace is already dirty
+- **THEN** the engine settles the stage on that actual result without spending a continuation or modifying the existing files
+
+#### Scenario: a writer may continue its work {#agents/FR-1951/S2}
+
+- **WHEN** a writing role finishes with a successful harness status and workspace changes under the existing out-of-room contract
+- **THEN** the engine can continue according to the configured budget and probes
+
+#### Scenario: the harness explicitly reports a turn limit {#agents/FR-1951/S3}
+
+- **WHEN** a stage harness explicitly reports that it reached the maximum turns
+- **THEN** the current continuation semantics remain available for that role
+
+### Requirement: `agents/FR-1950` - a stage is not continued while its app is down
+
+The engine SHALL NOT continue a stage while the configured continuation
+probe reports the run's application down, and SHALL space continuations
+by a delay that doubles from the configured first delay up to the
+configured cap.
+
+#### Scenario: the probe reports the app down {#agents/FR-1950/S1}
+- **WHEN** a stage ends out of room with continuations left and the configured probe returns true for its run
+- **THEN** the stage settles on its result and its continuation count does not grow
+
+#### Scenario: continuations back off {#agents/FR-1950/S2}
+- **WHEN** a stage is continued three times with a first delay of 10 ms and a cap of 25 ms
+- **THEN** the delays before the continuations are 10, 20 and 25 ms
+
+#### Scenario: no probe configured {#agents/FR-1950/S3}
+- **WHEN** no probe is configured and a stage ends out of room with continuations left
+- **THEN** it is continued at once, as before

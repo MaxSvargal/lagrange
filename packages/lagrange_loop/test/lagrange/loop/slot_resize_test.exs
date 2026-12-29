@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
 
   defp reader(profile), do: [pool_now: fn -> HostProfile.current_pool(profile) end]
 
+  @tag subject: "coding-loop/FR-589/S1"
   test "S1: a raised size admits a waiting loop at its next try", ctx do
     hold!(ctx.pool, 1, "a")
     hold!(ctx.pool, 2, "b")
@@ -54,6 +55,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
     assert Slot.owner(Slot.path(ctx.pool, 2)) == "b"
   end
 
+  @tag subject: "coding-loop/FR-589/S2"
   test "S2: a lowered size takes nothing above it and leaves the holders alone", ctx do
     File.write!(ctx.host_file, "[slots: 3]")
 
@@ -78,6 +80,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
     assert Slot.owner(Slot.path(pool, 1)) == "a"
   end
 
+  @tag subject: "coding-loop/FR-589/S3"
   test "S3: an unreadable profile keeps the last size and warns once", ctx do
     hold!(ctx.pool, 1, "a")
     hold!(ctx.pool, 2, "b")

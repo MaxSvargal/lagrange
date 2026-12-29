@@ -10,6 +10,8 @@ defmodule Lagrange.Hosting.SiteFacts do
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.SandboxSample
   alias Lagrange.Hosting.OperationRecord
+  alias Lagrange.Hosting.StandIn
+  alias Lagrange.Storage.Repository
 
   @window_days 7
   @failed "application_failed"
@@ -30,7 +32,8 @@ defmodule Lagrange.Hosting.SiteFacts do
           records: [struct()],
           uptime: float() | nil,
           peak_mb: non_neg_integer() | nil,
-          limit_mb: pos_integer() | nil
+          limit_mb: pos_integer() | nil,
+          open_merge: %{commit: String.t(), paths: [String.t()]} | nil
         }
 
   @doc "The facts for `environment_id`. Unauthorized: the caller checks the environment."
@@ -48,11 +51,12 @@ defmodule Lagrange.Hosting.SiteFacts do
           records: records,
           uptime: uptime(Enum.reverse(records), now),
           peak_mb: peak_mb(environment_id, now),
-          limit_mb: limit_mb(sandbox.id)
+          limit_mb: limit_mb(sandbox.id),
+          open_merge: open_merge(sandbox)
         }
 
       {:error, _none} ->
-        %{records: [], uptime: nil, peak_mb: nil, limit_mb: nil}
+        %{records: [], uptime: nil, peak_mb: nil, limit_mb: nil, open_merge: nil}
     end
   end
 
@@ -244,6 +248,11 @@ defmodule Lagrange.Hosting.SiteFacts do
       nil -> nil
       bytes -> div(bytes, @mib)
     end
+  end
+
+  defp open_merge(sandbox) do
+    if commit = StandIn.standing(sandbox),
+      do: %{commit: commit, paths: Repository.conflicts(sandbox.workspace_path)}
   end
 
   defp limit_mb(sandbox_id) do

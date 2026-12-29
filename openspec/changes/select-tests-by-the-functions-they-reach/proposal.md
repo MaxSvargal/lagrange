@@ -16,7 +16,7 @@ MEASURED 2026-11-15 on tree `31bce847` (the orchestrator's report):
   holds the glob `packages/*/usage-rules.md`.
 - `mix gatehouse.affected --since aaee19ef --explain --dry-run` selected
   1612 of 1612 tests. `packages/gatehouse/usage-rules.md` caused 1448 of
-  them. `openspec/changes/add-a-tenant-scoped-record-reference/rehearsal.txt`
+  them. `openspec/changes/archive/2026-12-06-add-a-tenant-scoped-record-reference/rehearsal.txt`
   caused 159, through `ops/lib/loop_rehearsal.ex` and
   `packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex`. Only 5 tests
   had a code cause.
