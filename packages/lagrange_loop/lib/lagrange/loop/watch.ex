@@ -58,6 +58,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{MachineParks, PushedClaims}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
   alias Lagrange.Loop.{ServiceUnit, Units}
+  alias Gatehouse.SourceCache
   alias Lagrange.Loop.Watch.Beside
 
   @type row :: %{
@@ -360,35 +361,37 @@ defmodule Lagrange.Loop.Watch do
     view = view(root, commit, opts)
 
     with {:ok, settings} <-
-           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
-      roadmap = Roadmap.build(view, settings)
-      rows = read(view, settings, roadmap)
-      defined = defined(view, commit)
+           Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end),
+         do: {:ok, SourceCache.memoized(fn _run -> reading(view, commit, settings) end)}
+  end
 
-      pick = [
-        line: Enum.map(rows, & &1.id),
-        settings: settings,
-        roadmap: roadmap,
-        defined: defined
-      ]
+  # `coding-loop/FR-417`: one run of the cache, so the reading opens each file of the view once.
+  defp reading(view, commit, settings) do
+    roadmap = Roadmap.build(view, settings)
+    rows = read(view, settings, roadmap)
+    defined = defined(view, commit)
 
-      picks =
-        for r <- rows,
-            r.planned and r.status in ["approved", "in-progress"],
-            into: %{},
-            do: {r.id, Tasks.pick(view, r.id, pick)}
+    pick = [
+      line: Enum.map(rows, & &1.id),
+      settings: settings,
+      roadmap: roadmap,
+      defined: defined
+    ]
 
-      {:ok,
-       %{
-         commit: commit,
-         view: view,
-         settings: settings,
-         roadmap: roadmap,
-         rows: rows,
-         defined: defined,
-         picks: picks
-       }}
-    end
+    picks =
+      for(r <- rows, r.planned and r.status in ["approved", "in-progress"], do: r.id)
+      |> SourceCache.map(&{&1, Tasks.pick(view, &1, pick)})
+      |> Map.new()
+
+    %{
+      commit: commit,
+      view: view,
+      settings: settings,
+      roadmap: roadmap,
+      rows: rows,
+      defined: defined,
+      picks: picks
+    }
   end
 
   # coding-loop/FR-013: the probe session the settle pass runs before it retries
@@ -1991,7 +1994,9 @@ defmodule Lagrange.Loop.Watch do
     by_id = Map.new(tree.changes, &{&1.id, &1})
     dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
 
-    for row <- roadmap.changes, change = by_id[row.id] do
+    pairs = for row <- roadmap.changes, change = by_id[row.id], do: {row, change}
+
+    SourceCache.map(pairs, fn {row, change} ->
       keys = Locks.contract_keys(view, change.dir, settings)
       all = Tasks.all(view, row.id)
 
@@ -2024,7 +2029,7 @@ defmodule Lagrange.Loop.Watch do
         hold_by: Metadata.text(change.metadata, "hold_by"),
         metadata: metadata_finding(change, settings)
       }
-    end
+    end)
   end
 
   # A row whose one unmet dependency is in the land queue starts on that

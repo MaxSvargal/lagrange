@@ -143,6 +143,22 @@ defmodule Gatehouse.SourceCache do
     end
   end
 
+  @doc """
+  `fun` of each of `items`, in their order, computed side by side by one process a
+  scheduler, each within the caller's run.
+  """
+  @spec map([item], (item -> result)) :: [result] when item: term(), result: term()
+  def map(items, fun) do
+    memoized(fn memo ->
+      items
+      |> Enum.chunk_every(div(length(items), System.schedulers_online()) + 1)
+      |> Task.async_stream(&memoized(memo, fn -> Enum.map(&1, fun) end),
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, results} -> results end)
+    end)
+  end
+
   # Whether `once/2` keeps values: a listing shared by keys pays off only then.
   @doc false
   def memoized?, do: Process.get(@memo) != nil

@@ -358,7 +358,7 @@ defmodule Lagrange.Loop.Tasks do
   end
 
   defp read(path) do
-    case File.read(path) do
+    case Gatehouse.SourceCache.read(path) do
       {:ok, body} -> body
       {:error, _} -> nil
     end
@@ -434,7 +434,7 @@ defmodule Lagrange.Loop.Tasks do
   defp contract(root, change) do
     path = Path.join([root, "openspec", "changes", change, "contract.yaml"])
 
-    with {:ok, body} <- File.read(path),
+    with {:ok, body} <- Gatehouse.SourceCache.read(path),
          {:ok, %{"scenarios" => scenarios}} when is_list(scenarios) <-
            Gatehouse.OpenSpec.Contract.yaml(body) do
       scenarios
