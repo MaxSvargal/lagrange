@@ -4,7 +4,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/openspec_check.ex -- open a second item each night; append a finding the draft's Evidence already names; open a lane for any failing step.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/openspec_check_test.exs -- `coding-loop/FR-2172/S2` (two items; the row named twice) and `coding-loop/FR-2172/S4` (a lane opened).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/openspec_check_test.exs` green.
-- [ ] 1.2 Let the loop_host role's `lagrange-deps-drift` start `mix lagrange.loop openspec_check` after `deps_drift` for each repository, and extend `packages/lagrange_host/test/loop_host_deps_drift_test.exs` to assert it. {after: 1.1} {tokens: 10000}
+- [x] 1.2 Let the loop_host role's `lagrange-deps-drift` start `mix lagrange.loop openspec_check` after `deps_drift` for each repository, and extend `packages/lagrange_host/test/loop_host_deps_drift_test.exs` to assert it. {after: 1.1} {tokens: 10000}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-deps-drift -- skip `openspec_check` when `deps_drift` failed.
   Caught-by: packages/lagrange_host/test/loop_host_deps_drift_test.exs -- the service's command list lacks `openspec_check`.
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_deps_drift_test.exs` green.

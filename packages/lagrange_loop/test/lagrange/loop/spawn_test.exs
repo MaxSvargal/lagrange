@@ -137,7 +137,7 @@ defmodule Lagrange.Loop.SpawnTest do
   @exempt Path.expand("spawn_exempt.txt", __DIR__)
   @spawn ~r/System\.cmd\(|System\.shell\(|Port\.open\(|:os\.cmd\(|:erlang\.open_port\(|MuonTrap\./
 
-  @tag scenario: "coding-loop/FR-10390/S4"
+  @tag scenario: ["coding-loop/FR-10390/S4", "coding-loop/FR-10330/S2"]
   test "no child process in lib starts outside Spawn" do
     lib = Path.expand("../../../lib", __DIR__)
     exempt = @exempt |> File.read!() |> String.split("\n", trim: true)

@@ -1,6 +1,6 @@
 # SCR-001: Task 2.1 moves an access checklist that does not exist yet
 
-Status: proposed
+Status: accepted
 
 Recommended: order this change's task 2.1 after `check-access-in-every-review-and-task-record` lands, and keep 1.1, 2.2 and 3.1 here.
 
@@ -53,6 +53,6 @@ Build FR-1630 inside this task: rejected, it is another approved change's scope,
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-29
+Rationale: Only the order of tasks changes; FR-2183 reads the same once FR-1630 exists. Contained, no behaviour change (standing permission 1).

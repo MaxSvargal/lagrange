@@ -1,8 +1,10 @@
 ## 1. Tenant reads
 
 - [x] 1.1 `PeriodStanding.of/2`, `Images.choices/1` and `Images.settings/1` take a loaded tenant or an id. Verify: a test counts one tenant read for each call given an id and none given a tenant.
-  Fault-injection: packages/lagrange_billing/lib/lagrange/billing/period_standing.ex and packages/lagrange_model_access/lib/lagrange/model_access/images.ex -- the base files, which read the tenant again from a struct
-  Caught-by: packages/lagrange_billing/test/lagrange/billing/period_standing_reads_test.exs and packages/lagrange_model_access/test/lagrange/model_access/images/tenant_reads_test.exs -- both red on the base
+  Fault-injection: packages/lagrange_billing/lib/lagrange/billing/period_standing.ex -- the base file, which reads the tenant again from a struct
+  Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/images.ex -- the base file, which reads the tenant again from a struct
+  Caught-by: packages/lagrange_billing/test/lagrange/billing/period_standing_reads_test.exs -- red on the base
+  Caught-by: packages/lagrange_model_access/test/lagrange/model_access/images/tenant_reads_test.exs -- red on the base
   Verified: 2026-11-28, each test counts the `tenants` reads: 1 given an id, 0 given the loaded tenant, with the same result; both pass after the fix and fail on the base files. Callers (`Billing.period_standing`, `CreditPacks`, `Subscriptions`, `Images.Batch`) pass ids and are unchanged. Axonn passes its tenant after its next pin.
 
 ## 2. Journey sessions

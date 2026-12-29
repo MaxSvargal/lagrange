@@ -18,9 +18,17 @@ defmodule Ops.Land.Batch do
   its failed steps. Each batch builds on the head the one before it proved.
   Every git step runs with `-C` on the throwaway tree or on the repository,
   so the caller's work tree, index and branch never change.
+
+  Between the merge and the enqueue it runs the product's derived checks
+  (`coding-loop/FR-440`), lowest cap first: `derived:` in `.gatehouse.exs` is a
+  list of `[name:, check:, fix:, kind:, cap_seconds:]`, `check:` and `fix:`
+  each a command and its arguments, `cap_seconds:` 60 by default. A red
+  `:regenerable` check runs its fix, commits the output as `Regenerate NAME`
+  and checks again; any other red stops the landing with the fix to run. A
+  check past its cap is printed as `unchecked` and stops nothing.
   """
 
-  alias Gatehouse.MergeDrivers
+  alias Gatehouse.{Child, Config, MergeDrivers}
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.Metrics.Landed
   alias Gatehouse.PassImport
@@ -192,10 +200,72 @@ defmodule Ops.Land.Batch do
     with :ok <- merge(ctx, merges),
          :ok <- regenerate(ctx, before),
          :ok <- Land.deps(ctx.mix, ctx.dir, before, ctx.env),
+         :ok <- derived(ctx, merges),
          head = rev(ctx.dir, "HEAD"),
          :ok <- git(ctx.root, ["branch", "-f", "batch/" <> ctx.name, head], ctx.env, "git branch") do
       prepush(ctx, head)
     end
+  end
+
+  defp derived(ctx, merges) do
+    :derived
+    |> Config.get([], ctx.dir)
+    |> Enum.map(&Map.new(Keyword.validate!(&1, [:name, :check, :fix, :kind, cap_seconds: 60])))
+    |> Enum.sort_by(& &1.cap_seconds)
+    |> Enum.reduce_while(:ok, fn check, :ok ->
+      case derive(ctx, check) do
+        :ok ->
+          {:cont, :ok}
+
+        {:red, out} ->
+          {:halt,
+           {:error,
+            "the derived check #{check.name} is red after merging #{Enum.join(merges, " ")}; " <>
+              "no prepush was queued:\n#{String.trim(out)}\n" <>
+              "fix: run `#{Enum.join(check.fix, " ")}` in the lane, commit its output, " <>
+              "then run this command again"}}
+      end
+    end)
+  end
+
+  defp derive(ctx, %{kind: :regenerable} = check) do
+    with {:red, _} <- check(ctx, check), :ok <- fix(ctx, check), do: check(ctx, check)
+  end
+
+  defp derive(ctx, check), do: check(ctx, check)
+
+  defp check(ctx, check) do
+    case command(ctx, check.check, deadline_ms: check.cap_seconds * 1000, hang_ms: 0) do
+      {_, 0, _} ->
+        :ok
+
+      {_, _, %{ended_by: :timeout}} ->
+        Mix.shell().info("#{check.name}: unchecked, not finished in #{check.cap_seconds} s")
+
+      {out, _, _} ->
+        {:red, out}
+    end
+  end
+
+  defp fix(ctx, check) do
+    env = ctx.env ++ [{"GATEHOUSE_ACTOR", "runner"}]
+
+    with {_, 0, _} <- command(ctx, check.fix, []),
+         {_, 0} <- cmd(ctx.dir, ["add", "-A"], env),
+         {_, 1} <- cmd(ctx.dir, ["diff", "--cached", "--quiet"], env),
+         {_, 0} <- cmd(ctx.dir, ["commit", "-q", "-m", "Regenerate #{check.name}"], env) do
+      :ok
+    else
+      {_, 0} -> :ok
+      {out, _} -> {:red, out}
+      {out, _, _} -> {:red, out}
+    end
+  end
+
+  defp command(ctx, [exe | args], opts) do
+    exe
+    |> Child.open(args, [cd: ctx.dir, env: Land.child_env(ctx.env)] ++ opts)
+    |> Child.collect()
   end
 
   defp prepush(ctx, head) do

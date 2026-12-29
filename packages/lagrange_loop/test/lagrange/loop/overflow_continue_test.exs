@@ -43,6 +43,25 @@ defmodule Lagrange.Loop.OverflowContinueTest do
   end
 
   @tag scenario: "coding-loop/FR-377/S2"
+  test "the second note-less halt parks choose with one repair", %{dir: dir} do
+    root = root!(dir, "[session_tokens: 220_000, soft_share: 0.8, repairs: 1, change_spend: 10]")
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip"}, calls: @halt},
+        %{write: %{"lib/a.ex" => "more"}, calls: @halt},
+        %{write: %{"lib/a.ex" => "done"}}
+      ])
+
+    assert Enum.map(events(loop, "overflow"), & &1.data["outcome"]) == ["continue", "choose"]
+    assert [_third] = ScriptedAgent.left(script)
+
+    [run] = runs(loop)
+    assert run.state == :waiting
+    assert run.ask =~ "overflow: choose continue, split or rewrite for task 1.1"
+  end
+
+  @tag scenario: "coding-loop/FR-377/S2"
   test "note-less halts park choose once the continues are used up", %{dir: dir} do
     root = root!(dir, "[session_tokens: 220_000, soft_share: 0.8, repairs: 2, change_spend: 10]")
 

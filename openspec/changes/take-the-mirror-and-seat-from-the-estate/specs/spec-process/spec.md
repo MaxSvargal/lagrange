@@ -5,7 +5,8 @@
 Every change whose `.openspec.yaml` has `status: draft` SHALL declare a
 `level:` of `platform`, `product`, `structure` or `process`. A change at
 `level: platform` SHALL have a `## Consumers` section in its
-`proposal.md`. The section either lists at least two consumers, the first
+`proposal.md`. The section either lists at least two consumers, or one
+consumer and a `Generic:` line that is not empty, the first consumer
 naming a path that exists relative to the repository root or to a
 consumer root, and holds a `Cost:` line and an `Escape hatch:` line; or it
 reads `one (incubating)` and neither the proposal nor `tasks.md` names a
@@ -42,7 +43,11 @@ SHALL run it.
 - **WHEN** the check reads a platform draft whose first consumer names `apps/shop/lib/shop.ex`, with `Cost:` and `Escape hatch:` lines
 - **THEN** it does not fail, and reports `not checked: ../shop` naming the path
 
-#### Scenario: the estate names the consumers {#verification/FR-058/S5}
+#### Scenario: one consumer and a Generic line pass {#verification/FR-058/S5}
+- **WHEN** the check reads three platform drafts with `Cost:` and `Escape hatch:` lines: one naming one existing consumer and a `Generic:` line with text, one naming one consumer and an empty `Generic:` line, and one naming no consumer and a `Generic:` line
+- **THEN** it fails naming the second and third and not the first
+
+#### Scenario: the estate names the consumers {#verification/FR-058/S6}
 - **GIVEN** an estate declaring `kit` and `shop`, where `shop` pins `kit` and its directory is `TMP/shop-elixir` through the pointer's `dirs:`, a checkout of `kit` whose `.gatehouse.exs` names `consumer_roots: ["../gone"]`, and a platform draft whose first consumer names `apps/shop/lib/shop.ex`, which exists under `TMP/shop-elixir`
 - **WHEN** the check runs with the pointer, then with the estate as the host copy and no `TMP/shop-elixir`
 - **THEN** the first run passes the draft and names no `../gone`; the second neither fails the draft nor prints a `not checked` line

@@ -1,6 +1,6 @@
 ## Why
 
-The `package_tests` step warns that six packages are over their `test.ceiling`, and from 2026-12-31 the train fails on it. Seven test files run serially for a reason that no longer holds: `LagrangeTestKit.Config.with_config/2` keeps its values per test process.
+The `package_tests` step warns that six packages are over their `test.ceiling`, and from 2026-12-31 the train fails on it (`ops/lib/gates.ex:161`). Seven test files run serially for a reason that no longer holds: `LagrangeTestKit.Config.with_config/2` keeps its values per test process.
 
 ## Evidence
 

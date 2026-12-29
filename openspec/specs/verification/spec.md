@@ -1220,12 +1220,16 @@ workarounds for a third-party hook the check names.
 every task of the change is ticked; `openspec validate --strict` passes
 for it; each MODIFIED or REMOVED requirement title exists in the living
 spec; no ADDED title exists there already; no SCR under the change is
-undecided; and `Gatehouse.OpenSpec.TaskLedger` finds no ticked task without
-its required notes. Otherwise it SHALL exit 1 and print each reason. A
-MODIFIED title that an unarchived change ADDs SHALL be reported naming that
-change as the one to archive first. With `--verify` it SHALL also run the
-task `archive_ready: [verify:]` names and fail on its non-zero exit; with
-no such setting `--verify` SHALL fail saying so.
+undecided; `Gatehouse.OpenSpec.TaskLedger` finds no ticked task without
+its required notes; and archiving the change in a throwaway copy of the
+tree with `mix gatehouse.openspec.archive` leaves no scenario-link or
+obligation-lock finding the current tree does not have. Otherwise it
+SHALL exit 1 and print each reason. A MODIFIED title that an unarchived
+change ADDs SHALL be reported naming that change as the one to archive
+first. With `--verify` it SHALL also run the task `archive_ready:
+[verify:]` names and fail on its non-zero exit; with no such setting
+`--verify` SHALL fail saying so. It SHALL leave the working tree as it
+found it.
 
 #### Scenario: a ready change {#verification/FR-1073/S1}
 - **WHEN** a fixture change has every task ticked with its notes, validates, and modifies a title the living spec holds
@@ -1239,6 +1243,16 @@ no such setting `--verify` SHALL fail saying so.
 #### Scenario: verify with no grader set {#verification/FR-1073/S3}
 - **WHEN** `--verify` runs with no `archive_ready: [verify:]` setting
 - **THEN** it exits 1 saying no grader is set
+
+#### Scenario: a scenario named only in a test title {#verification/FR-1073/S4}
+- **GIVEN** a fully ticked fixture change that adds a scenario whose test names it in the test title and carries no `@tag scenario:`
+- **WHEN** the task runs for it
+- **THEN** it exits 1 with a reason naming the scenario as having no test keyed by it after the archive, and the working tree is unchanged
+
+#### Scenario: the tree is already red {#verification/FR-1073/S5}
+- **GIVEN** a living scenario with no test keyed by it, and a fully ticked fixture change whose own scenarios are all keyed
+- **WHEN** the task runs for the change
+- **THEN** it exits 0
 
 ### Requirement: `verification/FR-1162` - a subagent's Bash commands run as the agent actor
 
@@ -1450,8 +1464,8 @@ total, the command and directory the VM runs, its memory by kind
 (processes, binary, ets) and its five largest processes, each with its
 label (the current test), registered name, labelled caller or initial
 call, and SHALL halt with status 137. The ceiling SHALL be
-`GATEHOUSE_VM_CEILING` in MB when set, else the smaller of 8 GB and a
-quarter of the machine's RAM, else 8 GB. A VM under its ceiling SHALL
+`GATEHOUSE_VM_CEILING` in MB when set, else the least of 8 GB, a
+quarter of the machine's RAM and half of the seat's share, the least of the machine's RAM and each numeric `memory.high` or `memory.max` up the run's own control group, else 8 GB. A VM under its ceiling SHALL
 run untouched. In a test VM every process spawned after the bootstrap
 SHALL carry the step heap cap of `verification/FR-904`
 (`GATEHOUSE_HEAP_CAP`, else 4 GB) with kill, so one runaway process is
@@ -1482,6 +1496,11 @@ killed and the VM goes on.
 - **WHEN** each starts
 - **THEN** the suite's VM has the watchdog and the default heap cap with kill, and the gate runner halts with the ceiling message before it reads its arguments
 
+#### Scenario: the ceiling follows the seat's share {#verification/FR-1179/S6}
+- **GIVEN** no `GATEHOUSE_VM_CEILING`, a machine of 64 GB and a run slice whose `memory.max` is 8 GB
+- **WHEN** the ceiling is read
+- **THEN** it is 4 GB, half of the slice's 8 GB
+
 ### Requirement: `verification/FR-1208` - an overlong subject is folded into the body
 
 When a commit subject is longer than 72 characters and holds a space at or
@@ -1499,7 +1518,7 @@ autosquash subject, SHALL be left as typed.
 #### Scenario: one long token {#verification/FR-1208/S2}
 - **GIVEN** a subject that is one 90-character token
 - **WHEN** the repair runs
-- **THEN** the message is unchanged and the check refuses it as today
+- **THEN** the message is unchanged and the check warns of its length (`gates/FR-1994`)
 
 #### Scenario: a merge subject {#verification/FR-1208/S3}
 - **GIVEN** a subject `Merge branch '...'` of 80 characters
@@ -3138,3 +3157,1070 @@ contract before approval; unset, a draft has none.
 #### Scenario: a list read {#verification/FR-1024/S2}
 - **WHEN** a file holds `depends_on:` as a block list over two lines
 - **THEN** the reader returns both names
+
+### Requirement: `verification/FR-1142` - a ticked task needs an approved contract
+
+`mix openspec.check` SHALL fail for a change that is not
+`skip_specs: true`, has a task ticked in its `tasks.md` and holds no
+`contract.yaml`. Each finding SHALL name the change, the first ticked task
+and its line, the count of ticked tasks and, when a proposed contract waits,
+the approve task that moves it into place, with `--reapprove` when the
+change is `in-progress`. A change that holds a `contract.yaml` SHALL pass
+whatever its status, and so SHALL a change with no ticked task and a
+change that sets `skip_specs: true`.
+
+#### Scenario: ticked over a proposal {#verification/FR-1142/S1}
+- **GIVEN** a change with two ticked tasks, a `proposed/contract.yaml` and no `contract.yaml`
+- **WHEN** `mix openspec.check` runs
+- **THEN** it fails naming the change, the first ticked task and its line, and the approve task that moves the proposed contract, with `--reapprove` for an `in-progress` change
+
+#### Scenario: an approved contract {#verification/FR-1142/S2}
+- **GIVEN** a change with ticked tasks and a `contract.yaml`, at any status
+- **WHEN** the check runs
+- **THEN** it reports nothing for that change
+
+#### Scenario: nothing ticked, or no behavior {#verification/FR-1142/S3}
+- **GIVEN** a change with no ticked task and no contract, and a `skip_specs: true` change with ticked tasks and no contract
+- **WHEN** the check runs
+- **THEN** it reports neither
+
+### Requirement: `verification/FR-9137` - an instruction commits only what it covers
+
+`mix gatehouse.instruct` SHALL refuse, and commit nothing, when a staged
+path matches no `--covers` glob. It SHALL also refuse when a `--covers`
+glob matches `openspec/changes/*/contract.yaml` or a path under
+`openspec/specs/`, and name `mix gatehouse.openspec.approve CHANGE
+--commit`. An empty index SHALL stay allowed.
+
+#### Scenario: a staged path outside the covers is refused {#verification/FR-9137/S1}
+- **GIVEN** a listed person with `test/a_test.exs` and `openspec/changes/x/contract.yaml` staged
+- **WHEN** they run `mix gatehouse.instruct --covers test/** --words "rewrite ok"`
+- **THEN** it exits non-zero naming `openspec/changes/x/contract.yaml`, and HEAD does not move
+
+#### Scenario: covers over an approval path are refused {#verification/FR-9137/S2}
+- **GIVEN** a listed person with nothing staged
+- **WHEN** they run `mix gatehouse.instruct --covers openspec/** --words "ok"`
+- **THEN** it exits non-zero, names `mix gatehouse.openspec.approve CHANGE --commit`, and HEAD does not move
+
+### Requirement: `verification/FR-9138` - a person commit is its listed author's
+
+`Gatehouse.Base.instruction/3` and `Gatehouse.Base.person_commit/3`
+SHALL count a commit only when the email of its `Person:` trailer is the
+commit's author email and is listed in `persons:` of `.gatehouse.exs` at
+the base.
+
+#### Scenario: trailers by another author do not count {#verification/FR-9138/S1}
+- **GIVEN** a branch commit authored by `agent@example.com` carrying `Approved-By: person`, `Approval-Rule: instruction`, `Person: Ana <ana@example.com>` and `Covers: test/**`, with `ana@example.com` listed
+- **WHEN** `Base.instruction/3` is asked about `test/a_test.exs`
+- **THEN** it answers `nil`
+
+#### Scenario: an unlisted author does not count {#verification/FR-9138/S2}
+- **GIVEN** a by-name approval commit authored and named by `bo@example.com`, who is not in `persons:` at the base
+- **WHEN** `Base.person_commit/3` is asked about the change's `.openspec.yaml`
+- **THEN** it answers `nil`
+
+### Requirement: `verification/FR-9139` - a person commit opens only what its rule names
+
+`Gatehouse.Ceilings.by_person/3` SHALL count a person commit for a path
+only under that commit's own rule:
+
+- an instruction, when a `Covers:` glob matches the path;
+- a by-name approval, when the path lies under an
+  `openspec/changes/<name>/` directory the commit changes;
+- a ceiling raise, when the path is the ceiling file the commit changes.
+
+A person commit with none of these rules SHALL open nothing.
+
+#### Scenario: an instruction does not open what it does not cover {#verification/FR-9139/S1}
+- **GIVEN** `readonly` over `ops/**/*.ceiling` and a listed person's instruction commit with `Covers: test/**` that also changes `ops/x.ceiling`
+- **WHEN** `readonly` runs for the agent
+- **THEN** it refuses `ops/x.ceiling`
+
+#### Scenario: an approval opens its own change {#verification/FR-9139/S2}
+- **GIVEN** a listed person's by-name approval commit that moves `openspec/changes/x/proposed/contract.yaml` to `openspec/changes/x/contract.yaml`
+- **WHEN** `readonly` runs for the agent
+- **THEN** `openspec/changes/x/contract.yaml` passes
+
+### Requirement: `verification/FR-9140` - a hand-written approval trailer is refused
+
+The commit-msg step SHALL refuse a message with a line starting
+`Approved-By:`, and its fix SHALL name `mix gatehouse.openspec.approve
+CHANGE --commit`, `mix gatehouse.instruct` and `mix
+gatehouse.ceiling.raise`.
+
+#### Scenario: an agent's commit with the trailer is refused {#verification/FR-9140/S1}
+- **GIVEN** a commit message "Fix x\n\nApproved-By: person\nPerson: Ana <ana@example.com>"
+- **WHEN** the commit-msg step checks it
+- **THEN** it reports `approved_by_by_hand` and its fix names the three tasks
+
+### Requirement: `verification/FR-9128` - an approval commit opens its contract
+
+The `readonly` step SHALL pass a change's `contract.yaml` when every
+commit between the base's fork point and `HEAD` that changes it carries
+`Approved-By: person` or `Approved-By: orchestrator`, a non-empty
+`Approval-Rule:`, and a `Person:` whose email equals the commit's author
+email and, when `persons:` is set, is listed there; when each such commit
+changes only files under the changes root; and when the working tree
+leaves the file as committed. Every other change to an approved change's
+`contract.yaml` SHALL be judged as before. The step's refusal SHALL name
+`mix gatehouse.openspec.approve CHANGE --commit` as the way an approved
+contract changes.
+
+#### Scenario: a person's approval commit passes {#verification/FR-9128/S1}
+- **GIVEN** `readonly:` holding `openspec/changes/*/contract.yaml`, and a branch whose one commit approves the change `x` with `Approved-By: person`, `Approval-Rule: by-name` and the author as `Person:`
+- **WHEN** the `readonly` step runs for an agent
+- **THEN** it finds nothing for `openspec/changes/x/contract.yaml`
+
+#### Scenario: a later edit of the approved contract {#verification/FR-9128/S2}
+- **GIVEN** the branch of S1 and a later commit without the trailers that changes the same `contract.yaml`
+- **WHEN** the `readonly` step runs for an agent
+- **THEN** it blocks naming `openspec/changes/x/contract.yaml`
+
+#### Scenario: a Person who is not the author {#verification/FR-9128/S3}
+- **GIVEN** an approval commit whose `Person:` email differs from its author's
+- **WHEN** the `readonly` step runs for an agent
+- **THEN** it blocks naming `openspec/changes/x/contract.yaml`
+
+#### Scenario: the refusal names the approve task {#verification/FR-9128/S4}
+- **GIVEN** the `:readonly` step
+- **WHEN** its fix line is read
+- **THEN** it names `mix gatehouse.openspec.approve CHANGE --commit`
+
+### Requirement: `verification/FR-9123` - an unmet dependency holds only the tasks that touch what it writes
+
+An unmet `depends_on` dependency (`verification/FR-1293`) SHALL hold an open numbered task of the dependent only when the task names the dependency's id, an anchor of it, a path or a module in backticks that an open task of the dependency names, or a path in a directory one of them names (or the other way round), or when either side's write set is unknown: the task names no path, an open task of the dependency names no path, or the dependency has no open task. Every other open task SHALL be free. The roadmap SHALL give each change its held tasks with the dependencies holding each, and its free tasks. A change SHALL count as waiting on an unmet dependency (`verification/FR-1295`) only when it has an unmet dependency and no free task, and `--chains` SHALL print the unmet edges, how many of them hold a task, and the held tasks out of the open tasks of the changes with an unmet dependency.
+
+#### Scenario: a task that touches nothing the dependency writes is free {#verification/FR-9123/S1}
+- **GIVEN** change A with an open task adding `App.Ledger.post/2` in `lib/a/post.ex`, and B depending on A with tasks editing `lib/b/form.ex`, calling from `lib/a/post.ex`, using `App.Ledger.post/2`, wiring `lib/a/`, naming no path, and citing change A
+- **WHEN** the roadmap is built
+- **THEN** B's free task is 1.1 alone, 1.2 to 1.6 are held by A, and the readiness of 1.2 names A, which has not landed
+
+#### Scenario: an unknown write set holds {#verification/FR-9123/S2}
+- **GIVEN** change C whose open task names no path, and D depending on C with a task editing `lib/d/x.ex`
+- **WHEN** the roadmap is built
+- **THEN** D has no free task and its task 1.1 is held by C
+
+#### Scenario: a change with a free task is not counted waiting {#verification/FR-9123/S3}
+- **GIVEN** a chain of ten changes in which every third change's only task extends its predecessor's file and every other change has a task on a file of its own
+- **WHEN** the chain figures are built
+- **THEN** 9 of the 11 open changes have an unmet edge, 3 are waiting (27%), 3 edges hold a task, and 3 of 15 tasks are held
+
+### Requirement: `verification/FR-1419` - every landed task counts toward its stream's delivery rate
+
+`mix gatehouse.openspec.rate` SHALL read the base's first-parent history
+over the last `--days` days, 28 by default, and count each `Change:` and
+`Task:` pair once, whatever wrote the commit, less the pairs a revert in
+the window takes back. It SHALL attribute each pair to the `stream:` of its
+change, read from the archive for an archived change, and to `none` when
+the change has none. Per repository and per stream it SHALL print the tasks
+landed in each week of the window, the median and the 20th-percentile
+weekly count, the median number of changes landing a task on the same
+day, the open tasks of approved and in-progress changes, the share of
+counted pairs a loop turn names, and the number of commits that tick a
+task with no trailer. A stream with fewer than 10 counted tasks SHALL be
+marked `thin`. `--json` SHALL print the same figures as one object.
+
+#### Scenario: lane and loop ticks count alike {#verification/FR-1419/S1}
+- **GIVEN** a repository whose base holds, in the last 28 days, three lane commits ticking tasks of change `a` (stream `gates`), two loop commits ticking tasks of `a`, and one commit ticking a task of `b` (stream `loop`)
+- **WHEN** `mix gatehouse.openspec.rate --json` runs
+- **THEN** stream `gates` counts 5 tasks and stream `loop` 1, and the share named by a loop turn reads 2 of 5 for `gates`
+
+#### Scenario: an archived change keeps its stream {#verification/FR-1419/S2}
+- **GIVEN** change `c` of stream `runtime` archived after two of its tasks landed in the window
+- **WHEN** the rate runs
+- **THEN** stream `runtime` counts the 2 tasks
+
+#### Scenario: a thin stream and a reverted tick {#verification/FR-1419/S3}
+- **GIVEN** stream `accounts` with 4 landed tasks in the window, one of them reverted later in the window
+- **WHEN** the rate runs
+- **THEN** `accounts` counts 3 tasks and is marked `thin`
+
+### Requirement: `verification/FR-9201` - the readonly step passes a regenerated Ash section
+
+The `readonly` step SHALL pass, for every actor, a read-only
+`<root>/specs/<capability>/contract.md` whose working-tree content outside its
+first `ash-derived` region equals the base's, both holding the region, and
+whose whole content equals what `Gatehouse.OpenSpec.AshSync` renders there
+from the tree's Ash domains, recomputed by the step. Every other change to the
+file SHALL stay a finding, and a file the step cannot judge SHALL stay a
+finding.
+
+#### Scenario: a regenerated Ash section passes {#verification/FR-9201/S1}
+- **GIVEN** `readonly:` holding `openspec/specs/**` and a base whose `contract.md` region of `sales-orders` is stale
+- **WHEN** an agent's diff is what `mix gatehouse.openspec.ash_sync` writes and the step runs
+- **THEN** it passes
+
+#### Scenario: a line outside the region is refused {#verification/FR-9201/S2}
+- **GIVEN** the base of S1
+- **WHEN** the diff regenerates the region and also changes a hand-written line of the file
+- **THEN** the step blocks naming the file
+
+#### Scenario: a hand-edited region is refused {#verification/FR-9201/S3}
+- **GIVEN** a base whose region is current
+- **WHEN** the diff changes a line inside the region to text the sync does not render
+- **THEN** the step blocks naming the file
+
+### Requirement: `verification/FR-9169` - justify an agent budget by its effect
+
+An agent budget SHALL identify its scope, unit, measurement and reason for the boundary. A historical size alone warrants advice. Blocking needs evidence of harm or a documented resource constraint and a check on a valid neighbour. Keep independent correctness checks effective. Review the budget when the workload or delivery mechanism changes.
+
+#### Scenario: Description length is advisory {#verification/FR-9169/S1}
+- **WHEN** model-invoked skill descriptions total 561 words against the 560 word reference
+- **THEN** the finding gives the count and reference and does not fail the check
+
+#### Scenario: Routing remains enforceable {#verification/FR-9169/S2}
+- **WHEN** a user-invoked skill cannot be found through the configured router and the word reference is exceeded
+- **THEN** the routing defect still blocks and the size finding remains advisory
+
+#### Scenario: Independent repair survives {#verification/FR-9169/S3}
+- **WHEN** many occurrences of one defect precede a different defect in a bounded repair prompt
+- **THEN** both causes are visible before extra occurrences, with the available fix and a pointer to omitted details when a log is available
+
+### Requirement: `verification/FR-10634` - a dependency the person defers by scope does not hold its dependent
+
+A change's `.openspec.yaml` MAY set `hold_kind:` beside `hold:`. A hold SHALL be a scope deferral when `hold_by:` is `person` or absent and `hold_kind:` is `scope`, or, with no `hold_kind:`, when `hold:` contains "deferred to v", "not needed for release", "отложено владельцем" or "не нужно для релиза", case aside. The roadmap SHALL leave a dependency that is not met (`verification/FR-1293`) on a change under a scope deferral out of the dependent's unmet dependencies, so it decides neither the dependent's state nor its wave, and SHALL give it in the row's `starts_without` with the hold text and in the waiting reasons as "is deferred by the owner, HOLD". The dependent's open tasks whose text names the deferred change as a whole word SHALL stay held by it (`verification/FR-9123`). Any other hold SHALL leave the dependency rule as it is, and `rule: :archived` SHALL read every open dependency as unmet.
+
+#### Scenario: a scope deferral does not hold its dependent {#verification/FR-10634/S1}
+- **GIVEN** approved `goldens` with an open task and `hold: 1C parity goldens, deferred to v3 by the owner`, and approved `reports` depending on it with task 1.1 naming `lib/report.ex` and task 1.2 marked `{after: goldens}`
+- **WHEN** the roadmap is built and the readiness check reads `reports`
+- **THEN** `reports` is startable in wave 0, `starts_without` gives `goldens` with the hold, 1.2 is held by `goldens` with the reason "is deferred by the owner, ..." and 1.1 is free, and no dependency finding names `reports`
+
+#### Scenario: a hold that is not a scope deferral keeps holding {#verification/FR-10634/S2}
+- **GIVEN** the tree of S1 with the hold "the build is broken", or "deferred to v3" with `hold_kind: fault`, or "deferred to v3" with `hold_by: orchestrator`
+- **WHEN** the roadmap is built
+- **THEN** `reports` waits on `goldens` and its `starts_without` is empty
+
+### Requirement: `verification/FR-1403` - a derived example does not collide with its base's rows
+
+A derived example of `verification/FR-013` and `verification/FR-014` SHALL seed each of its `given` rows with identity values unique to the example, except an identity attribute its derived change sets, so that an identity the resource checks eagerly refuses neither the base nor the example.
+
+#### Scenario: an eager identity does not break a derived example {#verification/FR-1403/S1}
+- **GIVEN** a resource with `identity :unique_title, [:title], eager_check?: true` and an update action
+- **WHEN** its `generated` and `missing_row` examples run in one test
+- **THEN** both pass, and `missing_row` answers `:not_found`
+
+#### Scenario: a derived change keeps the identity value it sets {#verification/FR-1403/S2}
+- **GIVEN** a derived example whose change sets the identity attribute
+- **WHEN** it runs
+- **THEN** its row holds the value the change set
+
+### Requirement: `verification/FR-9189` - Cyrillic in code warns and refuses nothing
+
+With `text: [cyrillic: [code: :warn]]` in `.gatehouse.exs`, the `text` step SHALL name each file under `lib/`, `test/`, `config/`, `packages/*/lib/` or `packages/*/test/` holding Cyrillic, with its first line, as an advisory finding that fails no step; it SHALL judge no other file.
+
+#### Scenario: code warns, specs and docs are not judged {#verification/FR-9189/S1}
+- **GIVEN** `text: [cyrillic: [code: :warn]]` and Cyrillic in `lib/a.ex`, `packages/p/test/b_test.exs`, `docs/guide.md`, an OpenSpec spec and a priv text file
+- **WHEN** the `text` step runs
+- **THEN** it names `lib/a.ex:1` and `packages/p/test/b_test.exs:2` as advisory findings and no other file, and no finding blocks
+
+### Requirement: `verification/FR-9190` - a commit message is judged only where the product forbids Cyrillic
+
+`Gatehouse.MessageCheck` SHALL judge the messages of a range and a message text for Cyrillic only when the checkout's `.gatehouse.exs` sets `text: [cyrillic: :forbid]`; it SHALL refuse an `Approved-By:` line in a message text under any setting. Land, approve and the land queue SHALL pass their checkout to it. The mirror's `pre-receive` SHALL not judge a ref whose pushed tip sets `cyrillic:` to `:allow` or to a scoped list.
+
+#### Scenario: no message is judged without forbid {#verification/FR-9190/S1}
+- **GIVEN** a checkout with `text: [cyrillic: [code: :warn]]`, then one with `text: [cyrillic: :allow]`, and a commit whose message holds Cyrillic
+- **WHEN** the range and a Cyrillic message text are judged
+- **THEN** both pass, and a message text with an `Approved-By:` line is refused
+
+#### Scenario: the mirror passes a tip that scopes the check {#verification/FR-9190/S2}
+- **GIVEN** a mirror with the msgcheck hook and a pushed tip whose `.gatehouse.exs` holds `text: [cyrillic: [code: :warn]]`
+- **WHEN** commits whose messages hold Cyrillic are pushed
+- **THEN** the push is accepted
+
+### Requirement: `verification/FR-9191` - the friction report lists each check's cost and real catches
+
+`mix gatehouse.report --friction` SHALL not fail when the gates module declares no `steps/1`, and SHALL list each step refused in the last 14 days with its refusals, the minutes its red runs took, and its real catches: refusals whose head differs from the head of the step's next passing row by a change to a code path of `verification/FR-9189`.
+
+#### Scenario: a code fix is a real catch, a fix of the check's own file is not {#verification/FR-9191/S1}
+- **GIVEN** a catch ledger with a credo refusal 20 days ago, a credo refusal fixed by a change to `lib/a.ex`, and a ceilings refusal fixed by a change to `ops/ceiling.tsv`
+- **WHEN** the friction report is built
+- **THEN** credo shows 1 refusal, 1.5 minutes and 1 real catch, ceilings 1 refusal, 0.5 minutes and 0 real catches, and no passing step is listed
+
+#### Scenario: a gates module without steps does not crash the report {#verification/FR-9191/S2}
+- **GIVEN** `gates:` naming a module that defines no `steps/1`
+- **WHEN** `mix gatehouse.report --friction` runs
+- **THEN** it prints the report
+
+### Requirement: `verification/FR-9192` - a check of the register's warn class never refuses
+
+Each precommit and prepush step the register of this change classes `warn` SHALL carry `warns: :report` in `Ops.Gates`, so its findings print and are recorded in the catch ledger as `warned` and no date turns them into a refusal. The steps classed `block` SHALL keep their settings.
+
+#### Scenario: warn-class steps are standing reports {#verification/FR-9192/S1}
+- **GIVEN** `Ops.Gates`
+- **WHEN** the steps of precommit and prepush are read
+- **THEN** each step of the warn class has `warns: :report`
+
+### Requirement: `verification/FR-10635` - a gate step over the VM's ceiling is red and the gate goes on
+
+When the VM of a gate passes the ceiling of `verification/FR-1179` while steps run, the watchdog SHALL kill the running
+step whose processes hold the most memory, with every process that shares its group leader, and SHALL NOT halt the VM.
+The step SHALL end `failed`, with the VM's total, the ceiling, the step's own memory and the memory by kind in its
+message, and the steps after it SHALL run. With no step running, the VM SHALL halt as `verification/FR-1179` says.
+
+#### Scenario: a greedy step is red and the next step runs {#verification/FR-10635/S1}
+- **GIVEN** a gate of two steps under a ceiling 300 MB over the VM's total, the first growing without end over 64 processes that each stay under the step's heap cap
+- **WHEN** the gate runs
+- **THEN** the first step is `failed` with a message naming `GATEHOUSE_VM_CEILING`, the second is `ok`, and the VM ends with status 0
+
+### Requirement: `verification/FR-10636` - Credo runs in its own VM on a bounded number of schedulers
+
+A `credo` step SHALL run in a child VM on at most 8 schedulers, and no more than the gate's VM has, over the whole tree
+and over selected files alike, whether it is declared as `:credo` or as a Mix step. The child SHALL run the watchdog of
+`verification/FR-1179` with the ceiling the gate's VM has.
+
+#### Scenario: both declarations run in the bounded child {#verification/FR-10636/S1}
+- **GIVEN** a gate VM of 12 schedulers and the steps `:credo` and `{:credo, {:mix, ["credo", "--strict"]}, []}`
+- **WHEN** each runs with no selected files, and the first with `lib/a.ex` selected
+- **THEN** each starts `mix` with `+S 8:8` in `ERL_AFLAGS`, the watchdog's start before `credo --strict`
+
+### Requirement: `verification/FR-10632` - a later tag names where its task goes
+
+The first word of a `{later:}` marker SHALL be its target: the id of an open change, or the path of a file of the repository, relative and inside it; the rest SHALL be its reason. The status check SHALL report an open task whose `{later:}` marker names no target, or names the task's own change.
+
+#### Scenario: a later tag names a change or a file {#verification/FR-10632/S1}
+- **GIVEN** open task 1.2 `{later: docs/measurements.md a day of 178}` with that file present, open task 1.3 `{later: c40 needs the live source}` with change c40 open, and in another change open task 1.1 `{later: v3}` and ticked task 1.2 `{later: v3}`
+- **WHEN** the status check runs
+- **THEN** it reports only task 1.1 `Probe`, whose marker names no open change and no file
+
+### Requirement: `verification/FR-10633` - the archive moves later tasks to their targets
+
+When every open task of a change is deferred by `{later:}`, the archive of the change SHALL first append each deferred task whose target resolves to that target, without its marker and naming the change and task it came from: under a new numbered group `Moved from CHANGE` of a target change's `tasks.md`, or under a `## Moved from CHANGE` heading of a target file. It SHALL tick the task's line in the archived change with `{no-behavior: moved to TARGET}` in place of the marker. A refused archive SHALL put back every file it wrote. A change with an open task that is not deferred SHALL move nothing.
+
+#### Scenario: the archive moves every later task to its target {#verification/FR-10633/S1}
+- **GIVEN** change c17 with task 1.1 ticked, 1.2 deferred to `docs/measurements.md` and 1.3 deferred to change c40, and c40 depending on c17
+- **WHEN** c40 is planned and c17 is archived
+- **THEN** c40 is startable, c40's `tasks.md` gains group 2 `Moved from c17` with task 2.1 from c17 1.3, the file gains task 1.2 under `## Moved from c17`, and c17's 1.2 and 1.3 are ticked naming their targets
+
+#### Scenario: a change with other open work moves nothing {#verification/FR-10633/S2}
+- **GIVEN** change c17 with an open task that is not deferred beside its later tasks
+- **WHEN** c17's later tasks would move
+- **THEN** nothing moves
+
+### Requirement: `verification/FR-9134` - a refusal names the person's command
+
+Every `fix:` text of a `Gatehouse.Steps` step and every row of
+`priv/refusal_fixes.tsv` that names a person SHALL also name, in
+backticks, a `mix` command that carries that person's act.
+
+#### Scenario: every person-deferring fix names a command {#verification/FR-9134/S1}
+- **GIVEN** every step of `Gatehouse.Steps` and every row of the refusal table
+- **WHEN** a fix text holds the word "person"
+- **THEN** it holds a backticked command starting with `mix `
+
+#### Scenario: test_integrity names the instruct task {#verification/FR-9134/S2}
+- **GIVEN** a branch that deletes an assertion from a test file without changing its code
+- **WHEN** `test_integrity` reports it
+- **THEN** the finding names `mix gatehouse.instruct`
+
+### Requirement: `verification/FR-9135` - the instruct task records a person's word
+
+`mix gatehouse.instruct --covers GLOBS --words TEXT` SHALL commit the
+index on `HEAD`, through git with no hook and empty when nothing is
+staged, carrying `Approved-By: person`, `Approval-Rule: instruction`,
+`Person:` the git author, `Instruction:` the words and `Covers:` the
+globs, which `Gatehouse.Base.instruction/3` and
+`Gatehouse.Ceilings.by_person/3` read. It SHALL refuse when
+`GATEHOUSE_ACTOR` is `agent` or `runner`, when the author is not in
+`persons:`, or when `--covers` or `--words` is empty.
+
+#### Scenario: the commit is read as an instruction {#verification/FR-9135/S1}
+- **GIVEN** a repository and the task run with `--covers test/a_test.exs --words "move it"`
+- **WHEN** `Gatehouse.Base.instruction/3` reads `test/a_test.exs`
+- **THEN** it returns the new commit, the author and "move it", and a staged file is in that commit
+
+#### Scenario: an agent actor is refused {#verification/FR-9135/S2}
+- **GIVEN** `GATEHOUSE_ACTOR=agent`
+- **WHEN** the task runs
+- **THEN** it exits non-zero and `HEAD` is unchanged
+
+#### Scenario: empty words or an unlisted author are refused {#verification/FR-9135/S3}
+- **GIVEN** `--words ""`, or an author not in `persons:`
+- **WHEN** the task runs
+- **THEN** it exits non-zero naming the cause and `HEAD` is unchanged
+
+### Requirement: `verification/FR-9136` - the platform paths document
+
+`docs/agents/platform-paths.md` SHALL list each act an agent performs in a
+person's name only on their explicit word, each with its `mix` command,
+and every command it names SHALL be a task the project defines.
+
+#### Scenario: every named task exists {#verification/FR-9136/S1}
+- **GIVEN** `docs/agents/platform-paths.md`
+- **WHEN** each backticked `mix` task in it is looked up
+- **THEN** a package under `packages/` defines its `Mix.Tasks` module
+
+### Requirement: `verification/FR-997` — ranks are proposed from today's edges
+
+`mix gatehouse.graph --seed-ranks` SHALL print, for each context of a layer
+that has no `rank:`, a rank above every context of the same layer that it
+names, with contexts on a cycle sharing one rank. It SHALL NOT propose a
+change to a rank written by hand. It SHALL print each edge that breaks the
+proposed order, and SHALL write no file.
+
+#### Scenario: an acyclic graph {#verification/FR-997/S1}
+- **WHEN** context `Sales` names `Catalog`, `Catalog` names nothing, and neither has a rank
+- **THEN** `Sales` is proposed a rank above `Catalog`, and no edge is printed as breaking
+
+#### Scenario: a cycle {#verification/FR-997/S2}
+- **WHEN** `Stock` and `Ledgers` name each other
+- **THEN** both are proposed one rank, and the edges between them are printed as breaking
+
+#### Scenario: a hand-written rank {#verification/FR-997/S3}
+- **WHEN** a context already has `rank: 5`
+- **THEN** its rank stays 5, and any edge that breaks the order is printed as breaking
+
+### Requirement: `verification/FR-998` — a new product starts with a graph step
+
+When no `.gatehouse.exs` exists, `mix gatehouse.install` SHALL write a
+`graph:` section naming the product's `lib/<app>` root and its namespace,
+and SHALL list `:graph` in the `precommit` steps it writes.
+
+#### Scenario: a generated product {#verification/FR-998/S1}
+- **WHEN** install runs in a product named `shop` with no `.gatehouse.exs`
+- **THEN** `.gatehouse.exs` holds `graph: [root: "lib/shop", namespace: Shop]`, and its `precommit` steps include `:graph`
+
+### Requirement: `verification/FR-9156` - the readonly step passes what an approval wrote
+
+The `readonly` step SHALL pass, for every actor, a read-only path under the directory `<changes>/C/` of an open change `C` (never under `<changes>/archive/`) when the working tree holds it as HEAD does and every commit between the fork and HEAD that changes it leaves there exactly the content, or the absence, that `Gatehouse.OpenSpec.Approve` writes there when it approves, with `reapprove: true` and without `narrow:`, the open changes whose directories that commit touches, run over a copy of that commit's parent tree. The step SHALL judge by that content alone, never by a commit trailer, the commit's author or an environment switch, so a person's and an orchestrator's approval pass alike. Every other change to a read-only path SHALL stay a finding, and a path whose replay fails or cannot be judged SHALL stay a finding.
+
+#### Scenario: a genuine approval commit passes {#verification/FR-9156/S1}
+- **GIVEN** `readonly:` holding `openspec/changes/*/.openspec.yaml` and `openspec/changes/*/contract.yaml`, and a base holding the draft change `c` with `proposed/contract.yaml`
+- **WHEN** the branch holds the commit `mix gatehouse.openspec.approve c --commit` wrote, by a person `persons:` does not list, and an agent runs the `readonly` step
+- **THEN** it passes
+
+#### Scenario: an approval commit with an extra contract edit blocks {#verification/FR-9156/S2}
+- **GIVEN** the base of S1
+- **WHEN** the approval commit also changes a line of `openspec/changes/c/contract.yaml` that the approval did not write
+- **THEN** the step blocks naming `openspec/changes/c/contract.yaml` and not `.openspec.yaml`
+
+#### Scenario: an approval commit touching an archived change blocks {#verification/FR-9156/S3}
+- **GIVEN** the base of S1 and `readonly:` also holding `openspec/changes/archive/**`, the base holding the archived change `2026-12-01-old`
+- **WHEN** the approval commit also changes a file of `openspec/changes/archive/2026-12-01-old/`
+- **THEN** the step blocks naming that file
+
+#### Scenario: an orchestrator's approval passes {#verification/FR-9156/S4}
+- **GIVEN** the base of S1
+- **WHEN** the branch holds the commit `mix gatehouse.openspec.approve c --by orchestrator --commit` wrote, trailer `Approved-By: orchestrator`
+- **THEN** the step passes
+
+### Requirement: `verification/FR-1424` - the messages of a commit range are judged for Cyrillic
+
+The platform SHALL judge the message of every commit of a git range, merges and fixups included, and SHALL refuse the range when a message holds Cyrillic, whatever the checkout's `text:` settings. A finding SHALL name the commit sha and the message line and SHALL NOT quote the text. A range git cannot list SHALL be an error, never a pass.
+
+#### Scenario: English messages pass and old history is not judged {#verification/FR-1424/S1}
+- **GIVEN** a base commit whose message holds Cyrillic and a new English commit
+- **WHEN** the range from the base is judged
+- **THEN** it passes
+
+#### Scenario: a Russian quote in a person trailer {#verification/FR-1424/S2}
+- **GIVEN** a new commit whose line 4 is a `Person:` trailer holding Cyrillic
+- **WHEN** the range is judged
+- **THEN** the finding names the sha and line 4 and does not repeat the text
+
+#### Scenario: a merge commit and a fixup {#verification/FR-1424/S3}
+- **GIVEN** a merge commit and a `fixup!` commit whose messages hold Cyrillic, and a clean commit between
+- **WHEN** the range is judged
+- **THEN** exactly the merge and the fixup are named
+
+#### Scenario: an unreadable range fails closed {#verification/FR-1424/S4}
+- **GIVEN** a range naming a ref that does not exist
+- **WHEN** it is judged
+- **THEN** the result is an error naming that git could not read it
+
+#### Scenario: one message text {#verification/FR-1424/S5}
+- **GIVEN** a message string whose line 3 holds Cyrillic
+- **WHEN** it is judged
+- **THEN** line 3 is named, and an English string passes
+
+### Requirement: `verification/FR-1425` - `mix gatehouse.githooks --only commit-msg` installs the message hook alone
+
+`mix gatehouse.githooks --only commit-msg` SHALL set `core.hooksPath` to a gatehouse directory that holds the `commit-msg` hook and no `pre-commit` or `pre-push`, so a clone that commits for a person gets the language check without a local prepush pass. Any other `--only` value SHALL be refused and install nothing. A later plain run SHALL replace the path with the full hooks.
+
+#### Scenario: the hook directory holds the message hook alone {#verification/FR-1425/S1}
+- **GIVEN** a checkout with no hooks path
+- **WHEN** the task runs with `--only commit-msg`
+- **THEN** the hooks path names a directory with `commit-msg` and without `pre-push` and `pre-commit`
+
+#### Scenario: a Cyrillic person trailer is refused at commit {#verification/FR-1425/S2}
+- **GIVEN** that checkout with `text: [cyrillic: :forbid]`
+- **WHEN** a commit holds Cyrillic on line 3
+- **THEN** git refuses it naming line 3, and an English commit succeeds
+
+#### Scenario: an unknown value {#verification/FR-1425/S3}
+- **GIVEN** a checkout with no hooks path
+- **WHEN** the task runs with `--only pre-push`
+- **THEN** it raises a usage error and the hooks path is unset
+
+#### Scenario: a full install replaces it {#verification/FR-1425/S4}
+- **GIVEN** a checkout installed with `--only commit-msg`
+- **WHEN** the task runs with no option
+- **THEN** the hooks path names the full hooks directory
+
+### Requirement: `verification/FR-1426` - every landing path judges its commit messages before it lands
+
+The loop's landing, the land queue's landing and the person commit helper SHALL judge the messages they carry or write and SHALL fail closed, naming the sha and the message line. The loop landing SHALL judge the merge subject and body and the commits of `base..HEAD` after its rebase, before its gate, and report them as gate findings. The queue landing SHALL fail at step `messages` before its finish gate runs. `approve --commit` SHALL refuse Cyrillic in the person or a trailer before it writes a file.
+
+#### Scenario: English messages land {#verification/FR-1426/S1}
+- **GIVEN** a loop branch with English messages over a base holding Cyrillic history
+- **WHEN** it is landed
+- **THEN** it lands
+
+#### Scenario: a Russian quote in a person trailer stops the loop landing {#verification/FR-1426/S2}
+- **GIVEN** a branch commit whose line 3 holds Cyrillic
+- **WHEN** it is landed
+- **THEN** the result is a gate finding at step `messages` naming the sha and line 3, and the base is unchanged
+
+#### Scenario: a fixup and a merge inside the branch {#verification/FR-1426/S3}
+- **GIVEN** a branch with a merge commit and a `fixup!` commit holding Cyrillic
+- **WHEN** it is landed
+- **THEN** both shas are named and the earlier clean commit is not
+
+#### Scenario: a Russian merge subject {#verification/FR-1426/S4}
+- **GIVEN** a landing whose subject holds Cyrillic
+- **WHEN** it is landed
+- **THEN** it fails at step `messages` before anything is merged
+
+#### Scenario: the queue refuses a lane {#verification/FR-1426/S5}
+- **GIVEN** a queued lane whose last commit is a `fixup!` holding Cyrillic
+- **WHEN** the queue runs
+- **THEN** the entry fails at step `messages` naming the sha, and no finish gate step ran
+
+#### Scenario: the queue lands an English lane {#verification/FR-1426/S6}
+- **GIVEN** a queued lane with English messages over Cyrillic history
+- **WHEN** the queue runs
+- **THEN** it lands
+
+#### Scenario: a Cyrillic person {#verification/FR-1426/S7}
+- **GIVEN** `approve` with `commit: true` and a person holding Cyrillic
+- **WHEN** it runs
+- **THEN** it returns an error naming `Person`, writes no file and commits nothing
+
+#### Scenario: a Cyrillic trailer {#verification/FR-1426/S8}
+- **GIVEN** `approve` with an extra trailer holding Cyrillic, then one in English
+- **WHEN** each runs
+- **THEN** the first is refused naming the trailer key and the second commits
+
+### Requirement: `verification/FR-9202` - an archive commit passes the readonly step as the archive tool's act
+
+Beside `verification/FR-9155`, the `readonly` step SHALL pass a read-only path that exactly one first-parent commit since the fork changed, and the working tree leaves unchanged, when that commit deletes a change directory and the path's content in it equals what `Gatehouse.OpenSpec.Archive` writes archiving those changes over the commit's parent. A path another commit also changed, or whose content differs from the replayed archive, SHALL be judged as before.
+
+#### Scenario: an archive of files the branch added passes {#verification/FR-9202/S1}
+- **GIVEN** read-only `openspec/specs/**` and `openspec/changes/archive/*/contract/**`, and a branch that added `contract/c_test.exs` to change c before a commit archiving c
+- **WHEN** the readonly step runs as an agent
+- **THEN** it passes
+
+#### Scenario: any other edit in those paths is still refused {#verification/FR-9202/S2}
+- **GIVEN** the branch of S1, with the archived `contract/c_test.exs` edited in the archive commit, or in a commit after it
+- **WHEN** the readonly step runs as an agent
+- **THEN** it reports the archived `contract/c_test.exs` each time
+
+### Requirement: `verification/FR-1301` - one command archives a change and its lock
+
+`mix gatehouse.openspec.archive <change>` SHALL run `openspec archive
+<change> --yes` and, when `lock:` is set, rewrite the obligation lock from
+the living specs, and SHALL exit non-zero with the refusal and leave the
+lock unwritten when the archive refuses. The loop's archive and the
+reviewer's landing steps SHALL archive through it.
+
+#### Scenario: the lock follows the archive {#verification/FR-1301/S1}
+- **GIVEN** a fixture change that adds a requirement, under a project with `lock:` set
+- **WHEN** the command runs for it
+- **THEN** it exits 0, the requirement is in the living spec, and the lock has its row
+
+#### Scenario: a refused archive {#verification/FR-1301/S2}
+- **GIVEN** a fixture change that `openspec archive` refuses
+- **WHEN** the command runs for it
+- **THEN** it exits non-zero printing the refusal, and the lock file is unchanged
+
+### Requirement: `verification/FR-9162` - a product's every Ash action is called from a screen or listed
+
+The shipped source rule `Gatehouse.SourceRules.UiReachability` SHALL run when a product's `.gatehouse.exs` names it in `source_rules: [modules:]` and gives a `source_rules: [ui_reachability:]` section, and SHALL report nothing without that section. Over the app's compiled bytecode it SHALL walk calls from the screen entry points: the callbacks and `live_session` `on_mount/4` hooks of each LiveView route and the public functions of each other GET route's plug, outside the `excluded:` prefixes and outside modules compiled from `test/`, and from a reached module literal into a live component's callbacks and a Reactor saga's steps. Each action of the app's `:ash_domains` that no reached function calls and no exemption row lists SHALL be a finding naming `Resource#action`, its resource's file and the fix.
+
+#### Scenario: an action no screen calls {#verification/FR-9162/S1}
+- **GIVEN** a fixture product whose `Customer#register` is called from a LiveView's `handle_event/3` and whose `Customer#merge` is called from nowhere
+- **WHEN** the rule runs
+- **THEN** it names `UiReach.Customer#merge` at `lib/ui_reach.ex` and not `UiReach.Customer#register`
+
+#### Scenario: off without its section {#verification/FR-9162/S2}
+- **GIVEN** a `.gatehouse.exs` with no `ui_reachability:` section
+- **WHEN** the source rules run with the module listed
+- **THEN** the rule reports nothing
+
+### Requirement: `verification/FR-9163` - a screen derived from a UI declaration reaches its actions and its route
+
+A UI declaration, a Spark DSL module with an `sdui` section on a resource or for one (`for_resource:`), that a reached function names SHALL reach each action it targets: an entity's `target: {:ash_action, a}`, an intent's own name when it has no target, an entity's `action:` and `read_action:`, a view's default action by its name (`index` and `show` read, `new` creates, `edit` updates) and a form field's relationship read (its `read_action:`, else the destination's primary read), each when the resource has it. A LiveView whose `mount/3` names a UI declaration SHALL count as a reached route.
+
+#### Scenario: a declared action is reached {#verification/FR-9163/S1}
+- **GIVEN** a fixture resource whose `sdui` section holds `ui_intent :cancel`, `ui_intent :dispatch, target: {:ash_action, :ship}`, `view :index, read_action: :search`, `view :new` and a field on `customer` with `read_action: :lookup`, and a LiveView whose `mount/3` names it
+- **WHEN** the rule runs
+- **THEN** none of `cancel`, `ship`, `search`, `create` and `Customer#lookup` is named, and no screen code calls them
+
+#### Scenario: a derived screen's route is reached {#verification/FR-9163/S2}
+- **GIVEN** that LiveView on `/orders`, with no navigation path and no link to it
+- **WHEN** the rule runs
+- **THEN** `route /orders` is not named
+
+### Requirement: `verification/FR-9164` - every LiveView route is reachable from the navigation
+
+A LiveView route SHALL be reached from `/`, the `navigation:` paths, the `public` rows and the derived screens, through each reached route's screen module, its hooks, the modules of the screens' namespace it calls or names, and their `~p` links. A LiveView route not reached and not listed SHALL be a finding naming it; a navigation path no route serves SHALL be a finding naming it.
+
+#### Scenario: an island of screens {#verification/FR-9164/S1}
+- **GIVEN** `/` linking `/customers/new`, two screens `/island/a` and `/island/b` linking only each other, and `/customers/:id` linked from nowhere
+- **WHEN** the rule runs with no navigation paths
+- **THEN** it names `route /island/a`, `route /island/b` and `route /customers/:id`, and not `route /customers/new`
+
+#### Scenario: a navigation path {#verification/FR-9164/S2}
+- **WHEN** the navigation paths are `/customers/7` and `/nowhere`
+- **THEN** `route /customers/:id` is not named, and `/nowhere` is named as a path no route serves
+
+### Requirement: `verification/FR-9165` - the exemption rows are the product's data, checked by the platform
+
+The rows SHALL be the product's `*.txt` files under the section's `exemptions:` directory (default `config/ui_reachability`), one `<target> | <kind> | <proof> | <reason>` per line, the target `Module#action`, `route <path>` or `task <name>`. The rule SHALL name, at its file and line: a malformed row, a repeated target, a target that does not exist, a row whose target a screen already reaches, a `debt` row whose proof is no open change, a `debt` row the base's rows do not hold, and a row whose kind's proof does not hold (`operator`: the named task reaches the action; `called_by`, `background`, `system`: the named module reaches it; `dispatch`: the module holds an unresolved call by that name; `loaded`, `library`, `api_only`: the relationship, extension or JSON API route exists). Each `Mix.Tasks.*` module compiled from `lib/` and each public function of `release:` without a row SHALL be named. A new row other than `debt` SHALL be reported, not failed.
+
+#### Scenario: the rows are checked {#verification/FR-9165/S1}
+- **GIVEN** rows for a task-proven `operator` action, an `operator` task, a `public` route, a `debt` row for an action a screen reaches, a `debt` row for an unreached action that the base does not hold, a `debt` row naming no open change, an unproven `dispatch` row, a row for an action the resource lacks and a row of two columns at line 10
+- **WHEN** the rule runs against a base with no rows
+- **THEN** the first three are not named, and the others are named as stale, added debt, unknown change, unproven, unknown target and malformed at line 10
+
+#### Scenario: an unlisted task {#verification/FR-9165/S2}
+- **GIVEN** `Mix.Tasks.UiReach.Purge` compiled from `lib/` and no row for it
+- **WHEN** the rule runs
+- **THEN** it names `task Mix.Tasks.UiReach.Purge`
+
+### Requirement: `verification/FR-1271` - a change's metadata holds only known keys
+
+`mix gatehouse.openspec.check` SHALL report a finding for each top-level key of an open change's `.openspec.yaml` that is neither in the dialect's key list nor in the product's `openspec: [metadata_keys:]`, naming the key, the change and the nearest known key. It SHALL also report a `hold:` that is not non-empty text, a `hold_by:` other than `person` or `orchestrator`, a `hold_by:` without a `hold:`, and a `{hold:}` or `{skip:}` task marker with no reason. The loop's watch SHALL start no run of a change with such a finding and SHALL open one inbox item for the orchestrator naming the finding. Archived changes SHALL NOT be checked.
+
+#### Scenario: a misspelled hold {#verification/FR-1271/S1}
+- **GIVEN** an open change whose `.openspec.yaml` sets `hlod: owner review`
+- **WHEN** `mix gatehouse.openspec.check` runs and the watch ticks
+- **THEN** the check fails naming `hlod`, the change and `hold`, and the watch starts no run of the change and lists one inbox item naming `hlod`
+
+#### Scenario: hold values {#verification/FR-1271/S2}
+- **GIVEN** three open changes, one with `hold: ""`, one with `hold: x` and `hold_by: lane`, and one with `hold_by: person` and no `hold:`
+- **WHEN** `mix gatehouse.openspec.check` runs
+- **THEN** it reports one finding for each change
+
+#### Scenario: a product's own key {#verification/FR-1271/S3}
+- **GIVEN** a product whose `openspec: [metadata_keys: ["owner_team"]]` is set and an open change with `owner_team: billing`
+- **WHEN** `mix gatehouse.openspec.check` runs
+- **THEN** it reports nothing for the key
+
+### Requirement: `verification/FR-1272` - an agent's diff cannot place or lift a hold
+
+Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff against the base that adds, changes or removes `hold:` or `hold_by:` in a change's `.openspec.yaml`, or a `{hold:}` or `{skip:}` marker in its `tasks.md`, SHALL be a finding that names the line and `mix lagrange.loop hold` or `unhold` as what a person or the orchestrator runs, as `verification/FR-1009` does for an approval. Any other actor SHALL get no finding from this rule.
+
+#### Scenario: an agent removes a hold {#verification/FR-1272/S1}
+- **GIVEN** a base whose change C sets `hold: x`, and an agent's diff that removes the line
+- **WHEN** the check runs under `GATEHOUSE_ACTOR=agent`
+- **THEN** it reports one finding naming C's `.openspec.yaml`, the line and `mix lagrange.loop unhold`
+
+#### Scenario: an agent drops a task marker {#verification/FR-1272/S2}
+- **GIVEN** a base whose `tasks.md` of C marks task 1.2 `{skip: y}`, and a runner's diff that ticks 1.1 and drops the marker
+- **WHEN** the check runs under `GATEHOUSE_ACTOR=runner`
+- **THEN** it reports one finding for the marker and none for the tick
+
+#### Scenario: a person's diff {#verification/FR-1272/S3}
+- **GIVEN** the diffs of S1 and S2
+- **WHEN** the check runs with `GATEHOUSE_ACTOR` unset
+- **THEN** it reports no finding from this rule
+
+### Requirement: `verification/FR-9200` - the OpenSpec check judges what a change touches, never history
+
+`mix gatehouse.openspec.check` SHALL report no finding in a file under
+`openspec/changes/archive/` unless the diff it judges touches that file or its
+change. By default, and with `--base REF`, a finding SHALL block only when the
+diff between the working tree and where HEAD left the base (`Gatehouse.Base`)
+touches its file or a file of the change that holds it; every other finding
+SHALL print as one count per check and SHALL NOT block. An `unlinked` finding
+in the diff SHALL block only when the base's copy of its file does not hold
+its id. With `--all` the check SHALL sweep the whole tree and fail only when a
+check's count of blocking findings rises over its row in
+`openspec/check.baseline`, or the file holds no row for a check of
+`Gatehouse.OpenSpec.checks/0`; a sweep whose counts fell SHALL rewrite the
+file. `--baseline` SHALL write the file from the sweep. Without the file a
+sweep SHALL block on every blocking finding. `mix
+gatehouse.openspec.tree_check SHA` SHALL count a status finding only in what
+SHA changed since it left the base, unless `--all` is given. Lagrange's own
+`openspec/check.baseline` SHALL hold a row for every check of the registry.
+
+#### Scenario: an archived change counts only when touched {#verification/FR-9200/S1}
+- **GIVEN** an archived change whose contract has a finding
+- **WHEN** the check sweeps the tree, or judges a diff that does not touch it
+- **THEN** no finding blocks
+- **AND** a diff that touches the archived contract blocks on it
+
+#### Scenario: the diff scope {#verification/FR-9200/S2}
+- **GIVEN** a stray change directory on the base and a new one in the diff
+- **WHEN** the check judges the diff
+- **THEN** only the new directory blocks, and the old one prints as one finding outside the diff
+
+#### Scenario: the ratchet {#verification/FR-9200/S3}
+- **GIVEN** a baseline written over one finding
+- **WHEN** the sweep finds the same one, then a second, then none
+- **THEN** the first sweep passes, the second fails naming the baseline, and the third passes and rewrites the row to 0
+
+#### Scenario: a check with no row {#verification/FR-9200/S4}
+- **GIVEN** a baseline with no row for one check of the registry
+- **WHEN** the check sweeps the tree with `--all`
+- **THEN** it fails naming that check
+
+#### Scenario: unlinked is debt {#verification/FR-9200/S5}
+- **GIVEN** a spec with an unlinked scenario on the base, and a diff that adds a second unlinked scenario to the same file
+- **WHEN** the check judges the diff
+- **THEN** only the added scenario blocks
+
+#### Scenario: Lagrange's baseline covers the registry {#verification/FR-9200/S6}
+- **GIVEN** the Lagrange tree
+- **WHEN** its precommit runs the ops suite's baseline test
+- **THEN** every check of `Gatehouse.OpenSpec.checks/0` has a row in `openspec/check.baseline`
+
+### Requirement: `verification/FR-10454` - a law of a posted document draws its lines and compares the rows it moves
+
+The laws `idempotent` and `inverse` (`testing/FR-1265`) and `commutes` and
+`conserves` (`verification/FR-1244`) SHALL draw each row of the resource
+with its lines: one to three rows of each `has_many` relationship whose
+destination attribute does not admit nil, seeded with the row's key, its
+tenant key and its required parents. Each law SHALL compare the rows of the
+tenant-scoped resources of the resource's domain, of the resources its
+relationships reach, and of the domains or resources its `on:` option
+names. The `inverse` law SHALL read its `measure` with the calculations and
+aggregates it names loaded through the data layer. A law that declares
+`on:` SHALL fail when no draw of its action added, changed or removed a
+row of those resources, naming them.
+
+#### Scenario: an engine that posts nothing {#verification/FR-10454/S1}
+- **GIVEN** a document with lines whose `post` marks it posted and writes no movement, and `idempotent`, `inverse`, `commutes` and `conserves` declared with `on:` naming the domain of the movements
+- **WHEN** each derived property runs
+- **THEN** each fails, saying no draw moved a row of that domain
+
+#### Scenario: a repeated post writes its movements again {#verification/FR-10454/S2}
+- **GIVEN** a document whose `post` writes one movement per line each time it runs, and `idempotent :post, on: [...]`
+- **WHEN** the derived property runs
+- **THEN** it fails, printing the drawn document with its lines and the movement the second post added
+
+#### Scenario: an unpost that leaves a movement {#verification/FR-10454/S3}
+- **GIVEN** `inverse :unpost, of: :post, measure: expr(moved)`, where `moved` is an aggregate over the document's movements, and an `unpost` that keeps one movement
+- **WHEN** the derived property runs
+- **THEN** it fails, printing the measure read from the data layer before the post and after the unpost
+
+#### Scenario: a transfer that writes the receipt without the issue {#verification/FR-10454/S4}
+- **GIVEN** `conserves :net, over: [:post]`, where `net` sums the document's movements, and a `post` that writes only the receipt of each line
+- **WHEN** the derived property runs
+- **THEN** it fails naming the measure
+
+#### Scenario: movements of a domain the document reaches {#verification/FR-10454/S5}
+- **GIVEN** a document whose `post` writes movements, in another domain reached through its `has_many`, that depend on the order of posting, and `commutes [:post]` without `on:`
+- **WHEN** the derived property runs
+- **THEN** it fails, naming the movement rows the two orders leave
+
+### Requirement: `verification/FR-1006` — a coverage row links a product scenario to a platform scenario
+
+When the `openspec: [coverage:]` setting names a map, `ScenarioLinks`
+SHALL count a product scenario as linked by a row naming it and a platform
+scenario or requirement id, when an `upstream:` root's living specs hold
+the platform id. With no `coverage:` setting, links SHALL be counted as
+before.
+
+#### Scenario: a mapped scenario is linked {#verification/FR-1006/S1}
+- **GIVEN** a product scenario `orders/FR-001/S1` that no product test keys, and an upstream whose living specs hold `accounts/FR-047/S1`
+- **WHEN** the map holds `orders/FR-001/S1` and `accounts/FR-047/S1`, and the OpenSpec check runs
+- **THEN** `orders/FR-001/S1` is not reported unlinked
+
+#### Scenario: a requirement id links the row {#verification/FR-1006/S2}
+- **GIVEN** the same upstream, and a row naming `accounts/FR-047` instead of the scenario
+- **WHEN** the OpenSpec check runs
+- **THEN** `orders/FR-001/S1` is not reported unlinked
+
+### Requirement: `verification/FR-1007` — a coverage row that no longer holds fails
+
+A coverage row SHALL be a failing finding, naming the row and why, when
+no upstream living spec holds its platform id, or when no living product
+spec holds its product scenario.
+
+#### Scenario: a bump that retires the platform scenario fails {#verification/FR-1007/S1}
+- **GIVEN** the row of `verification/FR-1006/S1`, and an upstream root whose new version no longer holds `accounts/FR-047/S1`
+- **WHEN** the OpenSpec check runs
+- **THEN** the step fails, naming the row and the platform id, and `orders/FR-001/S1` is reported unlinked
+
+#### Scenario: a row for a retired product scenario fails {#verification/FR-1007/S3}
+- **GIVEN** a row naming a product scenario that no living product spec holds
+- **WHEN** the OpenSpec check runs
+- **THEN** the step fails, naming the row as stale
+
+### Requirement: `verification/FR-10471` - a task a product's person marker holds from the loop is a person item
+
+`Gatehouse.OpenSpec.PersonQueue.items/2` SHALL list an unticked task whose line or notes contain one of the product's `openspec: [person_markers:]` texts, which the loop skips as attended (`coding-loop/FR-891`), as an item of the person queue, typed as an attended task is (`verification/FR-1067`). Without the setting the queue SHALL read the task as before.
+
+#### Scenario: a product marker on a line or a note makes a person item {#verification/FR-10471/S1}
+- **GIVEN** `person_markers: ["ЧЕЛОВЕК-КОММИТ"]`, an open task carrying it on its line, one carrying it on a note under it, a ticked one carrying it and an open one without it
+- **WHEN** the person queue is read
+- **THEN** it lists the two open marked tasks as `external-action` items and nothing else
+
+#### Scenario: no setting, no item {#verification/FR-10471/S2}
+- **GIVEN** the tasks of S1 and no `person_markers`
+- **WHEN** the person queue is read
+- **THEN** it lists no item
+
+### Requirement: `verification/FR-10453` - a tick holds only what its task gate proved
+
+`task_ledger` SHALL refuse an agent's tick whose task line or notes hold a `{later:}` marker or a waits note. In the runner's task gate, which names its result file in `GATEHOUSE_TASK_GATE` (`{"passed": [PATH]}`), it SHALL refuse a tick whose cited `Caught-by:` file is not among the files that ran green; a result file that cannot be read SHALL count as none green. The runner's front check of a tick SHALL run, besides the steps the diff selects, every existing `Caught-by:` file of the behaviour tasks ticked in the working tree and open at HEAD, within the front check's time budget, and write the result file before the guards run. The ledger SHALL judge the same ticks. A cited file that is red or missing SHALL NOT keep a green one from being named. A `task_ledger` that runs on another host SHALL read the result file the runner wrote.
+
+#### Scenario: a Caught-by file the task gate ran green passes {#verification/FR-10453/S1}
+- **GIVEN** a tick of 2.2 citing `Caught-by: test/a_test.exs:3`
+- **WHEN** `task_ledger` runs with a result naming `test/a_test.exs`
+- **THEN** it passes
+
+#### Scenario: a Caught-by file the task gate did not run green is refused {#verification/FR-10453/S2}
+- **GIVEN** the same tick
+- **WHEN** `task_ledger` runs with a result naming another file, or with a result file that does not exist
+- **THEN** it refuses, naming task 2.2 and `test/a_test.exs`; outside a task gate it passes
+
+#### Scenario: a tick holding a later or waits note is refused {#verification/FR-10453/S3}
+- **GIVEN** a tick of 2.2 marked `{later: live check}`, or one with the note `Waits on 2.1 landing.`
+- **WHEN** `task_ledger` runs, in a task gate or out of one
+- **THEN** it refuses, naming task 2.2
+
+#### Scenario: the front check runs the Caught-by file and the tick closes {#verification/FR-10453/S4}
+- **GIVEN** a coder turn that writes task 1.1's record citing `test/a_test.exs`
+- **WHEN** the focused run of `test/a_test.exs` exits 0
+- **THEN** the guards read a result naming it and task 1.1 closes
+
+#### Scenario: a failed Caught-by file keeps the tick open {#verification/FR-10453/S5}
+- **GIVEN** the same turn
+- **WHEN** the focused run exits 1
+- **THEN** the guards read an empty result, `task_ledger` refuses, and task 1.1 does not close
+
+#### Scenario: a green Caught-by file outside the diff passes, a red or a missing one is refused {#verification/FR-10453/S6}
+- **GIVEN** a tick of 1.1 citing a test file that the branch does not change
+- **WHEN** the front check runs with that file green, red, or missing
+- **THEN** the task closes for the green one; for the red and the missing one `task_ledger` refuses, naming the file
+
+#### Scenario: a red or missing Caught-by file does not hide a green one {#verification/FR-10453/S7}
+- **GIVEN** a tick citing a green, a red and a missing test file
+- **WHEN** the front check runs
+- **THEN** the result names the green file, and `task_ledger` refuses the other two only
+
+#### Scenario: a tick already committed on the branch is not judged again {#verification/FR-10453/S8}
+- **GIVEN** a branch whose earlier commit ticked 1.1, which main does not hold
+- **WHEN** the front check of 1.2 runs
+- **THEN** it proves the files of 1.2 only and `task_ledger` does not refuse 1.1
+
+#### Scenario: a ledger on another host reads the result file {#verification/FR-10453/S9}
+- **GIVEN** `GATEHOUSE_TASK_GATE` naming a file in the git directory
+- **WHEN** the loop host's `mix` sends the command to a seat
+- **THEN** the command there reads the same content, and the file does not appear in the work tree
+
+### Requirement: `verification/FR-1291` - the archive commit carries the archive index row
+
+Every step that archives a change on a branch (`Lagrange.Loop.Finish.archive/2` and the landing reference's archive step) SHALL write `openspec/changes/archive/INDEX.tsv` with `mix gatehouse.openspec.archive_index --write` before it commits, so the commit that adds the archived directory holds its row. The process check SHALL fail a tree that has an archived directory with no row, naming the change and the command that writes the index.
+
+#### Scenario: the loop's archive commit holds the row {#verification/FR-1291/S1}
+- **GIVEN** a fixture repository with an index and a finished change `add-x`
+- **WHEN** `Finish.archive/2` archives `add-x`
+- **THEN** the commit it makes adds the directory `archive/DATE-add-x` and a row for `add-x` in `INDEX.tsv`, and `mix gatehouse.openspec.archive_index` exits 0
+
+#### Scenario: an archive without its row is red on a product's tree {#verification/FR-1291/S2}
+- **GIVEN** a product-shaped fixture with an index and a change archived by `openspec archive` with no index write
+- **WHEN** `mix gatehouse.openspec.check` runs
+- **THEN** it exits non-zero with a finding naming `add-x has no row` and `mix gatehouse.openspec.archive_index --write`
+
+### Requirement: `verification/FR-1337` - the platform configures the mechanisms its rules name
+
+The platform's own repository SHALL configure `readonly:` with
+`openspec/specs/**`, `openspec/changes/*/contract.yaml`,
+`openspec/principles.md` and the packaged principles template, and
+`openspec: [tick_requires:]` with `Fault-injection:` and `Caught-by:`.
+The plugin's hook file SHALL register the contract guard for every tool
+that writes a file, and the repository's own agent settings SHALL register
+no hook the plugin also registers.
+
+#### Scenario: an agent's spec edit is refused at commit {#verification/FR-1337/S1}
+- **GIVEN** the platform repository and an agent actor whose staged diff edits `openspec/specs/gates/spec.md`
+- **WHEN** the `readonly` step runs
+- **THEN** it fails naming the path and the glob `openspec/specs/**`
+
+#### Scenario: a person's spec edit is reported {#verification/FR-1337/S2}
+- **GIVEN** the same diff under a person actor
+- **WHEN** the `readonly` step runs
+- **THEN** it passes with a warning naming the path
+
+#### Scenario: a tick without its evidence lines is refused {#verification/FR-1337/S3}
+- **GIVEN** an agent's diff that ticks a task with no `{no-behavior: ...}` marker and no indented `Fault-injection:` and `Caught-by:` lines
+- **WHEN** the `task_ledger` step runs
+- **THEN** it fails naming the task and both missing lines
+
+#### Scenario: a product gets the contract guard from the plugin {#verification/FR-1337/S4}
+- **GIVEN** the plugin's hook file and a repository whose own settings register no hook
+- **WHEN** an agent's `Edit` targets `openspec/changes/x/contract.yaml`
+- **THEN** the plugin's hook refuses it with exit 2, and the platform repository's own settings name no `PreToolUse` hook
+
+### Requirement: `verification/FR-1338` - no new gate mechanism outside its owner change
+
+The framework gate SHALL fail an agent's diff that adds a field to the gate
+step structure, a read of a new environment variable named `GATEHOUSE_*`
+or `LAGRANGE_*` in package or framework code, or a new file under the
+framework's baselines directory, unless a commit of the range names an
+owner change of the step's list in its `Change:` trailer or the diff edits
+that owner's change directory. The same finding SHALL be reported, not
+blocking, for any other actor.
+
+#### Scenario: a new environment switch outside the owners fails {#verification/FR-1338/S1}
+- **GIVEN** an agent's diff adding `System.get_env("GATEHOUSE_NEW_KNOB")` to `packages/gatehouse/lib/gatehouse/gates.ex`, the base reading that name nowhere, and no owner named
+- **WHEN** the `mechanism_freeze` step runs
+- **THEN** it fails naming the file, the variable and the owner list
+
+#### Scenario: the owner change may add it {#verification/FR-1338/S2}
+- **GIVEN** the same diff in a commit carrying `Change: declare-gatehouse-settings-in-one-schema`
+- **WHEN** the step runs
+- **THEN** it passes
+
+#### Scenario: a new step field or baseline file fails {#verification/FR-1338/S3}
+- **GIVEN** an agent's diff that adds `budget: nil` to the step `defstruct` and a new file `ops/baselines/new.tsv`, with no owner named
+- **WHEN** the step runs
+- **THEN** it fails with one finding for the field and one for the file
+
+#### Scenario: an existing variable read in a new place passes {#verification/FR-1338/S4}
+- **GIVEN** an agent's diff adding a read of `GATEHOUSE_ACTOR`, which the base already reads
+- **WHEN** the step runs
+- **THEN** it passes
+
+### Requirement: `verification/FR-1135` - an accepted SCR may rewrite the task it covers
+
+The `Gatehouse.OpenSpec.TaskLedger` check SHALL accept a change to a
+task's text when an SCR under the changes directory has a `Covers:` line
+naming that task as `<tasks path>#<task number>` and is accepted: it
+holds a line `Decision: accepted ...`, `Status: accepted` or `Status:
+applied`. For an agent actor, the SCR SHALL count only as the base holds
+it; an acceptance added by the agent's own diff SHALL NOT count. A text
+change no accepted SCR covers, a lost task and a tick without its lines
+SHALL be judged as `verification/FR-1004` says.
+
+#### Scenario: a person applies an accepted SCR {#verification/FR-1135/S1}
+- **GIVEN** a work branch whose diff rewrites task 2.3 and adds an SCR with `Covers: <tasks path>#2.3` and `Decision: accepted as proposed`
+- **WHEN** the check runs for a person
+- **THEN** it ends `ok`
+
+#### Scenario: an agent applies an SCR accepted on the base {#verification/FR-1135/S2}
+- **GIVEN** a base that holds an accepted SCR covering task 2.3
+- **WHEN** an agent's diff rewrites task 2.3
+- **THEN** the check ends `ok`
+
+#### Scenario: an agent cannot accept its own SCR {#verification/FR-1135/S3}
+- **GIVEN** a base with no SCR
+- **WHEN** an agent's diff adds an SCR with `Status: decided`, `Decision: accepted as proposed` and `Covers: <tasks path>#2.3`, and rewrites task 2.3
+- **THEN** the check blocks and names task 2.3
+
+#### Scenario: an open or uncovering SCR changes nothing {#verification/FR-1135/S4}
+- **GIVEN** a base that holds an SCR covering task 2.3 with only a `Recommended:` line, and an accepted SCR covering task 2.2
+- **WHEN** an agent's diff rewrites task 2.3
+- **THEN** the check blocks and names task 2.3, and for a person it ends `warned`
+
+#### Scenario: a rejected SCR does not sanction {#verification/FR-1135/S5}
+- **GIVEN** a base that holds an SCR covering task 2.3 with `Decision: rejected`
+- **WHEN** an agent's diff rewrites task 2.3
+- **THEN** the check blocks and names task 2.3
+
+### Requirement: `verification/FR-9155` - the readonly step passes what an archive wrote
+
+The `readonly` step SHALL pass, for every actor, a read-only path that the archive of a change `C` explains, judged by the diff alone and never by an environment switch or a trailer: a file `<changes>/C/X` the diff deletes, or `<changes>/archive/<YYYY-MM-DD>-C/X` it adds, where the working tree's `<changes>/archive/<YYYY-MM-DD>-C/X` holds exactly the content the base holds at `<changes>/C/X`, the base holding `<changes>/C/` and not that archive directory, and the working tree holding that archive directory and not `<changes>/C/`; and a path under `<root>/specs/` whose working-tree content, or absence, equals what `Gatehouse.OpenSpec.Archive` writes there when it archives each such `C`, as the working tree's archive directory holds it, in a copy of the base's OpenSpec tree. Every other change to a read-only path in the same diff SHALL stay a finding, and a path that cannot be judged SHALL stay a finding.
+
+#### Scenario: a pure move into the archive passes {#verification/FR-9155/S1}
+- **GIVEN** `readonly:` holding `openspec/changes/*/contract.yaml` and `openspec/changes/archive/*/contract/**`, and a base holding the change `c` with `contract.yaml` and `contract/c_test.exs`
+- **WHEN** an agent's diff moves `openspec/changes/c/` to `openspec/changes/archive/2026-12-08-c/` with every file unchanged and the `readonly` step runs
+- **THEN** it passes
+
+#### Scenario: a contract edited in the move blocks {#verification/FR-9155/S2}
+- **GIVEN** the base of S1
+- **WHEN** the diff moves the change and also changes `contract/c_test.exs` in its archived copy
+- **THEN** the step blocks naming `openspec/changes/archive/2026-12-08-c/contract/c_test.exs` and not `contract.yaml`
+
+#### Scenario: specs synced by the archive pass {#verification/FR-9155/S3}
+- **GIVEN** `readonly:` also holding `openspec/specs/**`, and a change `c` whose delta adds a requirement to `openspec/specs/orders/spec.md`
+- **WHEN** the diff is what `Gatehouse.OpenSpec.Archive` wrote archiving `c` and the step runs
+- **THEN** it passes
+
+#### Scenario: a spec edit the archive did not write blocks {#verification/FR-9155/S4}
+- **GIVEN** the archive of S3
+- **WHEN** the diff also changes one line of `openspec/specs/orders/spec.md` that the delta does not write
+- **THEN** the step blocks naming `openspec/specs/orders/spec.md`
+
+### Requirement: `verification/FR-1110` - tasks that need a person at the machine are listed together
+
+The person queue SHALL list an unticked attended task as a `machine`
+item, not an `external-action` item, when its text says
+`{person: machine}`, runs `mix test.live` or sets
+`LAGRANGE_INTEGRATION_CLI`, with `mix lagrange.loop doctor` as its
+command. Machine items SHALL be listed together.
+
+#### Scenario: an integration task is a machine item {#verification/FR-1110/S1}
+- **GIVEN** a fixture tree with two changes, one holding an unticked attended task that runs `mix test.live` and one holding an unticked `{person: machine}` task, and a third attended task that edits `.gatehouse.exs`
+- **WHEN** the person queue is listed
+- **THEN** the first two are `machine` items next to each other with `mix lagrange.loop doctor` as their command, and the third is an `external-action` item
+
+### Requirement: `verification/FR-9102` - five generators write the shapes agents repeat
+
+`mix lagrange.gen.change`, `lagrange.gen.source_rule`, `lagrange.gen.steward_rule`, `lagrange.gen.loop_host_task` and `lagrange.gen.gate_entry` SHALL each write the new files of their shape, with every id drawn from the repository's id counter, and a test whose body fails until it is written. Each SHALL print the list of what is left to write.
+
+#### Scenario: a change skeleton holds every artifact {#verification/FR-9102/S1}
+- **GIVEN** a name and two requirements
+- **WHEN** `lagrange.gen.change` runs
+- **THEN** the change holds metadata, proposal, design with an Evidence section, tasks, a delta spec, a contract keyed to both ids and a failing test
+
+#### Scenario: each other shape writes its files and a failing test {#verification/FR-9102/S2}
+- **GIVEN** a name for a source rule, a steward rule, a loop host task and a gate entry
+- **WHEN** each generator runs
+- **THEN** each writes its files, one test fails with "body not written", and the left-to-write list is not empty
+
+### Requirement: `verification/FR-9103` - a generator never overwrites and checks the name first
+
+A generator SHALL refuse when any file it would write exists, naming the file, and SHALL write nothing then. It SHALL refuse a name that is not letters, digits, dashes, underscores or spaces, and an unknown shape.
+
+#### Scenario: an existing file stops the run {#verification/FR-9103/S1}
+- **GIVEN** the source rule file of the name already exists
+- **WHEN** `lagrange.gen.source_rule` runs with that name
+- **THEN** it fails naming the file, the file is unchanged and its test file is not written
+
+#### Scenario: a bad name or shape is refused {#verification/FR-9103/S2}
+- **WHEN** a generator runs with the name `../escape` or an unknown shape
+- **THEN** it fails and writes nothing
+
+### Requirement: `verification/FR-9104` - a named change gets the requirement
+
+With `--change NAME` a generator SHALL append its requirement to `openspec/changes/NAME/specs/CAPABILITY/spec.md`, creating the file under an `## ADDED Requirements` heading when absent.
+
+#### Scenario: two generators share one delta spec {#verification/FR-9104/S1}
+- **WHEN** two generators of the same capability run with the same `--change`
+- **THEN** the spec holds one heading and both requirements
+
+### Requirement: `verification/FR-9105` - ids come from the counter and the task reports
+
+Without a test override a generator SHALL reserve its ids with the repository's id counter. The mix task SHALL print the ids, each written file and what is left to write, and fail with usage when no name is given.
+
+#### Scenario: ids are reserved in order {#verification/FR-9105/S1}
+- **GIVEN** a capability whose highest id is 40
+- **WHEN** ids are drawn twice
+- **THEN** the draws are 41 and 42, then 43
+
+#### Scenario: the task prints its report {#verification/FR-9105/S2}
+- **WHEN** `mix lagrange.gen.change print-me` runs
+- **THEN** it prints `ids:`, one `wrote` line per file and `left to write:`
+
+### Requirement: `verification/FR-9121` - the readonly step passes a path only persons changed
+
+The `readonly` step SHALL pass, for every actor, a path matching a `readonly:` glob when every commit between where HEAD left the base and HEAD that changes it is a person commit and the working tree leaves it as committed. A person commit SHALL be the one `verification/FR-1277` recognizes: it carries `Approved-By: person` and a `Person:` trailer whose email is the commit's author email and is listed in `persons:` of `.gatehouse.exs` as the base holds it. A path any other commit changes, or the working tree changes, SHALL stay a finding.
+
+#### Scenario: a person's archive passes an agent's run {#verification/FR-9121/S1}
+- **GIVEN** `readonly: ["openspec/specs/**"]`, `persons: ["p@example.com"]` and one commit authored by `p@example.com` with `Approved-By: person` and `Person: P <p@example.com>` that modifies, deletes and adds files under `openspec/specs/`
+- **WHEN** the step runs with the agent actor
+- **THEN** it passes
+
+#### Scenario: an agent commit in the range blocks its path {#verification/FR-9121/S2}
+- **GIVEN** the person commit of S1 changing `a` and `b`, then an agent commit changing `a`
+- **WHEN** the step runs with the agent actor
+- **THEN** it blocks naming `a` and not `b`
+
+#### Scenario: a person-looking author is not enough {#verification/FR-9121/S3}
+- **GIVEN** a commit authored by `p@example.com` without the trailers, or an agent's commit carrying copied trailers, or a commit whose author and `Person:` the range itself added to `persons:`
+- **WHEN** the step runs with the agent actor
+- **THEN** it blocks naming the path

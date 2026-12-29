@@ -35,7 +35,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/limits_attribution_test.exs:40 -- "a pool member touches the pool"
   Fault-injection: packages/gatehouse/lib/gatehouse/touched.ex -- as above, every file counted as touched
   Caught-by: packages/gatehouse/test/gatehouse/limits_attribution_test.exs:61 -- "a new violation in a touched file names that file alone"
-- [ ] 3.2 Write `verification/FR-1092/S5` and `S6` first in `packages/gatehouse/test/gatehouse/limits_report_test.exs`, with the more-read doc the smaller one. Then add `mix gatehouse.limits`, reading rows, owners and `mix gatehouse.docs_reads` output (design D9). Verify S5 and S6.
+- [x] 3.2 Write `verification/FR-1092/S5` and `S6` first in `packages/gatehouse/test/gatehouse/limits_report_test.exs`, with the more-read doc the smaller one. Then add `mix gatehouse.limits`, reading rows, owners and `mix gatehouse.docs_reads` output (design D9). Verify S5 and S6.
   Fault-injection: packages/gatehouse/lib/gatehouse/limits.ex -- `rank/2` orders by size alone when reads are given
   Caught-by: packages/gatehouse/test/gatehouse/limits_report_test.exs:21 -- "the owner report lists every overrun, the more-read doc first"
   Blocked: `mix gatehouse.limits` ranks by reads when given them, and says none were found otherwise; reading them from `mix gatehouse.docs_reads` waits on `move-the-migration-check-and-dev-doubles-to-their-packages` task 4.1, which ships that task in `gatehouse`.

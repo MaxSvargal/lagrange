@@ -4,23 +4,42 @@ defmodule LiveOptimistic.JSTest do
 
   @js Path.expand("../../assets/js", __DIR__)
 
-  for scenario <- ~w(
-        web-shell/FR-1956/S1 web-shell/FR-1956/S2 web-shell/FR-1957/S1 web-shell/FR-1957/S2
-        web-shell/FR-1959/S1 web-shell/FR-1959/S2 web-shell/FR-1960/S1 web-shell/FR-1960/S2
-      ) do
-    @tag scenario: scenario
-    test "the node tests of #{scenario} pass" do
-      node = System.find_executable("node") || flunk("node is not on PATH")
-      files = Path.wildcard(Path.join(@js, "*.test.js"))
-      pattern = "^" <> unquote(scenario) <> " "
+  @tag scenario: "web-shell/FR-1956/S1"
+  test "the node tests of web-shell/FR-1956/S1 pass", do: node_tests!("web-shell/FR-1956/S1")
 
-      {output, status} =
-        System.cmd(node, ["--test", "--test-name-pattern", pattern | files],
-          stderr_to_stdout: true
-        )
+  @tag scenario: "web-shell/FR-1956/S2"
+  test "the node tests of web-shell/FR-1956/S2 pass", do: node_tests!("web-shell/FR-1956/S2")
 
-      assert status == 0, output
-      assert output =~ ~r/^ok \d+ - #{unquote(scenario)} /m, output
-    end
+  @tag scenario: "web-shell/FR-1957/S1"
+  test "the node tests of web-shell/FR-1957/S1 pass", do: node_tests!("web-shell/FR-1957/S1")
+
+  @tag scenario: "web-shell/FR-1957/S2"
+  test "the node tests of web-shell/FR-1957/S2 pass", do: node_tests!("web-shell/FR-1957/S2")
+
+  @tag scenario: "web-shell/FR-1959/S1"
+  test "the node tests of web-shell/FR-1959/S1 pass", do: node_tests!("web-shell/FR-1959/S1")
+
+  @tag scenario: "web-shell/FR-1959/S2"
+  test "the node tests of web-shell/FR-1959/S2 pass", do: node_tests!("web-shell/FR-1959/S2")
+
+  @tag scenario: "web-shell/FR-1960/S1"
+  test "the node tests of web-shell/FR-1960/S1 pass", do: node_tests!("web-shell/FR-1960/S1")
+
+  @tag scenario: "web-shell/FR-1960/S2"
+  test "the node tests of web-shell/FR-1960/S2 pass", do: node_tests!("web-shell/FR-1960/S2")
+
+  defp node_tests!(scenario) do
+    node = System.find_executable("node") || flunk("node is not on PATH")
+    files = Path.wildcard(Path.join(@js, "*.test.js"))
+
+    {output, status} =
+      System.cmd(
+        node,
+        ["--test", "--test-reporter=tap", "--test-name-pattern", "^#{scenario} " | files],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, output
+    assert output =~ ~r/^ok \d+ - #{scenario} /m, output
   end
 end

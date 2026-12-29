@@ -40,7 +40,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
   ]
 
   @tag scenario: "testing/FR-9175/S1"
-  @tag subject: "LagrangeTestKit.Database.drop_dead_runs/3/live-run"
+  @tag subject: ["LagrangeTestKit.Database.drop_dead_runs/3/live-run", "testing/FR-9175/S1"]
   test "a run another namespace's pid hides keeps its databases while it holds its lock or a connection" do
     sql = server(["lagrange_test_2745242_45da2457"], ["lagrange_test_111_aaaa_shop"])
 
@@ -56,7 +56,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
   end
 
   @tag scenario: "testing/FR-9175/S2"
-  @tag subject: "LagrangeTestKit.Database.drop_dead_runs/3/alive-pid"
+  @tag subject: ["LagrangeTestKit.Database.drop_dead_runs/3/alive-pid", "testing/FR-9175/S2"]
   test "a run whose pid is alive here is not touched" do
     assert Database.drop_dead_runs(@names, fn _pid -> true end, server([], [])) == []
     refute_received {:sql, _, _}

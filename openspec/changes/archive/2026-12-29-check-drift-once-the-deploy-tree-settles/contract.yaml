@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-550/S1
+    test: test/drift_summary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-550/S2
+    test: test/lagrange_status_test.exs
+    app: lagrange_host

@@ -6,7 +6,7 @@ throwaway container and raises below the floor
 `packages/gatehouse/lib/gatehouse/heavy_run/docker_disk.ex:44-56`). The approved
 `heal-gate-environment` adds a reclaim pass before the raise
 (`testing/FR-1377`) and a `:docker_reclaim` test override for the prune
-commands (`openspec/changes/heal-gate-environment/design.md:23-25`); it is not built.
+commands (`openspec/changes/archive/2026-12-29-heal-gate-environment/design.md:23-25`); it is not built.
 This change fixes the order, the stop and the messages of that pass.
 
 ## Evidence
@@ -25,14 +25,14 @@ From the tree (`origin/main` d964824a6a):
 
 - `packages/gatehouse/lib/gatehouse/heavy_run/docker_disk.ex:44-50`: the
   refusal text, the only output below the floor.
-- `openspec/changes/heal-gate-environment/specs/gates/spec.md:5-12`: the three
+- `openspec/changes/archive/2026-12-29-heal-gate-environment/specs/gates/spec.md:5-12`: the three
   prunes run as one step; the refusal after them is the text of
   `testing/FR-945/S1` (`:19-22`).
-- `openspec/changes/heal-gate-environment/tasks.md:7-8`: both reclaim tasks
+- `openspec/changes/archive/2026-12-29-heal-gate-environment/tasks.md:7-8`: both reclaim tasks
   unticked.
 - An earlier refusal of the same kind (1.9 GB free, 6.9 GB of build cache)
   is the Why of `heal-gate-environment`
-  (`openspec/changes/heal-gate-environment/proposal.md:16-21`).
+  (`openspec/changes/archive/2026-12-29-heal-gate-environment/proposal.md:16-21`).
 
 ## Decisions
 
@@ -76,7 +76,7 @@ Task 2.1 of `heal-gate-environment` writes the same function. Whichever lane
 takes either task builds both requirements; the other task is ticked by the
 same commit with its own `Fault-injection:` and `Caught-by:` lines. The
 `:docker_reclaim` override of `heal-gate-environment`
-(`openspec/changes/heal-gate-environment/design.md:23-25`) stands for the
+(`openspec/changes/archive/2026-12-29-heal-gate-environment/design.md:23-25`) stands for the
 commands here too: it takes the command and returns its output and exit.
 
 ## Risks / Trade-offs

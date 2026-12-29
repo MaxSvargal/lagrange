@@ -28,7 +28,7 @@ build on them:
 - `testing/FR-1247` (`spend-a-gates-wall-time-on-its-idle-cores`, 13 of 14)
   sends a precommit to the loop host after a wait for a slot of
   `testing/FR-1181`
-  (`openspec/changes/spend-a-gates-wall-time-on-its-idle-cores/specs/testing/spec.md:120`).
+  (`openspec/changes/archive/2026-12-29-spend-a-gates-wall-time-on-its-idle-cores/specs/testing/spec.md:120`).
 - `testing/FR-1414` to `FR-1417` (named seat holders, 6 of 7) read the
   `HeavyRun` port seats (`packages/gatehouse/lib/gatehouse/heavy_run/records.ex:103`)
   the one seat deletes.

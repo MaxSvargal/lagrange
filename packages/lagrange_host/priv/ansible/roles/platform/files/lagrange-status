@@ -103,6 +103,20 @@ def backups():
     ]
 
 
+def framework_commits():
+    """The commit of the build tree's git `deps/lagrange` and the revision its `mix.lock` pins, each None when unread."""
+    path = os.path.join(DRIFT_TREE, "deps", "lagrange")
+    if not os.path.exists(os.path.join(path, ".git")):
+        return None, None
+    _, head = run("git", "-c", "safe.directory=*", "-C", path, "rev-parse", "HEAD")
+    try:
+        with open(os.path.join(DRIFT_TREE, "mix.lock")) as handle:
+            pin = re.search(r'"lagrange":\s*\{:git,\s*"[^"]*",\s*"([0-9a-f]+)"', handle.read())
+    except OSError:
+        pin = None
+    return head.strip() or None, pin and pin.group(1)
+
+
 def drift():
     try:
         with open(os.path.join(STATE, "drift.json")) as handle:
@@ -116,6 +130,11 @@ def drift():
     head = head.strip()
     if summary.get("tree") and head and summary["tree"] != head:
         return [("warn", "drift", f"checked {summary['tree'][:9]}, tree at {head[:9]}; a check is pending")]
+    framework, pin = framework_commits()
+    if framework and pin and framework != pin:
+        return [("warn", "drift", f"deps/lagrange at {framework[:9]}, mix.lock pins {pin[:9]}; a check is pending")]
+    if framework and summary.get("lagrange") and summary["lagrange"] != framework:
+        return [("warn", "drift", f"checked lagrange {summary['lagrange'][:9]}, now at {framework[:9]}; a check is pending")]
     if age > DRIFT_HOURS:
         return [("fail", "drift", f"summary is {age:.0f}h old")]
     if findings:

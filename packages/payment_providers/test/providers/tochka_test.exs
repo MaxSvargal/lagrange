@@ -84,6 +84,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     })
   end
 
+  @tag scenario: "billing/FR-1957/S1"
   test "billing/FR-1957/S1: the start sends rubles, the customer code, merchant and return URL" do
     assert {:ok, %{ref: "op-1", redirect: "https://pay.example.test/order/?uuid=op-1"}} =
              Tochka.start(@order, "https://shop.test/back", "order-order-5-2")
@@ -101,6 +102,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     refute Map.has_key?(data, "Items")
   end
 
+  @tag scenario: "billing/FR-1957/S2"
   test "billing/FR-1957/S2: an approved payment reads in kopecks and names its order" do
     assert {:ok, %{status: :succeeded, amount: 123_450, currency: "RUB", order_id: "order-5"}} =
              Tochka.payment("op-1")
@@ -111,6 +113,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     assert {:ok, %{status: :pending}} = Tochka.payment("op-1")
   end
 
+  @tag scenario: "billing/FR-1957/S3"
   test "billing/FR-1957/S3: an order in another currency is refused before any call" do
     assert {:error, {:currency, "USD"}} =
              Tochka.start(%{@order | currency: "usd"}, "https://shop.test/back", "k")
@@ -118,6 +121,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     refute_received {:tochka, _method, _host, _path, _body, _auth}
   end
 
+  @tag scenario: "billing/FR-1957/S4"
   test "billing/FR-1957/S4: the sandbox token means test mode and the sandbox host" do
     assert Tochka.mode() == :live
 
@@ -134,6 +138,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     refute Tochka.configured?()
   end
 
+  @tag scenario: "billing/FR-1958/S1"
   test "billing/FR-1958/S1: a signed payment webhook names its operation", %{key: key} do
     claims = %{
       "webhookType" => "acquiringInternetPayment",
@@ -151,6 +156,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
              Tochka.notification(sign(%{"webhookType" => "incomingPayment"}, key), [], nil)
   end
 
+  @tag scenario: "billing/FR-1958/S2"
   test "billing/FR-1958/S2: a webhook signed by another key is unverified" do
     other = :public_key.generate_key({:rsa, 2048, 65_537})
     claims = %{"webhookType" => "acquiringInternetPayment", "operationId" => "op-1"}
@@ -159,6 +165,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     assert {:error, :unverified} = Tochka.notification("not-a-jwt", [], nil)
   end
 
+  @tag scenario: "billing/FR-1959/S1"
   test "billing/FR-1959/S1: a refund sends rubles and succeeds once Tochka lists it" do
     assert {:ok, "op-1/20"} = Tochka.refund("op-1", %{amount: 300, currency: "RUB"}, "r-1")
 
@@ -171,6 +178,7 @@ defmodule PaymentProviders.Providers.TochkaTest do
     assert {:ok, :succeeded} = Tochka.refund_status("op-1/20")
   end
 
+  @tag scenario: "billing/FR-1960/S1"
   test "billing/FR-1960/S1: under a VAT type the start carries a receipt" do
     with_config(:payment_providers,
       tochka: [jwt: "live-jwt", customer_code: "300000092", vat_type: "vat22"]

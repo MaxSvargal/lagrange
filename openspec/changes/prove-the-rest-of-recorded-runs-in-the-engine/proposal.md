@@ -66,5 +66,5 @@ Read on Lagrange 46282fbd4c and Axonn `deploy-axonn-with-the-framework-scripts`,
 | What the engine already proves | `openspec/specs/engine/spec.md:1263` (`engine/FR-622`), `packages/lagrange_engine/test/lagrange/engine/recorded_run_modes_test.exs:32` to `:150` |
 | The miss is proven on the output kind | `packages/lagrange_engine/test/lagrange/engine/recorded_run_modes_test.exs:103` to `:118` |
 | The miss names components | `packages/lagrange_engine/lib/lagrange/engine/executor/recording.ex:102` to `:121`, `:348` |
-| `engine/FR-614` (approved, untouched) | `openspec/changes/give-the-test-kits-engine-and-hosting-builders/specs/engine/spec.md:40` |
+| `engine/FR-614` (approved, untouched) | `openspec/changes/archive/2026-12-29-give-the-test-kits-engine-and-hosting-builders/specs/engine/spec.md:40` |
 | Axonn's clauses | `axonn@f3157eb6e:openspec/specs/agents-records/spec.md:934` to `:946`, `axonn@f3157eb6e:openspec/specs/agents-records/spec.md:974` to `:991` |

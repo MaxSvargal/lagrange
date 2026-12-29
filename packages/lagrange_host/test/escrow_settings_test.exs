@@ -117,6 +117,15 @@ defmodule LagrangeHost.EscrowSettingsTest do
     end
 
     @tag subject: "deployment/FR-148/S1"
+    test "S1: one secret of several that the file shows in clear fails the role", ctx do
+      File.write!(Path.join(ctx.tmp_dir, "secrets/SECRET_KEY_BASE"), "OPERATOR_API_TOKEN")
+
+      assert {out, status} = run_escrow(ctx)
+      assert status != 0
+      assert out =~ ~r/Read-back, no secret value appears in the file[^\n]*\n+fatal/
+    end
+
+    @tag subject: "deployment/FR-148/S1"
 
     test "S1: the seed of the environment on a restore returns the setting", ctx do
       capture(ctx)

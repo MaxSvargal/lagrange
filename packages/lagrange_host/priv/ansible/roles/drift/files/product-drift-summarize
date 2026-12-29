@@ -60,14 +60,35 @@ def lagrange_ref(tree):
     return found and found.group(1)
 
 
-def summary(result, tree_error=None, tree=None):
+def commits(tree):
+    """The build tree's commit, its git `deps/lagrange` commit or None, and the revision `mix.lock` pins."""
+    framework = os.path.join(tree, "deps", "lagrange")
+    # Without its own .git, git would answer with the build tree's commit.
+    at = tree_commit(framework) if os.path.exists(os.path.join(framework, ".git")) else None
+    return tree_commit(tree), at, lagrange_ref(tree)
+
+
+def settled_run(tree, playbook):
+    """The first of two runs during which neither commit moved and the framework stood at its pin, or None."""
+    for _ in range(2):
+        before = commits(tree)
+        result = run(tree, playbook)
+        _, framework, pin = before
+        if commits(tree) == before and (framework is None or pin in (None, framework)):
+            return result, before
+    return None
+
+
+def summary(result, tree_error, at):
+    commit, framework, pin = at
     found = findings(result)
     if tree_error:
         found.append({"role": "", "task": "ansible-playbook", "status": "failed", "diff": "", "msg": tree_error})
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "tree": tree and tree_commit(tree),
-        "lagrange": tree and lagrange_ref(tree),
+        "tree": commit,
+        "lagrange": framework or pin,
+        "lagrange_pin": pin,
         "changed": sum(1 for f in found if f["status"] == "changed"),
         "failed": sum(1 for f in found if f["status"] == "failed"),
         "findings": found,
@@ -122,8 +143,15 @@ def run(tree, playbook):
 
 def main():
     tree, playbook, out = sys.argv[1:4]
-    result, error = (json.load(open(sys.argv[4])), None) if len(sys.argv) > 4 else run(tree, playbook)
-    body = json.dumps(summary(result, error, tree), indent=2)
+    if len(sys.argv) > 4:
+        found = (json.load(open(sys.argv[4])), None), commits(tree)
+    else:
+        found = settled_run(tree, playbook)
+    if found is None:
+        print("the build tree moved during both checks; the last summary stays", file=sys.stderr)
+        return
+    (result, error), at = found
+    body = json.dumps(summary(result, error, at), indent=2)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out))
     with os.fdopen(fd, "w") as handle:
         handle.write(body)

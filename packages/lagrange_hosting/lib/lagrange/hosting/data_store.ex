@@ -97,17 +97,20 @@ defmodule Lagrange.Hosting.DataStore do
   def missing_extensions(nil), do: []
 
   def missing_extensions(environment_ref) do
-    case Ash.get(Lagrange.Hosting.Environment, environment_ref, authorize?: false) do
+    case environment(environment_ref) do
       {:ok, %{missing_extensions: missing}} -> missing
       _ -> []
     end
   end
 
+  defp environment(environment_ref),
+    do: Ash.get(Lagrange.Hosting.Environment, environment_ref, authorize?: false)
+
   defp record_missing(nil, _missing), do: :ok
 
   defp record_missing(environment_ref, missing) do
     with {:ok, environment} <-
-           Ash.get(Lagrange.Hosting.Environment, environment_ref, authorize?: false),
+           environment(environment_ref),
          {:ok, _} <-
            Ash.update(environment, %{missing_extensions: missing},
              action: :record_missing_extensions,

@@ -49,9 +49,12 @@ defmodule Lagrange.Hosting.MaterializedApp do
   alias Lagrange.Hosting.ApplicationEnv
   alias Lagrange.Hosting.Credentials
   alias Lagrange.Hosting.MixCommand
+  alias Lagrange.Hosting.Publish.Candidate
   alias Lagrange.Hosting.StartRepair
   alias Lagrange.Hosting.Schema
+  alias Lagrange.Hosting.SiteFacts
   alias Lagrange.Hosting.Slots
+  alias Lagrange.Hosting.StandIn
 
   @workspace "/workspace"
 
@@ -122,9 +125,49 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
   The log is truncated first, so `build_state/1` reads this run rather than
   the accumulated output of every run before it.
+
+  A workspace whose open merge still holds a conflict marker is not started:
+  slot `"a"` runs the last good commit instead (`sandbox/FR-1593`).
   """
   @spec start(struct()) :: :ok | {:error, term()}
   def start(record) do
+    case stand_in(record) do
+      :ok ->
+        start(record, "a")
+
+      :none ->
+        start_root(record)
+
+      {:error, reason} ->
+        Logger.warning("sandbox #{record.id}: no version could stand in: #{inspect(reason)}")
+        start_root(record)
+    end
+  end
+
+  defp stand_in(%{workspace_path: root} = record) when is_binary(root) do
+    if Slots.serving(root) == :root and StandIn.held(root) != [] do
+      with {:ok, sha} <- StandIn.commit(record, root),
+           {:ok, _sha} <- Slots.checkout(root, "a", sha),
+           :ok <- Candidate.seed(record, :reload, :root, "a"),
+           :ok <- Slots.stand(root, sha),
+           do: SiteFacts.changed(record)
+    else
+      :none
+    end
+  end
+
+  defp stand_in(_record), do: :none
+
+  defp end_stand_in(%{workspace_path: root} = record) when is_binary(root),
+    do: if(Slots.standing(root), do: stop(record, "a"), else: :ok)
+
+  defp end_stand_in(_record), do: :ok
+
+  defp start_root(record) do
+    with :ok <- end_stand_in(record), do: launch_root(record)
+  end
+
+  defp launch_root(record) do
     # ⚠️ A generated backend reads its credential with `System.fetch_env!/1`
     # and, without it, raises at boot in a container that is running,
     # reachable, and answering nothing.
@@ -193,10 +236,25 @@ defmodule Lagrange.Hosting.MaterializedApp do
   seconds for it to exit so the port is free for whatever starts next.
 
   ⚠️ `:root` still matches `[p]hx.server`. A named slot never runs
-  `phx.server`, so stopping the root cannot take a slot down with it.
+  `phx.server`, so stopping the root cannot take a slot down with it. The
+  root's stand-in, when one runs, is stopped with it.
   """
   @spec stop(struct(), Slots.serving()) :: :ok | {:error, term()}
-  def stop(record, slot) do
+  def stop(record, :root) do
+    with :ok <- end_stand_in(record), do: stop_slot(record, :root)
+  end
+
+  def stop(%{workspace_path: root} = record, "a") when is_binary(root) do
+    standing = Slots.standing(root)
+
+    with :ok <- stop_slot(record, "a"),
+         :ok <- Slots.unstand(root),
+         do: if(standing, do: SiteFacts.changed(record), else: :ok)
+  end
+
+  def stop(record, slot), do: stop_slot(record, slot)
+
+  defp stop_slot(record, slot) do
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", stop_script(slot)]},
            timeout: 30_000
          ) do
@@ -392,7 +450,8 @@ defmodule Lagrange.Hosting.MaterializedApp do
   server -- and a preview pointed at an address that answers nothing is the
   handoff silently undone.
 
-  Three answers, and only the first does anything:
+  A stand-in whose merge is resolved makes way for the workspace
+  (`sandbox/FR-1593`). Otherwise three answers, and only the last does anything:
 
     * no `mix.exs` in the workspace — this sandbox holds no materialized
       application yet;
@@ -413,7 +472,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   """
   @spec ensure_started(struct()) :: :ok
   def ensure_started(record) do
-    script = probe_script(serving(record))
+    script = probe_script(StandIn.running(record))
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]},
            timeout: @read_timeout_ms
@@ -427,7 +486,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
   defp start_if_wanted(output, record) do
     result =
-      case probe_answer(output) do
+      case if(StandIn.over?(record), do: :restart, else: probe_answer(output)) do
         :start -> start(record, serving(record))
         :restart -> restart(record)
         :leave -> :ok
@@ -463,17 +522,25 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @typedoc "What `probe/1` reads: the running process's age is in seconds."
   @type probe :: :nothing_built | :start | :restart | {:running, non_neg_integer() | nil}
 
-  @doc "Runs `probe_script/2` for `record`'s serving slot (`sandbox/FR-284`)."
+  @doc """
+  Runs `probe_script/2` for the slot that runs (`sandbox/FR-284`). A stand-in
+  whose merge is resolved reads `:restart` (`sandbox/FR-1593`).
+  """
   @spec probe(struct()) :: {:ok, probe()} | {:error, term()}
   def probe(record) do
     case Lagrange.Hosting.execute_in_sandbox(
            record,
-           {"sh", ["-c", probe_script(serving(record))]},
+           {"sh", ["-c", probe_script(StandIn.running(record))]},
            timeout: @read_timeout_ms
          ) do
-      {:ok, %{exit_status: 0, stdout: output}} -> {:ok, probe_reading(output)}
-      {:ok, %{exit_status: status}} -> {:error, {:probe_failed, status}}
-      {:error, reason} -> {:error, reason}
+      {:ok, %{exit_status: 0, stdout: output}} ->
+        {:ok, if(StandIn.over?(record), do: :restart, else: probe_reading(output))}
+
+      {:ok, %{exit_status: status}} ->
+        {:error, {:probe_failed, status}}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -534,7 +601,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @doc false
   @spec log_tail(struct(), pos_integer()) :: String.t() | nil
   def log_tail(record, lines) do
-    command = "#{read_log(serving(record))}; tail -n #{lines} \"$log\" 2>/dev/null"
+    command = "#{read_log(StandIn.running(record))}; tail -n #{lines} \"$log\" 2>/dev/null"
 
     # ⚠️ `repair: false`: this is a polled *read*, and a read that healed
     # would put a restart on a polling loop and fight
@@ -553,7 +620,8 @@ defmodule Lagrange.Hosting.MaterializedApp do
   @doc "Whether the root's server is still compiling, by the end of its log (`agents/FR-491`)."
   @spec building?(struct()) :: boolean()
   def building?(record) do
-    command = "#{read_log(:root)}; tail -n #{@tail_lines} \"$log\" 2>/dev/null"
+    slot = if StandIn.standing(record), do: "a", else: :root
+    command = "#{read_log(slot)}; tail -n #{@tail_lines} \"$log\" 2>/dev/null"
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", command]},
            timeout: @read_timeout_ms,
@@ -588,7 +656,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   """
   @spec reading(struct()) :: {t(), progress() | nil} | nil
   def reading(record) do
-    slot = serving(record)
+    slot = StandIn.running(record)
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", reading_script(slot)]},
            timeout: @read_timeout_ms,

@@ -16,7 +16,8 @@ defmodule Lagrange.Hosting.Slots do
   publish. P is the sandbox's `service_port`.
 
   The serving slot is the file `.slots/serving` under the workspace, written by
-  the platform on the host. No file means the root serves.
+  the platform on the host. No file means the root serves. While `.slots/standing`
+  names a commit, slot `"a"` runs that commit for the root (`sandbox/FR-1593`).
   """
   @moduledoc tier: :public
 
@@ -28,6 +29,7 @@ defmodule Lagrange.Hosting.Slots do
 
   @workspace "/workspace"
   @serving_file ".slots/serving"
+  @standing_file ".slots/standing"
 
   @doc "Where `slot` runs from, as the sandbox sees it."
   @spec dir(serving()) :: String.t()
@@ -70,12 +72,36 @@ defmodule Lagrange.Hosting.Slots do
   file.
   """
   @spec serve(String.t(), slot()) :: :ok | {:error, term()}
-  def serve(root, slot) when slot in ["a", "b"] do
-    path = Path.join(root, @serving_file)
+  def serve(root, slot) when slot in ["a", "b"], do: put(root, @serving_file, slot)
+
+  @doc "The commit slot `\"a\"` runs for the root of the workspace at host path `root`, or `nil`."
+  @spec standing(String.t()) :: String.t() | nil
+  def standing(root) do
+    case Backend.read(Path.join(root, @standing_file)) do
+      {:ok, sha} -> sha
+      {:error, _} -> nil
+    end
+  end
+
+  @doc "Records commit `sha` as the one that stands in for the root."
+  @spec stand(String.t(), String.t()) :: :ok | {:error, term()}
+  def stand(root, sha), do: put(root, @standing_file, sha)
+
+  @doc "Removes the record `stand/2` wrote, if there is one."
+  @spec unstand(String.t()) :: :ok | {:error, term()}
+  def unstand(root) do
+    case Backend.rm(Path.join(root, @standing_file)) do
+      {:error, :enoent} -> :ok
+      result -> result
+    end
+  end
+
+  defp put(root, file, contents) do
+    path = Path.join(root, file)
     partial = path <> ".partial"
 
     with :ok <- Backend.mkdir_p(Path.dirname(path)),
-         :ok <- Backend.write(partial, slot, mode: 0o600) do
+         :ok <- Backend.write(partial, contents, mode: 0o600) do
       Backend.rename(partial, path)
     end
   end

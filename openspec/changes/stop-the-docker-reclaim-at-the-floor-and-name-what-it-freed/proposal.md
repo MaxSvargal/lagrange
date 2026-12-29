@@ -17,8 +17,8 @@ reclaimable; `docker builder prune -f` freed 8.4 GB and the VM then had
 
 The approved change `heal-gate-environment` already plans a reclaim before
 the refusal (`testing/FR-1377`,
-`openspec/changes/heal-gate-environment/specs/gates/spec.md:3-12`), but its tasks
-are not done (`openspec/changes/heal-gate-environment/tasks.md:7-8`), so the
+`openspec/changes/archive/2026-12-29-heal-gate-environment/specs/gates/spec.md:3-12`), but its tasks
+are not done (`openspec/changes/archive/2026-12-29-heal-gate-environment/tasks.md:7-8`), so the
 same refusal came back. Its text also leaves two things open that this
 measurement shows:
 
@@ -27,7 +27,7 @@ measurement shows:
   the next run restarts; here the build cache alone freed more than twice
   the floor, so removing stopped containers was never needed.
 - After the reclaim it refuses with the plain text of `testing/FR-945/S1`
-  (`openspec/changes/heal-gate-environment/specs/gates/spec.md:19-22`), which does not
+  (`openspec/changes/archive/2026-12-29-heal-gate-environment/specs/gates/spec.md:19-22`), which does not
   say what was freed, so a person cannot tell whether the reclaim ran or
   what is left to clean.
 
