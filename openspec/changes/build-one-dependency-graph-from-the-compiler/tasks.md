@@ -65,10 +65,17 @@
   Caught-by: packages/gatehouse/test/gatehouse/code_links/declared_test.exs:87 -- "testing/FR-12204/S1 a finder links to the modules its query names and to no other"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex:349 -- a selection compiles nothing first
   Caught-by: packages/gatehouse/test/gatehouse/code_links/graph_test.exs:236 -- "compiles the changed package and selects what reaches the function"
-  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:89 -- a source an untraced compile took is not loaded again
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:103 -- a source an untraced compile took is not loaded again
   Caught-by: packages/gatehouse/test/gatehouse/code_links/graph_test.exs:241 -- "reads the links of a source an untraced compile has taken"
-  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:102 -- a compile that fails raises
-  Caught-by: packages/gatehouse/test/gatehouse/code_links/graph_test.exs:247 -- "keeps the module links of a source that does not compile"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:112 -- a compile that fails raises
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/graph_test.exs:265 -- "keeps the module links of a source that does not compile"
+  Corrected after the first commit: loading a case template again failed without ExUnit, in silence, and the events of the stopped load became records with no module, which lose the links of every function of the file. ExUnit runs for the load, a load that fails is named, and a source the trace holds only in part gets no record.
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:70 -- ExUnit is not started for the load
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/graph_test.exs:247 -- "reads the links beside a case template an untraced compile has taken"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links.ex:105 -- a load that fails is not named
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/graph_test.exs:255 -- "keeps the module links of a source that does not load again"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:86 -- a source traced in part gets a record
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:276 -- "a source a run loads only in part has no record"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex:217 -- a driven body reaches no function of its module
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:159 -- "a module whose compile is driven"
   Fault-injection: packages/gatehouse/lib/gatehouse/code_links/graph.ex:181 -- what an attribute's value calls belongs to the body

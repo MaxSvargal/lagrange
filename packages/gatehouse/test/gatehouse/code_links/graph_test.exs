@@ -244,6 +244,24 @@ defmodule Gatehouse.CodeLinks.GraphTest do
       assert selected(root) == ["test/one_test.ex <- lib/a.ex: A.one"]
     end
 
+    test "reads the links beside a case template an untraced compile has taken",
+         %{tmp_dir: root} do
+      GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1"))
+      GitFixture.put!(root, "lib/case.ex", module("Case", "use ExUnit.Case"))
+      plain_compile!(root)
+      assert selected(root) == ["test/one_test.ex <- lib/a.ex: A.one"]
+    end
+
+    test "keeps the module links of a source that does not load again", %{tmp_dir: root} do
+      once = "if System.argv() == [\"lib/a.ex\"], do: raise(\"once\")"
+      GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: 22\ndef two, do: 1\n" <> once))
+      plain_compile!(root)
+
+      assert ["code links: " <> why | selected] = selected(root)
+      assert why =~ "does not load"
+      assert ["test/one_test.ex <- " <> _, "test/two_test.ex <- " <> _] = selected
+    end
+
     test "keeps the module links of a source that does not compile", %{tmp_dir: root} do
       GitFixture.put!(root, "lib/a.ex", module("A", "def one, do: gone()\ndef two, do: 1"))
 

@@ -273,6 +273,33 @@ defmodule Gatehouse.CodeLinks.RecordTest do
     assert record(root, "lib/b.ex")
   end
 
+  test "a source a run loads only in part has no record", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => """
+      defmodule A do
+        def go, do: B.run()
+        if Code.loaded?(Stop), do: raise("stop")
+      end
+      """,
+      "lib/b.ex" => "defmodule B do\n  def run, do: 1\nend\n",
+      "stop.exs" => """
+      defmodule Stop do
+      end
+
+      {:error, _, _} = Kernel.ParallelCompiler.require(["lib/a.ex"], return_diagnostics: true)
+      """,
+      # Mix touches the manifest of a build whose dependencies it compiled again.
+      "touch.exs" => """
+      File.touch!(Path.join(Mix.Project.manifest_path(), "compile.elixir"))
+      """
+    })
+
+    compile!(root)
+    File.rm_rf!(CodeLinks.dir(store(root)))
+    compile!(root, ["mix", "do", "run", "touch.exs", "+", "run", "stop.exs"])
+    refute record(root, "lib/a.ex")
+  end
+
   @tag scenario: "testing/FR-12202/S3"
   test "a script written in the second its run started has no record", %{tmp_dir: root} do
     project!(root, %{"test/a_test.exs" => "B.run()\n", "test/b_test.exs" => "B.run()\n"})

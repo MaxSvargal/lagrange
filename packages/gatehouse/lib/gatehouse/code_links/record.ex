@@ -81,7 +81,10 @@ defmodule Gatehouse.CodeLinks.Record do
       for file <- files,
           file not in failed,
           file not in late,
-          record = record(file, Map.get(modules, file, []), Map.get(events, file, [])),
+          traced = Map.get(modules, file, []),
+          # A load that stopped leaves the events of a source without its modules.
+          sources[file].modules -- Enum.map(traced, &elem(&1, 0)) == [],
+          record = record(file, traced, Map.get(events, file, [])),
           portable?(record, root),
           into: %{},
           do: {file, record}

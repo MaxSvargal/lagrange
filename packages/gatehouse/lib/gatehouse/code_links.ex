@@ -65,6 +65,12 @@ defmodule Gatehouse.CodeLinks do
     |> Enum.reduce(records, fn {:ok, renewed}, records -> Map.merge(records, renewed) end)
   end
 
+  # A case template registers with ExUnit once it is loaded and not compiled.
+  @load """
+  {:ok, _} = Application.ensure_all_started(:ex_unit)
+  {:ok, _, _} = Kernel.ParallelCompiler.require(System.argv(), return_diagnostics: true)
+  """
+
   # A source that a compile without the tracer took is up to date to Mix, so
   # it is loaded again for its events.
   defp renew(app, paths, root, store) do
@@ -91,17 +97,26 @@ defmodule Gatehouse.CodeLinks do
             records
 
           left ->
-            load = "{:ok, _, _} = Kernel.ParallelCompiler.require(System.argv())"
             files = Enum.map(left, &Path.relative_to(&1, app))
-            compile(["mix", "run", "--no-start", "-e", load | files], [{:loads, left} | opts])
+            command = ["mix", "run", "--no-start", "-e", @load | files]
+
+            case compile(command, [{:loads, left} | opts]) do
+              {_out, 0} -> :ok
+              {out, _status} -> without(app, "load", out)
+            end
+
             read.()
         end
 
       {out, _status} ->
-        why = out |> String.split("\n", trim: true) |> List.last()
-        IO.puts(:stderr, "code links: #{app} does not compile: #{why}")
+        without(app, "compile", out)
         read.()
     end
+  end
+
+  defp without(app, what, out) do
+    why = out |> String.split("\n", trim: true) |> List.last()
+    IO.puts(:stderr, "code links: #{app} does not #{what}: #{why}")
   end
 
   # A `mix` that is a script of another language is run as it is.
