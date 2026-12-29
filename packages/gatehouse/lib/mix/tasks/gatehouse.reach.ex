@@ -7,14 +7,18 @@ defmodule Mix.Tasks.Gatehouse.Reach do
 
       mix gatehouse.reach --compare   # each test and file in a node closure, not in the module closure
       mix gatehouse.reach --stats     # p10, p50, p90 and max of the own reach and the full closure
+      mix gatehouse.reach --unresolved  # each place that lists modules or evaluates a text
 
   `--compare` prints the pairs the node graph adds over the files the module
   graph scans, then counts the pairs that pass through a file the module
   graph does not scan (a file evaluated as code is a leaf there) and names
-  each such file.
+  each such file. `--unresolved` prints the places no link can follow
+  (`testing/FR-12205`); `--stats` ends with their number and the number of
+  files with no compiler record.
   """
   use Mix.Task
 
+  alias Gatehouse.CodeLinks
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.ReachReport
@@ -42,10 +46,21 @@ defmodule Mix.Tasks.Gatehouse.Reach do
         end
 
       "--stats" in args ->
-        for line <- ReachReport.stats(nodes), do: Mix.shell().info(line)
+        links = CodeLinks.graph(nodes, [])
+
+        for line <-
+              ReachReport.stats(nodes) ++
+                [
+                  "files with no compiler record: #{MapSet.size(links.unrecorded)}",
+                  "unresolved places: #{length(links.unresolved)}"
+                ],
+            do: Mix.shell().info(line)
+
+      "--unresolved" in args ->
+        for line <- CodeLinks.graph(nodes, []).unresolved, do: Mix.shell().info(line)
 
       true ->
-        Mix.raise("usage: mix gatehouse.reach --compare | --stats")
+        Mix.raise("usage: mix gatehouse.reach --compare | --stats | --unresolved")
     end
   end
 end

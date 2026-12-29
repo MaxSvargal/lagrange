@@ -7,12 +7,26 @@ defmodule Gatehouse.CodeLinks do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.CodeLinks.Graph
   alias Gatehouse.CodeLinks.Record
   alias Gatehouse.Tests.Store
 
   @doc "The directory of the records beside the pass store `store`."
   @spec dir(Path.t()) :: Path.t()
   def dir(store), do: Store.beside(store, "code-links")
+
+  @doc """
+  The links between the nodes of the node closure `closure`, by the records
+  beside the pass store (`store:`, else the repository's), with `links:` from
+  elsewhere, each `{from, to, source}` in the terms of a record.
+  """
+  @spec graph(%Gatehouse.Tests.Closure.Graph{}, keyword()) :: Graph.t()
+  def graph(closure, opts) do
+    store = opts[:store] || Store.default(closure.root)
+    projects = for test <- closure.tests, uniq: true, do: Graph.project(closure, test)
+    paths = Map.keys(closure.reach.scans) ++ projects
+    Graph.build(closure, Record.read(closure.root, dir(store), paths), opts[:links] || [])
+  end
 
   # A `mix` that is a script of another language is run as it is.
   @traced ~S"""

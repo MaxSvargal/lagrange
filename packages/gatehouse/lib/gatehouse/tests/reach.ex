@@ -11,7 +11,7 @@ defmodule Gatehouse.Tests.Reach do
   """
   @moduledoc tier: :public
 
-  defstruct root: nil, edges: %{}, mods: %{}, scans: %{}
+  defstruct root: nil, edges: %{}, mods: %{}, scans: %{}, wiring: %{}
 
   @defs [:def, :defp, :defmacro, :defmacrop, :defguard, :defguardp, :defn, :defnp]
   @public [:def, :defmacro, :defguard, :defn]
@@ -211,7 +211,8 @@ defmodule Gatehouse.Tests.Reach do
       root: root,
       edges: Map.new(edges, fn {node, out} -> {node, Enum.uniq(out)} end),
       mods: mods,
-      scans: scans
+      scans: scans,
+      wiring: ctx.wiring
     }
   end
 
