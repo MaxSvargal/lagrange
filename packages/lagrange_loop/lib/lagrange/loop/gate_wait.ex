@@ -6,9 +6,9 @@ defmodule Lagrange.Loop.GateWait do
   """
   @moduledoc tier: :internal
 
+  import Ash.Expr, only: [expr: 1]
   require Ash.Query
 
-  alias Lagrange.Loop.Repo
   alias Lagrange.Loop.Store.{Event, Loop}
 
   # The longest one wait lasts: `LAGRANGE_MIX_MAX_WAIT_S` of `lagrange-mix`.
@@ -101,21 +101,31 @@ defmodule Lagrange.Loop.GateWait do
   @doc "The seconds the gates of the loop `id` waited for a seat between `from` and `to`."
   @spec seconds(String.t(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   def seconds(id, from, to) do
-    %{rows: [[seconds]]} =
-      Repo.query!(
-        """
-        select coalesce(sum(extract(epoch from until - since)), 0)::bigint
-        from (
-          select kind, greatest(inserted_at, $2) as since,
-            least(lead(inserted_at) over (order by seq), inserted_at + make_interval(secs => $5), $3) as until
-          from events where loop_id = $1 and kind = any($4)
-        ) waits
-        where kind = 'seat_wait' and until > since
-        """,
-        [Ecto.UUID.dump!(id), from, to, @ends, @longest_s * 1.0]
+    waited =
+      expr(
+        fragment(
+          """
+          extract(epoch from least(
+            (select min(e.inserted_at) from events e where e.loop_id = ? and e.seq > ? and e.kind = any(?)),
+            ? + make_interval(secs => ?), ?) - greatest(?, ?))::float
+          """,
+          loop_id,
+          seq,
+          ^@ends,
+          inserted_at,
+          ^(@longest_s * 1.0),
+          ^to,
+          inserted_at,
+          ^from
+        )
       )
 
-    seconds
+    Event
+    |> Ash.Query.filter(loop_id == ^id and kind == "seat_wait")
+    |> Ash.aggregate!(
+      {:seconds, :sum, expr: expr(fragment("greatest(?, 0)", ^waited)), expr_type: :float}
+    )
+    |> then(&round(&1.seconds || 0))
   end
 
   defimpl Collectable do
