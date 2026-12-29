@@ -31,6 +31,11 @@ compiler graph and 483 for the parser. Most of that median is one table: with
 no link for a task's name the compiler graph has a mean of 79.4 and a median
 of 6, and its misses in the shared run rise from 168 to 268.
 
+- **The parser over the whole repository.** 3,137 of 3,217 test files were
+  traced with one test module at a time, 1,019,315 calls. 19 of 331 groups hit
+  a time limit of 10 minutes and count in part. With its two latest rules the
+  parser misses a call in 118 files; in 56 of them the module closure holds
+  it. The compiler graph was not compared on this trace.
 - **What engine missed.** 152 of the 168 are listeners and triggers found by
   listing the loaded modules
   (`packages/lagrange_kernel/lib/lagrange/platform_application.ex:448`, and
