@@ -32,8 +32,10 @@ defmodule Gatehouse.HeavyRun.RoomTest do
     test "each pressed resource holds a start and names itself" do
       assert Room.held("turn", @quiet, 64) == nil
 
-      assert Room.held("turn", %{@quiet | cpu_some: 32.45}, 64) =~
+      assert Room.held("gate", %{@quiet | cpu_some: 32.45}, 64) =~
                "cpu pressure 32.45 at or over 20.0 (some avg60)"
+
+      assert Room.held("heavy", %{@quiet | cpu_some: 32.45}, 64) =~ "cpu pressure 32.45"
 
       assert Room.held("gate", %{@quiet | io_full: 11.76}, 64) =~
                "io pressure 11.76 at or over 10.0 (full avg60)"
@@ -83,6 +85,16 @@ defmodule Gatehouse.HeavyRun.RoomTest do
       assert Room.held("gate", loaded, 64) =~ "cpu pressure 41.2"
       assert Room.held("turn", %{loaded | cpu_some: 2.0}, 64) =~ "0.6 idle cores of 64"
       assert Room.held("lane", %{loaded | io_full: 36.0}, 64) =~ "at or over 35.0"
+    end
+
+    test "a turn starts under CPU pressure while a core is idle and waits without one" do
+      # 178 on 2026-12-29: pressure 27.02, 22% of 64 cores idle.
+      pressed = %{@quiet | cpu_some: 27.02, idle: 0.22}
+
+      assert Room.held("turn", pressed, 64) == nil
+      assert Room.held("gate", pressed, 64) =~ "cpu pressure 27.02"
+      assert Room.held("turn", %{pressed | idle: 0.01}, 64) =~ "0.6 idle cores of 64"
+      assert Room.held("turn", %{pressed | avail_mb: 5000}, 64) =~ "5000 MB available"
     end
   end
 

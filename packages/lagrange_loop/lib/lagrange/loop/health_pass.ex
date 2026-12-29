@@ -94,7 +94,13 @@ defmodule Lagrange.Loop.HealthPass do
   @prefix "alert:"
   @source "/etc/lagrange/lagrange-source"
 
-  @type finding :: %{key: String.t(), cause: String.t(), evidence: String.t(), act: String.t()}
+  @type finding :: %{
+          required(:key) => String.t(),
+          required(:cause) => String.t(),
+          required(:evidence) => String.t(),
+          required(:act) => String.t(),
+          optional(:check) => atom()
+        }
 
   @doc "The thresholds of the checks, each overridable by `opts[:limits]`."
   @spec limits() :: keyword()
@@ -146,7 +152,14 @@ defmodule Lagrange.Loop.HealthPass do
     Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
     Endings.tasks(root, findings)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
-    resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
+    raised = for %{key: "health-check:" <> check} <- findings, do: check
+
+    resolved =
+      for {key, item} <- open,
+          not MapSet.member?(keep, key),
+          answered?(item, raised),
+          do: resolve(repo, item)
+
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
     Inbox.expire(opts[:now] || DateTime.utc_now())
     Inbox.clear(root)
@@ -188,12 +201,20 @@ defmodule Lagrange.Loop.HealthPass do
           reason: reason,
           evidence: f.evidence,
           key: key,
-          data: %{"key" => f.key, "act" => f.act}
+          data: %{"key" => f.key, "act" => f.act, "check" => to_string(f.check)}
         })
 
         true
     end
   end
+
+  # `coding-loop/FR-10325`: a check that raised says nothing of what it found before,
+  # so its items stay open, as do those that name no check while any check raised.
+  defp answered?(_item, []), do: true
+  defp answered?(%{key: @prefix <> "health-check:" <> _}, _raised), do: true
+
+  defp answered?(%{data: data}, raised),
+    do: is_binary(data["check"]) and data["check"] not in raised
 
   defp reason(f), do: "#{f.cause}; act: #{f.act}"
 
@@ -299,11 +320,12 @@ defmodule Lagrange.Loop.HealthPass do
   # `coding-loop/FR-10325`: a check that raises is one critical finding naming it; the rest run.
   defp check(name, check, fault) do
     if fault == name, do: raise("injected fault in health check #{name}")
-    check.()
+    for f <- check.(), do: Map.put(f, :check, name)
   rescue
     e ->
       [
         %{
+          check: name,
           key: "health-check:#{name}",
           cause: "the health check #{name} raised: #{Exception.message(e)}",
           evidence: :error |> Exception.format(e, __STACKTRACE__) |> String.slice(0, 600),

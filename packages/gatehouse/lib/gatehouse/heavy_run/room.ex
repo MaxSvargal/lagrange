@@ -4,7 +4,7 @@ defmodule Gatehouse.HeavyRun.Room do
   a gate run and a heavy run (`testing/FR-9330`), and the host-wide waiting
   room its starts queue in by value (`testing/FR-9331`).
 
-  `held/3` reads CPU pressure `some avg60`, the idle cores of the `cpu` line of
+  `held/3` reads CPU pressure `some avg60` (for a gate run and a heavy run), the idle cores of the `cpu` line of
   `stat` between two readings (steal and IO wait busy), IO pressure `full
   avg60` (for a lane, a gate run and a heavy run, not a turn) and `MemAvailable` against the kind's
   cost, less the swap in use while memory pressure `some avg60` shows the host pages now,
@@ -29,7 +29,11 @@ defmodule Gatehouse.HeavyRun.Room do
   @io_bounds %{"lane" => 35.0, "gate" => @io_bound, "heavy" => @io_bound}
   # Lane prep copies a build and compiles nothing: CPU pressure and busy cores never hold it, only
   # the disk and memory (178, 2026-12-21: lane preps queued 20-30 min at load 88 of 64 cores).
-  @cpu_kinds ~w(turn gate heavy)
+  @core_kinds ~w(turn gate heavy)
+  # A turn waits on its model too, so it needs a free core and no more: pressure counts any task
+  # that waits, on a host with cores to spare (178, 2026-12-29: turns held 33 min at pressure 27
+  # with 14 of 64 cores idle, while the lanes that caused it kept starting).
+  @cpu_kinds ~w(gate heavy)
   @reserve_mb 4096
   @paging_bound 5.0
   @poll_ms 5_000
@@ -87,7 +91,7 @@ defmodule Gatehouse.HeavyRun.Room do
       kind in @cpu_kinds and at_or_over(reading.cpu_some, @cpu_bound) ->
         "cpu pressure #{reading.cpu_some} at or over #{@cpu_bound} (some avg60)"
 
-      kind in @cpu_kinds and idle != nil and idle < cores ->
+      kind in @core_kinds and idle != nil and idle < cores ->
         "#{idle} idle cores of #{cpus}, steal and IO wait busy, under the #{cores} of a #{kind}"
 
       Map.has_key?(@io_bounds, kind) and at_or_over(reading.io_full, @io_bounds[kind]) ->
