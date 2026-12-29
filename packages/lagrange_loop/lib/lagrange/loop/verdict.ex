@@ -37,6 +37,7 @@ defmodule Lagrange.Loop.Verdict do
   @seat_refused ~r/fatal: unrecognized command 'lagrange-lane-gate|Permission denied \(publickey|ssh: connect to host \S+ port \d+: Connection refused|refuses this host's key/
   @deps_fetch ~r/reference is not a tree|not our ref/
   @template_red ~r{the test template does not build(?: at (\S+\.exs))?}
+  @template_lost "** (DBConnection.ConnectionError) the test template build lost its database"
   @named [
     disk: ~r/No space left on device|\benospc\b/i,
     port: ~r/eaddrinuse|address already in use/i,
@@ -60,6 +61,14 @@ defmodule Lagrange.Loop.Verdict do
   @files 5
   @bound 30
 
+  @doc """
+  True when `log` ends a test template build that lost its database twice
+  (`testing/FR-12200`): the seat's fault. A build that recovered prints the same words
+  in its restart line, without the exception.
+  """
+  @spec template_lost?(String.t()) :: boolean()
+  def template_lost?(log), do: log =~ @template_lost
+
   @doc "The owner and cause of `run`; a passed run is `{:code, \"green\"}`."
   @spec classify(run()) :: {owner(), String.t()}
   def classify(run) do
@@ -76,6 +85,9 @@ defmodule Lagrange.Loop.Verdict do
 
       red = Regex.run(@template_red, log) ->
         {:code, "template: " <> (Enum.at(red, 1) || "migrations")}
+
+      template_lost?(log) ->
+        {:harness, "db"}
 
       tests == [] and log =~ @seat_refused ->
         {:harness, "seat-refused"}

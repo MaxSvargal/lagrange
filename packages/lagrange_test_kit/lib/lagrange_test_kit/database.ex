@@ -54,6 +54,7 @@ defmodule LagrangeTestKit.Database do
   @template_idle_seconds 3 * 3600
   @templates_kept 3
   @template_red "the test template does not build"
+  @template_lost "the test template build lost its database"
   @migration ~r{[\w./-]*priv/repo/\w*migrations/\d+_\w+\.exs}
   @idle_minutes 30
   @gb 1024 * 1024 * 1024
@@ -214,7 +215,7 @@ defmodule LagrangeTestKit.Database do
 
       {out, status} = System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
       IO.write(out)
-      if status != 0, do: raise(template_red(out))
+      if status != 0, do: raise(build_error(out))
       :ok
     end
   end
@@ -1164,9 +1165,26 @@ defmodule LagrangeTestKit.Database do
     error ->
       text = Exception.format(:error, error, __STACKTRACE__)
 
-      if text =~ @template_red,
+      if text =~ @template_red or text =~ @template_lost,
         do: reraise(error, __STACKTRACE__),
-        else: raise(template_red(text))
+        else: raise(build_error(text))
+  end
+
+  # testing/FR-12200: an error block that names a lost connection and no refusal of
+  # the server is the seat's; `clone_with_retry/6` then builds once more.
+  defp build_error(output) do
+    block =
+      output |> String.split("\n") |> Enum.drop_while(&(not String.starts_with?(&1, "** (")))
+
+    text = block |> Enum.join(" ") |> String.split() |> Enum.join(" ")
+
+    if text =~ "DBConnection.ConnectionError" and not (text =~ "Postgrex.Error"),
+      do:
+        DBConnection.ConnectionError.exception(
+          "#{@template_lost}: #{String.slice(text, 0, 300)}; the seat is red, not the tree: " <>
+            "run the gate again"
+        ),
+      else: RuntimeError.exception(template_red(output))
   end
 
   @doc """

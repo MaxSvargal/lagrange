@@ -29,6 +29,11 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/protected-paths.sh",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/person-gate.sh",
+            "timeout": 30
           }
         ]
       },

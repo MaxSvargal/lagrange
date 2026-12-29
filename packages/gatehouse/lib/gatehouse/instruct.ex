@@ -38,6 +38,32 @@ defmodule Gatehouse.Instruct do
     end
   end
 
+  @doc "The person's words and the covered globs of the arguments of `mix gatehouse.instruct`."
+  @spec options([String.t()]) :: {String.t(), [String.t()]}
+  def options(argv) do
+    {opts, _rest, _invalid} = OptionParser.parse(argv, strict: [covers: :string, words: :string])
+
+    {opts[:words] || "",
+     String.split(opts[:covers] || "", ",", trim: true) |> Enum.map(&String.trim/1)}
+  end
+
+  @doc "Whether a commit of HEAD's history records these words for these paths."
+  @spec recorded?(Path.t(), {String.t(), [String.t()]}) :: boolean()
+  def recorded?(root, {words, covers}) do
+    wanted = [
+      "Instruction: " <> String.replace(words, "\n", " "),
+      "Covers: " <> Enum.join(covers, ", ")
+    ]
+
+    greps = for line <- wanted, do: "--grep=" <> line
+
+    with {:ok, bodies} <- git(root, ~w(log -F --all-match --format=%B%x00) ++ greps) do
+      Enum.any?(String.split(bodies, <<0>>), &(wanted -- String.split(&1, "\n") == []))
+    else
+      _ -> false
+    end
+  end
+
   defp message(words, covers, person) do
     subject = words |> String.split("\n") |> hd() |> String.slice(0, 60)
 

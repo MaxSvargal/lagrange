@@ -9,7 +9,11 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   app of the project or named in backticks by a task line of the change,
   and its `test:` starts with `test/` (or `<tree>/<its app>/test/`, for a
   tree of `openspec: [trees:]`) and ends in `_test.exs`
-  (`verification/FR-1046`). Each finding names the change, the file and
+  (`verification/FR-1046`); a row equal to the approved contract's is not
+  judged so (`verification/FR-9171`). Each `test:` under `contract/` has its file
+  in the proposed tests folder, `proposed_contract_dir:` or the one beside the
+  proposed contract, and that folder is not empty (`verification/FR-1114`). Each finding names the
+  change, the file and
   the id or entry. Without the setting nothing is read, and a change with
   no file there passes. `step/1` is the diff-scoped `precommit` step.
   """
@@ -125,7 +129,10 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
          file = Path.join(change.dir, path),
          {:ok, text} <- File.read(Path.join(root, file)) do
       parsed = Contract.parse(text)
-      check(change, file, parsed) ++ entries(change, file, parsed, apps, settings[:trees])
+
+      check(change, file, parsed) ++
+        tests(root, change, file, parsed, settings[:proposed_contract_dir] || Path.rootname(path)) ++
+        entries(change, file, unapproved(parsed, root, change), apps, settings[:trees])
     else
       _ -> []
     end
@@ -151,6 +158,39 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
 
     unknown ++ missing
   end
+
+  defp tests(_root, _change, _file, {:error, _}, _dir), do: []
+
+  defp tests(root, change, file, {:ok, contract}, dir) do
+    at = Path.join(root, change.dir)
+    folder = Path.join(at, dir)
+    amended? = File.regular?(Path.join(at, "contract.yaml"))
+
+    empty =
+      if File.ls(folder) == {:ok, []},
+        do: [finding(change, file, "has an empty tests folder #{dir}/")],
+        else: []
+
+    missing =
+      for "contract/" <> rest = test <- Enum.uniq(Enum.map(contract.scenarios, & &1.test)),
+          not File.regular?(Path.join(folder, rest)),
+          not (amended? and File.regular?(Path.join(at, test))),
+          do: finding(change, file, "names the test #{test}, and #{dir}/ does not hold it")
+
+    empty ++ missing
+  end
+
+  # `parsed` without the rows the change's approved contract holds unchanged.
+  defp unapproved({:ok, contract}, root, change) do
+    with {:ok, text} <- File.read(Path.join([root, change.dir, "contract.yaml"])),
+         {:ok, approved} <- Contract.parse(text) do
+      {:ok, %{contract | scenarios: Enum.reject(contract.scenarios, &(&1 in approved.scenarios))}}
+    else
+      _ -> {:ok, contract}
+    end
+  end
+
+  defp unapproved(error, _root, _change), do: error
 
   defp entries(_change, _file, _parsed, nil, _trees), do: []
   defp entries(_change, _file, {:error, _}, _apps, _trees), do: []

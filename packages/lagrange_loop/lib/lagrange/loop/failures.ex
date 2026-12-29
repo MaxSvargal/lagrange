@@ -11,7 +11,8 @@ defmodule Lagrange.Loop.Failures do
 
   A `transient` failure is due after a backoff of 10 minutes doubled per
   retry up to 60, one that ended placing its worktree at once
-  (`coding-loop/FR-1599`); a `merits` one once the base moved past the loop's commit
+  (`coding-loop/FR-1599`), as one withdrawn for a new reading of its hold
+  (`coding-loop/FR-12413`); a `merits` one once the base moved past the loop's commit
   or `failed_retry_hours:` passed since its last event. Either retries at
   most `failed_retries:` times in a row; past them it is due again once the
   base moved past the newest loop's commit. `alert/4` keeps one orchestrator
@@ -23,12 +24,13 @@ defmodule Lagrange.Loop.Failures do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Crashes, Git, HostCheck, Inbox, Reap}
+  alias Lagrange.Loop.{Blocked, Crashes, Git, HostCheck, Inbox, Reap}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @oom "Failed with result 'oom-kill'"
   @transient_outcomes ["harness", "capped"]
   @ended [:failed, :stalled]
+  @failures ~w(failed stopped refused stalled)
 
   @typedoc "One failed change's head."
   @type head :: %{
@@ -37,7 +39,7 @@ defmodule Lagrange.Loop.Failures do
           at: DateTime.t(),
           class: String.t(),
           error: String.t(),
-          placement: boolean(),
+          at_once: boolean(),
           count: pos_integer(),
           of: non_neg_integer(),
           hours: non_neg_integer(),
@@ -86,7 +88,7 @@ defmodule Lagrange.Loop.Failures do
         at: last_at(mine) || loop.inserted_at,
         class: class,
         error: error(mine),
-        placement: Enum.any?(mine, &(&1.kind == "worktree_failed")),
+        at_once: reread?(mine) or Enum.any?(mine, &(&1.kind == "worktree_failed")),
         host: HostCheck.class(mine, limit),
         count:
           row
@@ -148,12 +150,27 @@ defmodule Lagrange.Loop.Failures do
   `transient` on an OOM kill or a signal, a harness fault or turn timeout,
   a platform crash, a slot that failed to prepare, a gate or a worktree
   placement that ended on the environment, on load or with exit 75, or a
-  host cause; `merits` otherwise.
+  host cause, and when its only failures are runs withdrawn because their
+  hold is read again (`coding-loop/FR-12413`); `merits` otherwise.
   """
   @spec class([struct()]) :: String.t()
   def class(events) do
-    if Enum.any?(events, &transient?/1), do: "transient", else: "merits"
+    if Enum.any?(events, &transient?/1) or reread?(events), do: "transient", else: "merits"
   end
+
+  defp reread?(events),
+    do: Enum.any?(events, &reread_event?/1) and not Enum.any?(events, &failure?/1)
+
+  defp reread_event?(%{kind: "skipped", data: %{"withdrawn" => _, "reason" => reason}}),
+    do: Blocked.reread?(reason)
+
+  defp reread_event?(_event), do: false
+
+  defp failure?(%{kind: "crashed"}), do: true
+  defp failure?(%{kind: "verdict", data: %{"verdict" => v}}), do: v in ["stalled", "refused"]
+  defp failure?(%{kind: "loop_ended", data: %{"outcome" => o}}), do: o in @failures
+  defp failure?(%{kind: "skipped", data: %{"withdrawn" => _}} = e), do: not reread_event?(e)
+  defp failure?(_event), do: false
 
   defp transient?(%{kind: "harness_fault"}), do: true
   defp transient?(%{kind: "crashed"} = event), do: Crashes.platform?(event)
@@ -238,7 +255,7 @@ defmodule Lagrange.Loop.Failures do
     lines(Map.merge(head, %{case: kind, text: text}))
   end
 
-  defp backoff(%{placement: true}, _count), do: 0
+  defp backoff(%{at_once: true}, _count), do: 0
   defp backoff(_head, count), do: Crashes.backoff(count)
 
   defp lines(head) do

@@ -362,6 +362,18 @@ The workarounds:
 - Run a lane in a worktree prepared with its own `deps/`
   (`testing/FR-1028`), not on a shared `MIX_DEPS_PATH`.
 
+## Path lists and their repository
+
+A list of protected paths binds only its own repository, so a guard asks
+before it matches a pattern: exit 1 means PATH, through `..` and symlinks, is
+in no checkout of the list's repository, and the guard lets it pass
+(`verification/FR-1141`).
+(check: packages/gatehouse_openspec/test/claude_plugin_path_scope_test.exs)
+
+```bash
+"$CLAUDE_PLUGIN_ROOT/priv/claude_plugin/scripts/path-in-repo.sh" "$CLAUDE_PROJECT_DIR/.gatehouse.exs" "$PATH_TO_CHECK"
+```
+
 ## Gates
 
 The tiers, each step's place and the ratchets: [`gates.md`](gates.md). Every

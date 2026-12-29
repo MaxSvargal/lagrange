@@ -26,6 +26,12 @@
 {% if acct.lane_reports is defined %}
   lane_reports: {{ acct.lane_reports | to_json }},
 {% endif %}
+{% if acct.lane_queue is defined %}
+  lane_queue: {{ acct.lane_queue | to_json }},
+{% endif %}
+{% if lagrange_loop_repos | default([]) %}
+  mirrors: [{% for row in lagrange_loop_repos %}"{{ lagrange_loop_mirror_root }}/{{ row.name }}.git"{{ '' if loop.last else ', ' }}{% endfor %}],
+{% endif %}
 {% if acct.plan is defined %}
   plan: :{{ acct.plan }},
 {% endif %}

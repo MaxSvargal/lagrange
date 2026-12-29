@@ -8,7 +8,7 @@ defmodule Mix.Tasks.Gatehouse.Person do
   runbooks until the orchestrator approves them; `Gatehouse.Person.Queue`. `run` runs a change's
   person steps under the recorded standing grant, `Gatehouse.Person.Run`.
 
-      mix gatehouse.person RUNBOOK
+      mix gatehouse.person RUNBOOK [--dry-run]
       mix gatehouse.person run CHANGE [--file person/FILE] [--dry-run]
       mix gatehouse.person queue add RUNBOOK
       mix gatehouse.person queue approve NAME
@@ -16,8 +16,12 @@ defmodule Mix.Tasks.Gatehouse.Person do
       mix gatehouse.person queue run
       mix gatehouse.person queue install [--print]
 
-  Each step prints `step N KIND exit E Ss`, also appended to `RUNBOOK.log`;
-  the summary line comes last. Exits 1 when it stopped, 2 when the runbook
+  Each step prints `step N KIND exit E Ss`, also appended to `RUNBOOK.log`,
+  or `skipped` when the tree already holds its result; the summary line
+  comes last. `RUNBOOK --dry-run` runs every step but `push` on a throwaway
+  clone and leaves the directory alone (`coding-loop/FR-2163`); a runbook of
+  the queue is rehearsed by its path. `run CHANGE --dry-run` lists the steps
+  and runs none. Exits 1 when it stopped, 2 when the runbook
   cannot run or a queue command is refused. `queue run` exits 0 also while
   another runner holds the queue (`coding-loop/FR-687`).
   """
@@ -26,7 +30,7 @@ defmodule Mix.Tasks.Gatehouse.Person do
   alias Gatehouse.Person.{Queue, Runbook}
 
   @usage """
-  usage: mix gatehouse.person RUNBOOK
+  usage: mix gatehouse.person RUNBOOK [--dry-run]
          mix gatehouse.person run CHANGE [--file person/FILE] [--dry-run]
          mix gatehouse.person queue add RUNBOOK | approve NAME | status | run | install [--print]\
   """
@@ -68,9 +72,15 @@ defmodule Mix.Tasks.Gatehouse.Person do
     end
   end
 
-  def run([path]), do: finished(Runbook.run(path, fn line -> Mix.shell().info(line) end))
+  def run(argv) do
+    case OptionParser.parse(argv, strict: [dry_run: :boolean]) do
+      {opts, [path], []} ->
+        finished(Runbook.run(path, fn line -> Mix.shell().info(line) end, opts))
 
-  def run(_args), do: refuse(@usage)
+      _ ->
+        refuse(@usage)
+    end
+  end
 
   defp finished({:ok, _}), do: :ok
   defp finished({:stopped, _, _, _, _}), do: exit({:shutdown, 1})

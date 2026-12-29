@@ -96,6 +96,30 @@ defmodule Gatehouse.OpenSpec.HooksCheckTest do
     for input <- report.inputs, do: assert(text =~ input)
   end
 
+  @tag subject: "verification/FR-1052/person-gated"
+  test "quoting a person-gated command passes and a hook that refuses it is named", ctx do
+    File.write!(
+      Path.join(ctx.root, ".gatehouse.exs"),
+      "[extensions: [Gatehouse.OpenSpec], openspec: [person_gated: [~w(mix lagrange.loop accept)]]]\n"
+    )
+
+    Gatehouse.OpenSpec.PersonGate.export(ctx.root)
+    quoted = [~s(echo "mix lagrange.loop accept"), "grep -rn 'mix lagrange.loop accept' docs"]
+
+    assert {:ok, report} = check(ctx)
+    assert quoted -- report.inputs == []
+
+    refuser =
+      script!(Path.join(ctx.root, ".claude/refuse.sh"), """
+      #!/usr/bin/env bash
+      if grep -q 'lagrange.loop accept'; then exit 2; fi
+      """)
+
+    json!(Path.join(ctx.root, ".claude/settings.json"), %{hooks: bash_hook(refuser)})
+    assert {:error, findings} = check(ctx)
+    assert Enum.map(findings, & &1.input) == quoted
+  end
+
   @tag scenario: "verification/FR-1052/S2"
   test "verification/FR-1052/S2 a hook that reads command text", ctx do
     refuser = script!(Path.join(ctx.root, ".claude/refuse.sh"), @refuser)

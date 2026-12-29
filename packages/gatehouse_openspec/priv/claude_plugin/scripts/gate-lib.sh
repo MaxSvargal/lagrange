@@ -2,6 +2,87 @@
 # Shared by the plugin's hook scripts (testing/FR-1033, verification/FR-1300).
 # Sourced, never run.
 
+# The awk functions that split a Bash command into words[0..n-1]: SEP between
+# commands, OPEN and CLOSE for parentheses. D marks an unquoted `$`, B a `$( )`
+# or a backquote. Parsing is approximate: words split on blanks outside
+# quotes, commands on ; & | ( ) and newlines.
+# shellcheck disable=SC2016
+shell_words='
+    function flush() {
+      if (tok != "" || quoted) words[n++] = tok
+      tok = ""; quoted = 0
+    }
+    # A $( ... ) from text position i, its parentheses balanced, kept as
+    # written behind B; returns the position of its closing parenthesis.
+    function subst(i,    depth, c) {
+      tok = tok B "$("
+      depth = 1
+      for (i += 2; i <= len && depth > 0; i++) {
+        c = substr(text, i, 1)
+        if (c == "(") depth++
+        else if (c == ")") depth--
+        tok = tok c
+      }
+      return i - 1
+    }
+    function backquote(i,    e) {
+      e = index(substr(text, i + 1), "`")
+      if (e == 0) e = len - i + 1
+      tok = tok B substr(text, i, e + 1)
+      return i + e
+    }
+    { text = text (NR > 1 ? "\n" : "") $0 }
+    function split_words(    i, c, q) {
+      D = "\001"; B = "\002"
+      SEP = SUBSEP; OPEN = SUBSEP "("; CLOSE = SUBSEP ")"
+      n = 0; tok = ""; quoted = 0; q = ""
+      len = length(text)
+      for (i = 1; i <= len; i++) {
+        c = substr(text, i, 1)
+        if (q == "\047") { if (c == "\047") q = ""; else tok = tok c; continue }
+        if (c == "$" && substr(text, i + 1, 1) == "(") { i = subst(i); continue }
+        if (c == "`") { i = backquote(i); continue }
+        if (c == "$") { tok = tok D; continue }
+        if (q == "\"") {
+          if (c == "\\" && i < len) { i++; tok = tok substr(text, i, 1); continue }
+          if (c == "\"") q = ""; else tok = tok c
+          continue
+        }
+        if (c == "\047" || c == "\"") { q = c; quoted = 1; continue }
+        if (c == "\\" && i < len) { i++; c = substr(text, i, 1); if (c != "\n") tok = tok c; continue }
+        if (c == " " || c == "\t") { flush(); continue }
+        if (c == "(") { flush(); words[n++] = OPEN; continue }
+        if (c == ")") { flush(); words[n++] = CLOSE; continue }
+        if (index(";&|\n", c)) { flush(); words[n++] = SEP; continue }
+        tok = tok c
+      }
+      flush()
+    }
+    function assignment(w) { return w ~ /^[A-Za-z_][A-Za-z0-9_]*=/ }
+    # A word that stands before a command and is not one.
+    function prefix(w) {
+      return w ~ /^(!|\{|if|then|else|elif|do|while|until|time|command|exec|nohup|env|export)$/
+    }
+'
+
+# Each command of the Bash command $1 as one line, its words joined by the
+# unit separator and a newline in a word written as the record separator, past
+# leading assignments and shell keywords.
+command_words() {
+  printf '%s' "$1" | awk "$shell_words"'
+    END {
+      split_words()
+      line = ""
+      for (i = 0; i <= n; i++) {
+        w = i < n ? words[i] : SEP
+        if (substr(w, 1, 1) == SUBSEP) { if (line != "") print line; line = ""; continue }
+        if (line == "" && (assignment(w) || prefix(w))) continue
+        gsub("\n", "\036", w); gsub(D, "$", w)
+        line = line (line == "" ? "" : "\037") w
+      }
+    }'
+}
+
 # The directory each `git ... commit` of a Bash command commits in, one per
 # line (verification/FR-1050): its -C options applied in order, each relative
 # to the one before, from the directory the last `cd` or `pushd` before it
@@ -9,16 +90,11 @@
 # it. `$NAME` and `${NAME}` outside single quotes expand from an assignment
 # (`NAME=value`, `export NAME=value`) earlier in the command, else from HOME.
 # A directory still naming a variable, a `$( )` or a backquote prints as
-# `unresolved:<the path as written>`. Parsing is approximate: words split on
-# blanks outside quotes, commands on ; & | ( ) and newlines.
+# `unresolved:<the path as written>`.
 commit_dirs() {
   local cwd=${2:-$PWD}
   case "$1" in *commit*) ;; *) return 0 ;; esac
-  printf '%s' "$1" | awk -v cwd="$cwd" -v home="${HOME:-}" '
-    function flush() {
-      if (tok != "" || quoted) words[n++] = tok
-      tok = ""; quoted = 0
-    }
+  printf '%s' "$1" | awk -v cwd="$cwd" -v home="${HOME:-}" "$shell_words"'
     function unresolved(s) { return index(s, D) || index(s, B) }
     function shown(s) { gsub(D, "$", s); gsub(B, "", s); return s }
     # Expands each $NAME and ${NAME} marked by D from vars, then HOME; any
@@ -61,51 +137,8 @@ commit_dirs() {
       for (j = 1; j <= k; j++) abs = abs "/" out[j]
       return abs == "" ? "/" : abs
     }
-    # A $( ... ) from text position i, its parentheses balanced, kept as
-    # written behind B; returns the position of its closing parenthesis.
-    function subst(i,    depth, c) {
-      tok = tok B "$("
-      depth = 1
-      for (i += 2; i <= len && depth > 0; i++) {
-        c = substr(text, i, 1)
-        if (c == "(") depth++
-        else if (c == ")") depth--
-        tok = tok c
-      }
-      return i - 1
-    }
-    function backquote(i,    e) {
-      e = index(substr(text, i + 1), "`")
-      if (e == 0) e = len - i + 1
-      tok = tok B substr(text, i, e + 1)
-      return i + e
-    }
-    { text = text (NR > 1 ? "\n" : "") $0 }
     END {
-      D = "\001"; B = "\002"
-      SEP = SUBSEP; OPEN = SUBSEP "("; CLOSE = SUBSEP ")"
-      n = 0; tok = ""; quoted = 0; q = ""
-      len = length(text)
-      for (i = 1; i <= len; i++) {
-        c = substr(text, i, 1)
-        if (q == "\047") { if (c == "\047") q = ""; else tok = tok c; continue }
-        if (c == "$" && substr(text, i + 1, 1) == "(") { i = subst(i); continue }
-        if (c == "`") { i = backquote(i); continue }
-        if (c == "$") { tok = tok D; continue }
-        if (q == "\"") {
-          if (c == "\\" && i < len) { i++; tok = tok substr(text, i, 1); continue }
-          if (c == "\"") q = ""; else tok = tok c
-          continue
-        }
-        if (c == "\047" || c == "\"") { q = c; quoted = 1; continue }
-        if (c == "\\" && i < len) { i++; c = substr(text, i, 1); if (c != "\n") tok = tok c; continue }
-        if (c == " " || c == "\t") { flush(); continue }
-        if (c == "(") { flush(); words[n++] = OPEN; continue }
-        if (c == ")") { flush(); words[n++] = CLOSE; continue }
-        if (index(";&|\n", c)) { flush(); words[n++] = SEP; continue }
-        tok = tok c
-      }
-      flush()
+      split_words()
 
       cur = resolve("/", cwd)
       depth = 0
@@ -116,12 +149,12 @@ commit_dirs() {
         if (w == OPEN) { stack[++depth] = cur; start = 1; continue }
         if (w == CLOSE) { if (depth > 0) cur = stack[depth--]; start = 1; continue }
         if (!start) continue
-        if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+        if (assignment(w)) {
           e = index(w, "=")
           vars[substr(w, 1, e - 1)] = expand(substr(w, e + 1))
           continue
         }
-        if (w ~ /^(!|\{|if|then|else|elif|do|while|until|time|command|exec|nohup|env|export)$/) continue
+        if (prefix(w)) continue
         start = 0
         if (w == "cd" || w == "pushd") {
           path = home
@@ -247,6 +280,22 @@ kit_export() {
   if kit=$(kit_path "$1"); then export LAGRANGE_PATH=$kit; fi
   return 0
 }
+
+# Runs `mix` with the arguments past $1 in checkout $1, on the deps and build
+# its preparation used and with its own kit checkout (verification/FR-1300).
+prepared_mix() (
+  cd "$1" || exit 1
+  prepared=_build/gatehouse_prepared
+  if [ -f "$prepared" ]; then
+    for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
+      value=$(sed -n "s/^$var=//p" "$prepared" | head -n 1)
+      if [ -n "$value" ]; then export "$var=$value"; else unset "$var"; fi
+    done
+  fi
+  kit_export "$1"
+  shift
+  mix "$@"
+)
 
 # Copies tree $1 to the absent $2 by gatehouse's one clone script
 # (testing/FR-2057), found beside this plugin, in the project ($dir) or in the

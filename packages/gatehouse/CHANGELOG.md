@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).
+- A runbook of `mix gatehouse.person` takes `approve ARG...` and `instruct ARG...`, a person's alone; `--dry-run` runs every step but `push` on a throwaway clone, and a step whose result the tree already holds is `skipped`, so a second run goes on where the first stopped (`coding-loop/FR-2163`). A `commit` with nothing to commit is so `skipped`, where it stopped the run before.
+- `Gatehouse.Clone.with_checkout/2` runs a function on a throwaway clone of a checkout: the same refs, index, hooks and uncommitted files, a warm build and no remote that takes a push.
 - `Gatehouse.Tests.SuiteChecks.tests/2` lists in `doubled` each tag key given twice at one level, and the tags above a `for` or `if` go to the first test inside it only.
 - CPU pressure holds no loop turn any more, only a gate run and a heavy run (`testing/FR-9330`): a turn needs one idle core, and turns waited for hours on a host with 14 of 64 cores idle.
 - `source_rules` refuses a recursive `cp` or `File.cp_r` of `deps` or `_build` in shell scripts and Elixir sources: use `Gatehouse.Tree.clone/2` or `priv/bin/gatehouse-clone-tree` (`testing/FR-2058`).
