@@ -15,7 +15,7 @@ lost it, has no test to fail.
 ## What Changes
 
 - The race kit takes an application and derives a race for each state change
-  of every state machine in it, guarded or not (`testing/FR-12200`). A new
+  of every state machine in it, guarded or not (`testing/FR-12210`). A new
   action is raced with no edit of the test, and a dropped guard fails.
 - A state change the kit cannot race is left out by name with a reason; one
   that is neither raced nor left out fails the suite (`testing/FR-12201`).
@@ -34,7 +34,7 @@ None.
 
 ### Modified Capabilities
 
-- `test-isolation`: adds `testing/FR-12200` and `testing/FR-12201`.
+- `test-isolation`: adds `testing/FR-12210` and `testing/FR-12201`.
 - `platform`: adds `platform/FR-378`.
 
 ## Non-Goals

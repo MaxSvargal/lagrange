@@ -4,13 +4,13 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: testing/FR-12200/S1
+  - id: testing/FR-12210/S1
     test: test/lagrange/resource/transitions_app_test.exs
     app: lagrange_resource
-  - id: testing/FR-12200/S2
+  - id: testing/FR-12210/S2
     test: test/lagrange/resource/transitions_app_test.exs
     app: lagrange_resource
-  - id: testing/FR-12200/S3
+  - id: testing/FR-12210/S3
     test: test/lagrange/resource/transitions_app_test.exs
     app: lagrange_resource
   - id: testing/FR-12201/S1
