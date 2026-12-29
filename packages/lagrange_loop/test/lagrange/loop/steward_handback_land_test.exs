@@ -156,6 +156,14 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> flunk("shipped") end)) == []
   end
 
+  test "a failed lane of another repository is left to that repository", ctx do
+    report(ctx, "theirs", ["theirs-FAILED no room"])
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {"", 0} end)) == []
+    assert last(ctx, "theirs") == "theirs-FAILED no room"
+    refute_received {:alert, _}
+  end
+
   test "a report the account cannot read stops no other hand-back", ctx do
     report(ctx, "locked", ["locked-DONE abc1234"])
     File.chmod!(Path.join(ctx.reports, "locked.report"), 0)

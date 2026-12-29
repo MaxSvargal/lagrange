@@ -50,7 +50,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {name, finish(root, dir, name, outcome, opts)}
       end
 
-    failed = Enum.map(failed(dir), &seen(root, dir, &1, opts))
+    failed =
+      for {name, why} <- failed(dir), ours?(root, name), do: seen(root, dir, {name, why}, opts)
+
     offered = for {name, tip} <- working(root, dir, opts), do: offer(root, dir, name, tip, opts)
     ended ++ failed ++ offered
   end
@@ -156,6 +158,15 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   defp lane?(root, name),
     do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "origin/lane/" <> name]))
+
+  # A lane that failed may never have pushed its branch.
+  defp ours?(root, name),
+    do:
+      lane?(root, name) or
+        match?(
+          {:ok, _},
+          Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/lane/" <> name])
+        )
 
   defp landed?(root, sha),
     do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", sha, "origin/main"]))
