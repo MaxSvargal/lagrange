@@ -73,6 +73,7 @@ defmodule Gatehouse.Tests.Reach do
           in_def: false,
           quoted: false,
           pattern: false,
+          step: nil,
           refs: %{},
           mods: %{},
           impls: [],
@@ -520,6 +521,13 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
+  defp resolve({:step, _step, name}, owner, path, ctx),
+    do: resolve({:task, name}, owner, path, ctx)
+
+  # `Gatehouse.CodeLinks.Declared` links these.
+  defp resolve({kind, _name}, _owner, _path, _ctx) when kind in [:run, :run_step, :string],
+    do: []
+
   defp resolve({:embed, pattern}, _owner, path, ctx) do
     ctx.root
     |> Path.join(Path.dirname(path))
@@ -633,9 +641,10 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
-  defp evaluates?(scan, :top), do: scan.evals
+  @doc false
+  def evaluates?(scan, :top), do: scan.evals
 
-  defp evaluates?(scan, local) do
+  def evaluates?(scan, local) do
     case scan.mods[owner(local)] do
       %{evals: evals} -> evals
       nil -> false
@@ -897,6 +906,12 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
+  defp w({:sigil_w, _, [{:<<>>, _, [text]}, _]}, env, st) when is_binary(text) do
+    words = String.split(text)
+    {env, st} = w(text, env, st)
+    {env, Enum.reduce(words, commands(st, words), &string(&2, &1))}
+  end
+
   defp w({:%, _, [target, map]}, env, st) do
     st =
       case expand(target, env) do
@@ -940,7 +955,13 @@ defmodule Gatehouse.Tests.Reach do
         full -> st |> ref({:call, full, fname}) |> ref({:call, env.scope ++ full, fname})
       end
 
-    w(args, env, st)
+    st =
+      if match?({:step, [name | _]} when is_atom(name), {fname, args}) and
+           expand(target, env) == [:Gatehouse, :Steps],
+         do: string(st, Atom.to_string(hd(args))),
+         else: st
+
+    arguments(args, env, st)
   end
 
   defp w({:__aliases__, _, _} = node, env, st) do
@@ -958,7 +979,7 @@ defmodule Gatehouse.Tests.Reach do
   defp w({name, _, args}, env, st) when is_atom(name) and is_list(args) do
     data? = name in @data or String.starts_with?(Atom.to_string(name), "sigil_")
     st = if data?, do: st, else: call(st, env, args)
-    w(args, env, ref(st, {:local, name}))
+    arguments(args, env, ref(st, {:local, name}))
   end
 
   defp w({form, _, args}, env, st) do
@@ -974,7 +995,7 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w(list, env, st) when is_list(list) do
-    {env, Enum.reduce(list, st, fn x, st -> elem(w(x, env, st), 1) end)}
+    {env, Enum.reduce(list, commands(st, list), fn x, st -> elem(w(x, env, st), 1) end)}
   end
 
   defp w(atom, env, st) when is_atom(atom) do
@@ -988,14 +1009,71 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w(bin, env, st) when is_binary(bin) do
-    cond do
-      path_literal?(bin) or dir_literal?(bin) -> {env, ref(st, {:lit, bin})}
-      task_name?(bin) and not st.pattern -> {env, ref(st, {:task, bin})}
-      true -> {env, st}
-    end
+    if path_literal?(bin) or dir_literal?(bin),
+      do: {env, ref(st, {:lit, bin})},
+      else: {env, string(st, bin)}
   end
 
   defp w(_other, env, st), do: {env, st}
+
+  # The arguments of a call or a literal that declares a gate step, by its literal name and a
+  # `run:`, name what that step runs (`testing/FR-12204`).
+  defp arguments(args, env, %{step: nil} = st) do
+    {env, st} = w(args, env, %{st | step: step_name(args)})
+    {env, %{st | step: nil}}
+  end
+
+  defp arguments(args, env, st), do: w(args, env, st)
+
+  defp step_name([name, {:mix, [_ | _]}, _opts]), do: literal_name(name)
+
+  defp step_name(args) do
+    cond do
+      run?(args) -> Enum.find_value(args, &(match?({:name, _}, &1) and literal_name(elem(&1, 1))))
+      run?(List.last(args)) -> literal_name(hd(args))
+      true -> nil
+    end
+  end
+
+  defp run?(opts), do: is_list(opts) and Enum.any?(opts, &match?({:run, _}, &1))
+
+  defp literal_name(name) when is_binary(name), do: name
+  defp literal_name(name) when is_atom(name) and name != nil, do: Atom.to_string(name)
+  defp literal_name(_name), do: nil
+
+  defp string(%{pattern: true} = st, _bin), do: st
+
+  defp string(st, bin) do
+    cond do
+      not task_name?(bin) -> if words?(bin), do: ref(st, {:string, bin}), else: st
+      st.step -> ref(st, {:step, st.step, bin})
+      true -> ref(st, {:task, bin})
+    end
+  end
+
+  defp words?(bin),
+    do: byte_size(bin) < 100 and Regex.match?(~r"\A[\w.-]+([ /][\w.-]+){0,4}\z", bin)
+
+  # The task a command line runs, and the steps `gatehouse.step` does.
+  defp commands(%{pattern: true} = st, _list), do: st
+
+  defp commands(st, list) do
+    case Enum.drop_while(list, &(&1 not in ["mix", "gatehouse.step"])) do
+      [command, next | rest] ->
+        kind = if command == "mix", do: :run, else: :run_step
+        name = first(next)
+        st = if name, do: ref(st, {kind, name}), else: st
+        commands(st, [next | rest])
+
+      _ ->
+        st
+    end
+  end
+
+  defp first(name) when is_binary(name), do: name
+  defp first([head | _]), do: first(head)
+  defp first({:|, _, [head, _]}), do: first(head)
+  defp first(_ast), do: nil
 
   # A string a pattern holds is compared, not run, until a call in it takes one.
   defp pattern(ast, env, %{pattern: outer} = st),
@@ -1064,7 +1142,8 @@ defmodule Gatehouse.Tests.Reach do
       byte_size(binary) < 100 and
         Regex.match?(~r/\A[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*\z/, binary)
 
-  defp task_names(mods) do
+  @doc false
+  def task_names(mods) do
     for [:Mix, :Tasks | [_ | _] = rest] = m <- Map.keys(mods),
         into: %{},
         do: {Enum.map_join(rest, ".", &Macro.underscore(Atom.to_string(&1))), m}

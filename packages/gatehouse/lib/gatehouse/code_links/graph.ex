@@ -2,12 +2,14 @@ defmodule Gatehouse.CodeLinks.Graph do
   @moduledoc """
   The links between the nodes of `testing/FR-1296`, each with its sources
   (`testing/FR-12203`): those between code from the compiler's records, those
-  to attributes, docs and files from the text. A file with no record takes
+  to attributes, docs and files from the text, and those only a declaration or a
+  string gives from `Gatehouse.CodeLinks.Declared`. A file with no record takes
   the module links of `testing/FR-001`, and a place no link can follow is
   listed (`testing/FR-12205`). All of a module is `{path, {:all, module}}`,
   one node for each file that defines it.
   """
 
+  alias Gatehouse.CodeLinks.Declared
   alias Gatehouse.CodeLinks.Unresolved
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Reach
@@ -46,6 +48,7 @@ defmodule Gatehouse.CodeLinks.Graph do
     {code, projects} = Map.split(records, Map.keys(reach.scans))
     bare = Map.drop(reach.scans, Map.keys(code))
     places = places(reach, code, bare)
+    finders = Declared.finders(code)
 
     links =
       Enum.concat([
@@ -53,6 +56,17 @@ defmodule Gatehouse.CodeLinks.Graph do
         Enum.flat_map(bare, &unrecorded(&1, places)),
         text(reach),
         configured(closure, projects, places),
+        for(
+          {from, path, module} <- Declared.found(code, finders),
+          node <- code_node(from, path),
+          to <- nodes({module, :all}, nil, places),
+          do: {node, to, :declared}
+        ),
+        for(
+          {node, to} <- Declared.strings(closure),
+          to <- if(is_list(elem(to, 0)), do: named(to, places), else: [to]),
+          do: {node, to, :source}
+        ),
         for(
           {from, to, source} <- given,
           node <- nodes(from, nil, places),
@@ -67,7 +81,7 @@ defmodule Gatehouse.CodeLinks.Graph do
       unresolved:
         for(
           {path, line, what} <-
-            code |> Enum.flat_map(&Unresolved.places(&1, closure.root)) |> Enum.sort(),
+            code |> Enum.flat_map(&Unresolved.places(&1, finders, closure.root)) |> Enum.sort(),
           do: "#{path}:#{line}: #{what}"
         )
     }
@@ -122,6 +136,8 @@ defmodule Gatehouse.CodeLinks.Graph do
     for path <- paths, do: {path, local(what, parts, defining[path].names)}
   end
 
+  defp named({parts, what}, places), do: located(parts, what, nil, places)
+
   defp local(what, parts, _names) when what in [:all, :body], do: {what, parts}
 
   defp local({name, _arity}, parts, names) do
@@ -142,6 +158,7 @@ defmodule Gatehouse.CodeLinks.Graph do
 
     links =
       for {from, kind, to, _line} <- record.links,
+          kind != :find,
           from <- from(from, kind, driven),
           node <- code_node(from, path),
           to <- nodes(to, path, places),

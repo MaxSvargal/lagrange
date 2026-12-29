@@ -1,25 +1,30 @@
 defmodule Gatehouse.CodeLinks.Record do
   @moduledoc """
   What the compiler found in one source file (`testing/FR-12202`): its
-  modules with their functions and behaviours, and its links. A record is a
+  modules with their functions, behaviours and finders, and its links. A record is a
   file whose name is its key: the format, the Elixir and OTP versions, the
   lock and the source file, then the paths in `deps`, then what they hold.
   """
 
   alias Gatehouse.CodeLinks.Definitions
 
-  @format 1
+  @format 2
 
   @enforce_keys [:file]
   defstruct [:file, deps: [], modules: [], links: []]
 
   @typedoc "`{nil, :body}` is code outside a module, `{:application, app}` a configuration."
   @type from :: {module() | nil, {atom(), arity()} | :body} | {:application, atom()}
-  @typedoc "`:name` is a module named as a value."
+  @typedoc """
+  `:name` is a module named as a value, `:find` a call whose one argument is
+  the literal query of a finder (`testing/FR-12204`).
+  """
   @type link ::
           {from(), :call | :macro, {module(), {atom(), arity()}}, non_neg_integer() | nil}
           | {from(), :struct, {module(), :body}, non_neg_integer() | nil}
           | {from(), :name, {module(), :all}, non_neg_integer() | nil}
+          | {from(), :find, {module(), {atom(), query()}}, non_neg_integer() | nil}
+  @type query :: {:behaviour, module()} | {:exports, {atom(), arity()}}
   @typedoc """
   `deps` are the files `file` depends on at compile time; of a file it only
   imports functions from, the public functions count.
@@ -31,7 +36,8 @@ defmodule Gatehouse.CodeLinks.Record do
             %{
               name: module(),
               functions: [{:def | :defp | :defmacro | :defmacrop, atom(), arity()}],
-              behaviours: [module()]
+              behaviours: [module()],
+              finders: [{atom(), arity()}]
             }
           ],
           links: [link()]

@@ -16,7 +16,7 @@ defmodule Gatehouse.CodeLinks.Definitions do
     end
   end
 
-  @doc "The functions and behaviours of `module`."
+  @doc "The functions, behaviours and finders (`testing/FR-12204`) of `module`."
   @spec module(module(), map()) :: map()
   def module(module, map) do
     %{
@@ -27,7 +27,8 @@ defmodule Gatehouse.CodeLinks.Definitions do
               base(function) == function,
               do: {kind, name, arity}
         ),
-      behaviours: Keyword.get_values(map.attributes, :behaviour)
+      behaviours: Keyword.get_values(map.attributes, :behaviour),
+      finders: Keyword.get_values(map.attributes, :gatehouse_finder)
     }
   end
 
@@ -64,7 +65,8 @@ defmodule Gatehouse.CodeLinks.Definitions do
     aliased = for {{_, _, :alias, module, line}, _} <- events, into: %{}, do: {module, line}
     run = for event <- events, link = run(event, from), do: link
 
-    held = for {kind, to, line} <- found, kind != :given, do: {from, kind, to, line}
+    held =
+      for {kind, to, line} <- found, kind != :given, do: {from, kind, own(to, from), line}
 
     given =
       for {:given, module, line} <- found,
@@ -150,8 +152,10 @@ defmodule Gatehouse.CodeLinks.Definitions do
   end
 
   defp walk({{:., _, [module, name]}, meta, args}, line, acc)
-       when is_atom(module) and is_atom(name),
-       do: walk(args, meta[:line] || line, acc)
+       when is_atom(module) and is_atom(name) do
+    line = meta[:line] || line
+    walk(args, line, asked(args, {module, name}, line) ++ acc)
+  end
 
   defp walk({:cond, meta, [[do: clauses]]}, line, acc),
     do: conditions(clauses, meta[:line] || line, acc)
@@ -174,7 +178,7 @@ defmodule Gatehouse.CodeLinks.Definitions do
 
   defp walk({name, meta, args}, line, acc) when is_list(meta) and is_list(args) do
     line = meta[:line] || line
-    acc = if is_atom(name), do: acc, else: walk(name, line, acc)
+    acc = if is_atom(name), do: asked(args, {nil, name}, line) ++ acc, else: walk(name, line, acc)
     walk(args, line, acc)
   end
 
@@ -190,6 +194,16 @@ defmodule Gatehouse.CodeLinks.Definitions do
     do: if(module?(node), do: [{:name, {node, :all}, line} | acc], else: acc)
 
   defp walk(_node, _line, acc), do: acc
+
+  # A literal query, which a finder answers (`testing/FR-12204`).
+  defp asked([[{kind, wanted}]], {module, name}, line)
+       when (kind == :behaviour and is_atom(wanted)) or (kind == :exports and is_tuple(wanted)),
+       do: [{:find, {module, {name, {kind, wanted}}}, line}]
+
+  defp asked(_args, _callee, _line), do: []
+
+  defp own({nil, asked}, {module, _function}), do: {module, asked}
+  defp own(to, _from), do: to
 
   defp rescued([{:in, _, [_variable, modules]}]), do: modules(modules)
   defp rescued(_any), do: []

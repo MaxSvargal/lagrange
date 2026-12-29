@@ -30,7 +30,7 @@ defmodule Gatehouse.Tests.Closure do
 
   @scan 6
   @dep_scan {@scan, :refs}
-  @reach_scan 8
+  @reach_scan 9
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."

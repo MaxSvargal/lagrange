@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`).
 - `Gatehouse.Executable.seat_built?/1` says whether a `mix` resolves to `lagrange-mix` (`coding-loop/FR-2128`).
 - `Gatehouse.Tests.SuiteChecks.tests/2` lists in `doubled` each tag key given twice at one level, and the tags above a `for` or `if` go to the first test inside it only.
 - CPU pressure holds no loop turn any more, only a gate run and a heavy run (`testing/FR-9330`): a turn needs one idle core, and turns waited for hours on a host with 14 of 64 cores idle.

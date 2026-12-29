@@ -154,6 +154,7 @@ fun Lagrange.Config.product_fact/2
 fun Lagrange.Config.product_name/0
 fun Lagrange.Config.product_slug/0
 fun Lagrange.Config.seam!/2
+fun Lagrange.Discovery.modules/1
 fun Lagrange.Env.all/0
 fun Lagrange.Env.child/0
 fun Lagrange.Env.get/1
@@ -247,6 +248,7 @@ fun Lagrange.Verification.Runtime.record/1
 module Lagrange.AshOpts
 module Lagrange.Checksum
 module Lagrange.Config
+module Lagrange.Discovery
 module Lagrange.Env
 module Lagrange.Extension
 module Lagrange.Extension.Points

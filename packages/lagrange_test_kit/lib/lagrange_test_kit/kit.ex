@@ -44,18 +44,20 @@ defmodule LagrangeTestKit.Kit do
 
   @doc "The kits among the modules of the loaded applications, sorted."
   @spec all() :: [module()]
-  def all do
-    kits =
-      for {app, _desc, _vsn} <- Application.loaded_applications(),
-          kit_app?(app),
-          {:ok, modules} = :application.get_key(app, :modules),
-          module <- modules,
-          Code.ensure_loaded?(module),
-          implements?(module, __MODULE__),
-          uniq: true,
-          do: module
+  def all, do: Enum.sort(modules(behaviour: __MODULE__))
 
-    Enum.sort(kits)
+  # The kit's own finder (`testing/FR-12204`): it depends on no package that holds one.
+  Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)
+  @gatehouse_finder {:modules, 1}
+  defp modules(behaviour: behaviour) do
+    for {app, _desc, _vsn} <- Application.loaded_applications(),
+        kit_app?(app),
+        {:ok, modules} = :application.get_key(app, :modules),
+        module <- modules,
+        Code.ensure_loaded?(module),
+        implements?(module, behaviour),
+        uniq: true,
+        do: module
   end
 
   @doc false
