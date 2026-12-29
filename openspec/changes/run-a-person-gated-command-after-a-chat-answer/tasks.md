@@ -22,7 +22,10 @@
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_person_gate_test.exs -- "a failed export keeps the gate, grants no permission and is not repeated"
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- a prepared checkout does not export
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "a checkout with person-gated commands exports them, prepared or not"
-- [ ] 1.4 Add the gated words to the corpus of `mix gatehouse.hooks.check` (`verification/FR-1052`) so a read-only command quoting them passes every `Bash` hook; verify `rg -n "person_gated" packages/gatehouse_openspec/lib` finds the corpus source and the check's test passes. Oracle: a corpus without the quoted forms misses a hook that refuses `echo "mix lagrange.loop accept"`.
+- [x] 1.4 Add the gated words to the corpus of `mix gatehouse.hooks.check` (`verification/FR-1052`) so a read-only command quoting them passes every `Bash` hook; verify `rg -n "person_gated" packages/gatehouse_openspec/lib` finds the corpus source and the check's test passes. Oracle: a corpus without the quoted forms misses a hook that refuses `echo "mix lagrange.loop accept"`.
+  Verify: `lagrange-lane-run lagrange files:packages/gatehouse_openspec/test/gatehouse/open_spec/hooks_check_test.exs`; `rg -n person_gated packages/gatehouse_openspec/lib` names `hooks_check.ex`.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/hooks_check.ex -- the corpus without the quoted person-gated forms
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/hooks_check_test.exs -- "quoting a person-gated command passes and a hook that refuses it is named"
 
 ## 2. The scope
 
