@@ -94,6 +94,7 @@ defmodule Gatehouse.OpenSpec do
     do:
       Gatehouse.OpenSpec.ArchiveMove.written(root, fork, paths) ++
         Gatehouse.OpenSpec.ApproveReplay.written(root, fork, paths) ++
+        Gatehouse.OpenSpec.ApproveReplay.staged(root, paths) ++
         Gatehouse.OpenSpec.AshSync.written(root, fork, paths)
 
   @doc """

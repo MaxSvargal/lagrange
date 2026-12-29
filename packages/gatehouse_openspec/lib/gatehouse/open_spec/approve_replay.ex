@@ -3,7 +3,8 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
   The read-only paths an approval wrote (`verification/FR-9156`): a path
   under an open change's directory that every commit changing it since the
   fork leaves exactly as `Gatehouse.OpenSpec.Approve` writes it, replayed
-  over a copy of that commit's parent.
+  over a copy of that commit's parent, or that the index holds so over HEAD
+  (`verification/FR-9170`).
   """
   @moduledoc tier: :public
 
@@ -32,6 +33,40 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
         do: path
   end
 
+  @doc """
+  The paths among `paths`, relative to `root`, of an approval that is staged
+  and not committed: all of them, or none unless the index is exactly what
+  approving every open change it touches makes of HEAD. None for an `agent`
+  or a `runner` (`Gatehouse.Actor.current/0`), who approve nothing. A
+  product's own read-only step calls it as `readonly` does.
+  """
+  @spec staged(Path.t(), [String.t()]) :: [String.t()]
+  def staged(root, paths) do
+    changes = Tree.changes_dir(Gatehouse.OpenSpec.settings(root)[:root])
+
+    with false <- paths == [] or Gatehouse.Actor.current() in [:agent, :runner],
+         {:ok, out} <- git(root, ~w(diff --cached --no-renames --name-only HEAD)),
+         [_ | _] = touched <- String.split(out, "\n", trim: true),
+         names = Enum.map(touched, &change(&1, changes)),
+         true <- Enum.all?(names) do
+      replay(root, "HEAD", names, fn tmp ->
+        if index?(root, tmp),
+          do: for(path <- paths, path in touched, index?(root, root, path), do: path),
+          else: []
+      end)
+    else
+      _ -> []
+    end
+  end
+
+  # Whether the index holds exactly the files of `tree`, or its `path`.
+  defp index?(root, tree, path \\ ".") do
+    at = ["--work-tree=" <> Path.expand(tree)]
+
+    git(root, at ++ ["diff", "--name-only", "--", path]) == {:ok, ""} and
+      git(root, at ++ ["ls-files", "--others", "--exclude-standard", "--", path]) == {:ok, ""}
+  end
+
   defp change(path, changes) do
     with "/" <> rest <- String.replace_prefix(path, changes, ""),
          [name, _] when name != "archive" <- String.split(rest, "/", parts: 2) do
@@ -51,14 +86,24 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
   defp clean?(root, path), do: git(root, ["status", "--porcelain", "--", path]) == {:ok, ""}
 
   defp replayed(root, changes, sha) do
+    with {:ok, out} <-
+           git(root, ["diff-tree", "-r", "--no-renames", "--name-only", "#{sha}^", sha]),
+         touched = String.split(out, "\n", trim: true),
+         [_ | _] = names <- touched |> Enum.map(&change(&1, changes)) |> Enum.filter(& &1) do
+      replay(root, "#{sha}^", names, fn tmp ->
+        for path <- touched, change(path, changes), same?(root, sha, path, tmp), do: path
+      end)
+    else
+      _ -> []
+    end
+  end
+
+  # What `fun` gives for a copy of the tree of `parent` with the changes `names` approved.
+  defp replay(root, parent, names, fun) do
     tmp = Gatehouse.TempPath.path("gatehouse-approve")
 
     try do
-      with {:ok, out} <-
-             git(root, ["diff-tree", "-r", "--no-renames", "--name-only", "#{sha}^", sha]),
-           touched = String.split(out, "\n", trim: true),
-           [_ | _] = names <- touched |> Enum.map(&change(&1, changes)) |> Enum.filter(& &1),
-           :ok <- parent_tree(root, sha, tmp),
+      with :ok <- copy(root, parent, tmp),
            {:ok, _} <-
              Approve.approve(tmp, Enum.uniq(names),
                by: :person,
@@ -66,7 +111,7 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
                person: "replay",
                reapprove: true
              ) do
-        for path <- touched, change(path, changes), same?(root, sha, path, tmp), do: path
+        fun.(tmp)
       else
         _ -> []
       end
@@ -77,11 +122,11 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
     end
   end
 
-  defp parent_tree(root, sha, tmp) do
+  defp copy(root, parent, tmp) do
     File.mkdir_p!(tmp)
     tar = Path.join(tmp, "parent.tar")
 
-    with {:ok, _} <- git(root, ["archive", "--format=tar", "-o", tar, "#{sha}^"]),
+    with {:ok, _} <- git(root, ["archive", "--format=tar", "-o", tar, parent]),
          {_, 0} <- System.cmd("tar", ["-xf", tar, "-C", tmp], stderr_to_stdout: true) do
       File.rm!(tar)
     else
