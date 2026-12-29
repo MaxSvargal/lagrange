@@ -39,7 +39,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     echo "$*" >> #{dir}/calls
     case "$1" in
       format) exec #{System.find_executable("mix")} format ;;
-      write_gen) ls lib > gen.txt ;;
+      write_gen) ls lib > gen.txt; if grep -rq BROKEN lib; then exit 1; fi ;;
       compile) [ -x #{dir}/on_compile ] && #{dir}/on_compile; exit 0 ;;
       gatehouse.heavy) echo run-7 ;;
       gatehouse.static) if grep -rn RED lib; then exit 1; fi ;;
@@ -204,6 +204,18 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one lane\/three$/))
     refute GitFixture.git!(ctx.remote, ["branch", "--contains", red]) =~ "main"
     assert show(ctx, "gen.txt") == "0\n"
+  end
+
+  @tag scenario: "landing/FR-011/S2"
+  test "a branch that breaks a writer leaves nothing in the tree of the others", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n", "gen.txt" => "1\n"})
+    lane!(ctx, "lane/red", %{"lib/red.ex" => "# BROKEN\n"})
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(lane/one lane/red))
+
+    assert Enum.any?(lines, &(&1 =~ "RED lane/red: regenerate: red"))
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
+    assert show(ctx, "gen.txt") == "a.ex\nb.ex\n"
   end
 
   @tag scenario: "landing/FR-011/S3"
