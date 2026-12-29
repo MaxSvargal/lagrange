@@ -6,7 +6,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   `openspec: [proposed_contract:]` names one, becomes its `contract.yaml`.
   A change that fails is named with the reason and left as it was; the
   rest are approved. With `commit: true` the run is one commit whose
-  trailers name who approved, under which rule, and the person.
+  trailers name who approved, under which rule, and the person
+  (`verification/FR-9172`). What HEAD lacks of the changes goes into a
+  commit before it, made without hooks: the gate runs once, on the approval.
+  A refused commit leaves the files, the index and HEAD as they were and
+  every change `refused`.
 
   `by:` says who approves: `:person` (by name), `:orchestrator`, which
   leaves to the person what `Gatehouse.OpenSpec.Escalation` names, or
@@ -32,9 +36,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   lacks are removed (`verification/FR-1213`); only a person's run on one
   change may narrow, else `approve.narrow_actor`,
   and `check:` (`false`): with `true` it decides the same way for any
-  actor, writes nothing and commits nothing, so `approved:` names what
-  would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
-  commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
+  actor, makes the commit with its hooks on a throwaway clone alone
+  (`Gatehouse.Clone.with_checkout/2`), and writes nothing here, so
+  `approved:` names what would be approved. It returns
+  `{:ok, %{approved:, refused:, fixes:, commit:}}`,
+  `fixes:` holding the `Gatehouse.Refusal` key of each refused
   change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
   findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
   their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
@@ -93,6 +99,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     reapprove? = Keyword.get(opts, :reapprove, false)
     narrow? = Keyword.get(opts, :narrow, false)
     names = Enum.uniq(names)
+    commit? = Keyword.get(opts, :commit, false) and not check?
 
     with :ok <- narrow_actor(narrow?, by, if(check?, do: :person, else: actor), names),
          :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
@@ -103,52 +110,116 @@ defmodule Gatehouse.OpenSpec.Approve do
       changes = Map.new(tree.changes, &{&1.id, &1})
       rows = Map.new(Status.rows(tree, settings), &{&1.id, &1})
 
-      {approved, refused} =
-        names
-        |> Enum.map(
-          &{&1,
-           refusal(root, settings, {by, reapprove?, check?, narrow?}, changes[&1], rows[&1], &1)}
-        )
-        |> Enum.split_with(fn {_name, decided} -> match?({:plan, _}, decided) end)
+      dirs = for name <- names, change = changes[name], do: change.dir
+      how = {by, reapprove?, check?, narrow?}
 
-      plans = for {name, {:plan, plan}} <- approved, into: %{}, do: {name, plan}
-      approved = for {name, _} <- approved, do: changes[name]
+      undoing(root, dirs, commit?, fn undo ->
+        {approved, refused} =
+          names
+          |> Enum.map(&{&1, refusal(root, settings, how, changes[&1], rows[&1], &1)})
+          |> Enum.split_with(fn {_name, decided} -> match?({:plan, _}, decided) end)
 
-      guards =
-        for c <- approved, ids = Guards.touched(root, c), ids != [], into: %{}, do: {c.id, ids}
+        plans = for {name, {:plan, plan}} <- approved, into: %{}, do: {name, plan}
+        approved = for {name, _} <- approved, do: changes[name]
 
-      paths =
-        if check?,
-          do: [],
-          else:
-            Enum.flat_map(
-              approved,
-              &write(root, settings, &1, {plans[&1.id], guards[&1.id] || []})
-            )
+        guards =
+          for c <- approved,
+              ids = Guards.touched(root, c),
+              ids != [],
+              into: %{},
+              do: {c.id, ids}
 
-      commit =
-        if opts[:commit] && paths != [],
-          do:
-            commit(
-              root,
-              approved,
-              by,
-              person,
-              amends(approved, plans) ++ Keyword.get(opts, :trailers, [])
-            ),
-          else: nil
+        write = fn ->
+          Enum.flat_map(
+            approved,
+            &write(root, settings, &1, {plans[&1.id], guards[&1.id] || []})
+          )
+        end
 
-      {:ok,
-       %{
-         approved: Enum.map(approved, & &1.id),
-         refused: for({name, {_key, why}} <- refused, do: {name, why}),
-         fixes: for({_name, {key, _why}} <- refused, do: key),
-         ready: Enum.flat_map(approved, &Ready.change(root, &1.id)),
-         unbacked: unbacked(tree, settings, approved),
-         guards: guards,
-         commit: commit
-       }}
+        trailers = amends(approved, plans) ++ Keyword.get(opts, :trailers, [])
+
+        outcome =
+          cond do
+            approved == [] -> {:ok, nil}
+            check? -> rehearse(root, approved, opts)
+            commit? -> commit(root, approved, trailers(by, person, trailers), write, undo)
+            true -> with(_ <- write.(), do: {:ok, nil})
+          end
+
+        {approved, refused, commit} = settle(outcome, approved, refused)
+
+        {:ok,
+         %{
+           approved: Enum.map(approved, & &1.id),
+           refused: for({name, {_key, why}} <- refused, do: {name, why}),
+           fixes: for({_name, {key, _why}} <- refused, do: key),
+           ready: Enum.flat_map(approved, &Ready.change(root, &1.id)),
+           unbacked: unbacked(tree, settings, approved),
+           guards: Map.take(guards, Enum.map(approved, & &1.id)),
+           commit: commit
+         }}
+      end)
     end
+  end
+
+  defp settle({:ok, commit}, approved, refused), do: {approved, refused, commit}
+
+  defp settle({:error, why}, [first | rest], refused) do
+    others = for c <- rest, do: {c.id, {"approve.commit_refused", "refused with #{first.id}"}}
+    {[], [{first.id, {"approve.commit_refused", why}} | others] ++ refused, nil}
+  end
+
+  # verification/FR-9172: the same approval, with its commit and its hooks, on a clone.
+  defp rehearse(root, approved, opts) do
+    opts =
+      opts
+      |> Keyword.merge(check: false, commit: true, actor: :person)
+      |> Keyword.put_new_lazy(:person, fn -> Gatehouse.Person.git(root) end)
+
+    rehearsed =
+      Gatehouse.Clone.with_checkout(
+        root,
+        &approve(&1, Enum.map(approved, fn c -> c.id end), opts)
+      )
+
+    case rehearsed do
+      {:ok, %{refused: []}} -> {:ok, nil}
+      {:ok, %{refused: [{_id, why} | _]}} -> {:error, why}
+      {:error, why} -> {:error, why}
+    end
+  end
+
+  # Calls `fun` with a function that puts `dirs`, the index and HEAD back as they are now;
+  # an exception calls it too.
+  defp undoing(_root, _dirs, false, fun), do: fun.(fn -> :ok end)
+
+  defp undoing(root, dirs, true, fun) do
+    Gatehouse.TempPath.with_path("gatehouse-approve", fn kept ->
+      head = git!(root, ["rev-parse", "HEAD"]) |> String.trim()
+      index = git!(root, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
+      saved = [{String.trim(index), "index"} | for(d <- dirs, do: {Path.join(root, d), d})]
+      for {from, to} <- saved, do: put_back(from, Path.join(kept, to))
+
+      undo = fn ->
+        for {to, from} <- saved, do: put_back(Path.join(kept, from), to)
+        git!(root, ["update-ref", "-m", "approve: refused", "HEAD", head])
+        :ok
+      end
+
+      try do
+        fun.(undo)
+      rescue
+        error ->
+          undo.()
+          reraise error, __STACKTRACE__
+      end
+    end)
+  end
+
+  defp put_back(from, to) do
+    File.rm_rf!(to)
+    File.mkdir_p!(Path.dirname(to))
+    {_, 0} = Gatehouse.Clone.copy(from, to)
   end
 
   # verification/FR-1212: an approval that changes an approved contract names its kind and each change.
@@ -391,37 +462,60 @@ defmodule Gatehouse.OpenSpec.Approve do
     yaml ++ applied ++ tiered
   end
 
-  defp commit(root, changes, by, person, extra) do
+  defp commit(root, changes, trailers, write, undo) do
+    ids = Enum.map(changes, & &1.id)
     dirs = Enum.map(changes, & &1.dir)
-    git!(root, ["add", "-A", "--" | dirs])
+    propose(root, ids, dirs)
 
-    keys = Enum.map(extra, &elem(&1, 0))
-    base = Enum.reject(trailers(by, person), fn {k, _} -> k in keys end)
+    if write.() == [] do
+      undo.()
+      {:ok, nil}
+    else
+      git!(root, ["add", "-A", "--" | dirs])
 
-    message =
-      Enum.join(
-        subject(Enum.map(changes, & &1.id)) ++
-          [Enum.map_join(base ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)],
-        "\n\n"
-      )
+      message =
+        subject("Approve", ids) ++ [Enum.map_join(trailers, "\n", fn {k, v} -> "#{k}: #{v}" end)]
 
-    git!(root, ["commit", "-q", "-m", message, "--" | dirs], [{"GATEHOUSE_PERSON_TASK", "1"}])
-    git!(root, ["rev-parse", "HEAD"]) |> String.trim()
+      case git(root, commit_args(message, dirs), [{"GATEHOUSE_PERSON_TASK", "1"}]) do
+        {_, 0} ->
+          {:ok, git!(root, ["rev-parse", "HEAD"]) |> String.trim()}
+
+        {output, status} ->
+          undo.()
+          {:error, "git commit exited #{status}, and nothing is changed:\n#{String.trim(output)}"}
+      end
+    end
   end
+
+  # ⚠️ Without hooks: a gate red for the want of the approval would refuse this commit.
+  defp propose(root, ids, dirs) do
+    if git!(root, ["status", "--porcelain", "--" | dirs]) != "" do
+      git!(root, ["add", "-A", "--" | dirs])
+      git!(root, ["-c", "core.hooksPath=/dev/null" | commit_args(subject("Propose", ids), dirs)])
+    end
+  end
+
+  defp commit_args(message, dirs),
+    do: ["commit", "-q", "-m", Enum.join(message, "\n\n"), "--" | dirs]
 
   # ⚠️ The commit-msg hook holds a subject to 72 characters: ids that do not fit are
   # counted in the subject and listed one per line in the body.
   @subject_limit 72
 
-  defp subject(ids) do
-    named = "Approve " <> Enum.join(ids, ", ")
+  defp subject(verb, ids) do
+    named = verb <> " " <> Enum.join(ids, ", ")
 
     if String.length(named) <= @subject_limit do
       [named]
     else
       count = if length(ids) == 1, do: "1 change", else: "#{length(ids)} changes"
-      ["Approve " <> count, Enum.map_join(ids, "\n", &("- " <> &1))]
+      [verb <> " " <> count, Enum.map_join(ids, "\n", &("- " <> &1))]
     end
+  end
+
+  defp trailers(by, person, extra) do
+    keys = Enum.map(extra, &elem(&1, 0))
+    Enum.reject(trailers(by, person), fn {k, _} -> k in keys end) ++ extra
   end
 
   defp trailers(:person, person),
@@ -437,10 +531,13 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp trailers({:rule, rule}, person),
     do: [{"Approved-By", "runner"}, {"Approval-Rule", rule}, {"Person", person}]
 
-  defp git!(root, args, env \\ []) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env) do
+  defp git!(root, args) do
+    case git(root, args) do
       {output, 0} -> output
       {output, status} -> raise "git #{Enum.join(args, " ")} exited #{status}: #{output}"
     end
   end
+
+  defp git(root, args, env \\ []),
+    do: System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env)
 end

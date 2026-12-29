@@ -6,7 +6,9 @@
 - [x] 1.2 Write `verification/FR-9171/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/proposed_contract_amendment_test.exs`; S1 is red on the base. Then let `Gatehouse.OpenSpec.ProposedContract` leave out rows equal to the approved contract's. Fault-injection plan: compare the id alone; S2 catches it. {tokens: 25000} {tier: standard}
   Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/proposed_contract.ex` -- `unapproved/3` compares the id alone.
   Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/proposed_contract_amendment_test.exs:48` -- "a moved approved row and a new row in contract/ are each named" (`verification/FR-9171/S2`).
-- [ ] 1.3 Write `verification/FR-9172/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_batch_commit_test.exs` over a real repository with a commit hook; then add the first commit of the proposals and the gate of `--check` to `Gatehouse.OpenSpec.Approve`. Fault-injection plan: check each change on a clone of its own; S2 catches it. {after: 1.1} {tokens: 90000} {tier: deep}
+- [x] 1.3 Write `verification/FR-9172/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_batch_commit_test.exs` over a real repository with a commit hook; then add the first commit of the proposals and the gate of `--check` to `Gatehouse.OpenSpec.Approve`. Fault-injection plan: check each change on a clone of its own; S2 catches it. {after: 1.1} {tokens: 90000} {tier: deep}
+  Fault-injection: `packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex` -- `--check` rehearses each change on a clone of its own.
+  Caught-by: `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_batch_commit_test.exs:111` -- "--check names the refusal of a gate that is red for both together" (`verification/FR-9172/S2`).
 
 ## 2. The runbook
 

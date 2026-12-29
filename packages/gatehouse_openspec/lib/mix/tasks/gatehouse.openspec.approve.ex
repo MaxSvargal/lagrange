@@ -50,9 +50,14 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   (`verification/FR-1294`); it does not refuse the approval either.
 
   `--check` is the dry run a spec lane runs before it hands a change
-  back: it decides as the approval would, for any actor, names each
-  change it would approve or leave and why, writes and commits nothing,
-  and exits non-zero when one would not be approved.
+  back: it decides as the approval would, for any actor, makes the commit
+  with its hooks on a throwaway clone, names each change it would approve
+  or leave and why, writes and commits nothing here, and exits non-zero
+  when one would not be approved (`verification/FR-9172`).
+
+  `--commit` first commits, without hooks, what HEAD lacks of the approved
+  changes, so the commit's gate runs once, on the approval of them all. A
+  refused commit puts the files, the index and HEAD back.
 
   Each refusal appends a row to the friction ledger (`Gatehouse.Friction`,
   `verification/FR-1106`).
