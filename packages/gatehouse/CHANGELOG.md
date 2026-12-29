@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A source that creates a module with the last name of one it writes, as a listener of `Ash.Signals` does, gets a compiler record again (`testing/FR-12202`): it was taken for a source traced only in part.
 - A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`). A second pair `named:`, the end of the names, is left out of the link.
 - `GATEHOUSE_CLOSURE=node` takes the links between code from the compiler's records (`testing/FR-12202`) in place of the text, and a selection first compiles each recorded package with a changed source. A file with no record keeps the links of its modules. `module` stays the default.
 - `Gatehouse.Clone.with_checkout/2` gives the commands run on its clone the checkout's real `deps` as `MIX_DEPS_PATH`: through the clone's link a product with the platform as a git dependency saw every Hex package as not locked, so no rehearsal of a runbook with a `mix` step passed (`coding-loop/FR-2163`).

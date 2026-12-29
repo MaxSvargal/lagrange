@@ -174,16 +174,21 @@ defmodule Gatehouse.CodeLinks.Record do
 
     for module <- source.modules,
         not List.keymember?(traced, module, 0) and module not in begun,
-        not written?(module, Path.join(root, file)),
+        not written?(module, traced, Path.join(root, file)),
         beam = Path.join(source.ebin, "#{module}.beam"),
         {:ok, {_, [{~c"Dbgi", chunk}]}} <- [:beam_lib.chunks(to_charlist(beam), [~c"Dbgi"])],
         do: {module, chunk}
   end
 
-  defp written?(module, path) do
-    name = module |> Atom.to_string() |> String.split(".") |> List.last()
-    path |> File.read!() |> String.match?(~r/defmodule\s+([\w.]+\.)?#{Regex.escape(name)}\b/)
+  # The source writes the last name of `module` more often than it was traced.
+  defp written?(module, traced, path) do
+    name = last_name(module)
+    writes = ~r/defmodule\s+(?:[\w.]+\.)?#{Regex.escape(name)}(?![\w.])/
+    written = writes |> Regex.scan(File.read!(path)) |> length()
+    written > Enum.count(traced, fn {module, _chunk} -> last_name(module) == name end)
   end
+
+  defp last_name(module), do: module |> Atom.to_string() |> String.split(".") |> List.last()
 
   defp record(_file, [], []), do: nil
 
