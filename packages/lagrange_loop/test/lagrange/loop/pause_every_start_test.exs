@@ -125,6 +125,7 @@ defmodule Lagrange.Loop.PauseEveryStartTest do
     assert units(bin) == ["train-review"]
   end
 
+  if System.find_executable("flock") == nil, do: @tag(skip: "the review's lock is flock(1)")
   @tag scenario: "coding-loop/FR-12296/S3"
   test "a review running at the pause starts no repair of its train and keeps the finding",
        %{dir: dir, bin: bin} do

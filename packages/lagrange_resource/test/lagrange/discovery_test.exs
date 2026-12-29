@@ -34,7 +34,7 @@ defmodule Lagrange.DiscoveryTest do
     assert Lagrange.Discovery.modules(exports: {:__hidden__, 0}) == []
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Discovery.modules/1/named"
   test "a query with an end of the name loads no module of another name", %{tmp_dir: dir} do
     named = define("Named.Router", "def __mounted__, do: :ok")

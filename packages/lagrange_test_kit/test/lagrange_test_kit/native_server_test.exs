@@ -4,7 +4,7 @@ defmodule LagrangeTestKit.NativeServerTest do
 
   alias LagrangeTestKit.{Database, NativeServer}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @bin NativeServer.bin(Database.image())
   @installed if @bin,
                do: [],
