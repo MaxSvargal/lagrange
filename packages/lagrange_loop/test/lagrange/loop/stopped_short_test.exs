@@ -115,7 +115,7 @@ defmodule Lagrange.Loop.StoppedShortTest do
     assert run.ask =~ ~r/^overflow: split the rest of task 1\.1/
   end
 
-  test "under standing: [overflow: :split] an overflow splits with no ask, a blocked note still asks",
+  test "under standing: [overflow: :split] an overflow splits with no ask, an escalation still asks",
        %{dir: dir} do
     root =
       root!(dir, "[session_tokens: 220_000, soft_share: 0.8, standing: [overflow: :split]]")
@@ -148,7 +148,14 @@ defmodule Lagrange.Loop.StoppedShortTest do
         %{
           write: %{"lib/b.ex" => "wip"},
           calls: soft,
-          soft_note: partial(%{"blocked" => "waits for change x to land"})
+          soft_note:
+            partial(%{
+              "blocked" => %{
+                "kind" => "data_loss",
+                "text" => "drops the users table",
+                "evidence" => "lib/b.ex:1"
+              }
+            })
         },
         %{write: %{"lib/b.ex" => "b"}}
       ])
@@ -162,6 +169,8 @@ defmodule Lagrange.Loop.StoppedShortTest do
     assert by_task["1.1"].state == :converged
     assert by_task["1.1.1"].state == :converged
     assert by_task["1.2"].state == :waiting
-    assert by_task["1.2"].ask == "blocked: task 1.2: waits for change x to land"
+
+    assert by_task["1.2"].ask ==
+             "blocked: task 1.2: data_loss: drops the users table (evidence: lib/b.ex:1)"
   end
 end

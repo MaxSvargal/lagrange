@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Rehearsal do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Git, Preflight, Repo, Runner, Status, Worktree}
+  alias Lagrange.Loop.{Config, Git, Preflight, Prompt, Repo, Runner, Status, Worktree}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @lib "packages/lagrange_loop/lib"
@@ -19,23 +19,7 @@ defmodule Lagrange.Loop.Rehearsal do
   @marker ".lagrange-rehearsal"
   @scratch_path ~r{/lagrange-rehearsal-\d+/product/?$}
 
-  # A Mix project in which the commands the coder's prompt orders run (`coding-loop/FR-869`).
   @mix_files %{
-    "mix.exs" => """
-    defmodule Rehearsal.MixProject do
-      use Mix.Project
-
-      def project do
-        [
-          app: :rehearsal,
-          version: "0.0.0",
-          aliases: ["gatehouse.affected": &affected/1]
-        ]
-      end
-
-      defp affected(_args), do: Mix.shell().info("the rehearsal project has no tests to select")
-    end
-    """,
     ".formatter.exs" => """
     [inputs: ["{lib,test}/**/*.{ex,exs}"]]
     """,
@@ -395,7 +379,7 @@ defmodule Lagrange.Loop.Rehearsal do
     """)
 
     File.write!(Path.join(product, @marker), "a rehearsal scratch repository\n")
-    for {path, text} <- @mix_files, do: File.write!(Path.join(product, path), text)
+    for {path, text} <- mix_files(), do: File.write!(Path.join(product, path), text)
     File.write!(Path.join(change, "proposal.md"), "# rehearsal\n")
 
     File.write!(
@@ -420,5 +404,26 @@ defmodule Lagrange.Loop.Rehearsal do
     Git.run!(product, ["add", "-A"])
     Git.run!(product, ["commit", "-q", "-m", "rehearsal"])
     product
+  end
+
+  # A Mix project in which every command the coder's prompt orders exits 0
+  # (`coding-loop/FR-869`): Mix's own run, the platform's tasks are aliases
+  # read from the prompt.
+  defp mix_files do
+    aliases =
+      ~r/`mix (\w+(?:\.\w+)+)/
+      |> Regex.scan(Prompt.system(), capture: :all_but_first)
+      |> Enum.uniq()
+      |> Enum.map_join(", ", fn [task] -> ~s("#{task}": &idle/1) end)
+
+    Map.put(@mix_files, "mix.exs", """
+    defmodule Rehearsal.MixProject do
+      use Mix.Project
+
+      def project, do: [app: :rehearsal, version: "0.0.0", aliases: [#{aliases}]]
+
+      defp idle(_args), do: Mix.shell().info("nothing to do in the rehearsal project")
+    end
+    """)
   end
 end
