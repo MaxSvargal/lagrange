@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The `readonly` step passes an approval that is staged and not committed, of one change or several, when the index is exactly what approving those changes makes of HEAD (`verification/FR-9170`). A product's own step asks `Gatehouse.OpenSpec.ApproveReplay.staged/2`, which gives an `agent` or a `runner` nothing.
 - A proposed contract may repeat a row of the approved `contract.yaml`, also one whose test lies in `contract/`: the entry rules judge only the rows that differ from it (`verification/FR-9171`).
 - The link check refuses a tag key given twice above one test, or twice at module or describe level (rule `doubled_tag`, `testing/FR-016`): ExUnit keeps only the last, so the first scenario lost its test. The finding gives the line and the list form, `@tag scenario: [a, b]`.
 - `mix gatehouse.openspec.archive` writes the `promoted.tsv` row of each contract test and deletes the archived `contract/` (`testing/FR-080`); a contract test no live test grades refuses the archive before anything is written. `Gatehouse.OpenSpec.Archive.run/3` takes `promote: false` for a tree without the suite.
