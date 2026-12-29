@@ -249,7 +249,9 @@ for step in "$@"; do
   mix "$step" >>"$log" 2>&1 || exit 1
 done
 printf "%s\n" "$want" >"$stamp"'
-${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" "${run[@]}" </dev/null >/dev/null 2>&1 &
+# Not the agent's own shell call, so they wait out a busy check host (deployment/FR-12264).
+LAGRANGE_MIX_MAX_WAIT_S=${LAGRANGE_MIX_MAX_WAIT_S:-7200} \
+  ${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" "${run[@]}" </dev/null >/dev/null 2>&1 &
 pid=$!
 
 deadline=$((SECONDS + ${GATEHOUSE_PREPARE_WAIT:-240}))

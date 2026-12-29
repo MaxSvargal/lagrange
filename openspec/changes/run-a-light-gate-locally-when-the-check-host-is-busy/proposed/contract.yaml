@@ -37,3 +37,6 @@ scenarios:
   - id: deployment/FR-12264/S1
     test: test/loop_host_lane_gate_ticket_test.exs
     app: lagrange_host
+  - id: deployment/FR-12264/S2
+    test: test/claude_plugin_session_start_test.exs
+    app: gatehouse_openspec

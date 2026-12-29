@@ -26,3 +26,6 @@
 - [ ] 3.5 (built on 2026-12-29 by lane lginbox-1229; tick it once the change is approved) End a wait in an agent's shell call with the place in the queue and the minutes to a seat, the place kept. Verify `deployment/FR-12264/S1`: `mix test test/loop_host_lane_gate_ticket_test.exs` in packages/lagrange_host green. {tier: standard}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- `queued` is not emptied before the early return, so the exit cancels the place.
   Caught-by: packages/lagrange_host/test/loop_host_lane_gate_ticket_test.exs -- "a run in a shell call of an agent returns its place and the minutes to a seat, and keeps the place"
+- [ ] 3.6 (built on 2026-12-29 by lane lginbox-1229; tick it once the change is approved) Give the steps the session hook detaches a wait bound of their own, so a lane made in an agent's shell call on a busy host is prepared. Verify `deployment/FR-12264/S2`: `mix test test/claude_plugin_session_start_test.exs` in packages/gatehouse_openspec green. {tier: standard}
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the detached steps run without `LAGRANGE_MIX_MAX_WAIT_S`.
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "the steps started from an agent shell wait for a seat by a bound of their own"
