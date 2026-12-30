@@ -62,16 +62,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
         if opts[:publish] && gate != "prepush",
           do: Mix.raise("--publish pushes a prepush verdict and takes the prepush gate only")
 
-        case {gate, opts[:tree]} do
-          {_gate, nil} ->
-            Gatehouse.Gates.main(String.to_atom(gate), Gatehouse.Config.read(), gate_opts)
-
-          {"precommit", tree} ->
-            Gatehouse.CommitGate.run(tree, Gatehouse.Config.read(), gate_opts)
-
-          _other ->
-            Mix.raise("--tree judges a staged tree and takes the precommit gate only")
-        end
+        Gatehouse.Gates.stoppable(gate, fn -> run_gate(gate, opts[:tree], gate_opts) end)
 
       _other ->
         Mix.raise(
@@ -79,6 +70,15 @@ defmodule Mix.Tasks.Gatehouse.Run do
         )
     end
   end
+
+  defp run_gate(gate, nil, opts),
+    do: Gatehouse.Gates.main(String.to_atom(gate), Gatehouse.Config.read(), opts)
+
+  defp run_gate("precommit", tree, opts),
+    do: Gatehouse.CommitGate.run(tree, Gatehouse.Config.read(), opts)
+
+  defp run_gate(_gate, _tree, _opts),
+    do: Mix.raise("--tree judges a staged tree and takes the precommit gate only")
 
   defp print(%Gatehouse.Result{step: step, status: status, message: message, kind: kind} = result) do
     row = %{
