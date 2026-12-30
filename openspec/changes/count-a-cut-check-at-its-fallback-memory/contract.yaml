@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12307/S1
+    test: test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12307/S2
+    test: test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host

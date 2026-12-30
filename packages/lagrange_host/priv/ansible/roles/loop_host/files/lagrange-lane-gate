@@ -1780,19 +1780,24 @@ kind_of() {
 }
 # The 95th percentile of the MB of the last N rows of REPO whose column C is KEY, a row's anon or, with none, its peak;
 # empty under MIN rows. Of three rows of a gate or more it is never the largest, so one odd run holds no later one off.
+# A run cut before its end (its OOM column holds `-`) shows what it had, not what it needs: FLOOR MB at least
+# (deployment/FR-12307).
 recorded_mb() {
-  awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" '$2 == r && $c == k && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
-    printf "%d\n", ($7 ~ /^[0-9]+$/ && $7 > 0) ? $7 : $6 }' "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null | tail -n "$3" | sort -n |
+  awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" -v f="$5" '$2 == r && $c == k && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
+    m = ($7 ~ /^[0-9]+$/ && $7 > 0) ? $7 : $6
+    if ($11 == "-" && m < f) m = f
+    printf "%d\n", m }' "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null | tail -n "$3" | sort -n |
     awk -v min="$4" -v c="$1" '{ v[NR] = $1 }
       END { i = int(NR * 0.95 + 0.999999); if (c == 3 && NR >= 3 && i == NR) i--; if (NR >= min) print v[i] }'
 }
 # The memory in MB a run of GATE is counted at (deployment/FR-12301): the last 20 runs of REPO and GATE, else the last 40
 # of REPO and GATE's kind once ten are recorded, else the gate's fallback.
 expected_peak() {
-  local p
-  p="$(recorded_mb 3 "$1" 20 1)"
-  [ -n "$p" ] || p="$(recorded_mb 12 "$(kind_of "$1")" 40 10)"
-  if [ -n "$p" ]; then printf '%s' "$p"; elif light_gate "$1"; then printf '%s' "$peak_light"; else printf '%s' "$peak_heavy"; fi
+  local p f="$peak_heavy"
+  ! light_gate "$1" || f="$peak_light"
+  p="$(recorded_mb 3 "$1" 20 1 "$f")"
+  [ -n "$p" ] || p="$(recorded_mb 12 "$(kind_of "$1")" 40 10 "$f")"
+  printf '%s' "${p:-$f}"
 }
 # The MB the admitted runs of the account's repositories may still take: each live one's expected memory less
 # the anon its unit holds, or its MemoryCurrent when no memory.stat reads, at least 0.
