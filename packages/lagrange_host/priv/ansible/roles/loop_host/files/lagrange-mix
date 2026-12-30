@@ -125,6 +125,7 @@ ceil="${LAGRANGE_MIX_CPU_CEIL_PCT:-80}"
 sample_s="${LAGRANGE_MIX_CPU_SAMPLE_S:-1}"
 floor_kb="${LAGRANGE_MIX_DISK_FLOOR_KB:-8388608}"
 mem_floor_kb="${LAGRANGE_MIX_MEM_FLOOR_KB:-8388608}"
+gate_floor_kb="${LAGRANGE_MIX_GATE_FLOOR_KB:-16777216}"
 slots="${LAGRANGE_MIX_LOCAL_SLOTS:-}"
 case "$slots" in '' | *[!0-9]* | 0) slots=$(($(nproc) / 4)) ;; esac
 [ "$slots" -ge 1 ] || slots=1
@@ -196,7 +197,9 @@ cpu_busy() {
 # This host has room for a run while its CPU is under the ceiling, its available memory over the memory floor, and
 # TMPDIR and the work tree over the disk floor; otherwise room_why says what is short.
 room_here() {
-  local cpu d free
+  local cpu d free floor="$mem_floor_kb"
+  # A whole gate starts several test VMs and holds 10 to 12 GB (deployment/FR-12303).
+  case "$task" in precommit | gatehouse.run) [ "$gate_floor_kb" -le "$floor" ] || floor="$gate_floor_kb" ;; esac
   cpu="$(cpu_busy)"
   if [ -n "$cpu" ] && awk -v b="$cpu" -v c="$ceil" 'BEGIN { exit !(b >= c) }'; then
     room_why="this host's CPU is $cpu% busy, at or over its ceiling of $ceil%"
@@ -204,9 +207,9 @@ room_here() {
   fi
   # A run started into a full host grows until the kernel kills it, hours of CPU spent for no answer.
   free="$(awk '$1 == "MemAvailable:" { print $2; exit }' "${LAGRANGE_MIX_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)"
-  case "$free" in '' | *[!0-9]*) free="$mem_floor_kb" ;; esac
-  if [ "$free" -lt "$mem_floor_kb" ]; then
-    room_why="this host has $((free / 1024)) MB of memory available, under the floor of $((mem_floor_kb / 1024)) MB"
+  case "$free" in '' | *[!0-9]*) free="$floor" ;; esac
+  if [ "$free" -lt "$floor" ]; then
+    room_why="this host has $((free / 1024)) MB of memory available, under the floor of $((floor / 1024)) MB"
     return 1
   fi
   reclaim

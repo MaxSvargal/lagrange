@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12303/S1
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12303/S2
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12303/S3
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host

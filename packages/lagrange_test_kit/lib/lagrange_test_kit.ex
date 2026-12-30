@@ -685,14 +685,18 @@ defmodule LagrangeTestKit do
   # ⚠️ The node has one code server: a module first called inside a test queues
   # behind every other test's first calls. Loading every module up front, in
   # parallel batches, costs seconds once and one batch's loader memory.
-  defp preload do
-    modules =
-      for {app, _description, _version} <- Application.loaded_applications(),
-          module <- Application.spec(app, :modules) || [],
-          do: module
+  # A module that cannot load fails where a test calls it, as it would without this.
+  defp preload,
+    do: suite_modules() |> Enum.chunk_every(200) |> Enum.each(&Code.ensure_all_loaded/1)
 
-    # A module that cannot load fails where a test calls it, as it would without this.
-    modules |> Enum.chunk_every(200) |> Enum.each(&Code.ensure_all_loaded/1)
+  # An application that is only loaded (credo, sbom, a tool of the gates) serves no test. Its
+  # modules held memory in every test VM to the end of the run.
+  @doc false
+  @spec suite_modules() :: [module()]
+  def suite_modules do
+    for {app, _description, _version} <- Application.started_applications(),
+        module <- Application.spec(app, :modules) || [],
+        do: module
   end
 
   # ⚠️ `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.

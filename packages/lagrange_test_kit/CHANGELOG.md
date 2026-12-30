@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.start/1` preloads the modules of the started applications only; an application that is loaded and never started (credo, sbom) no longer holds its code in each test VM.
 - Where Docker does not answer, the kit starts the installed PostgreSQL of the pinned image's major version, shared by the account's runs and stopped when idle (`testing/FR-12209`).
 - A template build whose error names a lost database connection and no refusal of the server is built once more by the same run; a second loss ends the run with an error that names the seat (`testing/FR-12200`).
 - `cleanup:` of `config :lagrange_test_kit, LagrangeTestKit.Database` names a superuser login and the statements for rows without a tenant column; `Database.delete_tenant!/2` then deletes past triggers, and `Database.sweep_tenants!/1` deletes a killed run's tenants once per shared test database (`testing/FR-2190`).
