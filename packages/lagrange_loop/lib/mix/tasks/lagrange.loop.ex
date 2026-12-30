@@ -2927,7 +2927,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `coding-loop/FR-1948`: a process that lives through a switch of the runtime keeps its code.
   defp preload do
     :ok = Lagrange.Loop.Runtime.hold(cwd())
-    Lagrange.Loop.LiveCode.preload(Mix.Project.build_path())
+    Lagrange.Loop.LiveCode.preload(Mix.Project.build_path(), Gatehouse.Config.read(cwd()))
   end
 
   defp with_repo(fun, schema \\ :checked) do
