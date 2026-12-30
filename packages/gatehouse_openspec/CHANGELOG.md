@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The rehearsal of an approval runs the clone's hooks with the dependencies of the tree (`verification/FR-9172`): they were refused as not locked.
 - `mix gatehouse.openspec.approve` names every gap of a draft's metric, contract, proposed contract and forward review in one refusal (`verification/FR-12275`).
 - The steps the session hook detaches wait for a seat by a bound of their own (`LAGRANGE_MIX_MAX_WAIT_S`, 7200): `mix gatehouse.lane.new` from an agent's shell on a busy host left the lane unprepared (`deployment/FR-12264`).
 - `mix gatehouse.lane.new NAME --account ACCOUNT` copies the build and prepares the lane as the account that works in it (`testing/FR-12277`): no second copy to `_build/as-ACCOUNT`, no build root to set.

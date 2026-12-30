@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-30
+status: draft
+level: process
+skip_specs: false
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+metric: rehearsals_refused_by_their_own_clone lower

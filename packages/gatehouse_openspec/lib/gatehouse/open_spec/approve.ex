@@ -566,6 +566,8 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp git(root, args, env \\ []),
-    do: System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env)
+  defp git(root, args, env \\ []) do
+    env = Gatehouse.Config.child_env() ++ env
+    System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env)
+  end
 end

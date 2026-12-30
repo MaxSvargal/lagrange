@@ -275,7 +275,7 @@ defmodule Gatehouse.CommitGate do
       {"MIX_EXS", nil}
     ] ++
       Enum.map(@git_env, &{&1, nil}) ++
-      if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: []) ++ kit(root)
+      if(File.dir?(deps), do: [{"MIX_DEPS_PATH", resolve(deps)}], else: []) ++ kit(root)
   end
 
   # ⚠️ Exits 75 so the hook refuses the commit loudly.

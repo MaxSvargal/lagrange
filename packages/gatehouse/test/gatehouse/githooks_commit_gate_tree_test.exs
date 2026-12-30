@@ -45,6 +45,24 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
     assert File.read!(Path.join(dir, "deps/dep/marker")) == "dep", out
   end
 
+  @tag scenario: "verification/FR-9172/S6"
+  test "the shadow worktree of a clone gets its linked deps by their real path", %{tmp_dir: root} do
+    fx = fixture(root)
+    put!(fx.project, "deps/dep/marker", "dep")
+    File.write!(Path.join(fx.project, ".git/info/exclude"), "/deps\n", [:append])
+    tree = String.trim(git!(fx.project, ["rev-parse", "HEAD^{tree}"]))
+
+    {dir, env} =
+      Gatehouse.Clone.with_checkout(fx.project, fn clone ->
+        assert {:ok, _} = File.read_link(Path.join(clone, "deps"))
+        Gatehouse.CommitGate.snapshot(clone, tree, Gatehouse.TempPath.unique())
+      end)
+
+    on_exit(fn -> File.rm_rf!(dir) end)
+    {real, 0} = System.cmd("pwd", ["-P"], cd: Path.join(fx.project, "deps"))
+    assert {"MIX_DEPS_PATH", String.trim(real)} in env
+  end
+
   @tag subject: "testing/FR-1344/S5"
   test "a commit with no actor runs the steps and a red one is refused", %{tmp_dir: root} do
     fx = fixture(root)
