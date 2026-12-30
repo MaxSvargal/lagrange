@@ -1,6 +1,9 @@
 # SCR-003: `coding-loop/FR-008` asks for `run --detach` and a stop between steps, and main starts a unit and stops it at once
 
-Status: proposed
+Status: accepted
+
+Covers: contract.yaml#coding-loop/FR-008/S1
+Covers: contract.yaml#coding-loop/FR-008/S2
 
 Recommended: accept; the text follows `run --unit` and `stop --loop`, which other requirements already state and test.
 
@@ -69,6 +72,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-30
+Rationale: Accepted under grants 1 and 13: the text follows `run --unit` and `stop --loop`, which archived requirements state and tests prove.

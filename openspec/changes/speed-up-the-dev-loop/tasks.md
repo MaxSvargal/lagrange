@@ -1,26 +1,39 @@
 ## 1. Tier inputs (`testing/FR-1041`)
 
 - [x] 1.1 Add `inputs:` to the `integration_docker` and `gateway_wire` entries of `ops/tiers.exs`, as the table in design.md Decision 2 lists them, and make `Ops.TierLanes.gate/1` raise naming the tag when a gate entry lacks one of its dirs. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1041/S3` green.
+  As built: the check is `LagrangeTestKit.Lanes.inputs/2` now; the registry moved to the test kit.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/lanes.ex:146 -- a gate tier with no inputs for a directory answers `:all` instead of the raise
+  Caught-by: ops/test/tier_inputs_test.exs:389 -- "testing/FR-1041/S3 a gate tier with no inputs fails the plan, naming it"
 - [x] 1.2 Key each tagged file in `due_tier/3` over the graph with its directory's inputs added to `globals`, and hand the same graph to `Affected.selection/3`. Done when `ops/test/tier_inputs_test.exs` grades `testing/FR-1041/S1`, `S2` and `S4` green against a fixture store, with no container started.
-- [x] 1.3 Regenerate the derived tier table `testing/FR-031` keeps. Done when `mix precommit` is green on the docs steps. The table in `docs/agents/testing.md` has no inputs column and no generator, so nothing changed; the docs steps are green.
+  Fault-injection: ops/lib/lanes.ex:529 -- the directory's inputs left out of the graph's globals
+  Caught-by: ops/test/tier_inputs_test.exs:367 -- "testing/FR-1041/S1 a role edit makes the host tier due"
+- [x] 1.3 Regenerate the derived tier table `testing/FR-031` keeps. Done when `mix precommit` is green on the docs steps. The table in `docs/agents/testing.md` has no inputs column and no generator, so nothing changed; the docs steps are green. {no-behavior: a docs table; nothing changed}
 
 ## 2. Every suite records (`testing/FR-1040`)
 
 - [x] 2.1 Make `Gatehouse.Tests.Lanes` fail a green lane none of whose files' keys holds a pass or a skip after it exits, naming `<app>/test/test_helper.exs`. Done when `packages/gatehouse/test/gatehouse/tests/recorded_suites_test.exs` grades `testing/FR-1040/S2` and `S3` green over a scratch project.
 - [x] 2.2 Call `Gatehouse.Tests.Recorder.attach()` before `ExUnit.start/1` in the helpers of `lagrange_host`, `ops`, `gatehouse` and `gatehouse_openspec`. Done when `ops/test/recorded_suites_test.exs` grades `testing/FR-1040/S1` green by running one plain `lagrange_host` file under a run file and finding its key in the store.
-- [x] 2.3 Check that the scratch-project runs in `gatehouse`'s own suite record nothing into the parent store. Done when a `mix test` of `packages/gatehouse` under a fresh run file leaves no key or duration of a scratch file in that store, read with `ls` on the store directory.
+  Fault-injection: packages/lagrange_host/test/test_helper.exs:1 -- `Gatehouse.Tests.Recorder.attach()` left out
+  Caught-by: ops/test/recorded_suites_test.exs:35 -- "testing/FR-1040/S1 a plain lagrange_host file run under a run file records its key"
+- [x] 2.3 Check that the scratch-project runs in `gatehouse`'s own suite record nothing into the parent store. Done when a `mix test` of `packages/gatehouse` under a fresh run file leaves no key or duration of a scratch file in that store, read with `ls` on the store directory. {no-behavior: a look at the store after a run}
 
 ## 3. Full-run triggers (`testing/FR-001`)
 
 - [x] 3.1 Add `ops/lib/lanes.ex`, `ops/lib/tier_lanes.ex` and `ops/tiers.exs` to `.gatehouse.exs` `tests: [globals:]`, and hash the evaluated `tests:` keyword into every key as one entry. Done when `packages/gatehouse/test/gatehouse/tests/closure_triggers_test.exs` grades `testing/FR-001/S5` and `S6` green.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex:132 -- a fixed entry in the keys instead of the digest of the `tests:` keyword
+  Caught-by: packages/gatehouse/test/gatehouse/tests/closure_triggers_test.exs:120 -- S6 found the same key after an edit inside `tests:`
 - [x] 3.2 Scan each app's `test/test_helper.exs` for references and reach from it in `closure_in/2`. Done when `closure_triggers_test.exs` grades `testing/FR-001/S4` green, and `mix test.affected --dry-run --since HEAD~1` after touching a test kit module the `lagrange_host` helper does not call selects no `lagrange_host` file.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex:126 -- the `test_helper.exs` files not scanned
+  Caught-by: packages/gatehouse/test/gatehouse/tests/closure_triggers_test.exs:46 -- "testing/FR-001/S4 a module only the helper calls reselects that app's tests alone"
 
 ## 4. Template build seed (`testing/FR-1042`)
 
 Starts after `lane/template-race` lands on `main`.
 
-- [x] 4.1 Measure the first template build on `main` with `_build/template` removed, outside any prepush, and record the seconds and the compiled dependency count in design.md Decision 4. Done when design.md holds both numbers. If the build compiles no hex dependency, close this group as cut and say so in design.md.
+- [x] 4.1 Measure the first template build on `main` with `_build/template` removed, outside any prepush, and record the seconds and the compiled dependency count in design.md Decision 4. Done when design.md holds both numbers. If the build compiles no hex dependency, close this group as cut and say so in design.md. {no-behavior: a measurement}
 - [x] 4.2 Add the template build path of `packages/lagrange_kernel` as a seed target in `Ops.Lanes.prepare/2`, seeded from that package's `_build/test` under `testing/FR-934`. Done when `ops/test/template_seed_test.exs` grades `testing/FR-1042/S1`, `S2` and `S3` green against fixture build trees.
+  Fault-injection: ops/lib/lanes.ex:65 -- every Hex dependency seeded, a configured or an unfinished one too
+  Caught-by: ops/test/template_seed_test.exs:62 -- "testing/FR-1042/S2 a dependency the test build is still compiling is not seeded"; S3 is red too, at line 80
 
 ## 5. Lane budget (decision only)
 
@@ -44,7 +57,8 @@ Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.
   As built: `Ops.TierLanes.scenarios/1` reads a test file's `LagrangeHost.Molecule.run` calls from its AST and returns the literal names, or `nil` when a call names its scenario by anything but a literal or is not a direct call. `due_tier/4` groups the tagged files by the globs they key over, plans each group against its own key, and merges the groups' run files into the one the lane records under. A name no package keeps as a scenario keys over `fallback`, as does a file with no call.
   Fault-injection: ops/lib/lanes.ex -- made `file_inputs/3` return `fallback` for every file under `{:scenario, fallback}` instead of the scenario's inputs, so a Molecule file keys over all of `priv/ansible`
   Caught-by: ops/test/tier_inputs_test.exs -- "testing/FR-1072/S4 a lane's pass holds on a merge that moved only roles it does not reach"
-- [ ] 7.3 With the orchestrator's go-ahead, land a lane that ran `mix test.tiers` for one scenario after a `main` change to an unreached role. Done when the landing's log prints the lane's file as recorded passing. Needs a Docker-heavy run.
+- [x] 7.3 With the orchestrator's go-ahead, land a lane that ran `mix test.tiers` for one scenario after a `main` change to an unreached role. Done when the landing's log prints the lane's file as recorded passing. Needs a Docker-heavy run. {no-behavior: moved to verify-finished-changes-on-their-hosts}
+  Moved: to task 116.1 of `verify-finished-changes-on-their-hosts`; it was not run here.
 
 ## 8. Light runs wait for a heavy run (`testing/FR-935`)
 
@@ -75,24 +89,28 @@ The gain is unmeasured. Task 9.2 measures it.
   Caught-by: packages/gatehouse/test/gatehouse/tests/risk_order_test.exs -- "testing/FR-1073/S3 nearer the change goes earlier"
 - [x] 10.3 Start no new lane of a blocking step after its first failed lane, let running lanes finish, name the lanes not started, and honor `GATEHOUSE_KEEP_GOING=1`. Done when `risk_order_test.exs` grades `testing/FR-1073/S4` green; oracle: on `main` all three lanes run.
   As built: a lane whose slot comes after a failure gives the slot back and reports "not started, an earlier lane failed"; the raise names those lanes. When the failure that held them back passes on its retry, the held-back lanes run after it, so a flake never leaves lanes unrun under a green step. That rerun has no test of its own: script lanes are not retried.
-  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex, replaced `:atomics.put(stop, 1, 1)` after a failed lane with `:ok`.
-  Caught-by: packages/gatehouse/test/gatehouse/tests/risk_order_test.exs, "testing/FR-1073/S4 the first failure stops new lanes".
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- replaced `:atomics.put(stop, 1, 1)` after a failed lane with `:ok`.
+  Caught-by: packages/gatehouse/test/gatehouse/tests/risk_order_test.exs -- "testing/FR-1073/S4 the first failure stops new lanes".
 - [x] 10.4 Add `preflight:` to `ops/tiers.exs` as design.md Decision 10 lists it, and run it before the tier's first lane. Done when `ops/test/tier_preflight_test.exs` grades `testing/FR-1074/S1` and `S2` green with a recording fake `docker`; oracle: on `main` S1's tier calls `docker`.
   As built: `Ops.TierLanes.preflight/2`, called from `Ops.Lanes.prepare/2`. The `integration_docker` lanes of `lagrange_host` and `ops` run `test/host_declaration_test.exs` (the playbook's syntax check) and `test/*render*_test.exs` in `packages/lagrange_host`; `mix host.scenarios render` waits for `testing/FR-1004`. A glob that matches no file raises, and a test checks the registry's globs.
-  Fault-injection: ops/lib/tier_lanes.ex, made `preflight/2` iterate over no steps, returning the lanes unrun.
-  Caught-by: ops/test/tier_preflight_test.exs, "testing/FR-1074/S1 a preflight failure starts no container" and "testing/FR-1074/S2 a passing preflight lets the tier run".
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/lanes.ex -- made `preflight/2` (then in `ops/lib/tier_lanes.ex`) iterate over no steps, returning the lanes unrun.
+  Caught-by: ops/test/tier_preflight_test.exs -- "testing/FR-1074/S1 a preflight failure starts no container" and "testing/FR-1074/S2 a passing preflight lets the tier run".
 - [x] 10.5 Add `ops/consumer_guards.exs` with Axonn's `service_pin` row naming the services.env pin check from `lane/ho-int`, a precommit test over its rows, and the canary's unmirrored-guard line. Starts after `lane/ho-int` lands that check. Done when `ops/test/consumer_guards_test.exs` grades `testing/FR-1075/S1` and `S2` green; oracle: a row naming a missing file fails.
   As built: `lane/ho-int`'s check is in this branch as `ops/lib/gates/source_rules/service_pins.ex`; the Axonn row names its test, `ops/test/gates/service_pins_test.exs`. `Ops.ConsumerGuards` reads the rows; a product test reads Lagrange's tree when its source names `deps/lagrange`, `Lagrange.Product.framework_root` or `LAGRANGE_PATH`. The canary names each such failing test without a row above the tail of its `test` step.
-  Fault-injection: ops/lib/consumer_guards.ex, made a `{:test, path}` check never report a missing file; ops/lib/canary.ex, made the `test` step never look for unmirrored guards.
-  Caught-by: ops/test/consumer_guards_test.exs, "testing/FR-1075/S1 a row with no platform check" and "testing/FR-1075/S2 an unmirrored guard fails in the canary".
-- [ ] 10.6 Read the first three red landings after 10.3 lands and record each one's minutes to its first failure in design.md Open Questions. Done when design.md holds the three numbers.
+  Fault-injection: ops/lib/consumer_guards.ex -- made a `{:test, path}` check never report a missing file; ops/lib/canary.ex, made the `test` step never look for unmirrored guards.
+  Caught-by: ops/test/consumer_guards_test.exs -- "testing/FR-1075/S1 a row with no platform check" and "testing/FR-1075/S2 an unmirrored guard fails in the canary".
+- [x] 10.6 Read the first three red landings after 10.3 lands and record each one's minutes to its first failure in design.md Open Questions. Done when design.md holds the three numbers. {no-behavior: moved to verify-finished-changes-on-their-hosts}
+  Moved: to task 116.2 of `verify-finished-changes-on-their-hosts`; it was not run here.
 
 ## 11. Whole change
 
-- [ ] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing. {tier: standard}
+- [x] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing. {tier: standard} {no-behavior: moved to verify-finished-changes-on-their-hosts}
+  Moved: to task 116.3 of `verify-finished-changes-on-their-hosts`; it was not run here.
 
 ## 12. Slow spots measured on 2026-11-07 and 2026-11-08
 
 - 12.1 Dropped 2026-11-10: superseded by the breakdown of the 2577 s server prepush of `fef32648` (MEASURED 2026-11-09) in `slim-the-docker-tier` design.md, "The rest of the prepush wall", which its task 17.2 records in `docs/agents/measurements.md`.
-- [ ] 12.2 Find why Axonn's `version_agent_prompts_test.exs` took 1339 s (MEASURED 2026-11-08), by running it with the per-test timings, and fix the cause in the test or the platform kit it calls. Verify: the file runs in under a tenth of the time, or the cause and the decision to keep it are recorded; oracle: the same assertions still run.
-- [ ] 12.3 Measure an agent's `mix precommit` cost per task over one week of the loop's ledger (wall time and CPU), and cut the largest step, or record why not. Verify: the before and after figures are in `docs/agents/measurements.md`.
+- [x] 12.2 Find why Axonn's `version_agent_prompts_test.exs` took 1339 s (MEASURED 2026-11-08), by running it with the per-test timings, and fix the cause in the test or the platform kit it calls. Verify: the file runs in under a tenth of the time, or the cause and the decision to keep it are recorded; oracle: the same assertions still run. {no-behavior: moved to verify-finished-changes-on-their-hosts}
+  Moved: to task 116.4 of `verify-finished-changes-on-their-hosts`; it was not run here.
+- [x] 12.3 Measure an agent's `mix precommit` cost per task over one week of the loop's ledger (wall time and CPU), and cut the largest step, or record why not. Verify: the before and after figures are in `docs/agents/measurements.md`. {no-behavior: moved to verify-finished-changes-on-their-hosts}
+  Moved: to task 116.5 of `verify-finished-changes-on-their-hosts`; it was not run here.

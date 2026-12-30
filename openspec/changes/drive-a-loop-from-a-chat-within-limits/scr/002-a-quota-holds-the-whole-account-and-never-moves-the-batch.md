@@ -1,6 +1,6 @@
 # SCR-002: `coding-loop/FR-13` holds every loop of the account and always resumes the same session, so a second credential cannot take a batch a spent one stopped
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a `:quota` holds its provider only, and a reset later than `switch_after` ends the batch, whose rest starts fresh on another provider.
 
@@ -80,6 +80,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-30
+Rationale: Accepted under the owner's standing grant 13 after review: a spent credential holds only itself, and a batch does not wait days for one while another is free. With one provider nothing changes.

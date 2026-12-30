@@ -1,6 +1,10 @@
 # SCR-005: `coding-loop/FR-011` pauses one loop by its id or every loop with `--all`, and main pauses a repository, a change or a provider
 
-Status: proposed
+Status: accepted
+
+Covers: contract.yaml#coding-loop/FR-011/S1
+Covers: contract.yaml#coding-loop/FR-011/S2
+Covers: contract.yaml#coding-loop/FR-011/S3
 
 Recommended: accept; the targets become the ones main has, and S1 to S3 point at the requirements that state them.
 
@@ -71,6 +75,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-30
+Rationale: Accepted under grants 1 and 13: the targets are those main has, by two archived requirements; an agent still cannot resume.

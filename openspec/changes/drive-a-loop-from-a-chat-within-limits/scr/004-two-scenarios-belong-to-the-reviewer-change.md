@@ -1,6 +1,6 @@
 # SCR-004: `coding-loop/FR-037/S3` and `coding-loop/FR-054/S3` test the reviewer and `accept` of another change
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; both scenarios move to `review-and-land-a-finished-change`, and `coding-loop/FR-054/S3` keeps its rule on `decide`.
 
@@ -74,6 +74,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-30
+Rationale: Accepted under grants 1 and 13: both facts keep a scenario of their own in the change that builds the reviewer; until then each change request stays the person's.

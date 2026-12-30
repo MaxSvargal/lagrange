@@ -1,6 +1,9 @@
 # SCR-006: `coding-loop/FR-012` gives `limits` the turns at once, and main limits loops there and turns by `lanes:`
 
-Status: proposed
+Status: accepted
+
+Covers: contract.yaml#coding-loop/FR-012/S1
+Covers: contract.yaml#coding-loop/FR-012/S3
 
 Recommended: accept; `limits --turns` limits the loops the watch starts, `lanes:` the coder turns, and neither cuts a turn short.
 
@@ -66,6 +69,6 @@ Capabilities affected: coding-loop, loop-resources
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-30
+Rationale: Accepted under grants 1 and 13: loops and turns are counted apart on main, and neither limit cuts a turn short.
