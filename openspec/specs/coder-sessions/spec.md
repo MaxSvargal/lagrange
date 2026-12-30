@@ -178,7 +178,8 @@ naming the setting, the model and both figures. The runner SHALL read
 each call's usage from the stream and keep the session's peak. At a task
 boundary the runner SHALL end the session and start the next task in a
 new session (`coding-loop/FR-033`) when the session's peak context plus
-the next task's estimate exceeds `session_tokens`, when the batch ends
+the next task's estimate exceeds the soft share of `session_tokens`
+(`coding-loop/FR-053`), when the batch ends
 (`coding-loop/FR-051`), when a task parked, when the restart ran
 (`coding-loop/FR-004`), or when a task overflowed
 (`coding-loop/FR-053`). The runner SHALL end a session inside a task

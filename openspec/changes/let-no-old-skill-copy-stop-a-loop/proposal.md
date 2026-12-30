@@ -5,7 +5,7 @@ A product can commit copies of the platform's skills with `mix gatehouse.openspe
 Two causes made one old file stop a product:
 
 - the upgrade of the pin does not touch the copies that belong to it, so it lands a product whose next loop start is refused;
-- the start check treats a text one version behind like a missing database.
+- the start check (`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:292`) treats a text one version behind like a missing database.
 
 ## What Changes
 
