@@ -121,9 +121,14 @@ defmodule Gatehouse.CodeLinks.ScriptRenewalTest do
   # What a selection by function prints, as its own VM: the loads it tells of and the tests.
   defp selected(root) do
     ebin = Path.dirname(to_string(:code.which(CodeLinks)))
-    env = Gatehouse.Tests.ChildEnv.env([{"GATEHOUSE_CLOSURE", "node"}])
-    args = ["-pa", ebin, "-e", @select]
-    {out, 0} = System.cmd("elixir", args, cd: root, env: env, stderr_to_stdout: true)
+
+    {out, 0} =
+      System.cmd("elixir", ["-pa", ebin, "-e", @select],
+        cd: root,
+        env: Gatehouse.Tests.ChildEnv.env([{"GATEHOUSE_CLOSURE", "node"}]),
+        stderr_to_stdout: true
+      )
+
     lines = String.split(out, "\n", trim: true)
 
     %{
