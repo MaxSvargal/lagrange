@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9172/S5
+    test: test/gatehouse/open_spec/approve_batch_commit_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9172/S6
+    test: test/gatehouse/githooks_commit_gate_tree_test.exs
+    app: gatehouse

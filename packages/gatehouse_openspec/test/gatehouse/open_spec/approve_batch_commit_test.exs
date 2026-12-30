@@ -151,6 +151,26 @@ defmodule Gatehouse.OpenSpec.ApproveBatchCommitTest do
     assert File.read!(runs) == "run\nrun\n"
   end
 
+  @tag scenario: "verification/FR-9172/S5"
+  test "the hook of the rehearsal resolves a dependency of a dependency as the tree does", ctx do
+    %{root: root, runs: runs} = ctx
+    propose(root, "a", 1)
+    lib = ~s|System.get_env("MIX_DEPS_PATH", "deps") <> "/lib|
+    put(root, "mix.exs", project("App", ~s([{:x, path: #{lib}/x"}, {:y, path: #{lib}/y"}])))
+    put(root, "deps/lib/x/mix.exs", project("X", "[]"))
+    put(root, "deps/lib/y/mix.exs", project("Y", ~s([{:x, path: "../x"}])))
+    put(root, ".gitignore", "/deps\n/_build\n")
+    outer = System.get_env("MIX_DEPS_PATH")
+
+    hook(
+      root,
+      runs,
+      ~s([ "$MIX_DEPS_PATH" = '#{outer}' ] && unset MIX_DEPS_PATH; ! mix deps.loadpaths --no-compile)
+    )
+
+    assert {:ok, %{approved: ["a"], refused: []}} = Approve.approve(root, ["a"], check: true)
+  end
+
   @tag scenario: "verification/FR-9172/S4"
   test "a refused commit leaves both as they were, and the next run approves both", ctx do
     %{root: root, runs: runs} = ctx
@@ -203,6 +223,15 @@ defmodule Gatehouse.OpenSpec.ApproveBatchCommitTest do
     put(root, "openspec/changes/a/proposed/contract.yaml", "scenarios: []\n")
     commit(root, "an amendment")
     assert {_, ["step 1 approve exit " <> _ | _], _} = runbook(root, "a b c", dry_run: true)
+  end
+
+  defp project(name, deps) do
+    """
+    defmodule #{name}.MixProject do
+      use Mix.Project
+      def project, do: [app: :#{String.downcase(name)}, version: "0.1.0", deps: #{deps}]
+    end
+    """
   end
 
   # `mix TASK ARG...` of a runbook step: this package's task, run in the step's directory.

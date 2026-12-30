@@ -31,14 +31,17 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `openspec: [proposed_contract_dir:]` move beside `contract.yaml`
   (`verification/FR-1211`).
 
-  `--narrow` lets a person approve a narrowing of one change
+  `--narrow` lets a person approve a narrowing of each change named
   (`verification/FR-1213`) when an accepted SCR in its `scr/` names each
   narrowed element on a `Covers:` line: `contract.yaml#<scenario id>`,
   `contract.yaml#<key>` or `contract/<path>`. Covered `contract/` files the
   proposed directory lacks are removed, and the commit carries
   `Approval-Kind: narrowing`. It is refused with `approve.narrow_actor` for
-  `--by orchestrator`, an `agent` or `runner` actor, or more than one
-  change, and with `approve.narrow_scr` naming each uncovered element.
+  an `agent` or `runner` actor, and with `approve.narrow_scr` naming each
+  uncovered element; one change refused refuses the whole call. `--by
+  orchestrator` is refused too, unless the product sets
+  `openspec: [orchestrator_narrows: [except: NAMES]]`; it then signs what
+  `Gatehouse.OpenSpec.Approve.Narrowing` does not leave to the person.
 
   A change whose spec delta modifies or removes a requirement listed in
   `openspec/guards.txt` is printed as `guards CHANGE: IDS` and recorded in

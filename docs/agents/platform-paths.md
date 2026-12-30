@@ -11,7 +11,7 @@ A refusal whose fix names a person names one of these commands. (check: packages
 | Approve drafts | `mix gatehouse.openspec.approve CHANGE... --commit` | the approved `contract.yaml` under `readonly` (`verification/FR-9128`) |
 | Record a person's word on tests or read-only files | `mix gatehouse.instruct --covers GLOBS --words TEXT` | covered test rewrites under `test_integrity`, and staged read-only files under `readonly` (`verification/FR-9135`) |
 | Raise a ceiling | `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT` | the higher ceiling under `ceilings` and `readonly` (`verification/FR-1277`) |
-| Narrow an approved change | `mix gatehouse.openspec.approve CHANGE --narrow --reapprove --commit` | the dropped scenarios an accepted SCR covers |
+| Narrow approved changes, all named or none | `mix gatehouse.openspec.approve CHANGE... --narrow --reapprove --commit` | the dropped scenarios an accepted SCR covers; where the product sets `openspec: [orchestrator_narrows:]`, the orchestrator runs it itself with `--by orchestrator` (`verification/FR-1213`) |
 
 Acts any agent does without asking:
 

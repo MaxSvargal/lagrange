@@ -37,8 +37,11 @@ defmodule Gatehouse.OpenSpec.Approve do
   `narrow:` (`false`): with `true` a proposed contract that narrows the
   approved one is approved when an accepted SCR of the change covers each
   narrowed element, and covered `contract/` files the proposed directory
-  lacks are removed (`verification/FR-1213`); only a person's run on one
-  change may narrow, else `approve.narrow_actor`,
+  lacks are removed (`verification/FR-1213`); only a person's run may
+  narrow, or an orchestrator's where `openspec: [orchestrator_narrows:]` is
+  set and `Gatehouse.OpenSpec.Approve.Narrowing` leaves the change to it,
+  else `approve.narrow_actor`; each change is judged alone, and one refused
+  refuses the others with `approve.narrow_together`,
   and `check:` (`false`): with `true` it decides the same way for any
   actor, makes the commit with its hooks on a throwaway clone alone
   (`Gatehouse.Clone.with_checkout/2`), and writes nothing here, so
@@ -67,6 +70,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   @moduledoc tier: :public
 
   alias Gatehouse.OpenSpec.{
+    Approve.Narrowing,
     Approve.Plan,
     DependencyMet,
     ForwardReview,
@@ -107,7 +111,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     names = Enum.uniq(names)
     commit? = Keyword.get(opts, :commit, false) and not check?
 
-    with :ok <- narrow_actor(narrow?, by, if(check?, do: :person, else: actor), names),
+    with :ok <- narrow_actor(root, narrow? && by, if(check?, do: :person, else: actor), names),
          :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
          {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])),
          :ok <- commit_text(opts, person, root) do
@@ -147,6 +151,7 @@ defmodule Gatehouse.OpenSpec.Approve do
         outcome =
           cond do
             approved == [] -> {:ok, nil}
+            narrow? and refused != [] -> with(_ <- undo.(), do: :together)
             check? -> rehearse(root, approved, opts)
             commit? -> commit(root, approved, trailers(by, person, trailers), write, undo)
             true -> with(_ <- write.(), do: {:ok, nil})
@@ -173,6 +178,12 @@ defmodule Gatehouse.OpenSpec.Approve do
   end
 
   defp settle({:ok, commit}, approved, refused), do: {approved, refused, commit}
+
+  # verification/FR-1213: narrowings named together are signed together or not at all.
+  defp settle(:together, approved, [{first, _} | _] = refused) do
+    others = for c <- approved, do: {c.id, {"approve.narrow_together", "refused with #{first}"}}
+    {[], others ++ refused, nil}
+  end
 
   defp settle({:error, why}, [first | rest], refused) do
     others = for c <- rest, do: {c.id, {"approve.commit_refused", "refused with #{first.id}"}}
@@ -246,21 +257,21 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  # verification/FR-1213: a narrowing is one person's decision on one change; else each
-  # named change is refused and nothing is written.
-  defp narrow_actor(false, _by, _actor, _names), do: :ok
+  # verification/FR-1213: who may narrow is a main session; else each named change is refused.
+  defp narrow_actor(_root, false, _actor, _names), do: :ok
 
-  defp narrow_actor(true, by, actor, names) do
+  defp narrow_actor(root, by, actor, names) do
     why =
       cond do
-        by != :person ->
+        by == :orchestrator and is_nil(Gatehouse.OpenSpec.settings(root)[:orchestrator_narrows]) ->
+          "--narrow is a person's decision, not :orchestrator's, while " <>
+            "`openspec: [orchestrator_narrows:]` is not set"
+
+        by not in [:person, :orchestrator] ->
           "--narrow is a person's decision, not #{inspect(by)}'s"
 
         actor in [:agent, :runner] ->
           "--narrow is a person's decision; GATEHOUSE_ACTOR is #{actor}"
-
-        length(names) != 1 ->
-          "--narrow takes one change, not #{length(names)}"
 
         true ->
           nil
@@ -362,9 +373,9 @@ defmodule Gatehouse.OpenSpec.Approve do
             with [] <- gaps(root, settings, change, check?),
                  nil <-
                    if(status != "draft" and reapprove?, do: Plan.late(root, settings, change)),
-                 {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
-                 nil <- escalation(root, settings, by, change) do
-              plan
+                 {:plan, plan} <- Plan.decide(root, settings, change, narrow?),
+                 nil <- escalation(root, settings, by, change, plan) do
+              {:plan, plan}
             end
 
           {:error, reason} ->
@@ -451,17 +462,19 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp escalation(root, settings, :orchestrator, change) do
-    case Escalation.reasons(root, settings, change) ++ guard_reasons(root, change) do
-      [] ->
-        nil
+  defp escalation(root, settings, :orchestrator, change, plan) do
+    reasons = Escalation.reasons(root, settings, change) ++ guard_reasons(root, change)
 
-      reasons ->
-        {"approve.escalation", "the person's to decide: it " <> Enum.join(reasons, "; it ")}
-    end
+    {key, reasons} =
+      if plan.kind == :narrowing,
+        do: {"approve.narrow_actor", reasons ++ Narrowing.kept(root, settings, change, plan)},
+        else: {"approve.escalation", reasons}
+
+    if reasons != [],
+      do: {key, "the person's to decide: it " <> Enum.join(reasons, "; it ")}
   end
 
-  defp escalation(_root, _settings, _by, _change), do: nil
+  defp escalation(_root, _settings, _by, _change, _plan), do: nil
 
   defp guard_reasons(root, change) do
     case Guards.touched(root, change) do
@@ -504,7 +517,12 @@ defmodule Gatehouse.OpenSpec.Approve do
       message =
         subject("Approve", ids) ++ [Enum.map_join(trailers, "\n", fn {k, v} -> "#{k}: #{v}" end)]
 
-      case git(root, commit_args(message, dirs), [{"GATEHOUSE_PERSON_TASK", "1"}]) do
+      env = [
+        {"GATEHOUSE_PERSON_TASK", "1"},
+        {"GATEHOUSE_NARROWED_BY", narrowed_by(Map.new(trailers))}
+      ]
+
+      case git(root, commit_args(message, dirs), env) do
         {_, 0} ->
           {:ok, git!(root, ["rev-parse", "HEAD"]) |> String.trim()}
 
@@ -514,6 +532,10 @@ defmodule Gatehouse.OpenSpec.Approve do
       end
     end
   end
+
+  # verification/FR-9170: the commit's hooks run before its trailers can be read.
+  defp narrowed_by(%{"Approval-Kind" => "narrowing", "Approved-By" => by}), do: by
+  defp narrowed_by(_trailers), do: nil
 
   # ⚠️ Without hooks: a gate red for the want of the approval would refuse this commit.
   defp propose(root, ids, dirs) do
@@ -566,6 +588,8 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp git(root, args, env \\ []),
-    do: System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env)
+  defp git(root, args, env \\ []) do
+    env = Gatehouse.Config.child_env() ++ env
+    System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env)
+  end
 end
