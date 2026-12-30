@@ -160,6 +160,7 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/code_links/runs.ex:108 -- a module whose file is reached counts as missing
   Caught-by: packages/gatehouse/test/gatehouse/code_links/runs_test.exs:97 -- "a module whose file the closure holds is not missing"
 - [ ] 3.2 Run it on the loop host against the first published coverage record. Record here the missing links per package, the time, and for each link the rule or declaration it needs or the reason it stays a row. {no-behavior: a measurement} {tier: standard} {after: 3.1}
+- [ ] 3.3 Replay injected faults by kind of link. The replay of `select-tests-by-the-functions-they-reach` 4.1 draws functions by seed, so it need not reach every kind or package; this task covers what it leaves and repeats none of it. For each package and each kind of link (plain call, macro or `use`, `~H` and `.heex`, configuration, declared finder, file with no record) put in one fault at a time, run the test files that the module selection takes and the node selection does not, and run each failure alone with and without the fault. Record here the faults tried per package and kind, those no test catches (they show nothing about the selection), the misses with their cause, the files selected per fault, and each pair of package and kind that has no such link. Done when no miss is left; a miss gets its rule or declaration and its faults run again. Until then the node mode stays the default on the evidence of 4.1. {no-behavior: a measurement} {tier: standard} {after: 2.3, select-tests-by-the-functions-they-reach#4.1}
 
 ## 4. The other readers, one commit each
 
@@ -219,4 +220,4 @@
 
 - [x] 5.1 `docs/agents/testing-tiers.md` says where links come from, how to declare a finder and how to read `--explain`; `packages/lagrange_resource/usage-rules` names `Lagrange.Discovery`. Verify with `mix openspec.check`. {no-behavior: documentation} {tier: standard} {after: 2.4}
   Verify: `mix openspec.check` exits 1 for one step, `citations`, on the proposal of `bring-each-landing-to-the-stewards-checkout`, a file this branch does not change; every other step passes or warns. `ops/test/gates/usage_rules_test.exs` and `kit_usage_rules_test.exs`, 6 passed.
-- [ ] 5.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-dependency-graph-from-the-compiler --strict`; verify each exits 0. {no-behavior: the closing check} {tier: standard} {after: 5.1, 4.4, 3.2}
+- [ ] 5.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-dependency-graph-from-the-compiler --strict`; verify each exits 0. {no-behavior: the closing check} {tier: standard} {after: 5.1, 4.4, 3.2, 3.3}
