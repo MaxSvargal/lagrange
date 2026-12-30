@@ -54,6 +54,7 @@ defmodule Lagrange.Loop.Status do
         handbacks(root) <>
         claims(root) <>
         in_progress(root) <>
+        for_person(root) <>
         answers_waiting(root, profile) <>
         checkout_line(root) <>
         platform_line(root) <>
@@ -605,6 +606,14 @@ defmodule Lagrange.Loop.Status do
           DateTime.diff(Enum.min([b, to], DateTime), Enum.max([a, from], DateTime))
 
         acc + max(overlap, 0)
+    end
+  end
+
+  # `coding-loop/FR-037`: the runs that wait on the person, each with its reason.
+  defp for_person(root) do
+    case Inbox.person_runs(root) do
+      [] -> ""
+      runs -> Enum.join(["For the person:" | Enum.map(runs, &("  " <> &1))], "\n") <> "\n\n"
     end
   end
 
