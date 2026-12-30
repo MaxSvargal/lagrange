@@ -17,7 +17,7 @@ Read on `origin/main` at `526adf831` with `git grep` over
 | files defining a private `git`/`git_lines` runner | 39 (40 helpers; `bookkeeping/lower.ex` has `git/2` and `git!/2`) |
 | sites picking the executable through `Gatehouse.Executable.command/1` | 4 (`events/context.ex:130`, `handback/reap.ex:104`, `worktree_removal.ex:42`, `:58`) |
 | sites picking it through `Config.override(:git)` | 2 (`worktrees.ex:150`, `shellcheck.ex:28`) |
-| sites taking it as a parameter | 3 (`open_spec/lane_done.ex:137`, `open_spec/lane_push.ex:178`, `tests/reach_replay.ex:274`) |
+| sites taking it as a parameter | 3 (`open_spec/lane_done.ex:137`, `open_spec/lane_push.ex:178`, `tests/reach_replay.ex:241`) |
 | helpers memoizing through `SourceCache.once/2` | 2 (`source_rules/new_exports.ex:234`, `source_rules/test_hygiene.ex:301`) |
 
 The result shapes of the 40 helpers:

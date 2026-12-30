@@ -3,9 +3,8 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   `testing/FR-1298/S1` -- a replay where every failing test file is in the node selection reports no miss.
   `testing/FR-1298/S2` -- a replay names the function and the test file the node selection missed.
   `testing/FR-1298/S5` -- an unselected failure that passes its second run under the same fault is named as not repeated, not a miss.
-  The time limit of each run: a fault that hangs only selected test files is
-  no miss once its unselected ones pass alone; one that hangs an unselected
-  test file fails the replay.
+  A selected test file does not run, a fault that hangs an unselected one
+  fails the replay, and a test file that also fails without the fault is no miss.
   `testing/FR-1357/S1` -- a replay refuses a tree with an uncommitted change, naming the path.
   `testing/FR-1357/S2` -- a replay killed with SIGKILL while its fault is on disk leaves the committed tree.
   """
@@ -51,6 +50,10 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   defmodule Fx.B do
     def h, do: :ok
   end
+  """
+
+  @select """
+    test "f", do: assert(Fx.A.f() == :ok)
   """
 
   setup %{tmp_dir: root} do
@@ -162,7 +165,9 @@ defmodule Gatehouse.Tests.ReachReplayTest do
 
     Replay.run(["--count", "1", "--seed", "1"])
 
-    assert_received {:mix_shell, :info, ["  lib/fx/g.ex: Fx.G.k - 2 run, 2 selected, 2 failed"]}
+    assert_received {:mix_shell, :info,
+                     ["  lib/fx/g.ex: Fx.G.k - 2 reached, 2 selected, 0 run, 0 failed"]}
+
     assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 1 function(s), 0 miss(es)"]}
     assert unchanged?(root, before)
   end
@@ -273,7 +278,7 @@ defmodule Gatehouse.Tests.ReachReplayTest do
     assert unchanged?(root, before)
   end
 
-  test "a fault that hangs only selected tests is not a miss", %{tmp_dir: root} do
+  test "only a test file the node selection skips runs", %{tmp_dir: root} do
     before =
       project!(root, %{
         "test/fx/a_test.exs" => test_file("A", hang("Fx.A.f()")),
@@ -285,16 +290,59 @@ defmodule Gatehouse.Tests.ReachReplayTest do
       "test/fx/c_test.exs" => [fail: ["g"]]
     })
 
-    Replay.run(["--count", "3", "--seed", "1", "--timeout", "8000"])
+    Replay.run(["--count", "3", "--seed", "1"])
 
     assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 3 function(s), 0 miss(es)"]}
 
     assert_received {:mix_shell, :info,
-                     [
-                       "  lib/fx/a.ex: Fx.A.f - 2 run, 1 selected, timed out; the 1 unselected passed"
-                     ]}
+                     ["  lib/fx/a.ex: Fx.A.f - 2 reached, 1 selected, 1 run, 0 failed"]}
 
     assert unchanged?(root, before)
+  end
+
+  test "a test file that fails without the fault too is no miss", %{tmp_dir: root} do
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", ~s|  test "f", do: assert(Fx.A.f() == :no)|),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    Config.put_scoped(:mix_test, fn _root, _app, tests, _env, _timeout ->
+      if "test/fx/a_test.exs" in tests,
+        do: {:exit, 2, "     test/fx/a_test.exs:1\n"},
+        else: {:exit, 0, ""}
+    end)
+
+    Replay.run(["--count", "3", "--seed", "1"])
+
+    assert_received {:mix_shell, :info,
+                     ["  lib/fx/a.ex: Fx.A.g - 2 reached, 1 selected, 1 run, 1 failed"]}
+
+    assert_received {:mix_shell, :info,
+                     ["  fails without the fault too: lib/fx/a.ex: Fx.A.g  test/fx/a_test.exs"]}
+
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 3 function(s), 0 miss(es)"]}
+    assert unchanged?(root, before)
+  end
+
+  test "a run that stops before its tests failed each of them", %{tmp_dir: root} do
+    project!(root, %{
+      "test/fx/a_test.exs" => test_file("A", @select),
+      "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+    })
+
+    Config.put_scoped(:mix_test, fn _root, _app, _tests, _env, _timeout ->
+      if faulted(root) == ["g"],
+        do: {:exit, 1, "** (RuntimeError) the helper stopped"},
+        else: {:exit, 0, ""}
+    end)
+
+    assert_raise Mix.Error, ~r/1 miss\(es\)/, fn ->
+      Replay.run(["--count", "3", "--seed", "1"])
+    end
+
+    assert_received {:mix_shell, :error,
+                     ["  miss: lib/fx/a.ex: Fx.A.g  failed test/fx/a_test.exs, not selected"]}
   end
 
   test "a fault that hangs an unselected test fails the replay", %{tmp_dir: root} do
@@ -325,10 +373,6 @@ defmodule Gatehouse.Tests.ReachReplayTest do
 
     assert unchanged?(root, before)
   end
-
-  @select """
-    test "f", do: assert(Fx.A.f() == :ok)
-  """
 
   @tag scenario: "testing/FR-1357/S1"
   test "a replay refuses a tree with an uncommitted change", %{tmp_dir: root} do

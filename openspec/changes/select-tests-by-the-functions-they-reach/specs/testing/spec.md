@@ -173,13 +173,14 @@ module's docs and types) or `<path>: body`.
 `mix gatehouse.affected` use the module-level reach of `testing/FR-001`.
 `mix gatehouse.reach.replay --count N --seed S` SHALL pick `N` function
 nodes at random from the nodes the tests reach, and for each one inject a
-fault that raises at the start of every clause, run the test files the
-module-level closure selects for that file, run again alone, under the
-same fault, each test file that failed and that the node selection did
-not select, and report every one that fails again, naming the function
-and the test file. A test file that passes its second run SHALL be named
-as not repeated and SHALL NOT count as a miss. It SHALL exit non-zero
-when it reports a miss,
+fault that raises at the start of every clause and run the test files that
+the module-level closure selects for that file and the node selection does
+not. Each one that fails SHALL run again alone under the same fault, and one
+that fails again SHALL run alone without it. The replay SHALL report every
+one that failed twice under the fault and passed without it, naming the
+function and the test file. A test file that passes its second run under the
+fault SHALL be named as not repeated and SHALL NOT count as a miss. The
+replay SHALL exit non-zero when it reports a miss,
 and SHALL restore every file it changed whatever the outcome. A closure
 miss that `mix test.lanes --full` reports (`testing/FR-004`) SHALL name the
 mode the stale pass was keyed under.
