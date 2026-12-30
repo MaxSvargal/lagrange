@@ -39,10 +39,13 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   Up to four lanes land as one batch (`coding-loop/FR-12438`), by the command the
   repository has: `mix lagrange.ship` in the platform, `mix gatehouse.hotfix.land`
   in a product. A landing the host had no room for says nothing of a lane, so
-  its report and its offer stay as they are for the next pass.
+  its report and its offer stay as they are for the next pass. A red of several
+  lanes that names none refuses none either (`coding-loop/FR-12464`): the next
+  pass lands half as many, until the culprit lands alone.
 
   In the reports directory `last-landing-REPO.log` holds the output of the last
-  landing and `landing-later-REPO` the lanes left for later and since when, REPO
+  landing, `landing-split-REPO` how many lanes the next one takes after such a
+  red and `landing-later-REPO` the lanes left for later and since when, REPO
   the directory name of `root`; over an hour of it opens one orchestrator item
   `lane_land_later` (`coding-loop/FR-12461`).
   """
@@ -89,7 +92,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
       |> Enum.split_with(fn {_name, sha, _ref} -> landed?(root, sha) end)
 
     working = for {name, tip} <- working(root, dir, opts), do: {name, tip, tip}
-    outcomes = (done ++ working) |> Enum.take(@batch) |> ship_all(root, dir, opts)
+    outcomes = (done ++ working) |> Enum.take(batch(root, dir)) |> ship_all(root, dir, opts)
 
     waiting(
       root,
@@ -398,8 +401,35 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     head = "#{DateTime.to_iso8601(now(opts))} #{Enum.join(names, " ")}: exit #{status}\n"
     File.write(log, [head, kept])
     File.chmod(log, 0o644)
-    Map.new(refs, &{&1, outcome(out, status, Regex.escape(&1))})
+    refs |> Map.new(&{&1, outcome(out, status, Regex.escape(&1))}) |> narrow(root, dir)
   end
+
+  # A red naming no lane does not say which of several broke it; one landing is all a pass has time for.
+  defp narrow(outcomes, root, dir) do
+    red = for {ref, {:red, _}} <- outcomes, do: ref
+    named? = Enum.any?(outcomes, &match?({_, {:refused, _}}, &1))
+
+    if match?([_, _ | _], red) and not named? do
+      File.write!(split(root, dir), "#{div(length(red) + 1, 2)}")
+      Map.merge(outcomes, Map.from_keys(red, :later))
+    else
+      if Enum.any?(outcomes, &(elem(&1, 1) != :later)), do: File.rm(split(root, dir))
+
+      Map.new(outcomes, fn
+        {ref, {:red, why}} -> {ref, {:refused, why}}
+        other -> other
+      end)
+    end
+  end
+
+  defp batch(root, dir) do
+    case File.read(split(root, dir)) do
+      {:ok, size} -> String.to_integer(size)
+      _ -> @batch
+    end
+  end
+
+  defp split(root, dir), do: Path.join(dir, "landing-split-#{Path.basename(root)}")
 
   defp log(root, dir), do: Path.join(dir, "last-landing-#{Path.basename(root)}.log")
   defp now(opts), do: opts[:now] || DateTime.utc_now()
@@ -470,7 +500,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {:refused, String.slice(why, 0, 300)}
 
       true ->
-        {:refused, tail(out)}
+        {:red, tail(out)}
     end
   end
 

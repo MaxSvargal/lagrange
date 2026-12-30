@@ -254,8 +254,8 @@ defmodule Gatehouse.Budget do
   # The memory of the group work runs in (`testing/FR-9330`), read under `root`: of `slice`, a slice
   # of the account's user manager, and its ancestors, or of the caller's own group and its ancestors
   # when `slice` is nil, holds the caller, or no user manager runs. `name`, `room` and `limit` are the
-  # level with the least room, nil when no level has a numeric limit; `swap` and `pressure`, the text of
-  # `memory.pressure`, are the work's own group.
+  # level with the least room, nil when no level has a numeric limit; `swap`, `pressure`, the text of
+  # `memory.pressure`, and `units`, the anonymous bytes of each service in it, are the work's own group.
   @doc false
   @spec group(Path.t(), String.t() | nil) ::
           %{
@@ -263,7 +263,8 @@ defmodule Gatehouse.Budget do
             room: non_neg_integer(),
             limit: non_neg_integer(),
             swap: non_neg_integer(),
-            pressure: String.t() | nil
+            pressure: String.t() | nil,
+            units: [{String.t(), non_neg_integer()}]
           }
           | nil
   def group(root, slice \\ nil) do
@@ -284,7 +285,12 @@ defmodule Gatehouse.Budget do
         _ -> nil
       end
 
-    %{swap: List.first(bytes(dir, "memory.swap.current"), 0), pressure: pressure}
+    units =
+      for unit <- ls(dir),
+          String.ends_with?(unit, ".service"),
+          do: {unit, stat(Path.join(dir, unit), "anon")}
+
+    %{swap: List.first(bytes(dir, "memory.swap.current"), 0), pressure: pressure, units: units}
   end
 
   @doc """
@@ -466,16 +472,16 @@ defmodule Gatehouse.Budget do
     with [_ | _] <- limits,
          [current] <- bytes(dir, "memory.current") do
       limit = Enum.min(limits)
-      room = max(limit - max(current - inactive_file(dir), 0), 0)
+      room = max(limit - max(current - stat(dir, "inactive_file"), 0), 0)
       [%{name: Path.basename(group), limit: limit, room: room}]
     else
       _ -> []
     end
   end
 
-  defp inactive_file(dir) do
+  defp stat(dir, key) do
     with {:ok, text} <- File.read(Path.join(dir, "memory.stat")),
-         [_, value] <- Regex.run(~r/^inactive_file (\d+)$/m, text),
+         [_, value] <- Regex.run(~r/^#{key} (\d+)$/m, text),
          do: String.to_integer(value),
          else: (_ -> 0)
   end

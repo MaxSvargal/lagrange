@@ -23,6 +23,13 @@
     generate_ssh_key: false
   when: lagrange_steward_create_account | bool
 
+# Before the checkout compiles and before a landing fetches: a dependency's commit may be only on the host's mirror.
+- name: The steward's git reads the rows' rewrites, as each loop account's does (deployment/FR-12309)
+  ansible.builtin.import_tasks: git_insteadof_include.yml
+  vars:
+    lagrange_insteadof_into: ["{{ lagrange_steward_account }}"]
+  when: lagrange_steward_create_account | bool
+
 # `lagrange-as` puts the toolchain in front of the system's PATH and the account's ~/.local/bin in front of that, so a
 # landing the pass starts would find the plain mix and no dependencies (deployment/FR-12306).
 - name: With a check host, the directory of the steward's own commands

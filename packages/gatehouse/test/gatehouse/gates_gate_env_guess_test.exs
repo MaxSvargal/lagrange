@@ -46,6 +46,7 @@ defmodule Gatehouse.GatesGateEnvGuessTest do
     on_exit(fn ->
       System.put_env("PATH", path)
       System.delete_env("GATEHOUSE_GATE_ENV_GUESS")
+      System.delete_env("GATEHOUSE_GATE_ENV_RERUN")
     end)
 
     {:ok, repo: repo, log: log, record: Path.join([repo, ".git", "gatehouse", "gate_env"])}
@@ -97,6 +98,26 @@ defmodule Gatehouse.GatesGateEnvGuessTest do
     refute_received :ran_here
     assert calls(ctx.log) == "MIX_ENV=unset GUESS=unset gatehouse.step readonly,test_integrity\n"
     refute File.exists?(ctx.record)
+  end
+
+  test "a rerun that got another environment runs in place, once, and says so", ctx do
+    System.put_env("GATEHOUSE_GATE_ENV_RERUN", "1")
+
+    assert ExUnit.CaptureIO.capture_io(:stderr, fn -> run(Prod, false) end) =~
+             "the rerun got MIX_ENV=test, not prod"
+
+    assert_received :ran_here
+    assert calls(ctx.log) == ""
+    assert System.get_env("GATEHOUSE_GATE_ENV_RERUN") == nil
+  end
+
+  test "a rerun is marked as one", ctx do
+    mix = ctx.log |> Path.dirname() |> Path.join("bin/mix")
+    File.write!(mix, "#!/bin/sh\necho \"RERUN=$GATEHOUSE_GATE_ENV_RERUN\" >> '#{ctx.log}'\n")
+
+    run(Prod, false)
+
+    assert calls(ctx.log) == "RERUN=1\n"
   end
 
   test "a wrong declared guess reruns in the declared environment", ctx do

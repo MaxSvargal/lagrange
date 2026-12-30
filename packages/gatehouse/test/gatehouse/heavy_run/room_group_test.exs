@@ -3,6 +3,7 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
 
   # protects: testing/FR-9330, a start is admitted only while the slice its work runs in has the room it costs,
   # whatever the host's MemAvailable says and wherever the process that decides runs
+  # protects: testing/FR-12282, the growth every admitted run of the slice still owes is no free memory
 
   alias Gatehouse.HeavyRun.Room
 
@@ -114,5 +115,72 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
 
     group!(dir, @runs, [{"memory.current", 50_586 - 4096 - 2 * 1536}])
     assert Room.fits("turn", Room.group("turn")) == 2
+  end
+
+  # {units of the slice with the anonymous MB each holds, MB still due, MB a turn is counted at}
+  @growth [
+    {[], 0, 1536},
+    # one that just started owes the cost of a turn, a loop and an answer alike
+    {[{"lagrange-loop-1", 100}], 1436, 1536},
+    {[{"lagrange-answer-1", 100}], 1436, 1536},
+    # it owes what the others hold when that is more
+    {[{"lagrange-loop-1", 4000}, {"lagrange-answer-1", 4000}, {"lagrange-answer-2", 100}], 3900,
+     4000},
+    # 178 on 2026-12-30: one odd run of 15656 MB moves no other
+    {[
+       {"lagrange-answer-1", 15_656},
+       {"lagrange-answer-2", 1826},
+       {"lagrange-answer-3", 2001},
+       {"lagrange-answer-4", 2261},
+       {"lagrange-answer-5", 907},
+       {"lagrange-loop-1", 1620}
+     ], 175 + 1094 + 381, 2001},
+    # an ended unit owes nothing, a lane and a seat owe what the others of their kind hold
+    {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169, 1536},
+    {[{"lagrange-lane-gate-demo-1", 300}, {"lagrange-lane-gate-demo-2", 3300}], 3000, 1536},
+    {[{"orch-hub", 300}, {"other", 3300}], 0, 1536}
+  ]
+
+  @tag scenario: "testing/FR-12282/S1"
+  test "the growth still due is counted the same for a loop, an answer, a lane and a seat", %{
+    tmp_dir: dir
+  } do
+    for {{units, due, turn}, n} <- Enum.with_index(@growth) do
+      dir = Path.join(dir, "#{n}")
+      Gatehouse.Config.put_scoped(:proc, Path.join(dir, "proc"))
+      write!(dir, "proc/self/status", "Uid:\t1000\t1000\t1000\t1000\n")
+      decider!(dir, @watch)
+
+      # room for 2 turns beside what is due, then 1 MB less
+      room = 4096 + due + 2 * turn
+
+      for {room, fits} <- [{room, 2}, {room - 1, 1}] do
+        group!(dir, @runs, [{"memory.high", 50_586}, {"memory.current", 50_586 - room}])
+
+        for {unit, mb} <- units,
+            do:
+              write!(
+                dir,
+                "sys/fs/cgroup/#{@runs}/#{unit}.service/memory.stat",
+                "anon #{mb * 1024 * 1024}\nfile 7\n"
+              )
+
+        group = Room.group("turn")
+
+        assert {units, group.due_mb, group.turn_mb, Room.fits("turn", group)} ==
+                 {units, due, turn, fits}
+
+        assert Enum.sort(group.units) == Enum.sort(units)
+      end
+    end
+  end
+
+  test "the refusal names what is still due", %{tmp_dir: dir} do
+    group!(dir, @runs, [{"memory.high", 50_586}, {"memory.current", 43_519}])
+    write!(dir, "sys/fs/cgroup/#{@runs}/lagrange-answer-1.service/memory.stat", "anon 1048576\n")
+
+    assert Room.held("turn", Room.reading("turn"), 64) ==
+             "lagrange-runs.slice has 7067 MB of its 50586 MB memory limit free less the reserve 4096 MB " <>
+               "and 1535 MB still due to admitted runs, under the 1536 MB of a turn"
   end
 end

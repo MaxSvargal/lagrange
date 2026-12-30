@@ -568,8 +568,13 @@ defmodule Lagrange.Loop.Watch do
     takers =
       takers(live) ++ if(Lagrange.Loop.MainRepair.waits?(root), do: ["repair-main"], else: [])
 
-    {delivering, due, answering} =
-      deliveries(root, max(slots - (flight - remote), 0), {live, takers}, opts, config)
+    # `coding-loop/FR-12466`: one reading of the host's memory pays for the tick's starts, answers first.
+    room = [group: host && Lagrange.Loop.Limits.run_group(opts)] ++ Keyword.take(opts, [:meminfo])
+    step(root, "large_units", fn -> large_units(root, live, room) end)
+    pays = if host, do: Lagrange.Loop.Limits.under_memory(turns, 0, room), else: turns
+    free = {max(slots - (flight - remote), 0), pays}
+    {delivered, due, answering} = deliveries(root, free, {live, takers}, opts, config)
+    delivering = Enum.sum(Tuple.to_list(delivered))
 
     crash = %{
       commit: commit,
@@ -679,7 +684,7 @@ defmodule Lagrange.Loop.Watch do
           limit,
           flight + delivering + due,
           {waits, remote},
-          Keyword.take(opts, [:meminfo])
+          pays - elem(delivered, 1)
         ),
       kinds:
         if(host,
@@ -1395,7 +1400,7 @@ defmodule Lagrange.Loop.Watch do
   defp phase_room(nil, _, _, _, _, _, _), do: nil
 
   # coding-loop/FR-10185: a loop whose gate runs on a remote seat holds neither a turn nor memory here.
-  defp phase_room(path, config, profile, limit, flight, {waits, remote}, room) do
+  defp phase_room(path, config, profile, limit, flight, {waits, remote}, pays) do
     bound = Lagrange.Loop.Limits.gate_waits({config, limit})
     cost = profile && profile.run_memory
     memory = Lagrange.Loop.Limits.memory_slots(path, cost) || limit
@@ -1406,7 +1411,7 @@ defmodule Lagrange.Loop.Watch do
       bound: bound,
       waits: waits,
       remote: remote,
-      memory: Lagrange.Loop.Limits.under_memory(memory, local, room)
+      memory: min(memory, local + pays)
     }
   end
 
@@ -4315,10 +4320,11 @@ defmodule Lagrange.Loop.Watch do
   # decision first, while `room` less the live deliveries lasts. A started
   # delivery whose process is gone counts as a failed one, and the item of a
   # run that left its ask closes. A live loop takes its own runs' answers, and none
-  # starts without a free slot (`coding-loop/FR-10473`). The deliveries live after the
-  # pass, the answers still due (`coding-loop/FR-2150`), and the loops of both: no new loop
+  # starts without a free slot (`coding-loop/FR-10473`) or past the starts the host's memory
+  # `pays` for (`coding-loop/FR-12466`). The deliveries live before the pass and those it
+  # started, the answers still due (`coding-loop/FR-2150`), and the loops of both: no new loop
   # takes their room.
-  defp deliveries(root, room, {live_loops, takers}, opts, config) do
+  defp deliveries(root, {room, pays}, {live_loops, takers}, opts, config) do
     opts = Keyword.put(opts, :delivery_bounds, delivery_bounds(config, opts))
 
     {live, busy, ready} =
@@ -4345,7 +4351,7 @@ defmodule Lagrange.Loop.Watch do
     pool = slots(pool(opts), takers ++ Enum.reject(busy, &(&1 in own)))
     # `coding-loop/FR-733`: no more at once than the profile's `answers`.
     share = max(Lagrange.Loop.HostProfile.answers(opts[:profile]) - live, 0)
-    room = max(room - live, 0)
+    room = min(max(room - live, 0), pays)
     room = if pool, do: min(room, pool.free), else: room
 
     # A run that parked again within a delivery's turn waits while that delivery's
@@ -4378,7 +4384,7 @@ defmodule Lagrange.Loop.Watch do
         do: run.loop_id
       )
 
-    {live + length(started), length(due), Enum.reject(busy, &(&1 in own)) ++ started ++ due}
+    {{live, length(started)}, length(due), Enum.reject(busy, &(&1 in own)) ++ started ++ due}
   end
 
   defp delivery(root, {run, item} = rec, opts, config) do
@@ -4537,6 +4543,32 @@ defmodule Lagrange.Loop.Watch do
          not (is_binary(loop.owner) and alive?(loop.owner, path)),
        do: {:orphaned, owner},
        else: :running
+  end
+
+  # `coding-loop/FR-12465`: no admission holds a run that grows after its start, so its unit is told.
+  defp large_units(root, live, room) do
+    large = Map.new(Lagrange.Loop.Limits.large_units(room))
+    own = for(%{loop: loop} <- live, do: loop.owner) ++ Delivery.owned(root, Map.keys(large))
+
+    keys =
+      for unit <- own, mb = large[unit] do
+        key = "unit_memory:#{unit}"
+
+        Inbox.open(root, %{
+          kind: "unit_memory",
+          addressee: "orchestrator",
+          key: key,
+          reason:
+            "unit #{unit} holds #{mb} MB of memory, more than the host keeps free for all runs; " <>
+              "look for a command that starts itself again, then stop the run or wait",
+          evidence: "systemctl --user status #{unit}",
+          data: %{"mb" => mb}
+        })
+
+        key
+      end
+
+    Inbox.close(root, "unit_memory:", keys)
   end
 
   # `coding-loop/FR-733`: the live deliveries of `root`: those of the open asks under
