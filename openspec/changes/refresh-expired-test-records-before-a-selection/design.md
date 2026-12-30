@@ -60,7 +60,7 @@ second, the time of the graph against the module graph, stays open.
 
 ### Options
 
-Two-way door. The other ways were a load in every graph build (Decision 1), a
+Two-way door: the load is one step of a selection. The other ways were a load in every graph build (Decision 1), a
 setting, and a nightly refresh on the check host. The last does not reach the
 checkout that selects.
 
