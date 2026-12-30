@@ -91,7 +91,7 @@ defmodule Gatehouse.Config do
      "The cores the run budget counts; else the machine's."},
     {"GATEHOUSE_CHEAP_STEP_SECONDS", :integer, "60", "Seconds past which a step is not cheap."},
     {"GATEHOUSE_CHEAP_STOP", :flag, nil, "0 runs every step after a cheap red."},
-    {"GATEHOUSE_CLOSURE", :text, "module", "The test closure mode: node or module."},
+    {"GATEHOUSE_CLOSURE", :text, "node", "The test closure mode: node or module."},
     {"GATEHOUSE_COMMIT_SHADOW", :flag, nil, "Run the commit gate in a shadow checkout."},
     {"GATEHOUSE_COMPILE_JOBS", :integer, "4", "Projects compiled at once before the test lanes."},
     {"GATEHOUSE_COVERAGE_DIR", :path, nil, "Where a coverage run writes each test VM's part."},

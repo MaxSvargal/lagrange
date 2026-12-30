@@ -28,6 +28,7 @@ defmodule Gatehouse.Tests.Affected do
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
+  alias Gatehouse.Tests.Unrecorded
 
   @switches [
     since: :string,
@@ -70,6 +71,8 @@ defmodule Gatehouse.Tests.Affected do
 
       links = CodeLinks.dir(store)
       Mix.shell().info("Pruned #{Store.prune(links, @prune_days)} recorded code links")
+
+      Store.prune(Unrecorded.dir(store), @prune_days)
     end
 
     if args == ["--prune"] do
@@ -457,6 +460,8 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp skipped(graph, store, tests) do
+    Unrecorded.carry(graph, store)
+
     for {test, key} <- TestClosure.keys_in(graph, tests),
         Store.skipped?(store, key),
         into: MapSet.new(),
@@ -580,6 +585,7 @@ defmodule Gatehouse.Tests.Affected do
   """
   def selection(graph, store, tests, derived_skip \\ []) do
     keys = TestClosure.keys_in(graph, tests)
+    Unrecorded.note(graph, store)
     ranks = Risk.ranks(graph, Risk.changed(graph.root), store, tests)
     prefix = store |> Store.beside("run") |> Path.basename()
 

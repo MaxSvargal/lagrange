@@ -107,7 +107,7 @@ defmodule Gatehouse.Tests.AffectedUnpassedTest do
     lines = run(ctx, ["--since-base", "--unpassed", "--explain", "--dry-run"])
     assert "  #{@a}: recorded pass" in lines
     assert "  #{@d}: recorded skip" in lines
-    assert "  #{@b}  <- lib/shop/hosting/b.ex" in lines
+    assert "  #{@b}  <- lib/shop/hosting/b.ex: Shop.Hosting.B.go" in lines
 
     alone = run(ctx, ["--unpassed", "--dry-run"])
     assert alone == run(ctx, ["--dry-run"])

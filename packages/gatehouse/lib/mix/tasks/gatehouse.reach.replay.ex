@@ -5,16 +5,18 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
   Injects a fault that raises at the start of every clause of `N` functions
   drawn with seed `S` from the nodes the tests reach. For each it runs the test
   files that the module-level closure selects and the node selection does not,
-  runs each one that fails again alone under the same fault, and fails on every
-  one that fails again and passes without the fault (`testing/FR-1298`). One
-  that passes its second run is printed as not repeated. Every file it changes
+  at most `K` of them, runs those that fail again with and without the fault,
+  and fails on every one that fails again and passes without it
+  (`testing/FR-1298`). One that passes its second run is printed as not
+  repeated. Every file it changes
   is written back, by a guard process too when the replay is killed; a tree
   with a changed or untracked file is refused (`testing/FR-1357`).
 
-      mix gatehouse.reach.replay --count 20 --seed 7 [--timeout MS]
+      mix gatehouse.reach.replay --count 20 --seed 7 [--tests K] [--minutes M] [--timeout MS]
 
-  Each run of `mix test` has a time limit, `--timeout` (30 minutes). When a
-  run times out, the replay fails, since it cannot show the fault has no miss.
+  No fault starts after `M` minutes (25); `K` is 40. Each run of `mix test`
+  has a time limit, `--timeout` (5 minutes). When a run times out, the replay
+  fails, since it cannot show the fault has no miss.
   """
   use Mix.Task
 
@@ -22,8 +24,14 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
   alias Gatehouse.Tests.ReachReplay
   alias Gatehouse.Tests.Store
 
-  @switches [count: :integer, seed: :integer, timeout: :integer]
-  @usage "usage: mix gatehouse.reach.replay --count N --seed S [--timeout MS]"
+  @switches [
+    count: :integer,
+    seed: :integer,
+    tests: :integer,
+    minutes: :integer,
+    timeout: :integer
+  ]
+  @usage "usage: mix gatehouse.reach.replay --count N --seed S [--tests K] [--minutes M] [--timeout MS]"
 
   @impl Mix.Task
   def run(args) do
@@ -33,7 +41,7 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
     root = Gatehouse.Config.root()
     cache = Affected.cache(Store.default(root))
     each = &Mix.shell().info(run_line(&1))
-    opts = [cache: cache, each: each] ++ Keyword.take(flags, [:timeout])
+    opts = [cache: cache, each: each] ++ Keyword.take(flags, [:timeout, :tests, :minutes])
 
     report = ReachReplay.run(root, count, seed, opts)
 

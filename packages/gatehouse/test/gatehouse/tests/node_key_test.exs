@@ -248,8 +248,8 @@ defmodule Gatehouse.Tests.NodeKeyTest do
     assert elem(keys.(), 1) != tree
   end
 
-  test "GATEHOUSE_CLOSURE names the mode, the module closure by default" do
-    assert Closure.mode(nil) == :module
+  test "GATEHOUSE_CLOSURE names the mode, the function-level closure by default" do
+    assert Closure.mode(nil) == :node
     assert Closure.mode("module") == :module
     assert Closure.mode("node") == :node
     assert_raise ArgumentError, ~r/node or module/, fn -> Closure.mode("nodes") end

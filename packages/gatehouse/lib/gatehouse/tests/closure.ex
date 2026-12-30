@@ -28,10 +28,11 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.RawFile
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
+  alias Gatehouse.Tests.Unrecorded
 
   @scan 6
   @dep_scan {@scan, :refs}
-  @reach_scan 11
+  @reach_scan 12
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -49,7 +50,8 @@ defmodule Gatehouse.Tests.Closure do
       reach: nil,
       links: nil,
       tree: [],
-      walkers: []
+      walkers: [],
+      opts: []
     ]
   end
 
@@ -132,7 +134,8 @@ defmodule Gatehouse.Tests.Closure do
       globals: [@settings_entry | globals],
       hashes: hashes,
       tree: tree,
-      walkers: walkers
+      walkers: walkers,
+      opts: opts
     }
 
     graph =
@@ -196,13 +199,13 @@ defmodule Gatehouse.Tests.Closure do
       Enum.flat_map(files, &Map.get(deps.files, &1, []))
   end
 
-  # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:node`
-  # for `node`, `:module` for `module` or when unset. Public for its test.
+  # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:module`
+  # for `module`, `:node` for `node` or when unset. Public for its test.
   @doc false
   def mode(value \\ Gatehouse.Config.env("GATEHOUSE_CLOSURE")) do
     case value do
-      v when v in [nil, "", "module"] -> :module
-      "node" -> :node
+      v when v in [nil, "", "node"] -> :node
+      "module" -> :module
       other -> raise ArgumentError, "GATEHOUSE_CLOSURE is node or module, got #{inspect(other)}"
     end
   end
@@ -827,6 +830,8 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   def unpassed_in(%Graph{} = graph, store, tests \\ nil) do
+    Unrecorded.carry(graph, store)
+
     graph
     |> keys_in(tests || graph.tests)
     |> Enum.reject(fn {_test, key} -> Gatehouse.Tests.Store.passed?(store, key) end)
@@ -1111,7 +1116,7 @@ defmodule Gatehouse.Tests.Closure do
       end) ++
         Enum.flat_map(raw.embeds, &RawFile.wildcard(Path.join(dir, &1 <> ".heex"))) ++
         Enum.filter([Path.rootname(full) <> ".html.heex"], &RawFile.regular?/1) ++
-        Enum.flat_map(Map.get(raw, :guards, []), &guarded_files(&1, dir, root))
+        Enum.flat_map(Map.get(raw, :guards, []), &guarded_files(root, &1, dir))
 
     files =
       files
@@ -1125,11 +1130,13 @@ defmodule Gatehouse.Tests.Closure do
   # A `# guards: PATH` line naming one project file or directory, relative to the file's
   # directory or any directory above it up to the root, is an edge to the files under it:
   # a test that reads a directory by a path it builds still selects on an edit there.
-  defp guards(source) do
+  @doc false
+  def guards(source) do
     for [_, path] <- Regex.scan(~r/^\s*# guards: (\S+\/\S*)\s*$/m, source), do: path
   end
 
-  defp guarded_files(guard, dir, root) do
+  @doc false
+  def guarded_files(root, guard, dir) do
     dir
     |> Stream.iterate(&Path.dirname/1)
     |> Enum.take_while(&(&1 == root or String.starts_with?(&1, root <> "/")))

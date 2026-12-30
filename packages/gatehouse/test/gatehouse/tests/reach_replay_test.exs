@@ -325,6 +325,81 @@ defmodule Gatehouse.Tests.ReachReplayTest do
     assert unchanged?(root, before)
   end
 
+  test "a test file broken without a fault runs under no later one", %{tmp_dir: root} do
+    project!(root, %{
+      "test/fx/a_test.exs" => test_file("A", "  test \"none\", do: assert(:a == :b)"),
+      "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|),
+      "test/fx/d_test.exs" => test_file("D", @select)
+    })
+
+    test = self()
+
+    Config.put_scoped(:mix_test, fn _root, _app, tests, _env, _timeout ->
+      send(test, {:ran, faulted(root), tests})
+
+      if "test/fx/d_test.exs" in tests,
+        do: {:exit, 2, "     test/fx/d_test.exs:1\n"},
+        else: {:exit, 0, ""}
+    end)
+
+    Replay.run(["--count", "3", "--seed", "1"])
+
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: " <> summary]}
+    assert summary =~ "3 function(s), 0 miss(es)"
+
+    under_a_fault =
+      for {:ran, [_ | _], tests} <- drained(), "test/fx/d_test.exs" in tests, do: tests
+
+    assert length(under_a_fault) <= 1
+  end
+
+  test "a fault runs at most the test files it is given", %{tmp_dir: root} do
+    others = for n <- 1..3, into: %{}, do: {"test/fx/f#{n}_test.exs", test_file("F#{n}", @select)}
+
+    project!(
+      root,
+      Map.put(
+        others,
+        "test/fx/c_test.exs",
+        test_file("C", "  test \"g\", do: assert(Fx.A.g(:y) == :ok)")
+      )
+    )
+
+    test = self()
+
+    Config.put_scoped(:mix_test, fn _root, _app, tests, _env, _timeout ->
+      send(test, {:ran, faulted(root), tests})
+      {:exit, 0, ""}
+    end)
+
+    Replay.run(["--count", "3", "--seed", "1", "--tests", "2"])
+    runs = for {:ran, ["g"], tests} <- drained(), do: tests
+    assert [[_, _]] = runs
+
+    assert_received {:mix_shell, :info,
+                     ["  lib/fx/a.ex: Fx.A.g - 4 reached, 1 selected, 2 run, 0 failed"]}
+  end
+
+  test "no fault starts after the replay's minutes", %{tmp_dir: root} do
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", @select),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    Replay.run(["--count", "3", "--seed", "1", "--minutes", "0"])
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 0 function(s), 0 miss(es)"]}
+    assert unchanged?(root, before)
+  end
+
+  defp drained(seen \\ []) do
+    receive do
+      {:ran, _, _} = run -> drained([run | seen])
+    after
+      0 -> Enum.reverse(seen)
+    end
+  end
+
   test "a run that stops before its tests failed each of them", %{tmp_dir: root} do
     project!(root, %{
       "test/fx/a_test.exs" => test_file("A", @select),
