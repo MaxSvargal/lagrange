@@ -150,29 +150,13 @@ defmodule Gatehouse.Tests.Closure do
           build_modules(graph, lookup, sources, scanned, hashes, opts)
 
         :node ->
-          roomy(length(scanned), fn ->
-            build_nodes(graph, lookup, sources, scanned, hashes, opts)
-          end)
+          build_nodes(graph, lookup, sources, scanned, hashes, opts)
       end
       |> narrow_globals()
 
     Lookup.delete(lookup)
     {dep_hashes, deps} = graph |> Gatehouse.Tests.Locks.keys(opts[:cache]) |> Map.pop!(:hashes)
     %Graph{graph | hashes: Map.merge(graph.hashes, dep_hashes), deps: deps}
-  end
-
-  # A node graph is some thousands of words a file, all of it live: a heap that grows to it
-  # step by step copies it at each step.
-  @words_per_file 8_000
-
-  defp roomy(files, fun) do
-    size = Process.flag(:min_heap_size, files * @words_per_file)
-
-    try do
-      fun.()
-    after
-      Process.flag(:min_heap_size, size)
-    end
   end
 
   # `testing/FR-1592`: a config data file or a test support module that only a

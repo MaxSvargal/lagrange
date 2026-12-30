@@ -296,16 +296,19 @@ same rounds the node build and every closure took 3.32 to 4.10 times the
 module build, so task 1.3 stays open.
 
 Each source is now parsed once for both graphs, each path and glob is asked
-of the file system once a build, each record is read once, and every closure
-starts from project files looked up once for each app. MEASURED 2026-12-30 on
-the same Mac (3260 test files, load average 40 to 54, one cold and two warm
-rounds of each code without a cache; the warm ones are given): the node build
-took 12.1 and 13.3 s against 17.1 and 18.3 s before, every closure 2.7 and
-3.5 s against 5.9 and 7.5 s, and the module build 3.8 and 4.5 s against 5.4
-and 6.3 s. The edges, closures and keys of both modes are the same. The node
-graph and its closures are a third faster, but so is the module build they
-are held to: 3.32 and 4.44 times it, against 4.09 and 4.23 before. Task 1.3
-stays open.
+of the file system once a build, and every closure starts from project files
+looked up once for each app. MEASURED 2026-12-30 on the same Mac (3260 test
+files, load average 40 to 53, one cold and three warm rounds of each code
+without a cache; the medians of the warm ones are given): the node build took
+14.4 s against 21.9 s before, every closure 3.6 s against 6.1 s, and the
+module build 4.5 s against 7.2 s. The edges, closures and keys of both modes
+are the same. The node graph and its closures are a third faster, but so is
+the module build they are held to: 4.3 to 6.4 times it, against 3.6 to 4.8
+before. Task 1.3 stays open.
+
+The records and the links are no longer held whole beside the graph: each
+chunk's links go into the map as they come. The guards of the tree, killed
+once over the step's 4096 MB, pass under a cap of 2048 MB.
 
 ### Decision 8. The targets
 

@@ -140,8 +140,7 @@ defmodule Gatehouse.CodeLinks.Record do
     state = state(root, dir, %{})
     state = %{state | contents: at_once(paths, &content(root, &1))}
     names = Enum.flat_map(paths, &Map.get(state.names, head(&1, state), []))
-    stored = at_once(names, &stored(Path.join(dir, &1)))
-    state = %{state | stored: Map.new(stored, fn {name, record} -> {name, outline(record)} end)}
+    state = %{state | stored: at_once(names, &outline(stored(Path.join(dir, &1))))}
 
     {found, _state} =
       Enum.flat_map_reduce(paths, state, fn path, state ->
@@ -150,8 +149,13 @@ defmodule Gatehouse.CodeLinks.Record do
       end)
 
     # Records nothing reads are pruned by their age.
-    found |> Enum.flat_map(&elem(&1, 1)) |> at_once(&RawFile.touch(Path.join(dir, &1)))
-    Map.new(found, fn {path, names} -> {path, names |> Enum.map(&stored[&1]) |> joined()} end)
+    found
+    |> at_once(fn {_path, names} ->
+      files = Enum.map(names, &Path.join(dir, &1))
+      Enum.each(files, &RawFile.touch/1)
+      files |> Enum.map(&stored/1) |> joined()
+    end)
+    |> Map.new(fn {{path, _names}, record} -> {path, record} end)
   end
 
   defp at_once(keys, fun) do
