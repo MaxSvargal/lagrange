@@ -97,6 +97,8 @@
 #
 #   LAGRANGE_MIX_CLASS (main, land or lane, the default) is the seat class a run asks of the lane gate
 #   (`--class`, coding-loop/FR-1970); LAGRANGE_MIX_URGENT=1 with land asks `--urgent`.
+#   A land run no check host took asks the first one again with `--wait`, so it waits there ahead of the lane checks
+#   (deployment/FR-12302); an agent's own shell call does not.
 #   A beam this shim starts here carries LAGRANGE_MIX_RUN=MODE:PID, MODE local-vm or fallback, and
 #   GATEHOUSE_LOCAL_ONLY=1: this shim alone places a check, so no Gatehouse or loop route asks a seat a second time
 #   and each mix the beam starts comes back through this shim (testing/FR-1616).
@@ -317,6 +319,7 @@ fallback() {
   local waited=0
   until admit_here; do
     [ "$waited" -gt 0 ] || say "$1; $room_why, the run waits for room"
+    [ -z "$hold" ] || waited=$((waited + SECONDS - asked))
     [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for room here; stopped"; exit 75; }
     sleep "$poll"
     waited=$((waited + poll))
@@ -843,14 +846,14 @@ refused() {
 # runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot. The loop's
 # VM never does: it leaves its newest cached build in `older`, else waits for a seat (coding-loop/FR-2170).
 remote() {
-  local spec="$1" code waited=0 said="" place="" why pwhy first i h flag rc live rclass
+  local spec="$1" code waited=0 hold="" asked said="" place="" why pwhy first i h flag rc live rclass
   while :; do
-    first="" why="" pwhy="" rc=3 live=0
+    first="" why="" pwhy="" rc=3 live=0 asked="$SECONDS"
     for i in "${!hosts[@]}"; do
       h="${hosts[$i]}" flag=()
       case "$gone" in *" $h "*) continue ;; esac
       live=$((live + 1))
-      [ "$live" = 1 ] || flag=(--fallback)
+      if [ "$live" != 1 ]; then flag=(--fallback); elif [ -n "$hold" ]; then flag=(--wait); fi
       while :; do
         : > "$tmp/out.tar"
         rm -f "$tmp/ssh.pid" "$tmp/ssh.exit"
@@ -928,6 +931,7 @@ remote() {
     [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo; stopped"; return 75; }
     [ -n "$said" ] || say "$pwhy and $room_why; this run waits for the first free seat"
     said=1
+    [ "$class" != land ] || [ -n "$turn" ] || hold=1
     sleep "$poll"
     waited=$((waited + poll))
   done

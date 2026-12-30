@@ -358,6 +358,24 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ ~r/^gate arg --class=main\n(gate arg --ticket=.*\n)?seat mix test/m, out
   end
 
+  # guards: deployment/FR-12302 a landing no check host took asks again to wait there, ahead of the lane checks.
+  @tag scenario: "deployment/FR-12302/S3"
+  test "the second claim of a landing asks the lane gate to wait, that of a lane does not", %{
+    tmp_dir: dir
+  } do
+    busy = {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")}
+
+    {out, 3} = mix(dir, ["test"], [busy, {"LAGRANGE_MIX_CLASS", "land"}])
+    assert log(dir) =~ "gate arg --class=land\n", out
+    assert log(dir) =~ "gate arg --wait\n", out
+
+    File.rm!(Path.join(dir, "stub.log.busy"))
+    File.write!(Path.join(dir, "stub.log"), "")
+    {out, 3} = mix(dir, ["test"], [busy])
+    assert log(dir) =~ "gate arg --class=lane\n", out
+    refute log(dir) =~ "--wait", out
+  end
+
   # guards: deployment/FR-2041 the commands that install into this account's mix run here at once, never
   # waiting on a seat.
   @tag scenario: "deployment/FR-2041/S1"
