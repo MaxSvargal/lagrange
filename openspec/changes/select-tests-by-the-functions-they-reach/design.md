@@ -642,6 +642,10 @@ A test file loses its record when code it compiles against changes, and gets it
 back when it runs. So the first run after such a change is as wide as in the
 module mode, and the runs after it are narrow.
 
+The build reads a record for each of about 6,500 files and peaks at 1,188 MB,
+against 179 MB in the module mode; the built graph holds about 200 MB. A gate
+step that builds it has its row in `ops/baselines/memory.tsv` at that peak.
+
 MEASURED 2026-12-30 on RESHER `4d696a4339`, in a copy, of 4,233 test files each
 with a record: a change of one function selects 3,074 files (median 3,740) in
 the module mode and 3,768 (median 4,233) in the node mode, 100 functions drawn,
