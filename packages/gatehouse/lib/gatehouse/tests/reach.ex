@@ -13,6 +13,7 @@ defmodule Gatehouse.Tests.Reach do
 
   alias Gatehouse.RawFile
   alias Gatehouse.Tests.Closure
+  alias Gatehouse.Tests.Marks
 
   defstruct root: nil, files: MapSet.new(), edges: %{}, mods: %{}, scans: %{}, wiring: %{}
 
@@ -246,95 +247,18 @@ defmodule Gatehouse.Tests.Reach do
 
   @doc """
   The files each value of `starts` (`%{key => [node]}`) reaches, the starts
-  included, in one pass: `files(reach(graph, nodes))` for each key. Each
-  strongly connected component gets one bit set over the files, holding its
-  own files and those of every component it reaches.
+  included, in one pass: `files(reach(graph, nodes))` for each key.
   """
   def files_from(%__MODULE__{edges: edges}, starts) do
-    paths =
-      for {from, tos} <- edges,
-          node <- [from | tos],
-          path <- file_of(node),
-          uniq: true,
-          do: path
+    {keys, starts} = Enum.unzip(starts)
 
-    started = for {_key, nodes} <- starts, node <- nodes, path <- file_of(node), do: path
-    paths = Enum.sort(Enum.uniq(paths ++ started))
-    index = paths |> Enum.with_index() |> Map.new()
-    st = %{edges: edges, index: index, order: %{}, low: %{}, stack: [], next: 0, bits: %{}}
-
-    st =
-      for {_key, nodes} <- starts, node <- nodes, reduce: st do
-        st -> if is_map_key(st.order, node), do: st, else: connect(node, st)
+    files =
+      for {node, mark} <- Marks.of(edges, starts), path <- file_of(node), reduce: %{} do
+        marks -> Marks.put(marks, path, mark)
       end
 
-    paths = List.to_tuple(paths)
-
-    Map.new(starts, fn {key, nodes} ->
-      set = Enum.reduce(nodes, 0, &Bitwise.bor(&2, Map.fetch!(st.bits, &1)))
-      {key, decode(set, paths)}
-    end)
-  end
-
-  # Tarjan's walk: a component closes after every component it reaches, so
-  # the bit sets of its successors are known when it closes.
-  defp connect(v, st) do
-    n = st.next
-
-    st = %{
-      st
-      | order: Map.put(st.order, v, n),
-        low: Map.put(st.low, v, n),
-        stack: [v | st.stack],
-        next: n + 1
-    }
-
-    st =
-      st.edges
-      |> Map.get(v, [])
-      |> Enum.reduce(st, fn w, st ->
-        cond do
-          not is_map_key(st.order, w) ->
-            st = connect(w, st)
-            %{st | low: Map.update!(st.low, v, &min(&1, st.low[w]))}
-
-          not is_map_key(st.bits, w) ->
-            %{st | low: Map.update!(st.low, v, &min(&1, st.order[w]))}
-
-          true ->
-            st
-        end
-      end)
-
-    if st.low[v] == n, do: close(v, st), else: st
-  end
-
-  defp close(v, st) do
-    {members, [^v | rest]} = Enum.split_while(st.stack, &(&1 != v))
-    members = [v | members]
-    inside = MapSet.new(members)
-
-    set =
-      Enum.reduce(members, 0, fn m, acc ->
-        acc =
-          Enum.reduce(file_of(m), acc, &Bitwise.bor(&2, Bitwise.bsl(1, st.index[&1])))
-
-        for w <- Map.get(st.edges, m, []), not MapSet.member?(inside, w), reduce: acc do
-          acc -> Bitwise.bor(acc, st.bits[w])
-        end
-      end)
-
-    %{st | stack: rest, bits: Enum.reduce(members, st.bits, &Map.put(&2, &1, set))}
-  end
-
-  defp decode(set, paths) do
-    size = tuple_size(paths)
-
-    for <<(bit::1 <- <<set::size(size)>>)>>, reduce: {[], size - 1} do
-      {acc, i} -> {if(bit == 1, do: [elem(paths, i) | acc], else: acc), i - 1}
-    end
-    |> elem(0)
-    |> MapSet.new()
+    files = Marks.each(Enum.to_list(files), length(keys), fn _i, paths -> MapSet.new(paths) end)
+    keys |> Enum.zip(files) |> Map.new()
   end
 
   @doc "The file a node lives in, in a list."
