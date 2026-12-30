@@ -1227,8 +1227,10 @@ SHALL be stopped.
 
 The machine's reading (`Lagrange.Loop.HostProfile.reading/0`) SHALL carry the
 steal share: the share of CPU time in the steal column of `/proc/stat` since
-the previous reading. A host without a steal column SHALL read steal 0. The
-load SHALL hold no turn (`coding-loop/FR-1922`). `load_per_core` SHALL be one
+the previous reading. A host without a steal column SHALL read steal 0. A bound
+per core SHALL be held on the cores that are left, the cores times one less the
+steal share and at least one, against the load as it is read. The load SHALL
+hold no turn (`coding-loop/FR-1922`). `load_per_core` SHALL be one
 of the keys a host profile may replace (`coding-loop/FR-140`); it bounds no
 turn and stays the default of the gate's route floor (`coding-loop/FR-723`).
 
@@ -1241,6 +1243,11 @@ turn and stays the default of the gate's route floor (`coding-loop/FR-723`).
 - **GIVEN** a repository with `load_per_core: 2.0` and a host profile with `load_per_core: 3.0`
 - **WHEN** the loop reads its config on that host
 - **THEN** the config holds `load_per_core` 3.0, from the profile
+
+#### Scenario: a stolen core is no free one {#coding-loop/FR-523/S3}
+- **GIVEN** 64 cores, load 40, steal 0.5 and a bound of 1.0 per core
+- **WHEN** the load is held against the bound
+- **THEN** the bound is 32 and the load is over it; with steal 0 the bound is 64 and it is not. A gate route with a floor counts the same cores
 
 ### Requirement: `coding-loop/FR-524` - a red only a person can clear parks the task at once with one ask
 
@@ -10604,41 +10611,57 @@ branch and park `waiting` on the seat (`coding-loop/FR-1511`).
 
 ### Requirement: `coding-loop/FR-013` — a spent subscription pauses its account's loops, it does not fail the task
 
-When a coder turn ends refused for `:rate_limit` or `:quota`
-(`model-access/FR-066`), the loop SHALL NOT count the turn against the
-task's repair bound and SHALL NOT end as harness fault. It SHALL hold
-the refused turn's provider (`coding-loop/FR-184`; with no providers
-declared, the `default` provider, the agent CLI's configuration
-directory) until the refusal's reset time, or for the configured
-`limit_wait` when the refusal names none, and SHALL NOT hold another
-provider. When the reset is within `loop: [switch_after:]` (default 15
-minutes) the batch SHALL wait and resume the refused session on the same
-provider; when it is later or names none, the batch SHALL end with its
-diff kept, and its remaining tasks SHALL start a fresh session on the
-next pick (`coding-loop/FR-185`). A `:rate_limit`, and any refusal with
-no providers declared, SHALL always wait and resume. It SHALL open a
-notice for the orchestrator (`coding-loop/FR-054`) with the reason and
-the time it resumes. A reset already past SHALL retry at once. Reviewer
-turns SHALL wait on the same hold and be held by the same refusal. A
-turn refused three times in a row with no future reset from a rejected
-`rate_limit_event` (a reset past or none, or a refusal read only from
-the result text) SHALL end as a harness fault and a notice naming the
-refusal's text; a rejected event with a future reset SHALL keep waiting.
+When a coder, reviewer or planner session ends refused for `:rate_limit` or
+`:quota` (`model-access/FR-066`), whether the agent CLI wrote a structured
+refusal or only printed its usage limit line and exited, the loop SHALL NOT
+count the turn against the task's repair bound and SHALL NOT end as harness
+fault. It SHALL hold the refused turn's account until the refusal's reset
+time, or for the configured `limit_wait` when the refusal names none, so that
+no loop on the host starts a session on that account (`coding-loop/FR-011`),
+and SHALL NOT hold another account. An account is the agent CLI's
+configuration directory (`CLAUDE_CONFIG_DIR`, else `~/.claude`), where its
+sign-in and its usage limit live; with a pool (`coding-loop/FR-240`) a refused
+new session starts again at once on another account. A reset already past
+SHALL retry at once. When every account the turn may use is held, the turn
+SHALL start no session and SHALL never wait in place: it SHALL end at once as
+refused, the coder's run parked with the ask `limit refused: ` and the time
+the hold ends, its turn slot and its loop slot freed, and a reviewer's finish
+SHALL end the run without a person's question. The loop SHALL open a notice
+for the orchestrator (`coding-loop/FR-054`) with the reason and the time the
+hold ends. The watch's settle pass (`coding-loop/FR-1927`) SHALL run one probe
+session (one turn, no tools, the fallback model, through the same accounts and
+holds) on a tick where a run parked by a refusal has waited its settle age,
+and SHALL retry those runs only when the probe ended with an answer and no
+refusal; a refused probe holds its account as a refused turn does. A turn
+refused three times in a row with a reset already past (from a rejected
+`rate_limit_event` or read from the result text), each retried at once,
+SHALL end as a harness fault and a notice naming the refusal's text.
+With providers declared the hold is the refused turn's provider
+(`coding-loop/FR-184`), and a `:quota` reset later than
+`loop: [switch_after:]`, or none, ends the batch for the next pick
+(`coding-loop/FR-185`) instead of parking its run.
+A turn whose result text is the agent CLI's usage-limit line or a billing
+refusal (the account cannot use its subscription), whether or not the
+result is marked an error, SHALL be read as refused: `:quota` for a
+billing refusal and the limit's kind otherwise. Such a turn SHALL never
+count as a finished turn, a converged task or a run's result; its account
+SHALL be held as above and passed over by the pool, and the notice SHALL
+open within 5 minutes of the refusal, once per account and refusal.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
-- **GIVEN** a task whose first check failed, and a single provider, or a reset within `switch_after`
-- **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
-- **THEN** the loop waits until 18:00 with the task's repair count unchanged, the orchestrator's inbox holds a notice with the reason and 18:00, `on_wait` did not run, and at 18:00 the repair resumes the same coder session
+- **GIVEN** a task whose first check failed, or an agent CLI that prints "You've hit your 5-hour limit" and exits 1
+- **WHEN** its repair turn is refused for `:quota` with a reset at 18:00, or the fake CLI is called
+- **THEN** the turn ends at once with the run waiting on the ask `limit refused: ` naming 18:00, the task's repair count unchanged, the account held until 18:00, the orchestrator's inbox holding a notice with the reason and 18:00, no second session started and no harness fault
 
 #### Scenario: the other loops on the account {#coding-loop/FR-013/S2}
 - **GIVEN** two loops on one account
 - **WHEN** a coder turn of the first is refused for `:quota`
-- **THEN** the second starts no coder turn until the same reset time, and its turn in progress completes
+- **THEN** the second starts no session until the same reset time and parks its run at once, and its turn in progress completes
 
 #### Scenario: no reset time {#coding-loop/FR-013/S3}
-- **GIVEN** `limit_wait` set to 30 minutes
+- **GIVEN** `limit_wait` set to 10 minutes
 - **WHEN** a coder turn is refused for `:rate_limit` with no reset time
-- **THEN** the loops wait 30 minutes and then resume the refused session
+- **THEN** the account is held for 10 minutes and the run is parked at once on the refusal
 
 #### Scenario: a loop on another account keeps running {#coding-loop/FR-013/S4}
 - **GIVEN** a hold for a refusal on one account and a loop running on another account
@@ -10646,9 +10669,29 @@ refusal's text; a rejected event with a future reset SHALL keep waiting.
 - **THEN** the turn starts at once, and `status` lists the hold with the account it belongs to
 
 #### Scenario: a refusal that repeats past its reset ends as a fault {#coding-loop/FR-013/S5}
-- **GIVEN** a coder turn refused for a limit three times in a row, each with no future reset
-- **WHEN** the third refusal arrives
-- **THEN** the turn ends as a harness fault naming the refusal's text, the orchestrator's inbox holds a notice with it, and the loop holds no longer
+- **GIVEN** a coder turn refused for a limit three times in a row, each with a reset already past
+- **WHEN** the third refusal is read
+- **THEN** the run ends as a harness fault and a notice names the refusal's text; a rejected event with a future reset parks the run instead and is never a fault
+
+#### Scenario: a refused new session moves to another account of the pool {#coding-loop/FR-013/S6}
+- **GIVEN** the pool `one` and `two` and a new-session coder turn running on `one`
+- **WHEN** the turn is refused for `:quota` with a reset at 18:00
+- **THEN** `one` is held until 18:00, and the turn starts again at once on `two`
+
+#### Scenario: a billing refusal in a result not marked an error is no finished turn {#coding-loop/FR-013/S7}
+- **GIVEN** the pool `one`, `two` and `three`, none held, and a coder turn on `one` whose stream ends with a result, `is_error` false, whose text says the account cannot use its Claude subscription
+- **WHEN** the runner reads the turn, the turn starts again on `two`, and that turn ends with a result whose text says it hit the Claude limit
+- **THEN** neither turn counts as finished and no task converges or ticks from them, `one` is held as `:quota` and `two` as refused, the turn starts again on `three`, and the orchestrator's inbox holds one notice per held account within 5 minutes
+
+#### Scenario: the watch retries a refused run once a probe is accepted {#coding-loop/FR-013/S8}
+- **GIVEN** a run parked on `limit refused: ` older than the settle age
+- **WHEN** the settle pass runs with a probe the CLI refuses, then with one it answers
+- **THEN** the first pass leaves the run waiting and the refused probe holds its account; the second retries the run; a tick with no such run runs no probe
+
+#### Scenario: a refused review ends at once {#coding-loop/FR-013/S9}
+- **GIVEN** a reviewer session refused for a limit, or a review on a held account
+- **WHEN** the review runs
+- **THEN** it answers `unknown` naming the refusal at once, starts no second session and asks no person
 
 ### Requirement: `coding-loop/FR-014` — several chats drive one loop without a race
 
@@ -11095,3 +11138,224 @@ refused as a batch of one is. Once a landing is not narrowed again, the next one
 - **GIVEN** a gate entry that fails, one that has no seats of the repository, and none
 - **WHEN** a check-in runs with each
 - **THEN** the first is one row of `unread` and the others add nothing
+
+### Requirement: `coding-loop/FR-1954` - one agent session scheduler seats every headless session on a host
+
+A loop host SHALL keep one agent session scheduler: a seat store under the
+host profile's root that every headless agent CLI session on the host takes a
+seat from before it starts and gives back when it ends, the seat naming its
+workload (`loop`, `lane` or a foreign workload's name), its Unix user, its
+unit and its working directory. Loop turns SHALL take seats through
+`Lagrange.Loop.Accounts`; orchestrator lanes and other workloads SHALL take
+them through the command `lagrange-agent-seat WORKLOAD -- claude ARGS`, which
+a workload calls instead of `claude -p` and which runs the CLI unchanged once
+seated. The scheduler SHALL reserve `loops_reserved` (default 0.10) of the
+host's seats, and of the seats a CLI refusal frees, for loop turns, whatever
+other workloads ask. When the agent CLI refuses a session, the scheduler SHALL
+seat no new session of any workload until one probe is accepted, and SHALL
+then give the first seats back to the loops. A workload that does not call the
+wrapper is still seen by `coding-loop/FR-1955`; the scheduler SHALL never
+stop, edit or throttle a running session of any workload.
+
+#### Scenario: a foreign workload seats through the wrapper {#coding-loop/FR-1954/S1}
+- **GIVEN** a host with 4 seats, `loops_reserved: 0.25`, and a foreign workload holding 3 seats through `lagrange-agent-seat stand -- claude -p`
+- **WHEN** the foreign workload asks a fourth seat and a loop turn asks one
+- **THEN** the foreign workload waits and the loop turn is seated
+
+#### Scenario: after a refusal the loops are seated first {#coding-loop/FR-1954/S2}
+- **GIVEN** a refusal that stopped new seats, a lane and a loop turn both waiting
+- **WHEN** a probe is accepted
+- **THEN** the loop turn takes the first freed seat and the lane the next
+
+#### Scenario: the wrapper runs the CLI unchanged {#coding-loop/FR-1954/S3}
+- **GIVEN** a fake CLI that echoes its arguments and its standard input
+- **WHEN** `lagrange-agent-seat lane -- FAKE -p --model x` runs with a prompt on its standard input
+- **THEN** the output holds the same arguments and prompt, the exit status is the CLI's, and the seat is free afterwards
+
+### Requirement: `coding-loop/FR-1955` - the host usage watch names a foreign workload that takes over the agent sessions
+
+The health pass (`coding-loop/FR-1616`) SHALL read the agent CLI session
+records of every account home on the host that the loop's user may read
+(`~/.claude/projects` and `~/.config/lagrange/claude/*/projects`), weigh each
+assistant record's usage once per message id with the loop's weights
+(`Lagrange.Loop.Weights`), sum the records of the last `window_s` (default two
+hours) by working directory, and attribute each directory to a workload:
+`loop` under a loop root, `lane` under a lane root, else a foreign workload
+named by its directory and by the systemd unit of a running `claude` process
+whose unit's working directory holds it. It SHALL find
+`agent-share:<workload>` when a foreign workload's share of the window is at
+least `foreign_share` (default 0.25), and `agent-share:loops` when the loops'
+share is under `loops_reserved` (default 0.10) while other workloads used the
+window; each finding names the workload, its unit or "no unit", its share,
+its session count and the loops' share, and is an alert item of
+`coding-loop/FR-1617`, resolved when its condition leaves. The `lagrange_host`
+role SHALL grant the loop's user read access to those directories of each
+account home it lists. The watch only reports: it SHALL never stop, edit or
+throttle a foreign workload.
+
+#### Scenario: a foreign workload over its share {#coding-loop/FR-1955/S1}
+- **GIVEN** fixture homes where a directory owned by a fake unit used 64% of the last two hours, lanes 32% and loops 4%
+- **WHEN** the watch reads them
+- **THEN** it finds `agent-share:` for that directory naming the unit, 64%, its session count and the loops' 4%
+
+#### Scenario: a foreign workload under its share {#coding-loop/FR-1955/S2}
+- **GIVEN** a foreign directory with 10% of the window
+- **WHEN** the watch reads it
+- **THEN** it finds nothing for that directory
+
+#### Scenario: the loops under their reserved share {#coding-loop/FR-1955/S3}
+- **GIVEN** loops at 4% of a window lanes and a foreign workload used
+- **WHEN** the watch reads it
+- **THEN** it finds `agent-share:loops` naming the loops' share
+
+#### Scenario: old records and repeated message ids {#coding-loop/FR-1955/S4}
+- **GIVEN** records older than the window and an assistant message repeated once per content block
+- **WHEN** the watch reads them
+- **THEN** the old records count nothing and the repeated message counts once
+
+### Requirement: `coding-loop/FR-2155` - a decided answer with no delivery is an alert
+
+The health pass SHALL raise one orchestrator item `answer:undelivered:ROOT` when an open decided ask of ROOT has had no delivery started for over `undelivered_minutes` (default 15) since its decision. The item SHALL name the count, the oldest run and whether a watch ticks for ROOT: a fresh tick row with its waiting work's cause, a stale one with its last tick time, or none. It SHALL resolve when no such answer is left.
+
+#### Scenario: a repository with no watch {#coding-loop/FR-2155/S1}
+- **GIVEN** a root with two asks decided 20 minutes ago, no `delivery_started` event and no tick row
+- **WHEN** the health pass runs
+- **THEN** one item `answer:undelivered:ROOT` names 2 answers, the oldest run and "no watch has ticked for ROOT"
+
+#### Scenario: a ticking watch names its cause {#coding-loop/FR-2155/S2}
+- **GIVEN** a root with an ask decided 20 minutes ago and a fresh tick row whose work's cause is `limit_wait`
+- **WHEN** the health pass runs
+- **THEN** the item says a watch ticks for ROOT and names `limit_wait`
+
+#### Scenario: a started delivery resolves it {#coding-loop/FR-2155/S3}
+- **GIVEN** the item of S1 and a `delivery_started` event for each run after it
+- **WHEN** the health pass runs again
+- **THEN** the item resolves
+
+### Requirement: `coding-loop/FR-2156` - a slow watch tick is an alert that names its hottest frame
+
+The watch SHALL keep the length and hot frames of its last `slow_ticks` (default 3) ticks in its tick row. The health pass SHALL raise one orchestrator item `watch:slow:ROOT` when each of those ticks took over `tick_budget_seconds` (default 30), naming their lengths and the frame with the highest share, and SHALL resolve it after a tick under the budget. The `watch:ROOT` finding SHALL name the last tick's length and hottest frame when the row holds them.
+
+#### Scenario: three slow ticks name the withdraw frame {#coding-loop/FR-2156/S1}
+- **GIVEN** a tick row whose last three ticks took 58, 61 and 62 s with hot frame `Lagrange.Loop.Inbox.withdraw/3` at 73%
+- **WHEN** the health pass runs
+- **THEN** one item `watch:slow:ROOT` names the three lengths and `Lagrange.Loop.Inbox.withdraw/3=73%`
+
+#### Scenario: one slow tick is no alert {#coding-loop/FR-2156/S2}
+- **GIVEN** a tick row whose last ticks took 62, 4 and 5 s
+- **WHEN** the health pass runs
+- **THEN** no `watch:slow:ROOT` item is open
+
+#### Scenario: a stale watch names its last tick {#coding-loop/FR-2156/S3}
+- **GIVEN** a tick row last written 40 minutes ago whose last tick took 2087889 ms with hot frame `Lagrange.Loop.Inbox.withdraw/3` at 93%
+- **WHEN** the health pass runs
+- **THEN** the `watch:ROOT` item names 2087889 ms and `Lagrange.Loop.Inbox.withdraw/3=93%`
+
+### Requirement: `coding-loop/FR-1644` - a heal on a host whose landings do not push asks once instead of rebuilding
+
+When the loop settings do not set `push: true`, the watch SHALL NOT rebuild a diverged base that `coding-loop/FR-881` would heal. It SHALL keep the base and open one item `heal_unpushed:BASE` for the person that names the setting `loop: [push:]` and each local-only commit, SHALL NOT open it again while it is open, and SHALL close it when the base no longer diverges or `push: true` is set.
+
+#### Scenario: a host without push keeps the base and asks once {#coding-loop/FR-1644/S1}
+- **GIVEN** a loop checkout whose settings have no `push:`, and a local main one runner commit ahead of a moved upstream
+- **WHEN** the watch ticks twice
+- **THEN** the base is unchanged, no `heal/*` branch, `refs/loop/diverged/*` ref or queue entry exists, and exactly one open item `heal_unpushed:main` names `push:` and the commit
+
+#### Scenario: a host with push heals as before {#coding-loop/FR-1644/S2}
+- **GIVEN** the same checkout with `push: true`
+- **WHEN** the watch ticks
+- **THEN** the base is healed as `coding-loop/FR-881` says and no `heal_unpushed:` item is open
+
+### Requirement: `coding-loop/FR-1645` - the runner's commits carry a run trailer and the heal requires it
+
+Every commit the runner makes with `Git.runner_env/0` SHALL carry the trailer `Loop-Run: RUN_ID`. The heal SHALL count a local-only non-merge commit as the runner's only when it carries that trailer as well as meeting `coding-loop/FR-881`'s tests. Every commit the watch makes itself outside a run (the pin bump and any other) SHALL carry `Loop-Run: watch`, and the heal SHALL count such a commit as the runner's without a `Change:` trailer.
+
+#### Scenario: a person commit as the runner's git user is not healed {#coding-loop/FR-1645/S1}
+- **GIVEN** a local main ahead of a moved upstream by one commit with the checkout's `user.email`, a `Change:` trailer and no `Loop-Run:` trailer
+- **WHEN** the watch ticks with `push: true`
+- **THEN** the base is kept and the person's `diverged:main` item names the commit
+
+#### Scenario: a task commit carries the run trailer {#coding-loop/FR-1645/S2}
+- **GIVEN** a run with id R that closes a task
+- **WHEN** the runner commits the task
+- **THEN** the commit's trailers hold `Loop-Run: R`
+
+#### Scenario: a watch commit is the runner's own {#coding-loop/FR-1645/S3}
+- **GIVEN** a local main ahead of a moved upstream by a task commit with `Loop-Run: R` and a pin bump the watch committed, which carries `Loop-Run: watch` and no `Change:`
+- **WHEN** the watch ticks with `push: true`
+- **THEN** the base is healed onto the upstream and no `diverged:main` item is open
+
+### Requirement: `coding-loop/FR-803` - a gate stopped at its wall time is judged by its stop
+
+When a check's output carries the lane gate's line `ran over its wall time of S s; stopped`, or the check exits 124, `Gate.parse/2` SHALL end it `environment: :wall_time`, before it reads step lines, a summary line or a compile failure. Its findings SHALL be one finding `tests` with the last `Failed:` or `N failures` line printed before the stop, or `no test result before the stop` when there is none, and its tail SHALL end at that line. The runner SHALL NOT rerun a `:wall_time` check unchanged on any seat; it SHALL park the run with kind `wall_time` and an ask that names the wall in seconds, the `Finished in` time printed, the route's prediction from the log's first line and the failed count.
+
+#### Scenario: a seat run stopped after its result {#coding-loop/FR-803/S1}
+- **GIVEN** an output whose first line routes to `check-178` at `219 s`, that prints `Finished in 3424.9 seconds`, `Failed: 1 property, 65 tests`, then `ExUnit.Server` ETS errors, and ends `lane-gate: seat 1 of resher ran over its wall time of 3600 s; stopped`, with status 124
+- **WHEN** it is parsed and the runner parks the run
+- **THEN** the environment is `:wall_time`, the finding reads `Failed: 1 property, 65 tests`, the ask names `3600 s`, `3424.9`, `219 s` and `65`, and neither the tail nor the ask holds `ExUnit.Server`
+
+#### Scenario: the stop line decides with another status {#coding-loop/FR-803/S2}
+- **GIVEN** an output that ends with the stop line and exits 1
+- **WHEN** it is parsed
+- **THEN** the environment is `:wall_time`
+
+#### Scenario: a stop with no test result {#coding-loop/FR-803/S3}
+- **GIVEN** an output that exits 124 and printed no test result line
+- **WHEN** it is parsed
+- **THEN** the environment is `:wall_time` and the finding reads `no test result before the stop`
+
+#### Scenario: no rerun of a stopped seat run {#coding-loop/FR-803/S4}
+- **GIVEN** a seat check that prints a seat start line and the stop line
+- **WHEN** the runner judges the turn
+- **THEN** it runs no second check and the run parks with kind `wall_time`
+
+### Requirement: `coding-loop/FR-1646` - a runner gate whose steps change a tracked file is red and names the file
+
+The runner SHALL take the worktree's tree before a task gate starts and after it ends. When the two differ, the check SHALL be red with the finding `gate changed tracked files:` followed by the changed paths, its verdict SHALL NOT be reused for the task commit, and the check's tree SHALL be the tree taken before the gate.
+
+#### Scenario: a step that formats a file turns the check red {#coding-loop/FR-1646/S1}
+- **GIVEN** a run whose stub gate passes and rewrites the tracked file `lib/a.ex` while it runs
+- **WHEN** the runner gates the turn
+- **THEN** the check is red, its finding names `lib/a.ex`, and no task commit is made
+
+#### Scenario: a gate that writes only ignored files is judged as before {#coding-loop/FR-1646/S2}
+- **GIVEN** a stub gate that passes and writes only `_build/x`, an ignored path
+- **WHEN** the runner gates the turn
+- **THEN** the check is green and its tree is the tree from before the gate
+
+### Requirement: `coding-loop/FR-1633` - the package seed is measured, bounded in bytes and names what it left out
+
+The watch SHALL run each package's `mix deps.compile` of a seed build under `nice -n 19` and SHALL record one `prepared` event (`coding-loop/FR-451`) with `source` `seed_build`, the build's `wall_ms` and `cpu_ms` and the number of packages built. The seed's `COMPLETE` SHALL name the seed's total bytes. After building, the prune SHALL also drop the oldest keys not live while the bytes of all seeds exceed the pool's byte bound, and SHALL NOT drop a live key or the newest key. A package whose `mix deps.compile` fails SHALL be named in the seed's `COMPLETE` and in one line of the watch log, and the seed SHALL stay whole.
+
+#### Scenario: the seed build is recorded {#coding-loop/FR-1633/S1}
+- **GIVEN** a base with two packages and a watch tick that builds the seed of its new key with a stub `mix`
+- **WHEN** the seed is built
+- **THEN** each package's `mix deps.compile` ran under `nice -n 19` and one `prepared` event with `source` `seed_build`, a `wall_ms`, a `cpu_ms` and `packages` 2 is stored
+
+#### Scenario: the byte bound drops the oldest key {#coding-loop/FR-1633/S2}
+- **GIVEN** three whole seeds of 40 MB each, one of them live, and a byte bound of 100 MB
+- **WHEN** the prune runs
+- **THEN** the oldest seed that is not live is dropped, the live seed and the newest seed stay, and a bound below the newest seed's size drops no key
+
+#### Scenario: a failed package is named {#coding-loop/FR-1633/S3}
+- **GIVEN** a stub `mix` whose `deps.compile` fails in `packages/bad`
+- **WHEN** the seed is built
+- **THEN** `COMPLETE` names `packages/bad` as failed, the watch log holds one line naming it, the seed is still whole and the other package's build is in it
+
+| Item | Baseline | Target |
+|---|---|---|
+| Seed builds with a recorded wall and CPU time (2026-11-28) | 0 | every build |
+| Failed package builds named | 0 | every one |
+
+### Requirement: `coding-loop/FR-12422` - an hour of CPU time the provider takes is one alert
+
+Each health pass SHALL keep a reading of the host's stolen CPU ticks. When over `steal_percent` (15) of the ticks of the last `steal_minutes` (60) were stolen, the pass SHALL find `steal:HOST`, one alert, which says that the load is the provider's and not ours, gives the percent of that time and of the last ten minutes, and names each clock hour (UTC) of the last day over the bound with its percent. With readings of a shorter time it SHALL find nothing.
+
+#### Scenario: a bad hour {#coding-loop/FR-12422/S1}
+- **GIVEN** passes every ten minutes, 10% stolen for an hour and 23% for the next
+- **WHEN** the last pass runs
+- **THEN** one alert names the provider, 23.0% and the hour over the bound, and not the hour under it
+
+#### Scenario: less, or not for an hour {#coding-loop/FR-12422/S2}
+- **GIVEN** 23% stolen for 50 minutes, or for ten minutes after 12%
+- **WHEN** the last pass runs
+- **THEN** it finds nothing

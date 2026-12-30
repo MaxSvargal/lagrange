@@ -297,10 +297,10 @@ When a loop unit stops, for any reason and on each restart, the unit SHALL end e
 ### Requirement: `coding-loop/FR-673` - a light gate check waits for a heavy run on the machine
 
 Before it starts a gate check that is not a heavy run (`testing/FR-935`) on
-its own machine, the loop SHALL read the one-minute load net of steal
-(`coding-loop/FR-523`) and the machine's cores. While a proof runs or a heavy
+its own machine, the loop SHALL read the one-minute load
+and the cores steal leaves (`coding-loop/FR-523`). While a proof runs or a heavy
 run is aged (`coding-loop/FR-605`), and the load is over half of
-`load_per_core` times the cores, the check SHALL NOT start: the loop SHALL
+`load_per_core` times those cores, the check SHALL NOT start: the loop SHALL
 print once that it waits, with the load and the bound, and read again every
 minute. A proof runs while a `prepush.slice` unit of any account on the
 machine is active. On Linux the loop SHALL read the units from the cgroup tree

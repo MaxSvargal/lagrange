@@ -3762,7 +3762,7 @@ The loop's landing, the land queue's landing and the person commit helper SHALL 
 
 ### Requirement: `verification/FR-9202` - an archive commit passes the readonly step as the archive tool's act
 
-Beside `verification/FR-9155`, the `readonly` step SHALL pass a read-only path that exactly one first-parent commit since the fork changed, and the working tree leaves unchanged, when that commit deletes a change directory and the path's content in it equals what `Gatehouse.OpenSpec.Archive` writes archiving those changes over the commit's parent. A path another commit also changed, or whose content differs from the replayed archive, SHALL be judged as before.
+Beside `verification/FR-9155`, the `readonly` step SHALL pass a read-only path that exactly one first-parent commit since the fork changed, and the working tree leaves unchanged, when that commit archives a change and the path's content in it equals what `Gatehouse.OpenSpec.Archive` writes archiving the commit's changes over its parent. A commit archives a change when the parent holds the change's directory open, and the commit no longer does and holds a dated archive directory of it that the parent lacks; a file the commit deletes or renames in a change that stays open SHALL NOT count that change as archived. A path another commit also changed, or whose content differs from the replayed archive, SHALL be judged as before.
 
 #### Scenario: an archive of files the branch added passes {#verification/FR-9202/S1}
 - **GIVEN** read-only `openspec/specs/**` and `openspec/changes/archive/*/contract/**`, and a branch that added `contract/c_test.exs` to change c before a commit archiving c
@@ -3773,6 +3773,11 @@ Beside `verification/FR-9155`, the `readonly` step SHALL pass a read-only path t
 - **GIVEN** the branch of S1, with the archived `contract/c_test.exs` edited in the archive commit, or in a commit after it
 - **WHEN** the readonly step runs as an agent
 - **THEN** it reports the archived `contract/c_test.exs` each time
+
+#### Scenario: a file deleted in a change that stays open {#verification/FR-9202/S3}
+- **GIVEN** read-only `openspec/specs/**`, and a commit that archives change c and deletes `notes.md` of change d, whose delta adds to the same spec
+- **WHEN** the readonly step runs as an agent
+- **THEN** it replays the archive of c alone and passes
 
 ### Requirement: `verification/FR-1301` - one command archives a change and its lock
 
@@ -4421,3 +4426,54 @@ Beside `verification/FR-9121` and `verification/FR-9202`, the `readonly` step SH
 - **GIVEN** a draft with tasks, no `metric:` line, no contract and no forward review
 - **WHEN** `mix gatehouse.openspec.approve` runs on it
 - **THEN** the refusal names all three, and no file of the draft has changed
+
+### Requirement: `verification/FR-9159` - the base of a restore action restores a version the row has
+
+For an update action with an argument `version_id` on a resource with a version history (a `has_many` whose destination attribute is `version_source_id`), the derived-example kit SHALL build the generated base by seeding the row, updating it once through one of the resource's update actions, and passing the id of the version that update wrote as `version_id`.
+
+#### Scenario: a restore action passes its generated base {#verification/FR-9159/S1}
+- **GIVEN** a resource with a version history and a `restore_version` action that refuses "version not found" when the row has no version with that id
+- **WHEN** the kit runs the generated base of `restore_version`
+- **THEN** the base answers `:ok`
+
+### Requirement: `verification/FR-9160` - the base seeds only the references an action requires
+
+The derived-example kit SHALL seed a parent row and name it in the generated base's input only for a reference the action requires (listed in `require_attributes`, or on a create an attribute with `allow_nil?: false`, no default and not in `allow_nil_input`, or an argument with `allow_nil?: false`); an optional reference stays unset and is not taken from the draw.
+
+#### Scenario: an optional reference stays unset {#verification/FR-9160/S1}
+- **GIVEN** a resource with an optional parent reference and a validation that the parent is in the same store
+- **WHEN** the kit builds the generated bases of its create and move actions
+- **THEN** neither seeds a parent nor names `parent_id`, and both pass
+
+#### Scenario: a required reference is seeded {#verification/FR-9160/S2}
+- **GIVEN** a create action that requires `parent_id` through `require_attributes`
+- **WHEN** the kit builds its generated base
+- **THEN** it seeds the parent and the store and names their ids in the input
+
+### Requirement: `verification/FR-9161` - a unique row keeps its uuid identity keys whole
+
+`Generator.unique/2` SHALL suffix only the string identity values of a row (`Ash.Type.String`, `Ash.Type.CiString`); a uuid or other non-string identity value stays as drawn.
+
+#### Scenario: a uuid identity key stays a valid uuid {#verification/FR-9161/S1}
+- **GIVEN** a resource with the identity `[:tenant_id, :store_id, :code]`, `store_id` a uuid and `code` a string
+- **WHEN** a row of it is made unique
+- **THEN** `tenant_id` and `store_id` are unchanged and valid uuids, and `code` carries a suffix
+
+### Requirement: `verification/FR-10637` - a batch of archives is replayed in the order that wrote its specs
+
+When the `readonly` step replays more than one archive (`verification/FR-9155`, `verification/FR-9202`), it SHALL take
+their order from their deltas and from the specs the diff holds, and not from their names: a change that adds a
+requirement, or renames one to a title, before a change that modifies, removes or renames that title; a change that
+modifies a requirement before the one that removes or renames it; of the changes that write one requirement, the one
+whose text the spec holds last; and changes that added requirements in the order the spec holds those. The order SHALL
+decide only which replay is compared: a path whose content differs from the replay SHALL stay a finding.
+
+#### Scenario: a batch of changes open on the base {#verification/FR-10637/S1}
+- **GIVEN** read-only `openspec/specs/**` and five changes on the base, archived out of name order: two add a requirement each, two modify one and the same requirement, and one modifies a requirement another of them adds
+- **WHEN** the readonly step runs as an agent on the staged batch, and on its commit
+- **THEN** it passes both times, and names the spec when one more line of it is changed
+
+#### Scenario: a batch of changes opened on the branch {#verification/FR-10637/S2}
+- **GIVEN** the batch of S1, its changes opened by a commit of the branch
+- **WHEN** the readonly step runs as an agent on the staged batch, and on its commit
+- **THEN** it passes both times, and names the spec when one more line of it is changed

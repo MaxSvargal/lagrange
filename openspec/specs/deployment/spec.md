@@ -5544,3 +5544,109 @@ Every unit the `loop_host` role writes for the steward's account SHALL start its
 - **GIVEN** the rendered `loop_host` role for a host with the steward
 - **WHEN** the steward, health and waste unit files are read
 - **THEN** every `ExecStart` and `ExecCondition` starts with the `lagrange-as` path and the steward's account
+
+### Requirement: `deployment/FR-1529` - a forward to a check host carries main
+
+When a fleet (`deployment/FR-478`) fills a repository row's `forward` with a host whose role is `:check`, the mirror's
+forward to it SHALL push every head and tag, `refs/heads/main` included, whatever the mirror's `green` names; a check
+host judges commits that are not proven yet. A forward the fleet fills with a `:loop` host, and a row's own `forward`
+URL, SHALL keep the hold of `deployment/FR-443`.
+
+#### Scenario: a fleet forward to a check host is not held {#deployment/FR-1529/S1}
+- **GIVEN** a fleet with `dev` (loop) then `check` (check), both holding `lagrange`
+- **WHEN** `dev`'s rows are derived and its mirror hook rendered
+- **THEN** the `lagrange` row has `forward_hold: false` and the hook forwards to `check`'s mirror with hold 0
+
+#### Scenario: a fleet forward to a loop host is held {#deployment/FR-1529/S2}
+- **GIVEN** a fleet whose next host after the deriving host for `lagrange` is a loop host
+- **WHEN** the rows are derived and the hook rendered
+- **THEN** the `lagrange` row has `forward_hold: true` and the hook forwards with hold 1
+
+#### Scenario: a row's own forward URL is held {#deployment/FR-1529/S3}
+- **GIVEN** the fleet of S1 and a `lagrange` row that sets its own `forward`
+- **WHEN** the rows are derived and the hook rendered
+- **THEN** the row is unchanged, without `forward_hold`, and the hook forwards to its URL with hold 1
+
+### Requirement: `deployment/FR-1609` - a repository row declares a pinned headless browser
+
+A repository row MAY carry `headless_browser` with `source: chrome_for_testing`, `version`, `sha256` and `command` (default `chrome`). On a host serving the row, the role SHALL download the linux64 archive of that version, SHALL verify its sha256 before unpacking, SHALL unpack it into a directory named by the version and SHALL point `command` on the accounts' PATH at its `chrome` last. A hash mismatch SHALL fail the converge naming the expected and actual hashes, and SHALL leave the previously linked browser in place. A row without the key SHALL render no browser task.
+
+#### Scenario: a pinned archive installs {#deployment/FR-1609/S1}
+- **GIVEN** a row with a version and the sha256 of a fixture archive
+- **WHEN** the role renders and runs against the fixture
+- **THEN** the archive is unpacked under the versioned directory and `chrome` links to it
+
+#### Scenario: a hash mismatch installs nothing {#deployment/FR-1609/S2}
+- **GIVEN** a row whose sha256 differs from the archive
+- **WHEN** the role runs
+- **THEN** the converge fails naming both hashes and the earlier link is unchanged
+
+#### Scenario: no key renders no task {#deployment/FR-1609/S3}
+- **GIVEN** rows without `headless_browser`
+- **WHEN** the role renders
+- **THEN** no browser download task is rendered
+
+### Requirement: `deployment/FR-1610` - the converge starts the declared browser as each account
+
+The role SHALL load an AppArmor profile that lets the unpacked browser create a user namespace and nothing else, and SHALL start `command --headless --dump-dom about:blank` as each loop account after it. A failure SHALL be a `fail` row of `mix host.probe --loop` naming the missing library or the denied profile, and the converge SHALL name the probe as its next step.
+
+#### Scenario: a working browser passes the probe {#deployment/FR-1610/S1}
+- **GIVEN** a host with the browser installed and its profile loaded
+- **WHEN** the probe runs
+- **THEN** the browser row is `ok`
+
+#### Scenario: a missing library is named {#deployment/FR-1610/S2}
+- **GIVEN** a browser whose start exits 127 with `libnss3.so: cannot open shared object file`
+- **WHEN** the probe runs
+- **THEN** the row is `fail` and names `libnss3.so`
+
+### Requirement: `deployment/FR-12303` - a whole gate starts on the loop host only with the memory it needs
+
+The mix of a loop host SHALL start `precommit` and `gatehouse.run` on the host itself, in the warm checkout or in the caller's tree, only while `MemAvailable` is at least `LAGRANGE_MIX_GATE_FLOOR_KB`, by default 16777216 and never less than the floor of every command. Below it the run SHALL say the memory the host has and that floor, and wait for a seat or for the memory. A command a running local gate started SHALL not be held. The `loop_host` role SHALL write the figure from `lagrange_loop_mix_gate_floor_mb`.
+
+#### Scenario: a precommit waits where a small command runs {#deployment/FR-12303/S1}
+- **GIVEN** no check host that answers and `MemAvailable` of 12 GB
+- **WHEN** `mix gatehouse.run precommit` and then `mix compile` run
+- **THEN** the first exits 75 after its wait with `under the floor of 16384 MB` and never runs here, and the second runs here
+
+#### Scenario: the precommit starts once the memory is there {#deployment/FR-12303/S2}
+- **GIVEN** the host of S1 with `MemAvailable` of 16 GB
+- **WHEN** `mix gatehouse.run precommit` runs
+- **THEN** it runs here
+
+#### Scenario: the inventory sets the floor {#deployment/FR-12303/S3}
+- **GIVEN** the host of S1 with `LAGRANGE_MIX_GATE_FLOOR_KB=0`
+- **WHEN** `mix gatehouse.run precommit` runs
+- **THEN** it runs here at the floor of every command
+
+### Requirement: `deployment/FR-12308` - a landing starts on the first check host with room
+
+Where a loop host names more than one check host, a run of class `land` that none took SHALL ask each of them again at
+every poll, the primary first, and never with `--wait`, in place of what `deployment/FR-12302` says of the first host.
+The lane gate SHALL answer an attached landing that carries a ticket (`deployment/FR-12262`) and no `--wait` at once,
+with exit 75 and its place, whether seats or the host refuse it. While such a ticket is renewed within
+`LANE_GATE_TICKET_S`, it SHALL hold back the lane claims of its repository, and those of the account's other
+repositories where the host refused it, as an attached landing that waits there does (`coding-loop/FR-2229`,
+`deployment/FR-12302`), the latter for at most `LANE_GATE_LAND_HOLD_S` from the ticket's arrival. The time a claim
+waits inside a check host SHALL count to `LAGRANGE_MIX_MAX_WAIT_S`, and a run with no check host SHALL wait for room
+within the same bound.
+
+#### Scenario: the first host has no free seat {#deployment/FR-12308/S1}
+- **GIVEN** a landing whose first check host keeps its one seat busy, and a second host refusing for its load
+- **WHEN** the load of the second host falls
+- **THEN** the landing runs there while the first host's seat is still held; until then a lane claim on either host exits 75 with `a landing check waits for the next free seat and goes first`, and after it the landing's place on the first host is gone
+
+#### Scenario: the first host is busy {#deployment/FR-12308/S2}
+- **GIVEN** the landing of S1 with a free seat on the first host, whose load refuses it for good
+- **WHEN** the load of the second host falls
+- **THEN** the landing runs there, and the lane claims yield as in S1
+
+#### Scenario: the hold on another repository is bounded {#deployment/FR-12308/S3}
+- **GIVEN** a ticket of a landing of `demo` whose last refusal ends with `the host is busy`
+- **WHEN** a lane claim of `other`, the same account's, arrives
+- **THEN** it exits 75 with `a landing of demo waits for the host and goes first`; with a ticket not renewed for longer than `LANE_GATE_TICKET_S`, or one older than `LANE_GATE_LAND_HOLD_S`, it is not refused for that landing
+
+#### Scenario: no check host and no room {#deployment/FR-12308/S4}
+- **GIVEN** a loop host with no check host whose CPU is at its ceiling, and `LAGRANGE_MIX_MAX_WAIT_S=1`
+- **WHEN** `mix test` runs
+- **THEN** it says that it waits for room, and exits 75 with `waited N s for room here; stopped`

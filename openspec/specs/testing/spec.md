@@ -2197,7 +2197,7 @@ tests; an item with a failed test SHALL fail.
 
 ### Requirement: `testing/FR-1286` - a gate defined as a mix alias records its pass or the check names the missing step
 
-For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE`, `mix gatehouse.alias.check` SHALL resolve the gate's mix alias in the product's `mix.exs`. When the gate is an alias list whose last element is not `gatehouse.passed.record GATE`, or is a single string or function, the check SHALL fail naming the product, the alias, the gate and the line to add. A gate that Gatehouse runs itself is out of scope. `mix precommit` of a product SHALL run the check as a step, and the pre-push hook's refusal for a gate with no record SHALL name the same missing step.
+For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE`, `precommit` and `prepush` (`testing/FR-1190`), `mix gatehouse.alias.check` SHALL resolve the gate's mix alias in the product's `mix.exs`. When the gate is an alias list whose last element is not `gatehouse.passed.record GATE`, or is a single string or function, the check SHALL fail naming the product, the alias, the gate and the line to add. A gate that Gatehouse runs itself is out of scope. `mix precommit` of a product SHALL run the check as a step, and the pre-push hook's refusal for a gate with no record SHALL name the same missing step.
 
 #### Scenario: a prepush alias without the record step fails {#testing/FR-1286/S1}
 - **GIVEN** a fixture product whose `prepush` alias is `["test", "format --check-formatted"]`
@@ -2215,9 +2215,14 @@ For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE
 - **THEN** it exits 1, because a step after the record can still fail a tree the record called green
 
 #### Scenario: the hook names the cause {#testing/FR-1286/S4}
-- **GIVEN** a push to `main` whose head has no recorded `prepush` pass in a product with an alias gate
+- **GIVEN** a push to `main` whose head has no recorded pass of a gate the hook reads, in a product that defines that gate as an alias
 - **WHEN** the pre-push hook runs
 - **THEN** its refusal names the alias gate and the `gatehouse.passed.record` step, not only the missing file
+
+#### Scenario: a precommit alias without the record step fails {#testing/FR-1286/S5}
+- **GIVEN** a fixture product whose `precommit` alias is `["compile", "test"]`, then the same alias ending with `"gatehouse.passed.record precommit"`
+- **WHEN** `mix gatehouse.alias.check` runs on each
+- **THEN** the first exits 1 naming the `precommit` alias and `gatehouse.passed.record precommit`, and the second exits 0
 
 ### Requirement: `testing/FR-1374` - `--since-base` selects by the diff from the base's fork
 
@@ -6789,3 +6794,231 @@ for the coder.
 - **GIVEN** a template build that loses its connection once, and one that loses it twice
 - **WHEN** a run asks for its database
 - **THEN** the first run gets it after two builds, and the second ends after two builds with the connection's error
+
+### Requirement: `testing/FR-1612` - a rerun alone counts only when it ran the failed tests
+
+A lane's rerun alone of a failed test SHALL count as a pass only when its output shows that it ran every failed test by
+name, or the same number of tests with the same names, and it exited 0. A rerun that ran no test, or other tests, SHALL
+NOT count as a pass.
+
+#### Scenario: a rerun that selects nothing does not pass {#testing/FR-1612/S1}
+- **GIVEN** a lane that failed six tests reported at one `file:LINE`, and a rerun of that line that exits 0 after running 0 tests
+- **WHEN** the verdict is decided
+- **THEN** the rerun is not a pass for any of the six
+
+#### Scenario: a rerun that ran the named test passes {#testing/FR-1612/S2}
+- **GIVEN** a lane that failed one test and a rerun that runs that test by name and exits 0
+- **WHEN** the verdict is decided
+- **THEN** the verdict is "passes alone" as before
+
+### Requirement: `testing/FR-1613` - a rerun that ran none or other tests is red and names the tests
+
+A rerun that ran 0 tests or other tests than the failed ones SHALL end the lane as "not rerun", which is red and not
+flaky, SHALL write no flake ledger pass, and the verdict line SHALL name the tests rerun and the failed tests that were
+not.
+
+#### Scenario: the verdict line names both sets {#testing/FR-1613/S1}
+- **GIVEN** the lane of `testing/FR-1612/S1`
+- **WHEN** the lane ends
+- **THEN** it is failed, the line reads `not rerun:` followed by the location, the count of tests run and the names, and the flake ledger has no entry for it
+
+### Requirement: `testing/FR-12280` - a step of the commit gate sees no variable of the hook
+
+Before it starts the first step of a tree, in the checkout or in the shadow worktree (`testing/FR-1344`), the commit
+gate SHALL remove from its environment every variable git sets for a hook: the author and the committer
+(`GIT_AUTHOR_*`, `GIT_COMMITTER_*`), `GIT_EDITOR`, `GIT_REFLOG_ACTION`, `GIT_CONFIG_PARAMETERS`, `GIT_EXEC_PATH` and
+those that name a repository. The commit it makes of the staged tree for a check host or a shadow worktree SHALL still
+carry the author git named.
+
+#### Scenario: a step in the checkout {#testing/FR-12280/S1}
+- **GIVEN** a gated fixture checkout with every change staged
+- **WHEN** `git commit` runs with an author given by `-c`
+- **THEN** a command its step starts sees no `GIT_` variable but those the caller of `git commit` had set
+
+#### Scenario: a step in the shadow worktree {#testing/FR-12280/S2}
+- **GIVEN** the same checkout with an unstaged edit
+- **WHEN** `git commit` runs with an author given by `-c`
+- **THEN** the step's command sees no such variable either, and the commit the shadow worktree is checked out at names that author
+
+### Requirement: `testing/FR-1515` - a run stopped at its wall time enters the seat history
+
+`Gatehouse.HeavyRun.Seat.duration/3` SHALL take, with the green rows of a kind, each row of that kind that exited 124 at the larger of its seconds and its wall, so a stop raises the median the route reads. A row with any other non-zero exit SHALL stay out.
+
+#### Scenario: a stop raises the prediction {#testing/FR-1515/S1}
+- **GIVEN** five green `precommit` rows of 219 s and then two rows that exited 124 at 3600 s
+- **WHEN** the duration of `precommit` is read
+- **THEN** it is the median of the last five samples, which holds both 3600 s rows
+
+#### Scenario: a red row stays out {#testing/FR-1515/S2}
+- **GIVEN** five green rows of 219 s and one row that exited 1 at 3000 s
+- **WHEN** the duration is read
+- **THEN** it is 219 s
+
+### Requirement: `testing/FR-1614` - the gate admits test slices by free memory, connections and cores, and holds the port it gives docker
+
+A gate SHALL admit a test slice only when the slices already running plus it stay within the least of the cores bound, the free memory (less a reserve) divided by the slice's measured peak, and the database's `max_connections` (less a margin) divided by the slice's pool. A gate that cannot admit any slice SHALL fail with an `environment: no slice fits` reason, not hang. The starter SHALL take the port of its throwaway database from a socket the gate holds until docker has bound it, and SHALL retry a bind failure with a new port up to 3 times.
+
+#### Scenario: memory bounds the slices {#testing/FR-1614/S1}
+- **GIVEN** a host with free memory for 3 slices at their measured peak, 20 cores and a database that holds 10 slices
+- **WHEN** a gate with 8 slices starts
+- **THEN** at most 3 slices run at once and the rest wait, and all 8 finish
+
+#### Scenario: a taken port is not given to docker {#testing/FR-1614/S2}
+- **GIVEN** a port taken by another socket when docker tries to bind it, then a free one
+- **WHEN** the starter starts its database
+- **THEN** it retries with a new port and succeeds, and each attempt is recorded
+
+### Requirement: `testing/FR-1615` - a gate retries only the named environment classes, records the class and alerts when a class repeats
+
+A gate SHALL classify a failed unit by its log as one of `oom_137`, `port_bind`, `pg_connections_53300`, `pg_deadlock_40P01` or `load_timeout`, or as none. It SHALL rerun a unit with a class once and any other unit never, SHALL append a row naming the class, step, slice, log line and attempt to its verdict stream for each rerun, and SHALL report a second failure of the same class as that environment class and not as the tree's finding. The health pass SHALL raise one alert item for a class recorded 3 or more times in a UTC day, naming the rows.
+
+#### Scenario: a classed failure is retried once and recorded {#testing/FR-1615/S1}
+- **GIVEN** a slice that fails once with exit 137 and then passes
+- **WHEN** the gate runs
+- **THEN** the gate is green, and one row names class `oom_137`, the step, the slice and attempt 1
+
+#### Scenario: an unclassed failure is final {#testing/FR-1615/S2}
+- **GIVEN** a slice that fails with an assertion
+- **WHEN** the gate runs
+- **THEN** the slice is not rerun by class and the gate is red on the assertion
+
+#### Scenario: the third repeat in a day alerts {#testing/FR-1615/S3}
+- **GIVEN** three rows of class `pg_deadlock_40P01` on one UTC day
+- **WHEN** the health pass runs
+- **THEN** one item `gate_env:pg_deadlock_40P01:DAY` exists naming the three rows, and with two rows none exists
+
+### Requirement: `testing/FR-1442` - a test names the branch of every repository it creates
+
+The test-hygiene rows SHALL report, in a test file, a `git init` given as an
+argument list, a `~w` word list or shell text that names neither `-b` nor
+`--initial-branch`, naming the file, the line and `git init -b main` as the
+form to use. A line that names the branch SHALL pass.
+
+#### Scenario: an init without a branch is reported {#testing/FR-1442/S1}
+- **GIVEN** a test file with `System.cmd("git", ["init", "-q"], cd: dir)` on
+  line 2, `git!(dir, ~w(init -q --bare))` on line 3 and `git init -q` in a
+  shell heredoc on line 5
+- **WHEN** the hygiene rows read it
+- **THEN** they report lines 2, 3 and 5 with `git init -b main`
+
+#### Scenario: an init with a branch passes {#testing/FR-1442/S2}
+- **GIVEN** a test file with `["init", "-q", "-b", "main"]`,
+  `~w(init --initial-branch=main)` and `["init", "api_retry", "result"]`
+- **WHEN** the hygiene rows read it
+- **THEN** they report nothing
+
+### Requirement: `testing/FR-1443` - a package test reads no host git configuration
+
+Every package test VM SHALL start each `git` it runs with the system git
+configuration ignored and the user and XDG files replaced by one file the
+platform ships, which sets only an author and committer identity and `main`
+as the branch a new repository starts on, so the host's git configuration
+cannot change a test's result. A repository's own config and a `-c` option
+SHALL still override that identity.
+
+#### Scenario: a test's repository sees only its own config {#testing/FR-1443/S1}
+- **GIVEN** a package test VM started by its test helper on a host whose
+  global or system git config sets any key
+- **WHEN** a test creates a repository and lists `git config --list
+  --show-origin`, then commits with no identity of its own
+- **THEN** every listed key comes from the shipped file or the repository's
+  own config, the repository starts on `main`, and the commit succeeds
+
+### Requirement: `testing/FR-9158` - `mix gatehouse.passed precommit` reads the green precommit of the commit's tree
+
+`mix gatehouse.passed precommit C` SHALL exit 0 when the last `precommit` verdict of the tree of C in the verdict record (`testing/FR-1033`) has status `ok`, when the `precommit` ledger holds a row for C (`testing/FR-940`, `testing/FR-1411`), or when a recorded `prepush` pass of C exists, and SHALL name which of them it read. A last verdict that is not `ok`, a verdict of another tree, or none of the three SHALL exit 1 with the message of `testing/FR-940` or `testing/FR-1226`. `mix gatehouse.passed prepush C` SHALL read only the `prepush` record.
+
+#### Scenario: a green verdict on the pushed tree {#testing/FR-9158/S1}
+- **GIVEN** a commit C with no record, then a green `precommit` verdict on C's tree, then a red one after it
+- **WHEN** `mix gatehouse.passed precommit C` runs after each
+- **THEN** it exits 1, then 0 naming the green verdict, then 1
+
+#### Scenario: a verdict of another tree {#testing/FR-9158/S2}
+- **GIVEN** a green `precommit` verdict on a working tree that differs from C's tree
+- **WHEN** `mix gatehouse.passed precommit C` runs
+- **THEN** it exits 1
+
+#### Scenario: a prepush pass counts for precommit, not the reverse {#testing/FR-9158/S3}
+- **GIVEN** a recorded `prepush` pass of C and no `precommit` verdict, then a green `precommit` verdict on C's tree and no `prepush` pass
+- **WHEN** `mix gatehouse.passed precommit C` runs on the first, and `mix gatehouse.passed prepush C` on the second
+- **THEN** the first exits 0 and the second exits 1
+
+### Requirement: `testing/FR-1190` - the hooks come from gatehouse, and a push to main reads the landing's precommit record
+
+The repository's git hooks SHALL be the ones under `packages/gatehouse/priv/githooks`, named by `core.hooksPath`, and the repository SHALL keep no other hook directory. The `pre-push` hook SHALL, for a push that updates `refs/heads/main` or `refs/heads/master` to a commit, run `mix gatehouse.passed precommit <sha>`, which reads the green precommit the landing recorded on that tree (`testing/FR-9158`, `coding-loop/FR-249`) and runs no suite. When the pushed range from the remote's head deletes or renames a `packages/<name>/mix.exs`, it SHALL instead run `mix gatehouse.passed prepush <sha>`, since only the prepush's canary step proves `testing/FR-1043`. It SHALL NOT wait on, run or read the whole proof of `main` otherwise: that proof runs after the push (`deployment/FR-295`), and its red files a repair item (`coding-loop/FR-238`) and refuses no push. For a push that updates or deletes any other ref under `refs/heads/` or `refs/tags/` it SHALL run `mix openspec.check`, and for a push of only other refs it SHALL run nothing and exit 0. Its exit status SHALL be that of the first command that fails.
+
+#### Scenario: a landed push to main reads the precommit record {#testing/FR-1190/S1}
+- **GIVEN** a repository whose head has a recorded green precommit and no prepush pass
+- **WHEN** the hook receives a push of that head to `refs/heads/main` or `refs/heads/master`
+- **THEN** `mix gatehouse.passed precommit` runs, no `mix prepush`, `mix precommit` or `mix gatehouse.passed prepush` runs, and the hook exits 0
+
+#### Scenario: a failed check refuses the push {#testing/FR-1190/S2}
+- **GIVEN** `mix openspec.check` exits 1, and a head with no recorded precommit
+- **WHEN** the hook receives a push to another branch, and a push of that head to `refs/heads/main`
+- **THEN** the hook exits 1 both times
+
+#### Scenario: one hook source {#testing/FR-1190/S3}
+- **GIVEN** the repository after `mix lagrange.setup` or a fresh clone's install
+- **WHEN** `git config core.hooksPath` is read and the tree is listed
+- **THEN** it names `packages/gatehouse/priv/githooks`, which holds `commit-msg`, `pre-commit` and `pre-push`, and no `.githooks/` directory exists
+
+#### Scenario: a push of only claim refs runs no check {#testing/FR-1190/S4}
+- **GIVEN** `mix openspec.check` would exit 1
+- **WHEN** the hook receives a push of only `refs/ids/testing/FR-1` or `refs/claims/x`
+- **THEN** no `mix` command runs and the hook exits 0, while a push of a tag in the same repository runs `mix openspec.check`
+
+#### Scenario: a range that removes a package reads the prepush pass {#testing/FR-1190/S5}
+- **GIVEN** a remote main at B holding `packages/old/mix.exs`, a head that only edits a file of it, a head that renames `packages/old` to `packages/new`, and a head that deletes it
+- **WHEN** the hook receives a push of each to `refs/heads/main` over the one before, and the last as a new branch with an all-zero remote sha
+- **THEN** the edit and the new branch run `mix gatehouse.passed precommit`, and the rename and the deletion run `mix gatehouse.passed prepush`
+
+### Requirement: `testing/FR-12272` - a gate's verdict row holds the CPU time the provider took
+
+A row of the verdict record (`testing/FR-1033`) SHALL hold `steal`, the percent of the host's CPU ticks in the steal column of `/proc/stat` over the last ten minutes: since the kept reading nearest to ten minutes ago, from 1 to 20 minutes old. A gate run SHALL take a reading as it starts. Readings SHALL be kept for 24 hours; one of an earlier boot SHALL go. A row that names the `seat` the gate ran on, a host with no steal column and a host with no such reading SHALL leave `steal` out, and none of them SHALL fail the gate.
+
+#### Scenario: the provider takes a third {#testing/FR-12272/S1}
+- **GIVEN** a reading of ten minutes ago, since which 300 of 1000 ticks were stolen, and an older one
+- **WHEN** a gate records its verdict
+- **THEN** the row holds `steal` 30.0, and a row that names a seat holds none
+
+#### Scenario: nothing to compare with {#testing/FR-12272/S2}
+- **GIVEN** a reading of an hour ago alone, or a host with no steal column
+- **WHEN** a gate records its verdict
+- **THEN** the row holds no `steal`
+
+#### Scenario: a restarted host {#testing/FR-12272/S3}
+- **GIVEN** readings from before a restart and from the day before
+- **WHEN** the next reading is taken
+- **THEN** it is the only one kept
+
+### Requirement: `testing/FR-12209` - with no Docker, the kit starts the installed PostgreSQL
+
+When no server is named and Docker does not answer, a run SHALL use a
+PostgreSQL server the kit starts from the installed binaries whose major
+version is the pinned image's. The server SHALL have the container's
+settings and login, listen on 127.0.0.1 alone and keep time in UTC. Runs of
+one account SHALL share it. It SHALL stop itself and remove its data after
+the idle minutes of `testing/FR-1498`. A run that asks for a server of its
+own SHALL get one and remove it at its end. With neither Docker nor those
+binaries, the run SHALL stop with one line that names Docker, the installed
+PostgreSQL and `DATABASE_URL`.
+
+#### Scenario: two runs share the installed server {#testing/FR-12209/S1}
+- **GIVEN** no named server, no answer from Docker and PostgreSQL installed in the pinned major version
+- **WHEN** two runs open their databases
+- **THEN** each has its own database on one server that keeps time in UTC
+
+#### Scenario: an idle server stops and leaves nothing {#testing/FR-12209/S2}
+- **GIVEN** a server the kit started from the installed binaries
+- **WHEN** no client was connected for its idle time
+- **THEN** the server is stopped and its directory is gone
+
+#### Scenario: a server of a run's own goes with the run {#testing/FR-12209/S3}
+- **GIVEN** a run that asked for a server of its own
+- **WHEN** the run closes
+- **THEN** that server is stopped, its directory is gone, and the shared server still answers
+
+#### Scenario: another major version is not used {#testing/FR-12209/S4}
+- **GIVEN** installed binaries of another major version than the pinned image's
+- **WHEN** the kit looks for binaries
+- **THEN** it finds none, and the run's last line names Docker, the installed PostgreSQL and `DATABASE_URL`
