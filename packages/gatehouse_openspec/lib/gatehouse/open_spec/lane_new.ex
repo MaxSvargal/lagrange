@@ -9,8 +9,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   is no `node_modules` to clone, then the session hook's once-per-lock
   preparation (`testing/FR-1003`) run on it, which also installs the githooks.
   Refuses an existing branch or directory before touching anything. With a
-  change, the newest unlanded lane that carries it is the default base, and the
-  change is refused after the base's fetch when another branch than the base or a
+  change, the change is refused after the base's fetch when another branch than the base or a
   landed commit carries it (`Gatehouse.OpenSpec.Carried`, `coding-loop/FR-10011`), then
   claims it for the lane on the claims remote (`coding-loop/FR-241`) and
   creates nothing when the claim is taken or the remote does not answer,
@@ -68,7 +67,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     with :ok <- check_kit(kit),
          :ok <- check_name(name),
          {:ok, changes} <- changes(root, name, opts[:change]),
-         base = opts[:base] || continued(root, changes) || default_base(root),
+         base = opts[:base] || default_base(root),
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          {:ok, from} <- base(root, base),
@@ -244,15 +243,6 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  # A change handed back on an unlanded lane goes on from that lane's newest tip.
-  defp continued(root, changes) do
-    changes
-    |> Enum.flat_map(&Gatehouse.OpenSpec.Carried.of(root, &1))
-    |> Enum.filter(&Map.has_key?(&1, :branch))
-    |> List.last()
-    |> then(&(&1 && "origin/" <> &1.branch))
-  end
-
   # The lane the new one starts from carries the change by design.
   defp carried(root, branch, changes, base) do
     Enum.find_value(changes, :ok, &carried_by_other(root, branch, &1, base))
@@ -265,8 +255,13 @@ defmodule Gatehouse.OpenSpec.LaneNew do
           do: carrier
 
     case found do
-      [] -> nil
-      found -> {:error, Gatehouse.OpenSpec.Carried.refusal(change, found) <> "\nnothing created"}
+      [] ->
+        nil
+
+      found ->
+        {:error,
+         Gatehouse.OpenSpec.Carried.refusal(change, found) <>
+           "\nnothing created; --base BRANCH goes on from a hand-back"}
     end
   end
 

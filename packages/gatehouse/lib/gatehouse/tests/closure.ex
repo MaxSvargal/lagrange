@@ -828,8 +828,11 @@ defmodule Gatehouse.Tests.Closure do
   defp helper(settings, test),
     do: Settings.in_app(Settings.app_dir(settings, test), "test/test_helper.exs")
 
-  defp local_globals(%Graph{apps: apps, settings: settings}, test),
-    do: Map.fetch!(apps, Settings.app_dir(settings, test))
+  # A failed file a caller names may lie outside `graph.tests`.
+  defp local_globals(%Graph{apps: apps, root: root, settings: settings}, test) do
+    app = Settings.app_dir(settings, test)
+    Map.get_lazy(apps, app, fn -> root |> app_globals(settings, [test]) |> Map.fetch!(app) end)
+  end
 
   defp app_globals(root, settings, tests) do
     for app <- tests |> Enum.map(&Settings.app_dir(settings, &1)) |> Enum.uniq(), into: %{} do

@@ -191,7 +191,7 @@ defmodule LagrangeTestKit.TemplateRolesTest do
   defp super_url do
     {:run, run} = Database.open(%{}, "fr1182_admin")
     Database.close(run)
-    String.replace_suffix(run.url, "/" <> run.database, "/postgres")
+    URI.to_string(%{URI.parse(run.url) | path: "/postgres"})
   end
 
   defp login(url, name) do
@@ -202,17 +202,19 @@ defmodule LagrangeTestKit.TemplateRolesTest do
   defp as(url, name, fun), do: as(login(url, name), fun)
 
   defp as(url, fun) do
-    %URI{host: host, port: port, path: "/" <> database, userinfo: userinfo} = URI.parse(url)
+    %URI{host: host, port: port, path: "/" <> database, userinfo: userinfo} = uri = URI.parse(url)
     [user, pass] = String.split(userinfo, ":")
 
     {:ok, conn} =
       Postgrex.start_link(
-        hostname: host,
-        port: port,
-        username: user,
-        password: pass,
-        database: database,
-        pool_size: 1
+        [
+          hostname: host,
+          port: port,
+          username: user,
+          password: pass,
+          database: database,
+          pool_size: 1
+        ] ++ Database.socket_opts(uri)
       )
 
     try do

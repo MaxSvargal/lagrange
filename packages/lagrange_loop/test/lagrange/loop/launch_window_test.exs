@@ -228,7 +228,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
       dir: dir
     } do
       root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
-      reset = window!(0.9, 2)
+      reset = window!(0.9, div(LagrangeTestKit.Load.scale(4_000), 1_000))
 
       {{:ok, :converged, loop}, script} =
         run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, run: &stamp/1}])
