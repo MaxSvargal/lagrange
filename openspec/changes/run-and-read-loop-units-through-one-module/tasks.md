@@ -13,4 +13,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.task_commit run-and-read-loop-units-through-one-module --ticked` and `mix openspec.check`. Verify both green and that the test counts equal 1.1 plus the new `units_test.exs` cases. {tokens: 6000} {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.openspec.task_commit run-and-read-loop-units-through-one-module --ticked` and `mix openspec.check`. Verify both green and that the test counts equal 1.1 plus the new `units_test.exs` cases. {tokens: 6000} {no-behavior: gate runs} {tier: gate}

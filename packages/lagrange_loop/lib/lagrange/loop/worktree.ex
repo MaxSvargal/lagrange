@@ -16,8 +16,6 @@ defmodule Lagrange.Loop.Worktree do
   alias Lagrange.Loop.{Git, Pin, Prepared, ServiceUnit, Slot, Warm}
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
-  # The commit hook runs the guards through Mix, which compiles a product whose build here is stale.
-  @commit_seconds 3600
 
   @doc "The branch of `change` in the loop run `run`."
   @spec branch(String.t(), String.t()) :: String.t()
@@ -496,8 +494,7 @@ defmodule Lagrange.Loop.Worktree do
 
   @doc """
   Commits everything the worktree holds as the runner (`coding-loop/FR-007`),
-  with `env` added to the runner's environment; the new commit's sha. Bounded at an hour, not at
-  the 600 seconds of `Git.run/3`: the hook compiles first (`coding-loop/FR-10319`).
+  with `env` added to the runner's environment; the new commit's sha.
   """
   @spec commit(Path.t(), String.t(), [{String.t(), String.t()}]) ::
           {:ok, String.t()} | {:error, term()}
@@ -505,8 +502,7 @@ defmodule Lagrange.Loop.Worktree do
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, _} <-
            Git.run(path, ["commit", "-q", "--allow-empty", "-m", message],
-             env: Git.runner_env() ++ env,
-             timeout: @commit_seconds
+             env: Git.runner_env() ++ env
            ) do
       Git.run(path, ["rev-parse", "HEAD"])
     end
@@ -518,10 +514,7 @@ defmodule Lagrange.Loop.Worktree do
     with {:ok, _} <- Git.run(path, ["reset", "-q"]),
          {:ok, _} <- Git.run(path, ["add", "-A", "--" | paths]),
          {:ok, _} <-
-           Git.run(path, ["commit", "-q", "-m", message],
-             env: Git.runner_env(),
-             timeout: @commit_seconds
-           ) do
+           Git.run(path, ["commit", "-q", "-m", message], env: Git.runner_env()) do
       Git.run(path, ["rev-parse", "HEAD"])
     end
   end

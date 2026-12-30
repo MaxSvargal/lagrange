@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate install-the-starters-collections-from-a-cache-and-run-what-a-green-rerun-skipped --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate install-the-starters-collections-from-a-cache-and-run-what-a-green-rerun-skipped --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}

@@ -32,7 +32,7 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-loop-turns-through-the-hosts-egress-proxy --strict`, and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-loop-turns-through-the-hosts-egress-proxy --strict`, and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
 
 ## 6. Rollout on 178
 

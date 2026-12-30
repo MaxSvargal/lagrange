@@ -2,10 +2,12 @@ defmodule Lagrange.Loop.DeliveryShareTest do
   # protects: coding-loop/FR-733 a watch runs no more deliveries at once than
   # the host profile's `answers` (4 where it sets none), oldest answer first,
   # counts one live while its unit runs whatever its run's state, and status
-  # names the answers that wait for a slot.
+  # names the answers that wait for a slot; coding-loop/FR-12466 an answer and a
+  # loop start by one reading of the host's memory, the answer first;
+  # coding-loop/FR-12465 a unit that outgrew the host's floor is an inbox item.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Decide, HostProfile, Limits, Status}
+  alias Lagrange.Loop.{Decide, HostProfile, Inbox, Limits, Status}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @starts """
@@ -200,5 +202,79 @@ defmodule Lagrange.Loop.DeliveryShareTest do
 
     assert {:error, reason} = HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => file})
     assert reason =~ "sets `answers` to 0, expected a positive integer"
+  end
+
+  # {MemAvailable MB, starts the run slice has memory for, answers started, loops started} of a
+  # tick with 2 due answers and a ready change, 16 turns free
+  @paid [
+    {8191, 9, 0, 0},
+    {30_000, 0, 0, 0},
+    {30_000, 1, 1, 0},
+    {30_000, 2, 2, 0},
+    {30_000, 3, 2, 1}
+  ]
+
+  @tag scenario: "coding-loop/FR-12466/S1"
+  test "the host's memory pays for the answers first, then for the loops", %{dir: dir} do
+    Limits.set_turns(16)
+
+    for {{available, fits, answers, loops} = row, n} <- Enum.with_index(@paid) do
+      dir = Path.join(dir, "#{n}")
+      root = repo!(dir, %{"r" => planned()})
+      bin = fakes(dir)
+      meminfo = Path.join(dir, "meminfo")
+      File.write!(meminfo, "MemAvailable:   #{available * 1024} kB\n")
+      for i <- 1..2, do: decided!(root, i)
+
+      tick(root,
+        start: :unit,
+        path: path(bin),
+        meminfo: meminfo,
+        group: %{
+          name: "lagrange-runs.slice",
+          room_mb: 4000 + 2000 * fits,
+          limit_mb: 40_000,
+          swap_mb: 0,
+          mem_some: 0.0,
+          due_mb: 0,
+          turn_mb: 2000
+        }
+      )
+
+      {started, others} =
+        bin |> lines("started") |> Enum.split_with(&String.starts_with?(&1, "lagrange-answer-"))
+
+      assert {row, length(started), length(others)} == {row, answers, loops}
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-12465/S1"
+  test "a unit that outgrew the floor is one inbox item until it shrinks", %{dir: dir} do
+    root = repo!(dir, %{})
+    bin = fakes(dir)
+    a = decided!(root, 1)
+    unit_tick(root, bin, nil)
+    assert lines(bin, "started") == [unit(a)]
+
+    items = fn units ->
+      group = %{
+        name: "lagrange-runs.slice",
+        room_mb: 0,
+        limit_mb: 40_000,
+        swap_mb: 0,
+        mem_some: 0.0,
+        due_mb: 0,
+        turn_mb: 2000,
+        units: units
+      }
+
+      tick(root, start: :unit, path: path(bin), group: group)
+      for %{kind: "unit_memory"} = item <- Inbox.items(root), do: {item.key, item.data["mb"]}
+    end
+
+    assert items.([{unit(a), 8192}, {"lane-x", 9000}, {"lagrange-answer-0a0a0a0a", 9000}]) == []
+    assert items.([{unit(a), 8193}]) == [{"unit_memory:" <> unit(a), 8193}]
+    assert items.([{unit(a), 28_545}]) |> length() == 1
+    assert items.([{unit(a), 100}]) == []
   end
 end

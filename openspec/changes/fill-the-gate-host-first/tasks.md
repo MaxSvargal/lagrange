@@ -13,5 +13,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 6000} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 6000} {tier: gate}
 - [ ] 2.2 After 1.2 lands and 24 h of loop work, read the `gate_run` events by their `route` map and record MEASURED in `docs/agents/measurements.md` the share of check seconds on 130 and the overflow lines by reason. {after: 2.1} {no-behavior: a measurement} {tokens: 6000} {tier: standard}

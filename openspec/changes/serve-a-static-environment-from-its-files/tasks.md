@@ -13,4 +13,4 @@
 ## 3. Docs and gates
 
 - [ ] 3.1 Name `kind: :files` and the cache rules in `packages/lagrange_hosting/usage-rules.md`. Verify `openspec validate serve-a-static-environment-from-its-files --strict` exits 0. {no-behavior: documentation} {tokens: 5000} {tier: standard}
-- [ ] 3.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 3.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: gate}

@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12472/S1
+    test: packages/lagrange_loop/test/lagrange/loop/steward_cut_lane_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12472/S2
+    test: packages/lagrange_loop/test/lagrange/loop/steward_cut_lane_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12472/S3
+    test: packages/lagrange_loop/test/lagrange/loop/steward_cut_lane_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12472/S4
+    test: packages/lagrange_loop/test/lagrange/loop/steward_cut_lane_test.exs
+    app: lagrange_loop

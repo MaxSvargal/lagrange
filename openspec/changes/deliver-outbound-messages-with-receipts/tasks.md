@@ -25,4 +25,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate deliver-outbound-messages-with-receipts --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate deliver-outbound-messages-with-receipts --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: gate}

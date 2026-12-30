@@ -9,4 +9,4 @@
 ## 3. Settings and gates
 
 - [ ] 3.1 {no-behavior: configuration} Set `heavy: [local_steps: [:compile, :format]]` on the Mac seat in `.gatehouse.exs`. Verify `mix precommit` on the Mac prints the host marks. {tokens: 5000} {tier: standard}
-- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-heavy-gate-steps-off-the-workstation --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-heavy-gate-steps-off-the-workstation --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

@@ -10,4 +10,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `mix openspec.check`. Verify both green. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix precommit` and `mix openspec.check`. Verify both green. {no-behavior: gate runs} {tier: gate}

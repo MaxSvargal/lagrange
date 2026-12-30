@@ -8,4 +8,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate never-start-a-change-with-only-attended-tasks --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 2.1} {tokens: 10000} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate never-start-a-change-with-only-attended-tasks --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 2.1} {tokens: 10000} {tier: gate}

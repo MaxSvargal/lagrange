@@ -16,7 +16,7 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate probe-a-held-stream-and-skip-host-faults --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate probe-a-held-stream-and-skip-host-faults --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: gate}
 
 ## 6. Measurement
 

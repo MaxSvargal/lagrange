@@ -16,4 +16,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-access-in-every-review-and-task-record --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-access-in-every-review-and-task-record --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}

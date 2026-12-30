@@ -14,5 +14,5 @@
 
 ## 3. Gates and the measure
 
-- [ ] 3.1 Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the lane gate's precommit on the check host. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the lane gate's precommit on the check host. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
 - [ ] 3.2 Count the characters of grep and sed output in the next 40 coder transcripts and record them in `docs/agents/measurements.md` as MEASURED. {after: 3.1} {no-behavior: a measurement} {tokens: 5000} {tier: standard}

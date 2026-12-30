@@ -8,5 +8,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate derive-a-hosts-gate-settings-from-its-facts --strict` and one 178 lane gate with the `:local_play` tier. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate derive-a-hosts-gate-settings-from-its-facts --strict` and one 178 lane gate with the `:local_play` tier. Verify each exits 0. {after: 1.2} {no-behavior: gate runs} {tokens: 8000} {tier: gate}
 - [ ] 2.2 {needs: host 178} A person runs `mix host.converge --check` for 178 with the hand knobs removed from a copy of its inventory; record MEASURED in design.md the derived values beside the hand values of 2026-11-27. {after: 2.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

@@ -5,4 +5,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate stop-a-hung-canary-product-at-its-deadline --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix precommit` and `openspec validate stop-a-hung-canary-product-at-its-deadline --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

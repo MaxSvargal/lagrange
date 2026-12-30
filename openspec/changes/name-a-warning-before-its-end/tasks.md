@@ -11,4 +11,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate name-a-warning-before-its-end --strict`, and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate name-a-warning-before-its-end --strict`, and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}

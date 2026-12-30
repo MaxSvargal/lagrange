@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.task_commit read-the-stage-workers-rows-and-jobs-by-their-keys --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.openspec.task_commit read-the-stage-workers-rows-and-jobs-by-their-keys --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: gate}

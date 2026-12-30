@@ -22,4 +22,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix gatehouse.openspec.task_commit fold-observability-points-with-one-additive-upsert --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
+- [ ] 4.1 Run `mix gatehouse.openspec.task_commit fold-observability-points-with-one-additive-upsert --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: gate}

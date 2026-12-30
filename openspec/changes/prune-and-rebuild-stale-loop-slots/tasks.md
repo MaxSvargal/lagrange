@@ -15,4 +15,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 After 1.2, run `mix lagrange.loop gc --dry-run` and then `gc` on dev1 for the Lagrange and RESHER loops, and record the stale lock files, the slots and the space before and after, and the runs parked on `redefining module` in the last 7 days, under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the commands are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate prune-and-rebuild-stale-loop-slots --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate prune-and-rebuild-stale-loop-slots --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

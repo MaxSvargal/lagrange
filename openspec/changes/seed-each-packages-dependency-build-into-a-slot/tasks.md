@@ -12,4 +12,4 @@
 ## 2. Figures and gates
 
 - [ ] 2.1 After 1.2, record under this task the dependency apps a package's compile builds in a seeded slot before and after, from the S1 test, and one real figure from a slot if one can be taken without starting a loop. Verify: the figures and their source are written here. {after: 1.2} {no-behavior: a measurement} {tokens: 5000} {tier: standard}
-- [ ] 2.2 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate seed-each-packages-dependency-build-into-a-slot --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 2.2 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate seed-each-packages-dependency-build-into-a-slot --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: gate}

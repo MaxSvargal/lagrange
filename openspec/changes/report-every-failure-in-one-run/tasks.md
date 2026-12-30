@@ -28,4 +28,4 @@
 ## 6. Gates
 
 - [ ] 6.1 After the first reference runs, read the kept reports and the loop's repair events, and write the rounds to green, the repairs spent per lane and the duration of a keep-going run as `MEASURED` rows in `docs/agents/measurements.md`; add one paragraph to `docs/agents/gates.md` on the modes and the report. Verify the rows carry date, host and head. {no-behavior: a measurement and a document} {tier: standard}
-- [ ] 6.2 Run `mix precommit`, `mix openspec.check` and `openspec validate report-every-failure-in-one-run --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 6.2 Run `mix precommit`, `mix openspec.check` and `openspec validate report-every-failure-in-one-run --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

@@ -17,4 +17,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate reserve-run-units-per-product-on-a-shared-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate reserve-run-units-per-product-on-a-shared-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

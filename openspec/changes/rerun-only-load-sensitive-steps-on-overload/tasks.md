@@ -17,4 +17,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-only-load-sensitive-steps-on-overload --strict`, then `mix gatehouse.heavy enqueue -- mix prepush` and wait on it. Verify each exits 0. {tokens: 15000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-only-load-sensitive-steps-on-overload --strict`, then `mix gatehouse.heavy enqueue -- mix prepush` and wait on it. Verify each exits 0. {tokens: 15000} {tier: gate}

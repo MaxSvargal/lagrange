@@ -12,5 +12,5 @@
 
 ## 3. Gates and the hosts
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate bound-a-focused-run-and-send-it-without-a-build --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate bound-a-focused-run-and-send-it-without-a-build --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
 - [ ] 3.2 After the operator converges `loop_host` on both hosts and sets the focused seats on 178, record the cores of 130 and the refusals of 178 over one day in `docs/agents/measurements.md` as MEASURED. {after: 3.1} {no-behavior: a measurement} {tokens: 5000}

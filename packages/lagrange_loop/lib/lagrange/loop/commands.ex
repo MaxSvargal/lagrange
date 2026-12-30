@@ -141,7 +141,9 @@ defmodule Lagrange.Loop.Commands do
     source: :string,
     seconds: :integer,
     trigger: :string,
-    did: :string
+    did: :string,
+    match: :string,
+    apply: :boolean
   ]
 
   @rows [
@@ -238,10 +240,12 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "decide",
-      takes: [:by, :agent_cli],
+      takes: [:by, :agent_cli, :match, :dry_run, :apply],
       usage: [
         {"decide ITEM... ANSWER [--by orchestrator] [--agent-cli PATH]",
-         "decides each inbox item or run's ask, once; quote an ANSWER of several words"}
+         "decides each inbox item or run's ask, once; quote an ANSWER of several words"},
+        {"decide --match KIND[,KEY-GLOB] ANSWER --dry-run|--apply [--by orchestrator]",
+         "settles every open item of KIND ('*' for any) whose key matches; --dry-run counts them; a waiting run's ask is left"}
       ]
     },
     %{

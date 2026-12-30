@@ -7,5 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.api --write lagrange_resource`, `mix precommit` and `openspec validate ship-the-invariants-kit-with-the-test-kit --strict`. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.api --write lagrange_resource`, `mix precommit` and `openspec validate ship-the-invariants-kit-with-the-test-kit --strict`. {no-behavior: gate runs} {tier: gate}
   Verify: each passes.

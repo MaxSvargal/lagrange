@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate fix-two-gate-holes-found-on-1119 --strict` and `mix gatehouse.handback`. Verify each exits 0, or names only the findings `main` holds on its own. {no-behavior: gate runs} {tokens: 10000} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate fix-two-gate-holes-found-on-1119 --strict` and `mix gatehouse.handback`. Verify each exits 0, or names only the findings `main` holds on its own. {no-behavior: gate runs} {tokens: 10000} {tier: gate}

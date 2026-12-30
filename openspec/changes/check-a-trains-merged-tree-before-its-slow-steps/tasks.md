@@ -12,4 +12,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `openspec validate check-a-trains-merged-tree-before-its-slow-steps --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
+- [ ] 4.1 Run `openspec validate check-a-trains-merged-tree-before-its-slow-steps --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: gate}

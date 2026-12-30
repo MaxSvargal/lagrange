@@ -18,5 +18,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate carry-the-train-bridges-verbs-into-the-land-queue --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate carry-the-train-bridges-verbs-into-the-land-queue --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
 - [ ] 3.2 {needs: host dev1} One week after `keep-one-train-in-flight` task 4.2, record `bridge_lines`, the hand copies of the bridge and the lane briefs that still queue through it, in design.md `## Evidence` as MEASURED against 1187 and 10. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

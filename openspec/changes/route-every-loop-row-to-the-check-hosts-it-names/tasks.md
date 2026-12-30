@@ -20,5 +20,5 @@
 
 ## 3. Gates and the hosts
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate route-every-loop-row-to-the-check-hosts-it-names --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate route-every-loop-row-to-the-check-hosts-it-names --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}
 - [ ] 3.2 {needs: person} {no-behavior: fleet edits and converges on real hosts} After landing: add `checks` to each loop row of every host repository's `ops/fleet.exs` and `forbidden` with dev1 for every product to 217's fleet; converge 217. Verify `/etc/lagrange/mix.env` on 217 names no host of 130 and `mix host.converge` of each fleet host passes the read. {after: 2.2} {tokens: 5000} {tier: standard}

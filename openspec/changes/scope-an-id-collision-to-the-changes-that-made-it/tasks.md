@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 Before 1.1 lands, count the collisions that reached the Lagrange and RESHER base branches in the 14 days before and the lanes whose gate they failed, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the command are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate scope-an-id-collision-to-the-changes-that-made-it --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate scope-an-id-collision-to-the-changes-that-made-it --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

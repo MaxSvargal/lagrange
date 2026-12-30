@@ -9,5 +9,5 @@
 
 ## 3. Gates and record
 
-- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate start-a-lane-agent-on-a-host-from-a-brief --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate start-a-lane-agent-on-a-host-from-a-brief --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 3.2 After the next five host lanes, record in design.md, `## Evidence`, with `MEASURED <date>`, how many briefs of those lanes still name `--no-verify` or `timeout 600000`. Oracle: a count above zero with the rules file in front is a finding for the brief template. {after: 2.1} {tokens: 4000} {no-behavior: a measurement; no logic} {tier: standard}

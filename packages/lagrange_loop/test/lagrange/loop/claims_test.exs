@@ -55,7 +55,11 @@ defmodule Lagrange.Loop.ClaimsTest do
     refute_received {:started, _, _, _}
     assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
     assert reason =~ "claim held by lane/c on "
-    assert Enum.any?(Lagrange.Loop.Inbox.items(root), &(&1.change == "c" and &1.reason == reason))
+
+    assert Enum.any?(
+             Lagrange.Loop.Inbox.items(root),
+             &(&1.data["changes"] == ["c"] and &1.reason =~ reason)
+           )
   end
 
   @tag scenario: "coding-loop/FR-241/S2"

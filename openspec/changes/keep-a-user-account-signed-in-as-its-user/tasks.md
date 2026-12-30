@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check`, `mix gatehouse.openspec.ids` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check`, `mix gatehouse.openspec.ids` and the 178 `step:affected` gate. Verify each exits 0. {tokens: 10000} {tier: gate}

@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-30
+status: approved
+level: process
+skip_specs: false
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: claims_pass_of_a_tick_ms lower

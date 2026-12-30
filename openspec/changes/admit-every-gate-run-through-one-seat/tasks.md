@@ -38,4 +38,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-every-gate-run-through-one-seat --strict`; verify each exits 0. {after: 5.1} {tokens: 20000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-every-gate-run-through-one-seat --strict`; verify each exits 0. {after: 5.1} {tokens: 20000} {no-behavior: gate runs; no logic} {tier: gate}

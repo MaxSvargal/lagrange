@@ -12,5 +12,5 @@
 
 ## 3. Gates and the real host
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate cancel-a-lane-gate-run-and-free-its-seat --strict`, then a prepush on the check host on the current main. Verify each exits 0. {after: 2.2} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate cancel-a-lane-gate-run-and-free-its-seat --strict`, then a prepush on the check host on the current main. Verify each exits 0. {after: 2.2} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 3.2 After 3.1 lands and the role converges on the check host, record MEASURED in `docs/agents/measurements.md`: the `Unit already loaded` lines in the run directories' `entry.log` since the converge, and the hand stops of lane-gate units, against the baselines in proposal.md. Verify the row names the host, the window and the counts. {after: 3.1} {no-behavior: a measurement; the logic is graded by 1.1 to 2.2} {tokens: 10000} {tier: standard}

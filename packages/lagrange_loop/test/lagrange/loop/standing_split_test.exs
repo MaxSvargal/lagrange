@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-469 under a standing setting the loop splits an overflow by a planner turn the plan check accepts, and a kept diff whose tasks.md conflicts with the split commit goes on with the split's tasks.md
+# protects: coding-loop/FR-469 under a standing setting the loop splits an overflow by a planner turn the plan check accepts, and a kept diff whose tasks.md conflicts with the split commit goes on with the split's tasks.md, and coding-loop/FR-12471 a continued overflow keeps the committed side of a conflict
 defmodule Lagrange.Loop.StandingSplitTest do
   use Lagrange.Loop.Case, async: true
 
@@ -303,5 +303,39 @@ defmodule Lagrange.Loop.StandingSplitTest do
       assert run.ask == @ask
       assert [%{data: %{"outcome" => "choose"}}] = events(loop, "overflow")
     end
+  end
+
+  @tag scenario: "coding-loop/FR-12471/S1"
+  test "a continued overflow whose tasks.md conflicts with its stable part goes on", %{dir: dir} do
+    root = root!(dir)
+    test = self()
+    line = "  - [ ] 1.1.9 A line of the turn. {tokens: 1000}"
+
+    first =
+      overflow("1.1")
+      |> Map.put(:write, %{"lib/a.ex" => "wip 1.1", "lib/s.ex" => "stable"})
+      |> Map.update!(
+        :soft_note,
+        &Map.merge(&1, %{"stable_files" => ["lib/s.ex"], "rest_tokens" => 10})
+      )
+      |> Map.put(:run, planner("1.1", [line]).run)
+
+    second = %{
+      run: fn request ->
+        read = &File.read!(Path.join(request.cwd, &1))
+        send(test, {:tree, read.("lib/a.ex"), read.(@progress)})
+      end,
+      write: %{"lib/b.ex" => "b"}
+    }
+
+    {{:ok, _outcome, loop}, _script} =
+      run_loop(root, ["c"], [first, second, %{write: %{"lib/c.ex" => "c"}}, %{}, %{}])
+
+    refute Enum.any?(events(loop, "crashed"))
+    assert [%{data: %{"outcome" => "continue", "stable" => %{}}} | _] = events(loop, "overflow")
+    assert_received {:tree, "wip 1.1", progress}
+    assert progress =~ "Stable part: `lib/s.ex`"
+    refute progress =~ "<<<<<<<"
+    assert [%{data: %{"paths" => [@progress]}}] = events(loop, "split_kept_conflict")
   end
 end

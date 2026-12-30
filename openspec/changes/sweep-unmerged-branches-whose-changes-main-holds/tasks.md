@@ -8,5 +8,5 @@
 
 ## 3. Gates and record
 
-- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate sweep-unmerged-branches-whose-changes-main-holds --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate sweep-unmerged-branches-whose-changes-main-holds --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 3.2 Run `mix gatehouse.branches.sweep` (no `--archive`) on the mirror and record in design.md, `## Evidence`, with `MEASURED <date>`, the counts of branches by `settled` and by the reason a branch is not. Oracle: a count that does not equal the rows printed fails the record. {after: 2.1} {tokens: 5000} {no-behavior: a measurement; no logic} {tier: standard}

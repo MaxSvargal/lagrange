@@ -39,7 +39,7 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate park-a-loop-while-its-gate-runs --strict`, then a prepush on the check host on the current main. Verify each exits 0. {after: 5.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate park-a-loop-while-its-gate-runs --strict`, then a prepush on the check host on the current main. Verify each exits 0. {after: 5.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 7. Real hosts
 

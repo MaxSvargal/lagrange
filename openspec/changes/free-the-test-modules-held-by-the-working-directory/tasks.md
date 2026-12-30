@@ -13,4 +13,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate free-the-test-modules-held-by-the-working-directory --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate free-the-test-modules-held-by-the-working-directory --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

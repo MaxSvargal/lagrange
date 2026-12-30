@@ -18,4 +18,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate finish-the-product-gate-preset-in-axonn --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate finish-the-product-gate-preset-in-axonn --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000} {tier: gate}

@@ -10,7 +10,7 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. Oracle: the gate's own report. {no-behavior: gate runs} {tokens: 10000} {tier: standard}
+- [ ] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. Oracle: the gate's own report. {no-behavior: gate runs} {tokens: 10000} {tier: gate}
 
 ## 4. Adoption
 

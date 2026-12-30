@@ -41,4 +41,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate act-on-every-red-verdict-at-once --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate act-on-every-red-verdict-at-once --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

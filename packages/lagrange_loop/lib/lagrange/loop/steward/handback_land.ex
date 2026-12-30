@@ -20,6 +20,12 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   starts it once. Killed again after two such starts in six hours, or not
   started, it opens `lane_killed:NAME` and ends `NAME-FAILED-SEEN`.
 
+  A lane whose agent ended on a lost connection or an API error
+  (`coding-loop/FR-12472`) is started again the same way, its marker
+  `NAME-RELAUNCHED cut TIME` and its item `lane_cut:NAME`. The agent's record
+  `NAME.jsonl` shows it, since the unit itself may end well. While the model does
+  not answer, nothing is started and one item `lanes_cut` names the lanes.
+
   A lane that still works (`coding-loop/FR-12414`) is offered too: `lane/NAME`
   checked out in a worktree of the repository, its report unended, its tip
   ticking a task `origin/main` has open. The commit is shipped by its id, so
@@ -33,16 +39,20 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   Up to four lanes land as one batch (`coding-loop/FR-12438`), by the command the
   repository has: `mix lagrange.ship` in the platform, `mix gatehouse.hotfix.land`
   in a product. A landing the host had no room for says nothing of a lane, so
-  its report and its offer stay as they are for the next pass.
+  its report and its offer stay as they are for the next pass. A red of several
+  lanes that names none refuses none either (`coding-loop/FR-12464`): the next
+  pass lands half as many, until the culprit lands alone.
 
   In the reports directory `last-landing-REPO.log` holds the output of the last
-  landing and `landing-later-REPO` the lanes left for later and since when, REPO
+  landing, `landing-split-REPO` how many lanes the next one takes after such a
+  red and `landing-later-REPO` the lanes left for later and since when, REPO
   the directory name of `root`; over an hour of it opens one orchestrator item
   `lane_land_later` (`coding-loop/FR-12461`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.{LaneNew, Tasks}
+  alias Lagrange.Loop.Agent.Cli
   alias Lagrange.Loop.{Crashes, Git, Inbox, LaneReports, Spawn}
 
   # Under the 45 minutes the steward's unit gives a pass.
@@ -55,6 +65,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   @idle_hours 6
   @restarts 2
   @restart_hours 6
+  # A record this young may belong to an agent its wrapper is about to start; one this old, to a lane nobody waits for.
+  @cut_s 120..86_400
+  @record_bytes 64 * 1024
   @log_bytes 256 * 1024
   @wait_s 3600
 
@@ -63,7 +76,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   `{name, outcome}` of each. Options: `:ship` and `:launch` (the verbs),
   `:alert` and `:close` (the item's opener and closer), `:config`,
   `:checkouts` (the lanes' other checkouts; an item is opened under the
-  first), `:units` (the health probe's directory), `:now`.
+  first), `:units` (the health probe's directory), `:egress` (whether the
+  model answers), `:now`.
   """
   @spec check(Path.t(), Path.t() | nil, keyword()) :: [{String.t(), String.t()}]
   def check(root, dir, opts \\ [])
@@ -71,14 +85,14 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   def check(root, dir, opts) do
     Git.run(root, ["fetch", "-q", "origin"])
-    restarted = restart_killed(root, dir, opts)
+    restarted = restart_lost(root, dir, opts)
 
     {held, done} =
       for({name, sha} <- done(dir), ref = shippable(root, name, sha, opts), do: {name, sha, ref})
       |> Enum.split_with(fn {_name, sha, _ref} -> landed?(root, sha) end)
 
     working = for {name, tip} <- working(root, dir, opts), do: {name, tip, tip}
-    outcomes = (done ++ working) |> Enum.take(@batch) |> ship_all(root, dir, opts)
+    outcomes = (done ++ working) |> Enum.take(batch(root, dir)) |> ship_all(root, dir, opts)
 
     waiting(
       root,
@@ -108,20 +122,79 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     restarted ++ ended ++ failed ++ offered
   end
 
-  defp restart_killed(root, dir, opts) do
-    kills =
-      for units when is_binary(units) <- [opts[:units]],
-          path <- Path.wildcard(Path.join(units, "lanes-*.txt")),
-          {:ok, text} <- [File.read(path)],
-          line <- String.split(text, "\n", trim: true),
-          [_, name, at, why] <- [Regex.run(~r/^lane-([\w.-]+)\.service (\d+) (.+)$/, line)],
-          Crashes.unit_class(nil, why) == "platform",
-          report = unended(dir, name),
-          not (report =~ "-RELAUNCHED killed #{at}\n"),
-          ours?(root, name, opts),
-          do: {String.to_integer(at), name, why, report}
+  defp restart_lost(root, dir, opts) do
+    lost = killed(root, dir, opts) ++ (root |> cut(dir, opts) |> answered(root, opts))
 
-    for kill <- kills |> Enum.sort() |> Enum.take(@batch), do: restart(root, dir, kill, opts)
+    for lane <- lost |> Enum.sort() |> Enum.uniq_by(&elem(&1, 1)) |> Enum.take(@batch),
+        do: restart(root, dir, lane, opts)
+  end
+
+  defp killed(root, dir, opts) do
+    for units when is_binary(units) <- [opts[:units]],
+        path <- Path.wildcard(Path.join(units, "lanes-*.txt")),
+        {:ok, text} <- [File.read(path)],
+        line <- String.split(text, "\n", trim: true),
+        [_, name, at, why] <- [Regex.run(~r/^lane-([\w.-]+)\.service (\d+) (.+)$/, line)],
+        Crashes.unit_class(nil, why) == "platform",
+        report = to_start(root, dir, name, "killed #{at}", opts),
+        do: {String.to_integer(at), name, "killed", why, report}
+  end
+
+  defp cut(root, dir, opts) do
+    now = DateTime.to_unix(now(opts))
+
+    for path <- Path.wildcard(Path.join(dir, "*.jsonl")),
+        {:ok, %{mtime: at, size: size}} <- [File.stat(path, time: :posix)],
+        (now - at) in @cut_s,
+        why = api_error(path, size),
+        name = Path.basename(path, ".jsonl"),
+        report = to_start(root, dir, name, "cut #{at}", opts),
+        do: {at, name, "cut", why, report}
+  end
+
+  # The words of the API error the agent's record ends in, nil for any other end.
+  defp api_error(path, size) do
+    from = max(size - @record_bytes, 0)
+
+    with {:ok, tail} <- File.open(path, [:read], &:file.pread(&1, from, @record_bytes)),
+         {:ok, bytes} <- tail,
+         last when is_binary(last) <- bytes |> String.split("\n", trim: true) |> List.last(),
+         {:ok, %{"type" => "result", "is_error" => true, "terminal_reason" => "api_error"} = end_} <-
+           JSON.decode(last) do
+      "#{end_["result"] || "API Error"}" |> String.replace(~r/\s+/, " ") |> String.slice(0, 300)
+    else
+      _ -> nil
+    end
+  end
+
+  defp answered([], _root, _opts), do: []
+
+  defp answered(cut, root, opts) do
+    case (opts[:egress] || (&Cli.egress/0)).() do
+      :ok ->
+        close(root, opts, "lanes_cut")
+        cut
+
+      {:error, why} ->
+        names = cut |> Enum.map(&elem(&1, 1)) |> Enum.sort()
+
+        alert(root, opts, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          key: "lanes_cut",
+          reason:
+            "the lanes #{Enum.join(names, ", ")} lost the model and start again once it answers: #{why}",
+          data: %{"lanes" => names}
+        })
+
+        []
+    end
+  end
+
+  # The report of our lane at work that was not started for this `loss` yet.
+  defp to_start(root, dir, name, loss, opts) do
+    report = unended(dir, name)
+    if report && not (report =~ "-RELAUNCHED #{loss}\n") && ours?(root, name, opts), do: report
   end
 
   # The report of a lane at work, empty when it wrote none yet; nil for one that ended or the account cannot write.
@@ -137,21 +210,24 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     end
   end
 
-  defp restart(root, dir, {at, name, why, report}, opts) do
+  defp restart(root, dir, {at, name, loss, why, report}, opts) do
     starts =
-      for [_, then] <- Regex.scan(~r/-RELAUNCHED killed (\d+)$/m, report),
+      for [_, then] <- Regex.scan(~r/-RELAUNCHED (?:killed|cut) (\d+)$/m, report),
           at - String.to_integer(then) < @restart_hours * 3600,
           do: then
 
-    marker = "#{name}-RELAUNCHED killed #{at}"
+    marker = "#{name}-RELAUNCHED #{loss} #{at}"
 
     started =
       if length(starts) < @restarts do
-        File.write!(Path.join(dir, name <> ".task"), after_kill(name, why), [:append])
-        # A killed lane may have left half a line.
+        # A lost lane may have left half a line.
         gap = if report == "" or String.ends_with?(report, "\n"), do: "", else: "\n"
         append(dir, name, gap <> marker)
-        (opts[:launch] || (&launch/3)).(root, dir, name)
+
+        case File.write(Path.join(dir, name <> ".task"), go_on(name, loss, why), [:append]) do
+          :ok -> (opts[:launch] || (&launch/3)).(root, dir, name)
+          {:error, why} -> {:error, "#{name}.task does not open: #{why}"}
+        end
       else
         {:error, "it was started again twice in #{@restart_hours} hours"}
       end
@@ -161,17 +237,17 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {name, marker}
 
       {:error, reason} ->
-        item(root, opts, "lane_killed", name, "lane #{name} was killed (#{why}) and #{reason}")
-        {name, append(dir, name, "#{name}-FAILED-SEEN killed #{at}: #{reason}")}
+        item(root, opts, "lane_#{loss}", name, "lane #{name} was #{loss} (#{why}) and #{reason}")
+        {name, append(dir, name, "#{name}-FAILED-SEEN #{loss} #{at}: #{reason}")}
     end
   end
 
-  defp after_kill(name, why) do
+  defp go_on(name, loss, why) do
     """
 
-    ## Go on after a kill
+    ## Go on: the lane was #{loss}
 
-    The host ended this lane's unit: #{why} The worktree holds what the lane had, uncommitted work
+    The lane did not end by itself: #{why} The worktree holds what the lane had, uncommitted work
     included. Read `git status` and the log of lane/#{name}, go on from there, and end the report with a
     new `#{name}-DONE <tip>` line.
     """
@@ -325,8 +401,35 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     head = "#{DateTime.to_iso8601(now(opts))} #{Enum.join(names, " ")}: exit #{status}\n"
     File.write(log, [head, kept])
     File.chmod(log, 0o644)
-    Map.new(refs, &{&1, outcome(out, status, Regex.escape(&1))})
+    refs |> Map.new(&{&1, outcome(out, status, Regex.escape(&1))}) |> narrow(root, dir)
   end
+
+  # A red naming no lane does not say which of several broke it; one landing is all a pass has time for.
+  defp narrow(outcomes, root, dir) do
+    red = for {ref, {:red, _}} <- outcomes, do: ref
+    named? = Enum.any?(outcomes, &match?({_, {:refused, _}}, &1))
+
+    if match?([_, _ | _], red) and not named? do
+      File.write!(split(root, dir), "#{div(length(red) + 1, 2)}")
+      Map.merge(outcomes, Map.from_keys(red, :later))
+    else
+      if Enum.any?(outcomes, &(elem(&1, 1) != :later)), do: File.rm(split(root, dir))
+
+      Map.new(outcomes, fn
+        {ref, {:red, why}} -> {ref, {:refused, why}}
+        other -> other
+      end)
+    end
+  end
+
+  defp batch(root, dir) do
+    case File.read(split(root, dir)) do
+      {:ok, size} -> String.to_integer(size)
+      _ -> @batch
+    end
+  end
+
+  defp split(root, dir), do: Path.join(dir, "landing-split-#{Path.basename(root)}")
 
   defp log(root, dir), do: Path.join(dir, "last-landing-#{Path.basename(root)}.log")
   defp now(opts), do: opts[:now] || DateTime.utc_now()
@@ -355,7 +458,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         })
 
       Enum.any?(before, fn {_name, at} -> now - at > @wait_s end) ->
-        (opts[:close] || (&Inbox.close(board(root, opts), &1))).("lane_land_later")
+        close(root, opts, "lane_land_later")
 
       true ->
         :ok
@@ -397,7 +500,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {:refused, String.slice(why, 0, 300)}
 
       true ->
-        {:refused, tail(out)}
+        {:red, tail(out)}
     end
   end
 
@@ -550,6 +653,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         fun.(attrs)
     end
   end
+
+  defp close(root, opts, key),
+    do: (opts[:close] || (&Inbox.close(board(root, opts), &1))).(key)
 
   defp board(root, opts), do: List.first(trees(root, opts) -- [root], root)
 

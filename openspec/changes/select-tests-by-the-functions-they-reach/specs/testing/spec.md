@@ -254,7 +254,7 @@ those reference, with the same ports and globals.
 - **THEN** every test file of the first app is selected, and no test file of the second app is selected for it
 
 #### Scenario: the lane table and tier registry {#testing/FR-001/S5}
-- **WHEN** `ops/lib/lanes.ex`, `ops/lib/tier_lanes.ex` or `ops/tiers.exs` changes
+- **WHEN** `ops/lib/lanes.ex`, `packages/lagrange_test_kit/lib/lagrange_test_kit/lanes.ex` or `ops/tiers.exs` changes
 - **THEN** every test file is selected
 
 #### Scenario: the gate configuration {#testing/FR-001/S6}

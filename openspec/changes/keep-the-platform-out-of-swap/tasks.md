@@ -18,7 +18,7 @@
 
 ## 3. Close
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check`, `openspec validate keep-the-platform-out-of-swap --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check`, `openspec validate keep-the-platform-out-of-swap --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 4. After the next converge
 

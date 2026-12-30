@@ -22,4 +22,4 @@
 ## 5. Docs and gates
 
 - [ ] 5.1 Name the three points and their suites in `packages/lagrange_hosting/usage-rules.md`. Verify `openspec validate let-a-product-add-site-actions-hooks-and-events --strict` exits 0. {no-behavior: documentation} {tokens: 5000} {tier: standard}
-- [ ] 5.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 5.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: gate}

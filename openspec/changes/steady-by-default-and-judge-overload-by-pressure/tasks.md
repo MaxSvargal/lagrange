@@ -44,5 +44,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard} {tier: gate}
   steady-by-default-and-judge-overload-by-pressure --strict`. Verify each exits 0. {tokens: 10000}

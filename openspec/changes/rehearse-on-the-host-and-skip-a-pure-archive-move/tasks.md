@@ -8,4 +8,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rehearse-on-the-host-and-skip-a-pure-archive-move --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rehearse-on-the-host-and-skip-a-pure-archive-move --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

@@ -32,5 +32,5 @@
 
 - [ ] 3.1 Document `mix gatehouse.journal` and its `import` in the orchestrator skill's tool reference and the cause classes in the `mix lagrange.loop` moduledoc's status section. Verify `mix precommit`'s `package_surface` and `doc_rules` steps pass. {no-behavior: docs and skill text} {tokens: 8000} {tier: standard}
   Verify: `mix precommit` passes, its `package_surface` and `docs.rules` steps among them; the orchestrator skill's `references/tools.md` names `mix gatehouse.journal` and its `import`, and the `Stops` line of `status`; the `mix lagrange.loop` moduledoc names the five classes and their order.
-- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-one-journal-and-one-cause-vocabulary --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-one-journal-and-one-cause-vocabulary --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
   Verify: on 6f0653c17 `mix precommit` is green (tree 58b7e9d3ba5a), and `mix gatehouse.openspec.ids` (0 collisions), `mix gatehouse.openspec.check` and `openspec validate keep-one-journal-and-one-cause-vocabulary --strict` each exit 0.

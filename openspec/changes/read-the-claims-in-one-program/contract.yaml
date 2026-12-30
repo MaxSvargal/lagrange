@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12473/S1
+    test: packages/lagrange_loop/test/lagrange/loop/claims_batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12473/S2
+    test: packages/lagrange_loop/test/lagrange/loop/claims_batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-344/S5
+    test: packages/lagrange_loop/test/lagrange/loop/claims_batch_test.exs
+    app: lagrange_loop

@@ -6,4 +6,4 @@
 ## 2. Figures and gates
 
 - [ ] 2.1 {no-behavior: a measurement} Before 1.1 lands, record the hours each seat ran under target with cause `no_work` over the 7 days before, from `mix lagrange.loop metrics`, as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: the figures and the command are written there. {tokens: 10000} {tier: standard}
-- [ ] 2.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate draft-from-gaps-when-approved-work-runs-low --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 2.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate draft-from-gaps-when-approved-work-runs-low --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

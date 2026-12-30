@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 Before 2.1 lands, run `mix gatehouse.openspec.tick_met` without `--commit` over every open change of Lagrange `main`, and count the person tasks ticked by hand with an orchestrator trailer in the 14 days before from `git log`; record both figures and the commands under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and commands are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate tick-a-person-task-an-approved-contract-already-meets --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate tick-a-person-task-an-approved-contract-already-meets --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

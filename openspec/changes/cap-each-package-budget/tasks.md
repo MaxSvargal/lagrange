@@ -7,4 +7,4 @@
 ## 2. The rows
 
 - [ ] 2.1 Run `mix gatehouse.complexity --write` to record both rows in every `packages/*/complexity.ceiling`. Verify the gate passes on the tree. {after: 1.1} {no-behavior: ceiling data} {tokens: 8000} {tier: standard}
-- [ ] 2.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 2.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 5000} {tier: gate}

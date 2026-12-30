@@ -18,4 +18,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `openspec validate give-a-generated-app-its-verification-package --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 5000} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `openspec validate give-a-generated-app-its-verification-package --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 5000} {tier: gate}

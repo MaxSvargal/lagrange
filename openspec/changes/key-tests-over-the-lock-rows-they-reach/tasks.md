@@ -34,5 +34,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate key-tests-over-the-lock-rows-they-reach --strict`; verify each exits 0. {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate key-tests-over-the-lock-rows-they-reach --strict`; verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

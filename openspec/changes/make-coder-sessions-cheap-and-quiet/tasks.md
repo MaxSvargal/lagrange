@@ -32,4 +32,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate make-coder-sessions-cheap-and-quiet --strict`, one `MIX_ENV=test mix compile --warnings-as-errors` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs} {tier: standard}
+- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate make-coder-sessions-cheap-and-quiet --strict`, one `MIX_ENV=test mix compile --warnings-as-errors` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs} {tier: gate}

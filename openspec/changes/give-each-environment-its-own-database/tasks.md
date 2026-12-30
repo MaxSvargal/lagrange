@@ -18,4 +18,4 @@
 ## 4. Docs and gates
 
 - [ ] 4.1 Name the store, its roles and the pool in `packages/lagrange_hosting/usage-rules.md`. Verify `openspec validate give-each-environment-its-own-database --strict` exits 0. {no-behavior: documentation} {tokens: 5000} {tier: standard}
-- [ ] 4.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 4.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: gate}

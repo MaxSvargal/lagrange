@@ -54,4 +54,4 @@ Caught-by: testing/FR-1353/S1 (exit 0 and a ticket); testing/FR-1353/S2 (no `mis
 
 ## 7. Gates
 
-- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate route-heavy-runs-to-the-seat-that-finishes-first --strict`, then `mix gatehouse.heavy enqueue -- mix prepush` and wait on it. Verify each exits 0. {tokens: 15000} {tier: standard}
+- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate route-heavy-runs-to-the-seat-that-finishes-first --strict`, then `mix gatehouse.heavy enqueue -- mix prepush` and wait on it. Verify each exits 0. {tokens: 15000} {tier: gate}

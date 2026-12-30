@@ -29,4 +29,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate route-each-task-to-the-platforms-command --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate route-each-task-to-the-platforms-command --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

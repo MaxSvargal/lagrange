@@ -32,4 +32,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate gate-a-hotfix-on-its-precommit-and-alert-a-red-main --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate gate-a-hotfix-on-its-precommit-and-alert-a-red-main --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}

@@ -34,4 +34,4 @@
 
 ## 9. Gates
 
-- [ ] 9.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate verify-and-sync-a-products-richer-ash-contract --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [ ] 9.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate verify-and-sync-a-products-richer-ash-contract --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: gate}

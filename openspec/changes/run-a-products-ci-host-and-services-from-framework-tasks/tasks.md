@@ -27,4 +27,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Verify `openspec validate run-a-products-ci-host-and-services-from-framework-tasks --strict`, `mix openspec.check`, and `mix precommit` on the touched packages. Oracle: `mix openspec.check` fails on a scenario with no test in `proposed/contract.yaml`. {no-behavior: gate run} {tokens: 5000} {tier: standard}
+- [ ] 6.1 Verify `openspec validate run-a-products-ci-host-and-services-from-framework-tasks --strict`, `mix openspec.check`, and `mix precommit` on the touched packages. Oracle: `mix openspec.check` fails on a scenario with no test in `proposed/contract.yaml`. {no-behavior: gate run} {tokens: 5000} {tier: gate}

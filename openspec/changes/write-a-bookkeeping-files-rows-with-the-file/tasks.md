@@ -9,4 +9,4 @@
 ## 3. Prompts and gates
 
 - [ ] 3.1 Name `mix gatehouse.bookkeeping --write` in the lane protocol's bullet on new tracked files and in `docs/agents/gates.md`. {no-behavior: docs} {tokens: 4000} {tier: standard}
-- [ ] 3.2 Run `openspec validate write-a-bookkeeping-files-rows-with-the-file --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
+- [ ] 3.2 Run `openspec validate write-a-bookkeeping-files-rows-with-the-file --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: gate}

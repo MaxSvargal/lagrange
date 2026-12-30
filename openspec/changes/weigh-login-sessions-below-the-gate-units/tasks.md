@@ -7,5 +7,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate weigh-login-sessions-below-the-gate-units --strict` and one 217 lane gate. Verify each exits 0. {after: 1.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate weigh-login-sessions-below-the-gate-units --strict` and one 217 lane gate. Verify each exits 0. {after: 1.1} {no-behavior: gate runs} {tokens: 8000} {tier: gate}
 - [ ] 2.2 {needs: host 217} After 217 converges with 1.1, read `systemctl show -p CPUWeight,CPUQuotaPerSecUSec,MemoryHigh` of each `user-<uid>.slice` and of the owner's `user@<uid>.service`, remove the runtime hotfix (its drop-ins under `/run/systemd/system.control/`, then `systemctl daemon-reload`; never `systemctl revert`, which also deletes the role's drop-ins), read them again, and record MEASURED in design.md with the owner's `cpu.pressure` under a person session's load. {after: 2.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

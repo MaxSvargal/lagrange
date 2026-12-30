@@ -201,7 +201,7 @@
 
 ## 49. The heavy runs of the gate tasks, once for all
 
-- [ ] 49.1 On the check host run one `mix gatehouse.step affected`, the whole suites of `lagrange_kernel`, `lagrange_host`, `gatehouse_openspec` and `lagrange_hosting`, one `mix prepush` of `main`, one `mix gatehouse.handback` on a lane there, and one whole `lagrange-lane-gate lagrange precommit` (on 2026-12-29 it stopped at `readonly`, silent past 900 s while it replayed 298 archives at load 116). Record each result and its tree here, and give every red that `main` did not have on 2026-12-29 a fix lane. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 49.1 On the check host run one `mix gatehouse.step affected`, the whole suites of `lagrange_kernel`, `lagrange_host`, `gatehouse_openspec` and `lagrange_hosting`, one `mix prepush` of `main`, one `mix gatehouse.handback` on a lane there, and one whole `lagrange-lane-gate lagrange precommit` (on 2026-12-29 it stopped at `readonly`, silent past 900 s while it replayed 298 archives at load 116). Record each result and its tree here, and give every red that `main` did not have on 2026-12-29 a fix lane. {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 50. Moved from back-up-tenant-databases-off-the-platform-host
 
@@ -495,3 +495,8 @@
 - [ ] 117.3 Read two landings in a row whose only difference is a file under `docs/`. Verify: the second landing's log prints `0 of N test files selected` for the plain lanes, and every gate tier lane prints that its tagged files are recorded passing. {no-behavior: a recorded run} {tokens: 5000} {tier: standard} (from speed-up-the-dev-loop 11.1)
 - [ ] 117.4 Run Axonn's `version_agent_prompts_test.exs` (1339 s, MEASURED 2026-11-08) with the per-test timings and fix the cause in the test or the platform kit it calls. Verify: the file runs in under a tenth of the time, or the cause and the decision to keep it are recorded; oracle: the same assertions still run. {tokens: 15000} {tier: standard} (from speed-up-the-dev-loop 12.2)
 - [ ] 117.5 Measure an agent's `mix precommit` cost per task over one week of the loop's ledger (wall time and CPU), and cut the largest step or record why not. Verify: the before and after figures are in `docs/agents/measurements.md` as MEASURED. {no-behavior: a measurement} {tokens: 10000} {tier: standard} (from speed-up-the-dev-loop 12.3)
+
+## 118. Moved from end-one-run-on-a-memory-overrun
+
+- [ ] 118.1 {needs: host 178} After a converge, `systemctl show user@1000.service -p ManagedOOMMemoryPressure` prints `auto`, `oomctl` lists `lagrange-runs.slice` at 60 % and not `user@1000.service`, and the next overrun ends one unit. {no-behavior: a measurement} {tokens: 5000} {tier: standard} (from end-one-run-on-a-memory-overrun 2.2)
+- [ ] 118.2 {needs: host 178} One day after a converge and a restart of both watches, count the units that ended by `oom-kill`, split into lanes at their own `MemoryMax` and the rest, against 46 on 2026-12-30. {after: 118.1} {no-behavior: a measurement} {tokens: 5000} {tier: standard} (from end-one-run-on-a-memory-overrun 2.3)

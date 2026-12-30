@@ -9,4 +9,4 @@
 
 ## 2. The gate step
 
-- [ ] 2.1 Run the test from the `ansible_lint` step in `ops/lib/gates.ex` after `ops/scripts/ansible-lint.sh`, by design D3, and name it in `docs/agents/gates.md`. Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 1.2} {no-behavior: gate wiring and documentation} {tokens: 8000} {tier: standard}
+- [ ] 2.1 Run the test from the `ansible_lint` step in `ops/lib/gates.ex` after `ops/scripts/ansible-lint.sh`, by design D3, and name it in `docs/agents/gates.md`. Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 1.2} {no-behavior: gate wiring and documentation} {tokens: 8000} {tier: gate}

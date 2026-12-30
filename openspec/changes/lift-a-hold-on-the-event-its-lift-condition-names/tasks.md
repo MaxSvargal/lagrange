@@ -10,5 +10,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate lift-a-hold-on-the-event-its-lift-condition-names --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate lift-a-hold-on-the-event-its-lift-condition-names --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}
 - [ ] 3.2 One week after the steward lifts event holds on the loop host, count the hold, pause, resume and requeue rows the orchestrator logged per day and the median minutes from an event to its lift, and record them in design.md `## Evidence` as MEASURED against 22 a day. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

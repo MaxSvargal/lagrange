@@ -21,4 +21,4 @@
 ## 5. Figures and gates
 
 - [ ] 5.1 Before 1.1 lands, record over 7 days of the Lagrange train queue the hold minutes, ready-to-landed median, repeated failing modules and red mains on old findings, `MEASURED <date>`, beside the conveyor's figures in design.md Evidence. Verify: the figures are written here with the command used. {no-behavior: a measurement} {tier: standard}
-- [ ] 5.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-checks-from-holding-anyone --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 5.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-checks-from-holding-anyone --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}

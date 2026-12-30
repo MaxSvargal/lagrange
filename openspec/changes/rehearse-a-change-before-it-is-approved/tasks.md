@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 {no-behavior: a measurement} After 2.1, rehearse five drafts of this repository and record each verdict, the tokens and the wall time as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: the five rows and the command are written there. {tokens: 20000} {tier: standard}
-- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate rehearse-a-change-before-it-is-approved --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate rehearse-a-change-before-it-is-approved --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

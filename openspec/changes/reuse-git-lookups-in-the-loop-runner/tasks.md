@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate reuse-git-lookups-in-the-loop-runner --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate reuse-git-lookups-in-the-loop-runner --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}

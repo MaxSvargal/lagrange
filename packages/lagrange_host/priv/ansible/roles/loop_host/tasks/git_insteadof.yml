@@ -24,20 +24,10 @@
     state: absent
   when: lagrange_insteadof_urls | length == 0
 
-- name: Each loop account's git config includes the rewrites, as the account
-  ansible.builtin.command:
-    argv:
-      - "{{ lagrange_loop_as }}"
-      - -n
-      - "{{ item }}"
-      - sh
-      - -c
-      - git config --global --get-all include.path | grep -qxF "$1" || { git config --global --add include.path "$1" && echo added; }
-      - sh
-      - "{{ lagrange_loop_insteadof_file }}"
-  loop: "{{ lagrange_insteadof_accounts if lagrange_insteadof_urls | length > 0 else [] }}"
-  register: lagrange_insteadof_included
-  changed_when: "'added' in lagrange_insteadof_included.stdout"
+- name: Each loop account's git config includes the rewrites
+  ansible.builtin.import_tasks: git_insteadof_include.yml
+  vars:
+    lagrange_insteadof_into: "{{ lagrange_insteadof_accounts }}"
 
 # A lane commits and keeps its work as the account, so each needs an identity git accepts; one it already has stays.
 - name: Each loop account has a git identity, as the account

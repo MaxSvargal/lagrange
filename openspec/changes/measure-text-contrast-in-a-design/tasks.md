@@ -21,4 +21,4 @@
 ## 3. Consumers and gates
 
 - [ ] 3.1 {orchestrator: Axonn adoption after a pin bump} Follow-up Axonn task list: merge the recorder's `contrast` findings into `design_variants.layout_findings` (`design/FR-422`) as a third fault kind, with a fixture design. Not part of this change's lane. {tokens: 30000}
-- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 3.2 Run `mix precommit`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: gate}

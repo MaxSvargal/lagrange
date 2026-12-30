@@ -28,5 +28,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate run-a-prepush-step-in-the-lane-gate-on-its-touch-set --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate run-a-prepush-step-in-the-lane-gate-on-its-touch-set --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
 - [ ] 3.2 Two weeks after the lane gate runs the `cheap:` list on the check host, record per week the `prepush_only_red` events by step, the train `RED`, `BISECT` and `HELD-RED` lines, and the lane gate seconds the `cheap:` entries took (sobelow among them when listed), in design.md `## Evidence` as MEASURED against 55 lines in two days. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

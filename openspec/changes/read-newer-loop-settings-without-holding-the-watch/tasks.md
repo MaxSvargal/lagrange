@@ -10,5 +10,5 @@
 
 ## 2. Gates and the probe
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate read-newer-loop-settings-without-holding-the-watch --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 1.2} {tokens: 8000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate read-newer-loop-settings-without-holding-the-watch --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 1.2} {tokens: 8000} {tier: gate}
 - [ ] 2.2 {probe} {no-behavior: a measurement} After landing, run the probe of the proposal's `## Metric` on the loops host and write the `Probe-result:` note here beside the 2026-12-01 figures. Verify: dated after the newest commit of this change, `exit 0`. {after: 2.1} {tokens: 3000} {tier: standard}

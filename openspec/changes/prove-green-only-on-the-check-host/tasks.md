@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `ops/scripts/ansible-lint.sh` and `openspec validate prove-green-only-on-the-check-host --strict`, then one 178 lane gate. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `ops/scripts/ansible-lint.sh` and `openspec validate prove-green-only-on-the-check-host --strict`, then one 178 lane gate. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

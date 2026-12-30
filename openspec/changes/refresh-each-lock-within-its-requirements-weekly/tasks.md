@@ -6,4 +6,4 @@
 ## 2. Figures and gates
 
 - [ ] 2.1 Before 1.1 lands, count for Lagrange, RESHER and ash_sdui the locked packages behind the newest release inside their requirement with `mix hex.outdated --all`, and record the figures under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the command are written here. {tokens: 10000} {no-behavior: a measurement} {tier: standard}
-- [ ] 2.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate refresh-each-lock-within-its-requirements-weekly --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate refresh-each-lock-within-its-requirements-weekly --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

@@ -22,4 +22,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `openspec validate pipeline-the-next-train-behind-the-one-in-flight --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `openspec validate pipeline-the-next-train-behind-the-one-in-flight --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {tokens: 10000} {tier: gate}

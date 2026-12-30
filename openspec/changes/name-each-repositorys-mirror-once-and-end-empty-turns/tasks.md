@@ -16,4 +16,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate name-each-repositorys-mirror-once-and-end-empty-turns --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate name-each-repositorys-mirror-once-and-end-empty-turns --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

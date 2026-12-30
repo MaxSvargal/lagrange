@@ -12,4 +12,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate settle-the-renewal-rules-the-spec-left-open --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate settle-the-renewal-rules-the-spec-left-open --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

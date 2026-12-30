@@ -13,5 +13,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate rerun-a-tree-only-where-its-passes-are --strict`. Verify that each exits 0. {tokens: 8000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate rerun-a-tree-only-where-its-passes-are --strict`. Verify that each exits 0. {tokens: 8000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 4.2 After the lane, record in design.md, `## Evidence`, the first rerun the loop routed by `remaining` (its route line) and the number of files it selected. Tell RESHER's orchestrator the ref to pin for its tasks 3.1 and 4.1. Oracle: a recorded rerun with no `rerun of` route line fails the record. {tokens: 4000} {no-behavior: record} {tier: standard}

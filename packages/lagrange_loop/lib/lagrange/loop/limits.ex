@@ -16,6 +16,7 @@ defmodule Lagrange.Loop.Limits do
 
   @slice HeavyRun.Room.slice("turn")
   @run_memory 2 * 1024 * 1024 * 1024
+  @floor_mb 8192
   @limit_wait "the machine's limit of "
   @share_wait "waiting: share "
   @listed ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading --type=service,scope)
@@ -68,14 +69,22 @@ defmodule Lagrange.Loop.Limits do
   def memory_hold(opts \\ []),
     do: host_hold(opts) || HeavyRun.Room.group_held("turn", run_group(opts))
 
-  defp run_group(opts) do
+  @doc "The units of the run slice that each hold more anonymous memory than the floor of `memory_hold/1`, with their MB."
+  @spec large_units(keyword()) :: [{String.t(), pos_integer()}]
+  def large_units(opts) do
+    units = (run_group(opts) || %{})[:units] || []
+    Enum.filter(units, fn {_unit, mb} -> mb > Keyword.get(opts, :floor_mb, @floor_mb) end)
+  end
+
+  @doc false
+  def run_group(opts) do
     Keyword.get_lazy(opts, :group, fn ->
       if Lagrange.Loop.Config.room() == :on, do: HeavyRun.Room.group("turn")
     end)
   end
 
   defp host_hold(opts) do
-    floor = Keyword.get(opts, :floor_mb, 8192)
+    floor = Keyword.get(opts, :floor_mb, @floor_mb)
     bound = Keyword.get(opts, :swap_pages, 256)
     read = Keyword.get(opts, :swapped, fn -> Lagrange.Loop.Room.swapped(~w(pswpin pswpout)) end)
 

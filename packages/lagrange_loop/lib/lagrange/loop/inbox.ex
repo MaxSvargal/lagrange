@@ -16,12 +16,14 @@ defmodule Lagrange.Loop.Inbox do
   require Logger
 
   alias Gatehouse.OpenSpec.Tasks, as: TaskLines
+  alias Lagrange.Loop.HealthPass.Units
   alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, InboxCursor, Item, Loop, LoopMove, TaskRun}
 
   @fields ~w(kind addressee change task reason evidence key data)a
 
   @lapsed "claim_lapsed:"
+  @machine_state ~r/^(no free slot of [^:]+|held by loop [^;]+|waiting on the claim held by .+|the machine's limit|waiting: share|waiting: the seat's target|waiting behind .+|.*held for a usage limit)/
   @retained ~w(wait notice run_ended)
   @retention_s 48 * 3600
   @orphan_s 30 * 60
@@ -87,16 +89,20 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
-  Closes as `cleared` (`closed_as`) every open, undecided item not addressed to
-  the person whose condition is over, in one update; how many. A `hold:overdue`
-  item whose hold was lifted; a `raised` item no run waits on; a `failed`,
+  Closes as `cleared` (`closed_as`) every open, undecided item whose condition is
+  over at `now`, whoever it is addressed to, in one update; how many
+  (`coding-loop/FR-12431`). A `hold:overdue` item whose hold was lifted; a `raised`
+  item no run waits on or whose usage limit reset; an alert on a failed unit the
+  collector's file no longer lists; a `failed`,
   `run_ended` or lapsed-claim item of a checkout of the repository of `root`
   whose change is archived at the `HEAD` of `root`; a `run_ended` or
   lapsed-claim item whose change had a later run, answer or landing, or a
   newer open item of its kind (`coding-loop/FR-12295`).
   """
-  @spec clear(Path.t()) :: non_neg_integer()
-  def clear(root) do
+  @spec clear(Path.t(), DateTime.t()) :: non_neg_integer()
+  def clear(root, now \\ DateTime.utc_now()) do
+    read_at = DateTime.utc_now()
+    now = DateTime.to_iso8601(now)
     holds = Hold |> Ash.Query.for_read(:active) |> Ash.read!() |> Enum.map(& &1.id)
 
     asked =
@@ -119,11 +125,20 @@ defmodule Lagrange.Loop.Inbox do
       |> Enum.map(& &1.repo_root)
       |> Enum.filter(&(Steward.Repository.name(&1) == repository))
 
+    gone = gone_units()
+
     Item
     |> Ash.Query.filter(
-      is_nil(closed_at) and is_nil(decision) and addressee != "person" and
-        ((kind == "hold:overdue" and fragment("?->>'hold'", data) not in ^holds) or
-           (kind == "raised" and key not in ^asked) or
+      is_nil(closed_at) and is_nil(decision) and inserted_at <= ^read_at and
+        (id in ^gone or
+           (kind == "hold:overdue" and fragment("?->>'hold'", data) not in ^holds) or
+           (kind == "raised" and
+              (key not in ^asked or
+                 fragment(
+                   "(substring(? from '^limit refused: .* until ([0-9-]{10}T[0-9:.]+Z)'))::timestamptz <= (?::text)::timestamptz",
+                   reason,
+                   ^now
+                 ))) or
            ((kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%"))) and
               change in ^archived and repo_root in ^checkouts) or
            ((kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
@@ -150,6 +165,24 @@ defmodule Lagrange.Loop.Inbox do
                  ))))
     )
     |> close_all(:clear)
+  end
+
+  # The open alerts on a failed unit that the file they were read from no longer lists.
+  defp gone_units do
+    alerts =
+      Item
+      |> Ash.Query.filter(
+        kind == "alert" and is_nil(closed_at) and is_nil(decision) and like(key, "alert:unit:%")
+      )
+      |> Ash.read!()
+
+    listed = Map.new(alerts, &{&1.evidence, Units.failed_families(&1.evidence)})
+
+    for %{key: "alert:unit:" <> unit} = item <- alerts,
+        [_scope, family] <- [String.split(unit, ":", parts: 2)],
+        families = listed[item.evidence],
+        family not in families,
+        do: item.id
   end
 
   @doc "The key of the one open item on the lapsed claim of `change`."
@@ -231,10 +264,20 @@ defmodule Lagrange.Loop.Inbox do
       )
     end
 
-    for %{key: key, reason: reason} <- wanted,
-        [item | _] <- [open[key] || []],
-        item.reason != reason,
-        do: Ash.update!(item, %{reason: reason}, action: :revise)
+    for %{key: key, reason: reason} = row <- wanted, [item | _] <- [open[key] || []] do
+      changes = row[:data]["changes"]
+
+      cond do
+        changes && changes != item.data["changes"] ->
+          Ash.update!(item, %{reason: reason, data: row.data}, action: :fold)
+
+        item.reason != reason ->
+          Ash.update!(item, %{reason: reason}, action: :revise)
+
+        true ->
+          :ok
+      end
+    end
 
     keep = MapSet.new(wanted, & &1.key)
 
@@ -493,27 +536,49 @@ defmodule Lagrange.Loop.Inbox do
 
   @doc """
   Records the watch's waiting approved changes as items addressed to the
-  orchestrator, one per change with its current reason, closing the ones
-  that no longer wait, through `sync/3`.
+  orchestrator, closing the ones that no longer wait, through `sync/3`: one per
+  machine state with the count and the `"changes"` that wait on it
+  (`coding-loop/FR-12419`), and one per change for any other reason.
   """
   @spec waits(Path.t(), [{String.t(), String.t()}]) :: :ok
   def waits(root, waiting) do
+    {shared, own} = Enum.split_with(waiting, fn {_change, reason} -> machine_state(reason) end)
+
+    own =
+      for {change, reason} <- own, do: %{change: change, reason: reason, key: "wait:#{change}"}
+
+    shared =
+      for {state, [{_, reason} | _] = group} <-
+            Enum.group_by(shared, fn {_change, reason} -> machine_state(reason) end) do
+        changes = group |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort()
+
+        %{
+          reason: "#{length(changes)} changes: #{reason}",
+          key: "wait:state:#{state}",
+          data: %{"changes" => changes}
+        }
+      end
+
     sync(
       root,
       "wait:",
-      for(
-        {change, reason} <- waiting,
-        do: %{
-          kind: "wait",
-          addressee: "orchestrator",
-          change: change,
-          reason: reason,
-          key: "wait:#{change}"
-        }
-      )
+      Enum.map(shared ++ own, &Map.merge(&1, %{kind: "wait", addressee: "orchestrator"}))
     )
 
     :ok
+  end
+
+  defp machine_state(reason) do
+    case Regex.run(@machine_state, reason) do
+      [state | _] -> state
+      nil -> nil
+    end
+  end
+
+  @doc "The machine states changes of `root` wait on, one line each with the count (`coding-loop/FR-12419`)."
+  @spec state_lines(Path.t()) :: [String.t()]
+  def state_lines(root) do
+    for %{kind: "wait", data: %{"changes" => _}} = item <- rows(root), do: "  " <> item.reason
   end
 
   @doc """
@@ -1169,27 +1234,31 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
-  Closes every open ask item of `root` whose run ended or is gone
-  (`coding-loop/FR-737`), each with `ended/1`'s reason. The closed items.
+  Closes as `cleared` every open ask item whose run ended or is gone, in
+  whatever checkout it was raised (`coding-loop/FR-12431`), with `ended/1`'s
+  reason (`coding-loop/FR-737`). The closed items.
   """
-  @spec close_ended(Path.t()) :: [struct()]
-  def close_ended(root) do
+  @spec close_ended() :: [struct()]
+  def close_ended do
     items =
       Item
       |> Ash.Query.filter(
-        repo_root == ^root and is_nil(closed_at) and fragment("? LIKE 'ask:%'", target)
+        is_nil(closed_at) and is_nil(decision) and fragment("? LIKE 'ask:%'", target)
       )
       |> Ash.read!()
 
     ids = Enum.map(items, fn %{target: "ask:" <> id} -> id end)
     runs = TaskRun |> Ash.Query.filter(id in ^ids) |> Ash.read!() |> Map.new(&{&1.id, &1})
 
-    for %{target: "ask:" <> id} = item <- items,
-        run <- [runs[id]],
-        is_nil(run) or run.state not in [:waiting, :running] do
-      close_held(item, run)
-      item
-    end
+    over =
+      for %{target: "ask:" <> id} = item <- items,
+          run <- [runs[id]],
+          is_nil(run) or run.state not in [:waiting, :running],
+          do: note_closed(item, ended(run))
+
+    ids = Enum.map(over, & &1.id)
+    if ids != [], do: Item |> Ash.Query.filter(id in ^ids) |> close_all(:clear)
+    over
   end
 
   @doc "Closes the ask item `item` whose run `run`, or `nil` for a gone one, ended; the reason."
@@ -1203,11 +1272,13 @@ defmodule Lagrange.Loop.Inbox do
   @doc "Closes the open item `item`, its `reason` kept under `\"closed\"`."
   @spec close_item(struct(), String.t()) :: struct()
   def close_item(item, reason) do
-    item
-    |> Ash.update!(%{reason: item.reason, data: Map.put(item.data, "closed", reason)},
+    item |> note_closed(reason) |> Ash.update!(%{}, action: :close)
+  end
+
+  defp note_closed(item, reason) do
+    Ash.update!(item, %{reason: item.reason, data: Map.put(item.data, "closed", reason)},
       action: :fold
     )
-    |> Ash.update!(%{}, action: :close)
   end
 
   @doc """

@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-a-mutation-run-to-a-lane-gate-seat --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate route-a-mutation-run-to-a-lane-gate-seat --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

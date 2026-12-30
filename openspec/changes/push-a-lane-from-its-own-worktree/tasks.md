@@ -5,4 +5,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix openspec.check` and `openspec validate push-a-lane-from-its-own-worktree --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check` and `openspec validate push-a-lane-from-its-own-worktree --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}

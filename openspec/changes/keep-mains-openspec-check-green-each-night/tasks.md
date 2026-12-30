@@ -11,5 +11,5 @@
 
 ## 2. Gates and the host
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate keep-mains-openspec-check-green-each-night --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate keep-mains-openspec-check-green-each-night --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}
 - [ ] 2.2 {needs: person} {no-behavior: a converge} After landing, converge the loop hosts' `loop_host` role. Verify the next night's journal of the dependency unit shows an `openspec_check` run per repository. {after: 1.2} {tokens: 3000} {tier: standard}

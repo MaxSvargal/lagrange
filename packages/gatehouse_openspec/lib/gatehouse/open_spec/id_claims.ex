@@ -34,7 +34,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
   @doc """
   Every claim under `prefix` on `remote` as `{:ok, %{id => info}}`, each
-  `info` as `info/4` gives it, read with one listing and one fetch
+  `info` as `info/4` gives it, read with one listing, one fetch and one read
   (`coding-loop/FR-509`); `:error` when the remote does not answer.
   """
   @spec infos(Path.t(), String.t(), String.t()) :: {:ok, %{String.t() => map()}} | :error
@@ -50,10 +50,39 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
       read =
         if refs == [] or match?({:ok, _}, git(root, fetch)),
-          do: fn {id, sha} -> {id, parse(root, sha)} end,
-          else: fn {id, _sha} -> {id, info(root, remote, id, prefix)} end
+          do: read(root, refs),
+          else: Enum.map(refs, fn {id, _sha} -> {id, info(root, remote, id, prefix)} end)
 
-      {:ok, for({id, %{} = info} <- Enum.map(refs, read), into: %{}, do: {id, info})}
+      {:ok, for({id, %{} = info} <- read, into: %{}, do: {id, info})}
+    end
+  end
+
+  defp read(_root, []), do: []
+
+  defp read(root, refs) do
+    Gatehouse.TempPath.with_path("claims", fn list ->
+      File.write!(list, Enum.map(refs, fn {_id, sha} -> [sha, "\n"] end))
+
+      with {:ok, out} <- run(root, "sh", ["-c", ~s(git cat-file --batch < "$1"), "sh", list]),
+           {:ok, texts} <- texts(out, []) do
+        Enum.zip_with(refs, texts, fn {id, sha}, text -> {id, parse(sha, text)} end)
+      else
+        :error -> Enum.map(refs, fn {id, sha} -> {id, blob_info(root, sha)} end)
+      end
+    end)
+  end
+
+  # The contents in `git cat-file --batch` output: `<sha> blob <size>\n<content>\n` each.
+  defp texts("", acc), do: {:ok, Enum.reverse(acc)}
+
+  defp texts(out, acc) do
+    with [header, rest] <- :binary.split(out, "\n"),
+         [_sha, "blob", size] <- String.split(header, " "),
+         size = String.to_integer(size),
+         <<text::binary-size(^size), "\n", more::binary>> <- rest do
+      texts(more, [text | acc])
+    else
+      _ -> :error
     end
   end
 
@@ -110,7 +139,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   """
   @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
   def info(root, remote, id, prefix \\ @prefix) do
-    with sha when is_binary(sha) <- fetched(root, remote, prefix <> id), do: parse(root, sha)
+    with sha when is_binary(sha) <- fetched(root, remote, prefix <> id),
+         do: blob_info(root, sha)
   end
 
   @doc """
@@ -134,9 +164,12 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     sha
   end
 
-  defp parse(root, sha) do
-    with {:ok, text} <- git(root, ["cat-file", "-p", sha]),
-         [branch, host | rest] <- String.split(text, "\n") do
+  defp blob_info(root, sha) do
+    with {:ok, text} <- git(root, ["cat-file", "-p", sha]), do: parse(sha, text), else: (_ -> nil)
+  end
+
+  defp parse(sha, text) do
+    with [branch, host | rest] <- text |> String.trim() |> String.split("\n") do
       # After the pid: up to two commit lines (`head`, `base`, empty when
       # none), then the lock lines; a claim written before either has none.
       {commits, locks} = rest |> Enum.drop(4) |> Enum.split_while(&commit_line?/1)
@@ -295,9 +328,13 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   end
 
   defp git(root, args) do
+    with {:ok, out} <- run(root, "git", args), do: {:ok, String.trim(out)}
+  end
+
+  defp run(root, program, args) do
     task =
       Task.async(fn ->
-        System.cmd("git", args,
+        System.cmd(program, args,
           cd: root,
           stderr_to_stdout: true,
           env: [
@@ -308,7 +345,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
       end)
 
     case Task.yield(task, @timeout) || Task.shutdown(task, :brutal_kill) do
-      {:ok, {out, 0}} -> {:ok, String.trim(out)}
+      {:ok, {out, 0}} -> {:ok, out}
       _ -> :error
     end
   end

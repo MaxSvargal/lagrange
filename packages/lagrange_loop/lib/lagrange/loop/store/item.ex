@@ -107,6 +107,13 @@ defmodule Lagrange.Loop.Store.Item do
       change(set_attribute(:decided_at, &DateTime.utc_now/0))
     end
 
+    update :settle do
+      description("Records a decision on an item and closes it (`coding-loop/FR-12432`).")
+      accept([:decision, :decided_by, :decided_surface, :decided_session])
+      change(set_attribute(:decided_at, &DateTime.utc_now/0))
+      change(set_attribute(:closed_at, &DateTime.utc_now/0))
+    end
+
     update :undecide do
       description("Clears a decision whose effect failed, so the item waits again.")
       require_atomic?(false)

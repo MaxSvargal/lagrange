@@ -54,5 +54,5 @@
 
 ## 7. Gates
 
-- [ ] 7.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm this change's ids are still its own, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate prove-landings-in-measured-batches --strict`. Verify each exits 0. {tier: standard}
+- [ ] 7.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm this change's ids are still its own, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate prove-landings-in-measured-batches --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

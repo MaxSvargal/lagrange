@@ -15,4 +15,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate set-the-vm-scheduler-flags-through-the-host-role --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate set-the-vm-scheduler-flags-through-the-host-role --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

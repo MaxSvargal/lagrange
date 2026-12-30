@@ -12,4 +12,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate fix-the-mechanical-reds-of-a-pin-bump-with-mix-fix --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.3} {tokens: 10000} {tier: standard}
+- [ ] 2.1 Run `mix precommit` and `openspec validate fix-the-mechanical-reds-of-a-pin-bump-with-mix-fix --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.3} {tokens: 10000} {tier: gate}

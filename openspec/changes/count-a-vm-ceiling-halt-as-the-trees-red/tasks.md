@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate count-a-vm-ceiling-halt-as-the-trees-red --strict` and one 178 lane gate. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate count-a-vm-ceiling-halt-as-the-trees-red --strict` and one 178 lane gate. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: gate}

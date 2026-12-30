@@ -2,8 +2,9 @@
 # `full avg10` is over LANE_GATE_MEM_PRESSURE (10, rendered by the role) and admitted at the bound; deployment/FR-2638/S2
 # a heavy claim with --wait waits in the heavy queue while memory is pressed and runs once it falls, bounded by
 # LANE_GATE_LOAD_WAIT_S; deployment/FR-2638/S3 a run slowed at its own memory cap holds back no other claim, memory pressed
-# past it does; deployment/FR-9391/S2 a landing's run is ended after a lane's; deployment/FR-9392/S1 and S2
+# past it does; deployment/FR-9391/S2 a landing's run is ended after a lane's; deployment/FR-9392/S1 to S3
 # a claim is refused, and a heavy claim with --wait waits, while lagrange-runs.slice has no room for its peak
+# beside the growth its loops, answers and lanes still owe
 defmodule LagrangeHost.LoopHostLaneGateMemPressureTest do
   use ExUnit.Case, async: true
 
@@ -273,6 +274,37 @@ exec "$@"
 
     {out, 0} = entry(dir, [slice(dir, 30_856)], [])
     assert out =~ "precommit ran", out
+  end
+
+  # {units of the slice with the anonymous MB each holds, MB still due}, the first rows of `Gatehouse.HeavyRun.RoomGroupTest`
+  @growth [
+    {[{"lagrange-loop-1", 100}], 1436},
+    {[{"lagrange-loop-1", 4000}, {"lagrange-answer-1", 4000}, {"lagrange-answer-2", 100}], 3900},
+    {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169}
+  ]
+
+  @tag scenario: "deployment/FR-9392/S3"
+  test "S3 the growth the slice's loops, answers and lanes still owe is no room", %{tmp_dir: dir} do
+    memory(dir, "0.00")
+
+    for {units, due} <- @growth do
+      group = Path.join(dir, "cgroup/m.slice/lagrange-runs.slice")
+      env = slice(dir, 30_857 - due)
+
+      for {unit, mb} <- units do
+        File.mkdir_p!(Path.join(group, unit <> ".service"))
+
+        File.write!(
+          Path.join([group, unit <> ".service", "memory.stat"]),
+          "anon #{mb * 1_048_576}\n"
+        )
+      end
+
+      {out, 75} = entry(dir, [env], [])
+      assert out =~ "less the reserve 4000 MB and #{due} MB still due to admitted runs", out
+      refute started?(dir), out
+      File.rm_rf!(group)
+    end
   end
 
   @tag scenario: "deployment/FR-9392/S2"

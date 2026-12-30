@@ -26,4 +26,4 @@
 ## 7. Docs and gates
 
 - [ ] 7.1 Document `prepare_minutes`, `health: [progress_hours:]` and the `no_progress` item in the `Lagrange.Loop.Config` moduledoc and the `lagrange_loop` README, and `slots` and `lagrange_loop_slots` in a comment of the `loop_host` role's `defaults/main.yml`, and the no-tiers rule in the usage comment of `lagrange-prepush`. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs text} {tokens: 8000} {tier: standard}
-- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-a-product-loop-moving-in-task-order --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-a-product-loop-moving-in-task-order --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}

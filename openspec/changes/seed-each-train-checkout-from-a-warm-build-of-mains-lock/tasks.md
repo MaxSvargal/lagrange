@@ -20,4 +20,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate seed-each-train-checkout-from-a-warm-build-of-mains-lock --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate seed-each-train-checkout-from-a-warm-build-of-mains-lock --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

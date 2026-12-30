@@ -16,5 +16,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate name-a-pinned-file-or-a-contradicted-command-before-approval --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate name-a-pinned-file-or-a-contradicted-command-before-approval --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
 - [ ] 3.2 Run the graph check over every open draft once after 2.1 lands and two weeks later count `post_approval_contradictions` in the merge wave and train reports; record both in design.md `## Evidence` as MEASURED against 5. {after: 3.1} {no-behavior: a measurement} {tokens: 5000} {tier: standard}

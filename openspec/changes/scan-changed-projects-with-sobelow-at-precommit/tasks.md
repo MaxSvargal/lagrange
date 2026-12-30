@@ -14,5 +14,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Confirm `split-the-testing-capability` has archived and `openspec/specs/gates/` exists; otherwise this change creates the capability. Run `mix gatehouse.openspec.id_next gates --peek` and confirm `gates/FR-006` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate scan-changed-projects-with-sobelow-at-precommit --strict`. Verify each exits 0. {tier: standard}
+- [ ] 2.1 Confirm `split-the-testing-capability` has archived and `openspec/specs/gates/` exists; otherwise this change creates the capability. Run `mix gatehouse.openspec.id_next gates --peek` and confirm `gates/FR-006` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate scan-changed-projects-with-sobelow-at-precommit --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

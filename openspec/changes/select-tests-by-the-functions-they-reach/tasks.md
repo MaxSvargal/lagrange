@@ -165,5 +165,5 @@
 
 ## 7. Gates
 
-- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate select-tests-by-the-functions-they-reach --strict`; verify each exits 0. {tier: standard}
+- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate select-tests-by-the-functions-they-reach --strict`; verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

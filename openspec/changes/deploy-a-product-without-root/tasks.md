@@ -29,4 +29,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `mix openspec.check`. Verify both exit 0. {no-behavior: gate run only} {tier: standard}
+- [ ] 4.1 Run `mix precommit` and `mix openspec.check`. Verify both exit 0. {no-behavior: gate run only} {tier: gate}

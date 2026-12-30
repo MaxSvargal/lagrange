@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-30
+status: approved
+level: process
+skip_specs: false
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: cut_lanes_a_person_started_again lower

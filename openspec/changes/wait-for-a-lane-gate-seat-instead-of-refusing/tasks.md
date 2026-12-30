@@ -4,5 +4,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate wait-for-a-lane-gate-seat-instead-of-refusing --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate wait-for-a-lane-gate-seat-instead-of-refusing --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}
 - [ ] 2.2 After the lane, converge the loop host role on 178 and record in design.md, `## Evidence`, the first attached `--wait` precommit that printed `queued` and then ran. Oracle: a converged script that still exits 75 on an attached `--wait` below the floor fails the record.

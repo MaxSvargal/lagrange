@@ -13,4 +13,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate scan-for-secrets-before-a-commit-leaves --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate scan-for-secrets-before-a-commit-leaves --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

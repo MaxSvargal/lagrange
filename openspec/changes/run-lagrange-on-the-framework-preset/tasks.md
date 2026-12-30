@@ -18,4 +18,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-lagrange-on-the-framework-preset --strict`; verify each exits 0. {after: 1.2, 2.1, 3.1, 3.2, 4.1} {tokens: 20000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-lagrange-on-the-framework-preset --strict`; verify each exits 0. {after: 1.2, 2.1, 3.1, 3.2, 4.1} {tokens: 20000} {no-behavior: gate runs; no logic} {tier: gate}

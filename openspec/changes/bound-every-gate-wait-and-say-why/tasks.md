@@ -21,4 +21,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate bound-every-gate-wait-and-say-why --strict`. Verify each exits 0, or names only findings the base holds on its own. {tokens: 10000} {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate bound-every-gate-wait-and-say-why --strict`. Verify each exits 0, or names only findings the base holds on its own. {tokens: 10000} {tier: gate}

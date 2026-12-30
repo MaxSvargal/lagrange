@@ -18,4 +18,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `lagrange_loop` suites, `mix gatehouse.openspec.check` and `openspec validate keep-the-loop-off-the-heavy-queues-internals --strict`; verify each exits 0. {no-behavior: gate runs} {tokens: 10000} {tier: standard}
+- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `lagrange_loop` suites, `mix gatehouse.openspec.check` and `openspec validate keep-the-loop-off-the-heavy-queues-internals --strict`; verify each exits 0. {no-behavior: gate runs} {tokens: 10000} {tier: gate}

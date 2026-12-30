@@ -12,4 +12,4 @@
 ## 3. Close
 
 - [ ] 3.1 Update the open changes. Drop the admin kit and record pages from the open changes the proposal's Impact lists. Verify `git grep "LagrangeAdminWeb\|RecordPages"` outside the archive names only this change. {no-behavior: change documents} {tier: standard}
-- [ ] 3.2 Run the gates. Run `mix precommit`, `mix openspec.check` and `openspec validate move-the-pages-out-of-the-platform --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 Run the gates. Run `mix precommit`, `mix openspec.check` and `openspec validate move-the-pages-out-of-the-platform --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

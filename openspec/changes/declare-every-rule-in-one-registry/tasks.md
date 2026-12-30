@@ -30,4 +30,4 @@
 ## 7. Docs and gates
 
 - [ ] 7.1 Document the `rules:` section, `mix gatehouse.rules`, the point kinds and the generated regions in the `Gatehouse.Rules` moduledoc, the `gatehouse` README and `docs/agents/gates.md`, and the rule id form in `docs/agents/conventions.md`. Verify `mix gatehouse.doc_rules` and the `package_surface` step pass. {no-behavior: docs text} {tokens: 8000} {tier: standard}
-- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-every-rule-in-one-registry --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-every-rule-in-one-registry --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}

@@ -30,4 +30,4 @@
 ## 6. Gates
 
 - [ ] 6.1 On the reference host from a fresh clone, run `mix gatehouse.doctor`, the full run with `GATEHOUSE_REFERENCE=1`, and write the duration, the migrations' time and the rounds to green as `MEASURED` rows in `docs/agents/measurements.md`; add one paragraph on the reference machine to `docs/agents/testing-runs.md`. Verify the rows carry the date, the host and the head. {no-behavior: a measurement and a document} {tier: standard}
-- [ ] 6.2 Run `mix precommit`, `mix openspec.check` and `openspec validate run-every-gate-in-one-reference-environment --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 6.2 Run `mix precommit`, `mix openspec.check` and `openspec validate run-every-gate-in-one-reference-environment --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

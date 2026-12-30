@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate put-print-tools-on-the-check-host-and-measure-a-print --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate put-print-tools-on-the-check-host-and-measure-a-print --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}

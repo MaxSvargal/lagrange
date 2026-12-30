@@ -25,7 +25,7 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate land-a-hotfix-through-the-land-queue-and-retire-the-train-bridge --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate land-a-hotfix-through-the-land-queue-and-retire-the-train-bridge --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
 
 ## 5. A hotfix keeps the train in flight (`coding-loop/FR-1647`)
 

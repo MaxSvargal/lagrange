@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate put-the-lane-gate-trees-on-the-reflink-volume --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.1} {tokens: 10000} {tier: standard}
+- [ ] 3.1 Run `mix precommit` and `openspec validate put-the-lane-gate-trees-on-the-reflink-volume --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.1} {tokens: 10000} {tier: gate}

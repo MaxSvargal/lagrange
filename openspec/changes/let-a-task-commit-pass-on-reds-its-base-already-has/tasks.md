@@ -10,4 +10,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate let-a-task-commit-pass-on-reds-its-base-already-has --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate let-a-task-commit-pass-on-reds-its-base-already-has --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}

@@ -13,4 +13,4 @@
 ## 3. Docs and gates
 
 - [ ] 3.1 Name `env/1`, `live?/1`, `test_mode?/0` and `test_credentials` in `packages/lagrange_kernel/usage-rules.md` and `packages/lagrange_hosting/usage-rules.md`. Verify `openspec validate deliver-a-connections-secrets-to-an-environment --strict` exits 0. {no-behavior: documentation} {tokens: 5000} {tier: standard}
-- [ ] 3.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 3.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000} {tier: gate}

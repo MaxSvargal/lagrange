@@ -11,4 +11,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate move-a-runs-leftovers-aside-before-restoring-it --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate move-a-runs-leftovers-aside-before-restoring-it --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

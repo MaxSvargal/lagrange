@@ -123,5 +123,5 @@ Groups 10 to 12 moved out on 2026-11-16 (design.md Decision 7): the cross-step s
 
 ## 18. Gates
 
-- [ ] 18.1 Run `mix precommit`, `mix openspec.check` and `openspec validate slim-the-docker-tier --strict`; verify each exits 0. {tier: standard}
+- [ ] 18.1 Run `mix precommit`, `mix openspec.check` and `openspec validate slim-the-docker-tier --strict`; verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

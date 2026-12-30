@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 Before 1.1 lands, count the loop runs refused by `test_integrity` in the last 72 h on the RESHER and Lagrange watches, split by whether the change's tasks name the file, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the query are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate accept-the-test-edits-a-change-declares --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate accept-the-test-edits-a-change-declares --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

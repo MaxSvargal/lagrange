@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-31
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: unattended
+stream: hosts
+origin: agent
+metric: innocent_lanes_refused_with_a_red_batch lower

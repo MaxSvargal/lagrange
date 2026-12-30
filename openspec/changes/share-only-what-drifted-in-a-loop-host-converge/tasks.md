@@ -14,5 +14,5 @@
 
 ## 3. Gates and the real host
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate share-only-what-drifted-in-a-loop-host-converge --strict`, then a prepush on the check host on the current main. Verify each exits 0. {after: 2.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate share-only-what-drifted-in-a-loop-host-converge --strict`, then a prepush on the check host on the current main. Verify each exits 0. {after: 2.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 3.2 After 3.1 lands, run `mix host.converge --host dev-server --tags loop_host` twice on dev1, the second time with nothing changed, and record MEASURED in `docs/agents/measurements.md`: each converge's wall time against the 30-minute baseline, the sharing task's time, and the time from the converge's start to the watch unit's restart. Verify the row names the host, the time and whether the second converge reported `changed=0`. {after: 3.1} {no-behavior: a measurement; the logic is graded by 1.1 to 2.1} {tokens: 10000} {tier: standard}

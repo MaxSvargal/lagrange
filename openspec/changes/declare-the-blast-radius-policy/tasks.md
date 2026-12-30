@@ -17,4 +17,4 @@
 ## 4. Docs and gates
 
 - [ ] 4.1 Document `openspec: [radius:]`, the step ids and the fixed `critical` fields in the `Gatehouse.OpenSpec.Radius` moduledoc, the `gatehouse_openspec` README and `docs/agents/gates.md`, and note the removed `loop: [finish: [<radius>:]]` keys in the loop's README. Verify `mix gatehouse.doc_rules` and the `package_surface` step pass. {no-behavior: docs text} {after: 3.3} {tokens: 6000} {tier: standard}
-- [ ] 4.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-the-blast-radius-policy --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 4.1} {tokens: 8000}
+- [ ] 4.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-the-blast-radius-policy --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 4.1} {tokens: 8000} {tier: gate}
