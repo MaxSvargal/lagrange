@@ -89,6 +89,20 @@ defmodule Lagrange.Loop.SeatLanesFallbackTest do
     assert %{"lanes" => 3, "target" => 3, "lanes_from" => "profile"} = Seat.last(root)
   end
 
+  @tag scenario: "coding-loop/FR-12463/S1"
+  test "a seat counts no more places than its warm slots", %{dir: root} do
+    profile = %HostProfile{name: "srv", lanes: 40, slots: 2}
+    seat = Seat.settings(profile, [], 6)
+    assert %{lanes: 2, lanes_min: 2} = seat
+    tick(root, seat, 6, [])
+    assert %{"lanes" => 2, "idle" => %{"no_work" => 2}} = Seat.last(root)
+
+    assert %{lanes: 2} = Seat.settings(%{profile | lanes: nil}, [lanes: 5], 6)
+    assert %{lanes: 2} = Seat.settings(%{profile | lanes: nil}, [], 6)
+    assert %{lanes: 40} = Seat.settings(%{profile | slots: 0}, [], 6)
+    assert %{lanes: nil} = Seat.settings(%{profile | lanes: nil}, [], nil)
+  end
+
   test "with no lanes and no limit the seat stays uncounted" do
     assert %{lanes: nil, lanes_min: nil, lanes_from: nil} = Seat.settings(nil, [], nil)
   end
