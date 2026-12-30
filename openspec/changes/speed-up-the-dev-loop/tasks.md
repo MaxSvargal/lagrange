@@ -12,6 +12,8 @@
 ## 2. Every suite records (`testing/FR-1040`)
 
 - [x] 2.1 Make `Gatehouse.Tests.Lanes` fail a green lane none of whose files' keys holds a pass or a skip after it exits, naming `<app>/test/test_helper.exs`. Done when `packages/gatehouse/test/gatehouse/tests/recorded_suites_test.exs` grades `testing/FR-1040/S2` and `S3` green over a scratch project.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex:1004 -- a lane without a recorded pass counted as recorded
+  Caught-by: packages/gatehouse/test/gatehouse/tests/recorded_suites_test.exs:66 -- "testing/FR-1040/S2 a green lane whose helper leaves the recorder out fails, naming it" got no error
 - [x] 2.2 Call `Gatehouse.Tests.Recorder.attach()` before `ExUnit.start/1` in the helpers of `lagrange_host`, `ops`, `gatehouse` and `gatehouse_openspec`. Done when `ops/test/recorded_suites_test.exs` grades `testing/FR-1040/S1` green by running one plain `lagrange_host` file under a run file and finding its key in the store.
   Fault-injection: packages/lagrange_host/test/test_helper.exs:1 -- `Gatehouse.Tests.Recorder.attach()` left out
   Caught-by: ops/test/recorded_suites_test.exs:35 -- "testing/FR-1040/S1 a plain lagrange_host file run under a run file records its key"
