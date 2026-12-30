@@ -257,8 +257,9 @@ The prototype took 6.2 s to parse and build a graph of 42671 nodes and
 `Closure.build/1` on the same host took 10.7 s (MEASURED 2026-11-16, load
 average 31 to 67, so the times are rough). The closure pass is the prototype's cost, not the method's:
 the implementation computes reach per strongly connected component with
-bit sets over files and memoizes it, and task 1.3 holds it to at most 1.5
-times `Closure.build/1` on one host.
+bit sets over files and memoizes it, and task 1.3 holds a run after
+an edit of one file to 40 s on the developer Mac (until 2026-12-30 it held
+the graph and every closure to 1.5 times `Closure.build/1`).
 
 On this tree (1674 test files, 14 schedulers, the developer Mac, load
 average 40 to 52, three rounds in alternating order, MEASURED
@@ -309,6 +310,35 @@ before. Task 1.3 stays open.
 The records and the links are no longer held whole beside the graph: each
 chunk's links go into the map as they come. The guards of the tree, killed
 once over the step's 4096 MB, pass under a cap of 2048 MB.
+
+The 1.5 times bound compared two builds that both get faster, so it said
+nothing about the wait. The owner replaced it on 2026-12-30 by a limit in
+seconds: the graph, every closure and every key of a fresh process after an
+edit of one file take at most 40 s on the developer Mac when it starts at a
+load average of at most 40. The compile of the changed packages is apart, for
+Mix does it for the test run anyway. MEASURED 2026-12-30 on that Mac (14
+schedulers, 3260 test files, swap nearly full, `1227b56516`), a function added
+to `temp_path.ex` of gatehouse or `format.ex` of `lagrange_admin_kit`, in the
+order run:
+
+| Load at the start | Edited | Compile, s | The rest, s |
+| --- | --- | --- | --- |
+| 25 | `temp_path.ex` | 14.8 | 25.1 |
+| 24 | `format.ex` | 27.1 | 36.2 |
+| 33 | `temp_path.ex` | 18.2 | 34.2 |
+| 41 | `format.ex` | 37.8 | 64.4 |
+| 53 | `temp_path.ex` | 22.8 | 42.3 |
+| 41 | `format.ex` | 17.2 | 26.6 |
+
+The load bound was set from these runs: above it the time follows the disk
+and the swap, up to 64 s here. The limit is met with 4 s to spare.
+
+Rejected on the same day: keeping the compiler's records once more in 16
+files, so that a build opens 16 files and not 5,700. The results were the
+same. With no edit a run took 33 to 35 s of processor time against 36 to 38 s.
+After an edit it took 39 to 47 s against 39 to 43 s, for the edit gives every
+file that depends on the edited one a new record, and most of the 16 files are
+stale again.
 
 ### Decision 8. The targets
 

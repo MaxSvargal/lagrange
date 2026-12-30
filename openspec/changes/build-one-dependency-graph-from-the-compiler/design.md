@@ -226,9 +226,10 @@ back, and each reader moves in its own commit.
 
 - Tracing: at most 40 % on a full compile, measured 5 s on 13 s; nothing when
   no file is compiled.
-- The graph of the whole repository with stored records: at most 1.5 times
-  the module graph on the same host, the budget the function-level change
-  already has.
+- The graph of the whole repository with stored records: the budget of the
+  function-level change, 40 s on the developer Mac for the graph, every
+  closure and every key after an edit of one file, the compile apart (its
+  task 1.3).
 - `--against-runs`: one VM per test file with a suspected miss. It runs on
   the loop host after the nightly coverage run.
 
