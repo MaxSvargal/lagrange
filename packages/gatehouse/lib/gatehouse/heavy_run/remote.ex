@@ -45,14 +45,19 @@ defmodule Gatehouse.HeavyRun.Remote do
   The remote seats `root`'s `.gatehouse.exs` names, then the host file's.
   `host_first: true` puts the host file's seats first, each group in its
   order: the lander's remote proof asks the fleet's check hosts before the
-  host it runs on (`coding-loop/FR-682/S5`).
+  host it runs on (`coding-loop/FR-682/S5`). `GATEHOUSE_LOCAL_ONLY=1` leaves none,
+  but `parts: true` still gives them where `GATEHOUSE_PARTS=1` (testing/FR-12281).
   """
   @spec seats(Path.t() | nil, keyword()) :: [seat()]
   def seats(root, opts \\ [])
   def seats(nil, _opts), do: []
 
   def seats(root, opts) do
-    if Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1", do: [], else: configured(root, opts)
+    parts? = opts[:parts] == true and Gatehouse.Config.env("GATEHOUSE_PARTS") == "1"
+
+    if Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1" and not parts?,
+      do: [],
+      else: configured(root, opts)
   end
 
   @doc """
@@ -252,7 +257,7 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     own = for seat <- own, do: %{seat | host: target(root, seat.host)}
     here = this_machine()
-    host = host_seats(root)
+    host = host_seats(root, opts)
 
     seats =
       (own ++ host)
@@ -336,9 +341,11 @@ defmodule Gatehouse.HeavyRun.Remote do
     |> String.trim_trailing("]")
   end
 
-  defp host_seats(root) do
+  defp host_seats(root, opts \\ []) do
     file = Gatehouse.Config.env("GATEHOUSE_HEAVY_SEATS") || seats_file()
     repo = checkout(root)
+    # A host's second seat runs in the clone `REPO-2`.
+    repo = if opts[:parts] == true, do: String.replace(repo, ~r{-\d+\z}, ""), else: repo
 
     with true <- File.regular?(file),
          {rows, _} when is_list(rows) <- Code.eval_file(file),

@@ -155,6 +155,8 @@ defmodule Gatehouse.Config do
      "Who signs the narrowing an approval is committing: person or orchestrator."},
     {"GATEHOUSE_OVERLOAD_WAIT_MS", :integer, "600000",
      "How long an overloaded seat is waited for."},
+    {"GATEHOUSE_PARTS", :flag, nil,
+     "1 lets a selection longer than the wall send parts to other hosts under GATEHOUSE_LOCAL_ONLY=1."},
     {"GATEHOUSE_PASS_STORE", :path, nil,
      "The directory a relative pass store lives under; else the git dir."},
     {"GATEHOUSE_PERSON_TASK", :flag, nil,

@@ -17,6 +17,12 @@ defmodule Mix.Tasks.GatehouseStepFilesTest do
     def steps(_gate) do
       [
         %Step{name: "format", run: &ran("format", &1), fix: nil},
+        %Step{
+          name: "test.affected",
+          run: &ran("test.affected", &1),
+          fix: nil,
+          command: "gatehouse.affected --since-base"
+        },
         %Step{name: "affected", run: &ran("affected", &1), fix: nil, suites: true}
       ]
     end
@@ -45,5 +51,10 @@ defmodule Mix.Tasks.GatehouseStepFilesTest do
   test "--files gives a suites step exactly those files", %{tmp_dir: dir} do
     assert StepRun.main(["affected", "--files", "test/a_test.exs,test/b_test.exs"], dir) == 0
     assert_received {:ran, "affected", ["--files", "test/a_test.exs,test/b_test.exs"]}
+  end
+
+  test "--files gives the selecting step exactly those files", %{tmp_dir: dir} do
+    assert StepRun.main(["test.affected", "--files", "test/a_test.exs"], dir) == 0
+    assert_received {:ran, "test.affected", ["--files", "test/a_test.exs"]}
   end
 end

@@ -63,7 +63,9 @@ defmodule Gatehouse.HeavyRun.Route do
   @spec fallback?(map()) :: boolean()
   def fallback?(seat), do: Map.get(seat, :fallback) == true
 
-  defp room?(report, kind) do
+  @doc "Whether the seat of `report` is under its ceiling and has a seat free for `kind`."
+  @spec room?(map(), String.t()) :: boolean()
+  def room?(report, kind) do
     under?(report) and
       (kind in @light or length(report["held"] || []) < max(report["heavy_seats"] || 1, 1))
   end

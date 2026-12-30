@@ -91,6 +91,9 @@ defmodule Gatehouse.StepRun do
   defp with_files(step, nil), do: step
   defp with_files(%Step{suites: true} = step, files), do: %{step | args: ["--files", files]}
 
+  defp with_files(%Step{command: "gatehouse.affected" <> _} = step, files),
+    do: %{step | args: ["--files", files]}
+
   defp with_files(step, _files),
     do:
       Mix.raise(
