@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-30 finished lanes of the check host waited for a person. The memory admission of `lagrange-lane-gate` counts a run at its cgroup's `memory.peak`, which holds page cache the kernel gives back at once. Over 3000 runs a RESHER `mix compile` peaked at 4210 MB in the median and 6212 MB at the 95th percentile, while its anonymous memory was 3335 MB and 5178 MB. `mix gatehouse.openspec.task` peaked at 543 MB with 121 MB anonymous. The rule also takes the largest of the last five runs, so one run of 18369 MB held every later one off.
+On 2026-12-30 finished lanes of the check host waited for a person. The memory admission of `lagrange-lane-gate` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1791`) counts a run at its cgroup's `memory.peak`, which holds page cache the kernel gives back at once. Over 3000 runs a RESHER `mix compile` peaked at 4210 MB in the median and 6212 MB at the 95th percentile, while its anonymous memory was 3335 MB and 5178 MB. `mix gatehouse.openspec.task` peaked at 543 MB with 121 MB anonymous. The rule also takes the largest of the last five runs, so one run of 18369 MB held every later one off.
 
 A landing the host refused ended at once, while small lane checks went on taking the memory it needed. The steward wrote the reason to its standard error, which nobody reads. A loop also started task 1.2 of a RESHER change, marked `[человек]`, and stopped it as a person's task. A seat with two warm slots reported 38 idle places it does not have.
 
