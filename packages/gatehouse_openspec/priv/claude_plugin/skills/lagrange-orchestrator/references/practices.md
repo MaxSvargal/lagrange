@@ -27,7 +27,7 @@ a red after a landing gets a fix-forward lane or its culprit's eject at once; no
 5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
    Lane briefs: `references/lane-brief.md`.
    Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy. (advisory: brief wording, no gate reads a brief)
-6. **Land at once:** `mix lagrange.ship BRANCH...` lands each hand-back that merges and compiles, one by one; the prepush of the last head is queued after it and never waited on (`coding-loop/FR-256`). (advisory: landing order of the orchestrator, no gate reads it)
+6. **Land at once:** `mix lagrange.ship BRANCH...` (a product: `mix gatehouse.hotfix.land BRANCH...`) lands each hand-back that merges and compiles, one by one; the prepush of the last head is queued after it and never waited on (`coding-loop/FR-256`). (advisory: landing order of the orchestrator, no gate reads it)
 7. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
    unchanged input) into a draft with the measurement as evidence.
@@ -145,7 +145,8 @@ Evidence: decision, admit-gate-waiters-in-arrival-order (archived 2026-11-17).
 ### 14. Land at once
 
 Land each ready branch that merges and compiles, one by one, with
-`mix lagrange.ship BRANCH...`; queue the prepush of the last head after it
+`mix lagrange.ship BRANCH...` (a product: `mix gatehouse.hotfix.land BRANCH...`);
+queue the prepush of the last head after it
 and never wait on it.
 Reason: a finished branch that waits for a batch or a prepush blocks the work behind it.
 Evidence: decision, `coding-loop/FR-256` and the owner's correction that prepush blocks no task (2026-12-10).

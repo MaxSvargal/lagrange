@@ -1,5 +1,6 @@
 # protects: landing/FR-009 - a batch of lane branches reaches main through one command, and main is formatted and fresh after it.
 # protects: landing/FR-010 - no landing pushes commits the commit hook's guards never judged.
+# protects: landing/FR-012 - an agent's edit of a protected path stays out of a landing, whoever lands it.
 # protects: landing/FR-011 - one dry run says what each branch would do, and a red branch does not hold the others back.
 # Plain ExUnit: each case lands real branches of a bare remote; `mix format` is the real one, the other steps' `mix` is a stub.
 defmodule Gatehouse.HotfixLandBatchTest do
@@ -23,7 +24,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
       ".formatter.exs" => "[inputs: [\"lib/**/*.ex\"]]\n",
       ".gitattributes" => "gen.txt merge=regenerate\n",
       ".gatehouse.exs" =>
-        ~s([merge_writers: [{"gen.txt", ["write_gen"]}], land: [prove: ["mix", "prepush"]]]\n),
+        ~s([merge_writers: [{"gen.txt", ["write_gen"]}], land: [prove: ["mix", "prepush"]], readonly: ["frozen/**"], persons: ["p@example.com"]]\n),
       "gen.txt" => "0\n",
       "lib/a.ex" => "defmodule A do\n  def n, do: 0\nend\n"
     })
@@ -43,7 +44,9 @@ defmodule Gatehouse.HotfixLandBatchTest do
       compile) [ -x #{dir}/on_compile ] && #{dir}/on_compile; exit 0 ;;
       gatehouse.heavy) echo run-7 ;;
       gatehouse.static) if grep -rn RED lib; then exit 1; fi ;;
-      gatehouse.step) echo "$GATEHOUSE_BASE" >> #{dir}/guard_base; if grep -rn FROZEN lib; then exit 1; fi ;;
+      gatehouse.step) echo "$GATEHOUSE_BASE" >> #{dir}/guard_base
+        [ -f #{dir}/real_guards ] && ERL_LIBS=#{Path.expand("../..", Application.app_dir(:gatehouse))}/lib exec #{System.find_executable("mix")} "$@"
+        if grep -rn FROZEN lib; then exit 1; fi ;;
     esac
     """)
 
@@ -175,6 +178,42 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert "gatehouse.step readonly,test_integrity" in calls(ctx)
     assert File.read!(Path.join(ctx.tmp_dir, "guard_base")) == before
     assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
+  end
+
+  @tag scenario: "landing/FR-012/S1"
+  test "an agent edit of a protected path stays out, and the other branch lands", ctx do
+    File.touch!(Path.join(ctx.tmp_dir, "real_guards"))
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    lane!(ctx, "lane/frozen", %{"frozen/a" => "agent\n"})
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(lane/one lane/frozen))
+
+    assert "RED lane/frozen: guards: " <> why = Enum.find(lines, &(&1 =~ "RED lane/frozen"))
+    assert why =~ "readonly: frozen/a needs a commit of the person"
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
+    refute GitFixture.git!(ctx.remote, ["ls-tree", "-r", "--name-only", "main"]) =~ "frozen/a"
+  end
+
+  @tag scenario: "landing/FR-012/S2"
+  test "a person edit of a protected path lands", ctx do
+    File.touch!(Path.join(ctx.tmp_dir, "real_guards"))
+    lane!(ctx, "lane/frozen", %{"frozen/a" => "person\n"})
+    lane = Path.join(ctx.tmp_dir, "frozen")
+
+    GitFixture.git!(lane, [
+      "commit",
+      "-q",
+      "--amend",
+      "--author=P <p@example.com>",
+      "-m",
+      "Freeze a\n\nApproved-By: person\nApproval-Rule: instruction\n" <>
+        "Person: P <p@example.com>\nInstruction: ok\nCovers: frozen/**"
+    ])
+
+    GitFixture.git!(lane, ["push", "-q", "--force", "origin", "lane/frozen"])
+
+    assert {:ok, _lines} = land(ctx, ~w(lane/frozen))
+    assert show(ctx, "frozen/a") == "person\n"
   end
 
   @tag scenario: "landing/FR-011/S1"

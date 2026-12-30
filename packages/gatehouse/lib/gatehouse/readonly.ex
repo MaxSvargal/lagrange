@@ -60,7 +60,8 @@ defmodule Gatehouse.Readonly do
             do: {kind, path, glob}
 
       paths = for {_, path, _} <- held, do: path
-      passed = MapSet.new(Ceilings.by_person(root, base, paths) ++ written(root, base, paths))
+      person = Ceilings.by_person(root, base, paths)
+      passed = MapSet.new(person ++ written(root, base, paths -- person))
 
       findings =
         for {kind, path, glob} <- held,

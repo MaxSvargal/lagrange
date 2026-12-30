@@ -35,8 +35,8 @@ command rejects.
    refused with exit 77 (`gates/FR-1580`); the train or the loop runs the
    one prepush. A finding that also fails on the base alone is not the
    lane's: note it, do not send it back. When the lane lands in a batch,
-   skip this step: `mix lagrange.land` merges the batch and runs the
-   whole-tree checks once.
+   skip this step: `mix lagrange.land` (a product: `mix gatehouse.hotfix.land`)
+   merges the batch and runs the whole-tree checks once.
 3. **Verdict record.** A tree with a green recorded verdict is not
    checked again; a red one is refused. Never land a tree whose verdict
    is red or missing. (advisory: the verdict record is read by the landing, not by a gate step)

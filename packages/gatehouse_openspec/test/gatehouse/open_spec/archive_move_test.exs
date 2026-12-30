@@ -1,5 +1,6 @@
 defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
   # protects: verification/FR-9155 the readonly step passes what an archive wrote
+  # protects: verification/FR-12277 the readonly step judges a path commit by commit
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -231,6 +232,82 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
 
     assert {:error, text} = readonly(root)
     assert text =~ "#{dir}/contract/c_test.exs: added"
+  end
+
+  @contract_path "openspec/changes/c/contract.yaml"
+  @person "\n\nApproved-By: person\nApproval-Rule: by-name\nPerson: P <p@example.com>"
+
+  # A branch that changes the contract of c, approved on main, then archives c.
+  defp amended!(root, message, author) do
+    repo!(root, @contract ++ ["openspec/specs/**"], %{
+      "contract.yaml" => @contract_files["contract.yaml"],
+      "specs/orders/spec.md" => @delta
+    })
+
+    git(root, ~w(checkout -q -f main))
+    git(root, ~w(clean -fdq))
+
+    config = [
+      extensions: [Gatehouse.OpenSpec],
+      openspec: [],
+      persons: ["p@example.com"],
+      readonly: @contract ++ ["openspec/specs/**"]
+    ]
+
+    put(root, ".gatehouse.exs", inspect(config))
+    commit(root, "list the person")
+    git(root, ~w(checkout -q -B work))
+    put(root, @contract_path, "status: approved\nscenarios: []\nnote: amended\n")
+    git(root, ~w(add -A))
+    git(root, ["commit", "-q", "--author=#{author}", "-m", message])
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [x] 1.1 Ship\n")
+    commit(root, "tick")
+    repo_archive!(root)
+    commit(root, "c: archive")
+  end
+
+  @tag scenario: "verification/FR-12277/S1"
+  test "an archive after a person's approval passes", %{tmp_dir: root} do
+    amended!(root, "Approve c" <> @person, "P <p@example.com>")
+
+    assert readonly(root) == :ok
+  end
+
+  @tag scenario: "verification/FR-12277/S2"
+  test "an agent's commit before the archive is still refused", %{tmp_dir: root} do
+    amended!(root, "Amend c", "A <a@example.com>")
+
+    assert {:error, text} = readonly(root)
+    assert text =~ "#{@contract_path}: deleted"
+  end
+
+  @tag scenario: "verification/FR-12277/S3"
+  test "two archives that write one spec pass", %{tmp_dir: root} do
+    repo!(root, ["openspec/specs/**"], %{"specs/orders/spec.md" => @delta})
+    commit(root, "c: archive")
+
+    put(root, "openspec/changes/d/.openspec.yaml", "status: approved\n")
+
+    put(
+      root,
+      "openspec/changes/d/proposal.md",
+      "## Why\n\nRefund.\n\n## What Changes\n\n- Refund.\n"
+    )
+
+    put(root, "openspec/changes/d/tasks.md", "## 1. Work\n\n- [x] 1.1 Refund\n")
+
+    put(
+      root,
+      "openspec/changes/d/specs/orders/spec.md",
+      String.replace(@delta, "FR-002", "FR-003")
+    )
+
+    commit(root, "open d")
+    :ok = Archive.run(root, "d")
+    commit(root, "d: archive")
+
+    assert File.read!(Path.join(root, @spec_path)) =~ "FR-003"
+    assert readonly(root) == :ok
   end
 
   defp repo_archive!(root) do

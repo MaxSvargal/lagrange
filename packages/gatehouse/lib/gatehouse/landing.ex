@@ -4,7 +4,8 @@ defmodule Gatehouse.Landing do
   `checks/2` runs the static steps of `Gatehouse.StaticCheck` on a landing's
   tree under `MIX_ENV=test` with the caller's other `MIX_*` unset, each finding located by `findings/2`,
   and refuses only the findings the base tip does not also have
-  (`coding-loop/FR-10392`); `refusing/2` is that base-red rule.
+  (`coding-loop/FR-10392`); `refusing/2` is that base-red rule. `guards/4`
+  judges the range a landing pushes (`landing/FR-012`).
   """
   @moduledoc tier: :public
 
@@ -82,6 +83,50 @@ defmodule Gatehouse.Landing do
           refused -> {:error, refused}
         end
     end
+  end
+
+  @doc """
+  The `readonly` and `test_integrity` steps over the range from `base` to the
+  head of `dir`, run by the executable `mix` as an agent's work whoever lands
+  it (`landing/FR-012`): `:ok`, or `{:error, text}`, a line per finding with
+  its guard and path.
+  """
+  @spec guards(Path.t(), String.t(), String.t(), [{String.t(), String.t() | nil}]) ::
+          :ok | {:error, String.t()}
+  def guards(dir, base, mix, env) do
+    env =
+      env
+      |> List.keystore("GATEHOUSE_BASE", 0, {"GATEHOUSE_BASE", base})
+      |> List.keystore("GATEHOUSE_ACTOR", 0, {"GATEHOUSE_ACTOR", "agent"})
+
+    args = ["gatehouse.step", "readonly,test_integrity"]
+
+    case System.cmd(mix, args, cd: dir, env: env, stderr_to_stdout: true) do
+      {_out, 0} -> :ok
+      {out, _status} -> {:error, guard_lines(out)}
+    end
+  end
+
+  # A step prints `NAME:` and its findings, `  PATH: WHAT`, then `NAME: blocked` and its fix.
+  defp guard_lines(out) do
+    {lines, _guard} =
+      out
+      |> String.replace(@ansi, "")
+      |> String.split("\n")
+      |> Enum.flat_map_reduce(nil, fn line, guard ->
+        case Regex.run(~r/\A(?:(\w+):|  (\S.*?): (.+))\z/, line) do
+          [_, name] ->
+            {[], name}
+
+          [_, "", path, what] when guard != nil ->
+            {["#{guard}: #{path} needs a commit of the person: #{what}"], guard}
+
+          _ ->
+            {[], if(line =~ ~r/\A\w+: blocked/, do: nil, else: guard)}
+        end
+      end)
+
+    if lines == [], do: String.trim(out), else: Enum.join(lines, "\n")
   end
 
   defp static(dir, deps) do
