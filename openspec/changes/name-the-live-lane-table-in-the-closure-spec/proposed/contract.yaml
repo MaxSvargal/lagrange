@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-001/S4
+    test: test/gatehouse/tests/closure_triggers_test.exs
+    app: gatehouse
+  - id: testing/FR-001/S5
+    test: test/gatehouse/tests/closure_triggers_test.exs
+    app: gatehouse
+  - id: testing/FR-001/S6
+    test: test/gatehouse/tests/closure_triggers_test.exs
+    app: gatehouse
