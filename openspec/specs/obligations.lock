@@ -6485,6 +6485,14 @@ testing/FR-1226	dceb9386a979
 testing/FR-1227	26c237c21cfc
 	testing/FR-1227/S1	c567d2483610
 	testing/FR-1227/S2	caa9a48e5823
+testing/FR-12278	046da2b58443
+	testing/FR-12278/S1	ed1618dfdc2c
+	testing/FR-12278/S2	a0d43c77b655
+	testing/FR-12278/S3	c26a546c1480
+	testing/FR-12278/S4	1d3f02c1f9a2
+	testing/FR-12278/S5	34d96d304cf3
+testing/FR-12279	65a6529578b4
+	testing/FR-12279/S1	2ef3ee27f14d
 testing/FR-1228	51a02c4324fa
 	testing/FR-1228/S1	81fb7e466e61
 testing/FR-1229	a3b39cf37434
