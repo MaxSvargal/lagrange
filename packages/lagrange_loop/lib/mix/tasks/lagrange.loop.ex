@@ -253,6 +253,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command, by(opts)) end)
     if act = act(rest, opts), do: with_repo(fn -> record_act(act, opts) end)
     person = opts[:person]
+    matching = matching(opts[:match])
 
     case rest do
       ["setup"] ->
@@ -322,6 +323,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["approve" | [_ | _] = names] ->
         with_repo(fn -> approve(names, opts) end)
+
+      ["decide" | args] when is_map_key(matching, :kind) ->
+        with_repo(fn -> decide_match(matching, args, opts) end)
 
       ["decide" | [_, _ | _] = args] ->
         with_repo(fn -> decide(args, opts, profile) end)
@@ -791,6 +795,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       true -> nil
     end
   end
+
+  defp act(["decide", answer], opts),
+    do: if(opts[:match] && opts[:apply], do: {"decide", "--match #{opts[:match]} #{answer}"})
 
   # The reason the orchestrator gives an escalation stays with its act.
   defp act(["escalate", id], opts),
@@ -3506,6 +3513,50 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
     end)
   end
+
+  defp matching(nil), do: %{}
+
+  defp matching(text) do
+    [kind | glob] = String.split(text, ",", parts: 2)
+    %{kind: kind, glob: List.first(glob)}
+  end
+
+  # `decide --match` (`coding-loop/FR-12432`): a class of items in one call.
+  defp decide_match(%{kind: kind, glob: glob}, args, opts) do
+    if not match?([answer] when answer != "", args),
+      do: Mix.raise("decide --match takes one ANSWER; nothing recorded")
+
+    if !!opts[:dry_run] == !!opts[:apply],
+      do: Mix.raise("decide --match takes --dry-run or --apply; nothing recorded")
+
+    done =
+      Lagrange.Loop.Decide.match(
+        cwd(),
+        {kind, glob},
+        hd(args),
+        [apply: opts[:apply] == true] ++ actor(opts)
+      )
+
+    count = length(done.taken)
+    say(if(opts[:apply], do: "settled #{count}: #{hd(args)}", else: "would settle #{count}"))
+
+    if opts[:dry_run] do
+      for {{kind, to}, n} <-
+            done.taken |> Enum.frequencies_by(&{&1.kind, &1.addressee}) |> Enum.sort(),
+          do: say("#{kind} for #{to}: #{n}")
+
+      for item <- Enum.take(done.taken, 3),
+          do: say("  #{item.key}: #{item.reason |> String.split("\n") |> hd()}")
+    end
+
+    if done.person > 0,
+      do: say("left #{done.person} #{plural("item", done.person)} of the person")
+
+    if done.asks > 0, do: say("left #{done.asks} #{plural("ask", done.asks)} of waiting runs")
+  end
+
+  defp plural(word, 1), do: word
+  defp plural(word, _n), do: word <> "s"
 
   defp decide_item({:item, id} = item, answer, opts) do
     case Lagrange.Loop.Decide.decide(cwd(), item, answer, actor(opts)) do

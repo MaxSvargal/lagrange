@@ -249,7 +249,7 @@ defmodule Lagrange.Loop.CarryTheSignalInTheOrchestratorInboxTest do
     assert findings.() == %{}
   end
 
-  test "an item whose condition is over is cleared by the health pass, the person's never",
+  test "an item whose condition is over is cleared by the health pass, whoever it is addressed to",
        %{dir: dir} do
     root = repo!(dir, %{}, files: %{"openspec/changes/archive/2026-12-01-gone/tasks.md" => ""})
 
@@ -284,16 +284,16 @@ defmodule Lagrange.Loop.CarryTheSignalInTheOrchestratorInboxTest do
     kept = [
       asked,
       overdue.(held, "orchestrator"),
-      overdue.(lifted, "person"),
       item!(root, %{kind: "failed", change: "open"}),
-      item!(root, %{kind: "failed", change: "gone", addressee: "person"}),
       item!(root, %{kind: "question", change: "gone"})
     ]
 
     over = [
       overdue.(lifted, "orchestrator"),
+      overdue.(lifted, "person"),
       item!(root, %{kind: "raised", key: "raised:x:1.1:1"}),
-      item!(root, %{kind: "failed", change: "gone"})
+      item!(root, %{kind: "failed", change: "gone"}),
+      item!(root, %{kind: "failed", change: "gone", addressee: "person"})
     ]
 
     HealthPass.run(root, units: nil, config: [])

@@ -49,6 +49,7 @@ defmodule Lagrange.Loop.Status do
         Lagrange.Loop.PoolFiles.lines(root) <>
         holds(root) <>
         held_runs(root) <>
+        machine_waits(root) <>
         archive_ready(root) <>
         backoff(root) <>
         handbacks(root) <>
@@ -693,6 +694,13 @@ defmodule Lagrange.Loop.Status do
     case Lagrange.Loop.Blocked.lines(root) do
       [] -> ""
       lines -> Enum.join(["Held on a wait:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  defp machine_waits(root) do
+    case Lagrange.Loop.Inbox.state_lines(root) do
+      [] -> ""
+      lines -> Enum.join(["Waiting:" | lines], "\n") <> "\n\n"
     end
   end
 

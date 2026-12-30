@@ -21,6 +21,7 @@ defmodule Lagrange.Loop.Decide do
   require Ash.Query
 
   alias Lagrange.Loop.{Causes, Inbox, Orchestrator, Settle, Stalls}
+  alias Lagrange.Loop.Steward.Repository
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
@@ -112,6 +113,74 @@ defmodule Lagrange.Loop.Decide do
       {:error, reason} ->
         {:error, reason}
     end
+  end
+
+  @doc """
+  The open undecided items of `root` of `kind` (`"*"` for any) whose key matches
+  `glob` (`nil` for any), settled with `answer` in one update under `apply: true`
+  (`coding-loop/FR-12432`), by the actor of `decide/4`'s options. `taken` are the
+  items (settled or, without `:apply`, to settle), `person` the count an
+  orchestrator leaves to the person, and `asks` the waiting runs left to answer.
+  """
+  @spec match(Path.t(), {String.t(), String.t() | nil}, String.t(), keyword()) :: %{
+          taken: [struct()],
+          person: non_neg_integer(),
+          asks: non_neg_integer()
+        }
+  def match(root, {kind, glob}, answer, opts) do
+    name = Repository.name(root)
+
+    query =
+      Ash.Query.filter(
+        Item,
+        (repo_root == ^root or (repo_root == ^name and kind in ["steward", "alert"])) and
+          is_nil(closed_at) and is_nil(decision) and is_nil(target)
+      )
+
+    query = if kind == "*", do: query, else: Ash.Query.filter(query, kind == ^kind)
+    query = if glob, do: Ash.Query.filter(query, like(key, ^like(glob))), else: query
+
+    {query, person} =
+      if opts[:by] == :orchestrator,
+        do:
+          {Ash.Query.filter(query, addressee != "person"),
+           query |> Ash.Query.filter(addressee == "person") |> Ash.count!()},
+        else: {query, 0}
+
+    asks =
+      for run <- Inbox.waiting(root),
+          run.ask && is_nil(glob) && kind in ["*", ask_kind(run.ask)],
+          do: run
+
+    %{taken: taken(query, answer, opts), person: person, asks: length(asks)}
+  end
+
+  defp taken(query, answer, opts) do
+    if opts[:apply] do
+      by = Orchestrator.by(opts)
+
+      attrs = %{
+        decision: answer,
+        decided_by: by.person,
+        decided_surface: by.surface,
+        decided_session: by.session
+      }
+
+      Ash.bulk_update!(query, :settle, attrs,
+        strategy: :atomic,
+        return_records?: true,
+        return_errors?: true
+      ).records
+    else
+      query |> Ash.Query.select([:kind, :addressee, :key, :reason]) |> Ash.read!()
+    end
+  end
+
+  defp like(glob) do
+    glob
+    |> String.replace(~r/[\\%_]/, "\\\\\\0")
+    |> String.replace("*", "%")
+    |> String.replace("?", "_")
   end
 
   # One run of a cause: a refused one is read again, as it may have moved on.
