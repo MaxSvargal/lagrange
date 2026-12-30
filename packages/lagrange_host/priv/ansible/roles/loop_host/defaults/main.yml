@@ -709,6 +709,9 @@ lagrange_sessions_limit: 1000
 lagrange_sessions_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '~\\1') | list }}"
 # How long an account's shared connection to a peer outlives its last ssh.
 lagrange_fleet_ssh_persist: 10m
+# The accounts that never share a connection: with ControlPersist the first ssh leaves its master in the background and
+# exits 0, so a service that is one `ssh -N`, as the model egress tunnel is, ends and restarts forever.
+lagrange_fleet_unshared_accounts: ["{{ lagrange_egress_tunnel_user | default('lagrange-egress-tunnel') }}"]
 lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs
 # The rehearsal seat (deployment/FR-9356 to FR-9359): "present" makes the account lagrange_loop_rehearsal_user with
 # its home on its own XFS image (project quota) mounted at lagrange_loop_rehearsal_mount, lingering, its system slice
