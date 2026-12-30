@@ -28,8 +28,8 @@ defmodule Gatehouse.Tests.TmpDir do
   end
 
   defp start(leaf) do
-    :persistent_term.put(__MODULE__, leaf)
     fence(Path.expand("tmp"))
+    :persistent_term.put(__MODULE__, leaf)
     ExUnit.after_suite(fn _result -> remove(leaf) end)
     sweep(leaf)
     leaf
