@@ -18,7 +18,6 @@ packages/gatehouse/lib/gatehouse/registries.ex	1
 packages/gatehouse/lib/gatehouse/source_rules.ex	1
 packages/gatehouse/lib/gatehouse/source_rules/new_exports.ex	1
 packages/gatehouse/lib/gatehouse/tests/quarantine.ex	1
-packages/gatehouse/lib/gatehouse/tests/reach.ex	1
 packages/gatehouse/lib/gatehouse/tests/suite_checks.ex	1
 packages/gatehouse_openspec/lib/gatehouse/open_spec/archived_scenarios.ex	1
 packages/gatehouse_openspec/lib/gatehouse/open_spec/contract_test_location.ex	1
