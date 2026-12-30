@@ -6,7 +6,17 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_anon_test.exs test/loop_host_mix_test.exs` is green.
 - [ ] 1.3 Write `coding-loop/FR-12461/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs`, then keep the output and ask in `packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex`. {tokens: 30000} {tier: standard}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_handback_land_test.exs` is green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:270 -- a lane left for later counted from this pass, not from the first
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs:255 -- S2, no item was opened
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:257 -- the log kept only the last lines
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs:238 -- S1, the kept size
 - [ ] 1.4 Write `coding-loop/FR-12462/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/product_person_marker_test.exs` and `packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_product_marker_test.exs`, then read the tag in `packages/gatehouse_openspec/lib/gatehouse/open_spec/tasks.ex` for the plan and the queue. {tokens: 20000} {tier: standard}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/product_person_marker_test.exs` and `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/person_queue_product_marker_test.exs` are green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/tasks.ex:356 -- the plan no longer reads the tag
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/product_person_marker_test.exs:32 -- S1, tasks 1.2, 1.3 and 1.5 went to a coder
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/person_queue.ex:268 -- the queue no longer reads the tag
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/person_queue_product_marker_test.exs:47 -- S2, the queue was empty
 - [ ] 1.5 Write `coding-loop/FR-12463/S1` first in `packages/lagrange_loop/test/lagrange/loop/seat_lanes_fallback_test.exs`, then cap the lanes in `packages/lagrange_loop/lib/lagrange/loop/seat.ex` by the pool of `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex`. {tokens: 15000} {tier: standard}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/seat_lanes_fallback_test.exs test/lagrange/loop/watch_target_test.exs` is green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/seat.ex:57 -- the lanes were not capped by the pool
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/seat_lanes_fallback_test.exs:93 -- S1, 40 lanes instead of 2

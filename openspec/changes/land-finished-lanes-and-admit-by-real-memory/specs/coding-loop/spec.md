@@ -3,16 +3,16 @@
 ### Requirement: `coding-loop/FR-12461` - the steward says why lanes did not land
 
 After each landing the steward's hand-back landing (`coding-loop/FR-12438`) SHALL write the time, the lanes, the exit
-status and the output of the landing to `last-landing.log` in the lane reports directory, readable by every account and
-holding at most the last 256 KB of the output. A lane the host had no room for SHALL be noted there with the time it was
-first left for later, until it lands, is refused or is gone. Once a lane has waited so for over an hour, the pass SHALL
-open one orchestrator item `lane_land_later` that names the lanes, how long the first has waited, the last lines of the
+status and the output of the landing to `last-landing-REPO.log` in the lane reports directory, REPO the name of the
+steward's checkout, readable by every account and holding at most the last 256 KB of the output. A lane left for the
+next pass SHALL be noted beside it with the time it was first left for later, until it lands, is refused or is gone.
+Once a lane has waited so for over an hour, the pass SHALL open one orchestrator item `lane_land_later` that names the lanes, how long the first has waited, the last lines of the
 output and the log's path; the item SHALL be closed once no lane waits over the hour.
 
 #### Scenario: the output stays readable {#coding-loop/FR-12461/S1}
 - **GIVEN** a done lane whose landing prints a long red and exits 1
 - **WHEN** the steward's pass ends
-- **THEN** `last-landing.log` holds the lane, the exit status and the end of the output in at most 256 KB, and the item of the refusal names the file
+- **THEN** `last-landing-REPO.log` holds the lane, the exit status and the end of the output in at most 256 KB, and the item of the refusal names the file
 
 #### Scenario: a lane left for later for over an hour is asked about once {#coding-loop/FR-12461/S2}
 - **GIVEN** a done lane the host has had no room for
