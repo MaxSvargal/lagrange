@@ -14,7 +14,7 @@ Related changes, and what each leaves to this one:
 - `give-each-loop-role-a-versioned-skill` (`coding-loop/FR-143` to
   `FR-147`) owns the thin role prompt and the skills. D7 adds one prompt
   field and one sentence to two skills.
-- `land-every-lane-through-one-queue` (`coding-loop/FR-155` to `FR-157`)
+- `land-every-lane-through-one-queue` (`coding-loop/FR-155`)
   lands lane branches for an orchestrator. A branch a loop leaves under
   `landing: :branch` is what that queue takes; neither change needs the
   other.

@@ -34,6 +34,11 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   repository has: `mix lagrange.ship` in the platform, `mix gatehouse.hotfix.land`
   in a product. A landing the host had no room for says nothing of a lane, so
   its report and its offer stay as they are for the next pass.
+
+  In the reports directory `last-landing-REPO.log` holds the output of the last
+  landing and `landing-later-REPO` the lanes left for later and since when, REPO
+  the directory name of `root`; over an hour of it opens one orchestrator item
+  `lane_land_later` (`coding-loop/FR-12461`).
   """
   @moduledoc tier: :internal
 
@@ -50,13 +55,15 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   @idle_hours 6
   @restarts 2
   @restart_hours 6
+  @log_bytes 256 * 1024
+  @wait_s 3600
 
   @doc """
   Acts on the done reports in `dir` for the repository at `root`; the
   `{name, outcome}` of each. Options: `:ship` and `:launch` (the verbs),
-  `:alert` (the item opener), `:config`, `:checkouts` (the lanes' other
-  checkouts; an item is opened under the first), `:units` (the health probe's
-  directory).
+  `:alert` and `:close` (the item's opener and closer), `:config`,
+  `:checkouts` (the lanes' other checkouts; an item is opened under the
+  first), `:units` (the health probe's directory), `:now`.
   """
   @spec check(Path.t(), Path.t() | nil, keyword()) :: [{String.t(), String.t()}]
   def check(root, dir, opts \\ [])
@@ -71,7 +78,14 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
       |> Enum.split_with(fn {_name, sha, _ref} -> landed?(root, sha) end)
 
     working = for {name, tip} <- working(root, dir, opts), do: {name, tip, tip}
-    outcomes = (done ++ working) |> Enum.take(@batch) |> ship_all(root, opts)
+    outcomes = (done ++ working) |> Enum.take(@batch) |> ship_all(root, dir, opts)
+
+    waiting(
+      root,
+      dir,
+      for({name, _, ref} <- done ++ working, outcomes[ref] == :later, do: name),
+      opts
+    )
 
     ended =
       for({name, sha, _ref} <- held, do: {name, finish(root, dir, name, {:landed, sha}, opts)}) ++
@@ -300,17 +314,65 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   defp ended(_root, _dir, _name, _ref, landed, _opts), do: landed
 
   # One landing of all `lanes`, and what it says of each: REF => outcome.
-  defp ship_all([], _root, _opts), do: %{}
+  defp ship_all([], _root, _dir, _opts), do: %{}
 
-  defp ship_all(lanes, root, opts) do
+  defp ship_all(lanes, root, dir, opts) do
     refs = for {_name, _sha, ref} <- lanes, do: ref
     {out, status} = (opts[:ship] || (&ship/2)).(root, refs)
-    outcomes = Map.new(refs, &{&1, outcome(out, status, Regex.escape(&1))})
+    names = for {name, _sha, _ref} <- lanes, do: name
+    log = log(root, dir)
+    kept = binary_part(out, byte_size(out), -min(byte_size(out), @log_bytes))
+    head = "#{DateTime.to_iso8601(now(opts))} #{Enum.join(names, " ")}: exit #{status}\n"
+    File.write(log, [head, kept])
+    File.chmod(log, 0o644)
+    Map.new(refs, &{&1, outcome(out, status, Regex.escape(&1))})
+  end
 
-    if :later in Map.values(outcomes),
-      do: IO.puts(:stderr, "steward: #{length(refs)} lanes wait for the next pass: #{tail(out)}")
+  defp log(root, dir), do: Path.join(dir, "last-landing-#{Path.basename(root)}.log")
+  defp now(opts), do: opts[:now] || DateTime.utc_now()
 
-    outcomes
+  # Keeps since when each of `names` waits for room on the host.
+  defp waiting(root, dir, names, opts) do
+    path = Path.join(dir, "landing-later-" <> Path.basename(root))
+    now = DateTime.to_unix(now(opts))
+    before = since(path)
+    waits = Map.new(names, &{&1, before[&1] || now})
+    if waits != before, do: File.write!(path, for({name, at} <- waits, do: "#{name} #{at}\n"))
+    long = for {name, at} <- waits, now - at > @wait_s, do: name
+
+    cond do
+      long != [] ->
+        log = log(root, dir)
+        minutes = div(now - (waits |> Map.values() |> Enum.min()), 60)
+
+        alert(root, opts, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          key: "lane_land_later",
+          reason:
+            "the landing of #{Enum.join(long, ", ")} was left for later for #{minutes} min: #{tail("#{elem(File.read(log), 1)}")}; see #{log}",
+          data: %{"lanes" => long, "log" => log}
+        })
+
+      Enum.any?(before, fn {_name, at} -> now - at > @wait_s end) ->
+        (opts[:close] || (&Inbox.close(board(root, opts), &1))).("lane_land_later")
+
+      true ->
+        :ok
+    end
+  end
+
+  defp since(path) do
+    case File.read(path) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [name, at] <- [String.split(line, " ")],
+            into: %{},
+            do: {name, String.to_integer(at)}
+
+      _ ->
+        %{}
+    end
   end
 
   # A branch named red or conflicting is so even when an earlier line of the batch had it merged.
@@ -457,7 +519,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
           "#{name}-RELAUNCHED pass #{pass}"
 
         {:refused, why} ->
-          item(root, opts, "lane_land", name, why)
+          item(root, opts, "lane_land", name, why, %{"log" => log(root, dir)})
           "#{name}-LAND-REFUSED #{why}"
       end
 
@@ -469,23 +531,27 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     line
   end
 
-  defp item(root, opts, key, name, why) do
-    attrs = %{
+  defp item(root, opts, key, name, why, data \\ %{}) do
+    alert(root, opts, %{
       kind: "alert",
       addressee: "orchestrator",
       key: "#{key}:#{name}",
       reason: why,
-      data: %{"lane" => name, "branch" => "lane/" <> name}
-    }
+      data: Map.merge(%{"lane" => name, "branch" => "lane/" <> name}, data)
+    })
+  end
 
+  defp alert(root, opts, attrs) do
     case opts[:alert] do
       nil ->
-        Inbox.alert(List.first(trees(root, opts) -- [root], root), opts[:config], attrs)
+        Inbox.alert(board(root, opts), opts[:config], attrs)
 
       fun ->
         fun.(attrs)
     end
   end
+
+  defp board(root, opts), do: List.first(trees(root, opts) -- [root], root)
 
   defp tail(out),
     do:

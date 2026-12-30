@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Seat do
 
   require Ash.Query
 
-  alias Lagrange.Loop.LoadAdmission
+  alias Lagrange.Loop.{HostProfile, LoadAdmission}
   alias Lagrange.Loop.Store.Event
 
   @calm_s 600
@@ -45,14 +45,16 @@ defmodule Lagrange.Loop.Seat do
   @doc """
   The seat of `profile` (or none) under the `loop:` settings `config`: its
   name, `lanes` (the profile's over the loop's, else the watch's run `limit`
-  (`coding-loop/FR-2257`), nil for none), `lanes_from` (`"profile"`, `"loop"`
-  or `"limit"`), `lanes_min` (default and at most `lanes`; the limit itself
-  on the limit) and the load per core of its bound.
+  (`coding-loop/FR-2257`), nil for none; at most the profile's warm-slot pool,
+  `coding-loop/FR-12463`), `lanes_from` (`"profile"`, `"loop"` or `"limit"`),
+  `lanes_min` (default and at most `lanes`; the limit itself on the limit) and
+  the load per core of its bound.
   """
   @spec settings(Lagrange.Loop.HostProfile.t() | nil, keyword(), pos_integer() | nil) ::
           settings()
   def settings(profile, config, limit \\ nil) do
     {lanes, from} = lanes(profile, config, limit)
+    lanes = lanes && min(lanes, places(profile) || lanes)
 
     %{
       name: (profile && profile.name) || hostname(),
@@ -75,6 +77,13 @@ defmodule Lagrange.Loop.Seat do
       is_integer(limit) and limit > 0 -> {limit, "limit"}
       true -> {nil, nil}
     end
+  end
+
+  defp places(nil), do: nil
+
+  defp places(profile) do
+    size = HostProfile.pool_size(profile)
+    if size > 0, do: size
   end
 
   @doc """

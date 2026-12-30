@@ -87,6 +87,9 @@ lagrange_loop_mix_cpu_ceil_pct: 80
 # at or under this percent, as read at its start (`testing/FR-9162`); empty: no quota.
 lagrange_loop_fallback_cpu_max_pct: 85
 lagrange_loop_mix_local_slots: ""
+# `precommit` and `gatehouse.run` start here only with this many MB available (`deployment/FR-12303`); 0: the floor of
+# every command.
+lagrange_loop_mix_gate_floor_mb: 16384
 lagrange_loop_mix_slot_dir: /run/lagrange-mix
 lagrange_loop_mix_slot_max_s: 7200
 # The loop's warm seeds, one per mix.lock, from which the mix makes each account's warm checkout (`deployment/FR-12240`).

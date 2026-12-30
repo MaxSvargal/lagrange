@@ -36,8 +36,9 @@ defmodule Lagrange.Loop.Tasks do
 
   @doc """
   Splits `change`'s open tasks into those the loop runs and those it skips with
-  the reason (`coding-loop/FR-235`): an attended task, one carrying one of
-  the product's `openspec: [person_markers:]` (`coding-loop/FR-891`), one
+  the reason (`coding-loop/FR-235`): an attended task, one that opens with
+  a person tag (`coding-loop/FR-12462`) or carries one of the product's
+  `openspec: [person_markers:]` (`coding-loop/FR-891`), one
   that waits for another change to land while that change is still under
   `openspec/changes/`, one an unmet `depends_on` change outside `:line`
   (the loop's changes, default `change` alone) holds
@@ -352,7 +353,8 @@ defmodule Lagrange.Loop.Tasks do
   end
 
   defp attended(task, markers) do
-    if Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended") or
+    if Map.has_key?(task.markers, "person") or Parser.person?(task) or
+         String.contains?(task.text, "(attended") or
          Enum.any?(markers, &String.contains?(task.text, &1)),
        do: "attended: a person does this task, not the unattended loop"
   end

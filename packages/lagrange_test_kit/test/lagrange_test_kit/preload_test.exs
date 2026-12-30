@@ -14,4 +14,14 @@ defmodule LagrangeTestKit.PreloadTest do
 
     assert unloaded == []
   end
+
+  # guards: a test VM holds no code of an application that is loaded and never started
+  # Fault-injection: lib/lagrange_test_kit.ex - suite_modules/0 reads loaded_applications/0
+  # Caught-by: test/lagrange_test_kit/preload_test.exs "an application that is not started is left out"
+  test "an application that is not started is left out" do
+    :ok = :application.load({:application, :kit_idle, [vsn: ~c"1", modules: [KitIdle]]})
+    on_exit(fn -> :application.unload(:kit_idle) end)
+
+    refute KitIdle in LagrangeTestKit.suite_modules()
+  end
 end

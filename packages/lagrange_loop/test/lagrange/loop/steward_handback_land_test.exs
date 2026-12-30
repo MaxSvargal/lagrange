@@ -1,6 +1,7 @@
 defmodule Lagrange.Loop.StewardHandbackLandTest do
   # protects: the steward ships a lane its report marks done, relaunches it once with a merge
-  # pass on a conflict, and hands a second conflict or a red to the orchestrator
+  # pass on a conflict, hands a second conflict or a red to the orchestrator, keeps the last
+  # landing's output and asks once about lanes left for later over an hour (coding-loop/FR-12461)
   # guards: Lagrange.Loop.Steward.HandbackLand
   use ExUnit.Case, async: true
 
@@ -66,7 +67,8 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
         send(me, {:launch, name})
         launch.(root, dir, name)
       end,
-      alert: fn attrs -> send(me, {:alert, attrs}) end
+      alert: fn attrs -> send(me, {:alert, attrs}) end,
+      close: fn key -> send(me, {:close, key}) end
     ]
   end
 
@@ -230,6 +232,48 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
              {"done", "done-LANDED abc123"},
              {"one", "landed abc123"}
            ]
+  end
+
+  @tag scenario: "coding-loop/FR-12461/S1"
+  test "the whole output of the last landing stays in one bounded file", ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    out = String.duplicate("a line of the compile\n", 20_000) <> "the cause\nx\ny\nz\n"
+    opts = opts(fn -> {out, 1} end)
+
+    assert [{"one", "one-LAND-REFUSED " <> _}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+    log = Path.join(ctx.reports, "last-landing-repo.log")
+    assert_received {:alert, %{key: "lane_land:one", data: %{"log" => ^log}}}
+
+    text = File.read!(log)
+    assert text =~ ~r/\A\S+Z one: exit 1\n/
+    assert String.ends_with?(text, "the cause\nx\ny\nz\n")
+    assert byte_size(text) in 262_144..262_300
+    assert Bitwise.band(File.stat!(log).mode, 0o777) == 0o644
+  end
+
+  @tag scenario: "coding-loop/FR-12461/S2"
+  test "lanes left for later over an hour are asked about until they land", ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    at = ~U[2026-12-30 10:00:00Z]
+    busy = opts(fn -> {"lane gate: the host is busy\n", 75} end)
+    pass = &HandbackLand.check(ctx.root, ctx.reports, [now: DateTime.add(at, &1, :minute)] ++ &2)
+
+    assert pass.(0, busy) == []
+    assert pass.(60, busy) == []
+    refute_received {:alert, _}
+
+    assert pass.(61, busy) == []
+    assert_received {:alert, %{key: "lane_land_later", addressee: "orchestrator"} = item}
+    assert item.reason =~ "the landing of one was left for later for 61 min"
+    assert item.reason =~ "the host is busy; see #{ctx.reports}/last-landing-repo.log"
+    refute_received {:close, _}
+
+    assert [{"one", "one-LANDED 1"}] =
+             pass.(70, opts(fn -> {"landed: lane/one at 1\n", 0} end))
+
+    assert_received {:close, "lane_land_later"}
+    assert pass.(80, busy) == []
+    refute_received {:close, _}
   end
 
   @tag scenario: "coding-loop/FR-12438/S3"

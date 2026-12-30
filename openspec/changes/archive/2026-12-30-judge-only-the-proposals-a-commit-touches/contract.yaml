@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1305/S1
+    test: test/proposal_checks_step_test.exs
+    app: ops
+  - id: verification/FR-1305/S2
+    test: test/proposal_checks_step_test.exs
+    app: ops
+  - id: verification/FR-1305/S3
+    test: test/proposal_checks_step_test.exs
+    app: ops

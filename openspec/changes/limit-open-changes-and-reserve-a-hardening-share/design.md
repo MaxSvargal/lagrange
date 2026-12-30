@@ -158,8 +158,8 @@ share is not what limits the count and the reservation should drop to
 - `Gatehouse.OpenSpec.Metrics` and `Metrics.Report`
   (`report-cost-speed-and-quality-each-week`): the block, the thin-week
   rule and the `metrics_week` event.
-- `coding-loop/FR-157` (`land-every-lane-through-one-queue`): the archive
-  sweep. Not rebuilt; its changes are filed `lane_kind: hardening`.
+- `coding-loop/FR-269`: the loop's archive of a change that arrives
+  finished. Not rebuilt; its changes are filed `lane_kind: hardening`.
 - `coding-loop/FR-065` (`pace-the-loop-to-a-weekly-budget-and-tune-it-live`):
   the lane count the share applies to. Not changed.
 - No new package, behaviour, dependency or `Application` env.

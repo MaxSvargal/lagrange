@@ -18,7 +18,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueProductMarkerTest do
   - [x] 1.4 Done already. ЧЕЛОВЕК-КОММИТ.
   """
 
-  defp anchors(root, markers) do
+  defp anchors(root, markers, tasks \\ @tasks) do
     git_init(root)
     openspec = [trees: ["lib"]] ++ if(markers, do: [person_markers: markers], else: [])
 
@@ -28,7 +28,7 @@ defmodule Gatehouse.OpenSpec.PersonQueueProductMarkerTest do
       inspect([extensions: [Gatehouse.OpenSpec], openspec: openspec], limit: :infinity)
     )
 
-    change(root, "a", %{"tasks.md" => @tasks})
+    change(root, "a", %{"tasks.md" => tasks})
     commit(root, "tree")
 
     root |> PersonQueue.items(today: ~D[2026-12-20]) |> Enum.map(&{&1.type, &1.anchor})
@@ -40,6 +40,16 @@ defmodule Gatehouse.OpenSpec.PersonQueueProductMarkerTest do
     assert anchors(root, ["ЧЕЛОВЕК-КОММИТ"]) == [
              {"external-action", "openspec/changes/a/tasks.md#1.1"},
              {"external-action", "openspec/changes/a/tasks.md#1.3"}
+           ]
+  end
+
+  @tag scenario: "coding-loop/FR-12462/S2"
+  test "an open task that opens with a person tag is a person item", %{tmp_dir: root} do
+    tasks =
+      "## 1. Keys\n\n- [ ] 1.1 Print [person]\n- [ ] 1.2 [человек] Put the key in place\n"
+
+    assert anchors(root, nil, tasks) == [
+             {"external-action", "openspec/changes/a/tasks.md#1.2"}
            ]
   end
 

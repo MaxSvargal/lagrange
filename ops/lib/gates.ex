@@ -678,27 +678,16 @@ defmodule Ops.Gates do
     }
   end
 
-  # The change-document checks at commit (`verification/FR-1305`); `openspec.check --all`
-  # runs both at push.
   defp proposal_checks do
-    citations = list(:openspec_check) |> Enum.find(&(&1.name == "citations"))
-    review = list(:openspec_check) |> Enum.find(&(&1.name == "forward review"))
-
     %Step{
       name: "proposal_checks",
       checks:
         "the citations and forward review of a changed proposal or design (`verification/FR-1305`)",
       paths: ["openspec/changes/*/proposal.md", "openspec/changes/*/design.md"],
+      inputs: fn -> Gatehouse.Base.inputs(@root) end,
       load: :steady,
-      fix: citations.fix,
-      run: fn argv ->
-        case {citations.run.(argv), review.run.(argv)} do
-          {:ok, :ok} -> :ok
-          {{:error, a}, {:error, b}} -> {:error, a <> "\n" <> b}
-          {{:error, a}, _} -> {:error, a}
-          {_, other} -> other
-        end
-      end
+      fix: Enum.find(list(:openspec_check), &(&1.name == "citations")).fix,
+      run: fn _argv -> Ops.ProposalChecks.run(@root) end
     }
   end
 
