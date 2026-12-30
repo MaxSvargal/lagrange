@@ -357,7 +357,10 @@ defmodule Gatehouse.GateSlotTest do
       heard(waiter, "waits")
 
       System.cmd("kill", ["-TERM", to_string(waiter.pid)])
-      assert heard(waiter, "SIGTERM") =~ "gate slot: second stopped by SIGTERM; exiting 143"
+
+      assert heard(waiter, "SIGTERM") =~
+               "gate slot: second stopped by SIGTERM; exiting 143, terminated while waiting for the seat"
+
       assert exited(waiter) == 143
 
       third = holder(context, "third")
