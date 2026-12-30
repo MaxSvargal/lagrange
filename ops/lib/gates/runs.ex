@@ -460,7 +460,7 @@ defmodule Ops.Gates.Runs do
   the tree without it is a walker, which selection picks when the listing
   moves (`testing/FR-1624`).
   """
-  def tree_guards_due(graph, store) do
+  def tree_guards_due(%Gatehouse.Tests.Closure.Graph{} = graph, store) do
     guards =
       for test <- graph.tests,
           String.starts_with?(test, "ops/test/"),
