@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12440/S1
+    test: test/role_skill_test.exs
+    app: lagrange_loop
+  - id: platform/FR-381/S1
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: platform/FR-381/S2
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
