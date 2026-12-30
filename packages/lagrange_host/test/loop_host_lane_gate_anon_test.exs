@@ -1,6 +1,7 @@
 # protects: deployment/FR-12301/S1 to S3, a lane-gate run and the growth still due of the admitted ones are counted at
 # the anonymous memory, by a percentile one odd run does not move; deployment/FR-12302/S1 and S2, while a landing waits
-# for the host a lane claim of the account's other repositories is refused, for a bounded time
+# for the host a lane claim of the account's other repositories is refused, for a bounded time; deployment/FR-12307/S1
+# and S2, a run cut before its end counts at the fallback of its gate at least
 defmodule LagrangeHost.LoopHostLaneGateAnonTest do
   use ExUnit.Case, async: true
 
@@ -138,8 +139,9 @@ exec "$@"
 
     File.write!(
       Path.join(logs(dir), "runs.tsv"),
-      Enum.map(rows, fn {peak, anon} ->
-        "1764900000\tdemo\tprecommit\tt\t0\t#{peak}\t#{anon}\t10\t20\n"
+      Enum.map(rows, fn row ->
+        {peak, anon, rest} = if tuple_size(row) == 3, do: row, else: Tuple.insert_at(row, 2, "")
+        "1764900000\tdemo\tprecommit\tt\t0\t#{peak}\t#{anon}\t10\t20#{rest}\n"
       end)
     )
   end
@@ -205,6 +207,24 @@ exec "$@"
     refute started?(dir), out
 
     rows(dir, [odd, {6200, 3300} | usual])
+    {out, 0} = entry(dir, [])
+    assert out =~ "precommit ran", out
+  end
+
+  @tag scenario: ["deployment/FR-12307/S1", "deployment/FR-12307/S2"]
+  test "a run cut before its end counts at the fallback of its gate at least", %{tmp_dir: dir} do
+    cut = fn anon -> {6200, anon, "\t0\t-\tprecommit"} end
+
+    rows(dir, List.duplicate(cut.(3300), 5))
+    {out, 75} = entry(dir, [])
+    assert out =~ "under the peak 6144 MB of demo precommit", out
+    refute started?(dir), out
+
+    rows(dir, List.duplicate(cut.(7000), 5))
+    {out, 75} = entry(dir, [])
+    assert out =~ "under the peak 7000 MB of demo precommit", out
+
+    rows(dir, List.duplicate({6200, 3300, "\t0\t0\tprecommit"}, 5))
     {out, 0} = entry(dir, [])
     assert out =~ "precommit ran", out
   end
