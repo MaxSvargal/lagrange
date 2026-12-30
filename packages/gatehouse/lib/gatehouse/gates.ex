@@ -2238,18 +2238,29 @@ defmodule Gatehouse.Gates do
   # records its environment in `<git common dir>/gatehouse/gate_env`, from which the commit
   # hook starts its guards with `GATEHOUSE_GATE_ENV_GUESS` set; a guess `cli/0` does not
   # declare reruns in the environment the task takes by name (`testing/FR-2171`).
+  # ⚠️ A rerun never reruns: a `mix` on PATH that starts the task in another environment
+  # than asked would otherwise start it again without end, one VM a level.
   @doc false
   @spec in_gate_env(String.t(), [String.t()], (-> term()), keyword()) :: term()
   def in_gate_env(task, args, run, opts \\ []) do
     guessed = Config.env("GATEHOUSE_GATE_ENV_GUESS") not in [nil, ""]
-    System.delete_env("GATEHOUSE_GATE_ENV_GUESS")
+    rerun = Config.env("GATEHOUSE_GATE_ENV_RERUN") not in [nil, ""]
+    Enum.each(~w(GATEHOUSE_GATE_ENV_GUESS GATEHOUSE_GATE_ENV_RERUN), &System.delete_env/1)
     declared = declared_env(Mix.Project.get())
+    here = declared == Mix.env() or (declared == nil and not guessed)
 
-    if declared == Mix.env() or (declared == nil and not guessed) do
+    if rerun and not here,
+      do:
+        IO.puts(
+          :stderr,
+          "#{task}: the rerun got MIX_ENV=#{Mix.env()}, not #{declared}; it runs here"
+        )
+
+    if here or rerun do
       run.()
     else
       record_gate_env(declared)
-      env = [{"MIX_ENV", declared && to_string(declared)}]
+      env = [{"MIX_ENV", declared && to_string(declared)}, {"GATEHOUSE_GATE_ENV_RERUN", "1"}]
 
       status =
         if opts[:result_line],

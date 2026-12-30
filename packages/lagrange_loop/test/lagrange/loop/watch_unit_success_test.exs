@@ -56,6 +56,7 @@ defmodule Lagrange.Loop.WatchUnitSuccessTest do
     |> Ash.update!(%{ask: "which table?"}, action: :park)
   end
 
+  @tag scenario: "coding-loop/FR-008/S1"
   test "a run with --unit starts the loop the watch's way, in lagrange-loop-<loop8>",
        %{dir: dir} do
     root = repo!(dir, @one)
@@ -68,11 +69,14 @@ defmodule Lagrange.Loop.WatchUnitSuccessTest do
     assert loop.owner == "lagrange-loop-" <> short
     [call] = calls(bin)
     assert call =~ "--unit lagrange-loop-#{short} "
+    # A service of the user manager, never a child of the caller's terminal.
+    refute call =~ ~r/--(scope|pty|pipe|wait)\b/
     assert call =~ " --collect "
     assert call =~ "-p SuccessExitStatus=10 12 16 "
     assert call =~ "-p RestartForceExitStatus=75 "
     assert call =~ " lagrange.loop reap --loop #{short}"
     assert call =~ " lagrange.loop run c --loop #{short} --base main --model opus"
+    assert cli(root, ["status"]) =~ "loop #{short} c: running"
   end
 
   test "a run with --unit and --from continues on that loop's branches", %{dir: dir} do

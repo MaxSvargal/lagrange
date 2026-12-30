@@ -701,6 +701,36 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
   end
 
   @tag scenario: "deployment/FR-9364/S1"
+  test "a set MIX_ENV takes the tree's build of it before another env of the caller's", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    for build <- [Path.join(dir, "root/dev"), Path.join(work, "_build/test")] do
+      beam = Path.join(build, "lib/gatehouse/ebin/Elixir.Mix.Tasks.Gatehouse.Step.beam")
+      File.mkdir_p!(Path.dirname(beam))
+      File.write!(beam, "")
+    end
+
+    real = Path.join(dir, "bin/env-mix")
+
+    File.write!(real, """
+    #!/bin/sh
+    while [ "$1" != -- ]; do shift; done
+    : > "$2"
+    echo "ran in $MIX_ENV"
+    """)
+
+    File.chmod!(real, 0o755)
+    env = [{"LAGRANGE_MIX_REAL", real}, {"MIX_BUILD_ROOT", Path.join(dir, "root")}]
+    step = ~w(gatehouse.step readonly,test_integrity)
+
+    {out, 0} = mix(dir, step, [{"MIX_ENV", "test"} | env] ++ seats_held(dir))
+    assert out =~ "ran in test", out
+    {out, 0} = mix(dir, step, [{"MIX_ENV", nil} | env] ++ seats_held(dir))
+    assert out =~ "ran in dev", out
+  end
+
+  @tag scenario: "deployment/FR-9364/S1"
   test "the checks of a push run on the caller's build, no seat asked", %{
     tmp_dir: dir,
     work: work

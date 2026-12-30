@@ -248,6 +248,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         do: named!(opts, profile),
         else: cwd()
 
+    if rest == ["resume"], do: not_an_agent!()
     Process.put(@repo_child, repo_child(rest, opts))
     if started?(rest, opts), do: with_repo(&migrate_pending!/0, :unchecked)
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command, by(opts)) end)
@@ -757,6 +758,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       path = Lagrange.Env.get("PATH", "")
       Mix.shell().info(Lagrange.Loop.Stop.reap(File.cwd!(), run, path))
     end)
+  end
+
+  # `coding-loop/FR-011/S4`: what a person paused, no agent lifts.
+  defp not_an_agent! do
+    if Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR")) == :agent,
+      do: Mix.raise("GATEHOUSE_ACTOR is agent: only a person or the orchestrator's chat resumes")
   end
 
   # A rule's answer is no one's intervention.
@@ -3520,7 +3527,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp escalate(id, opts) do
     root = cwd()
 
-    case Lagrange.Loop.Decide.escalate(root, Lagrange.Loop.Decide.target(root, id), actor(opts)) do
+    case Lagrange.Loop.Decide.escalate(
+           root,
+           Lagrange.Loop.Decide.target(root, id),
+           actor(opts) ++ [reason: opts[:reason]]
+         ) do
       {:ok, _item} -> Mix.shell().info("#{id}: addressed to the person")
       {:error, reason} -> Mix.raise(reason)
     end
