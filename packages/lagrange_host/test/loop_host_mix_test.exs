@@ -1242,6 +1242,18 @@ defmodule LagrangeHost.LoopHostMixTest do
     end
   end
 
+  @tag scenario: "coding-loop/FR-12438/S4"
+  test "a landing runs here on a seat build and never on the seat", %{tmp_dir: dir} do
+    for args <- [["gatehouse.hotfix.land", "lane/one"], ["lagrange.ship", "lane/one"]] do
+      Enum.each(Path.wildcard(Path.join(dir, "cache/demo/build-*-dev")), &File.rm_rf!/1)
+      File.write!(Path.join(dir, "stub.log"), "")
+      {out, 0} = mix(dir, args)
+      assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
+      refute log(dir) =~ "seat mix #{hd(args)}"
+      assert log(dir) =~ "+ #{Enum.join(args, " ")} run local-vm build "
+    end
+  end
+
   @tag scenario: "coding-loop/FR-2130/S1"
   test "every loop VM on a seat build loads its paths with no deps check, so none takes the build lock",
        %{

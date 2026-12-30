@@ -98,7 +98,10 @@ defmodule Lagrange.Loop.Steward.Backlog do
   defp landed(%{archived: []} = outcome, _root, _dir, _opts), do: outcome
 
   defp landed(outcome, root, dir, opts) do
-    case (opts[:ship] || (&HandbackLand.ship/2)).(root, Git.run!(dir, ["rev-parse", "HEAD"])) do
+    case (opts[:ship] || (&HandbackLand.ship(&1, [&2]))).(
+           root,
+           Git.run!(dir, ["rev-parse", "HEAD"])
+         ) do
       {_out, 0} ->
         outcome
 

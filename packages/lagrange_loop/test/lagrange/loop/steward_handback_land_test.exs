@@ -58,8 +58,8 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     me = self()
 
     [
-      ship: fn _root, branch ->
-        send(me, {:ship, branch})
+      ship: fn _root, refs ->
+        send(me, {:ship, refs})
         ship.()
       end,
       launch: fn root, dir, name ->
@@ -92,7 +92,7 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     opts = opts(fn -> {"landed: #{tip} at abc123\n", 0} end)
 
     assert HandbackLand.check(ctx.root, ctx.reports, opts) == [{"one", "landed abc123"}]
-    assert_received {:ship, ^tip}
+    assert_received {:ship, [^tip]}
     assert last(ctx, "one") == "one-READY #{ctx.tip}"
     assert git(~w(rev-parse HEAD), tree) == tip
     assert git(~w(status --porcelain), tree) == "?? half.txt"
@@ -106,7 +106,10 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
   test "a refused tip is not relaunched and is offered again when the lane commits", ctx do
     %{tree: tree} = live(ctx)
     report(ctx, "one", ["work"])
-    out = "conflicted, for one agent: merge origin/main ...\n  x: one.txt\n"
+
+    out =
+      "conflicted, for one agent: merge origin/main ...\n  #{git(~w(rev-parse HEAD), tree)}: one.txt\n"
+
     opts = opts(fn -> {out, 1} end)
 
     assert [{"one", "refused: " <> _}] = HandbackLand.check(ctx.root, ctx.reports, opts)
@@ -151,12 +154,108 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     assert HandbackLand.check(clone, ctx.reports, ship) == []
     held = [checkouts: [ctx.root]] ++ ship
     assert HandbackLand.check(clone, ctx.reports, held) == [{"one", "landed abc123"}]
-    assert_received {:ship, ^tip}
+    assert_received {:ship, [^tip]}
     assert git(["cat-file", "-t", tip], clone) == "commit"
 
     report(ctx, "one", ["one-DONE #{tip}"])
     assert HandbackLand.check(clone, ctx.reports, held) == [{"one", "one-LANDED abc123"}]
-    assert_received {:ship, ^tip}
+    assert_received {:ship, [^tip]}
+  end
+
+  # A finished lane `done` beside the working lane `one`.
+  defp two(ctx) do
+    %{tip: tip} = live(ctx)
+    git(~w(push -q origin lane/one~1:refs/heads/lane/done), ctx.root)
+    report(ctx, "one", ["work"])
+    report(ctx, "done", ["done-DONE #{ctx.tip}"])
+    tip
+  end
+
+  @tag scenario: "coding-loop/FR-12438/S1"
+  test "one landing takes the finished and the working lanes, and one of them may stay out",
+       ctx do
+    tip = two(ctx)
+
+    out = """
+    MERGED lane/done
+    CONFLICT #{tip}: one.txt, a.txt
+    batch: 1 merged, 1 skipped
+    landed 1111111..abc123 on origin/main
+    """
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {out, 9} end)) == [
+             {"done", "done-LANDED abc123"},
+             {"one", "refused: conflicts with main in one.txt, a.txt"}
+           ]
+
+    assert_received {:ship, ["lane/done", ^tip]}
+    refute_received {:ship, _}
+    assert last(ctx, "done") == "done-LANDED abc123"
+    assert File.read!(Path.join(ctx.reports, "one.offered")) =~ "#{tip} refused: conflicts"
+  end
+
+  @tag scenario: "coding-loop/FR-12438/S1"
+  test "a branch red alone is refused, and one merged by a landing that was not pushed is too",
+       ctx do
+    tip = two(ctx)
+    out = "MERGED lane/done\nRED #{tip}: compile: warnings\ntests: red over 3 files\n"
+
+    assert [{"done", "done-LAND-REFUSED " <> why}, {"one", "refused: compile: warnings"}] =
+             HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {out, 1} end))
+
+    assert why =~ "tests: red over 3 files"
+  end
+
+  @tag scenario: "coding-loop/FR-12438/S2"
+  test "a busy host or another landing refuses no lane, and the next pass lands both", ctx do
+    tip = two(ctx)
+
+    seat =
+      "lagrange-lane-gate: lagrange-runs.slice has 900 MB, under the 6144 MB of demo; the host is busy"
+
+    for {out, status} <- [
+          {seat, 75},
+          {"MERGED lane/done\nRED #{tip}: compile: #{seat}\n", 1},
+          {"", 4}
+        ] do
+      assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {out, status} end)) == []
+      assert last(ctx, "done") == "done-DONE #{ctx.tip}"
+      refute File.exists?(Path.join(ctx.reports, "one.offered"))
+      refute_received {:alert, _}
+    end
+
+    out = "MERGED lane/done\nMERGED #{tip}\nlanded 1111111..abc123 on origin/main\n"
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {out, 0} end)) == [
+             {"done", "done-LANDED abc123"},
+             {"one", "landed abc123"}
+           ]
+  end
+
+  @tag scenario: "coding-loop/FR-12438/S3"
+  test "a product lands in a worktree of its own by the platform's command", ctx do
+    head = git(~w(rev-parse HEAD), ctx.root)
+    mix = Path.join(ctx.tmp_dir, "mix")
+
+    File.write!(
+      mix,
+      "#!/bin/sh\npwd -P; git rev-parse HEAD; echo \"$@\"; git checkout -q lane/one\n"
+    )
+
+    File.chmod!(mix, 0o755)
+    {out, 0} = HandbackLand.ship(ctx.root, ["lane/one", ctx.tip], mix)
+
+    assert [dir, ^head, "gatehouse.hotfix.land --remote origin lane/one " <> _] =
+             String.split(out, "\n", trim: true)
+
+    refute File.exists?(dir)
+    assert git(~w(worktree list), ctx.root) |> String.split("\n") |> length() == 1
+    assert git(~w(rev-parse HEAD), ctx.root) == head
+
+    File.mkdir_p!(Path.join(ctx.root, "ops/lib"))
+    File.write!(Path.join(ctx.root, "ops/lib/ship.ex"), "")
+    {out, 0} = HandbackLand.ship(ctx.root, ["lane/one"], mix)
+    assert out =~ "lagrange.ship lane/one"
   end
 
   test "a done lane is shipped once and its report says it landed", ctx do
@@ -164,7 +263,7 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)
 
     assert [{"one", "one-LANDED abc123"}] = HandbackLand.check(ctx.root, ctx.reports, opts)
-    assert_received {:ship, "lane/one"}
+    assert_received {:ship, ["lane/one"]}
     assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
     refute_received {:ship, _}
   end
@@ -193,7 +292,11 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     report(ctx, "one", ["one-DONE #{ctx.tip}"])
 
     assert [{"one", _}] =
-             HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {"landed: x at 1\n", 0} end))
+             HandbackLand.check(
+               ctx.root,
+               ctx.reports,
+               opts(fn -> {"landed: lane/one at 1\n", 0} end)
+             )
   end
 
   test "a failed report opens one orchestrator item, once", ctx do

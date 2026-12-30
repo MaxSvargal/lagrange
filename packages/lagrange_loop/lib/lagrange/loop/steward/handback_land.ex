@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   The steward lands the lanes its host's lane reports mark done
   (`lane_reports` of `Lagrange.Loop.HostProfile`): a report `NAME.report`
   whose last line is `NAME-DONE SHA`, for a `lane/NAME` of `origin` that
-  `origin/main` does not hold, goes through `mix lagrange.ship lane/NAME`.
+  `origin/main` does not hold, is landed.
   The outcome ends the report, so a report is acted on once per hand-back:
   `NAME-LANDED`, or on a first conflict a `Pass N: merge origin/main,
   resolve, push` section appended to `NAME.task`, the lane relaunched by the
@@ -23,13 +23,24 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   The steward's checkout need not be the one the lanes are worktrees of, so
   their branches are looked for in each of `opts[:checkouts]` too, the ones the
   loops of the repository run in, and a commit found there is fetched by path.
+
+  Up to four lanes land as one batch (`coding-loop/FR-12438`), by the command the
+  repository has: `mix lagrange.ship` in the platform, `mix gatehouse.hotfix.land`
+  in a product. A landing the host had no room for says nothing of a lane, so
+  its report and its offer stay as they are for the next pass.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Tasks
+  alias Gatehouse.OpenSpec.{LaneNew, Tasks}
   alias Lagrange.Loop.{Git, Inbox, LaneReports, Spawn}
 
-  @deadline 3_600_000
+  # Under the 45 minutes the steward's unit gives a pass.
+  @deadline 2_400_000
+  @batch 4
+  # Exits that say nothing of a branch: another landing holds the repository, no check host can take the run.
+  @later [4, 69, 75]
+  @busy ~r/the host is busy|waited \d+ s for|under the \d+ MB of/
+  @pushed ~r/^landed \S+\.\.(\S+)/m
   @idle_hours 6
 
   @doc """
@@ -45,22 +56,31 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   def check(root, dir, opts) do
     Git.run(root, ["fetch", "-q", "origin"])
 
-    ended =
-      for {name, sha} <- done(dir), ref = shippable(root, name, sha, opts) do
-        outcome =
-          if landed?(root, sha),
-            do: {:landed, sha},
-            else: ship(root, dir, {name, ref}, opts)
+    {held, done} =
+      for({name, sha} <- done(dir), ref = shippable(root, name, sha, opts), do: {name, sha, ref})
+      |> Enum.split_with(fn {_name, sha, _ref} -> landed?(root, sha) end)
 
-        {name, finish(root, dir, name, outcome, opts)}
-      end
+    working = for {name, tip} <- working(root, dir, opts), do: {name, tip, tip}
+    outcomes = (done ++ working) |> Enum.take(@batch) |> ship_all(root, opts)
+
+    ended =
+      for({name, sha, _ref} <- held, do: {name, finish(root, dir, name, {:landed, sha}, opts)}) ++
+        for {name, _sha, ref} <- done, outcome = outcomes[ref], outcome != :later do
+          {name, finish(root, dir, name, ended(root, dir, name, ref, outcome, opts), opts)}
+        end
 
     failed =
       for {name, why} <- failed(dir),
           ours?(root, name, opts),
           do: seen(root, dir, {name, why}, opts)
 
-    offered = for {name, tip} <- working(root, dir, opts), do: offer(root, dir, name, tip, opts)
+    offered =
+      for {name, tip, _ref} <- working, outcome = outcomes[tip], outcome != :later do
+        line = line(outcome)
+        File.write!(Path.join(dir, name <> ".offered"), "#{tip} #{line}\n")
+        {name, line}
+      end
+
     ended ++ failed ++ offered
   end
 
@@ -127,16 +147,9 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     end
   end
 
-  defp offer(root, dir, name, tip, opts) do
-    outcome =
-      case (opts[:ship] || (&ship/2)).(root, tip) do
-        {out, 0} -> "landed #{landed_sha(out, tip)}"
-        {out, _} -> "refused: #{tail(out)}"
-      end
-
-    File.write!(Path.join(dir, name <> ".offered"), "#{tip} #{outcome}\n")
-    {name, outcome}
-  end
+  defp line({:landed, sha}), do: "landed #{sha}"
+  defp line({:conflict, paths}), do: "refused: conflicts with main in #{paths}"
+  defp line({:refused, why}), do: "refused: #{why}"
 
   defp done(dir) do
     for path <- Path.wildcard(Path.join(dir, "*.report")),
@@ -208,41 +221,104 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   defp landed?(root, sha),
     do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", sha, "origin/main"]))
 
-  defp ship(root, dir, {name, branch}, opts) do
-    case (opts[:ship] || (&ship/2)).(root, branch) do
-      {out, 0} ->
-        {:landed, landed_sha(out, branch)}
+  defp ended(root, dir, name, _ref, {:conflict, paths}, opts),
+    do: conflict(root, dir, name, paths, opts)
 
-      {out, _} ->
-        if out =~ "conflicted, for one agent",
-          do: conflict(root, dir, name, conflicted(out, branch), opts),
-          else: {:refused, "mix lagrange.ship #{branch} did not land it: #{tail(out)}"}
+  defp ended(_root, _dir, _name, ref, {:refused, why}, _opts),
+    do: {:refused, "#{ref} did not land: #{why}"}
+
+  defp ended(_root, _dir, _name, _ref, landed, _opts), do: landed
+
+  # One landing of all `lanes`, and what it says of each: REF => outcome.
+  defp ship_all([], _root, _opts), do: %{}
+
+  defp ship_all(lanes, root, opts) do
+    refs = for {_name, _sha, ref} <- lanes, do: ref
+    {out, status} = (opts[:ship] || (&ship/2)).(root, refs)
+    outcomes = Map.new(refs, &{&1, outcome(out, status, Regex.escape(&1))})
+
+    if :later in Map.values(outcomes),
+      do: IO.puts(:stderr, "steward: #{length(refs)} lanes wait for the next pass: #{tail(out)}")
+
+    outcomes
+  end
+
+  # A branch named red or conflicting is so even when an earlier line of the batch had it merged.
+  defp outcome(out, status, ref) do
+    cond do
+      paths = found(out, ~r/^(?:CONFLICT |  )#{ref}: (.+)$/m) ->
+        {:conflict, paths}
+
+      sha = found(out, ~r/^landed: #{ref} at (\S+)/m) ->
+        {:landed, sha}
+
+      out =~ ~r/^HELD #{ref}$/m ->
+        {:landed, "main"}
+
+      out =~ ~r/^MERGED #{ref}$/m and out =~ @pushed ->
+        {:landed, found(out, @pushed)}
+
+      status in @later or out =~ @busy ->
+        :later
+
+      why = found(out, ~r/^(?:RED|red:) #{ref}:?\s+(.+)$/m) ->
+        {:refused, String.slice(why, 0, 300)}
+
+      true ->
+        {:refused, tail(out)}
     end
   end
 
-  @doc "`mix lagrange.ship` of `branch`, a branch or a commit, at `root`: its output and exit status."
-  @spec ship(Path.t(), String.t()) :: {String.t(), non_neg_integer()}
-  def ship(root, branch),
+  defp found(out, regex) do
+    case Regex.run(regex, out) do
+      [_, text] -> text
+      nil -> nil
+    end
+  end
+
+  @doc """
+  Lands `refs`, branches or commits, on `main` of the repository at `root`: its output and exit status.
+  The platform has `mix lagrange.ship`; a product lands by `mix gatehouse.hotfix.land`, in a worktree of its
+  own, since that command leaves the checkout it runs in at the merged commit. `mix` is the executable.
+  """
+  @spec ship(Path.t(), [String.t()], String.t()) :: {String.t(), non_neg_integer()}
+  def ship(root, refs, mix \\ "mix") do
+    if File.regular?(Path.join(root, "ops/lib/ship.ex")),
+      do: mix(mix, root, ["lagrange.ship" | refs]),
+      else: aside(root, &mix(mix, &1, ["gatehouse.hotfix.land", "--remote", "origin" | refs]))
+  end
+
+  defp aside(root, fun) do
+    dir = LaneNew.default_dir(root, "land")
+    clear(root, dir)
+
+    case Git.run(root, ["worktree", "add", "-q", "--force", "--detach", dir, "origin/main"]) do
+      {:ok, _} ->
+        try do
+          fun.(dir)
+        after
+          clear(root, dir)
+        end
+
+      {:error, why} ->
+        {"the worktree #{dir} was not made: #{inspect(why)}", 1}
+    end
+  end
+
+  defp clear(root, dir) do
+    Git.run(root, ["worktree", "remove", "--force", dir])
+    File.rm_rf!(dir)
+    Git.run(root, ["worktree", "prune"])
+  end
+
+  defp mix(mix, dir, args),
     do:
-      Spawn.cmd("mix", ["lagrange.ship", branch],
-        cd: root,
+      Spawn.cmd(mix, args,
+        cd: dir,
+        env: [{"MIX_ENV", "test"}, {"LAGRANGE_MIX_CLASS", "land"}],
         stderr_to_stdout: true,
         deadline: @deadline
       )
-
-  defp landed_sha(out, branch) do
-    case Regex.run(~r/^landed: #{Regex.escape(branch)} at (\S+)/m, out) do
-      [_, sha] -> sha
-      nil -> ""
-    end
-  end
-
-  defp conflicted(out, branch) do
-    case Regex.run(~r/^  #{Regex.escape(branch)}: (.+)$/m, out) do
-      [_, paths] -> paths
-      nil -> "files the ship names"
-    end
-  end
 
   defp conflict(root, dir, name, paths, opts) do
     report = Path.join(dir, name <> ".report")
@@ -266,7 +342,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
     ## Pass #{pass}: merge origin/main, resolve, push
 
-    `mix lagrange.ship lane/#{name}` refused the hand-back on a conflict with main in #{paths}.
+    The landing of lane/#{name} refused the hand-back on a conflict with main in #{paths}.
     Merge current origin/main into lane/#{name}, resolve each conflict keeping both sides' intent,
     compile and run the focused tests of the files you resolved, commit, push lane/#{name}, and end
     the report with a new `#{name}-DONE <tip>` line.
