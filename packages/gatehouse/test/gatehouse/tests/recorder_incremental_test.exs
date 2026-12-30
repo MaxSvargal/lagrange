@@ -98,14 +98,85 @@ defmodule Gatehouse.Tests.RecorderIncrementalTest do
   test "a file whose modules are not all loaded yet waits", %{tmp_dir: dir} do
     file = Path.join(dir, "test/two_test.exs")
     File.mkdir_p!(Path.dirname(file))
-    File.write!(file, "defmodule One do\nend\ndefmodule Two do\nend\n")
+    File.write!(file, "defmodule OneOfTwo do\nend\n")
+    [{one, _}] = Code.compile_file(file)
+    on_exit(fn -> :code.purge(one) && :code.delete(one) end)
+    File.write!(file, "defmodule OneOfTwo do\nend\ndefmodule TwoOfTwo do\nend\n")
     {recorder, store} = recorder(dir, %{"test/two_test.exs" => "key-two"})
 
-    GenServer.cast(recorder, test_event(One, file, nil))
-    GenServer.cast(recorder, finished(One, file))
+    GenServer.cast(recorder, test_event(one, file, nil))
+    GenServer.cast(recorder, finished(one, file))
 
     refute wait_until(fn -> Store.passed?(store, "key-two") end, 20)
     GenServer.stop(recorder)
     refute Store.passed?(store, "key-two")
+  end
+
+  @tag scenario: "testing/FR-2045/S5"
+  test "a module only a string or a quote defines holds no pass back", %{tmp_dir: dir} do
+    file = Path.join(dir, "test/holds_test.exs")
+    File.mkdir_p!(Path.dirname(file))
+
+    File.write!(file, """
+    defmodule Holds do
+      @source \"\"\"
+      defmodule InAString do
+      end
+      \"\"\"
+      def source, do: {@source, quote(do: defmodule(InAQuote, do: nil))}
+    end
+    """)
+
+    {recorder, store} = recorder(dir, %{"test/holds_test.exs" => "key-holds"})
+    [{module, _}] = Code.compile_file(file)
+    on_exit(fn -> :code.purge(module) && :code.delete(module) end)
+
+    GenServer.cast(recorder, test_event(module, file, nil))
+    GenServer.cast(recorder, finished(module, file))
+    assert wait_until(fn -> Store.passed?(store, "key-holds") end)
+    GenServer.stop(recorder)
+  end
+
+  @tag scenario: "testing/FR-2045/S4"
+  test "a stopped run keeps the times and the skips of the files it finished", %{tmp_dir: dir} do
+    timed = Path.join(dir, "test/timed_test.exs")
+    skipped = Path.join(dir, "test/skipped_test.exs")
+
+    {recorder, store} =
+      recorder(dir, %{"test/timed_test.exs" => "key-timed", "test/skipped_test.exs" => "key-skip"})
+
+    GenServer.cast(recorder, {:module_started, %ExUnit.TestModule{name: Timed, file: timed}})
+    GenServer.cast(recorder, test_event(Timed, timed, nil))
+    GenServer.cast(recorder, finished(Timed, timed))
+    GenServer.cast(recorder, test_event(Skipped, skipped, {:skipped, "not here"}))
+    GenServer.cast(recorder, finished(Skipped, skipped))
+
+    assert wait_until(fn -> Store.skipped?(store, "key-skip") end)
+    assert wait_until(fn -> Store.passed?(store, "key-timed") end)
+    GenServer.stop(recorder)
+
+    assert %{"test/timed_test.exs" => _} = Store.durations(store, :plain)
+    assert %{"test/timed_test.exs t" => _} = Store.test_durations(store)
+  end
+
+  @tag scenario: "testing/FR-2045/S4"
+  test "the end of the suite takes no second sample of a file timed before", %{tmp_dir: dir} do
+    file = Path.join(dir, "test/once_test.exs")
+    {recorder, store} = recorder(dir, %{"test/once_test.exs" => "key-once"})
+
+    GenServer.cast(recorder, {:module_started, %ExUnit.TestModule{name: Once, file: file}})
+    GenServer.cast(recorder, test_event(Once, file, nil))
+    GenServer.cast(recorder, finished(Once, file))
+    assert wait_until(fn -> Store.passed?(store, "key-once") end)
+
+    rows = fn ->
+      for path <- Path.wildcard(Path.join(dir, "*durations*/*")), do: {path, File.read!(path)}
+    end
+
+    before = rows.()
+    assert before != []
+    GenServer.cast(recorder, {:suite_finished, %{}})
+    GenServer.stop(recorder)
+    assert rows.() == before
   end
 end

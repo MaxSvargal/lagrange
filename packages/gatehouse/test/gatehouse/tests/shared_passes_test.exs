@@ -77,4 +77,36 @@ defmodule Gatehouse.Tests.SharedPassesTest do
     assert line =~ "shared passes unreachable, selecting on the local store: #{gone}"
     assert selected(lines) == Enum.sort([@c, @s])
   end
+
+  @tag scenario: "testing/FR-2079/S4"
+  test "a merged pass keeps the time its store recorded it, so it still ages out", ctx do
+    Store.record(ctx.shared, "old")
+    old = System.os_time(:second) - 40 * 86_400
+    File.touch!(Path.join(ctx.shared, "old"), old)
+
+    assert {:ok, 1} = Store.merge_shared(ctx.store, ctx.shared)
+    assert %{mtime: ^old} = File.stat!(Path.join(ctx.store, "old"), time: :posix)
+    assert Store.prune(ctx.store, 30) == 1
+    refute Store.passed?(ctx.store, "old")
+  end
+
+  @tag scenario: "testing/FR-2079/S4"
+  test "another host's passes come over ssh with their times", ctx do
+    bin = Path.join(ctx.root, ".store/bin")
+    File.mkdir_p!(bin)
+    ssh = Path.join(bin, "ssh")
+    File.write!(ssh, "#!/bin/sh\n[ \"$5\" = gate@check ] || exit 9\nexec sh -c \"$6\"\n")
+    File.chmod!(ssh, 0o755)
+    Gatehouse.Config.put_scoped(:env, %{"PATH" => bin <> ":" <> System.get_env("PATH", "")})
+
+    Store.record(ctx.shared, "far")
+    at = System.os_time(:second) - 86_400
+    File.touch!(Path.join(ctx.shared, "far"), at)
+
+    assert {:ok, 1} = Store.merge_shared(ctx.store, "gate@check:#{ctx.shared}")
+    assert %{mtime: ^at} = File.stat!(Path.join(ctx.store, "far"), time: :posix)
+
+    assert {:unreachable, why} = Store.merge_shared(ctx.store, "gate@gone:#{ctx.shared}")
+    assert why =~ "gate@gone:"
+  end
 end

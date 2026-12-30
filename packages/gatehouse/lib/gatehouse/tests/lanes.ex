@@ -20,6 +20,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.LaneTotals
   alias Gatehouse.Tests.Nightly
   alias Gatehouse.Tests.OnlyTags
+  alias Gatehouse.Tests.Parts
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
@@ -238,9 +239,22 @@ defmodule Gatehouse.Tests.Lanes do
 
       {{:run, selection}, gate} ->
         Mix.Task.run("compile")
-        plain = recorded(affected_lanes(table, root, selection), selection)
-        run(plan(plain, gate, table), selection, opts)
+        lanes = affected_lanes(table, root, selection)
+
+        case if("--files" not in args, do: Parts.cut(selection, root)) do
+          nil -> run_selected(lanes, table, selection, gate, opts)
+          cut -> Parts.run(cut, root, &run_part(&1, &2, table, root, selection, gate, opts))
+        end
     end
+  end
+
+  defp run_selected(lanes, table, selection, gate, opts),
+    do: run(plan(recorded(lanes, selection), gate, table), selection, opts)
+
+  defp run_part(files, turn, table, root, selection, gate, opts) do
+    selection = %{selection | tests: files}
+    gate = if turn == :first, do: gate, else: []
+    run_selected(affected_lanes(table, root, selection), table, selection, gate, opts)
   end
 
   @doc false
@@ -3194,6 +3208,9 @@ defmodule Gatehouse.Tests.Lanes do
       long_pole: settings.long_pole,
       total_ms: planned,
       longest_ms: longest,
+      wall_ms: wall,
+      cap: max(cap, 1),
+      files: file_times(groups),
       lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
     })
 
@@ -3330,6 +3347,16 @@ defmodule Gatehouse.Tests.Lanes do
         ],
         files != [],
         do: {name, kind, files}
+  end
+
+  defp file_times(groups) do
+    for %{lane: {_name, app_dir, _args, _env}} = group <- groups,
+        file <- group.files,
+        reduce: %{} do
+      times ->
+        ms = Map.get(group.weighted, file, 0)
+        Map.update(times, Settings.in_app(app_dir, file), ms, &(&1 + ms))
+    end
   end
 
   defp predicted([], _weighted), do: 0
