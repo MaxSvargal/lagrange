@@ -96,7 +96,7 @@ lagrange_loop_mix_slot_max_s: 7200
 lagrange_loop_mix_warm_seed: "{{ (lagrange_loop_checkout_repos | map(attribute='path', default='~/loops/x') | first | default('~/loops/x')) | dirname | regex_replace('^~', '/home/' ~ lagrange_loop_owner.name) }}/_loop/warm"
 # The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).
 lagrange_loop_lane_run: /usr/local/bin/lagrange-lane-run
-# The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
+# The git config file of the rows' `git_insteadof` rewrites, included by each loop account's and the steward's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
 lagrange_loop_converged_marker: /etc/lagrange/host-converged
