@@ -33,6 +33,11 @@ defmodule Gatehouse.StaticCheckTest do
     assert error.message =~ "test/fixtures/never_compiled.exs"
   end
 
+  test "a project outside a git checkout has no tracked file to refuse", %{dir: dir} do
+    File.rm_rf!(Path.join(dir, ".git"))
+    assert StaticCheck.parse!(dir) == :ok
+  end
+
   test "two migrations of one version, each fine alone, are both named", %{dir: dir} do
     for file <- ~w(one/migrations/20261224212000_a one/migrations/20261224212000_b
                    two/migrations/20261224212000_c one/migrations/20261224213000_d) do

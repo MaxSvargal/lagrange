@@ -71,10 +71,13 @@ defmodule Gatehouse.StaticCheck do
   @doc """
   Raises naming every tracked `.ex` and `.exs` file of `root` that does not
   parse, tests and fixtures no compile reaches among them (`gates/FR-1993`).
+  A `root` outside a git checkout tracks no file.
   """
   @spec parse!(Path.t()) :: :ok
   def parse!(root \\ Config.root()) do
-    case unparsed(root) do
+    {_out, git} = System.cmd("git", ["rev-parse", "--git-dir"], cd: root, stderr_to_stdout: true)
+
+    case if(git == 0, do: unparsed(root), else: []) do
       [] -> :ok
       found -> Mix.raise("these tracked files do not load:\n" <> format(found))
     end
