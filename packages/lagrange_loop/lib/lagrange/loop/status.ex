@@ -1018,7 +1018,7 @@ defmodule Lagrange.Loop.Status do
     |> Enum.group_by(& &1.data["session"])
     |> Enum.map(fn {id, turns} ->
       done = Enum.filter(closed, &(&1.data["session"] == id))
-      {before, rest} = Enum.split_while(turns, &(not &1.data["edited"]))
+      {before, rest} = Enum.split_while(turns, &(&1.data["edited"] != true))
       first_edit = List.first(rest)
 
       ramp =
