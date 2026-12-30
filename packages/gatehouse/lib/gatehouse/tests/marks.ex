@@ -11,17 +11,9 @@ defmodule Gatehouse.Tests.Marks do
   @doc "`%{node => mark}` over the nodes that `starts`, a list of nodes for each start, reach by `edges`."
   @spec of(%{term() => [term()]}, [[term()]]) :: %{term() => pos_integer()}
   def of(edges, starts) do
-    nodes =
-      edges
-      |> Enum.flat_map(fn {from, tos} -> [from | tos] end)
-      |> Enum.concat(Enum.concat(starts))
-      |> Enum.uniq()
-
-    ids = nodes |> Enum.with_index(1) |> Map.new()
-    out = for node <- nodes, do: edges |> Map.get(node, []) |> Enum.map(&Map.fetch!(ids, &1))
-    out = List.to_tuple([[] | out])
+    {starts, {ids, new}} = Enum.map_reduce(starts, {%{}, []}, &numbered/2)
+    {ids, out} = walked(new, edges, ids, [[]])
     [order, low, part] = for _ <- 1..3, do: :atomics.new(tuple_size(out), [])
-    starts = for nodes <- starts, do: Enum.map(nodes, &Map.fetch!(ids, &1))
 
     {_next, _stack, parts} =
       starts
@@ -47,6 +39,35 @@ defmodule Gatehouse.Tests.Marks do
         mark = marks[:atomics.get(part, id)],
         into: %{},
         do: {node, mark}
+  end
+
+  # The number of each of `nodes`; the ones not seen before go on `new`, the last first.
+  defp numbered(nodes, seen) do
+    Enum.map_reduce(nodes, seen, fn node, {ids, new} ->
+      case ids do
+        %{^node => id} ->
+          {id, {ids, new}}
+
+        _ ->
+          id = map_size(ids) + 1
+          {id, {Map.put(ids, node, id), [node | new]}}
+      end
+    end)
+  end
+
+  # The numbers of the nodes each reached node links to, by its own number.
+  defp walked([], _edges, ids, out), do: {ids, out |> Enum.reverse() |> List.to_tuple()}
+
+  defp walked(new, edges, ids, out) do
+    {out, {ids, next}} =
+      new
+      |> Enum.reverse()
+      |> Enum.reduce({out, {ids, []}}, fn node, {out, seen} ->
+        {tos, seen} = edges |> Map.get(node, []) |> numbered(seen)
+        {[tos | out], seen}
+      end)
+
+    walked(next, edges, ids, out)
   end
 
   @doc "`marks` with `mark` added to the one of `key`."

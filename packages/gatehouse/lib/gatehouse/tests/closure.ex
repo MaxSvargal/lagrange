@@ -28,6 +28,7 @@ defmodule Gatehouse.Tests.Closure do
 
   alias Gatehouse.CodeLinks
   alias Gatehouse.RawFile
+  alias Gatehouse.Tests.Lookup
   alias Gatehouse.Tests.Marks
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
@@ -54,6 +55,7 @@ defmodule Gatehouse.Tests.Closure do
       links: nil,
       tree: [],
       walkers: [],
+      apps: %{},
       opts: []
     ]
   end
@@ -112,12 +114,12 @@ defmodule Gatehouse.Tests.Closure do
     sources = Enum.filter(files, &Settings.source?(settings, &1))
     tests = Enum.filter(files, &Settings.test?(settings, &1))
     globals = Enum.filter(files, &Settings.global?(settings, &1))
-    listed = MapSet.new(files)
+    lookup = Lookup.new(root, files)
 
     helpers =
       for test <- tests,
           helper = Settings.in_app(Settings.app_dir(settings, test), "test/test_helper.exs"),
-          MapSet.member?(listed, helper),
+          Lookup.listed?(lookup, helper),
           uniq: true,
           do: helper
 
@@ -138,18 +140,39 @@ defmodule Gatehouse.Tests.Closure do
       hashes: hashes,
       tree: tree,
       walkers: walkers,
+      apps: app_globals(root, settings, tests),
       opts: opts
     }
 
     graph =
       case Keyword.get_lazy(opts, :mode, fn -> mode(settings) end) do
-        :module -> build_modules(graph, files, sources, scanned, hashes, opts)
-        :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
+        :module ->
+          build_modules(graph, lookup, sources, scanned, hashes, opts)
+
+        :node ->
+          roomy(length(scanned), fn ->
+            build_nodes(graph, lookup, sources, scanned, hashes, opts)
+          end)
       end
       |> narrow_globals()
 
+    Lookup.delete(lookup)
     {dep_hashes, deps} = graph |> Gatehouse.Tests.Locks.keys(opts[:cache]) |> Map.pop!(:hashes)
     %Graph{graph | hashes: Map.merge(graph.hashes, dep_hashes), deps: deps}
+  end
+
+  # A node graph is some thousands of words a file, all of it live: a heap that grows to it
+  # step by step copies it at each step.
+  @words_per_file 8_000
+
+  defp roomy(files, fun) do
+    size = Process.flag(:min_heap_size, files * @words_per_file)
+
+    try do
+      fun.()
+    after
+      Process.flag(:min_heap_size, size)
+    end
   end
 
   # `testing/FR-1592`: a config data file or a test support module that only a
@@ -207,22 +230,22 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
-  defp build_nodes(%Graph{} = graph, files, sources, scanned, hashes, opts) do
+  defp build_nodes(%Graph{} = graph, lookup, sources, scanned, hashes, opts) do
     root = graph.root
-    scans = reach_all(root, scanned, hashes, opts[:cache])
+    {scans, raws} = reach_all(root, scanned, hashes, opts[:cache])
     wiring = wiring(root, graph.settings, opts)
 
     reach =
       Reach.graph(%{
         root: root,
-        files: files,
+        lookup: lookup,
         scans: scans,
         wiring: wiring,
         inert_uses: graph.settings.inert_uses
       })
 
     cache = opts[:cache] && opts[:cache] <> ".modules"
-    modules = module_edges(graph, files, sources, scanned, hashes, wiring, cache)
+    modules = module_edges(graph, lookup, sources, scanned, hashes, wiring, cache, raws)
     links = CodeLinks.graph(%Graph{graph | reach: reach, edges: modules.edges}, opts)
     reach = %{reach | edges: Map.new(links.links, fn {from, tos} -> {from, Map.keys(tos)} end)}
 
@@ -252,11 +275,11 @@ defmodule Gatehouse.Tests.Closure do
     }
   end
 
-  defp build_modules(%Graph{} = graph, files, sources, scanned, hashes, opts) do
+  defp build_modules(%Graph{} = graph, lookup, sources, scanned, hashes, opts) do
     wiring = wiring(graph.root, graph.settings, opts)
 
     %{scans: scans} =
-      found = module_edges(graph, files, sources, scanned, hashes, wiring, opts[:cache])
+      found = module_edges(graph, lookup, sources, scanned, hashes, wiring, opts[:cache])
 
     %Graph{
       graph
@@ -267,9 +290,8 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   # The links between files by the module names their text holds (`testing/FR-001`).
-  defp module_edges(graph, files, sources, scanned, hashes, wiring, cache) do
-    listed = MapSet.new(files)
-    scans = scan_all(graph.root, scanned, hashes, cache)
+  defp module_edges(graph, lookup, sources, scanned, hashes, wiring, cache, raws \\ %{}) do
+    scans = scan_all(graph.root, scanned, hashes, lookup, cache, raws)
     defs = group(for {path, scan} <- scans, module <- scan.defs, do: {module, path})
     impls = group(for {path, scan} <- scans, target <- scan.impl_for, do: {target, path})
 
@@ -283,8 +305,7 @@ defmodule Gatehouse.Tests.Closure do
               Map.get(impls, module, [])
           end)
 
-        files = Enum.filter(scan.files, &MapSet.member?(listed, &1))
-        {path, (referenced ++ wired ++ files) |> Enum.uniq() |> List.delete(path)}
+        {path, (referenced ++ wired ++ scan.files) |> Enum.uniq() |> List.delete(path)}
       end)
 
     edges =
@@ -395,19 +416,23 @@ defmodule Gatehouse.Tests.Closure do
   """
   def closures_in(%Graph{mode: :node, reach: reach} = graph, tests) do
     {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
-
     starts = Map.new(walked, &{&1, node_starts(graph, &1)})
 
     reach
-    |> Reach.files_from(starts)
-    |> Map.new(fn {test, files} -> {test, with_globals(files, graph, test)} end)
-    |> Map.merge(Map.new(tree, &{&1, closure_in(graph, &1)}))
+    |> Reach.files_from(starts, always(graph, Map.keys(starts)))
+    |> Map.merge(file_closures(graph, tree))
   end
 
-  def closures_in(%Graph{} = graph, tests) do
-    tests
-    |> Task.async_stream(&{&1, closure_in(graph, &1)}, timeout: :infinity)
-    |> Map.new(fn {:ok, pair} -> pair end)
+  def closures_in(%Graph{} = graph, tests), do: file_closures(graph, tests)
+
+  defp file_closures(graph, tests) do
+    starts = Enum.map(tests, &[&1 | local_globals(graph, &1)])
+
+    [Marks.of(graph.edges, starts), always(graph, tests)]
+    |> marked()
+    |> Enum.to_list()
+    |> Marks.each(length(tests), fn _i, paths -> MapSet.new(paths) end)
+    |> then(&Map.new(Enum.zip(tests, &1)))
   end
 
   @doc """
@@ -627,15 +652,25 @@ defmodule Gatehouse.Tests.Closure do
 
   # A tagged test, and one with a line that lists the tree, walks it.
   defp tree_and_walkers(root, settings, tests) do
-    Enum.reduce(Enum.reverse(tests), {[], []}, fn test, {tree, walkers} ->
-      source = RawFile.read!(Path.join(root, test))
+    kinds =
+      tests
+      |> Enum.chunk_every(50)
+      |> Task.async_stream(&for(test <- &1, do: {test, kind(root, settings, test)}),
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, kinds} -> kinds end)
 
-      cond do
-        Regex.match?(settings.tree, source) -> {[test | tree], [test | walkers]}
-        settings.walk && Regex.match?(settings.walk, source) -> {tree, [test | walkers]}
-        true -> {tree, walkers}
-      end
-    end)
+    {for({test, :tree} <- kinds, do: test), for({test, kind} when kind != nil <- kinds, do: test)}
+  end
+
+  defp kind(root, settings, test) do
+    source = RawFile.read!(Path.join(root, test))
+
+    cond do
+      Regex.match?(settings.tree, source) -> :tree
+      settings.walk && Regex.match?(settings.walk, source) -> :walker
+      true -> nil
+    end
   end
 
   defp listing(graph, test), do: if(test in graph.walkers, do: [@listing_entry], else: [])
@@ -803,12 +838,14 @@ defmodule Gatehouse.Tests.Closure do
   defp helper(settings, test),
     do: Settings.in_app(Settings.app_dir(settings, test), "test/test_helper.exs")
 
-  defp local_globals(%Graph{root: root, settings: settings}, test) do
-    app = Settings.app_dir(settings, test)
+  defp local_globals(%Graph{apps: apps, settings: settings}, test),
+    do: Map.fetch!(apps, Settings.app_dir(settings, test))
 
-    for path <- [Settings.in_app(app, "mix.exs"), Settings.in_app(app, "test/test_helper.exs")],
-        RawFile.regular?(Path.join(root, path)),
-        do: path
+  defp app_globals(root, settings, tests) do
+    for app <- tests |> Enum.map(&Settings.app_dir(settings, &1)) |> Enum.uniq(), into: %{} do
+      paths = [Settings.in_app(app, "mix.exs"), Settings.in_app(app, "test/test_helper.exs")]
+      {app, Enum.filter(paths, &RawFile.regular?(Path.join(root, &1)))}
+    end
   end
 
   defp reach(edges, starts) do
@@ -923,13 +960,15 @@ defmodule Gatehouse.Tests.Closure do
 
   defp split(module), do: module |> Module.split() |> Enum.map(&String.to_atom/1)
 
-  defp scan_all(root, paths, hashes, cache) do
+  # `raws` holds the scans of sources parsed for another graph, by hash.
+  defp scan_all(root, paths, hashes, lookup, cache, raws) do
     cached = read_cache(cache)
+    known = Map.merge(raws, for({{@scan, hash}, raw} <- cached, into: %{}, do: {hash, raw}))
 
     {hits, misses} =
       paths
       |> Enum.map(&{&1, Map.fetch!(hashes, &1)})
-      |> Enum.split_with(fn {_path, hash} -> is_map_key(cached, {@scan, hash}) end)
+      |> Enum.split_with(fn {_path, hash} -> is_map_key(known, hash) end)
 
     parsed =
       misses
@@ -940,16 +979,22 @@ defmodule Gatehouse.Tests.Closure do
       |> Enum.map(fn {:ok, scan} -> scan end)
 
     scans =
-      Enum.map(hits, fn {path, hash} -> {path, hash, Map.fetch!(cached, {@scan, hash})} end) ++
-        parsed
+      Enum.map(hits, fn {path, hash} -> {path, hash, Map.fetch!(known, hash)} end) ++ parsed
 
     write_cache(cache, Map.new(scans, fn {_path, hash, raw} -> {{@scan, hash}, raw} end), cached)
 
-    scans
-    |> at_once(&for({path, _hash, raw} <- &1, do: {path, resolve_files(root, path, raw)}))
-    |> Map.new()
+    # ⚠️ A task gets a copy of what it is given, and the parse is the most of a scan.
+    files =
+      for({path, _hash, raw} <- scans, do: {path, Map.take(raw, [:strings, :embeds, :guards])})
+      |> at_once(&for({path, named} <- &1, do: {path, named_files(lookup, path, named)}))
+      |> Map.new()
+
+    Map.new(scans, fn {path, _hash, raw} ->
+      {path, raw |> Map.take([:defs, :refs, :impl_for]) |> Map.put(:files, files[path])}
+    end)
   end
 
+  # The scans, and what the module graph takes of the sources parsed for them, by hash.
   defp reach_all(root, paths, hashes, cache) do
     cached = read_cache(cache)
 
@@ -958,16 +1003,19 @@ defmodule Gatehouse.Tests.Closure do
       |> Enum.map(&{&1, Map.fetch!(hashes, &1)})
       |> Enum.split_with(fn {_path, hash} -> is_map_key(cached, {:reach, @reach_scan, hash}) end)
 
-    parsed =
+    {parsed, raws} =
       misses
       |> Task.async_stream(
         fn {path, hash} ->
-          {path, hash, Reach.parse(RawFile.read!(Path.join(root, path)), path)}
+          source = RawFile.read!(Path.join(root, path))
+          quoted = Code.string_to_quoted(source, emit_warnings: false)
+          {{path, hash, Reach.parse(source, path, quoted)}, {hash, parse_source(source, quoted)}}
         end,
         ordered: false,
         timeout: :infinity
       )
-      |> Enum.map(fn {:ok, scan} -> scan end)
+      |> Enum.map(fn {:ok, scans} -> scans end)
+      |> Enum.unzip()
 
     scans =
       Enum.map(hits, fn {path, hash} ->
@@ -976,7 +1024,7 @@ defmodule Gatehouse.Tests.Closure do
 
     fresh = Map.new(parsed, fn {_path, hash, scan} -> {{:reach, @reach_scan, hash}, scan} end)
     write_cache(cache, Map.merge(cached, fresh), cached)
-    Map.new(scans, fn {path, _hash, scan} -> {path, scan} end)
+    {Map.new(scans, fn {path, _hash, scan} -> {path, scan} end), Map.new(raws)}
   end
 
   defp read_cache(nil), do: %{}
@@ -1033,8 +1081,8 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
-  defp parse_source(source) do
-    case Code.string_to_quoted(source, emit_warnings: false) do
+  defp parse_source(source, quoted \\ nil) do
+    case quoted || Code.string_to_quoted(source, emit_warnings: false) do
       {:ok, ast} ->
         {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
 
@@ -1047,28 +1095,19 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
-  defp resolve_files(root, path, raw) do
-    root = Path.expand(root)
+  defp named_files(%Lookup{root: root} = lookup, path, raw) do
     full = Path.join(root, path)
     dir = Path.dirname(full)
 
     files =
       Enum.flat_map(raw.strings, fn literal ->
-        [Path.expand(literal, dir), Path.expand(literal, root)]
-        |> Enum.map(&regular_files(&1, root))
-        |> Enum.find([], &(&1 != []))
+        literal_files(lookup, [Path.expand(literal, dir), Path.expand(literal, root)])
       end) ++
-        Enum.flat_map(raw.embeds, &RawFile.wildcard(Path.join(dir, &1 <> ".heex"))) ++
-        Enum.filter([Path.rootname(full) <> ".html.heex"], &RawFile.regular?/1) ++
-        Enum.flat_map(Map.get(raw, :guards, []), &guarded_files(root, &1, dir))
+        Enum.flat_map(raw.embeds, &(Lookup.glob(lookup, Path.join(dir, &1 <> ".heex")) || [])) ++
+        Enum.filter([Path.rootname(path) <> ".html.heex"], &Lookup.listed?(lookup, &1)) ++
+        Enum.flat_map(Map.get(raw, :guards, []), &Lookup.guarded(lookup, &1, dir))
 
-    files =
-      files
-      |> Enum.map(&Path.relative_to(&1, root))
-      |> Enum.reject(&String.starts_with?(&1, ["/", ".."]))
-      |> Enum.uniq()
-
-    %{defs: raw.defs, refs: raw.refs, impl_for: raw.impl_for, files: files}
+    Enum.uniq(files)
   end
 
   # A `# guards: PATH` line naming one project file or directory, relative to the file's
@@ -1079,52 +1118,41 @@ defmodule Gatehouse.Tests.Closure do
     for [_, path] <- Regex.scan(~r/^\s*# guards: (\S+\/\S*)\s*$/m, source), do: path
   end
 
-  @doc false
-  def guarded_files(root, guard, dir) do
-    dir
-    |> Stream.iterate(&Path.dirname/1)
-    |> Enum.take_while(&(&1 == root or String.starts_with?(&1, root <> "/")))
-    |> Enum.map(&Path.expand(guard, &1))
-    |> Enum.find_value([], fn full ->
-      cond do
-        RawFile.regular?(full) ->
-          [full]
+  # ⚠️ A listed file is a regular file and only listed ones count, so the file system is
+  # asked only where a glob, a `config` directory or an unlisted file can answer.
+  defp literal_files(%Lookup{root: root} = lookup, [near, _far] = fulls) do
+    [rel_near, rel_far] = rels = Enum.map(fulls, &Path.relative_to(&1, root))
 
-        RawFile.dir?(full) ->
-          full |> Path.join("**") |> wildcard() |> Enum.filter(&RawFile.regular?/1)
-
-        true ->
-          nil
-      end
-    end)
-  end
-
-  defp regular_files(full, root) do
     cond do
-      String.contains?(full, "*") ->
-        full |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+      String.contains?(near, "*") ->
+        Enum.find_value(fulls, [], &Lookup.glob(lookup, &1))
 
-      config_dir?(full, root) ->
-        full |> Path.join("**") |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+      Lookup.listed?(lookup, rel_near) ->
+        [rel_near]
+
+      Enum.any?(rels, &("config" in Path.split(&1))) ->
+        Enum.find_value(fulls, [], &under(lookup, &1))
+
+      not Lookup.listed?(lookup, rel_far) or Lookup.regular?(lookup, near) ->
+        []
 
       true ->
-        Enum.filter([full], &RawFile.regular?/1)
+        [rel_far]
     end
   end
 
   # Only a directory under a `config` directory of the project stands for its
   # files (`testing/FR-1592`): any other directory a literal names is no edge.
-  defp config_dir?(full, root) do
+  defp under(%Lookup{root: root} = lookup, full) do
     rel = Path.relative_to(full, root)
 
-    not String.starts_with?(rel, ["/", ".."]) and "config" in Path.split(rel) and
-      RawFile.dir?(full)
-  end
-
-  defp wildcard(pattern) do
-    RawFile.wildcard(pattern)
-  rescue
-    ErlangError -> []
+    cond do
+      Lookup.listed?(lookup, rel) -> [rel]
+      Lookup.regular?(lookup, full) -> []
+      String.starts_with?(rel, ["/", ".."]) or "config" not in Path.split(rel) -> nil
+      Lookup.dir?(lookup, full) -> Lookup.glob(lookup, Path.join(full, "**"))
+      true -> nil
+    end
   end
 
   defp empty, do: %{defs: [], refs: [], impl_for: [], strings: [], embeds: [], guards: []}
