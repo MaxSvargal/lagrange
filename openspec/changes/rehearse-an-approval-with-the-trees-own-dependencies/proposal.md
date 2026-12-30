@@ -1,6 +1,6 @@
 ## Why
 
-A rehearsal of an approval in a clone of a product fails at its last step: the commit hook of the throwaway clone says that a dependency is not locked, while the same commit passes in the checkout. The clone holds `deps` as a link. A dependency with a path dependency of its own resolves that link, so `mix` sees two paths for one package. `Gatehouse.Clone.with_checkout/2` already gives its commands the real directory, but the approval started `git commit` without that environment, and the commit gate handed its shadow worktree the link.
+A rehearsal of an approval in a clone of a product fails at its last step: the commit hook of the throwaway clone says that a dependency is not locked, while the same commit passes in the checkout. The clone holds `deps` as a link. A dependency with a path dependency of its own resolves that link, so `mix` sees two paths for one package. `Gatehouse.Clone.with_checkout/2` already gives its commands the real directory, but the approval started `git commit` without that environment (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:570`), and the commit gate handed its shadow worktree the link (`packages/gatehouse/lib/gatehouse/commit_gate.ex:278`).
 
 ## What Changes
 

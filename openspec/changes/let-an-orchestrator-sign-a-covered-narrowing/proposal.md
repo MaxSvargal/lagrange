@@ -1,8 +1,8 @@
 ## Why
 
-A contract that asks for more than was built, with the difference already accepted in a change request, waits for a person to sign it. The person decided the matter when the request was accepted; the second signature adds a wait and no judgement. `verification/FR-1213` reserves every narrowing for a person, so a product whose owner hands this act to the orchestrator has no way to say so.
+A contract that asks for more than was built, with the difference already accepted in a change request, waits for a person to sign it. The person decided the matter when the request was accepted; the second signature adds a wait and no judgement. `verification/FR-1213` reserves every narrowing for a person (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:253`), so a product whose owner hands this act to the orchestrator has no way to say so.
 
-The person's own signature does not land either: the `readonly` step replays every approval as a plain one, which refuses a narrowing, so it reports the signed `contract.yaml` as an edit. A signature takes one change a call, so a batch of them costs a commit and a gate each.
+The person's own signature does not land either: the `readonly` step replays every approval as a plain one (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve_replay.ex:129`), which refuses a narrowing, so it reports the signed `contract.yaml` as an edit. A signature takes one change a call, so a batch of them costs a commit and a gate each.
 
 ## What Changes
 
