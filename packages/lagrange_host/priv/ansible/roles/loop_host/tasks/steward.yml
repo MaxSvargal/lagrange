@@ -23,6 +23,24 @@
     generate_ssh_key: false
   when: lagrange_steward_create_account | bool
 
+# `lagrange-as` puts the toolchain in front of the system's PATH and the account's ~/.local/bin in front of that, so a
+# landing the pass starts would find the plain mix and no dependencies (deployment/FR-12306).
+- name: With a check host, the directory of the steward's own commands
+  ansible.builtin.file:
+    path: "{{ lagrange_steward_home }}/.local/bin"
+    state: directory
+    owner: "{{ lagrange_steward_account if lagrange_steward_create_account | bool else omit }}"
+    mode: "0755"
+  when: lagrange_check_hosts | length > 0
+
+- name: With a check host, the mix of the loop host is first on the steward's PATH
+  ansible.builtin.file:
+    src: "{{ lagrange_loop_mix }}"
+    dest: "{{ lagrange_steward_home }}/.local/bin/mix"
+    state: link
+    force: true
+  when: lagrange_check_hosts | length > 0
+
 - name: The steward's checkout, cloned from the mirror, kept on its branch and compiled, as the steward
   ansible.builtin.import_tasks: steward_checkout.yml
 

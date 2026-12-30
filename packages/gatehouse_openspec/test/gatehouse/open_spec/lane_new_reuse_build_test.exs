@@ -259,5 +259,39 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
              [root, Path.join(root, "packages/hooks/lib/hooks.ex"), root]
 
     refute "Elixir.Still.beam" in changed(wt, main)
+    still = Path.join(wt, "_build/test/lib/prod/ebin/Elixir.Still.beam")
+    assert {:ok, info} = Gatehouse.CodePath.compile_info(still)
+    assert to_string(info[:source]) == Path.join(root, "lib/still.ex")
+  end
+
+  test "a lane from a build whose modules name a third checkout names its own sources",
+       %{tmp_dir: dir} do
+    main = checkout(dir)
+    ebin = "_build/test/lib/prod/ebin"
+    own = compiled_from(main, "#{ebin}/Elixir.Still.beam", "/gone/lib/still.ex")
+    made = compiled_from(main, "#{ebin}/Elixir.Prod.beam", "/gone/deps/hooks/lib/hooks.ex")
+    wt = Path.join(dir, "wt/third")
+    assert {:ok, ^wt} = LaneNew.create(main, "third", base: "local", dir: wt, no_ready: true)
+
+    for {{beam, binary}, source} <- [{own, "lib/still.ex"}, {made, "deps/hooks/lib/hooks.ex"}] do
+      assert {:ok, info} = Gatehouse.CodePath.compile_info(Path.join(wt, beam))
+      assert to_string(info[:source]) == Path.join(Warm.physical(wt), source)
+      assert Gatehouse.CodePath.md5(Path.join(wt, beam)) == {:ok, :beam_lib.md5(binary) |> md5()}
+      assert File.read!(Path.join(main, beam)) == binary
+    end
+  end
+
+  defp md5({:ok, {_module, md5}}), do: md5
+
+  defp compiled_from(root, beam, source) do
+    path = Path.join(root, beam)
+    {:ok, _module, chunks} = :beam_lib.all_chunks(String.to_charlist(path))
+    info = :erlang.term_to_binary(source: String.to_charlist(source))
+
+    {:ok, binary} =
+      :beam_lib.build_module(List.keyreplace(chunks, ~c"CInf", 0, {~c"CInf", info}))
+
+    File.write!(path, binary)
+    {beam, binary}
   end
 end

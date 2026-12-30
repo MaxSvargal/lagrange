@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.lane.new` names the lane's own files as the sources of the modules it copies, and compiles again a module that embeds templates (`testing/FR-9176`): a lane's gate key read the source in the checkout the build came from.
 - `mix gatehouse.openspec.approve` names every gap of a draft's metric, contract, proposed contract and forward review in one refusal (`verification/FR-12275`).
 - The steps the session hook detaches wait for a seat by a bound of their own (`LAGRANGE_MIX_MAX_WAIT_S`, 7200): `mix gatehouse.lane.new` from an agent's shell on a busy host left the lane unprepared (`deployment/FR-12264`).
 - `mix gatehouse.lane.new NAME --account ACCOUNT` copies the build and prepares the lane as the account that works in it (`testing/FR-12277`): no second copy to `_build/as-ACCOUNT`, no build root to set.
