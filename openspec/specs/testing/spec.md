@@ -3560,7 +3560,9 @@ reached and the record holds an unreached red of the same file on another
 tree, the run SHALL quarantine the file with the two trees, their messages
 and the tracked item `unrelated-red/<file>`, and SHALL take its lane's
 verdict from its other files. A reached red SHALL fail whatever the file's
-history. `mix gatehouse.quarantine` SHALL list each quarantined file.
+history. An empty diff SHALL count as reaching every file, so a run on the
+base's own tree SHALL quarantine none and SHALL fail for each red file.
+`mix gatehouse.quarantine` SHALL list each quarantined file.
 
 #### Scenario: the second unrelated red quarantines the file {#testing/FR-2080/S1}
 - **GIVEN** a file red on tree A, whose diff does not reach it
@@ -3576,6 +3578,11 @@ history. `mix gatehouse.quarantine` SHALL list each quarantined file.
 - **GIVEN** a file with no recorded red
 - **WHEN** it is red on a tree whose diff does not reach it
 - **THEN** it is counted red and its red is recorded for the next run
+
+#### Scenario: a red on the base's own tree counts every time {#testing/FR-2080/S4}
+- **GIVEN** a file quarantined by reds on two lanes
+- **WHEN** it is red in two proofs of `main`, each at another commit of `main`
+- **THEN** both proofs count it red
 
 ### Requirement: `testing/FR-9177` - a lane is seeded from a current build of its sibling
 
@@ -6722,3 +6729,63 @@ Each guard a canary product runs over its Lagrange dependency SHALL be listed in
 - **GIVEN** a canary product whose failing test reads `deps/lagrange` and has no row
 - **WHEN** the canary reports that product
 - **THEN** its line names the test as an unmirrored guard
+
+### Requirement: `testing/FR-12211` - a silent step gets four silences under overload
+
+While a gate runs, a step whose silence passed the limit of `testing/FR-9173` SHALL run on when the highest load of the seat over that silence was at or over the seat's ceiling, and SHALL be stopped as that requirement says once its silence passed four times the limit. The message SHALL name the limit that ended the step. When no load was read, one limit SHALL count.
+
+#### Scenario: a silent step on an overloaded seat runs to its end {#testing/FR-12211/S1}
+- **GIVEN** a silence of 0.6 s and a seat over its ceiling
+- **WHEN** a step prints nothing for 1.2 s and ends
+- **THEN** the step passes
+
+#### Scenario: a hung step on an overloaded seat is stopped after four silences {#testing/FR-12211/S2}
+- **GIVEN** a silence of 0.6 s and a seat over its ceiling
+- **WHEN** a step waits 60 s printing nothing
+- **THEN** it is stopped and failed after 2.4 s or more, and its message names the longer limit
+
+#### Scenario: the load over the silence decides {#testing/FR-12211/S3}
+- **GIVEN** a seat with ceiling 21 whose load was 30 and fell to 1
+- **WHEN** the gate asks for the time before the fall and for the time after it
+- **THEN** the seat was busy over the first and not over the second
+
+### Requirement: `testing/FR-12276` - a loop test waits for its event, not for a time
+
+A test of a turn's start, of a turn that must not start or of a unit's stop SHALL wait for that event, or for the end of the process that would give it, bounded by the test's own timeout alone. A test that reads a host profile SHALL name its database, so that no test probes another server or starts one.
+
+#### Scenario: a turn that must not start {#testing/FR-12276/S1}
+- **GIVEN** a turn that waits for a slot of a full or paused provider
+- **WHEN** the test asks whether it starts
+- **THEN** the answer is read after the turn has looked for a slot again, and a turn that ended fails the test with its reason
+
+#### Scenario: a host with no database server and no Docker {#testing/FR-12276/S2}
+- **GIVEN** a seat where `localhost` holds no loop database and Docker does not answer
+- **WHEN** the parity scenario runs `setup`
+- **THEN** it uses the run's own database and passes
+
+### Requirement: `testing/FR-12200` - a template build that lost its database is the seat's fault
+
+When a test template build fails and its error names a lost database
+connection and no refusal of the server, the run SHALL build the template
+once more on a test server it asks for again. When that build loses its
+connection too, the run SHALL end with an error that names the seat, not
+the tree, and the loop SHALL read it as an environment fault with no finding
+for the coder.
+
+#### Scenario: a build that lost its connection {#testing/FR-12200/S1}
+- **WHEN** a template build ends in an error that names a lost connection
+- **THEN** the error raised is the connection's, says that the seat is red, and names no red tree
+
+#### Scenario: a refusal of the server beside a lost connection {#testing/FR-12200/S2}
+- **WHEN** a template build's error names both a refusal of the server and a lost connection
+- **THEN** the tree is red, as for any migration that does not build
+
+#### Scenario: the loop reads the loss {#testing/FR-12200/S3}
+- **GIVEN** a gate whose run lost the template build twice, and one whose second build passed
+- **WHEN** the loop judges each
+- **THEN** the first is an environment fault with no finding, and the second keeps the verdict of its own steps
+
+#### Scenario: one loss is built again {#testing/FR-12200/S4}
+- **GIVEN** a template build that loses its connection once, and one that loses it twice
+- **WHEN** a run asks for its database
+- **THEN** the first run gets it after two builds, and the second ends after two builds with the connection's error

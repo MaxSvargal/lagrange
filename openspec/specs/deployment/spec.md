@@ -2272,7 +2272,7 @@ When a run that refreshed ends green, its verdict row SHALL name the merge R as 
 
 ### Requirement: `deployment/FR-12260` - a loop host converges itself from the landed main of the mirror it names
 
-When `lagrange_loop_self_converge` names a mirror row, the post-receive hook of that mirror SHALL write the sha a push moved `main` to into the request directory, which only the loop owner may write, and SHALL write nothing for a pusher who may not. A root oneshot unit SHALL take the newest request and SHALL refuse a sha the mirror's `main` does not hold, one that does not descend from the commit the host was last converged to, and a request that is no hex sha. When neither `packages/*/priv/ansible` nor `services.env` differs between the two commits, it SHALL move only the `commit` line of the host's source record. Otherwise it SHALL run the play an operator's converge left on the host, with the roles of the landed commit and the tags `base` and `loop_host`. Each accepted or refused sha SHALL end in one `converge` verdict row. A refusal or a failed play SHALL be red and SHALL fail the unit, and the converged commit SHALL stay as it was. A request written during a run SHALL cost one more run, at the newest sha.
+When `lagrange_loop_self_converge` names a mirror row, the post-receive hook of that mirror SHALL write the sha a push moved `main` to into the request directory, which only the loop owner may write, and SHALL write nothing for a pusher who may not. A root oneshot unit SHALL take the newest request and SHALL refuse a sha the mirror's `main` does not hold, one that does not descend from the commit the host was last converged to, and a request that is no hex sha. It SHALL run the play an operator's converge left on the host, with the roles of the landed commit and the tags `base` and `loop_host`. When neither `packages/*/priv/ansible` nor `services.env` differs between the two commits, it SHALL run only the tasks of that play that bring the steward's own checkout to the landed commit and compile it, because the steward runs from that code, and SHALL move the `commit` line of the host's source record. Each accepted or refused sha SHALL end in one `converge` verdict row. A refusal or a failed play SHALL be red and SHALL fail the unit, and the converged commit SHALL stay as it was. A request written during a run SHALL cost one more run, at the newest sha.
 
 #### Scenario: a landed role runs the kept play with the roles of that commit {#deployment/FR-12260/S1}
 - **GIVEN** a host converged to the first commit of its mirror's main, and a landed commit that changes a role file
@@ -2282,7 +2282,7 @@ When `lagrange_loop_self_converge` names a mirror row, the post-receive hook of 
 #### Scenario: a landing that changes no role moves the source record alone {#deployment/FR-12260/S2}
 - **GIVEN** the same host and a landed commit that changes only `lib/`
 - **WHEN** the unit takes the request
-- **THEN** no play runs, the `commit` line of the source record names the landed commit, and the row is green
+- **THEN** the only play is that of the steward's checkout, the `commit` line of the source record names the landed commit, and the row is green
 
 #### Scenario: a commit main lacks and one behind the converged commit are refused {#deployment/FR-12260/S3}
 - **GIVEN** requests that name a commit only a lane branch holds, the commit before the converged one, and shell text
@@ -5303,3 +5303,244 @@ The log step of `lagrange-disk-keeper` (`deployment/FR-1682`) SHALL look for `*.
 - **GIVEN** under a log directory, 20-day-old logs at its top, in `tmp/lane/` and in `x/y/`, a log 1 day old at its top, a worktree `wt` holding a `.git` file, old logs in `wt`, `wt/a`, `wt/deps/x` and `wt/a/b/c/d/e`, an unreadable directory `wt/locked`, and old logs in `x/y/z`, `x/y/z/w`, `x/node_modules`, `x/_build` and `x/deps`
 - **WHEN** the keeper runs
 - **THEN** the three old logs near the top are gone, every other log remains, no step fails and no `Permission denied` is printed, so the worktree was not walked
+
+### Requirement: `deployment/FR-12307` - a run cut before its end counts at the fallback of its gate at least
+
+Where `deployment/FR-12301` reads the rows of `LANE_GATE_LOGS/runs.tsv`, a row whose OOM column holds `-`, which is a run that ended before its unit read its own cost, SHALL count at its recorded memory or at the fallback of `deployment/FR-1586` for its gate, whichever is larger. A row of a run that ended by itself, and a row without that column, SHALL count as before.
+
+#### Scenario: cut runs do not lower the expected memory {#deployment/FR-12307/S1}
+- **GIVEN** `MemAvailable` of 9000 MB and five recorded `precommit` runs with 3300 MB anonymous and `-` in the OOM column
+- **WHEN** a `precommit` bundle arrives with a seat free
+- **THEN** it exits 75 with `under the peak 6144 MB`; with 7000 MB in those rows it says `under the peak 7000 MB`
+
+#### Scenario: a run that ended by itself counts as recorded {#deployment/FR-12307/S2}
+- **GIVEN** the same memory and rows with 0 in the OOM column
+- **WHEN** a `precommit` bundle arrives with a seat free
+- **THEN** it is admitted
+
+### Requirement: `deployment/FR-12306` - the steward's commands go through the mix of the loop host
+
+On a loop host with a check host the role SHALL give the account of the steward the mix of the loop host (`deployment/FR-1676`) in its `~/.local/bin`, as it gives it to each loop account, so that a `mix` the steward's pass starts by name (`coding-loop/FR-12438`) is that mix also behind `mise exec`. On a loop host without a check host the role SHALL leave the account's `~/.local/bin` as it is.
+
+#### Scenario: a mix the steward starts is the host's {#deployment/FR-12306/S1}
+- **GIVEN** a loop host with a check host, converged with the steward enabled
+- **WHEN** the steward's account starts `mix` with its `~/.local/bin` in front and the toolchain's directory after it
+- **THEN** the mix of the loop host runs, not the toolchain's
+
+#### Scenario: a host with no check host keeps the plain mix {#deployment/FR-12306/S2}
+- **GIVEN** a loop host with no check host, converged with the steward enabled
+- **WHEN** the steward's account starts `mix`
+- **THEN** the toolchain's mix runs
+
+### Requirement: `deployment/FR-12275` - the steward reads the host profile of the loops it serves
+
+The loop_host role SHALL name the host profile it writes for the loops' owner in the steward's environment as `LAGRANGE_LOOP_HOST`, so that a steward pass reads the same `lane_reports` as the loops. A `LAGRANGE_LOOP_HOST` in `lagrange_steward_env` SHALL take its place.
+
+#### Scenario: the steward's environment names the owner's profile {#deployment/FR-12275/S1}
+- **GIVEN** a loop host whose loops run as `dev1`
+- **WHEN** the role writes the steward's environment
+- **THEN** it holds `LAGRANGE_LOOP_HOST=/home/dev1/.config/lagrange/loop_host.exs`, and a value of `lagrange_steward_env` comes after it
+
+### Requirement: `deployment/FR-12276` - a seat's build reads the seat's own deps
+
+Before `lagrange-lane-gate` starts a run, it SHALL lead each `priv`, `include` and `src` link of the seat's build that
+leads to the same directory of the same dep outside the seat to that directory under the seat's own `deps`, when the
+seat holds it, whether or not the old target still exists. It SHALL print how many links it moved, and nothing when it
+moved none. A link that leads elsewhere SHALL stay as it is.
+
+#### Scenario: a link into a removed deps cache {#deployment/FR-12276/S1}
+- **GIVEN** a seat whose build links `html/priv` into a deps cache that was removed, `live/include` into one that stands, and `local/priv` to a directory that is no dep
+- **WHEN** a run starts on the seat, and then a second one
+- **THEN** both dep links lead to the seat's own `deps`, `local/priv` is unchanged, the first run says it moved 2 links and the second says nothing
+
+### Requirement: `deployment/FR-12274` - a seat run commits as its sender and leaves a repository's own identity alone
+
+`lagrange-mix` SHALL send the caller's git identity as a record of the run, never as `GIT_AUTHOR_*` or `GIT_COMMITTER_*`. The seat SHALL give it to the command as its global git configuration, which includes the global configuration of the seat's account, and SHALL remove that file when the command ends.
+
+#### Scenario: a repository with its own identity keeps it {#deployment/FR-12274/S1}
+- **GIVEN** a command that makes a repository, sets its `user.name` and `user.email` and commits
+- **WHEN** it runs on a seat
+- **THEN** the commit's author and committer are the repository's, the seat account's own settings still read, and neither variable is set
+
+#### Scenario: a commit in the sent tree is the sender's {#deployment/FR-12274/S2}
+- **GIVEN** a seat whose account has an identity of its own
+- **WHEN** a command commits in the sent tree
+- **THEN** the commit that comes back names the sender as author and committer
+
+### Requirement: `deployment/FR-12291` - heavy timers of a loop host never start in the same minute
+
+The `loop_host` role SHALL give each of its heavy timers (the canary, the repack, the disk keeper, the sweep of `/tmp`, the full proof, the dependency check, the seat prune, the scratch sweep, the waste pass and the two reviews) a start of its own, so that by the defaults no two of them, their random delay included, start in one minute of any day. A heavy timer with a random delay SHALL keep the same delay at every start.
+
+#### Scenario: two heavy timers never share a minute {#deployment/FR-12291/S1}
+- **GIVEN** the role's default schedules
+- **WHEN** the timers are rendered
+- **THEN** the minutes one heavy timer may start in hold no minute of another
+
+#### Scenario: the accounts of one timer stay apart {#deployment/FR-12291/S2}
+- **GIVEN** a heavy timer with a random delay, which each account has
+- **WHEN** it is rendered
+- **THEN** the delay is fixed for the host, the account and the timer
+
+### Requirement: `deployment/FR-12292` - a self converge waits for free memory
+
+Before it takes a request, `lagrange-self-converge` SHALL wait while the host's available memory is under `lagrange_loop_self_converge_free_mb` (default 4096), for at most `lagrange_loop_self_converge_wait_s` seconds (default 900), and SHALL then converge. It SHALL print one line when it starts to wait and one when it goes on, each with the memory it read. Memory it cannot read SHALL NOT make it wait. After the wait it SHALL take the newest request.
+
+#### Scenario: a converge waits until memory is free {#deployment/FR-12292/S1}
+- **GIVEN** a request and a host with 1000 MB available, under the bound of 4096 MB
+- **WHEN** the available memory rises over the bound
+- **THEN** the play runs once, for the newest request, and the log names the memory it waited for
+
+#### Scenario: a host that stays short of memory still converges {#deployment/FR-12292/S2}
+- **GIVEN** a host that stays under the bound
+- **WHEN** the longest wait is over
+- **THEN** the play runs and the log says it goes on with too little free memory
+
+### Requirement: `deployment/FR-12293` - the health probe lists the killed lanes
+
+The probe of `lagrange-health-units` SHALL write, for each account, `lanes-ACCOUNT.txt` with one line for each `lane-NAME.service` whose last end of the last six hours was a failure and that is not active: the unit, the Unix time of that end and systemd's line about it. The steward's unit SHALL pass the directory of these files to the steward.
+
+#### Scenario: a killed lane is listed and a running one is not {#deployment/FR-12293/S1}
+- **GIVEN** two lanes the OOM killer ended, one of which runs again
+- **WHEN** the probe runs
+- **THEN** the file holds one line, for the lane that does not run, with the time and `Failed with result 'oom-kill'`
+
+### Requirement: `deployment/FR-12294` - a lane has the OOM score of a loop run
+
+The `loop_host` role SHALL give every `lane-NAME.service` of a loop account `OOMScoreAdjust=500`, the score of a loop run, by a drop-in the user manager applies to each unit of that name, whoever starts it.
+
+#### Scenario: a lane unit takes the score of a loop run {#deployment/FR-12294/S1}
+- **GIVEN** a loop account
+- **WHEN** the role writes the account's slices
+- **THEN** the drop-in of `lane-*.service` holds the score a loop run starts with, and the user manager reads it
+
+### Requirement: `deployment/FR-12301` - a run is counted at the anonymous memory its gate used
+
+The expected memory of a run of `lagrange-lane-gate REPO GATE`, wherever `deployment/FR-1586`, `deployment/FR-9174` and
+`deployment/FR-9392` count its expected peak, SHALL come from the anonymous memory in the rows of
+`LANE_GATE_LOGS/runs.tsv`, a row that holds none counting at its peak. It SHALL be the 95th percentile of the last 20
+rows of the repository and gate, and never the single largest of three rows or more; with no such row, the 95th
+percentile of the last 40 of the repository and the gate's kind once ten are recorded; else the fallback of
+`deployment/FR-1586`. The growth still due of an admitted run SHALL be its expected memory less the anonymous memory of
+its unit, and less the unit's `MemoryCurrent` when the unit's memory statistics do not read. The memory reserve, the
+memory floor and the pressure bounds SHALL stay as they are.
+
+#### Scenario: page cache is not counted {#deployment/FR-12301/S1}
+- **GIVEN** `MemAvailable` of 9000 MB, a reserve of 4096 MB, and five recorded `precommit` runs with a peak of 6200 MB and 3300 MB anonymous
+- **WHEN** a `precommit` bundle arrives with a seat free
+- **THEN** it is admitted; with the same rows holding `-` for the anonymous memory it exits 75 with `under the peak 6200 MB`
+
+#### Scenario: one odd run does not hold the next ones off {#deployment/FR-12301/S2}
+- **GIVEN** `MemAvailable` of 9000 MB and five recorded `precommit` runs with 3300 MB anonymous, one of them 18369 MB
+- **WHEN** a `precommit` bundle arrives with a seat free
+- **THEN** it is admitted; with two runs of 18369 MB it exits 75 with `under the peak 18369 MB`
+
+#### Scenario: an admitted run is owed its anonymous memory {#deployment/FR-12301/S3}
+- **GIVEN** an admitted run expected at 6000 MB whose unit holds 5500 MB, 1000 MB of it anonymous, and `MemAvailable` of 12000 MB
+- **WHEN** a `precommit` bundle whose gate used 3300 MB arrives
+- **THEN** it exits 75 with `less 5000 MB still due to admitted runs`
+
+### Requirement: `deployment/FR-12302` - a landing waits for the host before every lane check
+
+The mix of a loop host (`deployment/FR-1676`) SHALL ask the first check host again with `--wait` for a run of class
+`land` that no check host took, so the landing waits there as `coding-loop/FR-2229` says instead of asking anew. While
+an attached landing waits for the host, every lane claim of any other repository of the account SHALL be refused with
+`a landing of REPO waits for the host and goes first`, for at most `LANE_GATE_LAND_HOLD_S` seconds (default 1800) from
+the start of that wait. A run that holds a seat SHALL go on.
+
+#### Scenario: a lane of another repository lets the landing in {#deployment/FR-12302/S1}
+- **GIVEN** a landing of `demo` that waits for the memory of the host
+- **WHEN** a lane claim of `other`, the same account's, arrives
+- **THEN** it exits 75 with `a landing of demo waits for the host and goes first`, and once the landing has ended a lane claim of `other` runs
+
+#### Scenario: the hold ends {#deployment/FR-12302/S2}
+- **GIVEN** the landing of S1 with `LANE_GATE_LAND_HOLD_S=0`
+- **WHEN** a lane claim of `other` arrives
+- **THEN** it runs
+
+#### Scenario: a landing command asks to wait {#deployment/FR-12302/S3}
+- **GIVEN** a loop host whose check host refuses the first claim
+- **WHEN** `mix test` runs with `LAGRANGE_MIX_CLASS=land`, then with no class
+- **THEN** the landing's second claim carries `--wait`, and no claim of the lane's does
+
+### Requirement: `deployment/FR-12309` - the steward's git reads the mirror rewrites
+
+Where the loop host role makes the steward's account, that account's git config SHALL include the rewrites file of the
+rows' `git_insteadof` urls (`deployment/FR-302`), before the steward's checkout is compiled. With no url listed, no
+include SHALL be added.
+
+#### Scenario: the steward fetches from the mirror {#deployment/FR-12309/S1}
+- **GIVEN** a row whose `git_insteadof` lists a url of another row's repository
+- **WHEN** the host is converged
+- **THEN** that url resolves to the mirror for the steward's account, a second converge changes nothing, and where the role makes no steward account its config is left as it was
+
+### Requirement: `deployment/FR-12271` - the seat queue is read by one command from any account
+
+`lagrange-lane-gate REPO queue [--json]` SHALL list each held seat of REPO and each waiting run in the order of admission, with its gate, class, tree and the seconds since it began, and for a waiting run the refusal of its last look and the resource that refused: `seats`, `memory`, `load`, `pressure`, `promise` (the run would fit without the growth still due to admitted runs) or `order` (a run that goes first). A mix gate SHALL be shown by its task without its arguments. An account with no settings for REPO SHALL read the values it needs from the owner's file without running it and without sudo. The command SHALL take no seat, write nothing and remove nothing.
+
+#### Scenario: a held seat and two waiting runs {#deployment/FR-12271/S1}
+- **GIVEN** the one seat is held, and an attached and a detached run wait
+- **WHEN** `queue` runs, and `queue --json`
+- **THEN** both name the holder with its gate and tree, and each waiting run with its place, its age and that every seat is busy
+
+#### Scenario: the resource of each refusal {#deployment/FR-12271/S2}
+- **GIVEN** runs refused for memory, load, pressure, a promise to admitted runs and a landing that goes first
+- **WHEN** `queue --json` runs
+- **THEN** each row names its own resource and the text of its refusal
+
+#### Scenario: an account with no settings {#deployment/FR-12271/S3}
+- **GIVEN** an account without settings for REPO, an owner's settings it can read, and queue entries of runs that are gone
+- **WHEN** it runs `queue --json`
+- **THEN** it gets the holders, no command of the settings file has run, and every file of the queue is as before
+- **AND** with no settings to read the command exits 2 and says the host has no seats of REPO
+
+### Requirement: `deployment/FR-12273` - the gate's rules and a commit without code are answered in the caller's tree
+
+`lagrange-mix` SHALL run `gatehouse.openspec.gate_export` in the caller's own tree as `deployment/FR-9364` sets for a command that reads only the source tree. It SHALL run `gatehouse.openspec.task_commit` there too while every staged file is a Markdown file or a YAML file under `openspec/`, the repository's hooks choosing the steps. A commit with any other staged file SHALL go to a seat.
+
+#### Scenario: the export of the gate's rules asks no seat {#deployment/FR-12273/S1}
+- **GIVEN** every seat of the repository held and a build of the task in the caller's tree
+- **WHEN** `gatehouse.openspec.gate_export` runs through the shim
+- **THEN** it runs at once in the caller's tree and exits with the task's exit
+
+#### Scenario: a commit of ticks asks no seat, a commit of code does {#deployment/FR-12273/S2}
+- **GIVEN** the seats of S1, and a staged `tasks.md` and `.openspec.yaml`
+- **WHEN** `gatehouse.openspec.task_commit` runs through the shim, and again with a staged `.ex` file beside them
+- **THEN** the first runs at once in the caller's tree, and the second waits for a seat
+
+### Requirement: `deployment/FR-12263` - a command the warm run starts runs beside it
+
+A mix command that a run in the loop host's warm checkout starts in that
+checkout SHALL run there at once, with no seat, no queue and no turn of its
+own, while that run lives. Any other command SHALL take its usual route.
+
+#### Scenario: a nested command {#deployment/FR-12263/S1}
+- **GIVEN** a light gate that runs in the warm checkout because every seat is busy
+- **WHEN** it starts another mix command there
+- **THEN** the command runs in the warm checkout at the run's low priority and no seat is asked
+
+#### Scenario: a command that is not nested {#deployment/FR-12263/S2}
+- **WHEN** a command carries the mark of a live local run outside the warm checkout, or the mark of an ended one inside it
+- **THEN** it asks the check host for a seat
+
+### Requirement: `deployment/FR-2204` - a steward pass runs a prebuilt tree and takes no build lock
+
+The converge SHALL compile the steward's checkout, when its HEAD or `mix.lock` moved, into a build directory named by that HEAD. The steward's, health and waste units SHALL run on the build directory of the checkout's HEAD without compiling or checking dependencies, and SHALL NOT take Mix's build lock. A unit whose build directory is missing SHALL not start, naming the directory.
+
+#### Scenario: the units run the HEAD's build without compiling {#deployment/FR-2204/S1}
+- **GIVEN** the rendered `loop_host` role for a host with the steward
+- **WHEN** the steward, health and waste unit files are read
+- **THEN** each sets the build path of the checkout's HEAD and starts its task without compiling or checking dependencies
+
+#### Scenario: two passes at once do not wait on each other {#deployment/FR-2204/S2}
+- **GIVEN** a checkout compiled into its HEAD's build directory and another process holding Mix's build lock of the checkout
+- **WHEN** a steward pass starts as its unit starts it
+- **THEN** the pass ends within its own run time and never waits on the lock
+
+### Requirement: `deployment/FR-2205` - the steward's units run through `lagrange-as`
+
+Every unit the `loop_host` role writes for the steward's account SHALL start its commands through `lagrange-as` with that account, so mise's state and cache are under the account's home.
+
+#### Scenario: a steward unit's command goes through the helper {#deployment/FR-2205/S1}
+- **GIVEN** the rendered `loop_host` role for a host with the steward
+- **WHEN** the steward, health and waste unit files are read
+- **THEN** every `ExecStart` and `ExecCondition` starts with the `lagrange-as` path and the steward's account

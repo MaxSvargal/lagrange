@@ -3421,12 +3421,17 @@ records its next event.
 
 ### Requirement: `coding-loop/FR-2070` - a superseded failed landing leaves the queue
 
-The watch SHALL take out of the land queue each entry whose newest landing outcome failed and that no waiting hand-off (`coding-loop/FR-155`) names, SHALL remove its lane and SHALL keep its branch. An entry under the train's intake prefix SHALL be left to the intake.
+The watch SHALL take out of the land queue each entry whose newest landing outcome failed and that no waiting hand-off (`coding-loop/FR-155`) names, SHALL remove its lane and SHALL keep its branch. An entry under the train's intake prefix SHALL be left to the intake. An entry whose recorded owner is a live process SHALL stay in the queue with its lane: its lane is the slot of the run that lands one task (`coding-loop/FR-10309`), and that run settles it.
 
 #### Scenario: a failed entry a newer hand-off of its change took over leaves the queue {#coding-loop/FR-2070/S1}
 - **GIVEN** a queued hand-off whose lane is gone and whose landing failed, and a newer hand-off of the same change
 - **WHEN** the watch settles the hand-offs
 - **THEN** the land queue is empty
+
+#### Scenario: a failed entry whose run still lives {#coding-loop/FR-2070/S2}
+- **GIVEN** a queued entry that names a live process as its owner and whose landing failed, and a newer hand-off of the same change
+- **WHEN** the watch settles the hand-offs
+- **THEN** the entry stays in the land queue and its lane stays on disk
 
 ### Requirement: `coding-loop/FR-1992` - a run whose owner is gone frees its slot in one tick
 
@@ -6035,13 +6040,23 @@ watch's toolchain mix checks at boot; with no such `mix` it SHALL fail naming th
 
 ### Requirement: `coding-loop/FR-1948` - a running loop keeps the code it started with
 
-A loop run SHALL NOT load a module compiled after it started, and a run
-whose checkout moved under it SHALL stop at its next safe point with the
-restart exit rather than fail inside a landing.
+At its start a loop run SHALL load its own code: every module of the loop's
+application and of the applications it depends on, and each module that the
+product's `.gatehouse.exs` or the environment of those applications names,
+with the modules that one calls by name. It SHALL NOT load the other modules
+of the product's build then. A loop run SHALL NOT load a module of its own
+code compiled after it started, and a run whose checkout moved under it SHALL
+stop at its next safe point with the restart exit rather than fail inside a
+landing.
 
 #### Scenario: the checkout is rebuilt under a live run {#coding-loop/FR-1948/S1}
 - **WHEN** a run is alive and its checkout is moved and recompiled, adding a module the run's next step calls
 - **THEN** the run's next step either runs the code it started with or the run exits with the restart code before the step, and no `UndefinedFunctionError` occurs
+
+#### Scenario: a module that no run calls stays on disk {#coding-loop/FR-1948/S2}
+- **GIVEN** a build that holds the loop's applications and one more application, which no configuration names
+- **WHEN** a run starts
+- **THEN** every module of the loop's application is loaded, and no module of the other application is
 
 ### Requirement: `coding-loop/FR-790` - an answer keeps the run's uncommitted files and names them
 
@@ -10562,7 +10577,15 @@ runs at once on the machine; an unset limit SHALL show the default of
 `coding-loop/FR-321`, marked as a default. The loop SHALL start a coder
 turn only when the `lanes:` of its host or account leave room
 (`coding-loop/FR-140`), and otherwise wait, marked in `status` with what
-holds it. Neither limit SHALL cut short a turn in progress.
+holds it. Neither limit SHALL cut short a turn in progress. A loop's wait for a
+turn slot or a gate check's wait for a heavy-run slot (`testing/FR-935`)
+SHALL last at most 60 minutes. When a turn slot wait runs out the loop
+SHALL record the wait as a run event naming what held it, keep its
+branch, and exit with status 75, and its unit (`coding-loop/FR-262`)
+SHALL start it again from that branch. When a gate check's heavy-run
+wait runs out, the check's own run SHALL exit 75 as before, and the loop
+SHALL record the wait as a run event naming what held it, keep its
+branch and park `waiting` on the seat (`coding-loop/FR-1511`).
 
 #### Scenario: one turn at a time {#coding-loop/FR-012/S1}
 - **GIVEN** `lanes:` set to 1, and two loops on two changes
@@ -10573,6 +10596,11 @@ holds it. Neither limit SHALL cut short a turn in progress.
 - **GIVEN** two coder turns running and `lanes:` set to 2
 - **WHEN** a person lowers `lanes:` to 1
 - **THEN** both turns and their checks complete, and the next turn starts only when one turn is left running
+
+#### Scenario: a wait that runs out exits 75 {#coding-loop/FR-012/S4}
+- **GIVEN** a loop waiting for a turn slot, another for a heavy-run slot and another for a gate check, each held past the bound by a controlled clock
+- **WHEN** the bound runs out
+- **THEN** each records one event naming what held it and keeps its branch; the turn slot's loop and the heavy-run slot's run exit 75, and the gate check's loop parks `waiting` on `heavy_run` instead of exiting; a wait released before the bound continues the loop
 
 ### Requirement: `coding-loop/FR-013` — a spent subscription pauses its account's loops, it does not fail the task
 
@@ -10729,3 +10757,341 @@ loop SHALL wait on an orchestrator being present.
 - **GIVEN** no `mcp` server running, and live loops on changes C and D
 - **WHEN** a task of C parks on a spent bound
 - **THEN** `on_wait` did not run, D's next task starts, and a chat that connects later finds the park in `inbox --for orchestrator`
+
+### Requirement: `coding-loop/FR-1509` - A decided ask reaches its run
+
+A `run` SHALL deliver the recorded answer of each waiting run it would hold a change on, the way a
+watch tick does, before it holds; it SHALL hold a change only on a waiting run with no recorded
+answer.
+
+#### Scenario: A run resumes a decided ask {#coding-loop/FR-1509/S1}
+
+- **WHEN** a task's run waits on an ask whose answer is recorded and `run CHANGE --from LOOP` starts with no watch running
+- **THEN** the waiting run receives the answer and resumes, and no `held ... waits on` event is recorded for it
+
+#### Scenario: An unanswered ask still holds {#coding-loop/FR-1509/S2}
+
+- **WHEN** a task's run waits on an ask with no recorded answer
+- **THEN** `run` records `held` with `waits on` that run and starts no other task of the change
+
+### Requirement: `coding-loop/FR-1510` - A memory hold names its cause
+
+When a step is held over its memory baseline, the hold's finding and the ask built from it SHALL
+lead with the peak against the baseline and its fix; the step's report-only findings SHALL follow
+under their own heading and SHALL NOT become the ask's text.
+
+#### Scenario: A memory overrun with report findings {#coding-loop/FR-1510/S1}
+
+- **WHEN** a step with report-only findings peaks over its memory baseline
+- **THEN** the ask starts with "peaked at" and `mix gatehouse.memory --write`, and contains no report-only finding before it
+
+### Requirement: `coding-loop/FR-1511` - A seat wait parks, it does not end the loop
+
+A loop whose gate wait for the heavy seat runs out SHALL park as `waiting` on the seat with an
+orchestrator item, and the next watch tick or `run --from` of the loop SHALL resume its gate; the
+loop SHALL NOT end with exit 75.
+
+#### Scenario: The heavy seat is held past the wait {#coding-loop/FR-1511/S1}
+
+- **WHEN** another run holds the heavy seat past the loop's heavy wait
+- **THEN** the loop records `waiting` on `heavy_run`, opens an orchestrator item, keeps its slot, and a later `run --from` resumes the gate
+
+### Requirement: `coding-loop/FR-1541` - A rerun of a parked finish lands its work
+
+A `run CHANGE --from LOOP` of a loop that ended `finish_parked` SHALL run the finish of the work
+its branch holds and SHALL end `converged` only after that work lands or parks again.
+
+#### Scenario: A parked finish is rerun {#coding-loop/FR-1541/S1}
+
+- **WHEN** a loop ended `finish_parked` with every task ticked and `run CHANGE --from LOOP` starts
+- **THEN** the run merges the base, runs the landing gates and lands the branch, or records `finish_parked` again; it records no `converged` with the branch unlanded
+
+### Requirement: `coding-loop/FR-1542` - Generated files never park a finish
+
+When the finish's merge of the base conflicts only in files the gates generate
+(`openspec/changes/archive/INDEX.tsv`, `openspec/specs/obligations.lock`), the finish SHALL
+regenerate them with their writers and continue, without a repair turn.
+
+#### Scenario: Two archives land on one base {#coding-loop/FR-1542/S1}
+
+- **WHEN** the base gained an archive row after the branch archived its change
+- **THEN** the finish regenerates the archive index, records no `land_conflict`, and the landing prepush runs
+
+### Requirement: `coding-loop/FR-1543` - The finish rehearses a stale tree again
+
+After the finish merges its base, when the change's rehearsal record names another tree of
+`packages/lagrange_loop/lib`, the finish SHALL rehearse the change again on the loop host and
+commit the record before the landing prepush.
+
+#### Scenario: The base changes the loop's code {#coding-loop/FR-1543/S1}
+
+- **WHEN** the merged base changes `packages/lagrange_loop/lib` and the change carries a rehearsal record
+- **THEN** the finish writes a fresh rehearsal record and the landing prepush passes `loop.rehearsal`
+
+### Requirement: `coding-loop/FR-1544` - An empty repair is not a repair
+
+A landing repair turn (a repair of the landing's merge conflict, landing gate or review
+findings) whose commit changes no file SHALL count as a failed repair round, and the next
+round's ask SHALL name the empty commit. A repair of the finish gate keeps its own rule.
+
+#### Scenario: A repair commits nothing {#coding-loop/FR-1544/S1}
+
+- **WHEN** a landing repair turn ends with a commit that changes no file
+- **THEN** the round is recorded as failed, and the next ask names the empty commit and the finding it left
+
+### Requirement: `coding-loop/FR-12415` - a gate stamp is judged by the roles it was written from
+
+The stamp check of `coding-loop/FR-2134` SHALL count a stamp as holding the pin when nothing under a package's `priv/ansible`
+directory and nothing in `services.env` differs between the stamp's commit and the pin. A stamp whose commit the Lagrange
+checkout does not know SHALL stay a finding.
+
+#### Scenario: a landing that changed no role {#coding-loop/FR-12415/S1}
+- **GIVEN** a pin taken 90 minutes ago whose commit differs from its parent in no role, and a stamp at that parent
+- **WHEN** the health pass runs
+- **THEN** it finds no `delivery:stamp:` finding, and finds one when the stamp is older than the last commit that changed a role
+
+#### Scenario: an unknown stamp {#coding-loop/FR-12415/S2}
+- **GIVEN** a pin taken 90 minutes ago and a stamp naming a commit the checkout lacks
+- **WHEN** the health pass runs
+- **THEN** it finds `delivery:stamp:HOST`
+
+### Requirement: `coding-loop/FR-2051` - the orchestrator is the operator's window and needs no tool
+
+Each product SHALL have one orchestrator through which its operator sets work and which manages the product's autonomous loop. The orchestrator's cycle, the digest (`coding-loop/FR-2041`), the drift check (`coding-loop/FR-2054`) and the fleet read (`coding-loop/FR-2055`) SHALL run the same when the operator has no tool configured. A message from an operator's tool SHALL name the tool and the operator it acts for. The orchestrator SHALL act on it only where that operator's standing grants cover it, and SHALL put anything else to the operator in the next batch with the tool's recommendation. A tool SHALL NOT grant, SHALL NOT loosen a guard, and SHALL NOT act on an item of the grants' not-granted list.
+
+#### Scenario: no tool configured {#coding-loop/FR-2051/S1}
+- **GIVEN** an operator with no tool and a product with runnable changes
+- **WHEN** a window closes
+- **THEN** the `vitals` entry, the drift figures and the digest are written as for an operator with a tool, and no item asks for a tool
+
+#### Scenario: a tool asks for what no grant covers {#coding-loop/FR-2051/S2}
+- **GIVEN** a direction from the operator's strategist to deploy to production
+- **WHEN** the orchestrator reads it
+- **THEN** the orchestrator refuses it with the reason "no grant", the operator's next batch holds it with the strategist's recommendation, and nothing is deployed
+
+### Requirement: `coding-loop/FR-2052` - a strategy record per operator
+
+`mix lagrange.loop strategy set|show [--operator NAME]` SHALL keep a `strategy` ledger entry per operator holding the goals (each with metric, target and date), the priority order of the operator's products and streams, and the current bets (each with its expected effect and a kill criterion). The entry SHALL be written by the operator through the orchestrator or by the operator's tool, SHALL name its author, and each revision SHALL cite the figures it read. Two operators' strategies SHALL be kept apart; when their priorities conflict on one product, the conflict SHALL go to that product's owner as one question.
+
+#### Scenario: the operator sets a goal through the orchestrator {#coding-loop/FR-2052/S1}
+- **GIVEN** an operator message "green base within 2 hours of each landing by 12-15"
+- **WHEN** the orchestrator records it
+- **THEN** a `strategy` revision by the operator holds that goal with its metric, target and date, and `strategy show` prints it
+
+#### Scenario: two operators disagree on one product {#coding-loop/FR-2052/S2}
+- **GIVEN** two operators whose strategies put different streams of one product first
+- **WHEN** the second revision is written
+- **THEN** both revisions are kept, and the product owner's next batch holds one question naming both priorities
+
+### Requirement: `coding-loop/FR-2053` - a strategic task is a direction with a done criterion
+
+A direction SHALL be an inbox item of kind `direction` from an operator or the operator's tool to one orchestrator, holding a decision, one line of reason, a done criterion, the evidence to return and the metric it expects to move. The orchestrator SHALL close it with that evidence, or refuse it with a reason. A direction open for a window with no answer SHALL raise a health item naming the direction and its addressee.
+
+#### Scenario: an unanswered direction {#coding-loop/FR-2053/S1}
+- **GIVEN** a direction to the RESHER orchestrator opened 70 minutes ago with no answer
+- **WHEN** the health pass runs
+- **THEN** a health item names the direction and its addressee
+
+#### Scenario: a direction closed with evidence {#coding-loop/FR-2053/S2}
+- **GIVEN** a direction "split prepush into parallel lanes, done when the median prepush is under 40 minutes"
+- **WHEN** the orchestrator closes it
+- **THEN** the closing entry holds the median it read and the runs it read it from
+
+### Requirement: `coding-loop/FR-2054` - the loop checks the work against the strategy
+
+The watch SHALL, once per window and with no model call, record for each product: the share of started and runnable changes linked to no goal of the operator's strategy, the goals whose metric moved away from its target over the window, and the plan items past due. The digest SHALL show these figures. When the unlinked share passes a third, or a goal is off target for two windows, the watch SHALL open one orchestrator item `drift: FIGURE, GOAL`. The orchestrator SHALL answer it in this order and stop at the first step that holds: correct its own plan; then, when the item stays open for another window, put a question to the operator. It SHALL hold drifting work only when a standing grant of the operator allows a hold.
+
+#### Scenario: work drifts from the goals {#coding-loop/FR-2054/S1}
+- **GIVEN** 6 started or runnable changes, 3 of them linked to no goal
+- **WHEN** the window closes
+- **THEN** the digest shows an unlinked share of one half, and one `drift` item names that figure
+
+#### Scenario: drift with no correction reaches the operator {#coding-loop/FR-2054/S2}
+- **GIVEN** a `drift` item open for two windows after the orchestrator rewrote its plan
+- **WHEN** the next window closes
+- **THEN** the operator's next batch holds a question naming the goal and the figure, and no work is held without a grant
+
+### Requirement: `coding-loop/FR-2055` - one read of an operator's products
+
+`mix lagrange.loop fleet [--operator NAME] [--json]` SHALL return one row per product of the operator on each loop host of the fleet file (`deployment/FR-478`). Each row SHALL hold the product's digest, its forecast (`coding-loop/FR-934`), its open health items, its drift figures, its last waste and weekly figures, and the operator's open decisions. A host that does not answer SHALL give a row naming the host and the error, and the read SHALL still exit 0 with every other row.
+
+#### Scenario: one host is down {#coding-loop/FR-2055/S1}
+- **GIVEN** a fleet file with two loop hosts serving four products, one host unreachable
+- **WHEN** `fleet --json` runs
+- **THEN** it exits 0 with full rows for the reachable host's products and one row per product of the other host naming it unreachable
+
+### Requirement: `coding-loop/FR-2056` - directions and bets are scored
+
+Each direction and each strategy bet SHALL record its predicted effect on a named metric. The weekly report SHALL show, per author (an operator or a named tool), the share of predictions whose effect held and the directions the operator reverted.
+
+#### Scenario: a week of predictions {#coding-loop/FR-2056/S1}
+- **GIVEN** a week with 10 directions by the operator's strategist, 6 of whose predicted effects held, and one the operator reverted
+- **WHEN** the weekly report runs
+- **THEN** the strategist's row shows a hit rate of 60% and one reverted direction
+
+### Requirement: `coding-loop/FR-12441` - the steward starts a killed lane again
+
+For each lane of its repository that the health probe lists as failed and whose line `Lagrange.Loop.Crashes.unit_class/2` calls a kill (a result `oom-kill` or `signal`), the steward's lane pass SHALL start the lane again by `NAME.launch` when the report's last marker is none or `NAME-RELAUNCHED`. It SHALL first end the report with `NAME-RELAUNCHED killed TIME`, so one kill starts a lane once, and SHALL add a pass to `NAME.task` that sends the lane on in the worktree it had, which it SHALL leave as it is. One pass SHALL start at most four lanes. A lane started again twice in the six hours before a kill, or whose start fails, SHALL open one orchestrator item `lane_killed:NAME` and end its report `NAME-FAILED-SEEN`. A start after a kill SHALL NOT count as the merge pass of a conflict.
+
+#### Scenario: a killed lane is started once per kill {#coding-loop/FR-12441/S1}
+- **GIVEN** a lane whose unit the OOM killer ended and whose report holds no marker
+- **WHEN** the steward passes twice
+- **THEN** the lane is started once, its worktree keeps its uncommitted work, and a later kill starts it once more
+
+#### Scenario: a lane that keeps being killed goes to the orchestrator {#coding-loop/FR-12441/S2}
+- **GIVEN** a lane started again twice in six hours
+- **WHEN** it is killed a third time
+- **THEN** it is not started, one item names it, and the next pass says nothing more
+
+#### Scenario: a lane that ended is left alone {#coding-loop/FR-12441/S3}
+- **GIVEN** a killed lane whose report ends in `READY`, `DONE` or `FAILED`, one that failed by its own exit code, and one of another repository
+- **WHEN** the steward passes
+- **THEN** none is started
+
+### Requirement: `coding-loop/FR-12414` - the ticked tasks of a lane that still works are offered for landing
+
+On a host with lane reports, each act pass of the steward SHALL offer for landing the tip of every `lane/NAME` branch that is checked out in a worktree of the repository, has a report without an ending line, got its last commit within `claim_lapse_hours` and ticks a task that is open on `origin/main`. It SHALL ship the commit by its id, SHALL read the commit and never the lane's work tree, and SHALL leave the branch, the worktree and the report of the lane unchanged. It SHALL offer one tip once, whatever the outcome, and SHALL neither relaunch the lane nor open an item for it. The steward SHALL look for lane branches in its own checkout and in every checkout the loops of the repository run in, and SHALL take from there the commit of a lane `origin` does not hold, of a working lane and of a finished one.
+
+#### Scenario: a working lane's ticked commit lands and the lane works on {#coding-loop/FR-12414/S1}
+- **GIVEN** a working lane whose tip ticks a task and whose work tree holds a file that is not committed
+- **WHEN** the steward passes twice
+- **THEN** the tip is shipped once by its commit id, and the branch, the file and the report are unchanged
+
+#### Scenario: a refused tip waits for the lane's next commit {#coding-loop/FR-12414/S2}
+- **GIVEN** a working lane whose tip conflicts with `main`
+- **WHEN** the steward passes twice, and once more after the lane's next commit
+- **THEN** the first tip is offered once and the next tip once, with no relaunch, no item and no line in the report
+
+#### Scenario: nothing finished is not offered {#coding-loop/FR-12414/S3}
+- **GIVEN** a working lane without a newly ticked task, a lane whose report ended, and a branch no worktree holds
+- **WHEN** the steward passes
+- **THEN** nothing is shipped
+
+#### Scenario: a lane is found in the checkout of the loops {#coding-loop/FR-12414/S4}
+- **GIVEN** a steward in a clone of its own, and a lane whose branch only the checkout of the loops holds
+- **WHEN** the steward passes while the lane works, and again once its report ends with a `DONE` line
+- **THEN** each pass ships the lane's commit by its id
+
+### Requirement: `coding-loop/FR-12461` - the steward says why lanes did not land
+
+After each landing the steward's hand-back landing (`coding-loop/FR-12438`) SHALL write the time, the lanes, the exit
+status and the output of the landing to `last-landing-REPO.log` in the lane reports directory, REPO the name of the
+steward's checkout, readable by every account and holding at most the last 256 KB of the output. A lane left for the
+next pass SHALL be noted beside it with the time it was first left for later, until it lands, is refused or is gone.
+Once a lane has waited so for over an hour, the pass SHALL open one orchestrator item `lane_land_later` that names the lanes, how long the first has waited, the last lines of the
+output and the log's path; the item SHALL be closed once no lane waits over the hour.
+
+#### Scenario: the output stays readable {#coding-loop/FR-12461/S1}
+- **GIVEN** a done lane whose landing prints a long red and exits 1
+- **WHEN** the steward's pass ends
+- **THEN** `last-landing-REPO.log` holds the lane, the exit status and the end of the output in at most 256 KB, and the item of the refusal names the file
+
+#### Scenario: a lane left for later for over an hour is asked about once {#coding-loop/FR-12461/S2}
+- **GIVEN** a done lane the host has had no room for
+- **WHEN** a pass leaves it for later, another does so over an hour later, and a third lands it
+- **THEN** the first opens nothing, the second opens `lane_land_later` naming the lane and the log, and the third closes it
+
+### Requirement: `coding-loop/FR-12462` - a task that opens with a person tag is a person's
+
+A task whose text starts with `[person]` or `[человек]`, in any case and after any leading `(...)` note or `{key: value}`
+marker, SHALL be a person's: the loop's plan SHALL skip it as attended before a coder starts, and the person queue SHALL
+list it as it lists an `(attended)` task. The tag anywhere else in the text SHALL change nothing.
+
+#### Scenario: the plan skips a tagged task {#coding-loop/FR-12462/S1}
+- **GIVEN** a change with the open tasks `1.1 Build it`, `1.2 [человек] Put the key in place`, `1.3 (from 109 6.1) {person: owner} [Person] Agree` and `1.4 Print [person] in the header`
+- **WHEN** the loop picks its tasks
+- **THEN** it takes 1.1 and 1.4 and skips 1.2 and 1.3 as attended
+
+#### Scenario: the person queue lists it {#coding-loop/FR-12462/S2}
+- **GIVEN** an approved change with the open task `1.2 [человек] Put the key in place`
+- **WHEN** the person queue is read
+- **THEN** it holds one item for the task
+
+### Requirement: `coding-loop/FR-12463` - a seat has no more places than warm slots
+
+The lanes of a seat (`coding-loop/FR-561`), whatever setting they come from, SHALL be at most the size of the warm-slot
+pool of its host profile (`coding-loop/FR-447`), so its target and its idle places name only places a run can take. A
+profile with no pool SHALL leave the lanes as they are.
+
+#### Scenario: idle places stop at the pool {#coding-loop/FR-12463/S1}
+- **GIVEN** a host profile with 40 lanes and 2 slots and no running loop
+- **WHEN** the watch records its tick
+- **THEN** the tick has 2 lanes and 2 idle places; with 0 slots it has 40
+
+### Requirement: `coding-loop/FR-12438` - the steward lands lanes in one batch by the command the repository has
+
+An act pass of the steward SHALL land the finished lanes and the offered tips of working lanes (`coding-loop/FR-12414`) by one command, at most four of them in one pass and the finished ones first. The command SHALL be `mix lagrange.ship` where the repository holds it, else `mix gatehouse.hotfix.land` with the remote `origin`, run in a worktree of its own that the pass removes, so the checkout of the steward stays as it is. The pass SHALL read from the output, for each lane, whether it landed, conflicted or was red, and SHALL treat a lane left out of a batch as refused while the others count as landed. WHEN the landing ends because another landing holds the repository or a check host has no room, the pass SHALL record nothing for the lanes it did not land, so the next pass offers them again. The mix of a loop host SHALL run both landing commands on the host itself, never on a check seat, whose clone cannot push.
+
+#### Scenario: one landing takes the finished and the working lanes {#coding-loop/FR-12438/S1}
+- **GIVEN** a finished lane and a working lane with a ticked task
+- **WHEN** the steward passes and the landing reports the first as merged and landed and the second as conflicting
+- **THEN** one landing was run for both, the finished lane's report ends with `LANDED` and the commit, and the working lane's tip is recorded as refused with the conflicting paths
+
+#### Scenario: a busy host refuses no lane {#coding-loop/FR-12438/S2}
+- **GIVEN** a finished lane and a working lane with a ticked task
+- **WHEN** the landing ends because the host is busy, and the steward passes again
+- **THEN** neither lane's report or offer changed after the first pass, no item was opened, and the second pass lands both
+
+#### Scenario: a product lands by the platform's command {#coding-loop/FR-12438/S3}
+- **GIVEN** a repository without `lagrange.ship`
+- **WHEN** the steward lands two refs there
+- **THEN** `mix gatehouse.hotfix.land --remote origin` runs once with both refs in a detached worktree at `origin/main`, which is gone afterwards, and the checkout of the steward is unchanged
+
+#### Scenario: a landing runs on the loop host {#coding-loop/FR-12438/S4}
+- **GIVEN** a loop host with a check seat
+- **WHEN** `mix gatehouse.hotfix.land` or `mix lagrange.ship` is run there
+- **THEN** the seat compiles the tree and the command runs on the host on that build
+
+### Requirement: `coding-loop/FR-12440` - an old copy of a platform skill warns and refuses no run
+
+The start check of the loop SHALL report a directory under `.claude/skills/` that differs from the pinned platform's skill of that name as a warning naming the skill, the command that refreshes it and the command that removes it, and SHALL NOT refuse a run for it. It SHALL refuse a run when no source provides `lagrange-lane-protocol` (`coding-loop/FR-144`).
+
+#### Scenario: an old copy starts the run with a warning {#coding-loop/FR-12440/S1}
+- **GIVEN** a product with a committed `lagrange-lane-protocol` that differs from the pinned copy
+- **WHEN** the loop checks a start
+- **THEN** the `protocol` check is a warning naming the skill and both commands, and the start has no reason to refuse
+
+### Requirement: `coding-loop/FR-12423` - a stopped loop's parked run holds no task and no change
+
+A run that `stop` or `pause --change` parked SHALL hold neither its task nor its change: the watch and a new run SHALL take the task again once no hold stands on the change and its claim is free, whether the change is approved or in progress. The run and its ask SHALL stay in `status` until a later run supersedes them.
+
+#### Scenario: a lifted hold starts an approved change {#coding-loop/FR-12423/S1}
+- **GIVEN** a loop on an approved change stopped with `--hold` and `--release`
+- **WHEN** `resume --change` runs and the watch ticks
+- **THEN** the watch starts the change from the stopped loop's branch
+
+#### Scenario: a lifted hold starts a change in progress {#coding-loop/FR-12423/S2}
+- **GIVEN** the same on a change in progress
+- **WHEN** `resume --change` runs and the watch ticks
+- **THEN** the watch starts the change
+
+### Requirement: `coding-loop/FR-12464` - a red batch refuses only its culprit
+
+When the landing of more than one lane (`coding-loop/FR-12438`) ends in a red that names none of its branches, and it
+is neither a conflict nor left for later, the steward SHALL refuse none of the lanes it says so of. The next landing
+that the host takes SHALL hold at most half as many lanes, rounded up, and so on until a red lane lands alone, which is
+refused as a batch of one is. Once a landing is not narrowed again, the next one SHALL take the usual number of lanes.
+
+#### Scenario: a shared red refuses only its culprit {#coding-loop/FR-12464/S1}
+- **GIVEN** three done lanes, one of which turns any landing that holds it red without naming a branch
+- **WHEN** the steward passes until every lane has ended
+- **THEN** the other two are landed, the culprit alone is refused with one orchestrator item, and no item names the others
+
+#### Scenario: a busy host keeps the batch narrow {#coding-loop/FR-12464/S2}
+- **GIVEN** a batch of three that went red without naming a branch
+- **WHEN** the next pass finds the host busy and the one after it lands
+- **THEN** that landing holds two lanes
+
+### Requirement: `coding-loop/FR-12421` - a check-in shows the seat queue
+
+`mix lagrange.loop checkin` SHALL show, for the repository of each mirror of the host, the rows of `lagrange-lane-gate REPO queue` (`deployment/FR-12271`): the free seats, each holder and each waiting run with its refusal, all of them in the JSON. A host without the command or without seats of that repository SHALL have no such section. A command that fails SHALL be one row of `unread` with its exit and first line.
+
+#### Scenario: a holder and a waiting run {#coding-loop/FR-12421/S1}
+- **GIVEN** a seat held for two hours and a run that waits for memory
+- **WHEN** a check-in runs
+- **THEN** its section names both, the wait and the refusal, and the JSON holds both rows
+
+#### Scenario: a queue that does not read {#coding-loop/FR-12421/S2}
+- **GIVEN** a gate entry that fails, one that has no seats of the repository, and none
+- **WHEN** a check-in runs with each
+- **THEN** the first is one row of `unread` and the others add nothing
