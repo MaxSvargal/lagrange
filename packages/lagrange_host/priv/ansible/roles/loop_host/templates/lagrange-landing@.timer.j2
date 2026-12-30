@@ -1,0 +1,10 @@
+# Written by the loop_host role (coding-loop/FR-12474); a hand edit is restored.
+[Unit]
+Description=The landing of the finished lanes of %i, {{ lagrange_landing_every }} after the last one ended
+
+[Timer]
+OnActiveSec=5min
+OnUnitInactiveSec={{ lagrange_landing_every }}
+
+[Install]
+WantedBy=timers.target

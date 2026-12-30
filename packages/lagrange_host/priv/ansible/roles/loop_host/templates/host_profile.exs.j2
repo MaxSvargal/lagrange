@@ -26,6 +26,9 @@
 {% if acct.lane_reports is defined %}
   lane_reports: {{ acct.lane_reports | to_json }},
 {% endif %}
+{% if acct.lane_launch is defined %}
+  lane_launch: {{ acct.lane_launch | to_json }},
+{% endif %}
 {% if acct.lane_queue is defined %}
   lane_queue: {{ acct.lane_queue | to_json }},
 {% endif %}

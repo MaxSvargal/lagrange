@@ -900,7 +900,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert length(units) >= 6
 
     for {name, text} <- units do
-      assert text =~ ~r/^Environment=LAGRANGE_MIX_MAX_WAIT_S=0$/m, name
+      # The landing has hours of its own and waits for room (coding-loop/FR-12474).
+      wait = if name == "lagrange-landing@", do: "{{ lagrange_landing_max_wait_s }}", else: "0"
+      assert text =~ "\nEnvironment=LAGRANGE_MIX_MAX_WAIT_S=#{wait}\n", name
       assert text =~ ~r/^SuccessExitStatus=75$/m == (name != "lagrange-health"), name
     end
   end

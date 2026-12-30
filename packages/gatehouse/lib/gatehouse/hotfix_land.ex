@@ -13,7 +13,8 @@ defmodule Gatehouse.HotfixLand do
   `merge_writers:`, formats, and runs the same checks once over all of them. A
   `main` that moved is merged and proved again, three times in all. A batch that
   is red is merged again one branch at a time, and the branch that turns it red is
-  left out (`landing/FR-011`). After the
+  left out (`landing/FR-011`). A step without a verdict, for want of room or by a
+  stop, ends the landing with 75 and makes no branch red (`landing/FR-014`). After the
   push `land: [prove: COMMAND]` is queued as a heavy run, not waited on.
 
   Every landing sets the hooks of the tree it works in and runs the commit hook's
@@ -21,7 +22,7 @@ defmodule Gatehouse.HotfixLand do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config, Events, Gates, Githooks, MergeDrivers}
+  alias Gatehouse.{Base, Config, Events, Gates, Githooks, MergeDrivers, StaticCheck}
   alias Gatehouse.Handback.Slot
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Closure, Store}
@@ -38,6 +39,7 @@ defmodule Gatehouse.HotfixLand do
   @batch ~w(batch deps regenerate format openspec prove)a
   @proofs ~w(deps regenerate compile format ash_sections static guards openspec)a
   @tries 3
+  @lost 75
   @codes %{
     clean: 3,
     fetch: 7,
@@ -226,6 +228,11 @@ defmodule Gatehouse.HotfixLand do
         say(line <> "; run this again")
         {:error, code(step)}
 
+      {:lost, line, detail} ->
+        say(line)
+        say(tail(detail))
+        {:error, @lost}
+
       {:error, line, detail} ->
         if step in @proofs and match?(%{apart: false, merged: [_, _ | _]}, ctx) do
           say(line <> "; merging one branch at a time")
@@ -311,13 +318,13 @@ defmodule Gatehouse.HotfixLand do
     found = for branch <- ctx.opts.branches, do: {branch, source(ctx, branch)}
 
     with [] <- for({branch, nil} <- found, do: branch),
-         {_, 0} <- git(ctx.root, ["checkout", "-q", "--detach", ctx.ref]) do
-      ctx = Enum.reduce(found, ctx, &join/2)
-
+         {_, 0} <- git(ctx.root, ["checkout", "-q", "--detach", ctx.ref]),
+         %{} = ctx <- Enum.reduce_while(found, ctx, &(&1 |> join(&2) |> joined())) do
       if ctx.merged == [],
         do: {:done, "batch: nothing to land", ctx},
         else: {:ok, "batch: #{length(ctx.merged)} merged, #{length(ctx.skipped)} skipped", ctx}
     else
+      {:lost, _line, _detail} = lost -> lost
       [_ | _] = names -> {:error, "batch: no such branch: #{Enum.join(names, ", ")}", ""}
       {out, _status} -> {:error, "batch: #{ctx.ref} did not check out", out}
     end
@@ -342,7 +349,7 @@ defmodule Gatehouse.HotfixLand do
   defp step(:deps, ctx) do
     case mix(ctx.root, ["deps.get", "--check-locked"]) do
       {_out, 0} -> {:ok, "deps: at the merged lock", ctx}
-      {out, _status} -> {:error, "deps: red", out}
+      {out, status} -> red(:deps, status, out)
     end
   end
 
@@ -350,6 +357,7 @@ defmodule Gatehouse.HotfixLand do
     case MergeDrivers.regenerate(ctx.root, ctx.old, derived_env()) do
       :ok -> {:ok, "regenerate: generated files current on the merged tree", ctx}
       {:error, out} -> {:error, "regenerate: red", out}
+      {:lost, out} -> lost(:regenerate, out)
     end
   end
 
@@ -362,7 +370,7 @@ defmodule Gatehouse.HotfixLand do
       {:ok, "format: committed as `#{@format_message}`", ctx}
     else
       true -> {:ok, "format: nothing to format", ctx}
-      {out, _status} -> {:error, "format: red", out}
+      {out, status} -> red(:format, status, out)
     end
   end
 
@@ -372,7 +380,7 @@ defmodule Gatehouse.HotfixLand do
       {:ok, "openspec: green over the batch", ctx}
     else
       false -> {:ok, "openspec: no gatehouse.openspec.check task here", ctx}
-      {out, _status} -> {:error, "openspec: red", out}
+      {out, status} -> red(:openspec, status, out)
     end
   end
 
@@ -390,7 +398,7 @@ defmodule Gatehouse.HotfixLand do
   defp step(:compile, ctx) do
     case mix(ctx.root, ["compile", "--warnings-as-errors"]) do
       {_out, 0} -> {:ok, "compile: ok", ctx}
-      {out, _status} -> {:error, "compile: red", out}
+      {out, status} -> red(:compile, status, out)
     end
   end
 
@@ -398,6 +406,7 @@ defmodule Gatehouse.HotfixLand do
     case MergeDrivers.ash_sections(ctx.root, derived_env()) do
       :ok -> {:ok, "ash_sections: current on the merged tree", ctx}
       {:error, out} -> {:error, "ash_sections: the regeneration failed", out}
+      {:lost, out} -> lost(:ash_sections, out)
     end
   end
 
@@ -411,6 +420,9 @@ defmodule Gatehouse.HotfixLand do
 
       {:error, found} ->
         {:error, "static: red on the merged tree", Enum.map_join(found, "\n", & &1.message)}
+
+      {:lost, out} ->
+        lost(:static, out)
     end
   end
 
@@ -424,6 +436,9 @@ defmodule Gatehouse.HotfixLand do
 
       {:error, out} ->
         {:error, "guards: red over the range", out}
+
+      {:lost, out} ->
+        lost(:guards, out)
     end
   end
 
@@ -462,7 +477,7 @@ defmodule Gatehouse.HotfixLand do
       {:ok, "tree_check: #{short(head)} green", ctx}
     else
       false -> {:ok, "tree_check: no gatehouse.openspec.tree_check task here", ctx}
-      {out, _status} -> {:error, "tree_check: red on #{short(head)}", out}
+      {out, status} -> red(:tree_check, status, out, "red on #{short(head)}")
     end
   end
 
@@ -553,6 +568,9 @@ defmodule Gatehouse.HotfixLand do
         {:conflict, files, _out} ->
           leave(ctx, branch, "CONFLICT #{branch}: #{Enum.join(files, ", ")}")
 
+        {:lost, _line, _detail} = lost ->
+          lost
+
         {:error, line, detail} ->
           back(ctx.root, before)
           finding = detail |> String.split("\n", trim: true) |> List.first("")
@@ -560,6 +578,16 @@ defmodule Gatehouse.HotfixLand do
       end
     end
   end
+
+  defp joined(%{} = ctx), do: {:cont, ctx}
+  defp joined(lost), do: {:halt, lost}
+
+  defp red(step, status, out, said \\ "red") do
+    if StaticCheck.lost?(status), do: lost(step, out), else: {:error, "#{step}: #{said}", out}
+  end
+
+  defp lost(step, out),
+    do: {:lost, "#{step}: no verdict, the host had no room or stopped it; run this again", out}
 
   # The landing's own steps judge the commits it derives, so their commit hook runs no gate.
   defp derived_env,
@@ -633,7 +661,7 @@ defmodule Gatehouse.HotfixLand do
   defp tests(ctx, files) do
     case mix(ctx.root, ["gatehouse.affected", "--files", Enum.join(files, ",")]) do
       {_out, 0} -> {:ok, "tests: #{length(files)} files green", ctx}
-      {out, _status} -> {:error, "tests: red over #{length(files)} files", out}
+      {out, status} -> red(:tests, status, out, "red over #{length(files)} files")
     end
   end
 
@@ -668,7 +696,7 @@ defmodule Gatehouse.HotfixLand do
 
     case mix(ctx.root, ["lagrange.loop", "rehearse", "--stale"], env) do
       {_out, 0} -> commit_records(ctx)
-      {out, _status} -> {:error, "rehearse: `mix lagrange.loop rehearse --stale` failed", out}
+      {out, status} -> red(:rehearse, status, out, "`mix lagrange.loop rehearse --stale` failed")
     end
   end
 

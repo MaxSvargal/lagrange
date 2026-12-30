@@ -1,10 +1,11 @@
 # protects: coding-loop/FR-10392 the base-red rule, one for every landing route and the upgrade; coding-loop/FR-10396 a static red lands in reds.jsonl with its files
+# protects: landing/FR-014 - a base tip the host had no room for is never kept as red.
 defmodule Gatehouse.LandingTest do
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
 
-  alias Gatehouse.{Landing, Reds}
+  alias Gatehouse.{Config, GitFixture, Landing, Reds}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -44,6 +45,34 @@ defmodule Gatehouse.LandingTest do
     assert Landing.refusing(moved ++ new, base: old) == new
     assert Landing.refusing(old ++ new, touched: ["lib/b.ex"]) == new
     assert [%{file: nil}] = Landing.refusing(Landing.findings("s", "red"), touched: [])
+  end
+
+  @tag scenario: "landing/FR-014/S3"
+  test "a base the host had no room for is no verdict and is read again", %{tmp_dir: dir} do
+    repo = Path.join(dir, "repo")
+    File.mkdir_p!(repo)
+    GitFixture.repo!(repo, %{"mix.exs" => "[]\n", "a.md" => "old\n"})
+    GitFixture.git!(repo, ["worktree", "add", "-q", "--detach", Path.join(dir, "lane")])
+    lane = Path.join(dir, "lane")
+    File.write!(Path.join(lane, "a.md"), "new\n")
+    mix = Path.join(dir, "mix")
+
+    File.write!(mix, """
+    #!/bin/sh
+    if [ -f #{dir}/full ] && grep -q "$(cat #{dir}/full)" a.md; then echo "the host is busy"; exit 75; fi
+    echo "a.md:1: red"; exit 1
+    """)
+
+    File.chmod!(mix, 0o755)
+    checks = fn -> Config.with_scoped(:mix, mix, fn -> Landing.checks(lane, "HEAD") end) end
+
+    for full <- ["new", "old"] do
+      File.write!(Path.join(dir, "full"), full)
+      assert checks.() == {:lost, "the host is busy\n"}
+    end
+
+    File.rm!(Path.join(dir, "full"))
+    assert {:ok, [%{file: "a.md"}]} = checks.()
   end
 
   @tag scenario: "coding-loop/FR-10396/S1"

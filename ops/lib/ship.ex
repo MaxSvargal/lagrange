@@ -212,14 +212,14 @@ defmodule Ops.Ship do
   defp regenerate(ctx, main) do
     case MergeDrivers.regenerate(ctx.dir, main, ctx.env) do
       :ok -> :ok
-      {:error, message} -> {:red, message}
+      {_red_or_lost, message} -> {:red, message}
     end
   end
 
   defp ash_sections(ctx) do
     case MergeDrivers.ash_sections(ctx.dir, ctx.env) do
       :ok -> :ok
-      {:error, message} -> {:red, message}
+      {_red_or_lost, message} -> {:red, message}
     end
   end
 
@@ -296,6 +296,7 @@ defmodule Ops.Ship do
     case Gatehouse.Landing.guards(ctx.dir, main, ctx.mix, Land.child_env(ctx.env)) do
       :ok -> :ok
       {:error, found} -> {:red, "#{branch} changes protected paths:\n" <> found}
+      {:lost, out} -> {:red, "the guards gave no verdict on #{branch}:\n" <> out}
     end
   end
 

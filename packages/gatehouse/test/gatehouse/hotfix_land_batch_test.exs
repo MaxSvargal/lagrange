@@ -2,6 +2,7 @@
 # protects: landing/FR-010 - no landing pushes commits the commit hook's guards never judged.
 # protects: landing/FR-012 - an agent's edit of a protected path stays out of a landing, whoever lands it.
 # protects: landing/FR-011 - one dry run says what each branch would do, and a red branch does not hold the others back.
+# protects: landing/FR-014 - a host without room never makes a branch red.
 # Plain ExUnit: each case lands real branches of a bare remote; `mix format` is the real one, the other steps' `mix` is a stub.
 defmodule Gatehouse.HotfixLandBatchTest do
   use ExUnit.Case, async: true
@@ -38,6 +39,9 @@ defmodule Gatehouse.HotfixLandBatchTest do
     File.write!(mix, """
     #!/bin/sh
     echo "$*" >> #{dir}/calls
+    if [ "$(cat #{dir}/full 2>/dev/null)" = "$1" ]; then
+      echo "lagrange-lane-gate: MemAvailable 900 MB, under the 6172 MB of demo; the host is busy"; exit 75
+    fi
     case "$1" in
       format) exec #{System.find_executable("mix")} format ;;
       write_gen) ls lib > gen.txt; if grep -rq BROKEN lib; then exit 1; fi ;;
@@ -268,6 +272,60 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert Enum.any?(lines, &(&1 =~ "RED lane/red: regenerate: red"))
     assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
     assert show(ctx, "gen.txt") == "a.ex\nb.ex\n"
+  end
+
+  @tag scenario: "landing/FR-014/S1"
+  test "a step with no room ends the batch unsplit, and the next landing takes every branch",
+       ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n", "gen.txt" => "1\n"})
+    lane!(ctx, "lane/two", %{"lib/c.ex" => "defmodule C do\nend\n", "api.snapshot" => "c\n"})
+    before = GitFixture.git!(ctx.remote, ["rev-parse", "main"])
+    full = Path.join(ctx.tmp_dir, "full")
+
+    for {command, step} <- [
+          {"deps.get", "deps"},
+          {"write_gen", "regenerate"},
+          {"compile", "compile"},
+          {"format", "format"},
+          {"gatehouse.api", "ash_sections"},
+          {"gatehouse.static", "static"},
+          {"gatehouse.step", "guards"}
+        ] do
+      File.write!(full, command)
+      assert {{:error, 75}, lines} = land(ctx, ~w(lane/one lane/two)), command
+      assert Enum.any?(lines, &(&1 =~ ~r/^#{step}: no verdict/)), command
+      assert List.last(lines) =~ "the host is busy"
+      refute Enum.any?(lines, &(&1 =~ ~r/^RED|one branch at a time/)), command
+      assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
+    end
+
+    File.rm!(full)
+    assert {:ok, lines} = land(ctx, ~w(lane/one lane/two))
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one lane\/two$/))
+  end
+
+  @tag scenario: "landing/FR-014/S2"
+  test "no room for one branch of a red batch names that branch red nowhere", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    lane!(ctx, "lane/red", %{"lib/red.ex" => "defmodule RED do\nend\n"})
+    lane!(ctx, "lane/three", %{"lib/c.ex" => "defmodule C do\nend\n"})
+    before = GitFixture.git!(ctx.remote, ["rev-parse", "main"])
+
+    hook = Path.join(ctx.tmp_dir, "on_compile")
+
+    File.write!(hook, """
+    #!/bin/sh
+    [ -f lib/c.ex ] && [ ! -f lib/red.ex ] && printf gatehouse.static > #{ctx.tmp_dir}/full
+    """)
+
+    File.chmod!(hook, 0o755)
+
+    assert {{:error, 75}, lines} = land(ctx, ~w(lane/one lane/red lane/three))
+
+    assert [red] = Enum.filter(lines, &(&1 =~ ~r/^RED/))
+    assert red =~ "RED lane/red: static: red on the merged tree"
+    assert Enum.any?(lines, &(&1 =~ ~r/^static: no verdict/))
+    assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
   end
 
   @tag scenario: "landing/FR-011/S3"

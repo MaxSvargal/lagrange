@@ -24,6 +24,7 @@ defmodule Lagrange.Loop.Land do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land, as: Queue
+  alias Gatehouse.Landing
   alias Lagrange.Loop.{Git, Verdict}
 
   @attempts 5
@@ -336,18 +337,19 @@ defmodule Lagrange.Loop.Land do
       :ok ->
         :ok
 
-      {:error, out} ->
+      {_red_or_lost, out} ->
         {:error, :gate,
          [%{step: "ash_sections", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
     end
   end
 
   defp static(worktree, old, true) do
-    case Gatehouse.Landing.checks(worktree, old) do
+    case Landing.checks(worktree, old) do
       {:ok, _inherited} ->
         :ok
 
-      {:error, found} ->
+      {red_or_lost, found} ->
+        found = if red_or_lost == :lost, do: Landing.findings("static", found), else: found
         {:error, :gate, Enum.map(found, &Map.merge(&1, %{fix: nil, blocking: true}))}
     end
   end

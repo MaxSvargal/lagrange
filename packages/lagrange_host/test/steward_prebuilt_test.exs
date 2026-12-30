@@ -1,5 +1,5 @@
-# protects: deployment/FR-2204 the steward, health and waste units run the build the converge made of the checkout's HEAD, compile nothing and wait on no build lock; deployment/FR-2205 each of their commands starts through lagrange-as with the steward's account
-# guards: loop_host tasks/steward_checkout.yml templates/lagrange-steward.service.j2 templates/lagrange-health.service.j2 templates/lagrange-waste.service.j2
+# protects: coding-loop/FR-12474 a landing unit per repository; deployment/FR-2204 the steward, health and waste units run the build the converge made of the checkout's HEAD, compile nothing and wait on no build lock; deployment/FR-2205 each of their commands starts through lagrange-as with the steward's account
+# guards: loop_host tasks/steward_checkout.yml templates/lagrange-steward.service.j2 templates/lagrange-landing@.service.j2 templates/lagrange-health.service.j2 templates/lagrange-waste.service.j2
 defmodule LagrangeHost.StewardPrebuiltTest do
   use ExUnit.Case, async: true
 
@@ -10,7 +10,7 @@ defmodule LagrangeHost.StewardPrebuiltTest do
 
   @loop_host Path.join(LagrangeHost.package_roles(), "loop_host")
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
-  @units ~w(lagrange-steward lagrange-health lagrange-waste)
+  @units ~w(lagrange-steward lagrange-landing@ lagrange-health lagrange-waste)
   @unset for name <-
                ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_OS_CONCURRENCY_LOCK),
              do: {name, nil}
@@ -130,6 +130,16 @@ mkdir -p "${MIX_BUILD_PATH:-_build/dev}/lib"
       env: Enum.uniq_by(env ++ @unset, &elem(&1, 0)),
       stderr_to_stdout: true
     )
+  end
+
+  @tag scenario: "coding-loop/FR-12474/S7"
+  test "each repository the policy names has a landing timer of its own", %{tmp_dir: dir} do
+    policy =
+      ~s([allow: [[id: "a", repo: "shop"], [id: "b", repo: "lagrange"], [id: "c", repo: "shop"]]])
+
+    assert render(dir, ["{{ lagrange_landing_timers | to_json }}"], %{
+             "lagrange_steward_policy" => policy
+           }) == [~s(["lagrange-landing@shop.timer", "lagrange-landing@lagrange.timer"])]
   end
 
   @tag scenario: "deployment/FR-2204/S1"

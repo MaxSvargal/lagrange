@@ -505,6 +505,14 @@ lagrange_steward_ff_script: |
 # socket with no password, holding row access to the owner's tables and nothing more.
 lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
+# The landing of the lanes each repository of the policy handed back (coding-loop/FR-12474), a unit per repository
+# apart from the pass: the pause after one ended, its wall, and how long a step of it waits for room.
+lagrange_landing_every: 5min
+lagrange_landing_wall: 6h
+lagrange_landing_max_wait_s: 3600
+lagrange_landing_timers: >-
+  {{ lagrange_steward_policy_text | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
+     | unique | map('regex_replace', '^(.*)$', 'lagrange-landing@\1.timer') | list }}
 lagrange_steward_env: {}
 # The health pass (deployment/FR-1616): its timer runs beside the steward, as the steward, in its checkout; the
 # collector writes the failed units and timers of the system and of these accounts into the units directory.

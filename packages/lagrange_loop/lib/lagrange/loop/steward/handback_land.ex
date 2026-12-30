@@ -6,17 +6,25 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   `origin/main` does not hold, is landed.
   The outcome ends the report, so a report is acted on once per hand-back:
   `NAME-LANDED`, or on a first conflict a `Pass N: merge origin/main,
-  resolve, push` section appended to `NAME.task`, the lane relaunched by the
-  argv of `NAME.launch` (`mix lagrange.lane launch`) and `NAME-RELAUNCHED
-  pass N`; a second conflict, a red or a failed relaunch opens one
+  resolve, push` section appended to `NAME.task`, the lane relaunched and
+  `NAME-RELAUNCHED pass N`; a second conflict, a red or a failed relaunch opens one
   orchestrator item `lane_land:NAME` and ends it `NAME-LAND-REFUSED`. A report
   whose last line is `NAME-FAILED REASON` opens one orchestrator item
   `lane_failed:NAME` and ends `NAME-FAILED-SEEN`. A report the account cannot
   write is left out, and the pass goes on with the others.
 
+  A lane is started by the `mix` argv its `NAME.launch` holds, else by the host
+  profile's `lane_launch` with NAME added last, in the checkout at `root`
+  (`coding-loop/FR-12475`).
+
+  The landing runs apart from the rest (`coding-loop/FR-12474`), as it takes
+  hours on a loaded host: `opts[:land]` true lands and does nothing else, false
+  does all but land, and without it one call does both. One landing of a
+  repository runs at a time, and its outcome is read from the reports.
+
   A lane the host killed (`coding-loop/FR-12441`) wrote no marker. The health
   probe's `lanes-ACCOUNT.txt` in `opts[:units]` names it, and it is started again
-  by the same argv, its report ending `NAME-RELAUNCHED killed TIME`, so one kill
+  the same way, its report ending `NAME-RELAUNCHED killed TIME`, so one kill
   starts it once. Killed again after two such starts in six hours, or not
   started, it opens `lane_killed:NAME` and ends `NAME-FAILED-SEEN`.
 
@@ -51,12 +59,14 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.Handback.Slot
   alias Gatehouse.OpenSpec.{LaneNew, Tasks}
   alias Lagrange.Loop.Agent.Cli
   alias Lagrange.Loop.{Crashes, Git, Inbox, LaneReports, Spawn}
 
   # Under the 45 minutes the steward's unit gives a pass.
   @deadline 2_400_000
+  @launch_deadline 300_000
   @batch 4
   # Exits that say nothing of a branch: another landing holds the repository, no check host can take the run.
   @later [4, 69, 75]
@@ -73,7 +83,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   @doc """
   Acts on the done reports in `dir` for the repository at `root`; the
-  `{name, outcome}` of each. Options: `:ship` and `:launch` (the verbs),
+  `{name, outcome}` of each. Options: `:land` (above), `:deadline` (the
+  landing's, in milliseconds), `:lane_launch`, `:ship` and `:launch` (the verbs),
   `:alert` and `:close` (the item's opener and closer), `:config`,
   `:checkouts` (the lanes' other checkouts; an item is opened under the
   first), `:units` (the health probe's directory), `:egress` (whether the
@@ -85,8 +96,19 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   def check(root, dir, opts) do
     Git.run(root, ["fetch", "-q", "origin"])
-    restarted = restart_lost(root, dir, opts)
 
+    if(opts[:land] == true, do: [], else: answer_lost(root, dir, opts)) ++
+      if opts[:land] == false, do: [], else: land(root, dir, opts)
+  end
+
+  defp answer_lost(root, dir, opts) do
+    restart_lost(root, dir, opts) ++
+      for {name, why} <- failed(dir),
+          ours?(root, name, opts),
+          do: seen(root, dir, {name, why}, opts)
+  end
+
+  defp land(root, dir, opts) do
     {held, done} =
       for({name, sha} <- done(dir), ref = shippable(root, name, sha, opts), do: {name, sha, ref})
       |> Enum.split_with(fn {_name, sha, _ref} -> landed?(root, sha) end)
@@ -103,14 +125,13 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
     ended =
       for({name, sha, _ref} <- held, do: {name, finish(root, dir, name, {:landed, sha}, opts)}) ++
-        for {name, _sha, ref} <- done, outcome = outcomes[ref], outcome != :later do
+        for {name, sha, ref} <- done,
+            outcome = outcomes[ref],
+            outcome != :later,
+            # A lane that handed back again meanwhile is the next landing's.
+            last_done(Path.join(dir, name <> ".report"), name) == sha do
           {name, finish(root, dir, name, ended(root, dir, name, ref, outcome, opts), opts)}
         end
-
-    failed =
-      for {name, why} <- failed(dir),
-          ours?(root, name, opts),
-          do: seen(root, dir, {name, why}, opts)
 
     offered =
       for {name, tip, _ref} <- working, outcome = outcomes[tip], outcome != :later do
@@ -119,7 +140,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {name, line}
       end
 
-    restarted ++ ended ++ failed ++ offered
+    ended ++ offered
   end
 
   defp restart_lost(root, dir, opts) do
@@ -225,7 +246,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         append(dir, name, gap <> marker)
 
         case File.write(Path.join(dir, name <> ".task"), go_on(name, loss, why), [:append]) do
-          :ok -> (opts[:launch] || (&launch/3)).(root, dir, name)
+          :ok -> start(root, dir, name, opts)
           {:error, why} -> {:error, "#{name}.task does not open: #{why}"}
         end
       else
@@ -394,7 +415,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   defp ship_all(lanes, root, dir, opts) do
     refs = for {_name, _sha, ref} <- lanes, do: ref
-    {out, status} = (opts[:ship] || (&ship/2)).(root, refs)
+    deadline = opts[:deadline] || @deadline
+    {out, status} = (opts[:ship] || (&ship(&1, &2, "mix", deadline))).(root, refs)
     names = for {name, _sha, _ref} <- lanes, do: name
     log = log(root, dir)
     kept = binary_part(out, byte_size(out), -min(byte_size(out), @log_bytes))
@@ -480,6 +502,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   # A branch named red or conflicting is so even when an earlier line of the batch had it merged.
   defp outcome(out, status, ref) do
+    red = found(out, ~r/^(?:RED|red:) #{ref}:?\s+(.+(?:\n  .*)*)$/m)
+
     cond do
       paths = found(out, ~r/^(?:CONFLICT |  )#{ref}: (.+)$/m) ->
         {:conflict, paths}
@@ -493,11 +517,12 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
       out =~ ~r/^MERGED #{ref}$/m and out =~ @pushed ->
         {:landed, found(out, @pushed)}
 
+      # A step waits for room now and says so, and may prove the branch red after it.
+      red && not (red =~ @busy) ->
+        {:refused, red |> String.split("\n") |> hd() |> String.slice(0, 300)}
+
       status in @later or out =~ @busy ->
         :later
-
-      why = found(out, ~r/^(?:RED|red:) #{ref}:?\s+(.+)$/m) ->
-        {:refused, String.slice(why, 0, 300)}
 
       true ->
         {:red, tail(out)}
@@ -514,14 +539,47 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   @doc """
   Lands `refs`, branches or commits, on `main` of the repository at `root`: its output and exit status.
   The platform has `mix lagrange.ship`; a product lands by `mix gatehouse.hotfix.land`, in a worktree of its
-  own, since that command leaves the checkout it runs in at the merged commit. `mix` is the executable.
+  own, since that command leaves the checkout it runs in at the merged commit. `mix` is the executable,
+  killed after `deadline` milliseconds. While one landing of the repository runs, another ends with 4.
   """
-  @spec ship(Path.t(), [String.t()], String.t()) :: {String.t(), non_neg_integer()}
-  def ship(root, refs, mix \\ "mix") do
-    if File.regular?(Path.join(root, "ops/lib/ship.ex")),
-      do: mix(mix, root, ["lagrange.ship" | refs]),
-      else: aside(root, &mix(mix, &1, ["gatehouse.hotfix.land", "--remote", "origin" | refs]))
+  @spec ship(Path.t(), [String.t()], String.t(), pos_integer()) :: {String.t(), non_neg_integer()}
+  def ship(root, refs, mix \\ "mix", deadline \\ @deadline) do
+    case take(root) do
+      :ok ->
+        try do
+          if File.regular?(Path.join(root, "ops/lib/ship.ex")),
+            do: mix(mix, root, ["lagrange.ship" | refs], deadline),
+            else:
+              aside(
+                root,
+                &mix(mix, &1, ["gatehouse.hotfix.land", "--remote", "origin" | refs], deadline)
+              )
+        after
+          File.rm(lock(root))
+        end
+
+      :busy ->
+        {"another landing holds #{lock(root)}; run this again", 4}
+    end
   end
+
+  @doc "Whether a landing of the repository at `root` runs."
+  @spec landing?(Path.t()) :: boolean()
+  def landing?(root) do
+    with :ok <- take(root) do
+      File.rm(lock(root))
+      false
+    else
+      :busy -> true
+    end
+  end
+
+  defp take(root) do
+    File.mkdir_p!(Path.dirname(lock(root)))
+    Slot.lock(lock(root))
+  end
+
+  defp lock(root), do: LaneNew.default_dir(root, "land") <> ".lock"
 
   defp aside(root, fun) do
     dir = LaneNew.default_dir(root, "land")
@@ -546,13 +604,13 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     Git.run(root, ["worktree", "prune"])
   end
 
-  defp mix(mix, dir, args),
+  defp mix(mix, dir, args, deadline),
     do:
       Spawn.cmd(mix, args,
         cd: dir,
         env: [{"MIX_ENV", "test"}, {"LAGRANGE_MIX_CLASS", "land"} | identity(dir)],
         stderr_to_stdout: true,
-        deadline: @deadline
+        deadline: deadline
       )
 
   # A system account has no name of its own, and git writes no merge without one.
@@ -581,7 +639,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     else
       File.write!(Path.join(dir, name <> ".task"), section(name, pass, paths), [:append])
 
-      case (opts[:launch] || (&launch/3)).(root, dir, name) do
+      case start(root, dir, name, opts) do
         :ok -> {:relaunched, pass}
         {:error, why} -> {:refused, "lane/#{name} conflicts with main and #{why}: #{paths}"}
       end
@@ -600,15 +658,33 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     """
   end
 
-  defp launch(root, dir, name) do
-    with {:ok, text} <- File.read(Path.join(dir, name <> ".launch")),
-         [_ | _] = args <- OptionParser.split(String.trim(text)),
-         {_, 0} <- Spawn.cmd("mix", args, cd: root, stderr_to_stdout: true, deadline: @deadline) do
+  defp start(root, dir, name, opts),
+    do: (opts[:launch] || (&launch(&1, &2, &3, opts[:lane_launch]))).(root, dir, name)
+
+  defp launch(root, dir, name, host) do
+    with {:ok, [program | args]} <- command(dir, name, host),
+         {_, 0} <-
+           Spawn.cmd(program, args, cd: root, stderr_to_stdout: true, deadline: @launch_deadline) do
       :ok
     else
-      {:error, _} -> {:error, "#{name}.launch names no launch"}
-      [] -> {:error, "#{name}.launch is empty"}
+      {:error, why} -> {:error, why}
       {out, status} -> {:error, "its relaunch exited #{status}: #{tail(out)}"}
+    end
+  end
+
+  defp command(dir, name, host) do
+    case {File.read(Path.join(dir, name <> ".launch")), host} do
+      {{:ok, text}, _} ->
+        case OptionParser.split(String.trim(text)) do
+          [] -> {:error, "#{name}.launch is empty"}
+          args -> {:ok, ["mix" | args]}
+        end
+
+      {_, [_ | _]} ->
+        {:ok, host ++ [name]}
+
+      _ ->
+        {:error, "#{name}.launch names no launch and the host profile has no lane_launch"}
     end
   end
 

@@ -35,10 +35,12 @@ defmodule Lagrange.Loop.Steward do
   the cause and the slots.
 
   Every act pass, held or not, keeps the repository's stall item
-  (`Lagrange.Loop.Steward.Stall`). An act pass not held lands the lanes the host's
-  lane reports mark done (`Lagrange.Loop.Steward.HandbackLand`), and once a
-  UTC day, where the policy's `backlog` names the repository, archives its
-  finished changes (`Lagrange.Loop.Steward.Backlog`).
+  (`Lagrange.Loop.Steward.Stall`). An act pass not held starts lost lanes again
+  and lands the ones the host's lane reports mark done
+  (`Lagrange.Loop.Steward.HandbackLand`), the landing left to `land/2` where the
+  host runs it apart (`coding-loop/FR-12474`), and once a UTC day, where the
+  policy's `backlog` names the repository and no landing of it runs, archives
+  its finished changes (`Lagrange.Loop.Steward.Backlog`).
   """
   @moduledoc tier: :internal
 
@@ -66,6 +68,8 @@ defmodule Lagrange.Loop.Steward do
 
   @per_run 2
   @hold_days 7
+  # Under the 6 hours the landing's unit has (`lagrange_landing_wall` of the loop_host role).
+  @land_deadline 19_800_000
   @duplicate_ratio 0.6
 
   @type result ::
@@ -85,8 +89,8 @@ defmodule Lagrange.Loop.Steward do
   The hold of the home repository, or of no repository, stops the whole run
   (`coding-loop/FR-621`); another repository's hold stops its own pass.
 
-  Options as `pass/1`, with `:checkouts` and `:units`, the directory of the
-  health probe's files.
+  Options as `pass/1`, with `:checkouts`, `:units`, the directory of the
+  health probe's files, and `:land`, false where `land/2` lands the lanes.
   """
   @spec run(keyword()) :: [{String.t(), [result()]}]
   def run(opts) do
@@ -196,6 +200,33 @@ defmodule Lagrange.Loop.Steward do
 
       {:error, _reason} ->
         [{home, pass(opts)}]
+    end
+  end
+
+  @doc """
+  One landing of the finished and offered lanes of `repo`, apart from the
+  passes and with hours to end in (`coding-loop/FR-12474`): `{lane, outcome}`
+  of each, or why the steward lands nothing there. Options as `run/1`.
+  """
+  @spec land(String.t(), keyword()) :: {:ok, [{String.t(), String.t()}]} | {:error, String.t()}
+  def land(repo, opts) do
+    home = Path.expand(Keyword.fetch!(opts, :root))
+    path = Path.join(opts[:checkouts] || Path.dirname(home), repo)
+
+    with {:ok, policy} <- Policy.read(Policy.path(opts)),
+         {_, true} <- {:named, Enum.any?(policy.entries, &(&1.repo == repo))},
+         {:ok, root} <-
+           if(repo == Repository.name(home),
+             do: {:ok, home},
+             else: Repository.checkout(path, repo)
+           ),
+         ctx = context(Keyword.merge(opts, root: root, repo: repo, home: home)),
+         nil <- held(ctx) do
+      {:ok, handbacks(ctx, land: true, deadline: @land_deadline)}
+    else
+      {:named, false} -> {:error, "the policy #{Policy.path(opts)} names no entry of #{repo}"}
+      {:error, why} -> {:error, "#{why}"}
+      held -> {:error, held}
     end
   end
 
@@ -362,16 +393,27 @@ defmodule Lagrange.Loop.Steward do
     e -> IO.puts(:stderr, "warning: the steward's stall check failed: #{Exception.message(e)}")
   end
 
-  defp land_handbacks(ctx) do
-    with {:ok, profile} <- Lagrange.Loop.HostProfile.load(ctx.root) do
-      config = Lagrange.Loop.Config.load(ctx.root)
+  defp handbacks(ctx, how) do
+    case Lagrange.Loop.HostProfile.load(ctx.root) do
+      {:ok, profile} ->
+        HandbackLand.check(
+          ctx.root,
+          profile.lane_reports,
+          [
+            config: Lagrange.Loop.Config.load(ctx.root),
+            checkouts: Repository.loop_checkouts(ctx.repo),
+            units: ctx.opts[:units],
+            lane_launch: profile.lane_launch
+          ] ++ how
+        )
 
-      HandbackLand.check(ctx.root, profile.lane_reports,
-        config: config,
-        checkouts: Repository.loop_checkouts(ctx.repo),
-        units: ctx.opts[:units]
-      )
+      _ ->
+        []
     end
+  end
+
+  defp land_handbacks(ctx) do
+    handbacks(ctx, Keyword.take(ctx.opts, [:land]))
   rescue
     e ->
       IO.puts(:stderr, "warning: the steward's hand-back landing failed: #{Exception.message(e)}")
@@ -431,7 +473,8 @@ defmodule Lagrange.Loop.Steward do
     state = if ctx.shadow, do: %{}, else: state(ctx.state_path)
     days = state["backlog"] || %{}
 
-    if ctx.shadow or ctx.repo not in (policy[:backlog] || []) or days[ctx.repo] == today do
+    if ctx.shadow or ctx.repo not in (policy[:backlog] || []) or days[ctx.repo] == today or
+         HandbackLand.landing?(ctx.root) do
       []
     else
       save!(ctx, Map.put(state, "backlog", Map.put(days, ctx.repo, today)))

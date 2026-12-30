@@ -30,6 +30,7 @@ defmodule Lagrange.Loop.Commands do
     staging: :boolean,
     unprioritized: :boolean,
     steward: :boolean,
+    land: :boolean,
     daily: :boolean,
     weekly: :boolean,
     train: :boolean,
@@ -578,12 +579,14 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "steward",
-      takes: [:check, :dry_run, :policy, :log, :checkouts, :units],
+      takes: [:check, :dry_run, :policy, :log, :checkouts, :units, :land, :repo],
       usage: [
         {"steward --check",
          "exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition"},
+        {"steward --land [--repo NAME] [--policy PATH] [--checkouts DIR]",
+         "lands the finished lanes of one repository of the policy and passes nothing; may take hours; one landing of a repository at a time"},
         {"steward [--dry-run] [--policy PATH] [--log PATH] [--checkouts DIR] [--units DIR]",
-         "one pass per repository its policy file names, in its checkout beside this one or in DIR; --dry-run records what it would do and runs nothing; --units names the health probe's directory, whose killed lanes it starts again"}
+         "one pass per repository its policy file names, in its checkout beside this one or in DIR; --dry-run records what it would do and runs nothing; --units names the health probe's directory, whose killed lanes it starts again; --no-land leaves the landing to steward --land"}
       ]
     },
     %{

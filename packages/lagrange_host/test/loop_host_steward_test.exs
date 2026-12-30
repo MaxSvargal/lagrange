@@ -122,6 +122,29 @@ exit 0
     assert at < start
   end
 
+  @tag scenario: "coding-loop/FR-12474/S6"
+  test "the landing has a unit per repository of the policy, apart from the pass", %{
+    tmp_dir: dir
+  } do
+    {out, 0} = converge(dir, %{"LAGRANGE_MIRROR" => "/srv/git/lagrange.git"})
+    files = files(dir)
+    unit = files["units/lagrange-landing@.service"]
+
+    assert files["units/lagrange-steward.service"] =~ ~r/^ExecStart=.* --no-land$/m, out
+    assert unit =~ ~r/^ExecCondition=.*mix lagrange.loop steward --check$/m
+    assert unit =~ ~r/^ExecStart=.*mix lagrange.loop steward --land --repo %i --policy \S+$/m
+    assert unit =~ "User=lagrange-steward\n"
+    assert unit =~ "\nEnvironment=LAGRANGE_MIX_MAX_WAIT_S=3600\n"
+    # Above the landing's own deadline of 5.5 hours, so the pass writes what came of it.
+    assert unit =~ "\nTimeoutStartSec=6h\n"
+
+    timer = files["units/lagrange-landing@.timer"]
+
+    # After the end of the last landing: one at a time, and no period the health pass would find missed.
+    assert timer =~ "\nOnUnitInactiveSec=5min\n"
+    refute timer =~ ~r/OnUnitActiveSec|OnCalendar/
+  end
+
   @tag scenario: "coding-loop/FR-366/S2"
   test "the steward's environment and files name no production host or key", %{tmp_dir: dir} do
     {out, 0} = converge(dir, %{"LAGRANGE_MIRROR" => "/srv/git/lagrange.git"})
@@ -132,6 +155,8 @@ exit 0
              "etc/lagrange/steward.env",
              "etc/lagrange/steward.exs",
              "sudoers.d/lagrange-steward",
+             "units/lagrange-landing@.service",
+             "units/lagrange-landing@.timer",
              "units/lagrange-review-daily.service",
              "units/lagrange-review-daily.timer",
              "units/lagrange-review-weekly.service",

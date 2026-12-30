@@ -376,7 +376,7 @@ defmodule Ops.Land.Batch do
   defp regenerate(ctx, before) do
     case MergeDrivers.regenerate(ctx.dir, before, ctx.env) do
       :ok -> :ok
-      {:error, message} -> {:red, message}
+      {_red_or_lost, message} -> {:red, message}
     end
   end
 

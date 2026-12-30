@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.StewardRepoFlagTest do
   # protects: coding-loop/FR-622 a person holds, lifts and reads the steward's
   # pass and the staging of one repository by its name from another checkout,
   # and a staging form that finds no checkout of it changes nothing;
-  # coding-loop/FR-12441 `steward --units` reads the killed lanes of the health probe.
+  # coding-loop/FR-12441 `steward --units` reads the killed lanes of the health probe;
+  # coding-loop/FR-12474 `steward --land --repo` lands one repository and passes nothing.
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   import Lagrange.Loop.Test.StewardCase
@@ -134,6 +135,57 @@ defmodule Lagrange.Loop.StewardRepoFlagTest do
              report |> File.read!() |> String.split("\n", trim: true)
 
     assert why =~ "a.launch names no launch"
+  end
+
+  # `beta` with an origin that already holds the lane one's report hands back.
+  defp handed_back!(dir) do
+    ctx = dir |> repos_setup() |> policy!([@land, @deploy])
+    File.mkdir_p!(Path.join(dir, "lanes"))
+    profile!(dir, "[lane_reports: #{inspect(Path.join(dir, "lanes"))}]")
+    origin = Path.join(dir, "beta.git")
+    git!(dir, ["clone", "-q", "--bare", ctx.beta, origin])
+    git!(ctx.beta, ["remote", "add", "origin", origin])
+    git!(ctx.beta, ~w(push -q origin main main:lane/one))
+    git!(ctx.beta, ~w(fetch -q origin))
+    report = Path.join(dir, "lanes/one.report")
+    File.write!(report, "one-DONE #{head(ctx.beta)}\n")
+    Map.put(ctx, :report, report)
+  end
+
+  defp steward!(ctx, args),
+    do: loop!(ctx.root, ["steward", "--policy", ctx.policy, "--log", ctx.log | args])
+
+  @tag scenario: "coding-loop/FR-12474/S4"
+  test "steward --land lands the repository it names, --no-land lands none", %{dir: dir} do
+    ctx = handed_back!(dir)
+    handed = File.read!(ctx.report)
+
+    steward!(ctx, ["--no-land"])
+    assert File.read!(ctx.report) == handed
+    passes = events()["steward_pass"]
+
+    assert steward!(ctx, ~w(--land --repo alpha)) == ""
+    assert File.read!(ctx.report) == handed
+
+    assert steward!(ctx, ~w(--land --repo beta)) =~ "beta: one: one-LANDED"
+    assert File.read!(ctx.report) =~ "one-LANDED #{head(ctx.beta)}"
+    assert events()["steward_pass"] == passes
+  end
+
+  @tag scenario: "coding-loop/FR-12474/S5"
+  test "steward --land lands nothing in a repository that is held or not in the policy",
+       %{dir: dir} do
+    ctx = handed_back!(dir)
+    handed = File.read!(ctx.report)
+
+    loop!(ctx.root, ~w(pause --steward --repo beta --by orchestrator --reason looking))
+    assert steward!(ctx, ~w(--land --repo beta)) =~ "paused by orchestrator: looking"
+    loop!(ctx.root, ~w(resume --steward --repo beta))
+
+    policy!(ctx, [@land])
+    assert steward!(ctx, ~w(--land --repo beta)) =~ "names no entry of beta"
+    assert File.read!(ctx.report) == handed
+    assert_raise Mix.Error, ~r/--dry-run/, fn -> steward!(ctx, ~w(--land --dry-run)) end
   end
 
   describe "coding-loop/FR-622/S3" do

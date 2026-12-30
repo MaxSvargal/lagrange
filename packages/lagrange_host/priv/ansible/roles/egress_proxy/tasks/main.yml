@@ -10,8 +10,7 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop:
-    - "{{ lagrange_egress_env_file }}"
-    - "{{ lagrange_egress_profile }}"
-    - "{{ lagrange_egress_unit_dir }}/{{ lagrange_egress_steward_unit }}.d/50-egress.conf"
+  loop: >-
+    {{ [lagrange_egress_env_file, lagrange_egress_profile]
+       + (lagrange_egress_steward_units | map('regex_replace', '^(.*)$', lagrange_egress_unit_dir ~ '/\1.d/50-egress.conf') | list) }}
   when: lagrange_egress_proxy | length == 0

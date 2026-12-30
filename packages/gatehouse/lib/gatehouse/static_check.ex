@@ -14,8 +14,11 @@ defmodule Gatehouse.StaticCheck do
 
   @steps ~w(compile format credo migrations)
 
-  # No room, a deadline, or a kill: the steps gave no verdict.
   @lost [75, 124, 137, 143]
+
+  @doc "Whether a child `mix` that exited `status` gave no verdict: no room, a deadline or a kill (`landing/FR-014`)."
+  @spec lost?(non_neg_integer()) :: boolean()
+  def lost?(status), do: status in @lost
 
   @doc "The static step names among `names`, in their order, then the steps `cheap` adds."
   @spec steps([String.t()], [String.t()]) :: [String.t()]
@@ -107,8 +110,7 @@ defmodule Gatehouse.StaticCheck do
     else
       false -> :ok
       [_ | _] = found -> {:error, "parse: red\n" <> format(found)}
-      {out, status} when status in @lost -> {:lost, out}
-      {out, _status} -> {:error, out}
+      {out, status} -> {if(lost?(status), do: :lost, else: :error), out}
     end
   end
 end

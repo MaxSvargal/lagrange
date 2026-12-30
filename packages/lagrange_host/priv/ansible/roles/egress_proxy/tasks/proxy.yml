@@ -143,19 +143,21 @@
     owner: "{{ lagrange_egress_file_owner }}"
     mode: "0644"
 
-- name: The steward's drop-in directory
+- name: The drop-in directories of the steward and its landings
   ansible.builtin.file:
-    path: "{{ lagrange_egress_unit_dir }}/{{ lagrange_egress_steward_unit }}.d"
+    path: "{{ lagrange_egress_unit_dir }}/{{ item }}.d"
     state: directory
     owner: "{{ lagrange_egress_file_owner }}"
     mode: "0755"
+  loop: "{{ lagrange_egress_steward_units }}"
 
-- name: The steward reads it
+- name: The steward and its landings read it
   ansible.builtin.template:
     src: 50-egress.conf.j2
-    dest: "{{ lagrange_egress_unit_dir }}/{{ lagrange_egress_steward_unit }}.d/50-egress.conf"
+    dest: "{{ lagrange_egress_unit_dir }}/{{ item }}.d/50-egress.conf"
     owner: "{{ lagrange_egress_file_owner }}"
     mode: "0644"
+  loop: "{{ lagrange_egress_steward_units }}"
   register: lagrange_egress_steward_dropin
 
 - name: The units run
