@@ -18,4 +18,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
+- [x] 3.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
