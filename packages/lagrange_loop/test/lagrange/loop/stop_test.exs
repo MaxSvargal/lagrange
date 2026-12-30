@@ -74,8 +74,8 @@ defmodule Lagrange.Loop.StopTest do
     #!/bin/sh
     for u; do :; done
     case "$*" in
-      *ActiveState*) cat #{bin}/units/$u 2>/dev/null || echo inactive ;;
-      *" stop "*) echo "stop $u" >> #{bin}/stops; [ -e #{bin}/stuck ] || echo inactive > #{bin}/units/$u ;;
+      *ActiveState*) cat "#{bin}/units/$u" 2>/dev/null || echo inactive ;;
+      *" stop "*) echo "stop $u" >> "#{bin}/stops"; [ -e "#{bin}/stuck" ] || echo inactive > "#{bin}/units/$u" ;;
     esac
     """)
 

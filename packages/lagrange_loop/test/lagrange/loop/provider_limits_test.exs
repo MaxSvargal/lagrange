@@ -172,7 +172,11 @@ defmodule Lagrange.Loop.ProviderLimitsTest do
     assert turn.provider == b
   end
 
-  @tag scenario: ["coding-loop/FR-186/S2", "testing/FR-12276/S1"]
+  @tag scenario: [
+         "coding-loop/FR-186/S2",
+         "coding-loop/FR-012/S3",
+         "testing/FR-12276/S1"
+       ]
   test "lowered lanes let both running turns complete and bind only new turns", %{dir: dir} do
     a = unique("s2-claude-a")
     profile = profile!(dir, [claude(a, 2)])

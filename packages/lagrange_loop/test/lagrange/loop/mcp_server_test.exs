@@ -229,7 +229,9 @@ defmodule Lagrange.Loop.McpServerTest do
       |> Enum.uniq()
 
     assert "mcp" in commands
-    assert Enum.sort(Mcp.tools()) == Enum.sort(commands -- ["mcp", "setup", "migrate", "doctor"])
+
+    assert Enum.sort(Mcp.tools()) ==
+             Enum.sort(commands -- ["help", "mcp", "setup", "migrate", "doctor"])
 
     root = repo!(dir, %{"c" => planned()})
 

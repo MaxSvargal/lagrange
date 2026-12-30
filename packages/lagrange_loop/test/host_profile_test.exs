@@ -66,7 +66,7 @@ defmodule Lagrange.Loop.HostProfileTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-140/S3"
+  @tag scenario: ["coding-loop/FR-140/S3", "coding-loop/FR-012/S1"]
   test "a profile's lanes replace the loop: lanes on that host, in status and in the turns", %{
     dir: dir
   } do
@@ -115,12 +115,20 @@ defmodule Lagrange.Loop.HostProfileTest do
     assert_receive :b_waits, 30_000
     refute_receive {:turn, "b", _}, 1_000
 
+    mix_loop(b, ["status"])
+    assert_received {:mix_shell, :info, [text]}
+    assert text =~ ~r/loop \w+ c: running, its turn waits on lanes: 1 \(profile\)/
+
     send(turn_a, :go)
     assert_receive {:turn, "b", turn_b}, 30_000
     send(turn_b, :go)
 
     assert {{:ok, :converged, loop_a}, _} = Task.await(first, 60_000)
     assert {{:ok, :converged, loop_b}, _} = Task.await(second, 60_000)
+
+    mix_loop(b, ["status"])
+    assert_received {:mix_shell, :info, [text]}
+    refute text =~ "turn waits on"
 
     assert events(loop_a, "turn_waiting") == []
 

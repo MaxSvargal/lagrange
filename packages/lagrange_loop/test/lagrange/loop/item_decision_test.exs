@@ -189,7 +189,7 @@ defmodule Lagrange.Loop.ItemDecisionTest do
     assert [_] = events_of(root, "answered")
   end
 
-  @tag scenario: "coding-loop/FR-206/S4"
+  @tag scenario: ["coding-loop/FR-206/S4", "coding-loop/FR-054/S3"]
   test "an invalid act does not win", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     root = File.cd!(root, fn -> File.cwd!() end)

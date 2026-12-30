@@ -417,7 +417,7 @@ defmodule Lagrange.Loop.Accounts do
   @spec held(DateTime.t()) :: String.t()
   def held(at),
     do:
-      "every agent CLI account the turn may use is held for a usage limit until #{DateTime.to_iso8601(at)}"
+      "every agent CLI account the turn may use is held for a usage limit until #{at |> DateTime.truncate(:second) |> DateTime.to_iso8601()}"
 
   defp take(candidates, opts, since) do
     holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir, opts[:turn_model])})
