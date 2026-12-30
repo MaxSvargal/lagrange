@@ -25,10 +25,10 @@ When a change has no contract and no resources, the ask check SHALL refuse a cod
 
 #### Scenario: the same ask on a change with a contract {#coding-loop/FR-808/S2}
 - **GIVEN** a change with a `contract.yaml`
-- **WHEN** the coder asks for its reapproval
+- **WHEN** the coder asks for its reapproval in a `blocked` of an escalation kind
 - **THEN** the run parks and an orchestrator item is opened as before
 
 #### Scenario: a passing mention is not refused {#coding-loop/FR-808/S3}
-- **GIVEN** a contractless change and a coder ask "blocked: task 1.1 missing", whose note mentions the word contract only in passing
+- **GIVEN** a contractless change and a `blocked` of an escalation kind reading "task 1.1 missing", which mentions the word contract only in passing
 - **WHEN** the ask is checked
 - **THEN** the run parks as before

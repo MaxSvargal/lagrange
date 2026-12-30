@@ -39,20 +39,21 @@ started, `gate` for a `lagrange-gate-` unit, the word after
 
 ### Requirement: `coding-loop/FR-553` - a run started outside the watch takes a slot or waits for one
 
-A loop run, an answer to a parked run, or a decided run's answer started
-outside the watch SHALL run in a scope unit of `lagrange-runs.slice` named
-`lagrange-loop-<kind>-<run id prefix>`, so `coding-loop/FR-552` counts it
-while it runs. When the room of `coding-loop/FR-552` is 0, it SHALL start
-no coder turn and no gate, SHALL print one line naming the runs in flight
-and the limit, and SHALL start on the first read of the room that finds a
-slot, oldest waiter first; with `--no-wait` it SHALL instead exit 75 after
-that line. A decided run whose answer waits SHALL show `queued` on its
-inbox item until it starts.
+A loop run started outside the watch SHALL run in a scope unit of
+`lagrange-runs.slice` named `lagrange-loop-run-<id>`, so
+`coding-loop/FR-552` counts it while it runs, and SHALL wait for a slot
+before it starts, oldest waiter first. An answer to a parked run, by
+`answer` or by a decision, SHALL be recorded and delivered by the watch
+(`coding-loop/FR-462`); when the room is 0, `answer` SHALL print one
+line naming the runs in flight and the limit. With `--no-wait` and no
+room, `run` and `answer` SHALL exit 75 after that line, and `answer`
+SHALL record nothing. A decided run's item SHALL read `queued` under
+`delivery` until a delivery unit takes it.
 
 #### Scenario: an answer waits for a slot {#coding-loop/FR-553/S1}
 - **GIVEN** a limit of 2, two loop units, and a parked run R
 - **WHEN** a person runs `mix lagrange.loop answer R TEXT` and then one loop unit ends
-- **THEN** the command prints a line naming 2 of 2 in flight, runs no coder turn while both units run, and resumes R after the unit ends
+- **THEN** the command prints a line naming 2 of 2 in flight and `answer recorded`, the watch starts no delivery while both units run, and it starts R's delivery unit after one ends
 
 #### Scenario: no wait {#coding-loop/FR-553/S2}
 - **GIVEN** the state of S1 before a unit ends
@@ -67,4 +68,4 @@ inbox item until it starts.
 #### Scenario: a decided run's answer is queued {#coding-loop/FR-553/S4}
 - **GIVEN** a limit of 1, one loop unit, and a parked run R whose item a person answers
 - **WHEN** the decision is applied
-- **THEN** the decision is recorded, R's item reads `queued`, no coder turn of R runs, and R resumes after the loop unit ends
+- **THEN** the decision is recorded, R's item reads `queued`, no delivery starts while the loop unit runs, and R's delivery unit starts after it ends
