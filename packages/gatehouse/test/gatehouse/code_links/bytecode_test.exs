@@ -88,4 +88,25 @@ defmodule Gatehouse.CodeLinks.BytecodeTest do
     assert said =~ "Fr12208.Bare"
     refute said =~ "Fr12208.Kept"
   end
+
+  test "testing/FR-12208/S2 one reader of bytecode" do
+    root = Path.expand("../../../../..", __DIR__)
+
+    files =
+      for glob <- ["packages/*/{lib,priv}/**/*.ex", "ops/lib/**/*.ex"],
+          path <- Path.wildcard(Path.join(root, glob)),
+          do: path
+
+    readers =
+      for path <- files,
+          File.read!(path) =~ ~r/:debug_info_v1|\[:(debug_info|abstract_code)|\.debug_info\(/,
+          do: Path.relative_to(path, root)
+
+    assert "packages/gatehouse/lib/gatehouse/doctests.ex" in Enum.map(
+             files,
+             &Path.relative_to(&1, root)
+           )
+
+    assert readers == ["packages/gatehouse/lib/gatehouse/code_links/bytecode.ex"]
+  end
 end

@@ -185,7 +185,20 @@
   Caught-by: packages/gatehouse/test/gatehouse/ui_reachability_test.exs:278 -- "a route reached by a link from a reachable screen holds; an island and an unlinked route do not"
   Fault-injection: packages/gatehouse/lib/gatehouse/ui_reachability/calls.ex:52 -- a module with no definitions is passed over
   Caught-by: packages/gatehouse/test/gatehouse/ui_reachability_test.exs:427 -- "a module whose bytecode holds no definitions is a finding naming it"
-- [ ] 4.3 The same for the calls of `Gatehouse.Doctests`, then write `testing/FR-12208/S2` in `bytecode_test.exs`. Rung: `case`. Oracle: the list of files that read `debug_info`, one long. Fault-injection plan: leave the walk of `Doctests` in place, and S2 fails. Verify S2. {tier: standard} {after: 4.2}
+- [x] 4.3 The same for the calls of `Gatehouse.Doctests`, then write `testing/FR-12208/S2` in `bytecode_test.exs`. Rung: `case`. Oracle: the list of files that read `debug_info`, one long. Fault-injection plan: leave the walk of `Doctests` in place, and S2 fails. Verify S2. {tier: standard} {after: 4.2}
+  Verify: `mix test` of `bytecode_test.exs` and `doctest_purity_test.exs` in packages/gatehouse, 9 passed; the four purity tests that were there are unchanged. S2 lists one file.
+  MEASURED 2026-12-30 on 3278 modules of the packages, before and after: no function loses an impure call, 823 gain one, and none of those holds an example, so no doctest in the packages gets a new finding. The calls differ in form, 37424 only before and 35863 only after: the old walk read Erlang forms (`:maps.put`, `:elixir_erl_pass.no_parens_remote`) and the reader gives what the source calls (`Map.put`).
+  The gain is right: the old walk had no clause for a captured remote function, so `Enum.filter(paths, &File.regular?/1)` counted as pure. A macro is now found under its own name; before it was `MACRO-name`, which no doc names.
+  A module whose bytecode holds no definitions passed as pure. Its doctest is now an advisory finding that says no call was checked, which fails no step. The bytecode is read, not the stored record, so a file with no record gives the same answer.
+  S2 searches for a decode of the definitions. `packages/gatehouse/priv/code_links/tracer.ex` copies the raw `Dbgi` chunk and decodes nothing, so it is not a reader.
+  Fault-injection: packages/gatehouse/lib/gatehouse/doctests.ex:217 -- `Doctests` keeps a read of `debug_info`
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/bytecode_test.exs:92 -- "testing/FR-12208/S2 one reader of bytecode"
+  Fault-injection: packages/gatehouse/lib/gatehouse/doctests.ex:208 -- a call inside `Ash.can?` is not reached
+  Caught-by: packages/gatehouse/test/gatehouse/doctest_purity_test.exs:179 -- "a captured function, a call inside a permission check and one behind a default argument are reached"
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/bytecode.ex:81 -- a capture of a remote function gives no call
+  Caught-by: packages/gatehouse/test/gatehouse/doctest_purity_test.exs:179 -- "a captured function, a call inside a permission check and one behind a default argument are reached"
+  Fault-injection: packages/gatehouse/lib/gatehouse/doctests.ex:110 -- a module with no definitions is passed over
+  Caught-by: packages/gatehouse/test/gatehouse/doctest_purity_test.exs:193 -- "a module whose bytecode holds no definitions is reported and refuses nothing"
 - [ ] 4.4 Compare the compile edges of the record with `mix xref` for every package. When they agree, `Gatehouse.CompileConnected` reads the record and its call of `mix xref` goes; when they do not, list the differences here and leave it. Rung: `escape: the present tests grade it`. Oracle: `ops/baselines/compile_connected.tsv`, unchanged. Fault-injection plan: drop the edges of struct expansions, and the comparison names them. {tier: standard} {after: 4.3}
 
 ## 5. Documentation and the check
