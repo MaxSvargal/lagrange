@@ -23,8 +23,8 @@ selection.
 - Code found at run time or by its name is declared: one finder function, the
   tasks a gate step runs, the modules a generator's template calls
   (`testing/FR-12204`).
-- A file with no compiler record uses the module-level links for that file
-  alone. A place no rule can follow is listed (`testing/FR-12205`).
+- A file with no compiler record reaches its whole module closure, and every
+  other file keeps its function-level links. A place no rule can follow is listed (`testing/FR-12205`).
 - Recorded test runs find missing links. They add a link and never take one
   away (`testing/FR-12206`).
 - A new rule brings one example and the miss it fixes, and stays within a

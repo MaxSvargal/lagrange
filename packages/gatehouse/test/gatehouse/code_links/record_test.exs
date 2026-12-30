@@ -344,6 +344,27 @@ defmodule Gatehouse.CodeLinks.RecordTest do
         do: assert(links(there, {made, {:run, 0}}) == [call: {B, {:run, 0}}])
   end
 
+  test "a created module with the last name of one the source writes is in its record", %{
+    tmp_dir: root
+  } do
+    project!(root, %{
+      "lib/a.ex" => """
+      defmodule A do
+        defmodule In do
+          def run, do: 1
+        end
+
+        Module.create(Made.A.In, quote(do: def(run, do: A.In.run())), Macro.Env.location(__ENV__))
+      end
+      """
+    })
+
+    compile!(root)
+    assert %{modules: modules} = made = record(root, "lib/a.ex")
+    assert Enum.map(modules, & &1.name) == [A, A.In, Made.A.In]
+    assert links(made, {Made.A.In, {:run, 0}}) == [call: {A.In, {:run, 0}}]
+  end
+
   test "a source two builds compile to different code keeps the links of both", %{tmp_dir: root} do
     project!(root, %{
       "lib/b.ex" => "defmodule B do\n  def run, do: :ok\nend\n",

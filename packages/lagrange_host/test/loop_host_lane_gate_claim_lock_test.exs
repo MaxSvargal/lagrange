@@ -4,6 +4,7 @@
 defmodule LagrangeHost.LoopHostLaneGateClaimLockTest do
   use ExUnit.Case, async: true
 
+  @moduletag :flock
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 

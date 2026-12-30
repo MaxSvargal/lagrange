@@ -134,7 +134,7 @@ A test that lists every module of a rule keeps its own treatment
 
 ### D5. Fall back for a file, list the rest
 
-A file with no record takes the module links for itself. A function that
+A file with no record reaches its whole module closure (SCR-002). A function that
 evaluates text or lists modules is listed and widens nothing, because widening
 it cost 71 tests per changed file (Evidence) and the module closure misses the
 same links. The recorded runs find what such a place reaches.

@@ -221,7 +221,9 @@ defmodule Gatehouse.Tests.Closure do
         inert_uses: graph.settings.inert_uses
       })
 
-    links = CodeLinks.graph(%Graph{graph | reach: reach}, opts)
+    cache = opts[:cache] && opts[:cache] <> ".modules"
+    modules = module_edges(graph, files, sources, scanned, hashes, wiring, cache)
+    links = CodeLinks.graph(%Graph{graph | reach: reach, edges: modules.edges}, opts)
     reach = %{reach | edges: Map.new(links.links, fn {from, tos} -> {from, Map.keys(tos)} end)}
 
     edges =
@@ -251,14 +253,25 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp build_modules(%Graph{} = graph, files, sources, scanned, hashes, opts) do
-    root = graph.root
-    settings = graph.settings
-    listed = MapSet.new(files)
-    scans = scan_all(root, scanned, hashes, opts[:cache])
+    wiring = wiring(graph.root, graph.settings, opts)
 
+    %{scans: scans} =
+      found = module_edges(graph, files, sources, scanned, hashes, wiring, opts[:cache])
+
+    %Graph{
+      graph
+      | edges: found.edges,
+        names: Map.new(scans, fn {path, scan} -> {path, scan.refs} end),
+        defs: found.defs
+    }
+  end
+
+  # The links between files by the module names their text holds (`testing/FR-001`).
+  defp module_edges(graph, files, sources, scanned, hashes, wiring, cache) do
+    listed = MapSet.new(files)
+    scans = scan_all(graph.root, scanned, hashes, cache)
     defs = group(for {path, scan} <- scans, module <- scan.defs, do: {module, path})
     impls = group(for {path, scan} <- scans, target <- scan.impl_for, do: {target, path})
-    wiring = wiring(root, settings, opts)
 
     edges =
       Map.new(scans, fn {path, scan} ->
@@ -279,12 +292,7 @@ defmodule Gatehouse.Tests.Closure do
         Map.update(edges, test, sources, &Enum.uniq(&1 ++ sources))
       end)
 
-    %Graph{
-      graph
-      | edges: edges,
-        names: Map.new(scans, fn {path, scan} -> {path, scan.refs} end),
-        defs: defs
-    }
+    %{scans: scans, defs: defs, edges: edges}
   end
 
   @doc "Each module the `paths` under `root` define, with the paths defining it."
@@ -607,7 +615,9 @@ defmodule Gatehouse.Tests.Closure do
 
     seeds = Enum.flat_map(files, &node_seeds(graph, index, &1, opts[:base])) ++ removed
 
-    labels = graph.reach.edges |> reverse() |> labeled(Enum.sort_by(seeds, &elem(&1, 1)))
+    # A function names a cause closer than its file does.
+    seeds = Enum.sort_by(seeds, fn {{_, local}, cause} -> {local == :file, cause} end)
+    labels = graph.reach.edges |> reverse() |> labeled(seeds)
 
     by_node =
       for test <- graph.tests,

@@ -7,7 +7,9 @@ defmodule Gatehouse.Tests.Coverage do
   count), each with the test module events it answers. Whatever grew since
   the last reading counts for every test file that was running before those
   events or starts in them, and for the app's load set when none was running
-  before them. What the first reading already counts is in the load set.
+  before them. Every event but the first came while the reading was taken, so
+  a file that finished in one of these counts for the next growth too. What
+  the first reading already counts is in the load set.
   Module names are kept as strings so a map read back creates no atoms.
 
   The merged map lives in git under `refs/gatehouse/coverage` as a
@@ -41,6 +43,7 @@ defmodule Gatehouse.Tests.Coverage do
       app: opts[:app],
       last: opts[:reading],
       running: %{},
+      late: [],
       tests: %{},
       load: MapSet.new(Enum.concat(opts[:loaded], grown(%{}, opts[:reading])))
     }
@@ -52,8 +55,10 @@ defmodule Gatehouse.Tests.Coverage do
     events = List.wrap(events)
     started = for {:module_started, _name, file} <- events, do: file
 
-    state = state |> attribute(grown(state.last, reading), started) |> Map.put(:last, reading)
-    Enum.reduce(events, state, &apply_event(&2, &1))
+    late = for {:module_finished, _name, file} <- Enum.drop(events, 1), do: file
+
+    state = attribute(state, grown(state.last, reading), started ++ state.late)
+    Enum.reduce(events, %{state | last: reading, late: late}, &apply_event(&2, &1))
   end
 
   @doc "The recorded part of one VM: sorted module lists per test file and for the load set."
@@ -92,9 +97,11 @@ defmodule Gatehouse.Tests.Coverage do
 
   defp attribute(state, [], _started), do: state
 
-  defp attribute(%{running: running} = state, grown, started) do
+  defp attribute(%{running: running, late: late} = state, grown, started) do
     state =
-      if running == %{}, do: %{state | load: Enum.into(grown, state.load)}, else: state
+      if running == %{} and late == [],
+        do: %{state | load: Enum.into(grown, state.load)},
+        else: state
 
     tests =
       running

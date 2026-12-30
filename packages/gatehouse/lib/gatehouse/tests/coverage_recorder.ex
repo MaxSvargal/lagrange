@@ -25,11 +25,12 @@ defmodule Gatehouse.Tests.CoverageRecorder do
   its part going to `dir`. A repository module is one whose compiled source
   lies under `root` and outside its `deps/`; the ones loaded before this call
   ran before counting began and go to the load set, as do the recorder's own,
-  which are never counted.
+  which are never counted. With a file `modules` in `dir`, only the modules it
+  names, one a line, are compiled and counted.
   """
   @spec attach(Path.t(), Path.t()) :: :ok
   def attach(dir, root) do
-    {beams, loaded} = plan(root)
+    {beams, loaded} = plan(root, asked(dir))
     {:ok, _} = :cover.start()
 
     for beam <- beams, do: :cover.compile_beam(String.to_charlist(beam))
@@ -41,14 +42,34 @@ defmodule Gatehouse.Tests.CoverageRecorder do
     :ok
   end
 
-  @doc "The beams `attach/2` counts and the modules it puts in the load set."
-  @spec plan(Path.t()) :: {[String.t()], [String.t()]}
-  def plan(root) do
+  @doc """
+  The beams `attach/2` counts, those of the modules `asked` when it is a list,
+  and the modules it puts in the load set.
+  """
+  @spec plan(Path.t(), [String.t()] | nil) :: {[String.t()], [String.t()]}
+  def plan(root, asked \\ nil) do
     loaded = for {mod, _} <- :code.all_loaded(), repository?(mod, root), do: name(mod)
     own = Enum.map(@own, &Atom.to_string/1)
 
-    {Enum.reject(beams(root), &(Path.basename(&1, ".beam") in own)),
-     Enum.uniq(Enum.map(@own, &name/1) ++ loaded)}
+    counted? = fn beam ->
+      module = Path.basename(beam, ".beam")
+
+      module not in own and
+        (asked == nil or String.replace_prefix(module, "Elixir.", "") in asked)
+    end
+
+    {Enum.filter(beams(root), counted?), Enum.uniq(Enum.map(@own, &name/1) ++ loaded)}
+  end
+
+  @doc "Has the coverage run that writes to `dir` count only `modules`."
+  @spec ask(Path.t(), [String.t()]) :: :ok
+  def ask(dir, modules), do: File.write!(Path.join(dir, "modules"), Enum.join(modules, "\n"))
+
+  defp asked(dir) do
+    case File.read(Path.join(dir, "modules")) do
+      {:ok, names} -> String.split(names, "\n", trim: true)
+      {:error, _reason} -> nil
+    end
   end
 
   @doc "The map of a coverage run: the part each test VM wrote under `dir`, merged."
@@ -88,13 +109,17 @@ defmodule Gatehouse.Tests.CoverageRecorder do
     end
   end
 
-  # The reading comes first: an event taken after it can only widen what a file is credited with.
   defp record(event, state) do
     reading = state.opts[:reader].()
     events = [event | queued(state)]
     state = %{state | coverage: Coverage.step(state.coverage, events, reading)}
-    if :suite_finished in events, do: write(state)
-    state
+
+    # A suite that finished while the reading was taken is read once more.
+    cond do
+      :suite_finished not in events -> state
+      event == :suite_finished -> write(state)
+      true -> record(:suite_finished, state)
+    end
   end
 
   defp queued(state) do
@@ -112,11 +137,12 @@ defmodule Gatehouse.Tests.CoverageRecorder do
   defp event({:suite_finished, _times}, _state), do: :suite_finished
   defp event(_cast, _state), do: nil
 
-  defp write(%{opts: opts, coverage: coverage}) do
+  defp write(%{opts: opts, coverage: coverage} = state) do
     File.mkdir_p!(opts[:dir])
     slug = if opts[:app] == "", do: "root", else: String.replace(opts[:app], "/", "-")
     path = Path.join(opts[:dir], "#{slug}-#{System.pid()}.etf")
     File.write!(path, :erlang.term_to_binary(Coverage.part(coverage)))
+    state
   end
 
   defp relative(state, file), do: Path.relative_to(Path.expand(file), state.opts[:root])

@@ -9,6 +9,7 @@ defmodule Gatehouse.CodeLinks do
 
   alias Gatehouse.CodeLinks.Graph
   alias Gatehouse.CodeLinks.Record
+  alias Gatehouse.CodeLinks.Runs
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
 
@@ -20,9 +21,9 @@ defmodule Gatehouse.CodeLinks do
   The links between the nodes of the node closure `closure`, whose reach
   holds the links of the text, by the records beside the pass store
   (`store:`, else the repository's), with `links:` from elsewhere, each
-  `{from, to, source}` in the terms of a record. With `compile: true` a
-  recorded app with a source no record is of is compiled first; one that
-  does not compile keeps the records it has.
+  `{from, to, source}` in the terms of a record, else the recorded links. With `compile: true` a
+  recorded app with a source no record is of, or one that depends on such a
+  source, is compiled first; one that does not compile keeps the records it has.
   """
   @spec graph(%Gatehouse.Tests.Closure.Graph{}, keyword()) :: Graph.t()
   def graph(closure, opts) do
@@ -33,7 +34,7 @@ defmodule Gatehouse.CodeLinks do
     records =
       if store && opts[:compile], do: renewed(records, closure, store), else: records
 
-    Graph.build(closure, records, opts[:links] || [])
+    Graph.build(closure, records, opts[:links] || Runs.links(closure))
   end
 
   # The records after a compile of each app that has some and has changed. A

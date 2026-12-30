@@ -6,6 +6,7 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
 
   alias Gatehouse.Tests.ChildEnv
 
+  @moduletag :flock
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
