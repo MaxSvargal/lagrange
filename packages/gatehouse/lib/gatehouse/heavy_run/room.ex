@@ -9,7 +9,8 @@ defmodule Gatehouse.HeavyRun.Room do
   avg60` (for a lane, a gate run and a heavy run, not a turn) and `MemAvailable` against the kind's
   cost, less the swap in use while memory pressure `some avg60` shows the host pages now,
   then the same of the group the work runs in: the room `Gatehouse.Budget.group/2` finds under the
-  `memory.high` and `memory.max` of the kind's slice, whichever group this process is in.
+  `memory.high` and `memory.max` of the kind's slice, whichever group this process is in, less the
+  growth the units in that slice still owe (`testing/FR-12282`).
   `GATEHOUSE_PROC` (or the `:proc` override) names the directory read in
   place of `/proc`; a reading that is missing holds nothing.
   `GATEHOUSE_ROOM` names the waiting room in place of `/tmp/gatehouse-room`.
@@ -45,6 +46,8 @@ defmodule Gatehouse.HeavyRun.Room do
   }
   # Where a kind's work runs, the slices of the loop_host role; a lane is prepared by the one who asks.
   @slices %{"turn" => "lagrange-runs.slice", "gate" => "heavy.slice", "heavy" => "heavy.slice"}
+  # The units of the run slice that grow after their start, by kind: a loop and an answer are turns.
+  @unit ~r/^(?:lagrange-(loop|answer|lane-gate)|(lane))-/
   @mb 1024 * 1024
   @stat_key {__MODULE__, :stat}
 
@@ -59,10 +62,13 @@ defmodule Gatehouse.HeavyRun.Room do
           mem_some: float() | nil
         }
   @type group :: %{
+          optional(:units) => [{String.t(), non_neg_integer()}],
           name: String.t(),
           room_mb: integer(),
           limit_mb: integer(),
           swap_mb: integer(),
+          due_mb: non_neg_integer(),
+          turn_mb: non_neg_integer(),
           mem_some: float() | nil
         }
 
@@ -108,8 +114,9 @@ defmodule Gatehouse.HeavyRun.Room do
 
   @doc """
   Why the memory limit of the group a start of `kind` runs in holds it, else nil: its free room less
-  its own swap while it pages, and a reserve of a tenth of the limit up to #{@reserve_mb} MB, is under
-  the kind's MB, or under half the limit of a group too small for the kind.
+  its own swap while it pages, a reserve of a tenth of the limit up to #{@reserve_mb} MB and the growth
+  its units still owe is under the kind's MB, for a turn what a live one holds when that is more, or
+  under half the limit of a group too small for the kind.
   """
   @spec group_held(String.t(), group() | nil) :: String.t() | nil
   def group_held(_kind, nil), do: nil
@@ -117,8 +124,8 @@ defmodule Gatehouse.HeavyRun.Room do
   def group_held(kind, group) do
     if fits(kind, group) == 0 do
       "#{group.name} has #{group.room_mb} MB of its #{group.limit_mb} MB memory limit free " <>
-        "less #{paged(paging(group), group.mem_some)}the reserve #{reserve(group)} MB, " <>
-        "under the #{need(kind, group)} MB of a #{kind}"
+        "less #{paged(paging(group), group.mem_some)}the reserve #{reserve(group)} MB " <>
+        "and #{group.due_mb} MB still due to admitted runs, under the #{need(kind, group)} MB of a #{kind}"
     end
   end
 
@@ -127,10 +134,39 @@ defmodule Gatehouse.HeavyRun.Room do
   def fits(_kind, nil), do: nil
 
   def fits(kind, group),
-    do: div(max(group.room_mb - paging(group) - reserve(group), 0), need(kind, group))
+    do:
+      div(
+        max(group.room_mb - paging(group) - reserve(group) - group.due_mb, 0),
+        need(kind, group)
+      )
 
-  defp need(kind, group),
-    do: @costs |> Map.fetch!(kind) |> Map.fetch!(:mb) |> min(div(group.limit_mb, 2)) |> max(1)
+  defp need(kind, group) do
+    mb = if kind == "turn", do: group.turn_mb, else: @costs[kind].mb
+    mb |> min(div(group.limit_mb, 2)) |> max(1)
+  end
+
+  # The memory a run of each kind grows to is the median of what the live ones hold, for a turn its
+  # cost at least; each run under it still owes the rest. A unit that holds nothing has ended.
+  defp growth(units) do
+    held =
+      for {name, bytes} <- units,
+          bytes > 0,
+          [_ | kind] <- [Regex.run(@unit, name)],
+          do: {kind(List.last(kind)), div(bytes, @mb)}
+
+    held = held |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)) |> Map.put_new("turn", [])
+    peaks = Map.new(held, fn {kind, mbs} -> {kind, peak(kind, Enum.sort(mbs))} end)
+    due = for {kind, mbs} <- held, mb <- mbs, do: max(peaks[kind] - mb, 0)
+    %{due_mb: Enum.sum(due), turn_mb: peaks["turn"]}
+  end
+
+  defp kind(name) when name in ~w(loop answer), do: "turn"
+  defp kind(name), do: name
+
+  defp peak("turn", mbs), do: max(median(mbs), @costs["turn"].mb)
+  defp peak(_kind, mbs), do: median(mbs)
+
+  defp median(mbs), do: Enum.at(mbs, div(length(mbs), 2), 0)
 
   defp reserve(group), do: min(@reserve_mb, div(group.limit_mb, 10))
 
@@ -149,13 +185,14 @@ defmodule Gatehouse.HeavyRun.Room do
   @spec group(String.t()) :: group() | nil
   def group(kind) do
     with %{} = group <- Gatehouse.Budget.group(Path.dirname(proc()), slice(kind)) do
-      %{
+      Map.merge(growth(group.units), %{
         name: group.name,
         room_mb: div(group.room, @mb),
         limit_mb: div(group.limit, @mb),
         swap_mb: div(group.swap, @mb),
+        units: for({unit, bytes} <- group.units, do: {Path.rootname(unit), div(bytes, @mb)}),
         mem_some: pressure(group.pressure, "some")
-      }
+      })
     end
   end
 
