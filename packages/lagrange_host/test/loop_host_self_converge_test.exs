@@ -1,4 +1,4 @@
-# protects: a push by the loop owner that moves the self-converging mirror's main asks root's lagrange-self-converge for it, which runs the play the last operator converge left with the roles of the landed commit, once, at the newest request, whole when a role or services.env differs and else for the steward's checkout alone; a commit main lacks, one that does not descend from the converged commit and a failed play end in one red `converge` row and exit 1, and the next landing starts from the same commit (deployment/FR-12260/S1 to S6); an operator's converge leaves that play, its values and the units, and an empty name removes the path unit (deployment/FR-12261/S1, S2)
+# protects: a push by the loop owner that moves the self-converging mirror's main asks root's lagrange-self-converge for it, which runs the play the last operator converge left with the roles of the landed commit, once, at the newest request, and only when a role or services.env differs; a commit main lacks, one that does not descend from the converged commit and a failed play end in one red `converge` row and exit 1, and the next landing starts from the same commit (deployment/FR-12260/S1 to S6); an operator's converge leaves that play, its values and the units, and an empty name removes the path unit (deployment/FR-12261/S1, S2); the tags are the host's setting (deployment/FR-12260/S7, FR-12261/S3), the paths compared are those of the landed converge.paths (FR-12260/S8), and a gate script is replaced by a rename, so a run in progress ends on the text it started with (deployment/FR-12270)
 defmodule LagrangeHost.LoopHostSelfConvergeTest do
   use ExUnit.Case, async: true
 
@@ -11,6 +11,7 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
   @verdict Path.join(@role, "files/lagrange-verdict")
   @role_dir "packages/lagrange_host/priv/ansible/roles/loop_host"
   @role_file @role_dir <> "/files/wrapper"
+  @paths "packages/lagrange_host/priv/ansible/converge.paths"
 
   # The play: records its argv and the role file it would install, and moves the request on when told to.
   @uvx ~S"""
@@ -39,7 +40,15 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
     work = Path.join(dir, "work")
     git(~w(init --bare --initial-branch=main #{mirror}))
     git(~w(init --initial-branch=main #{work}))
-    base = commit(work, %{@role_file => "one", "services.env" => "A=1\n", "lib/a.ex" => "a"})
+
+    base =
+      commit(work, %{
+        @role_file => "one",
+        @paths => File.read!(Path.join(LagrangeHost.priv(), "ansible/converge.paths")),
+        "services.env" => "A=1\n",
+        "lib/a.ex" => "a"
+      })
+
     File.mkdir_p!(Path.join(dir, "kit/ansible"))
     File.write!(Path.join(dir, "kit/ansible/tools.pin"), "ANSIBLE_CORE=9.9.9\n")
     File.mkdir_p!(Path.join(dir, "state/request"))
@@ -135,6 +144,35 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
     assert File.read!(installed) == fixed
   end
 
+  @tag scenario: "deployment/FR-12260/S7"
+  test "a host that names other tags plays those alone", %{tmp_dir: dir} do
+    host = host(dir)
+    land(host, %{@role_file => "two"})
+
+    assert {_, 0} = run(host, [{"LAGRANGE_SELF_CONVERGE_TAGS", "lane_gate"}])
+    assert [play] = plays(host)
+    assert play =~ ~r{--tags lane_gate$}
+  end
+
+  @tag scenario: "deployment/FR-12260/S8"
+  test "the landed converge.paths says what a converge writes", %{tmp_dir: dir} do
+    host = host(dir)
+    lane_gate = [{"LAGRANGE_SELF_CONVERGE_TAGS", "lane_gate"}]
+    first = land(host, %{@paths => "lib\n"})
+    assert {_, 0} = run(host, lane_gate)
+    assert plays(host) == []
+    assert File.read!(Path.join(dir, "source")) =~ "commit #{first}\n"
+
+    land(host, %{"lib/a.ex" => "b"})
+    assert {_, 0} = run(host, lane_gate)
+    assert length(plays(host)) == 1
+
+    sha = land(host, %{@paths => ""})
+    assert {out, 1} = run(host, lane_gate)
+    assert out =~ "no converge.paths"
+    assert List.last(ended(host)) == {sha, "red", ["paths"]}
+  end
+
   @tag scenario: "deployment/FR-12260/S2"
   test "a landing that changes no role brings the steward's checkout to it and moves the source record",
        %{tmp_dir: dir} do
@@ -207,13 +245,38 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
     assert ended(host) == [{first, "green", []}, {last, "green", []}]
   end
 
+  @tag scenario: "deployment/FR-12261/S3"
+  test "the unit carries the tags of the host, base and loop_host by default" do
+    {:ok, defaults} = YamlElixir.read_from_file(Path.join(@role, "defaults/main.yml"))
+    assert defaults["lagrange_loop_self_converge_tags"] == "base,loop_host"
+
+    assert File.read!(Path.join(@role, "templates/lagrange-self-converge.service.j2")) =~
+             "\nEnvironment=LAGRANGE_SELF_CONVERGE_TAGS={{ lagrange_loop_self_converge_tags }}\n"
+  end
+
+  # Ansible's copy writes a new file and renames it over the old one, unless a task asks for unsafe writes.
+  @tag scenario: "deployment/FR-12270/S2"
+  test "every gate script is replaced by a rename" do
+    tasks = gate_copies()
+    srcs = for {src, _} <- tasks, do: src
+    assert Enum.all?(~w(lagrange-lane-gate lagrange-mix-seat lagrange-seat-fetch), &(&1 in srcs))
+    for {src, task} <- tasks, do: refute(task["ansible.builtin.copy"]["unsafe_writes"], src)
+  end
+
+  defp gate_copies do
+    {:ok, tasks} = YamlElixir.read_from_file(Path.join(@role, "tasks/checkouts.yml"))
+
+    for %{"ansible.builtin.copy" => %{"src" => src}, "tags" => ["lane_gate"]} = task <- tasks,
+        do: {src, put_in(task, ["ansible.builtin.copy", "src"], Path.join([@role, "files", src]))}
+  end
+
   # The real tasks: the hook of the mirror, the kit and the units.
   describe "the role" do
     @describetag :local_play
 
     @repos [%{"name" => "demo", "branch" => "main"}, %{"name" => "other", "branch" => "main"}]
 
-    defp converge(dir, name) do
+    defp converge(dir, name, vars \\ %{}) do
       LagrangeHost.LoopHostCase.write_bins(dir, %{
         "systemctl" => "#!/bin/sh\necho \"systemctl $*\" >> \"$STUB_LOG\"\n"
       })
@@ -236,7 +299,8 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
           "lagrange_loop_self_converge_state" => Path.join(dir, "state"),
           "lagrange_loop_self_converge_units" => Path.join(dir, "units"),
           "lagrange_loop_self_converge_owner" => user()
-        },
+        }
+        |> Map.merge(vars),
         ["mirrors.yml", "self_converge.yml"],
         [{"STUB_LOG", Path.join(dir, "log")}]
       )
@@ -266,12 +330,67 @@ defmodule LagrangeHost.LoopHostSelfConvergeTest do
       assert File.read!(Path.join(dir, "units/lagrange-self-converge.service")) =~
                "/srv/git/demo.git localhost"
 
+      assert File.read!(Path.join(dir, "units/lagrange-self-converge.service")) =~
+               "LAGRANGE_SELF_CONVERGE_TAGS=base,loop_host\n"
+
       assert File.read!(Path.join(dir, "log")) =~ "enable --now lagrange-self-converge.path"
 
       push(dir, "other")
       refute File.exists?(Path.join(dir, "state/request/sha"))
       sha = push(dir, "demo")
       assert File.read!(Path.join(dir, "state/request/sha")) == sha <> "\n"
+    end
+
+    @tag scenario: "deployment/FR-12261/S3"
+    test "a host that only checks gets the same unit with its own tags", %{tmp_dir: dir} do
+      {out, status} = converge(dir, "demo", %{"lagrange_loop_self_converge_tags" => "lane_gate"})
+      assert status == 0, out
+
+      assert File.read!(Path.join(dir, "units/lagrange-self-converge.service")) =~
+               "LAGRANGE_SELF_CONVERGE_TAGS=lane_gate\n"
+
+      assert File.exists?(Path.join(dir, "bin/lagrange-self-converge"))
+    end
+
+    # bash reads a script as it runs it, so one written over in place would go on with the new text.
+    @tag scenario: "deployment/FR-12270/S1"
+    test "a run in progress ends on the gate scripts it started with", %{tmp_dir: dir} do
+      copies = gate_copies()
+      bin = LagrangeHost.LoopHostCase.write_bins(dir, %{})
+      {_, 0} = System.cmd("mkfifo", [Path.join(dir, "up")])
+
+      runs =
+        for {src, _} <- copies do
+          File.write!(
+            Path.join(bin, src),
+            "echo up > #{dir}/up\nread -r _ < #{dir}/go.#{src}\necho old\n"
+          )
+
+          {_, 0} = System.cmd("mkfifo", [Path.join(dir, "go." <> src)])
+          run = Task.async(fn -> System.cmd("bash", [Path.join(bin, src)]) end)
+          {"up\n", 0} = System.cmd("cat", [Path.join(dir, "up")])
+          {src, run}
+        end
+
+      {out, status} =
+        LagrangeHost.LoopHostCase.run_play(
+          dir,
+          %{
+            "lagrange_loop_prepush_owner" => user(),
+            "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+            "lagrange_loop_git_maintain" => Path.join(bin, "lagrange-git-maintain")
+          },
+          Enum.map(copies, &elem(&1, 1)),
+          []
+        )
+
+      assert status == 0, out
+
+      for {src, run} <- runs do
+        assert File.read!(Path.join(bin, src)) == File.read!(Path.join([@role, "files", src]))
+        File.write!(Path.join(dir, "go." <> src), "go\n")
+        assert Task.await(run) == {"old\n", 0}
+      end
     end
 
     @tag scenario: "deployment/FR-12260/S6"

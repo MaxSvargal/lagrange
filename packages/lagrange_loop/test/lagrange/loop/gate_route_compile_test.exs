@@ -176,6 +176,19 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
     assert {:error, _} = git(root, ["rev-parse", "--verify", "-q", "refs/stash"])
   end
 
+  @tag scenario: "coding-loop/FR-523/S3"
+  test "a load under the floor on all cores and over it on those left sends the gate", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seat!(dir, root, 8)
+    stolen = fn -> %{load: 16.0, cores: 16, steal: 0.5} end
+
+    check =
+      Gate.check(root, "precommit", "main", Keyword.put(opts(dir, 16.0), :load_reader, stolen))
+
+    assert File.read!(check.log) =~ "(local load 2 per core over the floor 1.5)"
+    assert [_] = bundles(dir)
+  end
+
   @tag scenario: "coding-loop/FR-764/S2"
   test "a light loop host routes as before", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})

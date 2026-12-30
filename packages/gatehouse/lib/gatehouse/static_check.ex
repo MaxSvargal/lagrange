@@ -5,7 +5,8 @@ defmodule Gatehouse.StaticCheck do
   file parses (`gates/FR-1993`) and no two migrations of one directory carry
   one version, which each lane alone cannot see, then the project's `compile`, `format` and
   `credo` steps, as its gate defines them, run whole, and its `migrations` step
-  when its gate enables it (`Gatehouse.Migrations`). Seconds, no test.
+  when its gate enables it (`Gatehouse.Migrations`), and the steps the product names in
+  `handback: [cheap: [STEP]]` (`gates/FR-082`). Seconds, no test.
   """
   @moduledoc tier: :public
 
@@ -16,9 +17,9 @@ defmodule Gatehouse.StaticCheck do
   # No room, a deadline, or a kill: the steps gave no verdict.
   @lost [75, 124, 137, 143]
 
-  @doc "The static step names among `names`, in their order."
-  @spec steps([String.t()]) :: [String.t()]
-  def steps(names), do: Enum.filter(@steps, &(&1 in names))
+  @doc "The static step names among `names`, in their order, then the steps `cheap` adds."
+  @spec steps([String.t()], [String.t()]) :: [String.t()]
+  def steps(names, cheap \\ []), do: Enum.uniq(Enum.filter(@steps, &(&1 in names)) ++ cheap)
 
   @doc """
   Each tracked `.ex` and `.exs` file under `root` that does not parse, or is a

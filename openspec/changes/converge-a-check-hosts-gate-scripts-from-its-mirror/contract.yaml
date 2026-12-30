@@ -1,0 +1,51 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12260/S1
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S2
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S3
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S4
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S5
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S6
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S7
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12260/S8
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12261/S1
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12261/S2
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12261/S3
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12270/S1
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12270/S2
+    test: packages/lagrange_host/test/loop_host_self_converge_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12420/S1
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_delivery_test.exs
+    app: lagrange_loop

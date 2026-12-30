@@ -3,6 +3,7 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
   # carries the row's `load_per_core` when it is a positive number, and leaves
   # the key out otherwise, so the loop keeps the repository's bound; and
   # coding-loop/FR-1918, it carries the row's `order` list when one is set; coding-loop/FR-10194, it records the row's `slots` as a comment status compares
+  # protects: coding-loop/FR-1545, it carries `push:` from the account row and leaves the key out without one
   # guards: loop_host templates/host_profile.exs.j2
   use ExUnit.Case, async: true
 
@@ -100,6 +101,15 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       assert terms[:lanes] == 4
       assert File.read!(Path.join(dir, "loop_host.exs")) =~ ~r/^# inventory slots: 20$/m
     end
+  end
+
+  test "coding-loop/FR-1545 the account row says whether the host pushes",
+       %{tmp_dir: dir} do
+    mirrors = %{"lagrange_loop_repos" => [%{"name" => "shop"}]}
+
+    assert profile(dir, %{"push" => true}, nil, mirrors)[:push] == true
+    assert profile(dir, %{"push" => false}, nil, mirrors)[:push] == false
+    refute Keyword.has_key?(profile(dir, %{}, nil, mirrors), :push)
   end
 
   describe "coding-loop/FR-10194/S1" do

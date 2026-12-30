@@ -166,6 +166,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @stall_bounds [queue_target: 20_000, timeout: 60_000]
 
   @impl Mix.Task
+  def run(["help" | names]),
+    do: Mix.shell().info(Lagrange.Loop.Commands.help(List.first(names)))
+
   def run(args), do: command(args, [])
 
   # `coding-loop/FR-509`: configures the apps without compiling the
@@ -236,6 +239,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     held_target = held_target(opts)
     provider = opts[:provider]
     holder = opts[:holder]
+    branch = opts[:branch]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(cwd())
 
@@ -465,6 +469,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["review"] ->
         with_repo(fn -> review(opts, profile) end)
+
+      ["claim"] when is_binary(branch) ->
+        claim(queued!(branch), branch, opts[:auto] == true)
 
       ["claim" | [_ | _] = changes] ->
         claim(changes, opts[:branch], opts[:auto] == true)
@@ -1377,19 +1384,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Lagrange.Env.get("LAGRANGE_SESSION_ID")
         )
 
-    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
-    rows = Watch.read(view, Gatehouse.OpenSpec.settings(view))
-
-    withdrawn =
-      Lagrange.Loop.Inbox.withdraw(root, view) ++
-        Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
-
-    for run <- withdrawn do
-      short = String.slice(run.id, 0, 8)
-      log = "loop #{String.slice(run.loop_id, 0, 8)}; mix lagrange.loop log #{short}"
-      Mix.shell().info("#{short}\tnone\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
-    end
-
+    rows = Watch.drafts(root, Gatehouse.OpenSpec.settings(root))
     addressees = Lagrange.Loop.Inbox.addressees(root, addressee)
 
     case Enum.filter(
@@ -1481,7 +1476,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         ],
         main: cwd(),
         mirrors: paths(opts[:mirrors]),
-        reviews: Path.join(profile.root, "reviews")
+        reviews: opts[:reviews] || Path.join(profile.root, "reviews")
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
@@ -1851,7 +1846,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for d <- r.drafts, do: Mix.shell().info("draft\t#{d}")
     for d <- r.extended, do: Mix.shell().info("extended\t#{d}")
     for {path, why} <- r.refused, do: Mix.shell().info("refused\t#{path}\t#{why}")
-    if is_nil(r.report), do: exit({:shutdown, 1})
+
+    if is_nil(r.report) do
+      Mix.shell().error("review --#{kind} wrote no report: #{r.why}")
+      exit({:shutdown, 1})
+    end
   end
 
   # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
@@ -2475,6 +2474,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  defp queued!(name) do
+    case Lagrange.Loop.LaneQueue.changes(cwd(), name) do
+      {:ok, [_ | _] = changes} -> changes
+      {:ok, []} -> Mix.raise("claim: the host's lane queue names no change for #{name}")
+      {:error, reason} -> Mix.raise("claim: " <> reason)
+    end
+  end
+
   defp claim(changes, name, true) do
     root = cwd()
     branch = name!(root, name) || branch!(root)
@@ -3056,8 +3063,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp status(profile, opts) do
     root = cwd()
-    Lagrange.Loop.Inbox.withdraw(root, root)
-    Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
 
     if opts[:json],
       do:
@@ -3413,8 +3418,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # members read now.
   defp answer_cause(id, text, opts) do
     root = cwd()
-    view = Watch.view(root, Git.run!(root, ["rev-parse", "HEAD"]), [])
-    names = for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)), do: r.id
+
+    names =
+      for c <- Gatehouse.OpenSpec.Tree.changes(root, Gatehouse.OpenSpec.settings(root)), do: c.id
 
     case Lagrange.Loop.Decide.decide(root, {:cause, id}, text, actor(opts) ++ [names: names]) do
       {:ok, :decided, outcomes} ->

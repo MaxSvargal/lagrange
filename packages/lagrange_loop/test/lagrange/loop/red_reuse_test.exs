@@ -165,15 +165,20 @@ defmodule Lagrange.Loop.RedReuseTest do
     assert last.data["outcome"] == "green"
     assert gate_runs() == 2
     [_one, two] = ScriptedAgent.requests(script)
-    refute two.prompt =~ "RED marker"
+
+    # Quoted once, as a rule that stopped a recent task (`coding-loop/FR-1983`), never as its own red.
+    assert [_, "\n  fix: mix format\n" <> _] = String.split(two.prompt, "RED marker")
   end
 
   @tag scenario: "coding-loop/FR-526/S2"
   test "a turn that made no edit runs no gate", %{dir: dir} do
-    root = red_repo(dir)
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
 
     {{:ok, :stalled, loop}, _script} =
-      run_loop(root, ["c"], [%{}], check: counting(self()), fingerprint: fn _env -> "F" end)
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "RED"}}, %{}],
+        check: counting(self()),
+        fingerprint: fn _env -> "F" end
+      )
 
     assert gate_runs() == 1
     assert [run] = runs(loop)

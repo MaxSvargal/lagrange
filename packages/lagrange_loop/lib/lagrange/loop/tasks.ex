@@ -115,7 +115,7 @@ defmodule Lagrange.Loop.Tasks do
 
     picks = Enum.map(changes, &(opts[:picks][&1] || pick(tree, &1, opts)))
     open = Enum.flat_map(picks, &elem(&1, 0))
-    runs = for run <- Lagrange.Loop.Inbox.waiting(root), run.change in changes, do: run
+    runs = for run <- Lagrange.Loop.Inbox.holding(root), run.change in changes, do: run
     unmet = Lagrange.Loop.Blocked.unmet(root, tree, opts[:base] || "HEAD", open)
     held(open, Enum.flat_map(picks, &elem(&1, 1)), runs, unmet)
   end

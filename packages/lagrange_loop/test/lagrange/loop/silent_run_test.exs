@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.SilentRunTest do
   # protects: coding-loop/FR-886 a live loop with no event past silent_after gets one
   # notice for the orchestrator naming its last event, its age and its holds, closed
-  # once the loop records an event again.
+  # once the loop records an event again; coding-loop/FR-12434 a run whose coder
+  # session still writes its record is not silent.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Inbox
@@ -95,6 +96,50 @@ defmodule Lagrange.Loop.SilentRunTest do
     tick(root, now: at.(152))
     assert [%{reason: reason}] = silent(root)
     assert reason =~ "62 min; last turn_waiting"
+  end
+
+  # guards: coding-loop/FR-12434
+  @tag scenario: "coding-loop/FR-12434/S1"
+  test "a run whose session or subagent still writes is not silent", %{dir: dir} do
+    {root, loop, store, at} = in_turn!(dir)
+
+    for record <- ["s1.jsonl", "s1/subagents/a1.jsonl"] do
+      path = Path.join([store, "-srv-slots-one", record])
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, "{}\n")
+      File.touch!(path, DateTime.to_unix(at.(58)))
+
+      tick(root, now: at.(62), sessions: store)
+      assert silent(root) == []
+      File.rm!(path)
+    end
+
+    tick(root, now: at.(62), sessions: store)
+    assert [%{key: key}] = silent(root)
+    assert key == "silent:#{loop.id}"
+  end
+
+  @tag scenario: "coding-loop/FR-12434/S2"
+  test "a run whose session stopped writing is silent", %{dir: dir} do
+    {root, loop, store, at} = in_turn!(dir)
+    path = Path.join([store, "-srv-slots-one", "s1.jsonl"])
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, "{}\n")
+    File.touch!(path, DateTime.to_unix(at.(10)))
+
+    tick(root, now: at.(62), sessions: store)
+    assert silent(root) == []
+
+    tick(root, now: at.(75), sessions: store)
+    assert [%{key: key}] = silent(root)
+    assert key == "silent:#{loop.id}"
+  end
+
+  defp in_turn!(dir) do
+    root = repo!(dir, %{"c" => planned("status: approved\n")})
+    loop = Ash.update!(live!(root), %{worktree: "/srv/slots/one"}, action: :place)
+    turn = event!(root, loop, "turn_started")
+    {root, loop, Path.join(dir, "sessions"), &DateTime.add(turn.inserted_at, &1 * 60, :second)}
   end
 
   # guards: coding-loop/FR-12303

@@ -318,6 +318,9 @@ defmodule Lagrange.Loop.Config do
   end
 
   @impl true
+  def lane_changes(root, name), do: Lagrange.Loop.LaneQueue.changes(root, name)
+
+  @impl true
   def loop_tasks(root, change), do: Lagrange.Loop.Claims.loop_tasks(root, change)
 
   @impl true
@@ -849,13 +852,19 @@ defmodule Lagrange.Loop.Config do
   @spec room() :: :on | :off
   def room, do: Application.get_env(:lagrange_loop, :room, :on)
 
-  @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
+  @doc """
+  The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in.
+  Without a `push:` of its own it takes the host profile's, where `origin` is
+  the host's mirror (`coding-loop/FR-1545`).
+  """
   @spec load(Path.t()) :: keyword()
   def load(root) do
-    case Gatehouse.Config.get(:loop, nil, root) do
-      nil -> validate([])
-      section -> section
-    end
+    section = Gatehouse.Config.get(:loop, nil, root) || validate([])
+
+    if is_nil(section[:push]) and Lagrange.Loop.HostProfile.push?() and
+         Lagrange.Loop.Land.mirror(root) == :ok,
+       do: Keyword.put(section, :push, true),
+       else: section
   end
 
   # The default account's agent CLI configuration directory of `config`:

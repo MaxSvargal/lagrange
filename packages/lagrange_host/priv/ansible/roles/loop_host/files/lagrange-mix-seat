@@ -7,7 +7,9 @@
 #
 #   SPEC_FILE holds NUL-ended records: c:DIR, the command's directory in the tree; h:HEAD, the sender's HEAD; a:ARG,
 #   each argument; e:NAME=VALUE, its environment, a value @/PATH naming PATH in the tree; i:.lagrange-mix-stdin, the
-#   command's stdin is that file of the sent tree, removed before the result; b:build and d:deps. The clone
+#   command's stdin is that file of the sent tree, removed before the result; u:NAME <EMAIL>, the sender's git identity
+#   (deployment/FR-12274); b:build and d:deps. The identity is the command's global git configuration over the
+#   account's own, never GIT_AUTHOR_* or GIT_COMMITTER_*, which would override what a repository sets. The clone
 #   is set as the sender's tree was: HEAD at HEAD, the index at the sent index commit (HEAD^), the work tree at the sent
 #   work-tree commit. `mix ARGS` runs in DIR, its output on this stdout, and its exit is this one's. Then OUT_DIR gets
 #   result.bundle: refs/lagrange-mix/result, the work tree after the run as a commit over the index after the run as a
@@ -22,7 +24,7 @@ set -uo pipefail
 [ $# -eq 2 ] || { printf 'usage: lagrange-mix-seat SPEC_FILE OUT_DIR\n' >&2; exit 2; }
 spec="$1" out="$2"
 root="$PWD"
-dir="." head="" back="" deps="" input=/dev/null
+dir="." head="" ident="" back="" deps="" input=/dev/null
 args=() envs=()
 while IFS= read -r -d '' rec; do
   case "$rec" in
@@ -36,6 +38,7 @@ while IFS= read -r -d '' rec; do
       case "${rec#*=}" in @/*) rec="${rec%%=*}=$root/${rec#*=@/}" ;; esac
       envs+=("$rec")
       ;;
+    u:*) ident="${rec#u:}" ;;
     b:build) back=1 ;;
     d:deps) deps=1 ;;
   esac
@@ -52,12 +55,23 @@ git reset -q --soft "$head"
 git read-tree "$ic^{tree}"
 git update-index -q --refresh > /dev/null || true
 
+if [ -n "$ident" ]; then
+  global="$(realpath -m "$out")/gitconfig"
+  : > "$global"
+  if [ -n "${GIT_CONFIG_GLOBAL:-}" ]; then own=("$GIT_CONFIG_GLOBAL"); else own=("${XDG_CONFIG_HOME:-$HOME/.config}/git/config" "$HOME/.gitconfig"); fi
+  for f in "${own[@]}"; do git config -f "$global" --add include.path "$f"; done
+  email="${ident##*<}"
+  git config -f "$global" user.name "${ident% <*}"
+  git config -f "$global" user.email "${email%>}"
+  envs+=("GIT_CONFIG_GLOBAL=$global")
+fi
+
 record="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
 rows=0
 [ ! -f "$record" ] || rows="$(wc -l < "$record")"
 (cd "$root/$dir" && exec env ${envs[@]+"${envs[@]}"} "${LAGRANGE_MIX_SEAT_MIX:-mix}" ${args[@]+"${args[@]}"}) < "$input"
 code=$?
-rm -f "$root/.lagrange-mix-stdin"
+rm -f "$root/.lagrange-mix-stdin" "$out/gitconfig"
 [ ! -f "$record" ] || tail -n +"$((rows + 1))" "$record" > "$out/verdicts.jsonl"
 [ -s "$out/verdicts.jsonl" ] || rm -f "$out/verdicts.jsonl"
 

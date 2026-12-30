@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: hours_a_check_hosts_gate_scripts_stand_behind_the_pin lower

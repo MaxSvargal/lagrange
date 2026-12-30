@@ -5,7 +5,7 @@
 # _build/gatehouse_prepared holds the lock's hash, the env and the steps that
 # passed (testing/FR-1069), then the deps and build paths set. A matching
 # stamp skips the steps it names; gatehouse.githooks always runs, and once a
-# step runs every later one does. Where mix is lagrange-mix a lone
+# step runs every later one does. Where mix is lagrange-mix
 # gatehouse.githooks is a git config here, never a seat run (coding-loop/FR-2128). A deps/ copied from the shared cache of this
 # lock (its .gatehouse_deps_cache holds the first 16 hex digits of the lock's
 # sha256) needs no deps.get (testing/FR-1109); a deps/ or _build/ that links elsewhere is
@@ -227,6 +227,8 @@ if [ "${run[*]}" = gatehouse.githooks ]; then
   export_gate
   exit 0
 fi
+# A seat would set its own hooks path, not this checkout's.
+seat_hooks && run=("${run[@]:0:${#run[@]}-1}")
 
 mkdir -p _build
 : >"$log"
@@ -249,7 +251,9 @@ for step in "$@"; do
   mix "$step" >>"$log" 2>&1 || exit 1
 done
 printf "%s\n" "$want" >"$stamp"'
-${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" "${run[@]}" </dev/null >/dev/null 2>&1 &
+# Not the agent's own shell call, so they wait out a busy check host (deployment/FR-12264).
+LAGRANGE_MIX_MAX_WAIT_S=${LAGRANGE_MIX_MAX_WAIT_S:-7200} \
+  ${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" "${run[@]}" </dev/null >/dev/null 2>&1 &
 pid=$!
 
 deadline=$((SECONDS + ${GATEHOUSE_PREPARE_WAIT:-240}))

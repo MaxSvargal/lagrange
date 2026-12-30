@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: approved
+metric: build_copies_per_lane_of_another_account lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

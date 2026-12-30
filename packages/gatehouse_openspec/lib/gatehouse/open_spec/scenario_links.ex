@@ -73,8 +73,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
             finding(:baselined_linked, baseline_file, nil, "#{id} is linked now; remove its row")
 
     defs =
-      Enum.reduce(upstream, definitions(root, cache?, settings), fn up, defs ->
-        Map.merge(definitions(up, false), defs, fn _module, theirs, ours -> ours ++ theirs end)
+      Enum.reduce(upstream, definitions(root, settings), fn up, defs ->
+        Map.merge(definitions(up), defs, fn _module, theirs, ours -> ours ++ theirs end)
       end)
 
     keyed = key_findings(tests, known, defs)
@@ -446,10 +446,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   # -- definitions -----------------------------------------------------------
 
-  defp read_declared(file, true),
-    do: Gatehouse.SourceCache.fetch(__MODULE__, :declared, file, &declared/1)
-
-  defp read_declared(file, _cache), do: file |> File.read!() |> declared()
+  defp read_declared(file),
+    do: Gatehouse.SourceCache.fetch(__MODULE__, :declared, file, &declared/1, portable: true)
 
   defp source_dirs(root, settings) do
     trees =
@@ -479,14 +477,14 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   end
 
   @doc "Each module defined under `root`'s source directories, with its public `{name, min_arity, max_arity}` functions."
-  def definitions(root, cache? \\ false, settings \\ nil) do
+  def definitions(root, settings \\ nil) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
 
     Gatehouse.SourceCache.memoized(fn _memo ->
       Gatehouse.SourceCache.once({__MODULE__, :definitions, root, settings}, fn _ ->
         for dir <- source_dirs(root, settings),
             file <- listed(root, source_glob(Path.relative_to(dir, root))),
-            {module, funs} <- read_declared(file, cache?),
+            {module, funs} <- read_declared(file),
             reduce: %{} do
           defs -> Map.update(defs, module, funs, &(&1 ++ funs))
         end

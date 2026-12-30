@@ -56,6 +56,13 @@ defmodule Gatehouse.StaticCheckTest do
     assert why =~ b
   end
 
+  test "the steps a product names for its hand-back follow the static ones, each once" do
+    assert StaticCheck.steps(~w(credo compile test), ~w(ash.codegen compile)) ==
+             ~w(compile credo ash.codegen)
+
+    assert StaticCheck.steps(~w(credo)) == ~w(credo)
+  end
+
   test "an untracked file is not judged", %{dir: dir} do
     File.write!(Path.join(dir, "lib/draft.ex"), "defmodule Draft do\n")
     assert [{"test/fixtures/never_compiled.exs", _}] = StaticCheck.unparsed(dir)

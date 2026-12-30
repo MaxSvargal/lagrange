@@ -113,6 +113,7 @@ defmodule Gatehouse.Gates do
   end
 
   defp run_due(steps, opts) do
+    Gatehouse.Steal.note()
     {waits, tier} = tiered(steps)
     # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
     Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))

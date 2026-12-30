@@ -181,6 +181,8 @@ lagrange_loop_deploy_after_landing: true
 # The mirror whose landed main this host converges itself from, as root (`deployment/FR-12260`), by its row's name;
 # empty converges nothing. Whatever lands on that main then runs here as root.
 lagrange_loop_self_converge: ""
+# The tags that converge plays: a host that only checks sets `lane_gate`.
+lagrange_loop_self_converge_tags: base,loop_host
 lagrange_loop_self_converge_bin: /usr/local/sbin/lagrange-self-converge
 lagrange_loop_self_converge_kit: /etc/lagrange/self-converge
 lagrange_loop_self_converge_state: /var/lib/lagrange-self-converge
@@ -411,7 +413,13 @@ lagrange_serve_gate: {}
 lagrange_serve_header_prefix: "# Written by the loop_host role"
 
 # The scheduled platform review (`coding-loop/FR-1906`, `coding-loop/FR-1907`): a reviewer session as the
-# steward, from the steward's checkout, each day and each Monday; the lane seats it reads for a stale index.lock.
+# loops' owner, whose profile holds the agent accounts and whose checkout the loops' figures name, each day and each
+# Monday; the lane seats it reads for a stale index.lock. Its output goes to a file the loop group reads.
+lagrange_review_checkout: "/home/{{ lagrange_loop_owner.name }}/loops/{{ lagrange_steward_repo }}"
+lagrange_review_dir: "/home/{{ lagrange_loop_owner.name }}/loops/_loop/reviews"
+lagrange_review_log_dir: /var/log/lagrange-review
+lagrange_review_log_group: "{{ lagrange_loop_group }}"
+lagrange_review_log: "{{ lagrange_review_log_dir }}/review.log"
 lagrange_review_daily_at: "*-*-* 05:30:00 UTC"
 lagrange_review_weekly_at: "Mon *-*-* 06:00:00 UTC"
 lagrange_review_wall: 2h

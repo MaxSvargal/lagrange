@@ -4,16 +4,18 @@ defmodule Gatehouse.Verdicts do
   per gate verdict, keyed by the tree hash it judged, appended to
   `gatehouse/verdicts.jsonl` under the checkout's common git directory, which
   every worktree shares and nothing commits. A row holds `tree`, `gate`
-  (`precommit`, `handback` or `openspec.check`), `status` (`ok`,
+  (`precommit`, `handback`, `handback-cheap` or `openspec.check`), `status` (`ok`,
   `failed`, `inconclusive` when only the environment failed, or, for a
   hand-back, `pending-heavy` with its `pending` commands), `commit`, `at` and `failed`, each failed step with its first
   finding; an `openspec.check` row adds `base`, the fork commit it read
-  the diff from, `actor` and `source`, the check build
+  the diff from, a `handback-cheap` row the commit it merged; `actor` and `source`, the check build
   (`testing/FR-1172`); a `precommit` row adds `base`, the ref it compared
   against, `base_source`, where that ref came from (`testing/FR-1215`), `fork`, the
   `Gatehouse.Base.inputs/1` it judged and a reader's must match (`coding-loop/FR-10399`), and
   `selected`, the test files it selected over all of them, `N/M`
-  (`testing/FR-1594`).
+  (`testing/FR-1594`). `steal` is the percent of the host's CPU time the
+  provider took over the last ten minutes (`testing/FR-12272`), left out of a
+  row that names the `seat` the gate ran on.
   The last row of a tree and gate is its verdict,
   so a rebase or an amend that keeps the tree keeps it; an `inconclusive`
   row is no verdict, and the one before it stands. A row's `inputs` is the
@@ -61,11 +63,21 @@ defmodule Gatehouse.Verdicts do
           else: &1
         )
       )
+      |> steal()
       |> Map.put("at", DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601())
 
     with path when is_binary(path) <- path(root) || {:error, :not_git},
          :ok <- File.mkdir_p(Path.dirname(path)) do
       File.write(path, JSON.encode!(row) <> "\n", [:append])
+    end
+  end
+
+  defp steal(%{"seat" => _} = row), do: row
+
+  defp steal(row) do
+    case Gatehouse.Steal.recent(Gatehouse.Steal.note()) do
+      nil -> row
+      percent -> Map.put(row, "steal", percent)
     end
   end
 

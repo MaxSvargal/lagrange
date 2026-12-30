@@ -2,6 +2,8 @@ defmodule Lagrange.Loop.CheckinTickTest do
   # protects: coding-loop/FR-12412 one check-in names all a tick acts on:
   # hand-backs, the lane queue, each host's version, the last full check of
   # main and the open orchestrator items, each section short.
+  # protects: coding-loop/FR-12421 a check-in lists the seats' holders and the
+  # waiting runs with their refusals, and says when that does not read.
   use Lagrange.Loop.Case,
     async: false,
     reason: "the command runs mix lagrange.loop in the repository, which changes the process cwd"
@@ -62,6 +64,13 @@ defmodule Lagrange.Loop.CheckinTickTest do
     |> Enum.take_while(&String.starts_with?(&1, "  "))
   end
 
+  defp lane_gate!(dir, script) do
+    path = Path.join(dir, "lagrange-lane-gate")
+    File.write!(path, "#!/bin/sh\n" <> script)
+    File.chmod!(path, 0o755)
+    path
+  end
+
   defp opts(dir, extra),
     do: Keyword.merge([state_dir: Path.join(dir, "state"), load: fn -> 1.0 end, cpus: 4], extra)
 
@@ -98,6 +107,12 @@ defmodule Lagrange.Loop.CheckinTickTest do
       )
     )
 
+    lane_gate!(
+      dir,
+      "echo '{\"repo\":\"shop\",\"seats\":1,\"free\":1,\"holders\":[],\"waiting\":[]}'\n"
+    )
+
+    LagrangeTestKit.Env.with_env(%{"PATH" => dir <> ":" <> System.get_env("PATH", "")})
     out = checkin(root)
 
     assert section(out, "hand-backs") == ["  open #{String.slice(open, 0, 12)}"]
@@ -145,6 +160,60 @@ defmodule Lagrange.Loop.CheckinTickTest do
     json = report |> JSON.encode!() |> JSON.decode!()
     assert length(json["items"]) == 45
     assert length(json["holders"]) == 17
+  end
+
+  @tag scenario: "coding-loop/FR-12421/S1"
+  test "a check-in lists the seat queue of each mirror's repository", ctx do
+    row = %{
+      repo: "shop",
+      seats: 2,
+      free: 1,
+      holders: [%{seat: 1, gate: "precommit", class: "lane", tree: "abc", seconds: 7200}],
+      waiting: [
+        %{
+          place: 1,
+          gate: "mix test",
+          class: "lane",
+          tree: "def",
+          seconds: 130,
+          resource: "memory",
+          reason: "MemAvailable 100 MB under the floor 200 MB"
+        }
+      ]
+    }
+
+    gate =
+      lane_gate!(ctx.dir, """
+      [ "$*" = "shop queue --json" ] || exit 9
+      cat <<'JSON'
+      #{JSON.encode!(row)}
+      JSON
+      """)
+
+    report = Checkin.run(opts(ctx.dir, mirrors: [ctx.mirror], lane_gate: gate))
+
+    assert section(Checkin.format(report), "seats of shop (1 of 2 free, 1 waiting)") == [
+             "  seat 1 precommit lane abc 120 min",
+             "  wait 1 mix test lane def 2 min, memory: MemAvailable 100 MB under the floor 200 MB"
+           ]
+
+    assert [%{"holders" => [_], "waiting" => [_]}] = report["seats"]
+    assert report["unread"] == []
+  end
+
+  @tag scenario: "coding-loop/FR-12421/S2"
+  test "a seat queue that does not read is one line, a repository with no seats none", ctx do
+    read = fn gate ->
+      report = Checkin.run(opts(ctx.dir, mirrors: [ctx.mirror], lane_gate: gate))
+      {report["seats"], for(u <- report["unread"], do: {u["source"], u["path"], u["reason"]})}
+    end
+
+    assert read.(lane_gate!(ctx.dir, "echo 'no such gate' >&2\nexit 2\n")) ==
+             {[], [{"seat queue", "shop", "exit 2: no such gate"}]}
+
+    none = "echo 'no x.env; shop has no lane-gate seats on this host' >&2\nexit 2\n"
+    assert read.(lane_gate!(ctx.dir, none)) == {[], []}
+    assert read.(Path.join(ctx.dir, "absent")) == {[], []}
   end
 
   @tag scenario: "coding-loop/FR-12412/S3"

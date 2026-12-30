@@ -32,6 +32,10 @@
 {% if lagrange_loop_repos | default([]) %}
   mirrors: [{% for row in lagrange_loop_repos %}"{{ lagrange_loop_mirror_root }}/{{ row.name }}.git"{{ '' if loop.last else ', ' }}{% endfor %}],
 {% endif %}
+{# Written only for a row that names it: a loop of an older version refuses a profile with a key it does not know. #}
+{% if acct.push is defined %}
+  push: {{ acct.push | bool | lower }},
+{% endif %}
 {% if acct.plan is defined %}
   plan: :{{ acct.plan }},
 {% endif %}

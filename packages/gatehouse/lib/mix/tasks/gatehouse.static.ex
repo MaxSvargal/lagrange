@@ -5,29 +5,41 @@ defmodule Mix.Tasks.Gatehouse.Static do
   Runs `Gatehouse.StaticCheck` on the project (`gates/FR-1992`): names every
   tracked `.ex` and `.exs` file that does not parse, then runs the gate's
   `compile`, `format` and `credo` steps, and `migrations` when the gate
-  enables it. Exits 1 on any red.
+  enables it, and the steps of `handback: [cheap: [STEP]]`. Exits 1 on any red.
 
       mix gatehouse.static
+      mix gatehouse.static --format json   # one JSON object per step
   """
   use Mix.Task
 
   alias Gatehouse.{StaticCheck, StepRun}
 
   @impl Mix.Task
-  def run(_argv) do
+  def run(argv) do
+    {opts, _args} = OptionParser.parse!(argv, strict: [format: :string])
     root = Gatehouse.Config.root()
 
     case StaticCheck.unparsed(root) do
       [] ->
-        Mix.shell().info("parse: every tracked .ex and .exs file parses")
+        if opts[:format] != "json",
+          do: Mix.shell().info("parse: every tracked .ex and .exs file parses")
 
       found ->
         Mix.shell().error("parse: red\n" <> StaticCheck.format(found))
+        if opts[:format] == "json", do: Mix.shell().info(JSON.encode!(parse_row(found)))
         exit({:shutdown, 1})
     end
 
-    names = root |> StepRun.names() |> StaticCheck.steps()
+    cheap = Gatehouse.Config.section(:handback, root)[:cheap] || []
+    names = root |> StepRun.names() |> StaticCheck.steps(cheap)
 
-    Mix.Task.run("gatehouse.step", [Enum.join(names, ",")])
+    Mix.Task.run("gatehouse.step", [Enum.join(names, ",") | argv])
+  end
+
+  defp parse_row(found) do
+    findings =
+      for {path, why} <- found, do: %{file: path, message: why, fix: "make the file parse"}
+
+    %{step: "parse", status: "blocked", findings: findings}
   end
 end

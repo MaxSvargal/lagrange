@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: approved
+metric: days_since_the_newest_daily_review_report lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

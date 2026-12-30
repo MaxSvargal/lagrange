@@ -21,6 +21,7 @@ defmodule Gatehouse.OpenSpec.LanePushTest do
     git(main, ["remote", "add", "origin", origin])
     put(main, "README", "x")
     commit(main, "init")
+    git(main, ["push", "-q", "server", "main"])
 
     lane = Path.join(dir, "lanes/x")
     git(main, ["worktree", "add", "-q", "-b", "lane/x", lane])
@@ -169,8 +170,63 @@ defmodule Gatehouse.OpenSpec.LanePushTest do
     end
   end
 
-  defp green(dir, gate \\ "precommit"),
-    do: Verdicts.record(dir, %{tree: tree(dir), gate: gate, status: "ok"})
+  @tag scenario: "gates/FR-083/S1"
+  test "gates/FR-083/S1 a lane with no cheap verdict is not pushed", ctx do
+    Verdicts.record(ctx.lane, %{tree: tree(ctx.lane), gate: "precommit", status: "ok"})
+
+    assert {:error, message} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert message =~ "mix gatehouse.handback --cheap"
+
+    cheap(ctx.lane, "failed")
+    assert {:error, message} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert message =~ "mix gatehouse.handback --cheap"
+    assert pushes(ctx.shim) == []
+  end
+
+  @tag scenario: "gates/FR-083/S2"
+  test "gates/FR-083/S2 a base that moved makes the cheap verdict stale", ctx do
+    green(ctx.lane)
+    before = rev(ctx.main)
+    put(ctx.main, "README", "moved")
+    commit(ctx.main, "another landing")
+    git(ctx.main, ["push", "-q", "server", "main"])
+    git(ctx.main, ["update-ref", "refs/remotes/server/main", before])
+
+    assert {:error, message} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert message =~ before
+    assert message =~ rev(ctx.main)
+    assert pushes(ctx.shim) == []
+  end
+
+  @tag scenario: "gates/FR-083/S3"
+  test "gates/FR-083/S3 a lane green on the current base is pushed", ctx do
+    green(ctx.lane)
+    assert {:ok, _block} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert rev(ctx.server, "refs/heads/lane/x") == rev(ctx.lane)
+  end
+
+  test "a remote that does not give its base stops the push", ctx do
+    green(ctx.lane)
+    git(ctx.server, ["update-ref", "-d", "refs/heads/main"])
+    assert {:error, message} = LanePush.push(ctx.lane, git: ctx.shim.bin)
+    assert message =~ "fix: git fetch server main"
+    assert pushes(ctx.shim) == []
+  end
+
+  defp green(dir, gate \\ "precommit") do
+    Verdicts.record(dir, %{tree: tree(dir), gate: gate, status: "ok"})
+    cheap(dir, "ok")
+  end
+
+  defp cheap(dir, status) do
+    Verdicts.record(dir, %{
+      tree: tree(dir),
+      gate: "handback-cheap",
+      status: status,
+      commit: rev(dir),
+      base: git_out(dir, ["rev-parse", "refs/remotes/server/main"])
+    })
+  end
 
   defp tree(dir), do: git_out(dir, ["rev-parse", "HEAD^{tree}"])
   defp rev(dir, ref \\ "HEAD"), do: git_out(dir, ["rev-parse", ref])

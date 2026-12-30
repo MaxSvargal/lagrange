@@ -12,8 +12,8 @@ defmodule Lagrange.Loop.MixAlias do
   command (`status`, `inbox`, `log`, `results`, `roadmap`, `metrics`,
   `sessions`) on a current build, where no path dependency has a source
   newer than its compile manifest, loads the code paths without that check
-  and runs without the lock. `reap`, a run unit's stop step, loads the build
-  as it is, stale or not, and never takes the lock. Any other command, or a
+  and runs without the lock. `reap`, a run unit's stop step, and `help` load the
+  build as it is, stale or not, and never take the lock. Any other command, or a
   stale build, goes the usual way.
 
   `lagrange.focus` loads the build in place and compiles only when the task is
@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.MixAlias do
   """
 
   @read_only ~w(status inbox log results roadmap metrics sessions)
-  @lockless ~w(reap)
+  @lockless ~w(reap help)
 
   @doc "The alias rows: `lagrange.loop` and `lagrange.focus`."
   @spec aliases() :: keyword()

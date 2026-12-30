@@ -72,7 +72,9 @@
 #   precommit or prepush, and `gatehouse.step` naming only steps the project's gates declare steady and with no need of a
 #   compile. The
 #   middle two are what the pre-push hook asks of the caller's own objects and ledger, inside the pusher's time limit. So does `gatehouse.seat.install`, which registers the repository in this account's own
-#   file. It takes no seat, no room and no slot, and compiles nothing. One that cannot start so,
+#   file, and (deployment/FR-12273) `gatehouse.openspec.gate_export`, which writes the caller's own gate rules, and
+#   `gatehouse.openspec.task_commit` while every staged file is a Markdown or OpenSpec YAML file. It takes no seat, no
+#   room and no slot, and compiles nothing. One that cannot start so,
 #   with no build of its task in the caller's build root or its work tree's `_build`, a formatter plugin that is not built or rule modules the project compiles itself, goes to a
 #   seat as above.
 #
@@ -82,7 +84,7 @@
 #   it never takes Mix's build lock (coding-loop/FR-2130). With LAGRANGE_MIX_COMMITTED=1 that tree is HEAD's, and the
 #   work tree is not read. It takes no fallback slot (coding-loop/FR-2170): when no seat compiles its build, busy or not
 #   answering, it runs on the newest cached build of the repository and waits for a seat only when there is none.
-#   `mix gatehouse.lane.push` runs on a seat's build too, since it reads
+#   `mix gatehouse.lane.push` and `mix gatehouse.handback --cheap` run on a seat's build too, since each reads
 #   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help` and `mix lagrange.loop` with
 #   status, inbox, metrics, results, roadmap or log run at once with no seat, room or slot, in or outside a work tree, on
 #   that newest cached build, else with the real mix at nice 19. `mix -v`, `mix --version`,
@@ -508,6 +510,11 @@ in_place() {
     format) ;;
     gatehouse.openspec.task) module=Gatehouse.Openspec.Task app=gatehouse_openspec ;;
     gatehouse.openspec.tree_check) module=Gatehouse.Openspec.TreeCheck app=gatehouse_openspec ;;
+    gatehouse.openspec.gate_export) module=Gatehouse.Openspec.GateExport app=gatehouse_openspec ;;
+    gatehouse.openspec.task_commit)
+      git diff --cached --quiet -- ':/' ':(top,exclude)*.md' ':(top,exclude)openspec/*.yaml' || return 0
+      module=Gatehouse.Openspec.TaskCommit app=gatehouse_openspec
+      ;;
     gatehouse.passed)
       # `openspec.check` asks the project's own task for its build, which only a compiled project has.
       case "${args[1]:-}" in precommit | prepush) module=Gatehouse.Passed ;; *) return 0 ;; esac
@@ -580,7 +587,7 @@ esac
 urgent=""
 [ "${LAGRANGE_MIX_URGENT:-}" != 1 ] || [ "$class" != land ] || urgent=--urgent
 vm=""
-case "$task" in lagrange.loop | gatehouse.lane.push) vm=1 ;; esac
+case "$task: ${args[*]-} " in lagrange.loop:* | gatehouse.lane.push:* | gatehouse.handback:*" --cheap "*) vm=1 ;; esac
 light=1
 case "$task: ${args[*]-} " in lagrange.loop:* | *" prepush "* | *" gatehouse.heavy "*) light="" ;; esac
 
@@ -645,8 +652,8 @@ for r in '@{upstream}' "$accepted"; do
   [ "$(git rev-list --count "$c..$head")" -ge "$(git rev-list --count "$base..$head")" ] || base="$c"
 done
 
-# SPEC: NUL-ended records, c:DIR (the command's directory in the tree), h:HEAD, a:ARG, e:NAME=VALUE, b:build and
-# d:deps; a path in the tree is sent as @/PATH. Base64 with - and _ for + and /.
+# SPEC: NUL-ended records, c:DIR (the command's directory in the tree), h:HEAD, a:ARG, e:NAME=VALUE, u:NAME <EMAIL>, b:build
+# and d:deps; a path in the tree is sent as @/PATH. Base64 with - and _ for + and /.
 record() { printf '%s\0' "$@"; }
 spec_of() {
   local name value a
@@ -671,10 +678,7 @@ spec_of() {
     record "e:$name=$value"
   done < <(compgen -e)
   # The command's commits carry this account's git identity, not the seat's.
-  for a in AUTHOR COMMITTER; do
-    value="$(git var "GIT_${a}_IDENT" 2> /dev/null)" || continue
-    record "e:GIT_${a}_NAME=${value%% <*}" "e:GIT_${a}_EMAIL=$(printf '%s' "$value" | sed 's/.*<\(.*\)>.*/\1/')"
-  done
+  value="$(git var GIT_AUTHOR_IDENT 2> /dev/null)" && record "u:${value%>*}>"
 }
 
 ref="refs/lagrange-mix/run-$$-$RANDOM"

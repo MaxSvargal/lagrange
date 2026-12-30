@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-29
+status: approved
+metric: open_undecided_inbox_items lower
+level: process
+depends_on: [keep-the-inbox-to-decisions]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

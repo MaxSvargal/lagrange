@@ -16,7 +16,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   creates nothing when the claim is taken or the remote does not answer,
   dropping the claim when the worktree is not added; the tasks of the change
   the loop runs or converged unlanded go to the lane report's `loop_tasks`
-  and the output, marked for the lane not to do. A
+  and the output, marked for the lane not to do. The changes a section's
+  `lane_changes/2` names for the lane are held to the same, all or none. A
   base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
   fetched tip; any other base must be a commit some remote holds, and `local`
   starts the lane at the invoking checkout's HEAD. With a predecessor (`:after`), the lane
@@ -48,7 +49,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   it is not a directory, else its absolute path is written to `lagrange-path`
   in the worktree's own git directory before the preparation, which runs with
   it as `LAGRANGE_PATH`, `verification/FR-1300`), and `:no_ready` (true skips
-  the readiness check that follows the preparation, `coding-loop/FR-832`).
+  the readiness check that follows the preparation, `coding-loop/FR-832`), and
+  `:account` (the host account that works in the lane: the build is copied and the
+  lane prepared as that account, `testing/FR-12277`; `:as` holds the options
+  of `Gatehouse.Executable.as/3`).
   A created worktree appends `lane_setup`, the seconds of each stage and
   whether its build was warm (`verification/FR-1352`).
   """
@@ -56,31 +60,34 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   def create(root, name, opts \\ []) do
     branch = opts[:branch] || "lane/" <> name
     dir = Path.expand(opts[:dir] || default_dir(root, name))
-    base = opts[:base] || continued(root, opts[:change]) || default_base(root)
 
     kit = opts[:kit] && Path.expand(opts[:kit])
     env = opts[:env] || []
+    as = opts[:account] && {opts[:account], opts[:as] || []}
 
     with :ok <- check_kit(kit),
          :ok <- check_name(name),
+         {:ok, changes} <- changes(root, name, opts[:change]),
+         base = opts[:base] || continued(root, changes) || default_base(root),
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          {:ok, from} <- base(root, base),
          {:ok, from} <- after_base(root, from, opts[:after]),
-         :ok <- carried(root, branch, opts[:change], base),
-         :ok <- claim(root, branch, opts[:change]),
+         :ok <- carried(root, branch, changes, base),
+         :ok <- claim(root, branch, changes),
          {:ok, worktree_s} <-
-           timed(fn -> root |> add(branch, dir, from) |> unclaim(root, opts[:change]) end),
-         :ok <- loop_tasks(root, dir, opts[:change]),
-         {pool_ms, pooled?} = :timer.tc(fn -> pooled(root, dir) end, :millisecond),
+           timed(fn -> root |> add(branch, dir, from) |> unclaim(root, changes) end),
+         :ok <- writable(dir, as),
+         :ok <- loop_tasks(root, dir, changes),
+         {pool_ms, pooled?} = :timer.tc(fn -> !as and pooled(root, dir) end, :millisecond),
          warm? = pooled? or warm?(root, dir),
          {:ok, copy_s} <-
            timed(fn ->
-             with :ok <- if(pooled?, do: :ok, else: warm(root, dir, env)),
+             with :ok <- if(pooled?, do: :ok, else: warm(root, dir, env, as)),
                   :ok <- write_kit(dir, kit),
                   do: node_modules(root, dir, env)
            end) do
-      {hook_s, prepared} = :timer.tc(fn -> prepare(dir, env) end, :millisecond)
+      {hook_s, prepared} = :timer.tc(fn -> prepare(dir, env, as) end, :millisecond)
       copy_s = copy_s + pool_ms / 1000
       stages = %{"worktree_s" => worktree_s, "copy_s" => copy_s, "hook_s" => hook_s / 1000}
       setup(root, name, stages, %{"warm" => warm?, "pool" => pooled?})
@@ -165,6 +172,34 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
+  # testing/FR-12277
+  defp writable(_dir, nil), do: :ok
+
+  defp writable(dir, {account, cfg}) do
+    {store, 0} = git(dir, ["rev-parse", "--path-format=absolute", "--git-path", "objects"])
+    store = String.trim(store)
+
+    if not writes?(store, account, cfg),
+      do:
+        IO.puts(
+          :stderr,
+          "gatehouse.lane.new: #{account} cannot write #{store}, so it cannot commit in #{dir}"
+        )
+
+    if writes?(dir, account, cfg),
+      do: :ok,
+      else:
+        {:error,
+         "#{dir} was created but #{account} cannot write it\n" <>
+           "fix: give its parent directory a group both accounts are in and the setgid bit, " <>
+           "and run this command with umask 002"}
+  end
+
+  defp writes?(path, account, cfg) do
+    {cmd, args} = Gatehouse.Executable.as(account, ["test", "-w", path], cfg)
+    match?({_, 0}, System.cmd(cmd, args, stderr_to_stdout: true))
+  end
+
   defp check_kit(nil), do: :ok
 
   defp check_kit(kit) do
@@ -199,35 +234,52 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  # A change handed back on an unlanded lane goes on from that lane's newest tip.
-  defp continued(_root, nil), do: nil
+  defp changes(root, name, change) do
+    with section when section != nil <- extension(root, :lane_changes, 2),
+         {:ok, queued} <- section.lane_changes(root, name) do
+      {:ok, Enum.uniq(List.wrap(change) ++ queued)}
+    else
+      nil -> {:ok, List.wrap(change)}
+      {:error, text} -> {:error, text <> "; nothing created"}
+    end
+  end
 
-  defp continued(root, change) do
-    root
-    |> Gatehouse.OpenSpec.Carried.of(change)
+  # A change handed back on an unlanded lane goes on from that lane's newest tip.
+  defp continued(root, changes) do
+    changes
+    |> Enum.flat_map(&Gatehouse.OpenSpec.Carried.of(root, &1))
     |> Enum.filter(&Map.has_key?(&1, :branch))
     |> List.last()
     |> then(&(&1 && "origin/" <> &1.branch))
   end
 
   # The lane the new one starts from carries the change by design.
-  defp carried(_root, _branch, nil, _base), do: :ok
+  defp carried(root, branch, changes, base) do
+    Enum.find_value(changes, :ok, &carried_by_other(root, branch, &1, base))
+  end
 
-  defp carried(root, branch, change, base) do
+  defp carried_by_other(root, branch, change, base) do
     found =
       for carrier <- Gatehouse.OpenSpec.Carried.of(root, change, except: branch),
           base not in [carrier[:branch], "origin/#{carrier[:branch]}"],
           do: carrier
 
     case found do
-      [] -> :ok
+      [] -> nil
       found -> {:error, Gatehouse.OpenSpec.Carried.refusal(change, found) <> "\nnothing created"}
     end
   end
 
-  defp claim(_root, _branch, nil), do: :ok
+  defp claim(root, branch, changes) do
+    Enum.reduce_while(changes, :ok, fn change, :ok ->
+      case claim_one(root, branch, change) do
+        :ok -> {:cont, :ok}
+        refused -> {:halt, unclaim(refused, root, Enum.take_while(changes, &(&1 != change)))}
+      end
+    end)
+  end
 
-  defp claim(root, branch, change) do
+  defp claim_one(root, branch, change) do
     case extension(root, :lane_claim, 3) do
       nil -> ref_claim(root, branch, change)
       section -> section_claim(section, root, branch, change)
@@ -260,11 +312,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   # `coding-loop/FR-241`: the tasks of the change the loop runs go to the lane's brief.
-  defp loop_tasks(_root, _dir, nil), do: :ok
-
-  defp loop_tasks(root, dir, change) do
+  defp loop_tasks(root, dir, changes) do
     with section when section != nil <- extension(root, :loop_tasks, 2),
-         [_ | _] = lines <- section.loop_tasks(dir, change) do
+         [_ | _] = lines <- Enum.flat_map(changes, &section.loop_tasks(dir, &1)) do
       Gatehouse.LaneReport.write(dir, %{"loop_tasks" => lines})
       Mix.shell().info(Enum.join(["the loop runs these; do not do them:" | lines], "\n  "))
     end
@@ -272,11 +322,12 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     :ok
   end
 
-  defp unclaim(:ok, _root, _change), do: :ok
-  defp unclaim(error, _root, nil), do: error
+  defp unclaim(:ok, _root, _changes), do: :ok
 
-  defp unclaim(error, root, change) do
-    if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
+  defp unclaim(error, root, changes) do
+    if remote = changes != [] && IdClaims.remote(root),
+      do: Enum.each(changes, &IdClaims.release(root, remote, &1, "refs/claims/"))
+
     error
   end
 
@@ -366,14 +417,14 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       File.dir?(Path.join(root, "_build")) and
         File.read(Path.join(root, "mix.lock")) == File.read(Path.join(dir, "mix.lock"))
 
-  defp warm(root, dir, env) do
+  defp warm(root, dir, env, as) do
     if warm?(root, dir) do
-      case Gatehouse.OpenSpec.Warm.warm(dir, from: root, env: env, mix: mix_in(env)) do
+      case Gatehouse.OpenSpec.Warm.warm(dir, from: root, env: env, mix: mix_in(env), as: as) do
         {:ok, _} -> :ok
         {:error, message} -> IO.puts(:stderr, "gatehouse.lane.new: " <> message)
       end
     else
-      clone_in(root, dir)
+      clone_in(root, dir, as)
     end
 
     :ok
@@ -392,10 +443,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   names the same project under `dir` (`testing/FR-9176`). An
   account's own build root (`_build/as-USER`) is never cloned: its files
   belong to that account, and another account that builds there fails on
-  "not owner" (`testing/FR-9178`).
+  "not owner" (`testing/FR-9178`). With `as`, an `{account, cfg}` of
+  `Gatehouse.Executable.as/3`, that account owns the copies and the manifests.
   """
-  @spec clone_in(Path.t(), Path.t()) :: :ok
-  def clone_in(root, dir) do
+  @spec clone_in(Path.t(), Path.t(), {String.t(), keyword()} | nil) :: :ok
+  def clone_in(root, dir, as \\ nil) do
     for rel <- ["" | packages(root, dir)],
         name <- ~w(deps _build),
         from = Path.join([root, rel, name]),
@@ -410,15 +462,15 @@ defmodule Gatehouse.OpenSpec.LaneNew do
           key != nil and DepsCache.cached?(Path.join(dir, rel)) and
             {key, dep_apps(Path.join([dir, rel, "deps"]))}
 
-        :ok = copy_build(from, to, shared)
-        rebase(to, Path.join(root, rel), Path.join(dir, rel))
+        :ok = copy_build(from, to, shared, as)
+        rebase(to, Path.join(root, rel), Path.join(dir, rel), as)
       else
         with true <- key != nil, {:ok, _} <- DepsCache.link(Path.join(dir, rel), from) do
           :ok
         else
           _ ->
             File.rm_rf!(to)
-            :ok = copy(from, to)
+            :ok = copy(from, to, as)
         end
       end
     end
@@ -443,18 +495,18 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   # testing/FR-1109: a dependency app's files are hard links into the build cache of the
   # lock; the project's own apps, and every app when the locks differ, are copied.
-  defp copy_build(from, to, shared) do
+  defp copy_build(from, to, shared, as) do
     File.mkdir_p!(to)
 
     from
     |> File.ls!()
     |> Enum.reject(&String.starts_with?(&1, "as-"))
     |> Enum.find_value(:ok, fn name ->
-      with :ok <- copy_env(Path.join(from, name), Path.join(to, name), name, shared), do: nil
+      with :ok <- copy_env(Path.join(from, name), Path.join(to, name), name, shared, as), do: nil
     end)
   end
 
-  defp copy_env(from, to, env, {key, deps}) do
+  defp copy_env(from, to, env, {key, deps}, as) do
     if File.dir?(Path.join(from, "lib")) do
       linked = DepsCache.link_libs(Path.join(from, "lib"), Path.join(to, "lib"), deps, key, env)
 
@@ -466,14 +518,14 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       end)
       |> Enum.find_value(:ok, fn rel ->
         File.mkdir_p!(Path.dirname(Path.join(to, rel)))
-        with :ok <- copy(Path.join(from, rel), Path.join(to, rel)), do: nil
+        with :ok <- copy(Path.join(from, rel), Path.join(to, rel), as), do: nil
       end)
     else
-      copy(from, to)
+      copy(from, to, as)
     end
   end
 
-  defp copy_env(from, to, _env, _unshared), do: copy(from, to)
+  defp copy_env(from, to, _env, _unshared, as), do: copy(from, to, as)
 
   @place ~r/__DIR__|__ENV__\.file|File\.cwd/
 
@@ -482,7 +534,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   # lane compiles it with its own. A
   # config equal to the source's is recorded at the lane's mtime: Mix compares a config only
   # when it is newer, and a config holding a regex never compares equal.
-  defp rebase(build, from, to) do
+  defp rebase(build, from, to, as) do
     manifests =
       for manifest <-
             Path.wildcard(Path.join(build, "*/lib/*/.mix/compile.elixir"), match_dot: true),
@@ -494,13 +546,27 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     config_mtime = config_mtime(from, to)
     to = Warm.physical(to)
 
-    for {manifest, mtime, term} <- manifests do
-      term = rebase_term(term, prefixes, to)
-      term = put_elem(term, 9, max(elem(term, 9), config_mtime))
-      File.write!(manifest, :erlang.term_to_binary(term, [:compressed]))
+    staged =
+      for {manifest, mtime, term} <- manifests do
+        term = rebase_term(term, prefixes, to)
+        term = put_elem(term, 9, max(elem(term, 9), config_mtime))
+        file = if as, do: manifest <> ".lane", else: manifest
+        File.write!(file, :erlang.term_to_binary(term, [:compressed]))
+        File.touch!(file, mtime)
+        file
+      end
 
-      File.touch!(manifest, mtime)
-    end
+    if as, do: own(staged, as)
+  end
+
+  # Only its owner may set a file's time, so the account replaces each manifest by a copy of its own.
+  defp own(staged, {account, cfg}) do
+    script =
+      ~S(for f; do cp -p -- "$f" "$f.own" && mv -f -- "$f.own" "${f%.lane}" || exit 1; done)
+
+    {cmd, args} = Gatehouse.Executable.as(account, ["sh", "-c", script, "own" | staged], cfg)
+    {_, 0} = System.cmd(cmd, args, stderr_to_stdout: true)
+    Enum.each(staged, &File.rm!/1)
   end
 
   defp config_mtime(from, to) do
@@ -665,7 +731,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     staged = "#{target}.new-#{id}"
     old = "#{target}.old-#{id}"
 
-    with :ok <- copy(source, staged),
+    with :ok <- copy(source, staged, nil),
          :ok <- move_aside(target, old) do
       case File.rename(staged, target) do
         :ok -> :ok
@@ -692,30 +758,44 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp note(target, reason),
     do: IO.puts(:stderr, "note: #{target} was not replaced: #{reason}")
 
-  defp copy(source, target) do
-    case Gatehouse.Clone.copy(source, target, flags: ["-H"]) do
+  defp copy(source, target, as) do
+    case Gatehouse.Clone.copy(source, target, flags: ["-H"], as: as) do
       {_, 0} -> :ok
       {out, _} -> {:error, String.trim(out)}
     end
   end
 
-  defp prepare(dir, env) do
+  defp prepare(dir, env, as) do
     script = Application.app_dir(:gatehouse_openspec, @script)
+    input = JSON.encode!(%{hook_event_name: "SessionStart", cwd: dir})
+    argv = ["sh", "-c", ~S(printf '%s' "$1" | "$0"), script, input]
+    env = [{"GATEHOUSE_PREPARE_WAIT", "86400"} | env]
 
-    Gatehouse.TempPath.with_path("lane-new", ".json", fn input ->
-      File.write!(input, JSON.encode!(%{hook_event_name: "SessionStart", cwd: dir}))
-
-      {out, status} =
-        System.shell("#{script} < #{input}",
-          env: Enum.map(@unset, &{&1, nil}) ++ [{"GATEHOUSE_PREPARE_WAIT", "86400"}] ++ env,
-          stderr_to_stdout: true
-        )
-
-      case context(out) do
-        nil when status == 0 -> {:ok, dir}
-        text -> {:error, "#{dir} was created but not prepared:\n" <> (text || out)}
+    {[cmd | args], env} =
+      case as do
+        nil -> {argv, Enum.map(@unset, &{&1, nil}) ++ env}
+        {account, cfg} -> {as_account(account, cfg, dir, env, argv), []}
       end
-    end)
+
+    {out, status} = System.cmd(cmd, args, env: env, stderr_to_stdout: true)
+
+    case context(out) do
+      nil when status == 0 -> {:ok, dir}
+      text -> {:error, "#{dir} was created but not prepared:\n" <> (text || out)}
+    end
+  end
+
+  # `lagrange-as` resets the environment, and git refuses a worktree of another owner unless told.
+  defp as_account(account, cfg, dir, env, argv) do
+    safe = [
+      {"GIT_CONFIG_COUNT", "1"},
+      {"GIT_CONFIG_KEY_0", "safe.directory"},
+      {"GIT_CONFIG_VALUE_0", dir}
+    ]
+
+    set = for {name, value} <- safe ++ env, is_binary(value), do: "#{name}=#{value}"
+    {cmd, args} = Gatehouse.Executable.as(account, ["env" | set] ++ argv, cfg)
+    [cmd | args]
   end
 
   defp context(out) do

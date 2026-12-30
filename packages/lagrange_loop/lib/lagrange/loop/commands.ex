@@ -93,6 +93,7 @@ defmodule Lagrange.Loop.Commands do
     seat_max_gb: :integer,
     seat_garbage_mb: :integer,
     gate_stamp: :string,
+    reviews: :string,
     check_hosts: :string,
     check_key: :string,
     canary: :string,
@@ -360,10 +361,11 @@ defmodule Lagrange.Loop.Commands do
         :slo,
         :agent_share,
         :heartbeat,
-        :mirrors
+        :mirrors,
+        :reviews
       ],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--seat-max-gb N] [--seat-garbage-mb N] [--gate-stamp PATH] [--check-hosts HOST,HOST] [--check-key PATH] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--seat-max-gb N] [--seat-garbage-mb N] [--gate-stamp PATH] [--check-hosts HOST,HOST] [--check-key PATH] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR] [--reviews DIR]",
          "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955); --seat-max-gb and --seat-garbage-mb bound each lane-gate seat's size and aborted-fetch garbage (coding-loop/FR-2242); --gate-stamp, with --check-hosts read over ssh with --check-key, holds the deployed gate scripts to the host's pin (coding-loop/FR-2134)"}
       ]
     },
@@ -598,6 +600,8 @@ defmodule Lagrange.Loop.Commands do
          "keeps the loop off each CHANGE for this branch; one refusal takes none"},
         {"claim --branch NAME CHANGE...",
          "keeps the loop off CHANGE for branch NAME, from any checkout"},
+        {"claim --branch NAME",
+         "as above, for the changes the host's lane queue names on the row of NAME"},
         {"claim --auto --branch NAME CHANGE...",
          "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
@@ -806,6 +810,12 @@ defmodule Lagrange.Loop.Commands do
         {"deps_drift [--remote NAME] [--base REF]",
          "a lane for each dependency bump the base needs, pushed green or red"}
       ]
+    },
+    %{
+      name: "help",
+      takes: [],
+      mcp: false,
+      usage: [{"help [COMMAND]", "the usage lines of one command, or of every command"}]
     }
   ]
 
@@ -831,9 +841,11 @@ defmodule Lagrange.Loop.Commands do
 
   @doc "The usage block of the task's moduledoc."
   @spec usage_block() :: String.t()
-  def usage_block do
+  def usage_block, do: usage_block(listed())
+
+  defp usage_block(rows) do
     lines =
-      for row <- listed(),
+      for row <- rows,
           {text, summary} <- row.usage,
           do: {"mix lagrange.loop " <> text, summary}
 
@@ -843,6 +855,10 @@ defmodule Lagrange.Loop.Commands do
       "    " <> String.pad_trailing(text, width) <> "  # " <> summary
     end)
   end
+
+  @doc "The usage lines of the command `name`, else of every command."
+  @spec help(String.t() | nil) :: String.t()
+  def help(name), do: usage_block(List.wrap(get(name) || listed()))
 
   @doc "The one line an unknown command prints."
   @spec usage() :: String.t()

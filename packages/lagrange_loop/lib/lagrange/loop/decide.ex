@@ -175,11 +175,20 @@ defmodule Lagrange.Loop.Decide do
   and the orchestrator for any other ask.
   """
   @spec addressee(Path.t(), struct()) :: String.t()
-  def addressee(root, run) do
-    case open_hold(root, "ask:" <> run.id) do
-      %{addressee: addressee} -> addressee
-      nil -> ask_addressee(run.ask)
-    end
+  def addressee(root, run), do: addressees(root, [run])[run.id]
+
+  @doc "`addressee/2` of each of `runs` by run id, in one query."
+  @spec addressees(Path.t(), [struct()]) :: %{String.t() => String.t()}
+  def addressees(root, runs) do
+    targets = Enum.map(runs, &("ask:" <> &1.id))
+
+    held =
+      Item
+      |> Ash.Query.filter(repo_root == ^root and target in ^targets and is_nil(closed_at))
+      |> Ash.read!()
+      |> Map.new(&{&1.target, &1.addressee})
+
+    Map.new(runs, &{&1.id, held["ask:" <> &1.id] || ask_addressee(&1.ask)})
   end
 
   @doc "The target `id` names in `root`: an inbox item when one has that id or prefix, else a run's ask."

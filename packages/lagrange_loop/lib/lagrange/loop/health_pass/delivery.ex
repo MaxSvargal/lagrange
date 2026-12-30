@@ -183,13 +183,21 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
     end
   end
 
-  # What a converge writes on a host, as `lagrange-self-converge` reads it: when none of it differs, the self
-  # converge moves the source record alone and the scripts keep the older stamp (`coding-loop/FR-12415`).
-  @roles [":(glob)packages/*/priv/ansible/**", "services.env"]
-
+  # `converge.paths` is what `lagrange-self-converge` compares too: when none of it differs, that moves the source
+  # record alone and the scripts keep the older stamp (`coding-loop/FR-12415`).
   defp holds?(root, stamp, pin) do
     match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", pin, stamp])) or
-      match?({:ok, _}, Git.run(root, ["diff", "--quiet", stamp, pin, "--" | @roles]))
+      same_roles?(root, stamp, pin)
+  end
+
+  defp same_roles?(root, stamp, pin) do
+    with {:ok, text} <-
+           File.read(Path.join(root, "packages/lagrange_host/priv/ansible/converge.paths")),
+         [_ | _] = paths <- String.split(text, "\n", trim: true) do
+      match?({:ok, _}, Git.run(root, ["diff", "--quiet", stamp, pin, "--" | paths]))
+    else
+      _ -> false
+    end
   end
 
   defp short(stamp), do: String.slice(stamp, 0, 9)

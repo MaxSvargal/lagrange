@@ -21,16 +21,15 @@ Environment="LAGRANGE_HEALTH_FORWARD_BEHIND_S={{ lagrange_health_forward_behind_
 Environment="LAGRANGE_MIRROR_ROOT={{ lagrange_loop_mirror_root }}"
 Environment="LAGRANGE_LOOP_BRANCHES={% for r in lagrange_loop_repos %}{{ (r.path | default(r.name)) | basename }}={{ r.branch }}{{ ' ' if not loop.last else '' }}{% endfor %}"
 {% set unit_logs = (['lagrange-waste.service=' ~ lagrange_waste_log] if lagrange_waste_enabled | bool else [])
+   + ['lagrange-review-daily.service=' ~ lagrange_review_log, 'lagrange-review-weekly.service=' ~ lagrange_review_log]
    + (['lagrange-egress-probe.service=' ~ (lagrange_egress_probe_status | default('/run/lagrange-egress-probe/status'))]
       if lagrange_egress_proxy | default({}) | length > 0 else []) %}
-{% if unit_logs %}
 Environment="LAGRANGE_UNIT_LOGS={{ unit_logs | join(' ') }}"
-{% endif %}
 ExecStartPre=+/usr/bin/timeout {{ lagrange_health_collector_wall_s }} {{ lagrange_health_units_script }} {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
 {% if lagrange_trainq_enabled | bool %}
 ExecStartPre=+{{ lagrange_health_trainq_script }} {{ lagrange_health_units_dir }} lagrange-trainq.service {{ lagrange_trainq_state_dir }}
 {% endif %}
-ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }}{% if lagrange_agent_share_enabled | bool %} --agent-share{% endif %} --disk {{ lagrange_health_disk_paths | join(":") }} --disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb {{ lagrange_health_seat_max_gb }} --seat-garbage-mb {{ lagrange_health_seat_garbage_mb }} --gate-stamp {{ lagrange_loop_gate_stamp }}{% if lagrange_check_hosts | default([]) | length > 0 %} --check-hosts {{ lagrange_check_hosts | map(attribute='host') | join(',') }} --check-key {{ (lagrange_check_hosts | first).key | default(lagrange_loop_check_host_key) }}{% endif %}{% for r in lagrange_loop_repos %}{{ ' --mirrors ' if loop.first else ':' }}{{ lagrange_loop_mirror_root }}/{{ r.name }}.git{% endfor %} --slo{% if lagrange_hourly_canary_repo %} --canary {{ lagrange_hourly_canary_checkout }}:{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git{% endif %}'
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }}{% if lagrange_agent_share_enabled | bool %} --agent-share{% endif %} --disk {{ lagrange_health_disk_paths | join(":") }} --disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb {{ lagrange_health_seat_max_gb }} --seat-garbage-mb {{ lagrange_health_seat_garbage_mb }} --gate-stamp {{ lagrange_loop_gate_stamp }}{% if lagrange_check_hosts | default([]) | length > 0 %} --check-hosts {{ lagrange_check_hosts | map(attribute='host') | join(',') }} --check-key {{ (lagrange_check_hosts | first).key | default(lagrange_loop_check_host_key) }}{% endif %}{% for r in lagrange_loop_repos %}{{ ' --mirrors ' if loop.first else ':' }}{{ lagrange_loop_mirror_root }}/{{ r.name }}.git{% endfor %} --reviews {{ lagrange_review_dir }} --slo{% if lagrange_hourly_canary_repo %} --canary {{ lagrange_hourly_canary_checkout }}:{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git{% endif %}'
 ExecStopPost=/bin/sh -c 'echo "$$SERVICE_RESULT" > {{ lagrange_health_units_dir }}/.pass-result'
 # With no cached build and no free check seat the pass fails at once: nothing watches the host then (coding-loop/FR-2170).
 Environment=LAGRANGE_MIX_MAX_WAIT_S=0
