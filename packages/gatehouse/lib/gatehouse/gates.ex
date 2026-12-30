@@ -804,7 +804,9 @@ defmodule Gatehouse.Gates do
     do: if(Regex.match?(@timed_out, message) and Gatehouse.HeavyRun.Room.stalled?(), do: :host)
 
   defp attempt(step, argv) do
+    Process.put(:gatehouse_step, step.name)
     outcome = outcome(step, argv)
+    Process.delete(:gatehouse_step)
     {outcome, Process.delete(:gatehouse_step_stats) || %{}}
   end
 
@@ -1210,15 +1212,23 @@ defmodule Gatehouse.Gates do
   makes every step that skips a project on its input hash run every project
   (`Gatehouse.ProjectKey`, `testing/FR-1125`). It first marks for a rebuild
   each dependency build compiled against another lock entry below it
-  (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`).
+  (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`, `testing/FR-1278`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
     if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix check")
 
+    stoppable(gate, fn ->
+      Gatehouse.ProjectKey.run_all(opts[:all], fn -> run_main(gate, config, opts) end)
+    end)
+  end
+
+  @doc false
+  @spec stoppable(atom() | String.t(), (-> result)) :: result when result: term()
+  def stoppable(gate, fun) do
     {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
 
     try do
-      Gatehouse.ProjectKey.run_all(opts[:all], fn -> run_main(gate, config, opts) end)
+      fun.()
     after
       System.untrap_signal(:sigterm, id)
     end
@@ -1227,8 +1237,29 @@ defmodule Gatehouse.Gates do
   # `gates/FR-077`: the BEAM's own SIGTERM handler halts with 0, a pass for a
   # run whose steps never finished.
   defp stopped(gate) do
-    IO.puts(:stderr, "#{gate}: stopped by SIGTERM before its last step; exiting 143")
+    IO.puts(
+      :stderr,
+      "#{gate}: stopped by SIGTERM before its last step, terminated #{phase()}; exiting 143"
+    )
+
     System.halt(143)
+  end
+
+  defp phase do
+    marks =
+      for pid <- Process.list(),
+          {:dictionary, dictionary} <- [Process.info(pid, :dictionary)],
+          {key, value} <- dictionary,
+          key in [:gatehouse_step, :gatehouse_waiting],
+          do: {key, value}
+
+    steps = for {:gatehouse_step, name} <- marks, do: name
+
+    cond do
+      steps != [] -> "while running #{steps |> Enum.sort() |> Enum.join(", ")}"
+      List.keymember?(marks, :gatehouse_waiting, 0) -> "while waiting for the seat"
+      true -> "between steps"
+    end
   end
 
   defp run_main(gate, config, opts) do

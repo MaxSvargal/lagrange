@@ -461,6 +461,10 @@ MEASURED 2026-12-18 on 178 seats, `precommit-step:package_surface` alone. Before
 
 MEASURED 2026-12-24 on 178, RESHER watch, by the orchestrator: 5 restarts by exit 75 (01:53, 02:55, 08:50, 12:15, 13:16 MSK), each followed by 25 to 47 min with no watch event; the move that began at 13:16:47 ended at 13:47:32. At 13:36 a child `mix` of the watch had used 13 CPU minutes in 4 minutes and no brief, answer or start went through. Record: the change's task 1.1.
 
+## From recorded zero-test files and own-time predictions (`record-every-test-file-and-predict-from-its-own-times`)
+
+MEASURED 2026-12-30 on 178, read only, the two narrowest ended Lagrange prepush logs in `~gate/loops/logs` (`prepush-1ba46234.log`, 20 items; `prepush-4e4906c3.log`, 38 items), both after `c147a7f2f`: no lane ran only zero-test files (their 3 `Result: 0 tests` lines are mounted lanes whose tests were all excluded; a zero-test file inside a lane with tests does not show in a log). Machine-global items, predicted then run: `lagrange_hosting` 13 files 142 s, 207 s (within the factor of 2); `lagrange_test_kit` 1 file 0.2 s, 17 s and 0.1 s, 18 s (`prediction miss`, `no recorded time: test/lagrange_test_kit/async_default_test.exs`; start overhead 16.1 s of the first). Axonn not read: its logs are not on 178. Record: the change's task 3.1.
+
 ## Moved from admit-every-start-through-one-measured-room
 
 - [ ] Record MEASURED in design.md: load5 per core, CPU and IO pressure and DBConnection errors per hour a day after the landing, against 2026-12-19. {tier: deep} (from admit-every-start-through-one-measured-room 4.2)
