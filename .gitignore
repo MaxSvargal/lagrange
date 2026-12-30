@@ -9,7 +9,7 @@ erl_crash.dump
 /packages/*/tmp/
 /packages/*/_build
 /packages/*/test/fixture_product/_build
-/packages/*/deps/
+/packages/*/deps
 /ops/tmp/
 /ops/_build
 .elixir_ls
