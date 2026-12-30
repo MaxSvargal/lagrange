@@ -258,6 +258,28 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     assert out =~ "lagrange.ship lane/one"
   end
 
+  @tag scenario: "coding-loop/FR-12438/S3"
+  test "an account without a git name lands under the steward's, and a name of its own stays",
+       ctx do
+    mix = Path.join(ctx.tmp_dir, "mix")
+
+    File.write!(
+      mix,
+      "#!/bin/sh\ngit commit -q --allow-empty -m x; git log -1 --format='%an %cn'\n"
+    )
+
+    File.chmod!(mix, 0o755)
+    refs = ["lane/one"]
+
+    git(["config", "user.name", "own"], ctx.root)
+    git(["config", "user.email", "own@localhost"], ctx.root)
+    assert {"own own\n", 0} = HandbackLand.ship(ctx.root, refs, mix)
+
+    # An empty name is what git finds for a system account with no real name.
+    git(["config", "user.name", ""], ctx.root)
+    assert {"lagrange-steward lagrange-steward\n", 0} = HandbackLand.ship(ctx.root, refs, mix)
+  end
+
   test "a done lane is shipped once and its report says it landed", ctx do
     report(ctx, "one", ["work", "one-DONE #{ctx.tip}"])
     opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)

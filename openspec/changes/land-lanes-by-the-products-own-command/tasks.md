@@ -12,3 +12,9 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_mix_test.exs` is green on Linux.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- the landing commands are left out of the list
   Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs -- "a landing runs here on a seat build and never on the seat"
+- [x] 1.3 Write both tests first, then land under a git name the account of the steward lacks (`coding-loop/FR-12438/S3`, `packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex`) and report a merge git could not make as red with git's own word (`landing/FR-009/S1`, `packages/gatehouse/lib/gatehouse/hotfix_land.ex`). {tokens: 10000} {tier: standard}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_handback_land_test.exs` and `cd packages/gatehouse && mix test test/gatehouse/hotfix_land_batch_test.exs` are green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex -- the landing is run without the steward's git name
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs -- "an account without a git name lands under the steward's, and a name of its own stays"
+  Fault-injection: packages/gatehouse/lib/gatehouse/hotfix_land.ex -- a merge that failed in no file is named a conflict
+  Caught-by: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs -- "a merge git could not make is red with git's word, never a conflict in no file"
