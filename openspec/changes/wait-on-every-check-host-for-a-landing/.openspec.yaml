@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-30
+status: draft
+level: process
+skip_specs: false
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent
+metric: longest_landing_wait_on_one_host lower
