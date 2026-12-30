@@ -55,7 +55,7 @@ contained. Capabilities affected: gates (`gates/FR-066` before it reaches the li
 ## Downstream regeneration required
 
 - [x] specs/gates/spec.md
-- [ ] contract.yaml: S2 and S3 leave it, through the approval of the narrowed contract
+- [x] contract.yaml: S2 and S3 leave it, through the approval of the narrowed contract
 - [x] tasks.md: task 2.1 records the withdrawal
 
 ## Decision

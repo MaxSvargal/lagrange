@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.UnitManager do
     File.chmod!(path, 0o755)
   end
 
+  defp quoted(path), do: "'" <> String.replace(path, "'", "'\\''") <> "'"
+
   # The command after `--` of each unit started through `bin`, first first.
   def commands(bin) do
     case File.read(Path.join(bin, "calls")) do
@@ -24,7 +26,7 @@ defmodule Lagrange.Loop.UnitManager do
   def setenv_sh(file) do
     """
     if [ "$1" = --setenv ]; then
-      case "$2" in *=*) echo "$2" ;; *) eval "echo \\"$2=\\$$2\\"" ;; esac >> #{file}
+      case "$2" in *=*) echo "$2" ;; *) eval "echo \\"$2=\\$$2\\"" ;; esac >> #{quoted(file)}
     fi
     """
   end
@@ -39,7 +41,7 @@ defmodule Lagrange.Loop.UnitManager do
     for {unit, slice, exec} <- units,
         do: File.write!(Path.join([bin, "units", unit]), "Slice=#{slice}\n#{exec}\n")
 
-    sh = "'" <> String.replace(bin, "'", "'\\''") <> "'"
+    sh = quoted(bin)
 
     script!(bin, "systemd-run", """
     printf '%s\\n' "$*" >> #{sh}/calls
