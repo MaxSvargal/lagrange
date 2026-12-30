@@ -13,6 +13,9 @@
 - [ ] 3.1 Write `deployment/FR-2210/S1` to `S3` in `packages/lagrange_host/test/egress_proxy_probe_test.exs` with a stub curl, and S4 in the role test, then `files/lagrange-egress-probe`, its service and timer, and the probe's pair in `LAGRANGE_UNIT_LOGS` of `roles/loop_host/templates/lagrange-health.service.j2` (design D4, D6). Fault-injection plan: counting 403 as alive fails S3. {tokens: 40000} {tier: standard}
   Verify: `mix test test/egress_proxy_probe_test.exs` green.
 
+- [ ] 3.2 Write `deployment/FR-2210/S5` in `packages/lagrange_loop/test/lagrange/loop/dead_tunnel_alert_test.exs` over the real probe and collector, and give `ExecStopPost` its own line in `roles/loop_host/templates/lagrange-health.service.j2`: the block tag that ended `ExecStart` took the newline, so the pass refused `--sloExecStopPost` and no finding reached the inbox (`packages/lagrange_host/test/template_line_ends_test.exs`). {tokens: 20000} {tier: standard}
+  Verify: both tests are green.
+
 ## 4. The launchers (`deployment/FR-2211`)
 
 - [ ] 4.1 Write `deployment/FR-2211/S1` in the role test and S2 in `packages/lagrange_host/test/lagrange_as_test.exs`, then the env file, the profile script, the steward drop-in and the env lines of `roles/toolchain/templates/lagrange-as.j2` (design D7). Fault-injection plan: passing every line of the env file lets `LD_PRELOAD` through and fails S2. {tokens: 30000} {tier: standard}

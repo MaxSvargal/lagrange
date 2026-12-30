@@ -120,6 +120,11 @@ credential.
 - **WHEN** the health service is read
 - **THEN** its `LAGRANGE_UNIT_LOGS` pairs `lagrange-egress-probe.service` with the status file, so the unit's finding carries the verdict line
 
+#### Scenario: a dead tunnel reaches the inbox within ten minutes {#deployment/FR-2210/S5}
+- **GIVEN** the probe and the health pass's collector with a proxy that answers and an exit whose tunnel is dead
+- **WHEN** the probe runs and the next health pass ends, then the tunnel is back and both run again
+- **THEN** the orchestrator's inbox holds one alert `unit:system:lagrange-egress-probe.service` with the verdict line naming the exit, and none after the second pass; the probe's wait and wall, a pass under way, the wait between passes and the next pass are at most 600 s together
+
 ### Requirement: `deployment/FR-2211` - every launcher of the agent CLI on the host reaches the proxy
 
 The role SHALL write the proxy's address once, in `/etc/lagrange/egress.env`
