@@ -1,0 +1,10 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12276/S1
+    test: test/loop_host_lane_gate_files_test.exs
+    app: lagrange_host
