@@ -179,7 +179,7 @@ systemctl for a recurring act is the finding to fix.
 | land a single fix | `mix gatehouse.hotfix.land` |
 | land a batch of finished lane branches, conflicts skipped and named | `mix gatehouse.hotfix.land BRANCH...` from a clean clone |
 | land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded hand-back branches and the watch raises `handback:BRANCH` after 30 minutes |
-| tick: what needs attention | `brief --orchestrator`, `status`, `inbox --for orchestrator --wait SECONDS`; an item closes once handled, so the inbox is the memory of handled reports (`lane_land:`, `lane_failed:` for a `NAME-FAILED` report, `handback:`, `runtime-lag`) |
+| tick: what needs attention | `brief --orchestrator`, `status`, `inbox --for orchestrator --wait SECONDS`; an item closes once handled, so the inbox is the memory of handled reports (`lane_land:`, `lane_failed:` for a `NAME-FAILED` report, `lane_killed:` for a lane the host keeps killing, `handback:`, `runtime-lag`) |
 | tasks closed since a commit | `mix gatehouse.openspec.closed FROM [--to REF]`, each task once by change and id |
 | the loop's output per hour or week | `status`, `vitals --week W`, `metrics --weeks N --json` |
 | move the loop's runtime to newer Lagrange | the watch's pin raise for lagrange, `platform/FR-317` (the pin goes to green, else main, through the land queue); the watch then moves its unit to a runtime copy of the new pin and raises `runtime-lag` while they differ |

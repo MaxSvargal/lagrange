@@ -11,5 +11,11 @@
 
 ## 2. The steward
 
-- [ ] 2.1 Write `coding-loop/FR-12441/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_killed_lane_test.exs`, then start a killed lane again in `packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex`, call a collected unit's `signal` end a kill in `packages/lagrange_loop/lib/lagrange/loop/crashes.ex`, and say so in the orchestrator skill's `references/lanes.md`. {after: 1.3} {tokens: 25000} {tier: standard}
+- [ ] 2.1 Write `coding-loop/FR-12441/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_killed_lane_test.exs`, then start a killed lane again in `packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex`, take `--units` in `packages/lagrange_loop/lib/lagrange/loop/commands.ex`, call a collected unit's `signal` end a kill in `packages/lagrange_loop/lib/lagrange/loop/crashes.ex`, and say so in the orchestrator skill's `references/lanes.md`. {after: 1.3} {tokens: 25000} {tier: standard}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_killed_lane_test.exs test/lagrange/loop/steward_handback_land_test.exs test/lagrange/loop/platform_crash_test.exs` is green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:106 -- a kill already in the report was taken again
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_killed_lane_test.exs:88 -- the second pass started the lane again
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:135 -- a third start in six hours was allowed
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_killed_lane_test.exs:112 -- the lane was started and no item opened
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/commands.ex:578 -- `steward` did not take `--units`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs:131 -- the pass was refused and nothing ran

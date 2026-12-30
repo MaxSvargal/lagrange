@@ -17,9 +17,11 @@ defmodule Lagrange.Loop.LaneReports do
   @doc "Whether `branch`'s lane has ended: its report's last marker is an ending (`coding-loop/FR-611`)."
   @spec finished?(Path.t() | nil, String.t()) :: boolean()
   def finished?(nil, _branch), do: false
+  def finished?(dir, branch), do: last(dir, branch) not in [nil, "READY", "RELAUNCHED"]
 
-  def finished?(dir, branch),
-    do: List.last(markers(dir, branch)) not in [nil, "READY", "RELAUNCHED"]
+  @doc "The last marker of `branch`'s report, nil for none."
+  @spec last(Path.t(), String.t()) :: String.t() | nil
+  def last(dir, branch), do: List.last(markers(dir, branch))
 
   @doc """
   The hand-backs of the reports in `dir`, newest report first, as `{name, sha}`:

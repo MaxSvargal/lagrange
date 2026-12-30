@@ -1761,7 +1761,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         policy: opts[:policy],
         log: opts[:log],
         shadow: shadow,
-        checkouts: checkouts
+        checkouts: checkouts,
+        units: opts[:units]
       )
 
     # coding-loop/FR-1615: an audit it cannot write fails the unit before any decision.
