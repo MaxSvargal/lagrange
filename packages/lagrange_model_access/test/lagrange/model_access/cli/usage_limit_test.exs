@@ -63,15 +63,17 @@ defmodule Lagrange.ModelAccess.Cli.UsageLimitTest do
     end
   end
 
+  @tag subject: "model-access/FR-066/rate-limit-reported-as-a-result"
   test "a rate limit reported the same way is refused for rate_limit" do
     for text <- ["You've hit your rate limit", "API Error: Rate limit reached"] do
       assert {:refused, %Refusal{reason: :rate_limit}} = classify(text)
     end
   end
 
+  @tag subject: "model-access/FR-066/answer-about-a-limit"
   test "an answer about a limit is a success" do
     for text <- [
-          "The page now says \"You've hit your 5-hour limit\".",
+          "The text now says \"You've hit your 5-hour limit\".",
           "Usage limit reached is now an error of the form."
         ] do
       assert classify(text, false) == {:ok, :success}
