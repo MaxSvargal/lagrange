@@ -1,4 +1,12 @@
-## MODIFIED Requirements
+## REMOVED Requirements
+
+### Requirement: `testing/FR-1344` - an actor's commit is the gate
+
+**Reason**: The gate now runs for every commit, a person's included, so the title and scenario S5 name the opposite of the rule.
+
+**Migration**: The requirement returns below under the same id with its new title; S1 to S4 are unchanged.
+
+## ADDED Requirements
 
 ### Requirement: `testing/FR-1344` - every commit is the gate
 

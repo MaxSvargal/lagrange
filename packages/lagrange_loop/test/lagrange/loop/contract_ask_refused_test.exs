@@ -10,6 +10,10 @@ defmodule Lagrange.Loop.ContractAskRefusedTest do
   defp note(blocked),
     do: %{"done" => "nothing", "fragile" => "nothing", "next" => "wait", "blocked" => blocked}
 
+  defp product_question(text),
+    do:
+      note(%{"kind" => "product_question", "on" => "c", "evidence" => "tasks.md", "text" => text})
+
   defp change(meta, contract \\ nil),
     do: %{tasks: tasks(["1.1 One"]), meta: meta, contract: contract}
 
@@ -36,7 +40,7 @@ defmodule Lagrange.Loop.ContractAskRefusedTest do
   @tag scenario: "coding-loop/FR-808/S2"
   test "the same ask on a change with a contract parks as before", %{dir: dir} do
     root = repo!(dir, %{"c" => change("status: approved\n", @contract)})
-    ask = note("request orchestrator contract reapproval of contract.yaml")
+    ask = product_question("request orchestrator contract reapproval of contract.yaml")
 
     {{:ok, :waiting, loop}, _script} = run_loop(root, ["c"], [%{note: ask}])
 
@@ -48,7 +52,7 @@ defmodule Lagrange.Loop.ContractAskRefusedTest do
   @tag scenario: "coding-loop/FR-808/S3"
   test "a passing mention of the contract is not refused", %{dir: dir} do
     root = repo!(dir, %{"c" => change("status: approved\nskip_specs: true\n")})
-    ask = note("blocked: task 1.1 missing; the contract scenario names a file I cannot find")
+    ask = product_question("task 1.1 missing; the contract scenario names a file I cannot find")
 
     {{:ok, :waiting, loop}, _script} = run_loop(root, ["c"], [%{note: ask}])
 

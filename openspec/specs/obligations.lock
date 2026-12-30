@@ -2314,6 +2314,22 @@ coding-loop/FR-475	ac2925cab930
 	coding-loop/FR-475/S2	db77b4caea82
 	coding-loop/FR-475/S3	b318ca4fd83c
 	coding-loop/FR-475/S4	c6d9584f4ac5
+coding-loop/FR-476	476b72193423
+	coding-loop/FR-476/S1	6f21d7bbb412
+	coding-loop/FR-476/S2	5c04882004ab
+	coding-loop/FR-476/S3	6889d32ba857
+	coding-loop/FR-476/S4	2ea0935fecb7
+	coding-loop/FR-476/S5	827b6e34392b
+coding-loop/FR-477	5cf3e0e3820a
+	coding-loop/FR-477/S1	b8d7cd53bf2d
+	coding-loop/FR-477/S2	cf74b1998416
+coding-loop/FR-478	067672cacb20
+	coding-loop/FR-478/S1	fd84a8075960
+	coding-loop/FR-478/S2	bf9e34aa1e4c
+	coding-loop/FR-478/S3	7d8ba7eb1238
+	coding-loop/FR-478/S4	3d94ae49befc
+coding-loop/FR-479	f59249f1012b
+	coding-loop/FR-479/S1	5c9b841b266e
 coding-loop/FR-480	6e0a364a9427
 	coding-loop/FR-480/S1	6e75f0bfe863
 	coding-loop/FR-480/S2	bf3ab6663161
@@ -2407,6 +2423,17 @@ coding-loop/FR-527	fcd1e96c0ac6
 	coding-loop/FR-527/S2	79677fa4590e
 	coding-loop/FR-527/S3	4e3d0b8ba707
 	coding-loop/FR-527/S4	76dcae6f1809
+coding-loop/FR-552	808f594d1eba
+	coding-loop/FR-552/S1	30825666b617
+	coding-loop/FR-552/S2	0a66bd1ca7af
+	coding-loop/FR-552/S3	a90a6d38c445
+	coding-loop/FR-552/S4	fd216718dead
+	coding-loop/FR-552/S5	247483212cd9
+coding-loop/FR-553	4ec726e50198
+	coding-loop/FR-553/S1	829400beec1f
+	coding-loop/FR-553/S2	ed231edcc355
+	coding-loop/FR-553/S3	52d55e694238
+	coding-loop/FR-553/S4	b08a70396832
 coding-loop/FR-569	6b0634b5c81b
 	coding-loop/FR-569/S1	6723028e5000
 	coding-loop/FR-569/S2	e706df353a23
@@ -2690,6 +2717,13 @@ coding-loop/FR-805	d4a759f019b1
 coding-loop/FR-806	4d8cfe68fd11
 	coding-loop/FR-806/S1	8a2eafd1be62
 	coding-loop/FR-806/S2	5c290169e972
+coding-loop/FR-807	885092c3cb85
+	coding-loop/FR-807/S1	03b7dff72a12
+	coding-loop/FR-807/S2	a711686a5669
+coding-loop/FR-808	56896c9a45d6
+	coding-loop/FR-808/S1	5438f749ba39
+	coding-loop/FR-808/S2	b0937f4bfd0a
+	coding-loop/FR-808/S3	50f90af31b4a
 coding-loop/FR-826	cc5d92379688
 	coding-loop/FR-826/S1	97bcf2e3a5ef
 	coding-loop/FR-826/S2	6500b27f40c7
@@ -3389,10 +3423,12 @@ deployment/FR-2628	ff0dea41f2f3
 deployment/FR-2629	91911880be99
 	deployment/FR-2629/S1	6d70bec178ab
 	deployment/FR-2629/S2	a07866f301cc
-deployment/FR-263	80fa50b06a32
-	deployment/FR-263/S1	9f72fbd6843b
-	deployment/FR-263/S2	40c8e23ef466
+deployment/FR-263	c2978d543598
+	deployment/FR-263/S1	5de97308afcf
+	deployment/FR-263/S2	6d5f51bcb43f
 	deployment/FR-263/S3	f66e9bf76110
+	deployment/FR-263/S4	1d8e4f0c5163
+	deployment/FR-263/S5	b967097da2fa
 deployment/FR-2630	fb98db91cf69
 	deployment/FR-2630/S1	29c3d9e23112
 	deployment/FR-2630/S2	83d4567c36b7
@@ -5283,6 +5319,13 @@ platform/FR-239	3ebe2f8631cf
 	platform/FR-239/S1	abcfd1490ba6
 	platform/FR-239/S2	2a98b3d5ab0b
 	platform/FR-239/S3	e7cbfa964ad5
+platform/FR-240	8d5598360942
+	platform/FR-240/S1	341b66ffba57
+	platform/FR-240/S2	a9b5cd010d08
+	platform/FR-240/S3	4a1afa31869e
+	platform/FR-240/S4	87b35d21392b
+platform/FR-241	d6687d403de9
+	platform/FR-241/S1	05dbf2cf23ef
 platform/FR-243	8b4ac45d9864
 	platform/FR-243/S1	596b983301c8
 	platform/FR-243/S2	f8c309f4135a
@@ -5953,7 +5996,7 @@ testing/FR-002	d4fbbfa50402
 	testing/FR-002/S2	b1b2e6f8201c
 	testing/FR-002/S3	6c815b9e05b2
 	testing/FR-002/S4	fdf20860584c
-testing/FR-003	530c84f12ced
+testing/FR-003	c594618a2fda
 	testing/FR-003/S1	fe5a8c77f051
 	testing/FR-003/S2	1070847a5bd5
 	testing/FR-003/S3	5480edfadfcc
@@ -6899,12 +6942,13 @@ testing/FR-1343	ef32b84fa966
 	testing/FR-1343/S5	a2595a560233
 	testing/FR-1343/S6	fb3029538b4a
 	testing/FR-1343/S7	6b5c7bd7a68a
-testing/FR-1344	9af8719f3c1d
+testing/FR-1344	978737741c79
 	testing/FR-1344/S1	7ee301ccba46
 	testing/FR-1344/S2	d11e3e89eee0
 	testing/FR-1344/S3	62523beacc44
 	testing/FR-1344/S4	abfe08db02b8
-	testing/FR-1344/S5	0aa348ca3fd7
+	testing/FR-1344/S5	ad2bb74193c3
+	testing/FR-1344/S6	95e6ed02b308
 testing/FR-1345	45fe56e44167
 	testing/FR-1345/S1	7f0bc23e9965
 	testing/FR-1345/S2	c02b75c06273
@@ -7267,6 +7311,10 @@ testing/FR-1838	bb3799370a16
 	testing/FR-1838/S2	d272968cbb93
 	testing/FR-1838/S3	14f57f80a754
 	testing/FR-1838/S4	115fb651c0ce
+testing/FR-2045	f5da41a7fe36
+	testing/FR-2045/S1	91de738e03c4
+	testing/FR-2045/S2	ebd621ecd029
+	testing/FR-2045/S3	387b1ab3cc60
 testing/FR-2057	d8bd2f1b063a
 	testing/FR-2057/S1	2fc537df0d69
 	testing/FR-2057/S2	9badbd31d7ee

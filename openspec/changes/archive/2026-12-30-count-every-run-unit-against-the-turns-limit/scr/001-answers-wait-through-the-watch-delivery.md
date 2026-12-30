@@ -1,6 +1,6 @@
 # SCR-001: an answer waits through the watch's delivery, not in the command
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the base already records an answer and returns (`coding-loop/FR-461`), and the watch delivers it in a counted unit of the run slice within the room (`coding-loop/FR-462`), so the answer's wait is that delivery queue, marked `queued` on the item.
 
@@ -64,3 +64,9 @@ unit starts after it ends.
 
 **NO** for `answer` against the base: it still records and returns. The
 `run` scope and wait are as proposed.
+
+## Decision
+
+By: orchestrator (standing permissions item 1, no behaviour change)
+Date: 2026-12-30
+Rationale: The delivery through the watch is what the base does and what S1 to S4 test. The delta now carries the proposed text.

@@ -16,5 +16,4 @@
 
 ## 3. Gates
 
-- [x] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-240` and `FR-241` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-members-pages-behind-sign-in --strict`. Verify each exits 0.
-  {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-240` and `FR-241` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-members-pages-behind-sign-in --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
