@@ -13,7 +13,9 @@
 # are unpacked in STATE/src and the play the last operator converge left in KIT (its playbook, inventory, collections
 # and vars.json) runs here with them, under the tags of LAGRANGE_SELF_CONVERGE_TAGS. Each request ends in one
 # `converge` verdict row. A refused or failed one exits 1, so the failed unit is an alert in the inbox
-# (deployment/FR-1616), and the next landing starts from the same commit.
+# (deployment/FR-1616), and the next landing starts from the same commit. While the host has under
+# LAGRANGE_SELF_CONVERGE_FREE_MB of memory free a request waits, for at most LAGRANGE_SELF_CONVERGE_WAIT_S seconds, and
+# the newest one is taken after the wait (deployment/FR-12292).
 set -uo pipefail
 
 [ $# -eq 2 ] || { printf 'usage: lagrange-self-converge MIRROR HOST\n' >&2; exit 2; }
@@ -91,8 +93,31 @@ converge() {
   printf 'converge %s done\n' "${sha:0:8}"
 }
 
+free_mb() { awk '$1 == "MemAvailable:" { print int($2 / 1024) }' "${LAGRANGE_SELF_CONVERGE_MEMINFO:-/proc/meminfo}" 2>/dev/null; }
+
+# Memory that does not read counts as enough.
+wait_for_memory() {
+  local least="${LAGRANGE_SELF_CONVERGE_FREE_MB:-4096}" most="${LAGRANGE_SELF_CONVERGE_WAIT_S:-900}" from="$SECONDS" free
+  free="$(free_mb)"
+  [ "${free:-$least}" -lt "$least" ] || return 0
+  printf '%s MB of memory free, under %s MB; the converge waits up to %s s\n' "$free" "$least" "$most"
+  while [ "${free:-$least}" -lt "$least" ]; do
+    if [ $((SECONDS - from)) -ge "$most" ]; then
+      printf 'still %s MB of memory free after %s s, under %s MB; the converge goes on\n' "$free" "$((SECONDS - from))" "$least"
+      return 0
+    fi
+    sleep 15
+    free="$(free_mb)"
+  done
+  printf '%s MB of memory free after %s s; the converge goes on\n' "$free" "$((SECONDS - from))"
+}
+
+request() { head -c 64 "$state/request/sha" 2>/dev/null | tr -d '[:space:]'; }
+
 status=0
-while sha="$(head -c 64 "$state/request/sha" 2>/dev/null | tr -d '[:space:]')" && [ -n "$sha" ]; do
+while [ -n "$(request)" ]; do
+  wait_for_memory
+  sha="$(request)"
   rm -f "$state/request/sha"
   case "$sha" in *[!0-9a-f]*) printf 'no sha in the request\n' >&2; status=1; continue ;; esac
   if converge "$sha"; then status=0; else status=1; fi

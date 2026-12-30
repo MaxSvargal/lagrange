@@ -183,6 +183,10 @@ lagrange_loop_deploy_after_landing: true
 lagrange_loop_self_converge: ""
 # The tags that converge plays: a host that only checks sets `lane_gate`.
 lagrange_loop_self_converge_tags: base,loop_host
+# A converge waits while the host has less memory free than this many MB, 0 never, for at most this many seconds
+# (`deployment/FR-12292`).
+lagrange_loop_self_converge_free_mb: 4096
+lagrange_loop_self_converge_wait_s: 900
 lagrange_loop_self_converge_bin: /usr/local/sbin/lagrange-self-converge
 lagrange_loop_self_converge_kit: /etc/lagrange/self-converge
 lagrange_loop_self_converge_state: /var/lib/lagrange-self-converge
@@ -367,8 +371,9 @@ lagrange_loop_filler_repeat: 5
 lagrange_loop_filler: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-filler"
 lagrange_loop_git_maintain: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-git-maintain"
 # When each account's lagrange-git-maintain.timer repacks the repositories of its seat registry and the mirrors,
-# in place of git's auto gc, which every loop account has off.
-lagrange_loop_git_maintain_schedule: hourly
+# in place of git's auto gc, which every loop account has off. The heavy timers of the role each start in a minute of
+# their own, their random delay included (`deployment/FR-12291`).
+lagrange_loop_git_maintain_schedule: "*-*-* *:20:00"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 
@@ -567,7 +572,7 @@ lagrange_disk_keeper_start: true
 lagrange_disk_keeper: /usr/local/bin/lagrange-disk-keeper
 lagrange_disk_keeper_units: /etc/systemd/system
 lagrange_disk_keeper_file_owner: root
-lagrange_disk_keeper_schedule: hourly
+lagrange_disk_keeper_schedule: "*-*-* *:15:00"
 lagrange_disk_keeper_path: /
 lagrange_disk_keeper_core_days: 3
 lagrange_disk_keeper_log_days: 14
@@ -589,12 +594,12 @@ lagrange_disk_keeper_lane_reports: "{{ lagrange_loop_owner.lane_reports | defaul
 # mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
 # health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
 lagrange_hourly_canary_repo: ""
-lagrange_hourly_canary_every: hourly
+lagrange_hourly_canary_every: "*-*-* *:45:00"
 lagrange_hourly_canary_script: /usr/local/bin/lagrange-hourly-canary
 lagrange_hourly_canary_checkout: "/home/{{ lagrange_loop_owner.name }}/loops/{{ lagrange_hourly_canary_repo }}"
 # The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
 lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
-lagrange_waste_schedule: "*-*-* 05:10:00"
+lagrange_waste_schedule: "*-*-* 05:12:00"
 lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
 lagrange_waste_home_root: /home
 lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
@@ -659,7 +664,7 @@ lagrange_lane_gate_io_full: 30
 # The lane-gate run directories at the top of /tmp, removed by a root timer once unchanged this many minutes.
 lagrange_gl_sweep_dir: /tmp
 lagrange_gl_sweep_minutes: 720
-lagrange_gl_sweep_schedule: hourly
+lagrange_gl_sweep_schedule: "*-*-* *:50:00"
 lagrange_gl_sweep_units: /etc/systemd/system
 lagrange_loop_scratch_file_owner: root
 lagrange_loop_scratch_checkout_owner: "{{ lagrange_loop_owner.name }}"

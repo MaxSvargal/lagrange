@@ -774,7 +774,7 @@ echo "/dev/x 1000 900 100 90% /"
                "--floor 25 --quiet-days 2 --dead-days 7 --home /home/dev1 --home /home/dev2\n"
 
     timer = File.read!(Path.join(units, "lagrange-disk-keeper.timer"))
-    assert timer =~ "OnCalendar=hourly\n"
+    assert timer =~ "OnCalendar=*-*-* *:15:00\n"
     assert timer =~ "Persistent=true\n"
 
     health = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))

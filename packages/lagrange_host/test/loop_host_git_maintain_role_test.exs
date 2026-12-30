@@ -43,7 +43,9 @@ echo "systemctl $*" >> "$STUB_LOG"
     service = File.read!(Path.join(units, "lagrange-git-maintain.service"))
     assert service =~ ~r/^Slice=lagrange-runs.slice$/m, service
     assert service =~ ~r|^ExecStart=/usr/local/bin/lagrange-git-maintain$|m, service
-    assert File.read!(Path.join(units, "lagrange-git-maintain.timer")) =~ ~r/^OnCalendar=hourly$/m
+
+    assert File.read!(Path.join(units, "lagrange-git-maintain.timer")) =~
+             ~r/^OnCalendar=\*-\*-\* \*:20:00$/m
 
     assert {:ok, "../lagrange-git-maintain.timer"} =
              File.read_link(Path.join(units, "timers.target.wants/lagrange-git-maintain.timer"))
