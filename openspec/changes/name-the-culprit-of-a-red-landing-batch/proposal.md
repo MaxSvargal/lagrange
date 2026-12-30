@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-30 on host 178 the steward landed three lanes as one batch and the landing stopped at `deps: red`: `Updating ash_sdui ... fatal: reference is not a tree`. Only lane rs291a-1230 raised `ash_sdui`, yet rs140c-1229 and rsweb-1230, whose lock is main's, were refused with it: a red that names no branch was given to every branch of the batch (`packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex`).
+On 2026-12-30 on host 178 the steward landed three lanes as one batch and the landing stopped at `deps: red`: `Updating ash_sdui ... fatal: reference is not a tree`. Only lane rs291a-1230 raised `ash_sdui`, yet rs140c-1229 and rsweb-1230, whose lock is main's, were refused with it: a red that names no branch was given to every branch of the batch (`packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:409`).
 
 The commit was on the host's mirror `/srv/git/ash_sdui.git`. The loop accounts read the mirror rewrites of `/etc/lagrange-loop.gitconfig` (`deployment/FR-302`); the steward's account did not include them, so its `deps.get` went to the public forge, which does not hold the commit.
 
