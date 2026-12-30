@@ -19,3 +19,58 @@ factor, which nobody asked for.
 the busy neighbours end, and a step they starved would be stopped in that
 moment on a reading taken then. The highest reading over its silence says
 whether it had the machine.
+
+## Forward review
+
+### Related changes
+
+Extends `testing/FR-9173` of the open change
+`speed-up-the-lane-gate-and-record-every-run`, which sets one silence and does
+not speak of load. Uses the sampler and the ceiling of `testing/FR-1349`.
+
+### Options
+
+Two-way door: one option and one constant. A factor in the settings was the
+other way, and nobody asked for it.
+
+### Load and time budget
+
+None in a run whose steps print. One reading of the load each heartbeat for a
+step past its silence.
+
+### Complexity
+
+One comparison for each running step past its silence. The samples of a run
+are bounded at 10 000.
+
+### Resource bounds
+
+No new process or file. A hung step holds its seat for four silences, one
+hour, where it held it for a quarter.
+
+### Recursion and re-entry
+
+None. The check reads the sampler and starts nothing.
+
+### Failure and degraded mode
+
+When no load is read, one silence counts, as today. The gate names the limit
+that ended the step.
+
+### Security and tenancy
+
+n/a: the check reads a load figure.
+
+### Public interface
+
+`Gatehouse.Gates.run/2` takes `busy:`, default false. A caller without it
+keeps its behaviour.
+
+### Observability
+
+The proof of `main` names each step stopped for its silence, with the limit.
+
+### Second and third step
+
+None planned. If steps still reach four silences without a finding, the host
+takes more work than it has room for, which is its admission's to fix.
