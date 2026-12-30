@@ -29,6 +29,5 @@
 
 ## 2. On the host
 
-- [ ] 2.1 {needs: host 178} Run the `:local_play` tests of `loop_host_watch_floor_test.exs` and `loop_host_lane_gate_mem_pressure_test.exs` on a host that is not converged. {after: 1.2} {no-behavior: test run} {tier: standard}
-- [ ] 2.2 {needs: host 178} After a converge, `systemctl show user@1000.service -p ManagedOOMMemoryPressure` prints `auto`, `oomctl` lists `lagrange-runs.slice` at 60 % and not `user@1000.service`, and the next overrun ends one unit. {after: 2.1} {no-behavior: a measurement} {tier: standard}
-- [ ] 2.3 {needs: host 178} One day after a converge and a restart of both watches, count the units that ended by `oom-kill`, split into lanes at their own `MemoryMax` and the rest, against 46 on 2026-12-30. {after: 2.2} {no-behavior: a measurement} {tier: standard}
+- [x] 2.1 {needs: host 178} Run the `:local_play` tests of `loop_host_watch_floor_test.exs` and `loop_host_lane_gate_mem_pressure_test.exs` on a host that is not converged. {after: 1.2} {no-behavior: test run} {tier: standard}
+  Run on 2026-12-30 on a Mac, which no role converges: `mix test test/loop_host_lane_gate_mem_pressure_test.exs test/loop_host_watch_floor_test.exs --include local_play --max-cases 3`, 13 tests, 0 failures. The two readings after a converge moved to `verify-finished-changes-on-their-hosts` 118.1 and 118.2.
