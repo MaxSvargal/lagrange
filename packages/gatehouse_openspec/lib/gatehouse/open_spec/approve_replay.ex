@@ -4,7 +4,9 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
   under an open change's directory that every commit changing it since the
   fork leaves exactly as `Gatehouse.OpenSpec.Approve` writes it, replayed
   over a copy of that commit's parent, or that the index holds so over HEAD
-  (`verification/FR-9170`).
+  (`verification/FR-9170`). A narrowing is replayed as its signer's
+  (`verification/FR-1213`), whom the commit's trailers name, or
+  GATEHOUSE_NARROWED_BY while that commit is made.
   """
   @moduledoc tier: :public
 
@@ -49,7 +51,9 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
          [_ | _] = touched <- String.split(out, "\n", trim: true),
          names = Enum.map(touched, &change(&1, changes)),
          true <- Enum.all?(names) do
-      replay(root, "HEAD", names, fn tmp ->
+      signer = signer(Gatehouse.Config.env("GATEHOUSE_NARROWED_BY"))
+
+      replay(root, "HEAD", names, signer, fn tmp ->
         index = index_copy(root)
 
         try do
@@ -107,7 +111,7 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
            git(root, ["diff-tree", "-r", "--no-renames", "--name-only", "#{sha}^", sha]),
          touched = String.split(out, "\n", trim: true),
          [_ | _] = names <- touched |> Enum.map(&change(&1, changes)) |> Enum.filter(& &1) do
-      replay(root, "#{sha}^", names, fn tmp ->
+      replay(root, "#{sha}^", names, narrowed_by(root, sha), fn tmp ->
         for path <- touched, change(path, changes), same?(root, sha, path, tmp), do: path
       end)
     else
@@ -115,18 +119,31 @@ defmodule Gatehouse.OpenSpec.ApproveReplay do
     end
   end
 
+  defp narrowed_by(root, sha) do
+    keys = "%(trailers:key=Approval-Kind,valueonly)%(trailers:key=Approved-By,valueonly)"
+
+    case git(root, ["log", "-1", "--format=" <> keys, sha]) do
+      {:ok, "narrowing\n" <> by} -> signer(by)
+      _ -> signer(nil)
+    end
+  end
+
+  # An orchestrator's is judged under the settings of the tree it is replayed over.
+  defp signer("person"), do: [by: :person, narrow: true]
+  defp signer("orchestrator"), do: [by: :orchestrator, narrow: true]
+  defp signer(_other), do: [by: :person]
+
   # What `fun` gives for a copy of the tree of `parent` with the changes `names` approved.
-  defp replay(root, parent, names, fun) do
+  defp replay(root, parent, names, opts, fun) do
     tmp = Gatehouse.TempPath.path("gatehouse-approve")
 
     try do
       with :ok <- copy(root, parent, tmp),
            {:ok, _} <-
-             Approve.approve(tmp, Enum.uniq(names),
-               by: :person,
-               actor: :person,
-               person: "replay",
-               reapprove: true
+             Approve.approve(
+               tmp,
+               Enum.uniq(names),
+               [actor: :person, person: "replay", reapprove: true] ++ opts
              ) do
         fun.(tmp)
       else
