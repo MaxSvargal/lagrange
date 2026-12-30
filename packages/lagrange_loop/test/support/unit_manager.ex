@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.UnitManager do
     File.chmod!(path, 0o755)
   end
 
+  defp quoted(path), do: "'" <> String.replace(path, "'", "'\\''") <> "'"
+
   # The command after `--` of each unit started through `bin`, first first.
   def commands(bin) do
     case File.read(Path.join(bin, "calls")) do
@@ -24,7 +26,7 @@ defmodule Lagrange.Loop.UnitManager do
   def setenv_sh(file) do
     """
     if [ "$1" = --setenv ]; then
-      case "$2" in *=*) echo "$2" ;; *) eval "echo \\"$2=\\$$2\\"" ;; esac >> #{file}
+      case "$2" in *=*) echo "$2" ;; *) eval "echo \\"$2=\\$$2\\"" ;; esac >> #{quoted(file)}
     fi
     """
   end
@@ -39,13 +41,15 @@ defmodule Lagrange.Loop.UnitManager do
     for {unit, slice, exec} <- units,
         do: File.write!(Path.join([bin, "units", unit]), "Slice=#{slice}\n#{exec}\n")
 
+    sh = quoted(bin)
+
     script!(bin, "systemd-run", """
-    printf '%s\\n' "$*" >> #{bin}/calls
+    printf '%s\\n' "$*" >> #{sh}/calls
     while [ "$1" != "--" ]; do
       case "$1" in --unit) unit=$2; shift ;; --slice) slice=$2; shift ;; esac
       shift
     done
-    printf 'Slice=%s\\n#{@run}\\n' "$slice" > #{bin}/units/$unit.service
+    printf 'Slice=%s\\n#{@run}\\n' "$slice" > #{sh}/units/"$unit".service
     """)
 
     script!(bin, "systemctl", """
@@ -53,20 +57,20 @@ defmodule Lagrange.Loop.UnitManager do
       *Version*) echo 255 ;;
       *MemoryMax*) echo #{memory} ;;
       *list-units*)
-        for f in #{bin}/units/*; do
+        for f in #{sh}/units/*; do
           [ -f "$f" ] || continue
           n=$(basename "$f")
           echo "$n loaded active running unit"
-          if [ -f "#{bin}/twice/$n" ]; then echo "$n loaded active running unit"; fi
+          if [ -f #{sh}/twice/"$n" ]; then echo "$n loaded active running unit"; fi
         done ;;
       *ExecStart*)
         for u; do
-          f="#{bin}/units/$u"
+          f=#{sh}/units/"$u"
           case "$u" in *.service|*.scope) [ -f "$f" ] && { echo "Id=$u"; cat "$f"; echo; } ;; esac
         done ;;
       *ActiveState*)
         for u; do :; done
-        if [ -f "#{bin}/units/$u.service" ]; then echo active; else echo inactive; fi ;;
+        if [ -f #{sh}/units/"$u".service ]; then echo active; else echo inactive; fi ;;
     esac
     """)
 

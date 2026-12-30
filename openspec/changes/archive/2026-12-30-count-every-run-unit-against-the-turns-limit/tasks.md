@@ -1,0 +1,26 @@
+## 1. The count
+
+- [x] 1.1 Write `coding-loop/FR-552/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/in_flight_units_test.exs`, with a scripted `systemctl` on `PATH` (as `limits_memory_test.exs` does) that lists units with their `Slice` and `ExecStart`; red on `main`, where S1 starts 9 loops because only the 9 `lagrange-loop-<8 hex>` units count. Then move `in_flight/2` and `run_units/0` into `Lagrange.Loop.Limits.in_flight/1` by design D1 (the slice read, the name read less units whose `ExecStart` holds `lagrange.loop watch`, one set of names, the kind of each), have the watch's tick read it, and give `Limits.limit_wait/2` the kinds of D2 while keeping its prefix. Verify the five scenarios, `limits_memory_test.exs` and `watch_share_test.exs` pass. Fault-injection plan: keep the 8-hex regex; S1 and S2 fail. Second: count a unit once per read instead of once per name; S5 starts no loop. Third: drop the `ExecStart` filter; S3 starts one loop. Oracle: S1 starts 0 loops and its wait line reads `9 loop, 5 resume, 3 rerun, 1 answer`; a count of the slice alone passes S1 and fails S2. {after: none} {tokens: 60000}
+  Result 2026-12-30: 5/5 passed. S3 had passed with a broken stub: the apostrophe of its name reached the unquoted path of the scripted `systemctl`, which exited 2. The stub now quotes the path.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/limits.ex:363 -- only `lagrange-loop-<8 hex>` units counted
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/in_flight_units_test.exs:31 -- FR-552/S1, S2 and S4 failed, 2/5 passed
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/limits.ex:499 -- the watch filter dropped
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/in_flight_units_test.exs:57 -- FR-552/S3 failed, 4/5 passed
+
+## 2. Runs started by hand
+
+- [x] 2.1 Write `coding-loop/FR-553/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/hand_run_slot_test.exs`, with the scripted `systemctl` and `systemd-run` of 1.1, a scripted coder and a parked run; red on `main`, where `answer` runs its turn at once with no room. Then add the scope re-run and the room read of design D3 to `Mix.Tasks.Lagrange.Loop` for `run` without `--loop` and for `answer`, the `run_queued` event, the oldest-first rule, the `queued:` line and `--no-wait` (exit 75). Verify the three scenarios and the existing `answer` and `run` task tests pass. Fault-injection plan: read the room after the first turn; S1 records a coder invocation while both units run. Second: exit 0 on `--no-wait`; S2 fails. Third: start the scope outside the slice; S3's watch starts two loops. Oracle: S1's scripted coder records no call until the scripted `systemctl` drops one unit, then one call. {after: 1.1} {tokens: 60000}
+  `answer` keeps `coding-loop/FR-461`: it records and returns; the watch delivery pass of `coding-loop/FR-462` is the wait. Result 2026-12-30: FR-553/S1 to S4 passed on the Mac. Two untagged slot-pool tests of the same file need `flock(1)`, which the Mac lacks.
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:3348 -- `--no-wait` exited 0
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/hand_run_slot_test.exs:160 -- FR-553/S2 failed, 3/4 passed
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:3234 -- the scope started outside the slice
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/hand_run_slot_test.exs:187 -- FR-553/S3 failed, 3/4 passed
+- [x] 2.2 Write `coding-loop/FR-553/S4` first in the same file, deciding the run's item through `Lagrange.Loop.Decide.decide/4` with the scripted `systemd-run`; red on `main`, where the effect calls `Runner.answer/4` in the test process. Then change `Decide`'s default run effect by design D3 (start `mix lagrange.loop answer RUN --decided` as a transient unit in the slice, revise the item to `queued` while it waits; keep the in-process call where the user manager does not answer). Verify S4 and the existing `item_decision_test.exs` pass. Fault-injection plan: call `Runner.answer/4` in process; S4 records a coder turn at once. Second: leave the item text as it was; S4 fails on `queued`. Oracle: the decision row exists and the scripted `systemd-run` received one unit named `lagrange-loop-answer-<id8>` in `lagrange-runs.slice`. {after: 2.1} {tokens: 40000}
+  Result 2026-12-30: S4 and `item_decision_test.exs` passed. Per SCR-001 the default run effect starts no unit: it marks the item `delivery: queued` and the watch delivers it.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/decide.ex:493 -- the `queued` mark skipped
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/hand_run_slot_test.exs:214 -- FR-553/S4 failed, 3/4 passed
+
+## 3. Gates
+
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate count-every-run-unit-against-the-turns-limit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 2.2} {tokens: 10000}
+  Verify: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix gatehouse.openspec.check` exit 0 (openspec: clean, advisories outside this change); `openspec validate count-every-run-unit-against-the-turns-limit --strict` exit 0; `mix precommit` runs on the commit's tree through `task_commit`.

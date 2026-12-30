@@ -58,7 +58,7 @@ defmodule Lagrange.Loop.LiveCodeTest do
       Enum.each([step, added], &unload/1)
     end)
 
-    assert LiveCode.preload(Path.join(dir, "_build")) >= 1
+    assert LiveCode.preload(Path.join(dir, "_build"), lanes: step) == 1
 
     # The checkout moves and is compiled: the step now calls a module the run never listed.
     write(ebin, rebuilt)
@@ -72,8 +72,9 @@ defmodule Lagrange.Loop.LiveCodeTest do
         {"a delivery", ["deliver", "00000000"]}
       ] do
     @tag scenario: "coding-loop/FR-1948/S1"
-    test "#{name} loads a module its start did not need, before its beam goes", %{dir: root} do
-      lazy = lazy_beam!()
+    test "#{name} loads what its configuration calls, before the beam goes", %{dir: root} do
+      lazy = lazy_beams!()
+      File.write!(Path.join(root, ".gatehouse.exs"), "[tests: [lanes: #{inspect(lazy.named)}]]")
       {:ok, log} = :logger.get_handler_config(:default)
 
       on_exit(fn ->
@@ -89,28 +90,50 @@ defmodule Lagrange.Loop.LiveCodeTest do
         end
       end)
 
-      File.rm!(lazy.beam)
-      assert apply(lazy.module, :run, []) == :started
+      File.rm_rf!(lazy.ebin)
+      assert lazy.named.run() == :started
     end
   end
 
-  defp lazy_beam! do
+  @tag scenario: "coding-loop/FR-1948/S2"
+  test "a module of the build that no run calls stays on disk" do
+    lazy = lazy_beams!()
+    unload(Lagrange.Loop.PrepareSigns)
+
+    LiveCode.preload(Mix.Project.build_path(), [])
+
+    assert Enum.reject(Application.spec(:lagrange_loop, :modules), &:code.is_loaded/1) == []
+    refute :code.is_loaded(lazy.named)
+    refute :code.is_loaded(lazy.called)
+  end
+
+  # An application of the build that the loop does not depend on: `named` calls `called`.
+  defp lazy_beams! do
     n = System.unique_integer([:positive])
     lib = Path.join(Mix.Project.build_path(), "lib/live_code_fixture_#{n}")
     ebin = Path.join(lib, "ebin")
-    module = Module.concat([LiveCodeFixture, "Lazy#{n}"])
+    called = Module.concat([LiveCodeFixture, "Called#{n}"])
+    named = Module.concat([LiveCodeFixture, "Named#{n}"])
     File.mkdir_p!(ebin)
-    write(ebin, beams("defmodule #{inspect(module)}, do: (def run, do: :started)"))
+
+    write(
+      ebin,
+      beams("""
+      defmodule #{inspect(called)}, do: (def run, do: :started)
+      defmodule #{inspect(named)}, do: (def run, do: #{inspect(called)}.run())
+      """)
+    )
+
     :code.add_path(String.to_charlist(ebin))
 
     on_exit(fn ->
       :code.del_path(String.to_charlist(ebin))
-      unload(module)
+      Enum.each([named, called], &unload/1)
       File.rm_rf!(lib)
     end)
 
-    refute :code.is_loaded(module)
-    %{module: module, beam: Path.join(ebin, "#{module}.beam")}
+    refute :code.is_loaded(named)
+    %{named: named, called: called, ebin: ebin}
   end
 
   test "a module outside the directory is not loaded", %{tmp_dir: dir} do
@@ -122,7 +145,7 @@ defmodule Lagrange.Loop.LiveCodeTest do
     :code.add_path(String.to_charlist(ebin))
     on_exit(fn -> :code.del_path(String.to_charlist(ebin)) end)
 
-    LiveCode.preload(Path.join(dir, "_build"))
+    LiveCode.preload(Path.join(dir, "_build"), lanes: other)
     refute :code.is_loaded(other)
   end
 end
