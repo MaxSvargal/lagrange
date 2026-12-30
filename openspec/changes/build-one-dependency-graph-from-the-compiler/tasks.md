@@ -206,11 +206,12 @@
   Only the records, by what Mix keeps of the pair: 501 no reference, 306 a runtime one, 19 an export one and 74 a compile one to a file it holds as a leaf. The records do not hold what decides:
   - Whether Mix heard the event. `use Boundary, classify_to: Gatehouse.OpenSpec` expands the name with no lexical tracker (`deps/boundary/lib/boundary/definition.ex:17`), so Mix keeps nothing and the tracer keeps an event. Spark does the same (`deps/spark/lib/spark/dsl/extension.ex:1479`).
   - Whether the event was outside every function, which is Mix's test for a compile edge (`elixir_lexical:trace/2`, `function := nil`). `@behaviour X` is expanded in `{:__info__, 1}`, so Mix gives a runtime edge. The record puts each event of a function the module does not define in the body (`packages/gatehouse/lib/gatehouse/code_links/definitions.ex`, `links/3`).
-  - The 74 follow from both: the leaf has links in its record that Mix does not have.
+  - For the 74 the leaf has links in its record that Mix does not have. They were not read one by one.
   Mix's answer is right for this question, since Mix compiles by it. Without the modules named in a body the records are short instead: 240 edges only from `mix xref`, such as an Ash check named in `packages/lagrange_kernel/lib/lagrange/accounts/user.ex:85`.
   With the struct links dropped from the comparison, 42 edges are only from `mix xref` in place of 35: 7 sinks whose one link is a struct. The comparison was a script and is not kept, so no test holds this.
 
 ## 5. Documentation and the check
 
-- [ ] 5.1 `docs/agents/testing-tiers.md` says where links come from, how to declare a finder and how to read `--explain`; `packages/lagrange_resource/usage-rules` names `Lagrange.Discovery`. Verify with `mix openspec.check`. {no-behavior: documentation} {tier: standard} {after: 2.4}
+- [x] 5.1 `docs/agents/testing-tiers.md` says where links come from, how to declare a finder and how to read `--explain`; `packages/lagrange_resource/usage-rules` names `Lagrange.Discovery`. Verify with `mix openspec.check`. {no-behavior: documentation} {tier: standard} {after: 2.4}
+  Verify: `mix openspec.check` exits 1 for one step, `citations`, on the proposal of `bring-each-landing-to-the-stewards-checkout`, a file this branch does not change; every other step passes or warns. `ops/test/gates/usage_rules_test.exs` and `kit_usage_rules_test.exs`, 6 passed.
 - [ ] 5.2 Run `mix precommit`, `mix openspec.check` and `openspec validate build-one-dependency-graph-from-the-compiler --strict`; verify each exits 0. {no-behavior: the closing check} {tier: standard} {after: 5.1, 4.4, 3.2}
