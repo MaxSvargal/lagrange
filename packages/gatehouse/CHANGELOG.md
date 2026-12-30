@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.hotfix.land` ends with exit 75 when the host had no room for a step, or stopped it: it splits no batch and names no branch red (`landing/FR-014`).
 - A selection by function builds its graph in a heap that starts at a size for the files it scans, about 370 MB for 6,900 files, and takes about 8 % less processor time. The result does not change.
 - The commit gate removes the variables git sets for its hook, the author of the commit among them, before it starts a step (`testing/FR-12280`): a repository a test made recorded the hook's author, so a test green outside the hook refused the commit.
 - The commit gate names the real directory of a linked `deps` to its shadow worktree (`verification/FR-9172`): through the link a dependency with a path dependency was taken for two packages.

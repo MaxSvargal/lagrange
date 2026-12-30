@@ -27,7 +27,9 @@ defmodule Mix.Tasks.Gatehouse.Hotfix.Land do
   12 tests, 13 rehearsal, 15 tree_check, 14 push, 16 static (the merged tree
   does not parse, compile, format or pass credo; `--skip-tests` skips tests only),
   17 ash_sections or regenerate (a generated file could not be written or committed),
-  4 another batch holds the repository, 18 deps, 19 format, 20 `mix gatehouse.openspec.check`.
+  4 another batch holds the repository, 18 deps, 19 format, 20 `mix gatehouse.openspec.check`,
+  21 guards, 75 no verdict: the host had no room for a step, which waited as long as
+  `LAGRANGE_MIX_MAX_WAIT_S` says, or stopped it (`landing/FR-014`).
   A batch that landed without a branch that conflicts exits with 9 too.
   """
   use Mix.Task

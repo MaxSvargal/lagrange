@@ -9,6 +9,8 @@ defmodule Gatehouse.Landing do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.StaticCheck
+
   @unset ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @located ~r{((?:[\w.@-]+/)*[\w.@-]+\.(?:exs?|heex|eex|ya?ml|json|md|tsv|sh|js|ts|css))\b:?(\d+)?}
   @ansi ~r/\e\[[0-9;]*m/
@@ -67,32 +69,34 @@ defmodule Gatehouse.Landing do
   @doc """
   The checks of the tree checked out at `worktree` against the base commit
   `base` of its repository: `{:ok, inherited}`, the base's own findings
-  that did not refuse, or `{:error, findings}`. The base's findings are read
-  once per base commit, in a detached checkout, and kept under the common
-  git directory.
+  that did not refuse, `{:error, findings}`, or `{:lost, output}` when the
+  steps gave no verdict on the tree or the base (`landing/FR-014`). The base's
+  findings are read once per base commit, in a detached checkout, and kept
+  under the common git directory.
   """
-  @spec checks(Path.t(), String.t()) :: {:ok, [finding()]} | {:error, [finding()]}
+  @spec checks(Path.t(), String.t()) ::
+          {:ok, [finding()]} | {:error, [finding()]} | {:lost, String.t()}
   def checks(worktree, base) do
-    case static(worktree, Path.join(worktree, "deps")) do
-      [] ->
-        {:ok, []}
-
-      found ->
-        case refusing(found, base: base_findings(worktree, base)) do
-          [] -> {:ok, found}
-          refused -> {:error, refused}
-        end
+    with [_ | _] = found <- static(worktree, Path.join(worktree, "deps")),
+         known when is_list(known) <- base_findings(worktree, base) do
+      case refusing(found, base: known) do
+        [] -> {:ok, found}
+        refused -> {:error, refused}
+      end
+    else
+      [] -> {:ok, []}
+      {:lost, out} -> {:lost, out}
     end
   end
 
   @doc """
   The `readonly` and `test_integrity` steps over the range from `base` to the
   head of `dir`, run by the executable `mix` as an agent's work whoever lands
-  it (`landing/FR-012`): `:ok`, or `{:error, text}`, a line per finding with
-  its guard and path.
+  it (`landing/FR-012`): `:ok`, `{:error, text}`, a line per finding with
+  its guard and path, or `{:lost, output}` without a verdict.
   """
   @spec guards(Path.t(), String.t(), String.t(), [{String.t(), String.t() | nil}]) ::
-          :ok | {:error, String.t()}
+          :ok | {:error | :lost, String.t()}
   def guards(dir, base, mix, env) do
     env =
       env
@@ -102,8 +106,11 @@ defmodule Gatehouse.Landing do
     args = ["gatehouse.step", "readonly,test_integrity"]
 
     case System.cmd(mix, args, cd: dir, env: env, stderr_to_stdout: true) do
-      {_out, 0} -> :ok
-      {out, _status} -> {:error, guard_lines(out)}
+      {_out, 0} ->
+        :ok
+
+      {out, status} ->
+        if StaticCheck.lost?(status), do: {:lost, out}, else: {:error, guard_lines(out)}
     end
   end
 
@@ -134,9 +141,10 @@ defmodule Gatehouse.Landing do
       [{"MIX_ENV", "test"} | for(n <- @unset, do: {n, nil})] ++
         if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: [])
 
-    case Gatehouse.StaticCheck.run(dir, env) do
+    case StaticCheck.run(dir, env) do
       :ok -> []
-      {_red_or_lost, out} -> findings("static", out)
+      {:error, out} -> findings("static", out)
+      {:lost, out} -> {:lost, out}
     end
   end
 
@@ -150,10 +158,11 @@ defmodule Gatehouse.Landing do
           do: %{step: r["step"], file: r["file"], line: r["line"], message: r["message"]}
     else
       _ ->
-        found = on_base(worktree, sha)
-        File.mkdir_p!(Path.dirname(cache))
-        Gatehouse.AtomicFile.write!(cache, JSON.encode!(found))
-        found
+        with found when is_list(found) <- on_base(worktree, sha) do
+          File.mkdir_p!(Path.dirname(cache))
+          Gatehouse.AtomicFile.write!(cache, JSON.encode!(found))
+          found
+        end
     end
   end
 

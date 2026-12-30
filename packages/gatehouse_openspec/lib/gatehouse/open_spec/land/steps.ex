@@ -323,6 +323,7 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     case Gatehouse.Landing.checks(lane, old) do
       {:ok, _inherited} -> :ok
       {:error, found} -> {:error, "static", Enum.map_join(found, "\n", & &1.message)}
+      {:lost, out} -> {:error, "static", out}
     end
   end
 

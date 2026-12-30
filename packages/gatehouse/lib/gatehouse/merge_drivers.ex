@@ -150,9 +150,11 @@ defmodule Gatehouse.MergeDrivers do
   a commit since `before` changed, and commits the result into `HEAD` when it is a
   merge (else as a commit of its own). A `merge_writers:` task runs once in
   `dir` for all its files, with `env`. Fails naming a file with no writer or
-  a writer that failed.
+  a writer that failed, or with `:lost` a writer that had no room or was stopped
+  (`landing/FR-014`).
   """
-  @spec regenerate(Path.t(), String.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
+  @spec regenerate(Path.t(), String.t(), [{String.t(), String.t()}]) ::
+          :ok | {:error | :lost, String.t()}
   def regenerate(dir, before, env \\ []) do
     with {:ok, paths} <- generated(dir, before),
          {built_in, rest} = Enum.split_with(paths, &Map.has_key?(@writers, Path.basename(&1))),
@@ -174,9 +176,9 @@ defmodule Gatehouse.MergeDrivers do
   one derived commit, `#{@ash_subject}` (`gates/FR-2000`). Then, when the
   tree tracks an `api.snapshot`, runs `mix gatehouse.api --write` and commits
   what it rewrote as `#{@snapshot_subject}`, so a snapshot never lags the
-  source a landing merged. `:ok`, or the writer's or the commit's failure.
+  source a landing merged. `:ok`, or the writer's or the commit's failure, as in `regenerate/3`.
   """
-  @spec ash_sections(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
+  @spec ash_sections(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error | :lost, String.t()}
   def ash_sections(dir, env \\ []) do
     with :ok <-
            derived(dir, env, @ash_writer, ["*.md"], @ash_subject, fn ->
@@ -257,7 +259,7 @@ defmodule Gatehouse.MergeDrivers do
 
       {out, status} ->
         {:halt,
-         {:error,
+         {if(Gatehouse.StaticCheck.lost?(status), do: :lost, else: :error),
           "the writer `mix #{Enum.join(args, " ")}` exited #{status} in #{dir}:\n" <>
             String.trim(out)}}
     end
