@@ -147,6 +147,19 @@ exit 0
     assert files["etc/lagrange/steward.env"] =~ "GATEHOUSE_ACTOR=steward"
   end
 
+  @tag scenario: "deployment/FR-12275/S1"
+  test "the steward's environment names the owner's host profile, and a row of its own comes after it",
+       %{tmp_dir: dir} do
+    {out, 0} = converge(dir, %{"LAGRANGE_LOOP_HOST" => "/srv/other.exs"})
+    lines = files(dir)["etc/lagrange/steward.env"] |> String.split("\n")
+
+    assert Enum.filter(lines, &(&1 =~ "LAGRANGE_LOOP_HOST")) == [
+             "LAGRANGE_LOOP_HOST=/home/dev1/.config/lagrange/loop_host.exs",
+             "LAGRANGE_LOOP_HOST=/srv/other.exs"
+           ],
+           out
+  end
+
   test "the review timers run the daily and the weekly review as the owner of the loops, with a log its group reads",
        %{tmp_dir: dir} do
     {out, 0} = converge(dir, %{})
