@@ -479,3 +479,7 @@
 ## 114. Moved from keep-every-startable-change-running-and-alert-every-silent-stop
 
 - [ ] 114.1 {person: person/016-converge-the-health-collector-of-130.md} On 130, decide whether the collector still has to read a check host now that the loops run on 178; if it has, converge it and verify `/run/lagrange-health` lists a `checkload-*.txt`, else record that here. {no-behavior: a host converge} {tokens: 2000} {tier: standard} (from keep-every-startable-change-running-and-alert-every-silent-stop 3.2)
+
+## 115. Moved from keep-a-loop-driver-small
+
+- [ ] 115.1 On 178, 20 to 40 minutes after a loop driver starts on a runtime that holds this change, read `ps -o rss=` of its `beam.smp`: under 600 MB, against 1744 to 2456 MB on 2026-12-30. {no-behavior: measurement} {tokens: 2000} {tier: mechanical} (from keep-a-loop-driver-small 1.1)
