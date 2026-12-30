@@ -1,5 +1,6 @@
 # protects: testing/FR-9173 a step silent past its silence is stopped and red with its name, and
 # testing/FR-9174 a precommit under GATEHOUSE_PRECOMMIT_FIRST_RED=1 starts no step past its first red;
+# testing/FR-12211 a sound step stopped for its silence on an overloaded seat, or a hung one never stopped there;
 # plain ExUnit: the scheduler's timing is the behaviour, no table or property states it.
 defmodule Gatehouse.GatesSilentStepTest do
   use ExUnit.Case, async: true
@@ -64,6 +65,31 @@ defmodule Gatehouse.GatesSilentStepTest do
       with_io(fn -> Gates.run([chatty], heartbeat_ms: 200, silent_ms: 600) end)
 
     assert result.status == :ok
+  end
+
+  # A second step beside it: a step alone runs in the gate's own process, with no silence.
+  defp busy(step),
+    do:
+      Gates.run([step, step("quick", fn _ -> :ok end)],
+        heartbeat_ms: 200,
+        silent_ms: 600,
+        busy: fn _since -> true end
+      )
+
+  @tag scenario: "testing/FR-12211/S1"
+  test "a step silent past its silence on a busy seat runs to its end" do
+    assert [%{status: :ok}, %{status: :ok}] = busy(step("late", fn _ -> pause(1_200) end))
+  end
+
+  @tag scenario: "testing/FR-12211/S2"
+  test "a step that hangs on a busy seat is stopped after four silences" do
+    {[hung, _quick], _output} =
+      with_io(:stderr, fn -> busy(step("hung", fn _ -> pause(60_000) end)) end)
+
+    assert hung.status == :failed
+    assert hung.message =~ "past its silence of 2 s"
+    assert hung.seconds >= 2.4
+    assert hung.seconds < 30
   end
 
   @tag scenario: "testing/FR-9174/S1"

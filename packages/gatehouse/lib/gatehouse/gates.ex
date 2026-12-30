@@ -38,7 +38,9 @@ defmodule Gatehouse.Gates do
   cheap stage, whose first failed step lets the started cheap steps finish,
   stops every other running step and starts none, each of them `:blocked`
   with `kind: :cheap_red` (`testing/FR-1308`); `overload:` a `(result -> boolean)`
-  naming an overload red (`testing/FR-1349`), which is no cheap red; `budget_s:` the seconds the
+  naming an overload red (`testing/FR-1349`), which is no cheap red; `busy:` a `(since -> boolean)` telling
+  whether the seat was over its load ceiling since a monotonic millisecond time, under
+  which a silent step gets four silences (`testing/FR-12211`); `budget_s:` the seconds the
   whole run may take, past which it prints a `budget:` line naming `gate:`
   (`gates/FR-027`), as a step does past its own `budget_s`; `max_parallel:`
   the most steps that run side by side, so steps that share a loaded disk do
@@ -139,6 +141,7 @@ defmodule Gatehouse.Gates do
       heartbeat_ms: Gatehouse.Heartbeat.interval_ms(opts),
       heartbeat: Keyword.get(opts, :heartbeat, &IO.puts/1),
       silent_ms: silent_ms(opts),
+      busy: Keyword.get(opts, :busy, fn _since -> false end),
       out: stamped(),
       started: System.monotonic_time(:millisecond)
     }
@@ -348,6 +351,8 @@ defmodule Gatehouse.Gates do
     end
   end
 
+  @busy_silences 4
+
   # testing/FR-9173: the first running step that printed nothing for its silence, stopped and red with its name.
   defp silent(_running, %{silent_ms: nil}), do: nil
 
@@ -357,14 +362,19 @@ defmodule Gatehouse.Gates do
     Enum.find_value(running, fn {ref, run} ->
       quiet = if :atomics.get(run.last, 1) != 0, do: since(run.last, now), else: now - run.started
 
-      if quiet >= ctx.silent_ms do
+      limit =
+        if quiet >= ctx.silent_ms and ctx.busy.(now - quiet),
+          do: @busy_silences * ctx.silent_ms,
+          else: ctx.silent_ms
+
+      if quiet >= limit do
         stop(run, ctx)
         Process.demonitor(ref, [:flush])
         seconds = div(quiet, 1000)
 
         message =
           "#{run.step.name} printed nothing for #{seconds} s, past its silence of " <>
-            "#{div(ctx.silent_ms, 1000)} s (GATEHOUSE_STEP_SILENT_S); stopped"
+            "#{div(limit, 1000)} s (GATEHOUSE_STEP_SILENT_S); stopped"
 
         Mix.shell().error(message)
 
@@ -1424,7 +1434,8 @@ defmodule Gatehouse.Gates do
         classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
         cheap: cheap,
         fast_red: fast_red,
-        overload: over?
+        overload: over?,
+        busy: &Overload.busy?(overload, &1)
       ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
 
     module = module(config)
@@ -1867,6 +1878,7 @@ defmodule Gatehouse.Gates do
       cheap: Keyword.get(opts, :cheap, []),
       fast_red: Keyword.get(opts, :fast_red),
       overload: Keyword.get(opts, :overload, fn _result -> false end),
+      busy: Keyword.get(opts, :busy, fn _since -> false end),
       warns: Keyword.get(opts, :warns),
       on_result: fn result ->
         record(ledger, result, tree, inputs)

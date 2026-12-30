@@ -88,6 +88,13 @@ defmodule Gatehouse.Gates.Overload do
     end
   end
 
+  @doc "Whether the seat's highest load since `since` (monotonic ms) reached its ceiling (`testing/FR-12211`)."
+  @spec busy?(t(), integer()) :: boolean()
+  def busy?(state, since) do
+    load = Sampler.max_since(state.sampler, since)
+    is_number(load) and load >= state.ceiling
+  end
+
   @doc """
   The results with their loads in `stats` and each overload red rerun once;
   `rerun` runs one (the default `rerun/3`). The first rerun fixes the

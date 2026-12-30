@@ -13,11 +13,13 @@ defmodule Gatehouse.GatesOverloadTest do
   # protects: testing/FR-1476, a precommit step's rerun that waits in the check host's heavy queue
   # protects: testing/FR-1378, a load-steady red that reruns or waits, or a load-sensitive red that does not
   # protects: testing/FR-1379, overload reds that each wait their own bound, or a seat that does not answer read as under its ceiling
+  # protects: testing/FR-12211, a load that fell before the reading hiding the overload a silent step had
   use ExUnit.Case, async: true
 
   import Gatehouse.HeavySeatsFixture
 
   alias Gatehouse.{Config, Gates}
+  alias Gatehouse.Gates.Overload
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 180_000
@@ -486,5 +488,20 @@ defmodule Gatehouse.GatesOverloadTest do
       assert micros < 60_000_000, out
       assert [_, _] = overload_events(root)
     end
+  end
+
+  @tag scenario: "testing/FR-12211/S3"
+  test "the highest load over the asked time says whether the seat was busy", %{root: root} do
+    loadavg = Path.join(root, "loadavg")
+    File.write!(loadavg, "30 30 30\n")
+    before = System.monotonic_time(:millisecond)
+    state = Overload.start(root)
+    assert Overload.busy?(state, before)
+
+    File.write!(loadavg, "1 1 1\n")
+    fallen = System.monotonic_time(:millisecond) + 1
+    refute Overload.busy?(state, fallen)
+    assert Overload.busy?(state, before)
+    Overload.stop(state)
   end
 end
