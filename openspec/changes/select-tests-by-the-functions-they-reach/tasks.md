@@ -94,32 +94,41 @@
   Note: the replay runs `mix test` with no time limit per run, and a test file that also fails without a fault is left out of the misses; a fault that does not compile is reported as skipped, not as a miss.
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs` (2 passed)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- each fault ran the node selection's own test files in place of the module-level closure's
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:107 -- "a replay that finds a miss"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:116 -- "a replay that finds a miss"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- the fault's file was written back only when no test file failed
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:130 -- "a replay that finds a miss", its last clause (and :93)
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:116 -- "a replay that finds a miss", its last clause (and :93)
 
 - [x] 3.3 Write `testing/FR-1298/S5` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs` (SCR-008), with the `:mix_test` stand-in failing the unselected test file on its first run only, then run each unselected failed test file again alone under the same fault in `Gatehouse.Tests.ReachReplay`, count it as a miss only when it fails again, and name it as not repeated otherwise. Done when `reach_replay_test.exs` grades S5, S1 and S2 green. Oracle: a replay with no second run fails S5; one that runs the second time without the fault fails S2.
   Note: each unselected failed test file runs alone, one `mix test` per file, after a fault's run; one whose second run does not finish is reported as timed out, and one whose second run does not compile counts as a miss. After a run that timed out, the unselected test files that failed when run together get the same second run. The stand-in passes a test file in its `once` list on every run after its first under the same fault.
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs test/gatehouse/tests/closure_mode_test.exs` (9 passed)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- `again/4` counted each unselected failed test file as a miss with no second run
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:238 -- "a failure that does not repeat"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:243 -- "a failure that does not repeat"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- `again/4` ran the second time with no fault on disk
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:127 -- "a replay that finds a miss"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:116 -- "a replay that finds a miss"
+
+- [x] 3.4 Run under each fault only the test files the node selection skips, and check a repeating failure alone without the fault (SCR-012). Done when `reach_replay_test.exs` grades both and `mix precommit` passes.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/reach_replay_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- the replay runs every test file the module-level closure selects
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:281 -- "only a test file the node selection skips runs"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a repeating failure counts as a miss with no run without the fault
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:303 -- "a test file that fails without the fault too is no miss"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a failed run that names no test file counts as passed
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:403 -- "a run that stops before its tests failed each of them"
 
 ## 4. Evidence on this tree
 
-- [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run. {after: build-one-dependency-graph-from-the-compiler#2.3}
+- [x] 4.1 With the orchestrator's go-ahead, run `mix gatehouse.reach.replay` within its 25 minutes (SCR-013). Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run. {after: build-one-dependency-graph-from-the-compiler#2.3}
   {no-behavior: a measurement; no logic}
   Note: decided by the orchestrator on 2026-11-16 (standing permission 13), the replay first gets a time limit per `mix test` run like `mix gatehouse.mutate`'s (`Gatehouse.Mutation.Runner.mix_test/6`): `--baseline-timeout` (30 minutes) and `--timeout` (ten times the run without a fault, at least 30 seconds). A fault whose run times out runs again over its unselected test files only; when that times out too, the replay names them and exits non-zero. It prints one line per function: the test files run, selected and failed.
   Note: SCR-005 (accepted 2026-11-17): the replay runs after task 1.5, with `inert_uses: ["Boundary"]` in `.gatehouse.exs`, so a miss it finds counts against the list.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run counted as a pass, with no run of the unselected test files
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:168 -- "a fault that hangs an unselected test fails the replay"
-  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run ran its whole run set again in place of the unselected test files
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:149 -- "a fault that hangs only selected tests is not a miss"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:423 -- "a fault that hangs an unselected test fails the replay"
   Note: run 2026-11-17 on the developer Mac (design.md Decision 9): 18 faults, 11 misses. 2 were a defect of the replay (the node selection of a global file skipped the globals rule, now fixed), 1 is a Mix task named by a string (SCR-007), 8 did not fail again under the same fault (load, SCR-008). Stays open until a run after SCR-007 and SCR-008 (tasks 1.6 and 3.3) reports no miss.
   Note: checked again 2026-12-29 on the developer Mac (design.md Decision 9): one miss in 24 faults, and 29 of 326 traced test files call a function outside their node reach. Calls in `~H` templates, modules named only in a package's configuration and code run from a string are not followed. Stays open; task 5.2 keeps `module`.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `node_selection/2` without its globals branch, walking only the node's reverse edges for a global file
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:138 -- "a fault in a global file is no miss"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:144 -- "a fault in a global file is no miss"
+  Note: run 2026-12-30 within the limits of SCR-013 (design.md Decision 9): 39 faults, no miss; the one that timed out passes when run alone.
+  Verify: `rg -n "39 ran: no miss" openspec/changes/select-tests-by-the-functions-they-reach/design.md`
 - [x] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
   {no-behavior: a measurement; no logic}
   Note: 2026-11-17, task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has not landed (open on `server/main`), recorded in design.md Decision 9.
@@ -137,8 +146,11 @@
   Note: after task 1.5 (design.md Decision 8): node 175 of 1612, own reach p50 251; the selection target is met, the own reach target is not.
   Note: SCR-006 (accepted 2026-11-17 by the owner) drops the own reach target; the own reach is recorded with no target.
   Verify: `rg -n "175 of 1612" openspec/changes/select-tests-by-the-functions-they-reach/design.md docs/agents/measurements.md` (Decision 8, after SCR-005: node 175 of 1612, under 200; own reach p10 3, p50 251, p90 906, max 1765; full closure p50 1116, 885 without the globals)
-- [ ] 5.2 Make `node` the default when 4.1 reports no miss and 5.1 is done (Decision 8, SCR-006), and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes. {after: build-one-dependency-graph-from-the-compiler#2.3} {tier: standard}
-  {no-behavior: a default flip; the logic is tested in groups 1 to 3}
+- [x] 5.2 Make `node` the default when 4.1 reports no miss and 5.1 is done (Decision 8, SCR-006), and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes. {after: build-one-dependency-graph-from-the-compiler#2.3} {tier: standard}
+  Note: a project keeps the module mode by `tests: [closure: :module]` (SCR-013); RESHER needs it (design.md Decision 9).
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/closure_mode_test.exs test/gatehouse/tests/node_key_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `mode/2` took `:node` for every unset variable and ignored the setting
+  Caught-by: packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs:98 -- "a project keeps the module mode by its setting, and the variable wins"
 - [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
   {no-behavior: documentation}
   Verify: `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds `gates.md` (what a key covers in each mode) and `testing-tiers.md`; `mix docs.rules` exits 0

@@ -109,6 +109,21 @@ defmodule Gatehouse.CodeLinks.GraphTest do
            ]
   end
 
+  test "a guards line in a recorded test links the files under the path it names",
+       %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => module("A", "def one, do: :ok"),
+      "priv/skills/lead/tools.md" => "Tools.\n",
+      @test_a => "# guards: priv/skills\n" <> module("ATest", "def run, do: A.one()")
+    })
+
+    GitFixture.put!(root, "priv/skills/lead/tools.md", "Changed.\n")
+
+    assert Closure.affected_in(closure(root), ["priv/skills/lead/tools.md"]) == [
+             {@test_a, "priv/skills/lead/tools.md"}
+           ]
+  end
+
   @tag scenario: "testing/FR-12203/S2"
   test "testing/FR-12203/S2 a link two sources give is one link with both", %{tmp_dir: root} do
     project!(root, %{

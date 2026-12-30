@@ -15,7 +15,7 @@ Read on `origin/main` at `526adf831`. `git grep` of `System.cmd("mix"`,
 |---|---|---|---|
 | `packages/gatehouse/lib/gatehouse/commit_gate.ex:135` | inherited | `MIX_BUILD_PATH`, `MIX_BUILD_ROOT`, `MIX_LOCKFILE`, `MIX_EXS`, git env | `MIX_DEPS_PATH` (root `deps` when present), `LAGRANGE_PATH` |
 | `packages/gatehouse/lib/gatehouse/mutation/runner.ex:232` | `test` | same four, as `false`; `GATEHOUSE_TEST_PASSES` | `MIX_DEPS_PATH`, `MUTATION_PIDFILE` |
-| `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:363` | `test` | same as the mutation runner | same |
+| `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:343` | `test` | same as the mutation runner | same |
 | `packages/gatehouse/lib/gatehouse/handback.ex:229` | inherited | the four and `MIX_DEPS_PATH` | `GATEHOUSE_HANDBACK` |
 | `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:242` | `test` | the four and `MIX_DEPS_PATH` | none |
 | `packages/gatehouse/lib/gatehouse/usage_rules.ex:12` | `dev` | `MIX_BUILD_PATH` only | none |

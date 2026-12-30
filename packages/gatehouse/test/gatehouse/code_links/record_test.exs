@@ -47,6 +47,15 @@ defmodule Gatehouse.CodeLinks.RecordTest do
   defp store(root), do: Path.join(root, "fx-passes")
   defp stored(root), do: root |> store() |> CodeLinks.dir() |> File.ls!() |> MapSet.new()
 
+  defp read!(root, name) do
+    root
+    |> store()
+    |> CodeLinks.dir()
+    |> Path.join(name)
+    |> File.read!()
+    |> :erlang.binary_to_term()
+  end
+
   defp record(root, path),
     do: root |> Record.read(CodeLinks.dir(store(root)), [path]) |> Map.get(path)
 
@@ -271,6 +280,33 @@ defmodule Gatehouse.CodeLinks.RecordTest do
     refute record(root, "lib/c.ex"), "a file C read may have changed since"
     refute record(root, "lib/d.ex"), "the configuration D read may have changed since"
     assert record(root, "lib/b.ex")
+  end
+
+  @tag scenario: "testing/FR-12202/S3"
+  test "a file recorded twice over an unchanged import keeps its record", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/b.ex" => """
+      defmodule Zeta do
+        def run, do: :ok
+      end
+
+      defmodule Alpha do
+        def other, do: :ok
+      end
+
+      defmodule Middle do
+        def third, do: :ok
+      end
+      """,
+      "lib/d.ex" => "defmodule D do\n  import Zeta\n  def through, do: run()\nend\n"
+    })
+
+    compile!(root)
+    [importer] = for name <- stored(root), read!(root, name).file == "lib/d.ex", do: name
+    File.rm!(root |> store() |> CodeLinks.dir() |> Path.join(importer))
+
+    compile!(root, ["mix", "compile", "--force"])
+    assert record(root, "lib/d.ex")
   end
 
   test "a source a run loads only in part has no record", %{tmp_dir: root} do

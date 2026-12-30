@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Reach do
   @moduledoc tier: :public
 
   alias Gatehouse.RawFile
+  alias Gatehouse.Tests.Closure
 
   defstruct root: nil, files: MapSet.new(), edges: %{}, mods: %{}, scans: %{}, wiring: %{}
 
@@ -86,11 +87,12 @@ defmodule Gatehouse.Tests.Reach do
         }
 
         {_env, st} = stmts(ast, %{module: nil, aliases: %{}, scope: []}, st)
+        guards = guards(source)
 
         %{
           path: path,
           unparsed: false,
-          refs: st.refs,
+          refs: Map.update(st.refs, :top, guards, &(guards ++ &1)),
           mods: st.mods,
           impls: st.impls,
           values: st.values,
@@ -103,6 +105,9 @@ defmodule Gatehouse.Tests.Reach do
         unparsed(source, path)
     end
   end
+
+  # The path of each `# guards: PATH` line, as in the module closure.
+  defp guards(source), do: for(path <- Closure.guards(source), do: {:guards, path})
 
   defp unparsed(source, path) do
     split = fn name -> name |> String.split(".") |> Enum.map(&String.to_atom/1) end
@@ -126,7 +131,7 @@ defmodule Gatehouse.Tests.Reach do
     %{
       path: path,
       unparsed: true,
-      refs: %{top: values ++ literals},
+      refs: %{top: guards(source) ++ values ++ literals},
       mods: modules,
       impls: [],
       values: [],
@@ -408,6 +413,14 @@ defmodule Gatehouse.Tests.Reach do
     |> Path.join(pattern <> ".heex")
     |> RawFile.wildcard()
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
+  end
+
+  defp resolve({:guards, guard}, _owner, path, ctx) do
+    ctx.root
+    |> Closure.guarded_files(guard, Path.dirname(Path.join(ctx.root, path)))
+    |> Enum.map(&Path.relative_to(&1, ctx.root))
+    |> Enum.filter(&MapSet.member?(ctx.listed, &1))
+    |> Enum.map(&{&1, :file})
   end
 
   # `Gatehouse.CodeLinks` links what the others name.
