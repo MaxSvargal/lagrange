@@ -315,10 +315,23 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     do:
       Spawn.cmd(mix, args,
         cd: dir,
-        env: [{"MIX_ENV", "test"}, {"LAGRANGE_MIX_CLASS", "land"}],
+        env: [{"MIX_ENV", "test"}, {"LAGRANGE_MIX_CLASS", "land"} | identity(dir)],
         stderr_to_stdout: true,
         deadline: @deadline
       )
+
+  # A system account has no name of its own, and git writes no merge without one.
+  defp identity(dir) do
+    case Git.run(dir, ["var", "GIT_COMMITTER_IDENT"]) do
+      {:ok, _} ->
+        []
+
+      {:error, _} ->
+        for role <- ~w(AUTHOR COMMITTER),
+            {part, value} <- [NAME: "lagrange-steward", EMAIL: "lagrange-steward@localhost"],
+            do: {"GIT_#{role}_#{part}", value}
+    end
+  end
 
   defp conflict(root, dir, name, paths, opts) do
     report = Path.join(dir, name <> ".report")

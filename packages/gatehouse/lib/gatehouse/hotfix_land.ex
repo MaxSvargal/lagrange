@@ -548,6 +548,10 @@ defmodule Gatehouse.HotfixLand do
         own = if ctx.opts.dry_run, do: ": #{commits(ctx.root, ctx.old, ref)} commits", else: ""
         tell(%{ctx | merged: ctx.merged ++ [branch]}, "MERGED #{branch}#{own}", ref)
       else
+        {:conflict, [], out} ->
+          why = out |> String.split("\n", trim: true) |> List.last("no word of git")
+          leave(ctx, branch, "RED #{branch}: merge: #{String.slice(why, 0, 200)}")
+
         {:conflict, files, _out} ->
           leave(ctx, branch, "CONFLICT #{branch}: #{Enum.join(files, ", ")}")
 

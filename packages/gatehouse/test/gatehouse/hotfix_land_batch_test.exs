@@ -84,6 +84,19 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert ["HELD lane/one", "HELD lane/three", "batch: nothing to land"] = Enum.take(lines, -3)
   end
 
+  @tag scenario: "landing/FR-009/S1"
+  test "a merge git could not make is red with git's word, never a conflict in no file", ctx do
+    tip = lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    GitFixture.git!(ctx.clone, ["config", "user.name", ""])
+
+    assert {_, lines} = land(ctx, ~w(lane/one))
+
+    assert "RED lane/one: merge: fatal: empty ident name (for <" <> _ =
+             Enum.find(lines, &(&1 =~ "lane/one"))
+
+    refute GitFixture.git!(ctx.remote, ["branch", "--contains", tip]) =~ "main"
+  end
+
   @tag scenario: "landing/FR-009/S2"
   test "a main that moves while the batch is proved is merged and proved again", ctx do
     lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
