@@ -25,12 +25,12 @@ restarted watch parses only a text it has not seen.
 
 #### Scenario: a new commit is read again {#coding-loop/FR-417/S3}
 - **GIVEN** a waiting run whose task's Verify names `mix fixture.check`, which the base defines, and one tick read that base
-- **WHEN** the base moves to a commit that deletes `lib/mix/tasks/fixture.check.ex` and the watch ticks
+- **WHEN** the base moves to a commit that deletes the file defining that task and the watch ticks
 - **THEN** the run is withdrawn with a reason naming `fixture.check`
 
 #### Scenario: a lane worktree is read each time {#coding-loop/FR-417/S4}
 - **GIVEN** a lane worktree whose task's Verify names `mix fixture.new`, which no file defines, and one pick of it that skipped the task
-- **WHEN** an untracked `lib/mix/tasks/fixture.new.ex` is written and the worktree is picked again
+- **WHEN** an untracked file defining that task is written and the worktree is picked again
 - **THEN** the second pick runs the task
 
 #### Scenario: a first tick opens each file once {#coding-loop/FR-417/S5}
