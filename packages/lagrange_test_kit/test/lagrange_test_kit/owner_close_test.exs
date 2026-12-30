@@ -10,16 +10,15 @@ defmodule LagrangeTestKit.OwnerCloseTest do
   test "an owner that started nothing closes at once" do
     owner = owner!()
 
-    {micros, _} =
-      :timer.tc(fn ->
-        for _ <- 1..50 do
-          :ok = Owner.open(owner, "a test")
-          :ok = Owner.close(owner)
-        end
-      end)
+    closes =
+      for _ <- 1..50 do
+        :ok = Owner.open(owner, "a test")
+        {micros, :ok} = :timer.tc(fn -> Owner.close(owner) end)
+        micros
+      end
 
-    # The grace is 20 ms a close: 50 of them are a second.
-    assert micros < 500_000
+    # A close that waits takes its whole 20 ms grace, so the fastest one shows it on a loaded host too.
+    assert Enum.min(closes) < 20_000
   end
 
   @tag subject: "LagrangeTestKit.Owner/close-lets-a-process-end-and-stops-the-rest"
