@@ -2,7 +2,7 @@
 
 Each coding loop keeps one driver VM alive for hours. It starts agent sessions and gates, reads the loop's database and waits. On 2026-12-30 at 18:00 five drivers on the loop host 178 held 2456, 2451, 2349, 2224 and 1744 MB, 11 GB of its 64 GB, which is the memory of several more lanes.
 
-The memory is code. Since `coding-loop/FR-1948` a run loads its code at start, so that a rebuild of its checkout cannot mix new modules into it, and `Lagrange.Loop.LiveCode.preload/1` loads the whole build of the product: 19486 modules for RESHER, of which the loop and the applications it depends on are 3867.
+The memory is code. Since `coding-loop/FR-1948` a run loads its code at start, so that a rebuild of its checkout cannot mix new modules into it, and `Lagrange.Loop.LiveCode.preload/1` (`packages/lagrange_loop/lib/lagrange/loop/live_code.ex:16`) loaded the whole build of the product: 19486 modules for RESHER, of which the loop and the applications it depends on are 3867.
 
 ## What Changes
 

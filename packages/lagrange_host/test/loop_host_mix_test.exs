@@ -377,6 +377,21 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "--wait", out
   end
 
+  # guards: deployment/FR-12308 a run with no check host ends on its own bound while this host has no room.
+  @tag scenario: "deployment/FR-12308/S4"
+  test "a run with no check host waits for room here and stops at its bound", %{tmp_dir: dir} do
+    env = [
+      {"LAGRANGE_MIX_HOST", ""},
+      {"LAGRANGE_MIX_STAT", stat(dir, 80)},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "1"}
+    ]
+
+    {out, 75} = mix(dir, ["test"], env)
+    assert out =~ "the run waits for room", out
+    assert out =~ ~r/waited \d+ s for room here; stopped/, out
+    refute log(dir) =~ "local mix", out
+  end
+
   # guards: deployment/FR-2041 the commands that install into this account's mix run here at once, never
   # waiting on a seat.
   @tag scenario: "deployment/FR-2041/S1"

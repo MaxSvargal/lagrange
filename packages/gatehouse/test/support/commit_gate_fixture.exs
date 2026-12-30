@@ -18,11 +18,11 @@ defmodule Gatehouse.Tests.CommitGateFixture do
 
   # A gated Mix project on a lane whose precommit has one step, `judge`,
   # failing while `lib/bad.ex` holds `:bad` and recording each run in
-  # `ran`; while it holds `:hang` the step writes its VM's OS pid to `vm`
-  # and blocks, for a test that kills the gate VM mid-run. The `mix` first on the PATH runs `gatehouse.run` from this
-  # build's code and every other task with the real `mix`. The project
-  # ignores nothing, so the gate's own `_build/gatehouse/` output is
-  # untracked: the working tree differs from the staged tree after the
+  # `ran` and the environment of its commands in `step.env`; while it holds
+  # `:hang` the step writes its VM's OS pid to `vm` and blocks, for a test
+  # that kills the gate VM mid-run. The `mix` first on the PATH runs `gatehouse.run` from this build's
+  # code and every other task with the real `mix`. The project ignores nothing, so the gate's own
+  # `_build/gatehouse/` output is untracked: the working tree differs from the staged tree after the
   # first run, and the shadow it clones `_build` into differs too, which
   # is how a shadow once started a shadow per level. With `loop_state: true`
   # the base also holds the open change `c` and a step `mark`, of no
@@ -60,6 +60,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
             fix: {:edit, "lib/bad.ex"},
             run: fn _argv ->
               File.write!(#{inspect(ran)}, File.cwd!() <> "\\n", [:append])
+              File.write!(#{inspect(step_env(root))}, elem(System.cmd("env", []), 0))
 
               if File.read!("lib/bad.ex") =~ ":hang" do
                 File.write!(#{inspect(vm)} <> ".part", :os.getpid())
@@ -176,6 +177,15 @@ defmodule Gatehouse.Tests.CommitGateFixture do
     git!(project, ["add", "lib/bad.ex"])
     String.trim(git!(project, ["write-tree"]))
   end
+
+  # The `GIT_` variables a command of the step `judge` saw in its last run.
+  def step_git_env(%{root: root}) do
+    for line <- root |> step_env() |> File.read!() |> String.split("\n"),
+        String.starts_with?(line, "GIT_"),
+        do: line |> String.split("=") |> hd()
+  end
+
+  defp step_env(root), do: Path.join(root, "step.env")
 
   def ran(%{ran: ran}) do
     case File.read(ran) do
