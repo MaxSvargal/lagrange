@@ -6343,7 +6343,7 @@ defmodule Lagrange.Loop.Runner do
         end
 
       {_, "continue"} ->
-        :ok = Worktree.restore(st.worktree, ref)
+        put_kept(st, run, task, ref)
         entry = st.session.model
 
         session = %{
@@ -6602,7 +6602,7 @@ defmodule Lagrange.Loop.Runner do
       "commit" => split.commit
     })
 
-    split_kept(st, run, task, ref)
+    put_kept(st, run, task, ref)
     st = %{st | session: nil, last_check: nil}
     [first | rest] = Enum.filter(Tasks.all(st.worktree, task.change), &(&1.id in split.ids))
 
@@ -6612,10 +6612,10 @@ defmodule Lagrange.Loop.Runner do
     end)
   end
 
-  # The kept diff on the split commit: a path both edited (the change's `tasks.md`) keeps the
-  # split's side and the rest of the diff stays; a restore that fails otherwise leaves the
-  # clean tree. The whole diff stays under `ref` either way.
-  defp split_kept(st, run, task, ref) do
+  # The kept diff on a split or stable-part commit: a path both edited (the change's `tasks.md`)
+  # keeps the commit's side and the rest of the diff stays; a restore that fails otherwise leaves
+  # the clean tree. The whole diff stays under `ref` either way (`coding-loop/FR-12441`).
+  defp put_kept(st, run, task, ref) do
     wt = st.worktree
 
     with {:error, reason} <- Worktree.restore(wt, ref) do
