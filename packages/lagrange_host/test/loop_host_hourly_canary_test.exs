@@ -82,6 +82,6 @@ defmodule LagrangeHost.LoopHostHourlyCanaryTest do
     )
 
     service = File.read!(Path.join(units, "lagrange-health.service"))
-    assert service =~ " --slo --canary /home/dev1/loops/canary:/srv/git/canary.git'\n"
+    assert service =~ " --slo --canary /home/dev1/loops/canary:/srv/git/canary.git\n"
   end
 end

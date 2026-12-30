@@ -40,6 +40,9 @@ scenarios:
   - id: deployment/FR-2210/S4
     test: packages/lagrange_host/test/egress_proxy_role_test.exs
     app: lagrange_host
+  - id: deployment/FR-2210/S5
+    test: packages/lagrange_loop/test/lagrange/loop/dead_tunnel_alert_test.exs
+    app: lagrange_loop
   - id: deployment/FR-2211/S1
     test: packages/lagrange_host/test/egress_proxy_role_test.exs
     app: lagrange_host

@@ -463,7 +463,8 @@ defmodule Lagrange.Loop.Watch do
     end)
 
     step(root, "abandon_gone", fn -> Inbox.abandon_gone(root, now) end)
-    step(root, "close_ended", fn -> Inbox.close_ended(root) end)
+    step(root, "close_ended", fn -> Inbox.close_ended() end)
+    step(root, "clear", fn -> Inbox.clear(root, now) end)
     step(root, "same_ask", fn -> Spend.same_ask(root, config) end)
     step(root, "lift_same_ask", fn -> Spend.lift_same_ask(root) end)
     host = if opts[:start] == :unit, do: path(opts)

@@ -26,6 +26,7 @@ defmodule Lagrange.Loop.Claims do
 
   @prefix "refs/claims/"
   @gone 3600
+  @due 1800
   @idle_hours 6
 
   @doc "The claimant name of the watch of the checkout at `root`."
@@ -80,7 +81,8 @@ defmodule Lagrange.Loop.Claims do
 
   @doc """
   The watch's pass over the claims (`coding-loop/FR-344`,
-  `coding-loop/FR-611`): refreshes each claim the watch of `root` holds,
+  `coding-loop/FR-611`): refreshes each claim the watch of `root` holds
+  that is older than half an hour,
   and, for its holder, each claim older than an hour whose holder shows a
   heartbeat: its branch moved past the claim's `head` (in the checkout it
   recorded on this host, else on the remote), or a process works in that
@@ -108,7 +110,7 @@ defmodule Lagrange.Loop.Claims do
 
             cond do
               info.branch == mine and info.host == host ->
-                {[refresh(change, info) | kept], lapsed}
+                {if(due?(info), do: [refresh(change, info) | kept], else: kept), lapsed}
 
               beat ->
                 {[refresh(change, info, beat) | kept], lapsed}
@@ -133,6 +135,10 @@ defmodule Lagrange.Loop.Claims do
         []
     end
   end
+
+  # Well before the hour after which a claim whose recorded pid ended counts as gone.
+  defp due?(%{time: %DateTime{} = time}), do: DateTime.diff(DateTime.utc_now(), time) > @due
+  defp due?(_info), do: true
 
   defp beats?(%{branch: "loop:" <> _}), do: false
   defp beats?(%{branch: "freeze/" <> _}), do: false

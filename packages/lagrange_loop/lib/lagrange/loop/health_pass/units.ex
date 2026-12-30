@@ -352,6 +352,12 @@ defmodule Lagrange.Loop.HealthPass.Units do
     |> Enum.sort()
   end
 
+  @doc "The families of the failed units `file` lists, or `nil` when it cannot be read."
+  @spec failed_families(Path.t() | nil) :: [String.t()] | nil
+  def failed_families(file) do
+    if is_binary(file) and File.regular?(file), do: Enum.map(failed_units(file), &elem(&1, 0))
+  end
+
   # A transient unit's run suffix (`lagrange-answer-41b6b63d.service`, the
   # `run-r0f28….scope` systemd-run names itself) folds into its family; every
   # other unit is its own.
