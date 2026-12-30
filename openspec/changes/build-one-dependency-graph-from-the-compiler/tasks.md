@@ -200,6 +200,15 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/doctests.ex:110 -- a module with no definitions is passed over
   Caught-by: packages/gatehouse/test/gatehouse/doctest_purity_test.exs:193 -- "a module whose bytecode holds no definitions is reported and refuses nothing"
 - [ ] 4.4 Compare the compile edges of the record with `mix xref` for every package. When they agree, `Gatehouse.CompileConnected` reads the record and its call of `mix xref` goes; when they do not, list the differences here and leave it. Rung: `escape: the present tests grade it`. Oracle: `ops/baselines/compile_connected.tsv`, unchanged. Fault-injection plan: drop the edges of struct expansions, and the comparison names them. {tier: standard} {after: 4.3}
+  They do not agree, so `Gatehouse.CompileConnected` and its baseline are unchanged.
+  MEASURED 2026-12-30 on the 32 projects `CompileConnected.measure/1` reads, 2765 sources, 2723 with a record. A macro, or a call or a module named in a module's body, is a compile edge; a struct is an export. `mix xref` gives 306 compile-connected edges and the records 1171: 35 only from `mix xref`, 900 only from the records. The 15 projects with none in either agree, and each of the other 17 differs. `mix xref` takes 0.8 to 1.3 s for all projects, and reading the records 3 to 4.5 s.
+  Only `mix xref`, 35, all in lagrange_loop (31) and gatehouse (4): one end is a source with no record.
+  Only the records, by what Mix keeps of the pair: 501 no reference, 306 a runtime one, 19 an export one and 74 a compile one to a file it holds as a leaf. The records do not hold what decides:
+  - Whether Mix heard the event. `use Boundary, classify_to: Gatehouse.OpenSpec` expands the name with no lexical tracker (`deps/boundary/lib/boundary/definition.ex:17`), so Mix keeps nothing and the tracer keeps an event. Spark does the same (`deps/spark/lib/spark/dsl/extension.ex:1479`).
+  - Whether the event was outside every function, which is Mix's test for a compile edge (`elixir_lexical:trace/2`, `function := nil`). `@behaviour X` is expanded in `{:__info__, 1}`, so Mix gives a runtime edge. The record puts each event of a function the module does not define in the body (`packages/gatehouse/lib/gatehouse/code_links/definitions.ex`, `links/3`).
+  - The 74 follow from both: the leaf has links in its record that Mix does not have.
+  Mix's answer is right for this question, since Mix compiles by it. Without the modules named in a body the records are short instead: 240 edges only from `mix xref`, such as an Ash check named in `packages/lagrange_kernel/lib/lagrange/accounts/user.ex:85`.
+  With the struct links dropped from the comparison, 42 edges are only from `mix xref` in place of 35: 7 sinks whose one link is a struct. The comparison was a script and is not kept, so no test holds this.
 
 ## 5. Documentation and the check
 
