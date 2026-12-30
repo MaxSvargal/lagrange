@@ -2,8 +2,7 @@ defmodule Lagrange.Loop.ClaimsBatchTest do
   # protects: a tick refreshes every due claim by one push, and a claim
   # that moved after the tick read it keeps its new holder's text while the
   # others are refreshed.
-  # Not async: it sets trace patterns, which the whole VM shares.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Lagrange.Loop.Stand.Fixture
 

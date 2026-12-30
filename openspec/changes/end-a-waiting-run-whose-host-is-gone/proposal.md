@@ -1,6 +1,6 @@
 ## Why
 
-The watch already ends a waiting run whose host and kept work are gone. SCR-001 of `free-a-waiting-run-whose-host-is-gone` asked for that rule, and the change was archived on 2026-12-30 without it, so the living spec does not name what the code does.
+The watch already ends a waiting run whose host and kept work are gone (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:465`). SCR-001 of `free-a-waiting-run-whose-host-is-gone` asked for that rule, and the change was archived on 2026-12-30 without it, so the living spec does not name what the code does.
 
 ## What Changes
 

@@ -1,6 +1,6 @@
 ## Why
 
-A watch tick on the loop host takes 20 s to 140 s against a budget of 30 s (the brief of 2026-12-30), and its samples name `Lagrange.Loop.Claims.tend/2`. MEASURED 2026-12-30 on a copy of the shared repository's 109 claims, all held by the loop, at a load of 43: each read of the claims starts one `git cat-file` per claim, 1.2 s, and a tick reads them twice. The tick then pushes all 109 again, however young they are, and the server's `pre-receive` starts one `git rev-parse` for each.
+A watch tick on the loop host takes 20 s to 140 s against a budget of 30 s (the brief of 2026-12-30), and its samples name `Lagrange.Loop.Claims.tend/2`. MEASURED 2026-12-30 on a copy of the shared repository's 109 claims, all held by the loop, at a load of 43: each read of the claims (`packages/gatehouse_openspec/lib/gatehouse/open_spec/id_claims.ex:62`) starts one `git cat-file` per claim, 1.2 s, and a tick reads them twice. The tick then pushes all 109 again, however young they are, and the server's `pre-receive` starts one `git rev-parse` for each.
 
 ## What Changes
 

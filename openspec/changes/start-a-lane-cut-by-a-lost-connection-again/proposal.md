@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-30 at 15:59 the check host's tunnel to the model died and 14 lanes ended at once. Each agent left `"terminal_reason":"api_error"` in its record and an empty report, and the lane's unit ended with success, so the health probe listed none, no item opened and a person started each lane again. The steward starts a lane again only when a kill ended its unit (`coding-loop/FR-12441`).
+On 2026-12-30 at 15:59 the check host's tunnel to the model died and 14 lanes ended at once. Each agent left `"terminal_reason":"api_error"` in its record and an empty report, and the lane's unit ended with success, so the health probe listed none, no item opened and a person started each lane again. The steward starts a lane again only when a kill ended its unit (`coding-loop/FR-12441`, `packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex:122`).
 
 ## What Changes
 

@@ -1,6 +1,6 @@
 ## Why
 
-Runs 05787110, bfe275f9 and 8606fc85 ended whole because one `git commit` of the runner was killed at its bound. The commit's hook ran the guards through Mix, which compiled the product first. `0f23a78c0a` gave two of the runner's commits an hour and let a refused split park. Every other commit of the runner still had 600 seconds, those of a plan run and of a merged base raise, and none was made again although a commit is repeatable.
+Runs 05787110, bfe275f9 and 8606fc85 ended whole because one `git commit` of the runner was killed at its bound. The commit's hook ran the guards through Mix, which compiled the product first. `0f23a78c0a` gave two of the runner's commits an hour and let a refused split park. Every other commit of the runner still had 600 seconds (`packages/lagrange_loop/lib/lagrange/loop/git.ex:18`), those of a plan run and of a merged base raise, and none was made again although a commit is repeatable.
 
 ## What Changes
 
