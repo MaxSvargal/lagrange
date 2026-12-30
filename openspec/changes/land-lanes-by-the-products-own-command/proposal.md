@@ -4,7 +4,7 @@ The steward offers the finished tasks of lanes (`coding-loop/FR-12414`), and on 
 
 - the check host had no free memory, and the pass recorded the busy host as the refusal of the tip, which it then never offers again;
 - the mix of the loop host sent the landing command to a check seat, whose clone cannot push to the repository's `main`;
-- `mix lagrange.ship` exists only in the platform's own `ops/`, so in a product the command is not found.
+- `mix lagrange.ship` exists only in the platform's own `ops/lib/mix/tasks/lagrange.ship.ex:1`, so in a product the command is not found.
 
 Each lane also went alone, one landing with all its steps per lane.
 
