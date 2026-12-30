@@ -1,6 +1,6 @@
 ## Why
 
-`mix openspec.check` fails on `main` since `d14563d075`: the scenario `testing/FR-001/S5` names `ops/lib/tier_lanes.ex`, which `1c13ff969f` removed on 2026-11-09 when the lane table moved into the test kit. The delta of `speed-up-the-dev-loop` was written before that move and was archived after it, so the archive brought the old path into the living spec. Every push that runs the check is refused until the path is corrected.
+`mix openspec.check` fails on `main` since `d14563d075` (see `## Evidence`): at `openspec/specs/testing/spec.md:422` the scenario `testing/FR-001/S5` names `ops/lib/tier_lanes.ex`, which `1c13ff969f` removed on 2026-11-09 when the lane table moved into the test kit. The delta of `speed-up-the-dev-loop` was written before that move and was archived after it, so the archive brought the old path into the living spec. Every push that runs the check is refused until the path is corrected.
 
 ## What Changes
 
