@@ -24,6 +24,10 @@ defmodule Gatehouse.CommitGate do
   # What git exports to a hook: each would point a step's git, or the
   # shadow's, at the commit's own repository and index.
   @git_env ~w(GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY)
+  # The rest of it, which a repository a test makes, or its git, would take for its own; it goes once
+  # `commit_tree/2` has read the author (`testing/FR-12280`).
+  @hook_env ~w(GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+               GIT_COMMITTER_DATE GIT_EDITOR GIT_REFLOG_ACTION GIT_CONFIG_PARAMETERS GIT_EXEC_PATH)
   @shadow_env "GATEHOUSE_COMMIT_SHADOW"
 
   @doc "Judges the staged tree `tree` with the precommit `config` and `opts` of `mix gatehouse.run`."
@@ -158,6 +162,7 @@ defmodule Gatehouse.CommitGate do
   end
 
   defp in_place(root, tree, config, opts) do
+    for name <- @hook_env, do: System.delete_env(name)
     me = self()
     collect = fn result -> send(me, {__MODULE__, result}) end
     on_result = Keyword.get(opts, :on_result, fn _ -> :ok end)
