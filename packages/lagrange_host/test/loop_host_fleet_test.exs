@@ -12,7 +12,7 @@ defmodule LagrangeHost.LoopHostFleetTest do
   defp user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
 
   # Plays the role's task files `files` in order, as `tasks/main.yml` does.
-  defp converge(dir, fleet, files \\ ["fleet.yml"]) do
+  defp converge(dir, fleet, files \\ ["fleet.yml"], unshared \\ ["lagrange-egress-tunnel"]) do
     File.write!(
       Path.join(dir, "play.yml"),
       JSON.encode!([
@@ -31,6 +31,7 @@ defmodule LagrangeHost.LoopHostFleetTest do
             "lagrange_fleet_ssh_config" =>
               Path.join(dir, "etc/ssh/ssh_config.d/lagrange-fleet.conf"),
             "lagrange_fleet_seats" => Path.join(dir, "etc/lagrange/heavy-seats.exs"),
+            "lagrange_fleet_unshared_accounts" => unshared,
             "lagrange_loop_mirror_root_group" => group(),
             "lagrange_loop_check_hosts" => [],
             "lagrange_loop_check_host_key" => Path.join(dir, "etc/lagrange/check-host.key"),
@@ -103,6 +104,38 @@ defmodule LagrangeHost.LoopHostFleetTest do
     assert config =~ "ControlPath %d/.ssh/lagrange-%C\n  ControlPersist 10m\n"
 
     assert File.read!(Path.join(dir, "etc/lagrange/heavy-seats.exs")) == seats
+  end
+
+  # On 2026-12-30 the shared connection sent the egress tunnel's only `ssh -N` into the background: it
+  # exited 0, systemd restarted it 400 times, and every loop and lane of the host lost the model.
+  @tag scenario: "deployment/FR-480/S1"
+  test "the account of a tunnel shares no connection, every other account does", %{tmp_dir: dir} do
+    fleet = %{
+      "authorized" => [],
+      "peers" => ["10.0.0.2"],
+      "known_hosts" => [],
+      "seats" => nil,
+      "forwards" => %{}
+    }
+
+    assert {out, 0} = converge(dir, fleet, ["fleet.yml"], [user()])
+    assert options(dir)["controlmaster"] == "false", out
+    refute Map.has_key?(options(dir), "controlpath")
+
+    assert {out, 0} = converge(dir, fleet)
+    assert options(dir)["controlmaster"] == "auto", out
+  end
+
+  # What ssh itself reads for the peer, the account's `.ssh` taken as writable.
+  defp options(dir) do
+    file = Path.join(dir, "etc/ssh/ssh_config.d/lagrange-fleet.conf")
+    File.write!(file, String.replace(File.read!(file), "test -w %d/.ssh", "true"))
+    {out, 0} = System.cmd("ssh", ["-G", "-F", file, "10.0.0.2"])
+
+    for line <- String.split(out, "\n", trim: true), into: %{} do
+      [name | value] = String.split(line, " ", parts: 2)
+      {name, Enum.join(value)}
+    end
   end
 
   # The role's check-host tasks run after the fleet's and share the seats

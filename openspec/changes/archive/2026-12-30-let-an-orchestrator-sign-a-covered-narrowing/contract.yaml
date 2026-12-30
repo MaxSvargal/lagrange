@@ -1,0 +1,31 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1213/S4
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1213/S5
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1213/S6
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1213/S7
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1213/S8
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9156/S5
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9170/S4
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9170/S5
+    test: test/gatehouse/open_spec/approve_orchestrator_narrows_test.exs
+    app: gatehouse_openspec

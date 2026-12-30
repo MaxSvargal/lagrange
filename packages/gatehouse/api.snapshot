@@ -470,9 +470,11 @@ fun Gatehouse.Tests.Lanes.table/1
 fun Gatehouse.Tests.Reach.file_of/1
 fun Gatehouse.Tests.Reach.files/1
 fun Gatehouse.Tests.Reach.files_from/2
+fun Gatehouse.Tests.Reach.files_from/3
 fun Gatehouse.Tests.Reach.graph/1
 fun Gatehouse.Tests.Reach.names/1
 fun Gatehouse.Tests.Reach.parse/2
+fun Gatehouse.Tests.Reach.parse/3
 fun Gatehouse.Tests.Reach.reach/2
 fun Gatehouse.Tests.Reach.unparsed?/2
 fun Gatehouse.Tests.ReachReplay.run/3

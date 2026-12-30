@@ -151,6 +151,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_MIRROR_AHEAD_OK", :flag, nil, "1 accepts a base mirror ahead of its ref."},
     {"GATEHOUSE_MUTANT_CATCH", :path, nil,
      "The file a mutant run records its catching tests in."},
+    {"GATEHOUSE_NARROWED_BY", :text, nil,
+     "Who signs the narrowing an approval is committing: person or orchestrator."},
     {"GATEHOUSE_OVERLOAD_WAIT_MS", :integer, "600000",
      "How long an overloaded seat is waited for."},
     {"GATEHOUSE_PASS_STORE", :path, nil,

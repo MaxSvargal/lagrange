@@ -9872,3 +9872,605 @@ The stream breaker (`coding-loop/FR-031`) SHALL count in its window only converg
 - **GIVEN** a stream with 6 converged tasks, a harness fault and 4 coder parks
 - **WHEN** the watch ticks
 - **THEN** the stream is not held, its change starts, and one fix item `stream:park:<name>` names 0.4 of its last 10 tasks
+
+### Requirement: `coding-loop/FR-805` - the base is merged by the mirror ref the loop tracks
+
+When the loop brings the base into a run branch, at a task start and on an answer, it SHALL resolve the base name to a ref in this order: `origin/NAME`, `server/NAME`, then the local branch NAME, taking the first that names a commit after the fetch. It SHALL fetch, test ancestry, merge and record the `base_merged` event by that ref. A checkout with no local branch NAME SHALL merge the mirror ref exactly as a checkout that has one.
+
+#### Scenario: a checkout with only the mirror ref gets the base {#coding-loop/FR-805/S1}
+- **GIVEN** a checkout with `origin/main` two commits ahead of a run branch and no local `main`
+- **WHEN** an answer asks to bring main into the branch
+- **THEN** the branch holds `origin/main`, and `base_merged` records base `origin/main` and its commit
+
+#### Scenario: a local branch still works {#coding-loop/FR-805/S2}
+- **GIVEN** a checkout with a local `main` and no remote named `origin` or `server`
+- **WHEN** the base is brought in
+- **THEN** the local `main` is merged as before
+
+### Requirement: `coding-loop/FR-806` - a base that cannot be resolved is reported
+
+When no candidate ref of `coding-loop/FR-805` names a commit, the loop SHALL NOT start the task or resume the coder. It SHALL record `base_unresolved` with the base and the refs tried, and park the run with the ask `the base BASE cannot be resolved (tried REFS)`.
+
+#### Scenario: no ref resolves {#coding-loop/FR-806/S1}
+- **GIVEN** a checkout with no `origin/main`, no `server/main` and no local `main`
+- **WHEN** a task starts
+- **THEN** the run is parked with the ask naming `main` and the three refs, one `base_unresolved` event is recorded, and the coder is not started
+
+#### Scenario: an answer does not go on {#coding-loop/FR-806/S2}
+- **GIVEN** the same checkout and a decided answer "bring main into the branch"
+- **WHEN** the answer is delivered
+- **THEN** the run parks again with the same ask and no coder turn is spent
+
+### Requirement: `coding-loop/FR-2233` - a withdraw builds the roadmap at most once
+
+The withdraw of `coding-loop/FR-248` SHALL read every waiting run's task against one roadmap of the tree: the watch tick's when the tick gives it, else one built for the whole withdraw. It SHALL NOT build a roadmap for each waiting run.
+
+#### Scenario: the withdraw reads the roadmap it is given {#coding-loop/FR-2233/S1}
+- **GIVEN** change `c` with tasks 1.1 and 1.2, each with a waiting run, and no dependency in the tree
+- **WHEN** the withdraw runs alone, then with a roadmap whose row for `c` holds 1.1 on `x`, which has not landed
+- **THEN** the first withdraws nothing, and the second withdraws 1.1 alone with `withdrawn: held by its dependency x, which has not landed`
+
+### Requirement: `coding-loop/FR-2234` - a wait line spells each change's own wait once
+
+The waiting line of `coding-loop/FR-271` SHALL spell the chain of a change it waits on at that change's first mention in the line. A later mention in the same line SHALL name the change, with what the dependent cites of it, and SHALL NOT spell its chain again. A dependency that is a draft, whose loop ended, or whose run waits or holds SHALL keep that one clause at every mention.
+
+#### Scenario: a lattice of shared dependencies {#coding-loop/FR-2234/S1}
+- **GIVEN** draft `a`, approved `x1` and `y1` depending on `a`, approved `xN` and `yN` depending on `x(N-1)` and `y(N-1)` up to 8, and approved `z` depending on `x8` and `y8`
+- **WHEN** the watch ticks
+- **THEN** `z`'s line holds `xN, which waits on` and `yN, which waits on` once each, names `a, a draft`, and is under 2,000 bytes
+
+### Requirement: `coding-loop/FR-2235` - a held run names its hold
+
+When a blocked note holds a change's waiting run (`coding-loop/FR-779`) and its newest loop ended with open tasks (`coding-loop/FR-1945`), the watch SHALL give the change the line `its run R holds on HOLD, which lifts by itself`. Each dependent's chain SHALL read `whose run R holds on HOLD`, with no ask. When a run of the change waits on an ask, the line SHALL name that ask. A waiting run with no ask and no hold SHALL keep the line of `coding-loop/FR-2105`.
+
+#### Scenario: a held run's change and its dependent {#coding-loop/FR-2235/S1}
+- **GIVEN** approved `c` whose newest loop ended waiting, with run R of task 1.1 held on `change:x`, and approved `d` depending on `c`
+- **WHEN** the watch ticks after main moved
+- **THEN** `c` waits with `its run R holds on change:x, which lifts by itself`, and `d`'s line names `c, whose run R holds on change:x` and no ask
+
+### Requirement: `coding-loop/FR-934` - each change gets a forecast start and end from capacity and delivery rate
+
+The loop SHALL forecast, per repository, the approved and in-progress
+changes by list scheduling over days. It SHALL place in-progress changes
+first, then take changes in the watch's start order and start each on the
+first day that every dependency has ended and its stream has a free slot.
+A stream's slots SHALL be its configured `forecast: [wip:]`, else its
+measured concurrency (`verification/FR-1419`), at least 1, and the slots
+of all streams SHALL NOT exceed the repository's turn limit. A started
+change SHALL last its open tasks divided by its stream's median weekly
+rate per slot; its late end SHALL come from the same placement with the
+20th-percentile rate. A `thin` stream SHALL use the repository's rate.
+Each change SHALL get its start, end, late end, dependency rung and rank.
+Each stream, the repository and each `milestone:` SHALL get the end and
+late end of their last change, and the chain that sets the repository's
+end SHALL be marked critical.
+
+#### Scenario: a stream runs no more than its slots {#coding-loop/FR-934/S1}
+- **GIVEN** stream `gates` with 2 slots and a median rate of 28 tasks a week, and approved changes `a` (8 open tasks), `b` (4) and `c` (4) with no dependencies in that start order
+- **WHEN** the forecast runs on day 0
+- **THEN** `a` runs day 0 to day 4, `b` day 0 to day 2, and `c` starts on day 2 and ends on day 4
+
+#### Scenario: dependencies come first {#coding-loop/FR-934/S2}
+- **GIVEN** the changes of S1 and change `d` (2 open tasks) first in start order, depending on `a`
+- **WHEN** the forecast runs
+- **THEN** `d` starts on day 4, when `a` ends, though a slot is free earlier, and `d` is on rung 1
+
+#### Scenario: the late end uses the low rate {#coding-loop/FR-934/S3}
+- **GIVEN** the changes of S1 and a 20th-percentile rate of 14 tasks a week
+- **WHEN** the forecast runs
+- **THEN** `a` has a late end on day 8 and the stream `gates` a late end on day 8
+
+#### Scenario: the critical chain and a milestone {#coding-loop/FR-934/S4}
+- **GIVEN** the changes of S2, with `d` carrying `milestone: m1`
+- **WHEN** the forecast runs
+- **THEN** `a` and `d` are marked critical and milestone `m1` ends on day 5
+
+### Requirement: `coding-loop/FR-935` - a change the forecast cannot place is named with its reason, never placed at now
+
+The forecast SHALL leave unplaced, with a reason, a draft change
+(`draft`), a change in a dependency cycle (`cycle`), a change naming a
+dependency that is no change and no archived change (`unknown_dependency`,
+with the name), a change with no tasks (`no_tasks`), a change whose stream
+and repository counted no landed task in the window (`no_rate`), and a
+change depending on an unplaced one (`after_unplaced`). A change under a
+change, stream or limit hold SHALL be placed and marked `held` with the
+hold's target; an `all` hold SHALL mark the whole forecast `held` with its
+since time.
+
+#### Scenario: an unknown dependency is named {#coding-loop/FR-935/S1}
+- **GIVEN** approved change `e` depending on `151`, which names no change
+- **WHEN** the forecast runs
+- **THEN** `e` has no start, its reason is `unknown_dependency 151`, and a change depending on `e` reads `after_unplaced`
+
+#### Scenario: no rate leaves the change unplaced {#coding-loop/FR-935/S2}
+- **GIVEN** a repository with no landed task in the window and an approved change with 5 open tasks
+- **WHEN** the forecast runs
+- **THEN** the change reads `no_rate` and has no start and no end
+
+#### Scenario: a held change is still planned {#coding-loop/FR-935/S3}
+- **GIVEN** change `a` of S1 under hold `change:a` and an `all` hold since 2026-11-25T13:00Z
+- **WHEN** the forecast runs
+- **THEN** `a` keeps its start and end, is marked held by `change:a`, and the forecast is marked held since 2026-11-25T13:00Z
+
+### Requirement: `coding-loop/FR-936` - the reporter sends the forecast and the command prints it
+
+The state reporter SHALL add `priority`, `stream`, `milestone` and a
+`forecast` map (start, end, late end, rung, rank, critical, held, reason)
+to each `openspec.change` value, and SHALL report one
+`forecast.repo/REPO` subject with the computed time, the base commit, the
+window, each stream's rates, slots, open tasks, end and late end, the
+repository's end and late end, each milestone's end and late end, the
+critical chain, and the count of unplaced changes per reason. It SHALL
+recompute the forecast when the base commit changes or the last one is an
+hour old, keep it in `.git/gatehouse/forecast.json`, and on a failed
+computation keep reporting the last one with its time.
+`mix lagrange.loop forecast [--json]` SHALL print the same forecast and
+change no state.
+
+#### Scenario: the change value carries its forecast {#coding-loop/FR-936/S1}
+- **GIVEN** a loop checkout with the changes of S1 and a forecast file
+- **WHEN** the reporter writes its state
+- **THEN** `openspec.change/lagrange/c` carries stream `gates`, its priority and a forecast with start on day 2, end on day 4 and rung 0, and `forecast.repo/lagrange` names the base commit and the stream end
+
+#### Scenario: no recomputation within the hour {#coding-loop/FR-936/S2}
+- **GIVEN** a forecast computed 20 minutes ago on the current base commit
+- **WHEN** the reporter runs
+- **THEN** it reports from the file without computing; after the base commit changes it computes again
+
+#### Scenario: the command prints without writing {#coding-loop/FR-936/S3}
+- **GIVEN** a loop checkout with a forecast file
+- **WHEN** `mix lagrange.loop forecast --json` runs
+- **THEN** it prints the forecast and the checkout's files and loop store are unchanged
+
+### Requirement: `coding-loop/FR-2237` - an answer re-homes a waiting run whose slot root is another host's
+
+When an answer is delivered to a waiting run (`coding-loop/FR-005`,
+`coding-loop/FR-462`) whose loop's recorded worktree does not exist on this
+host and does not lie in this host's slot pool directory, the answer SHALL
+NOT add a worktree at the recorded path (`coding-loop/FR-375`). When the run's
+kept work is in this repository (its kept ref, or its branch when it kept no
+ref), the answer SHALL take a slot of this host's pool as `coding-loop/FR-587`
+takes one, record the old path as `rehomed_from` on the `worktree_restored`
+event, and deliver the answer there. When the kept work is not in this
+repository, the answer SHALL end the run `abandoned` with a reason naming the
+recorded path, the slot root and the missing ref, close the run's open ask,
+record an `abandoned` event, and settle the loop (`coding-loop/FR-293`), which
+gives its keys back, so the change can start again. A host with no slot pool
+SHALL keep `coding-loop/FR-375`.
+
+#### Scenario: a run parked on a retired host is answered here {#coding-loop/FR-2237/S1}
+- **GIVEN** a waiting run whose loop records the worktree `/nonexistent-retired-host/_loop/slots/repo-0000/1`, its branch and kept ref in this repository, and a pool of one free slot on this host
+- **WHEN** the answer is delivered
+- **THEN** the turn runs in the pool's slot on the run's branch with the kept diff restored, the loop records that slot as its worktree, and `worktree_restored` holds `rehomed_from` with the old path
+
+#### Scenario: a run whose kept work is gone too is abandoned {#coding-loop/FR-2237/S2}
+- **GIVEN** the waiting run of S1 whose kept ref is not in this repository
+- **WHEN** the answer is delivered
+- **THEN** no turn runs, the answer returns `abandoned`, the run is `abandoned` with the reason naming the old path and the ref, its ask item is closed, its loop is `abandoned` and holds no key
+
+### Requirement: `coding-loop/FR-2239` - `stop --release` frees a loop that ended waiting
+
+`mix lagrange.loop stop --loop ID --release [--reason TEXT] [--by WHO]`
+SHALL, when `ID` names exactly one loop of this repository and that loop
+ended `waiting`, end each waiting run of the loop `abandoned` with the reason
+`answered by stop by WHO[: TEXT]`, close each run's open ask, and then do what
+`coding-loop/FR-395` does after the unit stopped: finish the loop `stopped`,
+give its keys back, record its `loop_ended` and `intervention` events, place
+the `--hold` when given and drop the claim. No unit is stopped. Without
+`--release` the command SHALL keep refusing a loop that ended, changing nothing
+(`coding-loop/FR-395/S4`).
+
+#### Scenario: a loop that ended waiting is released {#coding-loop/FR-2239/S1}
+- **GIVEN** a loop that ended `waiting` with one waiting run and its open ask
+- **WHEN** `stop --loop <id> --release --reason "host retired"` runs
+- **THEN** it exits 0, the loop is `stopped` and holds no key, the run is `abandoned` with `answered by stop by person: host retired`, its ask item is closed and one `intervention` event with the command `stop` is recorded
+
+#### Scenario: without `--release` nothing changes {#coding-loop/FR-2239/S2}
+- **GIVEN** the loop of S1
+- **WHEN** `stop --loop <id>` runs
+- **THEN** it exits 1 saying the loop already ended `waiting`, the run still waits and the loop keeps its keys
+
+### Requirement: `coding-loop/FR-791` - a loop-state commit is judged by its metadata alone
+
+When `Gatehouse.CommitGate` judges a staged tree for `GATEHOUSE_ACTOR`
+`orchestrator` and that tree differs from HEAD's tree only in
+`openspec/changes/<change>/.openspec.yaml` files of open changes, and in each
+only in the keys `priority`, `hold` and `hold_by`, it SHALL run no step of
+the product's precommit gate. It SHALL check that each such file parses
+through the product's dialect (`verification/FR-1024`) and that every other
+key is unchanged, SHALL record a green `precommit` verdict on the tree whose
+reason names the changes and keys, and SHALL print one line `precommit:
+loop state only (priority of CHANGE); no product step runs`. A file that does
+not parse SHALL refuse the commit naming the file. Any other difference, any
+other actor, and `gates: [loop_state_commits: :full]` SHALL run the whole gate
+as `testing/FR-1344` says. `mix lagrange.loop priority` SHALL keep committing
+through the hooks (`coding-loop/FR-055`).
+
+#### Scenario: a priority commit runs no product step {#coding-loop/FR-791/S1}
+- **GIVEN** a product whose precommit gate has a step that writes a marker file when it runs, and an open change C
+- **WHEN** the orchestrator runs `mix lagrange.loop priority C 3 --by orchestrator`
+- **THEN** the commit is made with the trailer `Priority-Set-By: orchestrator`, the marker file does not exist, and the verdicts file holds a green row for the tree naming `priority of C`
+
+#### Scenario: another file in the tree runs the whole gate {#coding-loop/FR-791/S2}
+- **GIVEN** the product of S1 and a staged tree that changes C's `priority:` and one line of `lib/a.ex`
+- **WHEN** the orchestrator commits it
+- **THEN** the marker step runs
+
+#### Scenario: another key of the metadata runs the whole gate {#coding-loop/FR-791/S3}
+- **GIVEN** the product of S1 and a staged tree that changes C's `priority:` and its `status:`
+- **WHEN** the orchestrator commits it
+- **THEN** the marker step runs
+
+#### Scenario: an agent's priority-only commit runs the whole gate {#coding-loop/FR-791/S4}
+- **GIVEN** the product of S1 and a staged tree that changes only C's `priority:`
+- **WHEN** a commit is made with `GATEHOUSE_ACTOR=agent`
+- **THEN** the marker step runs
+
+#### Scenario: broken metadata is refused {#coding-loop/FR-791/S5}
+- **GIVEN** a staged tree whose only change leaves C's `.openspec.yaml` unparseable
+- **WHEN** the orchestrator commits it
+- **THEN** the commit is refused naming the file, and no product step runs
+
+### Requirement: `coding-loop/FR-2184` - the loop's weights, limit families and effort checks come from the model table
+
+The default weights of `coding-loop/FR-453` SHALL be `Lagrange.Models.shares/0`, the reference family's prices as shares of its input price, over five classes: `input`, `cache_creation` (five-minute writes), `cache_creation_1h`, `cache_read` and `output`. A call whose writes the stream does not split by TTL SHALL weigh them as five-minute writes. `loop: [budget: [weights:]]` SHALL keep overriding any class, and SHALL accept the four keys it accepts today. The `session_spend` and `change_spend` defaults SHALL be rescaled by the ratio of new to old weighted tokens over the recorded week of coder calls named in design.md, Evidence, so that week's calls total the same multiple of each wall within 2%.
+
+`Lagrange.Loop.Agent.Stream` SHALL classify a refusal by its rate-limit type through `Lagrange.Models.limit_family/1`: a type naming a known family SHALL give that family, `seven_day` SHALL give a whole-account weekly hold, and a type the table does not know, or a refusal read from text alone, SHALL be classified as it is today. Loop config load SHALL refuse a model entry whose `effort` the model's row does not accept, naming the role and the accepted efforts, and SHALL log a warning, not refuse, for a model the table does not know.
+
+#### Scenario: default weights are the reference shares {#coding-loop/FR-2184/S1}
+- **GIVEN** the shipped table with opus at input 4, output 20, cache read 0.20, five-minute write 5 and one-hour write 8
+- **WHEN** `Lagrange.Loop.Weights.defaults/0` is read
+- **THEN** it returns input 1.0, cache_creation 1.25, cache_creation_1h 2.0, cache_read 0.05 and output 5.0
+
+#### Scenario: the walls fall at the same point for the recorded week {#coding-loop/FR-2184/S2}
+- **GIVEN** the recorded week's class totals of design.md, Evidence
+- **WHEN** they are weighed with the old weights against the old `session_spend`, and with the new weights against the new one
+- **THEN** the two multiples of the wall differ by at most 2%
+
+#### Scenario: a family's weekly refusal names its family {#coding-loop/FR-2184/S3}
+- **GIVEN** a rejection event with rate-limit type `seven_day_sonnet`
+- **WHEN** the stream classifies it
+- **THEN** it is a weekly refusal for family `sonnet`, and `seven_day` alone gives a whole-account weekly refusal
+
+#### Scenario: an effort the model lacks is refused at load {#coding-loop/FR-2184/S4}
+- **GIVEN** `loop: [models: [mechanical: [model: "haiku", effort: "xhigh"]]]` and a haiku row without `xhigh`
+- **WHEN** the configuration loads
+- **THEN** it raises naming `mechanical` and the efforts haiku accepts, and a `model: "claude-opus-9"` entry loads with a warning
+
+### Requirement: `coding-loop/FR-417` - the watch reads its view's Mix tasks once per commit
+
+When the watch withdraws the waiting runs whose task the picker now skips
+(`coding-loop/FR-248`), it SHALL read the Mix tasks its view defines
+(`verification/FR-1178`) at most once per commit of the view, and SHALL use
+that reading for every waiting run of the tick and for each later tick on the
+same commit. A tick on another commit SHALL read them again. A pick on any
+tree other than the watch's view SHALL read that tree on every call, as
+before. A tick that reads a base SHALL open each `.openspec.yaml`, `tasks.md`
+and `contract.yaml` of that base at most once. The parsed metadata and
+contracts SHALL be kept by their content outside the watch's process, so a
+restarted watch parses only a text it has not seen.
+
+#### Scenario: five waiting runs, one reading {#coding-loop/FR-417/S1}
+- **GIVEN** a fixture repository with five waiting runs of one change, and a `git` first on the PATH that counts its calls by subcommand
+- **WHEN** the watch ticks once
+- **THEN** `git grep` ran 2 times, not 10
+
+#### Scenario: an unmoved base reads nothing {#coding-loop/FR-417/S2}
+- **GIVEN** the state after S1
+- **WHEN** the watch ticks again and the base commit has not moved
+- **THEN** `git grep` ran 0 times in that tick
+
+#### Scenario: a new commit is read again {#coding-loop/FR-417/S3}
+- **GIVEN** a waiting run whose task's Verify names `mix fixture.check`, which the base defines, and one tick read that base
+- **WHEN** the base moves to a commit that deletes the file defining that task and the watch ticks
+- **THEN** the run is withdrawn with a reason naming `fixture.check`
+
+#### Scenario: a lane worktree is read each time {#coding-loop/FR-417/S4}
+- **GIVEN** a lane worktree whose task's Verify names `mix fixture.new`, which no file defines, and one pick of it that skipped the task
+- **WHEN** an untracked file defining that task is written and the worktree is picked again
+- **THEN** the second pick runs the task
+
+#### Scenario: a first tick opens each file once {#coding-loop/FR-417/S5}
+- **GIVEN** a fixture repository with eight changes, each depending on the ones before it
+- **WHEN** a new watch ticks for the first time
+- **THEN** each change's `.openspec.yaml`, `tasks.md` and `contract.yaml` was opened exactly once
+
+#### Scenario: a restart parses only what changed {#coding-loop/FR-417/S6}
+- **GIVEN** metadata that an earlier process read and kept
+- **WHEN** a new process reads the same text and then a changed text
+- **THEN** the YAML parser ran for the changed text only
+
+### Requirement: `coding-loop/FR-418` - a tick reports where its time went
+
+Each watch tick SHALL end its summary line with its wall time and the wall
+time of each phase in whole milliseconds: reading the base (the pin, the fetch
+and the settings), refreshing the view, withdrawing waiting runs and starting
+loops. A phase the tick did not reach SHALL be left out.
+
+#### Scenario: the phases are named {#coding-loop/FR-418/S1}
+- **GIVEN** a fixture repository with one waiting run and an injected clock that moves 5 ms on each reading
+- **WHEN** the watch ticks once
+- **THEN** the summary line holds `tick` and `base`, `view`, `withdraw` and `start`, each with a whole number of ms, and the phases add up to no more than the tick
+
+### Requirement: `coding-loop/FR-10010` - the watch keeps its wait items and crash alerts with one read per tick
+
+The watch SHALL keep its `wait:`, `crashed:` and `orphaned:` items each with one read of the open items, the missing ones opened in one insert, a changed reason revised, and every other item under the prefix closed in one update. The number of reads SHALL NOT grow with the number of waiting changes.
+
+#### Scenario: an unchanged tick reads once {#coding-loop/FR-10010/S1}
+- **GIVEN** 10, then 1000 changes waiting with unchanged reasons
+- **WHEN** the watch records its waits
+- **THEN** each record costs one store query
+
+#### Scenario: a tick opens, revises and closes in batches {#coding-loop/FR-10010/S2}
+- **GIVEN** five open wait items and a tick whose waits keep one, change the reason of another and add a new one
+- **WHEN** the watch records its waits
+- **THEN** exactly the three wanted items are open with the wanted reasons, and the crash alerts of 200 changes cost the queries of one
+
+### Requirement: `coding-loop/FR-2259` - a same-ask hold on a usage-limit refusal lifts at its window
+
+A same-ask hold (`coding-loop/FR-286`) whose ask is a usage-limit refusal naming `until TIME` SHALL record TIME as its `until`. Each watch tick SHALL lift such a hold once TIME has passed, TIME read from the hold's reason when it has no `until`, with `lifted_by: window`, a `lifted` event naming the hold and TIME, and a log line. The runs are retried once; only a refusal naming a later window SHALL hold the change again. A same-ask hold on any other ask SHALL stay until resumed.
+
+#### Scenario: the window passes {#coding-loop/FR-2259/S1}
+- **GIVEN** three runs of change C parked on `limit refused: ... until 2026-12-10T13:00Z`
+- **WHEN** the watch ticks at 12:59:59, then at 13:00:00
+- **THEN** the hold stands at the first, is lifted at the second with a `lifted` event, and the same runs place no new hold
+
+#### Scenario: an older hold and a later window {#coding-loop/FR-2259/S2}
+- **GIVEN** a same-ask hold placed with no `until` whose reason names the window, or runs refused again naming a later window
+- **WHEN** the watch ticks past the window
+- **THEN** the older hold lifts, and the later refusal holds the change until its own window
+
+### Requirement: `coding-loop/FR-2260` - a crash breaker retries once on new code
+
+Past the crash limit (`coding-loop/FR-326`), when the newest loop of a change ended in a platform crash recorded under another code identity than the watch runs, or under none, the watch SHALL start the change once more from its branch and close the crash item. A platform crash on the code the watch runs SHALL keep the breaker and its item.
+
+#### Scenario: new code retries, a crash on it keeps the breaker {#coding-loop/FR-2260/S1}
+- **GIVEN** three platform crashes of change C under code A
+- **WHEN** the watch ticks under A, then under B, and the started loop crashes under B
+- **THEN** nothing starts under A, C starts once under B, and the next tick under B starts nothing and keeps one crash item
+
+### Requirement: `coding-loop/FR-2261` - gc ends a loop row whose runner is gone and that holds no lease
+
+`mix lagrange.loop gc` SHALL end `failed` each loop of the repository with no outcome whose owner is not alive and that holds no lease, recording an `orphaned` event with the owner and `by: gc` and reaping its open runs, and SHALL print `closed: loop ID`. A loop that holds a lease or whose owner lives SHALL stay.
+
+#### Scenario: a dead loop row ends, a leased one stays {#coding-loop/FR-2261/S1}
+- **GIVEN** a loop whose owner process is gone and holds no lease, one whose owner is gone but holds a lease, and one whose owner lives
+- **WHEN** gc runs
+- **THEN** the first ends `failed` with an `orphaned` event by gc, and the other two keep no outcome
+
+### Requirement: `coding-loop/FR-2262` - the steward closes run_ended and orphaned items by rule
+
+When a policy entry of a repository takes `item` rows, the steward pass SHALL read the open `run_ended` and `orphaned` items of the loop repositories the repository's ask rows name, each as a row with `row: item`, its `kind`, `key`, `change` and `loop`. The close rules `run_ended` and `orphaned` SHALL close an item once its change has landed (`coding-loop/FR-1879`) or a code loop of its change started after the item's loop; `run_ended` SHALL also close an item an open `orphaned` item of its change carries, and SHALL leave an item whose loop has a run waiting on an ask. On the host the close SHALL close the item with its reason.
+
+#### Scenario: a run_ended item {#coding-loop/FR-2262/S1}
+- **GIVEN** a `run_ended` item of loop L of change C
+- **WHEN** the rule reads it with no later loop, then after a later loop of C started, or with an `orphaned` item of C open and no run of L waiting
+- **THEN** it stays at first and closes after, naming the later loop or the orphaned item
+
+#### Scenario: an orphaned item {#coding-loop/FR-2262/S2}
+- **GIVEN** an `orphaned` item of loop L of change C
+- **WHEN** a later loop of C starts
+- **THEN** the rule closes it
+
+#### Scenario: a pass closes the item {#coding-loop/FR-2262/S3}
+- **GIVEN** a close entry with `trigger: [row: "item", kind: "run_ended"]` and `rule: "run_ended"`, past its shadow pass
+- **WHEN** the steward passes over a `run_ended` item a later loop carries
+- **THEN** the close is sent for the item, and the host closes it with the reason
+
+### Requirement: `coding-loop/FR-476` - a stalled change starts again once its base moved, after a cool-down, a bounded number of times
+
+When the newest code loop of an approved change, refused and orphaned
+loops aside, ended `stalled`, the watch SHALL NOT count the change as
+finished for `coding-loop/FR-015` once three conditions hold: the base
+commit the watch reads contains the stall's base and differs from it, or
+the tree of the change's directory at that commit differs from its tree
+at the stall's base; `loop: [health: [stall_cooldown_minutes:]]` (default
+30) have passed since the stall; and fewer than `loop: [health:
+[stall_retries:]]` (default 2) loops of the change were started again
+after a stall with the same task and finding as this one
+(`coding-loop/FR-478`). The stall's base SHALL be the base commit the
+stalled loop's branch contained when it stalled, recorded with the stall,
+or the loop's start commit for a stall recorded without one. A start this
+rule allows SHALL pass the same pause, claims, holds, limits and locks as
+any start, and its start event SHALL name the stalled loop and the
+retry's number. Each setting SHALL be a whole number of 0 or more, and
+loading another value SHALL fail naming the key. See design.md D1 to D5.
+
+#### Scenario: the base moved past the stall and the cool-down passed {#coding-loop/FR-476/S1}
+- **GIVEN** approved change C whose only code loop L stalled on task 2.1 at base commit A 40 minutes ago, the watch reading main at B where B contains A, and the defaults
+- **WHEN** the watch ticks
+- **THEN** a new loop of C starts from L's branch and its start event names L and retry 1 of 2
+
+#### Scenario: the base has not moved {#coding-loop/FR-476/S2}
+- **GIVEN** the same stall, the watch reading main at A, and C's directory unchanged
+- **WHEN** the watch ticks
+- **THEN** no loop of C starts and C waits with "retries when main moves past" and A's short sha
+
+#### Scenario: the base moved inside the cool-down {#coding-loop/FR-476/S3}
+- **GIVEN** the same stall 10 minutes ago and the watch reading main at B containing A
+- **WHEN** the watch ticks
+- **THEN** no loop of C starts and C waits with "retries at" and the time 30 minutes after the stall
+
+#### Scenario: a rewritten base with a changed change directory {#coding-loop/FR-476/S4}
+- **GIVEN** the stall 40 minutes ago at A, the watch reading main at B that does not contain A, and C's directory tree at B differing from its tree at A
+- **WHEN** the watch ticks
+- **THEN** a new loop of C starts as in S1
+
+#### Scenario: a setting that is not a whole number {#coding-loop/FR-476/S5}
+- **GIVEN** a `.gatehouse.exs` with `loop: [health: [stall_retries: -1]]`
+- **WHEN** the loop config loads
+- **THEN** loading fails and the message names `stall_retries`
+
+### Requirement: `coding-loop/FR-477` - the retried loop's first turn carries the stall's finding
+
+The first coder turn on the stalled task of a loop started by
+`coding-loop/FR-476` SHALL carry a section that names the stalled loop's
+short id, the task, the stall's finding as recorded and the move from the
+stall's base to the commit the watch read. No later turn of that task and
+no turn of another task SHALL carry it. The loop SHALL start from the
+stalled loop's branch when that branch exists, and from the base
+otherwise.
+
+#### Scenario: the finding reaches the coder {#coding-loop/FR-477/S1}
+- **GIVEN** loop L of C stalled on task 2.1 with finding "gate red: shard consolidation race" at base A, and the watch starting C again at B
+- **WHEN** the new loop's first coder turn on 2.1 is built
+- **THEN** its prompt holds one earlier-stall section naming L, 2.1, the finding and A and B, and its second turn holds none
+
+#### Scenario: the stalled branch is gone {#coding-loop/FR-477/S2}
+- **GIVEN** the same stall and L's branch deleted
+- **WHEN** the watch starts C again
+- **THEN** the loop's branch is cut from the base and its first turn still carries the section
+
+### Requirement: `coding-loop/FR-478` - a stall repeated after its retries asks a person once
+
+The count of `coding-loop/FR-476` SHALL take the newest code loops of the
+change, refused and orphaned ones aside, that ended `stalled` on the same
+task with the same finding, ids and numbers aside as asks fold under
+`coding-loop/FR-313`; a stall on another task or with another finding
+SHALL start a new count. When that count exceeds `stall_retries`, the
+watch SHALL NOT start the change again until the base moves past the newest
+stall's base (`coding-loop/FR-570`) and SHALL keep one inbox item
+addressed to the person, opened through the alert path that runs
+`on_wait` once, naming the change, the task, the count, the first line of
+the finding and the command `mix lagrange.loop run CHANGE --from RUN`.
+The item SHALL close once the change is no longer approved on the base or
+a new loop of it starts. See design.md D6 and D7.
+
+#### Scenario: the same stall after two retries {#coding-loop/FR-478/S1}
+- **GIVEN** change C whose three newest code loops stalled on task 2.1 with findings that differ only in a sha, and `stall_retries: 2`
+- **WHEN** the watch ticks twice with main moved past every stall but the newest
+- **THEN** no loop of C starts, one open item for the person names C, 2.1, the count 3 and the run command, and `on_wait` ran once
+
+#### Scenario: a stall on another task is a new count {#coding-loop/FR-478/S2}
+- **GIVEN** change C whose loop stalled on 2.1, was retried, and whose retry stalled on 3.1
+- **WHEN** the watch ticks with main moved past the second stall and the cool-down passed
+- **THEN** a loop of C starts and its start event names retry 1 of 2
+
+#### Scenario: no retries asks at the first stall {#coding-loop/FR-478/S3}
+- **GIVEN** `stall_retries: 0` and change C whose only loop stalled
+- **WHEN** the watch ticks
+- **THEN** no loop of C starts and one item for the person names C
+
+#### Scenario: a run by hand closes the ask {#coding-loop/FR-478/S4}
+- **GIVEN** the item of S1 and a new loop of C started with `mix lagrange.loop run C --from RUN`
+- **WHEN** the watch ticks
+- **THEN** the item is closed
+
+### Requirement: `coding-loop/FR-479` - a stalled change's wait line names what it waits for
+
+The wait line of a change held by `coding-loop/FR-476` or
+`coding-loop/FR-478`, and the blocker text of each change waiting on it
+through `depends_on`, SHALL name the stalled loop's short id and which of
+three cases holds: "stalled; retries when BASE moves past SHORT (retry N
+of M)" while the base has not moved, "stalled; retries at TIME (retry N of
+M)" while the cool-down runs, and "stalled M of M; asks a person" once the
+stall is final, where BASE is the watch's base ref, SHORT the stall's base,
+N the next retry's number and M `stall_retries`.
+
+#### Scenario: the three cases and a dependant {#coding-loop/FR-479/S1}
+- **GIVEN** approved changes C1 waiting for a base move, C2 inside its cool-down and C3 final, `stall_retries: 2`, and approved change D depending on C1
+- **WHEN** the watch ticks
+- **THEN** C1 waits with "stalled; retries when main moves past" and its short sha and "(retry 1 of 2)", C2 with "stalled; retries at", C3 with "stalled 2 of 2; asks a person", and D's line names C1 with C1's case
+
+### Requirement: `coding-loop/FR-807` - the brief tells the coder whether the change has a contract
+
+The handoff the loop builds for a coder SHALL state whether the change has a contract: `Contract: none (skip_specs)` when the change's metadata has `skip_specs: true` and no `contract.yaml`, `Contract: none` for any other change with no `contract.yaml`, and `Contract: present` otherwise. It SHALL add `Resources: none` when the change has no contract or its contract declares no resources.
+
+#### Scenario: a skip_specs change {#coding-loop/FR-807/S1}
+- **GIVEN** a change with `skip_specs: true` and no `contract.yaml`
+- **WHEN** the handoff is built
+- **THEN** it holds the lines `Contract: none (skip_specs)` and `Resources: none`
+
+#### Scenario: a change with a contract {#coding-loop/FR-807/S2}
+- **GIVEN** a change with a `contract.yaml` that declares one resource
+- **WHEN** the handoff is built
+- **THEN** it holds `Contract: present` and no `Resources: none` line
+
+### Requirement: `coding-loop/FR-808` - a change with no contract never asks for a contract approval
+
+When a change has no contract and no resources, the ask check SHALL refuse a coder's ask that requests a contract approval, reapproval or amendment as malformed. It SHALL NOT park the run or open an orchestrator item. It SHALL send the run back to the coder with the reason `this change has no contract and no resources; there is nothing to approve`, and record `ask_refused` with the ask text. A change that has a contract SHALL be unaffected.
+
+#### Scenario: a reapproval ask on a contractless change {#coding-loop/FR-808/S1}
+- **GIVEN** change 217 with `skip_specs: true` and no contract, and a coder ask "request orchestrator contract reapproval of contract.yaml"
+- **WHEN** the ask is checked
+- **THEN** it is refused with the reason, `ask_refused` is recorded, no item is opened and the run goes back to the coder
+
+#### Scenario: the same ask on a change with a contract {#coding-loop/FR-808/S2}
+- **GIVEN** a change with a `contract.yaml`
+- **WHEN** the coder asks for its reapproval in a `blocked` of an escalation kind
+- **THEN** the run parks and an orchestrator item is opened as before
+
+#### Scenario: a passing mention is not refused {#coding-loop/FR-808/S3}
+- **GIVEN** a contractless change and a `blocked` of an escalation kind reading "task 1.1 missing", which mentions the word contract only in passing
+- **WHEN** the ask is checked
+- **THEN** the run parks as before
+
+### Requirement: `coding-loop/FR-552` - every unit that runs a loop, a turn or a gate on the host counts against the turn limit
+
+The runs in flight that the watch takes from the turn limit
+(`coding-loop/FR-321`) SHALL be every active service or scope unit of the
+owner's user manager in `lagrange-runs.slice`, and every other active unit
+whose name begins `lagrange-loop-` or `lagrange-gate-` except a watch's
+own service unit, each unit counted once, plus this watch's live loops that
+run outside any unit. When the watch waits on the limit, its wait line
+SHALL name the runs in flight by kind: `loop` for a unit the watch
+started, `gate` for a `lagrange-gate-` unit, the word after
+`lagrange-loop-` for any other loop unit, and `other` for the rest.
+
+#### Scenario: hand-started units fill the limit {#coding-loop/FR-552/S1}
+- **GIVEN** a limit of 18 and active units `lagrange-loop-<8 hex>` 9 times, `lagrange-loop-resume-<id>` 5 times, `lagrange-loop-rerun-<id>` 3 times and `lagrange-loop-answer-<id>` once, all in `lagrange-runs.slice`
+- **WHEN** the watch ticks with startable changes
+- **THEN** it starts nothing, and its wait line reads 18 of 18 in flight: 9 loop, 5 resume, 3 rerun, 1 answer
+
+#### Scenario: a loop unit outside the slice counts {#coding-loop/FR-552/S2}
+- **GIVEN** a limit of 4, 2 watch loop units, and an active `lagrange-loop-resume-<id>.service` outside `lagrange-runs.slice`
+- **WHEN** the watch ticks with startable changes
+- **THEN** it starts one loop
+
+#### Scenario: the watch's own unit does not count {#coding-loop/FR-552/S3}
+- **GIVEN** a limit of 2, the watch's service unit `lagrange-loop-<checkout>` outside the slice, and no other unit
+- **WHEN** the watch ticks with startable changes
+- **THEN** it starts two loops
+
+#### Scenario: a staging gate scope counts {#coding-loop/FR-552/S4}
+- **GIVEN** a limit of 2, one watch loop unit and an active `lagrange-gate-<head>-<time>.scope` in the slice
+- **WHEN** the watch ticks with startable changes
+- **THEN** it starts nothing, and its wait line names 1 loop and 1 gate
+
+#### Scenario: a unit is counted once {#coding-loop/FR-552/S5}
+- **GIVEN** a limit of 3 and two watch loop units, each listed both by the slice and by its name
+- **WHEN** the watch ticks with startable changes
+- **THEN** it starts one loop
+
+### Requirement: `coding-loop/FR-553` - a run started outside the watch takes a slot or waits for one
+
+A loop run started outside the watch SHALL run in a scope unit of
+`lagrange-runs.slice` named `lagrange-loop-run-<id>`, so
+`coding-loop/FR-552` counts it while it runs, and SHALL wait for a slot
+before it starts, oldest waiter first. An answer to a parked run, by
+`answer` or by a decision, SHALL be recorded and delivered by the watch
+(`coding-loop/FR-462`); when the room is 0, `answer` SHALL print one
+line naming the runs in flight and the limit. With `--no-wait` and no
+room, `run` and `answer` SHALL exit 75 after that line, and `answer`
+SHALL record nothing. A decided run's item SHALL read `queued` under
+`delivery` until a delivery unit takes it.
+
+#### Scenario: an answer waits for a slot {#coding-loop/FR-553/S1}
+- **GIVEN** a limit of 2, two loop units, and a parked run R
+- **WHEN** a person runs `mix lagrange.loop answer R TEXT` and then one loop unit ends
+- **THEN** the command prints a line naming 2 of 2 in flight and `answer recorded`, the watch starts no delivery while both units run, and it starts R's delivery unit after one ends
+
+#### Scenario: no wait {#coding-loop/FR-553/S2}
+- **GIVEN** the state of S1 before a unit ends
+- **WHEN** a person runs `mix lagrange.loop answer R TEXT --no-wait`
+- **THEN** the command exits 75 after the line, and R is still parked
+
+#### Scenario: a hand-started run is counted while it runs {#coding-loop/FR-553/S3}
+- **GIVEN** a limit of 2 and no unit
+- **WHEN** a person runs `mix lagrange.loop run C` and the watch ticks during its first turn
+- **THEN** the run's scope unit `lagrange-loop-run-<id>` is in `lagrange-runs.slice`, and the watch starts one loop
+
+#### Scenario: a decided run's answer is queued {#coding-loop/FR-553/S4}
+- **GIVEN** a limit of 1, one loop unit, and a parked run R whose item a person answers
+- **WHEN** the decision is applied
+- **THEN** the decision is recorded, R's item reads `queued`, no delivery starts while the loop unit runs, and R's delivery unit starts after it ends

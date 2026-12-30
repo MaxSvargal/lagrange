@@ -301,7 +301,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
       assert {:ok, %{approved: [], fixes: ["approve.narrow_actor"]}} =
                reapprove(root, narrow: true, actor: :agent)
 
-      assert {:ok, %{approved: [], fixes: ["approve.narrow_actor", "approve.narrow_actor"]}} =
+      assert {:ok, %{approved: [], fixes: ["approve.narrow_together", "approve.no_change"]}} =
                Approve.approve(root, ~w(a b),
                  actor: :person,
                  narrow: true,

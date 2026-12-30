@@ -11,6 +11,9 @@ defmodule Gatehouse.RawFile do
   """
   @moduledoc tier: :internal
 
+  # A `:file_info` record that sets no field.
+  @no_change List.to_tuple([:file_info | List.duplicate(:undefined, 13)])
+
   @doc "The contents of `path`, as `File.read/1` answers."
   @spec read(Path.t()) :: {:ok, binary()} | {:error, File.posix()}
   def read(path), do: :file.read_file(path, [:raw])
@@ -22,6 +25,14 @@ defmodule Gatehouse.RawFile do
       {:ok, body} -> body
       {:error, reason} -> raise File.Error, reason: reason, action: "read file", path: path
     end
+  end
+
+  @doc "Gives the file `path` the time now, as `File.touch/1` does to one that exists."
+  @spec touch(Path.t()) :: :ok | {:error, File.posix()}
+  def touch(path) do
+    now = System.os_time(:second)
+    info = put_elem(put_elem(@no_change, 4, now), 5, now)
+    :file.write_file_info(path, info, [:raw, time: :posix])
   end
 
   @doc "Whether `path` is a regular file, following links, as `File.regular?/1` answers."

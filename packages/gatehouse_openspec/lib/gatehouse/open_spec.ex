@@ -36,6 +36,7 @@ defmodule Gatehouse.OpenSpec do
     proposed_contract_dir: nil,
     contract_comparator: nil,
     reapprove_statuses: ["in-progress"],
+    orchestrator_narrows: nil,
     streams: nil,
     metadata_keys: [],
     milestones: [],
@@ -69,7 +70,11 @@ defmodule Gatehouse.OpenSpec do
 
   @impl true
   def validate(section),
-    do: section |> Keyword.validate!(@defaults) |> Gatehouse.OpenSpec.PersonGate.validate!()
+    do:
+      section
+      |> Keyword.validate!(@defaults)
+      |> Gatehouse.OpenSpec.PersonGate.validate!()
+      |> Gatehouse.OpenSpec.Approve.Narrowing.validate!()
 
   @impl true
   def paths,
@@ -152,6 +157,11 @@ defmodule Gatehouse.OpenSpec do
     `Gatehouse.OpenSpec.ContractComparator.Lines`.
   * `reapprove_statuses` -- the statuses `--reapprove` approves again and
     keeps (`verification/FR-1212`), `["in-progress"]` by default.
+  * `orchestrator_narrows` -- `[except: NAMES]` lets `--by orchestrator`
+    sign a narrowing an accepted SCR covers (`verification/FR-1213`); the
+    capabilities and apps in `except:`, those in `deep_capabilities:` and what
+    `Gatehouse.OpenSpec.Approve.Narrowing` lists stay the person's; `nil`, all
+    of them do.
   * `streams` -- the `stream:` names a change may carry; `nil`, any.
   * `metadata_keys` -- the top-level `.openspec.yaml` keys this product adds
     to the dialect's list (`verification/FR-1271`); `[]`, none.

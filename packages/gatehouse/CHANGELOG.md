@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The commit gate names the real directory of a linked `deps` to its shadow worktree (`verification/FR-9172`): through the link a dependency with a path dependency was taken for two packages.
 - A selection by function loads the test files whose compiler record expired, runs none of them, and selects again, when a record would leave out at least 50 of them (`testing/FR-12278`). `Gatehouse.CodeLinks.load/3` does the load. A gate no longer drops a pass because the test's run wrote its first record.
 - The closures and the keys of all test files come from one walk of the graph (`testing/FR-12279`). No key changes.
 - A configuration section may answer `lane_changes/2`, the changes the host's lane queue names for a lane (`coding-loop/FR-403`).

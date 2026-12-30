@@ -16,7 +16,8 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   approved `contract/` file the proposed test directory lacks, is allowed
   when an accepted SCR in the change's `scr/` names it on a `Covers:`
   line (`contract.yaml#<scenario id>`, `contract.yaml#<key>` or
-  `contract/<path>`); else `approve.narrow_scr`. `apply!/2` makes the
+  `contract/<path>`); else `approve.narrow_scr`; the plan then holds each
+  narrowed element's reason and the covering SCRs. `apply!/2` makes the
   moves and removes the covered files the proposed directory lacks.
   """
   @moduledoc tier: :internal
@@ -26,7 +27,9 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   @type t :: %{
           moves: [{Path.t(), Path.t()}],
           removes: [Path.t()],
-          kind: :first | :amendment | :narrowing
+          kind: :first | :amendment | :narrowing,
+          narrowed: [String.t()],
+          scrs: [{Path.t(), String.t()}]
         }
 
   @doc "The plan of `change`, or the refusal `{key, why}`."
@@ -51,7 +54,9 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
            %{
              moves: rooted(change.dir, moves),
              removes: [],
-             kind: if(amended?, do: :amendment, else: :first)
+             kind: if(amended?, do: :amendment, else: :first),
+             narrowed: [],
+             scrs: []
            }}
 
         not narrow? ->
@@ -137,21 +142,26 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   end
 
   defp covered(abs, dir, moves, narrowed, lacking) do
-    covers =
+    scrs =
       for path <- Path.wildcard(Path.join([abs, "scr", "*.md"])),
           text = File.read!(path),
           Scr.accepted?(text),
-          anchor <- Scr.covers(text),
-          into: MapSet.new(),
-          do: anchor
+          do: {Path.relative_to(path, abs), text}
 
-    case Enum.reject(narrowed ++ lacking, fn {anchor, _why} -> anchor in covers end) do
+    elements = narrowed ++ lacking
+    anchors = Enum.map(elements, &elem(&1, 0))
+    covers = for {_path, text} <- scrs, anchor <- Scr.covers(text), do: anchor
+
+    case Enum.reject(elements, fn {anchor, _why} -> anchor in covers end) do
       [] ->
         {:plan,
          %{
            moves: rooted(dir, moves),
            removes: for({file, _why} <- lacking, do: Path.join(dir, file)),
-           kind: :narrowing
+           kind: :narrowing,
+           narrowed: Enum.map(elements, &elem(&1, 1)),
+           scrs:
+             Enum.filter(scrs, fn {_, text} -> Enum.any?(Scr.covers(text), &(&1 in anchors)) end)
          }}
 
       uncovered ->
