@@ -175,7 +175,7 @@ systemctl for a recurring act is the finding to fix.
 | Act | Command |
 |---|---|
 | start a lane on a change | `mix gatehouse.lane.new NAME --change CHANGE [--after PRED]`: claims the change, fetches the base, clones deps and build; `--after PRED` starts a continuation at `lane/PRED`'s pushed tip while main does not hold it |
-| land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME` (a product: `mix gatehouse.hotfix.land lane/NAME`), a first conflict relaunches the lane once, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
+| land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME` (a product: `mix gatehouse.hotfix.land lane/NAME`), a first conflict relaunches the lane once by `lane_launch:` of the host profile, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
 | land a single fix | `mix gatehouse.hotfix.land` |
 | land a batch of finished lane branches, conflicts skipped and named | `mix gatehouse.hotfix.land BRANCH...` from a clean clone |
 | land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded hand-back branches and the watch raises `handback:BRANCH` after 30 minutes |

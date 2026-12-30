@@ -467,7 +467,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         steward_check()
 
       ["steward"] ->
-        with_repo(fn -> steward(opts) end)
+        with_repo(fn -> if opts[:land], do: steward_land(opts), else: steward(opts) end)
 
       ["review"] when train ->
         with_repo(fn -> review_train(opts, profile) end)
@@ -1765,6 +1765,24 @@ defmodule Mix.Tasks.Lagrange.Loop do
     255
   end
 
+  defp steward_land(opts) do
+    if opts[:dry_run], do: Mix.raise("steward --land takes no --dry-run")
+    repo = opts[:repo] || Lagrange.Loop.Steward.Repository.name(cwd())
+    checkouts = if dir = opts[:checkouts], do: Path.expand(dir)
+
+    case Lagrange.Loop.Steward.land(repo,
+           root: cwd(),
+           policy: opts[:policy],
+           checkouts: checkouts
+         ) do
+      {:ok, lanes} ->
+        for {lane, line} <- lanes, do: Mix.shell().info("#{repo}: #{lane}: #{line}")
+
+      {:error, why} ->
+        Mix.shell().info("#{repo}: nothing lands: #{why}")
+    end
+  end
+
   defp steward(opts) do
     shadow = opts[:dry_run] == true
     checkouts = if dir = opts[:checkouts], do: Path.expand(dir)
@@ -1776,7 +1794,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         log: opts[:log],
         shadow: shadow,
         checkouts: checkouts,
-        units: opts[:units]
+        units: opts[:units],
+        land: opts[:land]
       )
 
     # coding-loop/FR-1615: an audit it cannot write fails the unit before any decision.

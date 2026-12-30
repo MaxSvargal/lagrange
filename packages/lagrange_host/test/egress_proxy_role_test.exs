@@ -304,8 +304,11 @@ defmodule LagrangeHost.EgressProxyRoleTest do
       assert File.read!(env) ==
                "HTTPS_PROXY=http://127.0.0.1:7898\nHTTP_PROXY=http://127.0.0.1:7898\nNO_PROXY=localhost,127.0.0.1,::1\n"
 
-      dropin = File.read!(Path.join(dir, "units/lagrange-steward.service.d/50-egress.conf"))
-      assert dropin =~ "\nEnvironmentFile=-#{env}\n"
+      dropins =
+        for unit <- ["lagrange-steward", "lagrange-landing@"],
+            do: Path.join(dir, "units/#{unit}.service.d/50-egress.conf")
+
+      for path <- dropins, do: assert(File.read!(path) =~ "\nEnvironmentFile=-#{env}\n")
 
       profile = Path.join(dir, "etc/profile.d/lagrange-egress.sh")
 
@@ -330,7 +333,7 @@ defmodule LagrangeHost.EgressProxyRoleTest do
       {_out, 0} = converge(dir, vars(dir, %{}))
       refute File.exists?(env)
       refute File.exists?(profile)
-      refute File.exists?(Path.join(dir, "units/lagrange-steward.service.d/50-egress.conf"))
+      for path <- dropins, do: refute(File.exists?(path))
     end
   end
 

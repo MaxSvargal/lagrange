@@ -10,7 +10,7 @@ EnvironmentFile={{ lagrange_steward_etc }}/steward.env
 EnvironmentFile={{ lagrange_steward_etc }}/steward-build.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 ExecCondition={{ lagrange_steward_run }} mix lagrange.loop steward --check
-ExecStart={{ lagrange_steward_run }} mix lagrange.loop steward --policy {{ lagrange_steward_etc }}/steward.exs --units {{ lagrange_health_units_dir }}
+ExecStart={{ lagrange_steward_run }} mix lagrange.loop steward --policy {{ lagrange_steward_etc }}/steward.exs --units {{ lagrange_health_units_dir }} --no-land
 # A mix the pass starts itself ends at once with no cached build and no free check seat (coding-loop/FR-2170).
 Environment=LAGRANGE_MIX_MAX_WAIT_S=0
 SuccessExitStatus=75

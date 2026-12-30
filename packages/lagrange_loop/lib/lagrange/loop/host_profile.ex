@@ -42,6 +42,8 @@ defmodule Lagrange.Loop.HostProfile do
   loop's tenant their grants name (`coding-loop/FR-184`, `Lagrange.Loop.Providers`).
   `lane_reports` is the directory of the host's lane briefs and reports, whose
   done lanes the steward lands (`Lagrange.Loop.Steward.HandbackLand`); without it none.
+  `lane_launch: [PROGRAM, ARG, ...]` starts a lane that has no `NAME.launch` there,
+  run with no shell, the lane's name added last (`coding-loop/FR-12475`).
   `lane_queue` is the file of the lanes to launch next, one name first on each line
   and the changes of the lane in a word `changes=ID,ID` (`Lagrange.Loop.LaneQueue`),
   and `mirrors` lists the host's bare repositories: `checkin` reads both
@@ -80,6 +82,7 @@ defmodule Lagrange.Loop.HostProfile do
     :providers,
     :tenant,
     :lane_reports,
+    :lane_launch,
     :lane_queue,
     :mirrors,
     :push
@@ -598,6 +601,7 @@ defmodule Lagrange.Loop.HostProfile do
         providers: [],
         tenant: nil,
         lane_reports: nil,
+        lane_launch: nil,
         lane_queue: nil,
         mirrors: [],
         push: nil
@@ -675,6 +679,10 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp value(key, v) when key in [:lane_reports, :lane_queue] and is_binary(v) and v != "",
     do: {:ok, Path.expand(v)}
+
+  defp value(:lane_launch, [_ | _] = v) do
+    if Enum.all?(v, &(is_binary(&1) and &1 != "")), do: {:ok, v}, else: :error
+  end
 
   defp value(:mirrors, v) when is_list(v) do
     if Enum.all?(v, &(is_binary(&1) and Path.type(&1) == :absolute)), do: {:ok, v}, else: :error
@@ -800,6 +808,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:order), do: "expected a list of distinct repository names"
   defp expected(:agent_seats), do: "expected an absolute directory"
   defp expected(:mirrors), do: "expected a list of absolute directories"
+  defp expected(:lane_launch), do: "expected a program and its arguments, a list of strings"
   defp expected(:push), do: "expected true or false"
 
   defp expected(:effect_commands),

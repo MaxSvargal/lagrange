@@ -94,8 +94,13 @@ A lane the host killed before it wrote a marker is started again by
 six hours it opens `lane_killed:NAME` instead (`coding-loop/FR-12441`).
 A lane whose agent ended on a lost connection or an API error goes on the same
 way once the model answers; until then one item `lanes_cut` names the lanes
-(`coding-loop/FR-12472`). Both need `NAME.launch` (the `mix` arguments that start
-the lane) and a `NAME.task` the steward's group may write.
+(`coding-loop/FR-12472`). Both need a command that starts a lane and a `NAME.task`
+the steward's group may write. The command is `lane_launch:` in the host profile, a
+program and its arguments that gets the lane's name last (`coding-loop/FR-12475`);
+`NAME.launch`, the arguments of a `mix` command, goes first for its lane.
+The landing runs apart from the pass, in a systemd unit for each repository of
+the policy (`coding-loop/FR-12474`); by hand
+`mix lagrange.loop steward --land --repo REPO`.
 Never land hand-backs with a script of your own (`references/tools.md`,
 "One command per act").
 

@@ -119,7 +119,7 @@
     group: "{{ lagrange_review_log_group }}"
     mode: "2770"
 
-- name: The steward's service and timer, and the platform review's (coding-loop/FR-1906, coding-loop/FR-1907)
+- name: The steward's units, the landing's (coding-loop/FR-12474) and the platform review's (coding-loop/FR-1906, coding-loop/FR-1907)
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
@@ -128,20 +128,19 @@
   loop:
     - lagrange-steward.service
     - lagrange-steward.timer
+    - lagrange-landing@.service
+    - lagrange-landing@.timer
     - lagrange-review-daily.service
     - lagrange-review-daily.timer
     - lagrange-review-weekly.service
     - lagrange-review-weekly.timer
   register: lagrange_steward_units
 
-- name: The steward's and the reviews' timers run
+- name: The steward's, the landings' and the reviews' timers run
   ansible.builtin.systemd:
     name: "{{ item }}"
     enabled: true
     state: started
     daemon_reload: "{{ lagrange_steward_units is changed }}"
-  loop:
-    - lagrange-steward.timer
-    - lagrange-review-daily.timer
-    - lagrange-review-weekly.timer
+  loop: "{{ ['lagrange-steward.timer', 'lagrange-review-daily.timer', 'lagrange-review-weekly.timer'] + lagrange_landing_timers }}"
   when: lagrange_steward_create_account | bool

@@ -80,6 +80,13 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       refute Keyword.has_key?(profile(dir, %{}), :lane_reports)
     end
 
+    @tag scenario: "coding-loop/FR-12475/S3"
+    test "the command that starts a lane reaches the host profile", %{tmp_dir: dir} do
+      command = ["/usr/local/bin/laneq", "a b"]
+      assert profile(dir, %{"lane_launch" => command})[:lane_launch] == command
+      refute Keyword.has_key?(profile(dir, %{}), :lane_launch)
+    end
+
     @tag scenario: "coding-loop/FR-12412/S1"
     test "the check-in's lane queue and mirrors reach the host profile", %{tmp_dir: dir} do
       bare = profile(dir, %{})

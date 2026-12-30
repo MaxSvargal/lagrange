@@ -1,7 +1,9 @@
 defmodule Lagrange.Loop.StewardHandbackLandTest do
   # protects: the steward ships a lane its report marks done, relaunches it once with a merge
   # pass on a conflict, hands a second conflict or a red to the orchestrator, keeps the last
-  # landing's output and asks once about lanes left for later over an hour (coding-loop/FR-12461)
+  # landing's output and asks once about lanes left for later over an hour (coding-loop/FR-12461);
+  # coding-loop/FR-12474 the landing and the pass's own duties run apart; coding-loop/FR-12475 a
+  # lane with no launch of its own starts by the host's command
   # guards: Lagrange.Loop.Steward.HandbackLand
   use ExUnit.Case, async: true
 
@@ -489,5 +491,128 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
 
     assert why =~ "one.launch names no launch"
     assert last(ctx, "one") =~ "one-LAND-REFUSED"
+  end
+
+  describe "coding-loop/FR-12474" do
+    @tag scenario: "coding-loop/FR-12474/S1"
+    test "the pass answers a failed lane and ships nothing, the landing ships and leaves it",
+         ctx do
+      report(ctx, "one", ["one-DONE #{ctx.tip}"])
+      git(~w(push -q origin lane/one:lane/two), ctx.root)
+      report(ctx, "two", ["two-FAILED gate red"])
+      pass = [land: false] ++ opts(fn -> flunk("shipped") end)
+      landing = [land: true] ++ opts(fn -> {"landed: lane/one at abc123\n", 0} end)
+
+      assert HandbackLand.check(ctx.root, ctx.reports, landing) == [{"one", "one-LANDED abc123"}]
+      assert last(ctx, "two") == "two-FAILED gate red"
+
+      report(ctx, "one", ["one-DONE #{ctx.tip}"])
+      assert HandbackLand.check(ctx.root, ctx.reports, pass) == [{"two", "two-FAILED-SEEN"}]
+      assert last(ctx, "one") == "one-DONE #{ctx.tip}"
+    end
+
+    @tag scenario: "coding-loop/FR-12474/S2"
+    test "a lane handed back again while its older commit landed is left for the next landing",
+         ctx do
+      report(ctx, "one", ["one-DONE #{ctx.tip}"])
+      again = "one-DONE " <> String.duplicate("a", 40)
+
+      opts =
+        opts(fn ->
+          File.write!(Path.join(ctx.reports, "one.report"), again <> "\n", [:append])
+          {"landed: lane/one at abc123\n", 0}
+        end)
+
+      assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+      assert last(ctx, "one") == again
+    end
+
+    @tag scenario: "coding-loop/FR-12474/S3"
+    test "a second landing of the repository starts nothing while one runs", ctx do
+      mix = Path.join(ctx.tmp_dir, "mix")
+
+      File.write!(
+        mix,
+        "#!/bin/sh\ntouch started\nwhile [ ! -e #{ctx.tmp_dir}/go ]; do sleep 0.1; done\n"
+      )
+
+      File.chmod!(mix, 0o755)
+      refute HandbackLand.landing?(ctx.root)
+      first = Task.async(fn -> HandbackLand.ship(ctx.root, ["lane/one"], mix) end)
+      tree = Path.join(ctx.tmp_dir, "repo-wt/land")
+      LagrangeTestKit.Within.until(fn -> File.exists?(Path.join(tree, "started")) end)
+
+      assert {out, 4} = HandbackLand.ship(ctx.root, ["lane/one"], mix)
+      assert out =~ "another landing"
+      assert HandbackLand.landing?(ctx.root)
+      assert File.exists?(Path.join(tree, "started"))
+
+      File.write!(Path.join(ctx.tmp_dir, "go"), "")
+      assert {_, 0} = Task.await(first)
+      refute HandbackLand.landing?(ctx.root)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-12476/S1"
+  test "a red named after a wait for room refuses that lane", ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+
+    out =
+      "the host is busy; the run waits for room\nMERGED lane/one\nRED lane/one: compile: undefined function x/0\n"
+
+    assert [{"one", "one-LAND-REFUSED " <> why}] =
+             HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {out, 21} end))
+
+    assert why =~ "undefined function x/0"
+  end
+
+  @tag scenario: "coding-loop/FR-12476/S2"
+  test "a red whose own lines say the host was busy refuses no lane", ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    out = "red: lane/one\n  mix compile\n  waited 3600 s for room here; stopped\n"
+    assert HandbackLand.check(ctx.root, ctx.reports, opts(fn -> {out, 1} end)) == []
+    assert last(ctx, "one") == "one-DONE #{ctx.tip}"
+  end
+
+  describe "coding-loop/FR-12475" do
+    setup ctx do
+      out = "conflicted, for one agent\n  lane/one: a.txt\n"
+      report(ctx, "one", ["one-DONE #{ctx.tip}"])
+      stub = Path.join(ctx.tmp_dir, "laneq")
+
+      File.write!(
+        stub,
+        "#!/bin/sh\necho \"${PWD##*/} $*\" >> #{ctx.tmp_dir}/started\nexit ${STUB_EXIT:-0}\n"
+      )
+
+      File.chmod!(stub, 0o755)
+      %{stub: stub, opts: Keyword.delete(opts(fn -> {out, 1} end), :launch)}
+    end
+
+    @tag scenario: "coding-loop/FR-12475/S1"
+    test "the command of the host starts a lane with no launch file, its name last", ctx do
+      opts = [lane_launch: [ctx.stub, "--model", "a b"]] ++ ctx.opts
+      assert [{"one", "one-RELAUNCHED pass 2"}] = HandbackLand.check(ctx.root, ctx.reports, opts)
+      assert File.read!(Path.join(ctx.tmp_dir, "started")) == "repo --model a b one\n"
+      refute_received {:alert, _}
+    end
+
+    @tag scenario: "coding-loop/FR-12475/S2"
+    test "a program that is missing, and no command at all, open one item naming the lane", ctx do
+      for {command, says} <- [
+            {["/no/such/program"], "/no/such/program"},
+            {nil, "one.launch names no launch"}
+          ] do
+        report(ctx, "one", ["one-DONE #{ctx.tip}"])
+        opts = [lane_launch: command] ++ ctx.opts
+
+        assert [{"one", "one-LAND-REFUSED " <> why}] =
+                 HandbackLand.check(ctx.root, ctx.reports, opts)
+
+        assert why =~ says
+        assert_received {:alert, %{key: "lane_land:one"}}
+        refute_received {:alert, _}
+      end
+    end
   end
 end
