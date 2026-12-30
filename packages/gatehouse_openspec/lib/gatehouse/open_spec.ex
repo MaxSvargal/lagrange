@@ -96,10 +96,16 @@ defmodule Gatehouse.OpenSpec do
   @impl Gatehouse.Config.Section
   def readonly_written(root, fork, paths),
     do:
-      Gatehouse.OpenSpec.ArchiveMove.written(root, fork, paths) ++
-        Gatehouse.OpenSpec.ApproveReplay.written(root, fork, paths) ++
-        Gatehouse.OpenSpec.ApproveReplay.staged(root, paths) ++
-        Gatehouse.OpenSpec.AshSync.written(root, fork, paths)
+      Enum.reduce(
+        [
+          &Gatehouse.OpenSpec.ArchiveMove.written(root, fork, &1),
+          &Gatehouse.OpenSpec.ApproveReplay.written(root, fork, &1),
+          &Gatehouse.OpenSpec.ApproveReplay.staged(root, &1),
+          &Gatehouse.OpenSpec.AshSync.written(root, fork, &1)
+        ],
+        [],
+        &(&2 ++ &1.(paths -- &2))
+      )
 
   @doc """
   The `openspec:` section under `root` with its defaults filled in. Keys:

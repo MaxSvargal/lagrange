@@ -16,10 +16,10 @@ Before its push, `mix gatehouse.hotfix.land` and `mix lagrange.ship` SHALL run t
 
 ### Requirement: `landing/FR-013` - a shipped skill names a landing command every product has
 
-A line of a skill gatehouse_openspec ships that tells an agent to land SHALL name `mix gatehouse.hotfix.land`. A `mix lagrange.*` task defined only in the platform's `ops/` SHALL stand in a shipped skill only on a line that also names the command a product has.
+A line of a skill gatehouse_openspec ships that tells an agent to land SHALL name `mix gatehouse.hotfix.land`. A `mix lagrange.*` task that lands branches and is defined only in the platform's `ops/` (`lagrange.ship`, `lagrange.land`) SHALL stand in a shipped skill only on a line that also names the command a product has.
 
 #### Scenario: a skill names only the platform's command {#landing/FR-013/S1}
-- **GIVEN** the shipped skills and the tasks defined in `ops/lib/mix/tasks/`
+- **GIVEN** the shipped skills and the landing tasks defined in `ops/lib/mix/tasks/`
 - **WHEN** the skill tests read them
 - **THEN** a line naming such a task without `mix gatehouse.hotfix.land` fails, with its file and line
 

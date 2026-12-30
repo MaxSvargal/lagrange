@@ -103,7 +103,7 @@ At `window open`, write `plan` entries per repository and lane kind, each naming
 
 ## Delivery and effect
 
-- **Landing.** `mix lagrange.ship BRANCH...` lands what merges and compiles. No train or landing waits on a heavy check; only precommit refuses, a later red is a fix-forward lane, never a hold. (advisory: landing order of the orchestrator)
+- **Landing.** `mix lagrange.ship BRANCH...` (a product: `mix gatehouse.hotfix.land BRANCH...`) lands what merges and compiles. No train or landing waits on a heavy check; only precommit refuses, a later red is a fix-forward lane, never a hold. (advisory: landing order of the orchestrator)
 - **Pins.** The watch moves each pin; fix a failed step, no hand bump.
 - **Before any new fix lane**, list the unlanded hand-backs (`status`) and landed commits (`git log --grep`); land or tick them instead of re-briefing (`coding-loop/FR-10013`).
 

@@ -206,6 +206,7 @@ fun Gatehouse.Kit.catalogue/1
 fun Gatehouse.Kit.parts/1
 fun Gatehouse.Landing.checks/2
 fun Gatehouse.Landing.findings/2
+fun Gatehouse.Landing.guards/4
 fun Gatehouse.Landing.refusing/2
 fun Gatehouse.LaneReport.describe/1
 fun Gatehouse.LaneReport.kinds/0

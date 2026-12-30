@@ -42,8 +42,9 @@ files back to the lane.
 
 A reviewer runs no prepush, no `mix gatehouse.handback` and no full suite
 (`gates/FR-1580`, refused with exit 77). The finish gate is the train's one
-prepush: the loop's train, or the orchestrator's `mix lagrange.land BRANCH...
---name NAME`, which runs the trial merge and one prepush for every lane it
+prepush: the loop's train, or the orchestrator's
+`mix lagrange.land BRANCH... --name NAME` (a product: `mix gatehouse.hotfix.land BRANCH...`),
+which runs the trial merge and one prepush for every lane it
 lands. Green, or nothing lands. The verdict is recorded under the merged
 tree's hash; the rebased head's tree is the tree the merge commit will carry.
 

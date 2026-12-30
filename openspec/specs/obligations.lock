@@ -1749,7 +1749,7 @@ coding-loop/FR-255	5fae4bf7a205
 	coding-loop/FR-255/S3	15b06e3a8bbf
 	coding-loop/FR-255/S4	dad84d21189f
 	coding-loop/FR-255/S5	2c3b70d8f6dc
-coding-loop/FR-256	1eb85f7d0f69
+coding-loop/FR-256	ab05c5c3176f
 	coding-loop/FR-256/S1	884912f3da75
 	coding-loop/FR-256/S2	7729455f3421
 	coding-loop/FR-256/S3	3bbe0b3418ca
@@ -4198,6 +4198,11 @@ landing/FR-009	9cf9f0198390
 	landing/FR-009/S1	47ae84f7c18b
 	landing/FR-009/S2	6bc69d2f9669
 	landing/FR-009/S3	ad4d7a3178b9
+landing/FR-012	a3a4fd7e0c43
+	landing/FR-012/S1	e4ff157e8a65
+	landing/FR-012/S2	037edd7b1429
+landing/FR-013	da46730294d5
+	landing/FR-013/S1	1e075c78c3d8
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -8058,6 +8063,10 @@ verification/FR-1213	c34870b29131
 	verification/FR-1213/S1	2b3c25c26e86
 	verification/FR-1213/S2	6096f4de5626
 	verification/FR-1213/S3	cf41cc0d4c4f
+verification/FR-12277	9706d9516199
+	verification/FR-12277/S1	0c91eb1183d1
+	verification/FR-12277/S2	2c229f456433
+	verification/FR-12277/S3	03a529145dc8
 verification/FR-1233	51591e3f4dfc
 	verification/FR-1233/S1	1f668fef9e4e
 	verification/FR-1233/S2	655a2addb809

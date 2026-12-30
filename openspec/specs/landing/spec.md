@@ -82,8 +82,8 @@ when it opens the item, and SHALL close the item on `base_green`. With
 ships any, and then ship each BRANCH in the order given: in a throwaway detached tree on the fetched `origin/main`
 it SHALL merge the BRANCH alone with the repository's merge drivers, rewrite its generated files as
 `coding-loop/FR-2691` says, fetch deps after a merge that changed a `mix.lock`, and run `mix compile`, each step
-with `GATEHOUSE_ACTOR=orchestrator`; compile SHALL be the only check before the push, and no precommit step, affected
-test or prepush SHALL run before it. A green head SHALL be
+with `GATEHOUSE_ACTOR=orchestrator`; after compile the guards of `landing/FR-012` SHALL judge the range, and no other
+precommit step, affected test or prepush SHALL run before the push. A green head SHALL be
 pushed to `main` alone with ssh keepalives, leased on the main it was built on, and checked with `git ls-remote`;
 with `--log`, one tab-separated row SHALL then be appended to PATH naming the date, the pushed sha, the BRANCH and a
 command that undoes the push. When the lease fails because `main` moved, the BRANCH SHALL be built once more on
@@ -591,3 +591,26 @@ After each fetch, the lander SHALL register in each train clone, and a loop host
 - **GIVEN** a clone fetched as in S1 and two lanes that each rewrote the `rehearsal.txt` of 12 changes
 - **WHEN** the train forms
 - **THEN** no conflict remains in those files
+
+### Requirement: `landing/FR-012` - a landing refuses an agent's edit of a protected path, whoever lands it
+
+Before its push, `mix gatehouse.hotfix.land` and `mix lagrange.ship` SHALL run the `readonly` and `test_integrity` guards over the whole range they push, judged as the work of an agent whatever `GATEHOUSE_ACTOR` the caller has. A finding SHALL keep its branch out of the landing and SHALL name the path, the guard and the way in: a commit of the person. A path whose every change in the range is a person's commit SHALL pass (`verification/FR-9121`). Other branches of the same call SHALL land.
+
+#### Scenario: the orchestrator lands an agent's edit {#landing/FR-012/S1}
+- **GIVEN** a branch whose commit, made without the hook, changes a path of `readonly:`
+- **WHEN** the orchestrator lands it with either command
+- **THEN** the branch is named with the path and the guard, and `main` stays without it
+
+#### Scenario: a person's edit lands {#landing/FR-012/S2}
+- **GIVEN** a branch whose only change of a path of `readonly:` is a person's commit
+- **WHEN** the orchestrator lands it with either command
+- **THEN** `main` holds it
+
+### Requirement: `landing/FR-013` - a shipped skill names a landing command every product has
+
+A line of a skill gatehouse_openspec ships that tells an agent to land SHALL name `mix gatehouse.hotfix.land`. A `mix lagrange.*` task that lands branches and is defined only in the platform's `ops/` (`lagrange.ship`, `lagrange.land`) SHALL stand in a shipped skill only on a line that also names the command a product has.
+
+#### Scenario: a skill names only the platform's command {#landing/FR-013/S1}
+- **GIVEN** the shipped skills and the landing tasks defined in `ops/lib/mix/tasks/`
+- **WHEN** the skill tests read them
+- **THEN** a line naming such a task without `mix gatehouse.hotfix.land` fails, with its file and line

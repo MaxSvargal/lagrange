@@ -129,9 +129,9 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.id_next` | the next free requirement id of a capability, for a draft you write |
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
 | `mix gatehouse.handback` | trial merge of one lane with the base and whole-tree checks, when it lands alone |
-| `mix lagrange.ship BRANCH...` | land each finished lane that merges and compiles at once; queue the prepush after, never wait on it |
+| `mix lagrange.ship BRANCH...` | land each finished lane that merges and compiles at once; queue the prepush after, never wait on it; the platform's own, a product runs `mix gatehouse.hotfix.land BRANCH...` |
 | `mix gatehouse.hotfix.land [--dry-run] [--run-tests]` | land the checked-out fix on `main` in minutes, the default route of `references/playbooks.md`, "Hotfixes"; never a plain `git push` |
-| `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
+| `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push; the platform's own, a product runs `mix gatehouse.hotfix.land BRANCH...` |
 | `mix gatehouse.openspec.task_commit CHANGE --ticked` | a lane's one commit at its end, of every task the staged `tasks.md` ticks (`CHANGE TASK`: one task, the runner's shape and a lane's checkpoint) |
 | `mix precommit` | the one gate of a lane, run once on the head when its tasks are committed; a lane task commit runs only the guards, and an orchestrator commit runs it in the `pre-commit` hook on the staged tree, reusing step passes by key |
 | `mix check` | the whole-tree proof the check host runs after each move of main, never before a landing |
@@ -175,7 +175,7 @@ systemctl for a recurring act is the finding to fix.
 | Act | Command |
 |---|---|
 | start a lane on a change | `mix gatehouse.lane.new NAME --change CHANGE [--after PRED]`: claims the change, fetches the base, clones deps and build; `--after PRED` starts a continuation at `lane/PRED`'s pushed tip while main does not hold it |
-| land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME`, a first conflict relaunches the lane once, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
+| land handed-back lanes | the steward, with `lane_reports:` in the host profile: each `NAME-DONE SHA` report goes through `mix lagrange.ship lane/NAME` (a product: `mix gatehouse.hotfix.land lane/NAME`), a first conflict relaunches the lane once, anything else opens `lane_land:NAME`; by hand `mix lagrange.ship lane/A lane/B ...` |
 | land a single fix | `mix gatehouse.hotfix.land` |
 | land a batch of finished lane branches, conflicts skipped and named | `mix gatehouse.hotfix.land BRANCH...` from a clean clone |
 | land converged loop runs | nothing: the land queue lands each converged task; `status` lists unlanded hand-back branches and the watch raises `handback:BRANCH` after 30 minutes |

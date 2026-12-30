@@ -11,7 +11,8 @@ defmodule Ops.Ship do
   chain on a scratch database (`mix test --exclude test`, the test kit's
   template build) and a red names the migration it broke at
   (`coding-loop/FR-10242`); it commits the regenerated Ash sections
-  (`gates/FR-2000`), then the static steps (`gates/FR-1992`); a green
+  (`gates/FR-2000`), then the static steps (`gates/FR-1992`) and the commit
+  hook's two guards as an agent's work (`landing/FR-012`); a green
   head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
@@ -158,7 +159,8 @@ defmodule Ops.Ship do
          :ok <- compile(ctx, branch),
          :ok <- chain(ctx, main),
          :ok <- ash_sections(ctx),
-         :ok <- static(ctx, branch) do
+         :ok <- static(ctx, branch),
+         :ok <- guards(ctx, main, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
   end
@@ -286,6 +288,14 @@ defmodule Ops.Ship do
 
       status ->
         {:red, "`mix gatehouse.static` exited #{status} for #{branch}; its output is above"}
+    end
+  end
+
+  # landing/FR-012
+  defp guards(ctx, main, branch) do
+    case Gatehouse.Landing.guards(ctx.dir, main, ctx.mix, Land.child_env(ctx.env)) do
+      :ok -> :ok
+      {:error, found} -> {:red, "#{branch} changes protected paths:\n" <> found}
     end
   end
 

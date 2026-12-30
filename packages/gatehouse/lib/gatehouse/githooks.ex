@@ -7,10 +7,7 @@ defmodule Gatehouse.Githooks do
   @source Path.expand("../..", __DIR__)
 
   @doc "The hooks directory of the `gatehouse` the current Mix project resolved."
-  def dir do
-    package = Mix.Project.deps_paths()[:gatehouse] || Path.dirname(Mix.Project.project_file())
-    Path.join(package, "priv/githooks")
-  end
+  def dir, do: Path.join(package(), "priv/githooks")
 
   @doc """
   The hooks directory that holds the message hook alone (`verification/FR-1425`):
