@@ -27,6 +27,13 @@ defmodule Lagrange.Loop.StatusMetricsTest do
              "2 closed, 40000 tokens (input 39900, cache-creation 0, cache-read 0, output 100), $0.4"
   end
 
+  # guards: coding-loop/FR-034 a turn that ended before its edits were counted leaves `edited` empty.
+  test "a turn with no edit figure leaves the metrics readable" do
+    turn = fn edited, n -> ev("turn", %{"edited" => edited, "before_first_edit" => n}, "s") end
+    text = Status.format([], [], Status.metrics([turn.(nil, 5), turn.(true, 7)]))
+    assert text =~ "ramp-up 12 re-read"
+  end
+
   @tag scenario: "coding-loop/FR-034/S2"
   test "one of ten restarts converged names the restart rule" do
     events =

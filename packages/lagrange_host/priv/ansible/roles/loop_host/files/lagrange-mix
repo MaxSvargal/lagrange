@@ -587,7 +587,10 @@ esac
 urgent=""
 [ "${LAGRANGE_MIX_URGENT:-}" != 1 ] || [ "$class" != land ] || urgent=--urgent
 vm=""
-case "$task: ${args[*]-} " in lagrange.loop:* | gatehouse.lane.push:* | gatehouse.handback:*" --cheap "*) vm=1 ;; esac
+# A landing pushes to the repository's main, which no seat's clone can (coding-loop/FR-12438).
+case "$task: ${args[*]-} " in
+  lagrange.loop:* | gatehouse.lane.push:* | gatehouse.hotfix.land:* | lagrange.ship:* | gatehouse.handback:*" --cheap "*) vm=1 ;;
+esac
 light=1
 case "$task: ${args[*]-} " in lagrange.loop:* | *" prepush "* | *" gatehouse.heavy "*) light="" ;; esac
 

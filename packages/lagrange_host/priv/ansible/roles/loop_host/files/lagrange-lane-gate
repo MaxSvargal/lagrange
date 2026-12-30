@@ -2956,6 +2956,26 @@ if [ -n "$lock_hash" ] && { [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.l
   [ ! -d "$clone/deps" ] || printf '%s\n' "$lock_hash" 2>/dev/null > "$clone/deps/.lock-hash" || true
 fi
 
+# A run that compiled with its deps elsewhere (a cache keyed by the lock) leaves the build's `priv`, `include` and `src`
+# linked there; Mix never links an unchanged dep again, so the link dangles once the disk keeper removes that cache and
+# every later compile here that reads a dep's file fails. The seat's build reads the seat's own deps (deployment/FR-12276).
+# shellcheck disable=SC2016
+"$LANE_GATE_AS" -e -s sh -c 'cd "$1" || exit 0
+n=0
+for link in _build/*/lib/*/priv _build/*/lib/*/include _build/*/lib/*/src; do
+  [ -L "$link" ] || continue
+  leaf="${link##*/}" app="${link%/*}"
+  app="${app##*/}"
+  case "$(readlink "$link")" in
+    "../../../../deps/$app/$leaf") continue ;;
+    */deps/"$app/$leaf") ;;
+    *) continue ;;
+  esac
+  [ -e "deps/$app/$leaf" ] && ln -sfn "../../../../deps/$app/$leaf" "$link" && n=$((n + 1))
+done
+[ "$n" -eq 0 ] || printf "lane-gate: %s links of the build led to deps outside this seat; they lead to its own now\n" "$n"' \
+  sh "$clone" < /dev/null || true
+
 # A row's assets are prepared by the browser preparer of the loop checkout's prepush (deployment/FR-358): npm ci only
 # when the lock file's hash moved since this seat's last good run or node_modules is gone, then the browser the
 # installed Playwright pins. A failed step is named in the run log and the gate runs on (deployment/FR-496).
