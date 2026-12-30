@@ -7,8 +7,8 @@ defmodule Gatehouse.Tests.Recorder do
 
   A file is recorded once every test module it defines has finished, at least one of its tests
   passed and none failed, a second after its last module ended, so a run that is stopped or
-  killed later keeps the passes of the files it finished; the end of the suite records the
-  rest, and a file that fails after its pass was recorded loses it (`testing/FR-2045`).
+  killed later keeps the passes, skips and times of the files it finished; the end of the suite
+  records the rest, and a file that fails after its pass was recorded loses it (`testing/FR-2045`).
   A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
   part, and is recorded once both parts have passed. A file every test of which was excluded or
   skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
@@ -82,6 +82,7 @@ defmodule Gatehouse.Tests.Recorder do
        pending: %{},
        flushing?: false,
        recorded: MapSet.new(),
+       timed: MapSet.new(),
        env: nil,
        interrupted?: false
      }}
@@ -164,9 +165,11 @@ defmodule Gatehouse.Tests.Recorder do
 
   defp schedule(acc), do: acc
 
-  # Every loaded module by the file that defines it.
+  # Every loaded module by the file that defines it, without the module the compiler itself
+  # loads to evaluate a file.
   defp loaded_modules do
     for {module, _} <- :code.all_loaded(),
+        function_exported?(module, :__info__, 1),
         source = module.module_info(:compile)[:source],
         reduce: %{} do
       acc -> Map.update(acc, Path.expand(to_string(source)), [module], &[module | &1])
@@ -178,7 +181,7 @@ defmodule Gatehouse.Tests.Recorder do
   defp done?(file, modules, finished) do
     defined =
       case File.read(file) do
-        {:ok, source} -> length(Regex.scan(~r/^\s*defmodule\s/m, source))
+        {:ok, source} -> defined(Code.string_to_quoted(source))
         {:error, _} -> 0
       end
 
@@ -188,22 +191,34 @@ defmodule Gatehouse.Tests.Recorder do
       |> Enum.all?(&MapSet.member?(finished, &1))
   end
 
+  # The modules a source defines at its load: none of a string's or a `quote`'s.
+  defp defined({:ok, ast}) do
+    {_ast, count} =
+      Macro.prewalk(ast, 0, fn
+        {:quote, _, _}, count -> {nil, count}
+        {:defmodule, _, [_name, _body]} = node, count -> {node, count + 1}
+        node, count -> {node, count}
+      end)
+
+    count
+  end
+
+  defp defined({:error, _}), do: 0
+
   defp record_now(%{run: run} = acc, file) do
-    entry = acc.files[file]
+    done = Map.take(acc.files, [file])
     key = run.keys[file]
+    held? = key != nil and Gatehouse.Tests.Store.passed?(run.store, key)
+    env = acc.env || Gatehouse.Tests.HostEnvironment.capture(run.root)
 
-    cond do
-      !(entry && key && entry.failed == 0 && entry.passed > 0) ->
-        acc
+    record_times(run, done, acc)
+    unless held?, do: record_passes(run, done, env)
 
-      Gatehouse.Tests.Store.passed?(run.store, key) ->
-        acc
+    acc = %{acc | env: env, timed: MapSet.put(acc.timed, file)}
 
-      true ->
-        env = acc.env || Gatehouse.Tests.HostEnvironment.capture(run.root)
-        record_pass(run, file, key, entry, env)
-        %{acc | env: env, recorded: MapSet.put(acc.recorded, file)}
-    end
+    if key != nil and not held? and Enum.any?(done, fn {_file, entry} -> passed?(entry) end),
+      do: update_in(acc.recorded, &MapSet.put(&1, file)),
+      else: acc
   end
 
   defp outcome(nil), do: :passed
@@ -281,7 +296,7 @@ defmodule Gatehouse.Tests.Recorder do
 
   defp finish(%{run: run, files: files} = acc) do
     forget_failed(run, files, acc.recorded)
-    record_times(run, files, acc, acc.tests)
+    record_times(run, Map.drop(files, MapSet.to_list(acc.timed)), acc)
     record_failures(run.store, run.root, files)
 
     failed_keys =
@@ -292,7 +307,7 @@ defmodule Gatehouse.Tests.Recorder do
     write_misses(run, missed)
     record_flakes(run, missed, acc.failed)
     record_runs(run, acc.tests)
-    record_passes(run, files)
+    record_passes(run, files, acc.env || Gatehouse.Tests.HostEnvironment.capture(run.root))
   end
 
   defp forget_failed(run, files, recorded) do
@@ -314,8 +329,8 @@ defmodule Gatehouse.Tests.Recorder do
     Gatehouse.Tests.FlakeRate.record_runs(run.store, counts, Date.utc_today())
   end
 
-  defp record_times(run, files, %{times: times, loads: loads}, tests) do
-    for {file, named} <- tests do
+  defp record_times(run, files, %{times: times, loads: loads, tests: tests}) do
+    for {file, named} <- Map.take(tests, Map.keys(files)) do
       Gatehouse.Tests.Store.record_test_durations(
         run.store,
         Path.relative_to(file, run.root),
@@ -325,8 +340,7 @@ defmodule Gatehouse.Tests.Recorder do
     end
 
     for {file, entry} <- files,
-        not narrowed?(entry),
-        entry.passed > 0 and entry.failed == 0,
+        passed?(entry),
         ms = times[file] do
       tier = if "global" in entry.passed_parts, do: :machine_global, else: :plain
 
@@ -363,14 +377,9 @@ defmodule Gatehouse.Tests.Recorder do
     if flakes != [], do: Gatehouse.Tests.Flake.record(run.root, "recorder", flakes)
   end
 
-  defp record_passes(run, files) do
-    store = run.store
-    env = Gatehouse.Tests.HostEnvironment.capture(run.root)
-
+  defp record_passes(run, files, env) do
     for {file, entry} <- files,
-        not narrowed?(entry),
-        entry.failed == 0,
-        entry.passed > 0,
+        passed?(entry),
         key = run.keys[file] do
       record_pass(run, file, key, entry, env)
     end
@@ -381,10 +390,11 @@ defmodule Gatehouse.Tests.Recorder do
         entry.skipped > 0,
         "global" not in entry.parts,
         key = run.keys[file] do
-      Gatehouse.Tests.Store.record_skip(store, key)
+      Gatehouse.Tests.Store.record_skip(run.store, key)
     end
   end
 
+  defp passed?(entry), do: entry.passed > 0 and entry.failed == 0 and not narrowed?(entry)
   defp narrowed?(entry), do: Map.get(entry, :narrowed?, false)
 
   # A file part that failed gets a failure record, and a part that passed

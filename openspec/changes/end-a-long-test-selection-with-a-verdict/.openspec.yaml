@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-30
+status: draft
+metric: selection_gates_ended_without_a_verdict lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

@@ -304,16 +304,18 @@ defmodule Gatehouse.Tests.Store do
 
   @doc """
   Copies into `store` each pass `source` holds that `store` lacks, reading
-  `source` and never writing it (`testing/FR-2079`). `source` is a directory,
-  or `HOST:PATH` read over ssh. `{:ok, merged}`, or `{:unreachable, why}`
+  `source` and never writing it (`testing/FR-2079`), under the time `source`
+  recorded it, so two stores reading each other still prune it. `source` is a
+  directory, or `HOST:PATH` read over ssh. `{:ok, merged}`, or `{:unreachable, why}`
   when it cannot be listed.
   """
   @spec merge_shared(Path.t(), String.t()) ::
           {:ok, non_neg_integer()} | {:unreachable, String.t()}
   def merge_shared(store, source) do
     with {:ok, keys} <- shared_keys(source) do
-      fresh = for key <- keys, key =~ @key_name, not passed?(store, key), do: key
-      Enum.each(fresh, &record(store, &1))
+      fresh = for {key, _at} = row <- keys, key =~ @key_name, not passed?(store, key), do: row
+      File.mkdir_p!(store)
+      Enum.each(fresh, fn {key, at} -> File.touch!(Path.join(store, key), at) end)
       {:ok, length(fresh)}
     end
   end
@@ -327,18 +329,33 @@ defmodule Gatehouse.Tests.Store do
 
   defp local_keys(dir) do
     case File.ls(dir) do
-      {:ok, names} -> {:ok, names}
-      {:error, reason} -> {:unreachable, "#{dir}: #{:file.format_error(reason)}"}
+      {:ok, names} ->
+        stats = Enum.map(names, &{&1, File.stat(Path.join(dir, &1), time: :posix)})
+        {:ok, for({name, {:ok, %{type: :regular, mtime: at}}} <- stats, do: {name, at})}
+
+      {:error, reason} ->
+        {:unreachable, "#{dir}: #{:file.format_error(reason)}"}
     end
   end
 
   defp remote_keys(host, path) do
-    args = ~w(-o BatchMode=yes -o ConnectTimeout=5) ++ [host, "ls", "-1", "--", path]
+    list = "find #{path}/ -maxdepth 1 -type f -printf '%Ts %f\\n'"
+    ssh = ~S(exec ssh -o BatchMode=yes -o ConnectTimeout=5 "$@" < /dev/null)
 
-    case System.cmd("ssh", args, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, String.split(out, "\n", trim: true)}
+    case System.cmd("sh", ["-c", ssh, "sh", host, list],
+           env: Gatehouse.Config.child_env(),
+           stderr_to_stdout: true
+         ) do
+      {out, 0} -> {:ok, out |> String.split("\n", trim: true) |> Enum.flat_map(&timed_key/1)}
       {out, _} -> {:unreachable, "#{host}:#{path}: #{String.trim(out)}"}
     end
+  end
+
+  defp timed_key(line) do
+    with [at, key] <- String.split(line, " ", parts: 2),
+         {at, ""} <- Integer.parse(at),
+         do: [{key, at}],
+         else: (_ -> [])
   end
 
   @doc "Removes keys recorded more than `days` days ago; returns how many."
