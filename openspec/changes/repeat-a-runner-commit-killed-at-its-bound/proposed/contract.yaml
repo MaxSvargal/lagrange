@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12439/S1
+    test: packages/lagrange_loop/test/lagrange/loop/git_timeout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12439/S2
+    test: packages/lagrange_loop/test/lagrange/loop/git_timeout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12439/S3
+    test: packages/lagrange_loop/test/lagrange/loop/git_timeout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10319/S1
+    test: packages/lagrange_loop/test/lagrange/loop/git_timeout_test.exs
+    app: lagrange_loop

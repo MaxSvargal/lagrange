@@ -6503,7 +6503,6 @@ defmodule Lagrange.Loop.Runner do
 
         # A hook that refused or outran its bound: the kept diff stays under `ref`.
         {:error, reason} ->
-          :ok = Git.unlock(wt)
           :ok = Worktree.clear(wt)
           {:error, "the split's commit was refused: #{one_line(reason)}"}
       end

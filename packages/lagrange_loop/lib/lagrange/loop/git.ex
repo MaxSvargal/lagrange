@@ -10,20 +10,34 @@ defmodule Lagrange.Loop.Git do
   @sha ~r/\A[0-9a-f]{40}\z/
   @run_key {__MODULE__, :run}
   @network ~w(fetch ls-remote push pull clone)
+  @hook_log "gatehouse-commit.log.step"
 
   @doc """
   Runs git in `dir`; `{:ok, trimmed output}` (untrimmed with `trim: false`) or
   `{:error, {status, output}}`. A call over `:timeout` seconds (default 120 for
-  a network verb, else 600) is killed and exits 124.
+  a network verb, 3600 for a runner's commit, whose hook compiles first, else
+  600) is killed and exits 124. A runner's commit (`runner_env/0`) killed so is
+  made once more (`coding-loop/FR-12439`).
   """
   @spec run(Path.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, {integer(), String.t()}}
   def run(dir, args, opts \\ []) do
     env = Keyword.get(opts, :env, [])
+    commit? = hd(args) == "commit" and hd(@runner_env) in env
     args = run_trailer(args, env)
+    opts = Keyword.put_new_lazy(opts, :timeout, fn -> timeout(args, commit?) end)
 
+    with {:error, {124, _}} when commit? <- call(dir, args, env, opts),
+         :ok <- unlock(dir),
+         {:error, {124, out}} <- call(dir, args, env, opts),
+         :ok <- unlock(dir) do
+      {:error, {124, out <> hook_said(dir)}}
+    end
+  end
+
+  defp call(dir, args, env, opts) do
     git = Gatehouse.Config.override(:git) || Gatehouse.Executable.command("git")
-    seconds = Keyword.get_lazy(opts, :timeout, fn -> timeout(args) end)
+    seconds = opts[:timeout]
 
     case Lagrange.Loop.Spawn.cmd(git, ["-C", dir | args],
            env: env,
@@ -42,7 +56,20 @@ defmodule Lagrange.Loop.Git do
   end
 
   # coding-loop/FR-10319: no git call holds a watch tick past its bound.
-  defp timeout(args), do: if(Enum.any?(args, &(&1 in @network)), do: 120, else: 600)
+  defp timeout(_args, true), do: 3600
+  defp timeout(args, _commit?), do: if(Enum.any?(args, &(&1 in @network)), do: 120, else: 600)
+
+  # The hook writes what its guards print to a file of the git directory, not to git's output.
+  defp hook_said(dir) do
+    with {:ok, log} <-
+           run(dir, ["rev-parse", "--path-format=absolute", "--git-path", @hook_log]),
+         {:ok, said} <- File.read(log) do
+      "\nthe commit hook's last lines:\n" <>
+        (said |> String.split("\n", trim: true) |> Enum.take(-5) |> Enum.join("\n"))
+    else
+      _ -> ""
+    end
+  end
 
   @doc "As `run/3`, raising on a failure."
   @spec run!(Path.t(), [String.t()], keyword()) :: String.t()
