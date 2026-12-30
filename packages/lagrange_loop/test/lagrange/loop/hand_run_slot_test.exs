@@ -319,6 +319,8 @@ defmodule Lagrange.Loop.HandRunSlotTest do
 
   defp code_loops(bin), do: Enum.filter(calls(bin), &(&1 =~ "lagrange-loop-"))
 
+  if System.find_executable("flock") == nil, do: @tag(skip: "a pool slot's lock is flock(1)")
+
   test "the slot that frees goes to the answered run, and the new change waits", %{dir: dir} do
     %{root: root, bin: bin, pool: pool, run: run} = full = full_pool!(dir)
 
@@ -333,6 +335,8 @@ defmodule Lagrange.Loop.HandRunSlotTest do
     assert [{"c", reason}] = decision.waiting
     assert reason =~ "1 due to a waiting start"
   end
+
+  if System.find_executable("flock") == nil, do: @tag(skip: "a pool slot's lock is flock(1)")
 
   test "an answer in its backoff keeps the slot that frees", %{dir: dir} do
     %{root: root, bin: bin, pool: pool, run: run} = full = full_pool!(dir)

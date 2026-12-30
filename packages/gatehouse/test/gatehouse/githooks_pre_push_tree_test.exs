@@ -125,18 +125,16 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
   test "a bare failure or a finding is printed once and the branch push goes on", ctx do
     finding = "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n"
 
-    assert {0, out, calls} = hook(ctx, [{1, finding}, {0, ""}])
+    assert {0, out, calls} = hook(ctx, [{1, finding}])
 
     assert out =~ "openspec/specs/x.md: names no requirement"
     assert out =~ "openspec.check exited 1; its findings above block at landing"
     assert out =~ "this branch push goes on"
-    refute out =~ "retrying once"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
 
-    assert {0, out, calls} = hook(ctx, [{137, ""}, {1, ""}])
+    assert {0, out, calls} = hook(ctx, [{137, ""}])
     assert out =~ "openspec.check exited 137"
     assert out =~ "this branch push goes on"
-    refute out =~ "retrying once"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
   end
 

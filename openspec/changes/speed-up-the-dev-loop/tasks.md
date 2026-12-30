@@ -58,7 +58,7 @@ Starts after `LagrangeHost.Molecule.reaches/3` (`spend-fewer-heavy-runs` task 3.
   Fault-injection: ops/lib/lanes.ex -- made `file_inputs/3` return `fallback` for every file under `{:scenario, fallback}` instead of the scenario's inputs, so a Molecule file keys over all of `priv/ansible`
   Caught-by: ops/test/tier_inputs_test.exs -- "testing/FR-1072/S4 a lane's pass holds on a merge that moved only roles it does not reach"
 - [x] 7.3 With the orchestrator's go-ahead, land a lane that ran `mix test.tiers` for one scenario after a `main` change to an unreached role. Done when the landing's log prints the lane's file as recorded passing. Needs a Docker-heavy run. {no-behavior: moved to verify-finished-changes-on-their-hosts}
-  Moved: to task 116.1 of `verify-finished-changes-on-their-hosts`; it was not run here.
+  Moved: to task 117.1 of `verify-finished-changes-on-their-hosts`; it was not run here.
 
 ## 8. Light runs wait for a heavy run (`testing/FR-935`)
 
@@ -100,17 +100,17 @@ The gain is unmeasured. Task 9.2 measures it.
   Fault-injection: ops/lib/consumer_guards.ex -- made a `{:test, path}` check never report a missing file; ops/lib/canary.ex, made the `test` step never look for unmirrored guards.
   Caught-by: ops/test/consumer_guards_test.exs -- "testing/FR-1075/S1 a row with no platform check" and "testing/FR-1075/S2 an unmirrored guard fails in the canary".
 - [x] 10.6 Read the first three red landings after 10.3 lands and record each one's minutes to its first failure in design.md Open Questions. Done when design.md holds the three numbers. {no-behavior: moved to verify-finished-changes-on-their-hosts}
-  Moved: to task 116.2 of `verify-finished-changes-on-their-hosts`; it was not run here.
+  Moved: to task 117.2 of `verify-finished-changes-on-their-hosts`; it was not run here.
 
 ## 11. Whole change
 
 - [x] 11.1 Hand the orchestrator two landings in a row whose only difference is a file under `docs/`. Done when the second landing's log prints `0 of N test files selected` for the plain lanes and every gate tier lane prints that its tagged files are recorded passing. {tier: standard} {no-behavior: moved to verify-finished-changes-on-their-hosts}
-  Moved: to task 116.3 of `verify-finished-changes-on-their-hosts`; it was not run here.
+  Moved: to task 117.3 of `verify-finished-changes-on-their-hosts`; it was not run here.
 
 ## 12. Slow spots measured on 2026-11-07 and 2026-11-08
 
 - 12.1 Dropped 2026-11-10: superseded by the breakdown of the 2577 s server prepush of `fef32648` (MEASURED 2026-11-09) in `slim-the-docker-tier` design.md, "The rest of the prepush wall", which its task 17.2 records in `docs/agents/measurements.md`.
 - [x] 12.2 Find why Axonn's `version_agent_prompts_test.exs` took 1339 s (MEASURED 2026-11-08), by running it with the per-test timings, and fix the cause in the test or the platform kit it calls. Verify: the file runs in under a tenth of the time, or the cause and the decision to keep it are recorded; oracle: the same assertions still run. {no-behavior: moved to verify-finished-changes-on-their-hosts}
-  Moved: to task 116.4 of `verify-finished-changes-on-their-hosts`; it was not run here.
+  Moved: to task 117.4 of `verify-finished-changes-on-their-hosts`; it was not run here.
 - [x] 12.3 Measure an agent's `mix precommit` cost per task over one week of the loop's ledger (wall time and CPU), and cut the largest step, or record why not. Verify: the before and after figures are in `docs/agents/measurements.md`. {no-behavior: moved to verify-finished-changes-on-their-hosts}
-  Moved: to task 116.5 of `verify-finished-changes-on-their-hosts`; it was not run here.
+  Moved: to task 117.5 of `verify-finished-changes-on-their-hosts`; it was not run here.

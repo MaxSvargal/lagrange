@@ -34,7 +34,7 @@
 
 - [x] 2.1 Record the harness's usage-limit and rate-limit `result` events from a real run as fixtures, and classify them in `Cli.Events` as refused for `:quota` and `:rate_limit` with the reset time; verify `model-access/FR-066/S1` and `S2`; check on the recording whether the harness retries a usage limit past `no_output_deadline_ms/0`, and if it does, read the limit from the stream before the deadline; oracle: matching only `API Error: NNN`, as `result_refusal/1` does now, classifies S1 as a success.
   Verify: `usage_limit_test.exs` of `packages/lagrange_model_access` (S1, S2), on lines written from the harness's own texts.
-  Moved: the recording of a real limit, and whether the harness retries past `no_output_deadline_ms/0`, to task 115.1 of `verify-finished-changes-on-their-hosts`.
+  Moved: the recording of a real limit, and whether the harness retries past `no_output_deadline_ms/0`, to task 116.1 of `verify-finished-changes-on-their-hosts`.
   Fault-injection: packages/lagrange_model_access/lib/lagrange/model_access/cli/events.ex:740 -- `UsageLimit.refusal` replaced by `:not_a_refusal`, so an unmarked limit line is an answer
   Caught-by: packages/lagrange_model_access/test/lagrange/model_access/cli/usage_limit_test.exs:32 -- "a usage limit with a reset time is refused for quota until then" and two more read a success
 - [x] 2.2 Add holds (target, reason, setter, lift) listed in `status`, and `pause` and `resume` with `LOOP` and `--all`, taking effect between steps like `stop`, keeping the loop's process, and `resume` refusing an agent actor; verify `coding-loop/FR-011/S1` to `S4`; oracle: resuming without reading `GATEHOUSE_ACTOR` lifts S4's pause.
