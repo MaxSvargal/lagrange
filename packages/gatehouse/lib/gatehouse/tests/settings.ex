@@ -27,7 +27,8 @@ defmodule Gatehouse.Tests.Settings do
   (`[{key, matcher, replacement}]`, none) names the helpers
   `Gatehouse.Tests.RetiredHelpers` holds to their rows (`testing/FR-1838`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
-  reach (`testing/FR-1296`).
+  reach (`testing/FR-1296`). `closure:` (`:node`, or `:module`) is the closure mode when
+  `GATEHOUSE_CLOSURE` names none (`testing/FR-1298`).
 
   `scenario_tags:` (`[:scenario]`) names the tags that carry a test's scenario ids,
   the one vocabulary of the results and the archive check: unset, they are
@@ -85,6 +86,7 @@ defmodule Gatehouse.Tests.Settings do
     long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
+    closure: :node,
     partitions: :auto,
     scenario_tags: [:scenario],
     scenario_results: nil,
@@ -123,6 +125,7 @@ defmodule Gatehouse.Tests.Settings do
     long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
+    closure: :node,
     fixture_builders: [],
     retired_helpers: [],
     partitions: :auto,
@@ -184,6 +187,7 @@ defmodule Gatehouse.Tests.Settings do
       long_pole: long_pole!(section[:long_pole]),
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
+      closure: closure!(section[:closure]),
       partitions: partitions!(section[:partitions]),
       scenario_tags: section[:scenario_tags] || key_tags(section) -- [:subject],
       scenario_results: section[:scenario_results],
@@ -227,6 +231,12 @@ defmodule Gatehouse.Tests.Settings do
 
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)
+
+  defp closure!(mode) when mode in [:node, :module], do: mode
+
+  defp closure!(other) do
+    raise ArgumentError, "tests: [closure:] must be :node or :module, got: #{inspect(other)}"
+  end
 
   # testing/FR-1418: a full run's partition count, a positive integer or `:auto`.
   defp partitions!(count) when (is_integer(count) and count > 0) or count == :auto, do: count

@@ -16,6 +16,7 @@ defmodule Gatehouse.Tests.NodeKeyTest do
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
+  alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -249,10 +250,11 @@ defmodule Gatehouse.Tests.NodeKeyTest do
   end
 
   test "GATEHOUSE_CLOSURE names the mode, the function-level closure by default" do
-    assert Closure.mode(nil) == :node
-    assert Closure.mode("module") == :module
-    assert Closure.mode("node") == :node
-    assert_raise ArgumentError, ~r/node or module/, fn -> Closure.mode("nodes") end
+    settings = Settings.build("/none", [])
+    assert Closure.mode(settings, nil) == :node
+    assert Closure.mode(settings, "module") == :module
+    assert Closure.mode(settings, "node") == :node
+    assert_raise ArgumentError, ~r/node or module/, fn -> Closure.mode(settings, "nodes") end
   end
 
   @tag scenario: "testing/FR-003/S6"

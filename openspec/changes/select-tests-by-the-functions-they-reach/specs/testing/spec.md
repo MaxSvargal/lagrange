@@ -169,16 +169,22 @@ module's docs and types) or `<path>: body`.
 
 ### Requirement: `testing/FR-1298` - the narrower reach is checked against injected faults and has a way back
 
+The function-level reach of `testing/FR-1296` SHALL be the default, and
 `GATEHOUSE_CLOSURE=module` SHALL make the closure, the key and
 `mix gatehouse.affected` use the module-level reach of `testing/FR-001`.
+A project SHALL be able to name its own default in `.gatehouse.exs`, `tests:
+[closure: :module]` or `[closure: :node]`; the variable SHALL win over it.
 `mix gatehouse.reach.replay --count N --seed S` SHALL pick `N` function
 nodes at random from the nodes the tests reach, and for each one inject a
 fault that raises at the start of every clause and run the test files that
 the module-level closure selects for that file and the node selection does
-not. Each one that fails SHALL run again alone under the same fault, and one
-that fails again SHALL run alone without it. The replay SHALL report every
-one that failed twice under the fault and passed without it, naming the
-function and the test file. A test file that passes its second run under the
+not, at most `--tests K` of them (40), drawn with the seed. Those that fail
+SHALL run again without the fault: one that fails there too SHALL be named as
+broken and SHALL run under no later fault. The others SHALL run again under
+the same fault. The replay SHALL report every one that failed twice under the
+fault and passed without it, naming the function and the test file. No fault
+SHALL start once `--minutes M` (25) have passed, and the report SHALL say how
+many functions it tried. A test file that passes its second run under the
 fault SHALL be named as not repeated and SHALL NOT count as a miss. The
 replay SHALL exit non-zero when it reports a miss,
 and SHALL restore every file it changed whatever the outcome. A closure

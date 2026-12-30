@@ -139,7 +139,7 @@ defmodule Gatehouse.Tests.Closure do
     }
 
     graph =
-      case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
+      case Keyword.get_lazy(opts, :mode, fn -> mode(settings) end) do
         :module -> build_modules(graph, files, sources, scanned, hashes, opts)
         :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
       end
@@ -199,12 +199,13 @@ defmodule Gatehouse.Tests.Closure do
       Enum.flat_map(files, &Map.get(deps.files, &1, []))
   end
 
-  # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:module`
-  # for `module`, `:node` for `node` or when unset. Public for its test.
+  # The closure mode `GATEHOUSE_CLOSURE` names, else the one of the settings
+  # (`testing/FR-1298`). Public for its test.
   @doc false
-  def mode(value \\ Gatehouse.Config.env("GATEHOUSE_CLOSURE")) do
+  def mode(settings, value \\ Gatehouse.Config.env("GATEHOUSE_CLOSURE")) do
     case value do
-      v when v in [nil, "", "node"] -> :node
+      v when v in [nil, ""] -> settings.closure
+      "node" -> :node
       "module" -> :module
       other -> raise ArgumentError, "GATEHOUSE_CLOSURE is node or module, got #{inspect(other)}"
     end

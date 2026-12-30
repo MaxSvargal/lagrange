@@ -255,10 +255,11 @@ from them; `mix gates.check` fails on a step with no fix.
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
 - **A test's key covers its closure** (`testing/FR-003`): under the
-  default `GATEHOUSE_CLOSURE=module`, the bytes of every file it reaches;
-  under `GATEHOUSE_CLOSURE=node`, the hash of every function, body,
+  default `GATEHOUSE_CLOSURE=node`, the hash of every function, body,
   attribute and docs node it reaches, plus its leaf files, the globals,
-  its app's `mix.exs` and helper (`testing/FR-1297`). The mode is in the
+  its app's `mix.exs` and helper (`testing/FR-1297`); under
+  `GATEHOUSE_CLOSURE=module` or `tests: [closure: :module]`, the way back, the bytes of every file it
+  reaches. The mode is in the
   key, so a pass under one mode is never read under the other
   (`testing/FR-1298`). (check: packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs)
 - **`prepush` pools the open changes' contract graders and the CI-only
