@@ -8,8 +8,8 @@ defmodule Lagrange.Loop.Preflight do
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides
-  `lagrange-lane-protocol` (`coding-loop/FR-144`) and keeps no platform skill
-  that differs from the pinned copy (`Lagrange.Loop.Skills.drifted/1`), and
+  `lagrange-lane-protocol` (`coding-loop/FR-144`; a platform skill it keeps
+  that differs from the pinned copy only warns, `coding-loop/FR-12440`), and
   no hand-back branch that
   can land carries a change (`coding-loop/FR-10011`,
   `coding-loop/FR-10159`; `start.carry` is `Gatehouse.OpenSpec.Carried.loop_start/2`
@@ -102,11 +102,14 @@ defmodule Lagrange.Loop.Preflight do
 
   @doc """
   The start checks that need no change (`coding-loop/FR-148`), in order, each
-  `{name, :ok | :unknown | {:error, reasons}}`: the base ref, the tools, the
+  `{name, :ok | :unknown | {:warning | :error, reasons}}`: the base ref, the tools, the
   coder's environment, the loop's database, the lane protocol and the agent
-  CLI's sign-in from `start.sign_ins`, `:unknown` when no account can tell.
+  CLI's sign-in from `start.sign_ins`, `:unknown` when no account can tell. A warning
+  refuses no run.
   """
-  @spec machine(map(), keyword()) :: [{String.t(), :ok | :unknown | {:error, [String.t()]}}]
+  @spec machine(map(), keyword()) :: [
+          {String.t(), :ok | :unknown | {:warning | :error, [String.t()]}}
+        ]
   def machine(start, opts \\ []) do
     database = Keyword.get(opts, :database, &database/0)
 
@@ -127,6 +130,7 @@ defmodule Lagrange.Loop.Preflight do
       {"protocol", protocol(start.root, Config.config_dir(start.config))}
     ]
     |> Enum.map(fn
+      {name, {:warning, _} = warning} -> {name, warning}
       {name, []} -> {name, :ok}
       {name, reasons} -> {name, {:error, reasons}}
     end)
@@ -282,10 +286,14 @@ defmodule Lagrange.Loop.Preflight do
   defp protocol(root, config_dir) do
     case Skills.find(root, "lagrange-lane-protocol", config_dir: config_dir) do
       {:ok, _} ->
-        for name <- Skills.drifted(root) do
-          "`.claude/skills/#{name}` differs from the pinned copy under #{Path.relative_to(Skills.platform(root), root)}: " <>
-            "refresh it with `mix gatehouse.openspec.skills` and commit, or `git rm -r .claude/skills/#{name}` so the loop links the pinned copy"
-        end
+        # coding-loop/FR-12440: an old text is no reason to stop a product's development.
+        old =
+          for name <- Skills.drifted(root) do
+            "`.claude/skills/#{name}` differs from the pinned copy under #{Path.relative_to(Skills.platform(root), root)}: " <>
+              "refresh it with `mix gatehouse.openspec.skills` and commit, or `git rm -r .claude/skills/#{name}` so the loop links the pinned copy"
+          end
+
+        if old == [], do: [], else: {:warning, old}
 
       :error ->
         [

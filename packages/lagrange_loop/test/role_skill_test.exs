@@ -130,8 +130,8 @@ defmodule Lagrange.Loop.RoleSkillTest do
              "read `#{@pinned}/lagrange-reviewer/references/code-quality.md`"
   end
 
-  @tag subject: "Lagrange.Loop.Preflight.machine/2"
-  test "a tracked platform skill that differs from the pinned copy refuses the start, naming the skill and its fix",
+  @tag scenario: "coding-loop/FR-12440/S1"
+  test "an old copy of a platform skill warns, naming the skill and its fix, and refuses no start",
        %{dir: dir} do
     root = repo!(dir, %{})
     write!(root, @pinned <> "/lagrange-lane-protocol/SKILL.md", "current\n")
@@ -143,7 +143,7 @@ defmodule Lagrange.Loop.RoleSkillTest do
     machine =
       &List.keyfind(Lagrange.Loop.Preflight.machine(start, database: fn -> :ok end), &1, 0)
 
-    assert {"protocol", {:error, [reason]}} = machine.("protocol")
+    assert {"protocol", {:warning, [reason]}} = machine.("protocol")
     assert reason =~ "`.claude/skills/lagrange-lane-protocol` differs from the pinned copy"
     assert reason =~ "mix gatehouse.openspec.skills"
     assert reason =~ "git rm -r .claude/skills/lagrange-lane-protocol"
