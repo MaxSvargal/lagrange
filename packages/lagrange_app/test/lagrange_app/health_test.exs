@@ -60,7 +60,12 @@ defmodule LagrangeApp.HealthTest do
     {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
     {:ok, port} = :inet.port(socket)
     :ok = :gen_tcp.close(socket)
-    refused = url |> URI.parse() |> Map.merge(%{host: "127.0.0.1", port: port}) |> URI.to_string()
+
+    refused =
+      url
+      |> URI.parse()
+      |> Map.merge(%{host: "127.0.0.1", port: port, query: nil})
+      |> URI.to_string()
 
     capture_log(fn ->
       Fixture.repo!(refused, queue_target: 20, queue_interval: 40, backoff_min: 10)

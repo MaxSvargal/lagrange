@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-12280/S1
+    test: test/gatehouse/githooks_commit_gate_tree_test.exs
+    app: gatehouse
+  - id: testing/FR-12280/S2
+    test: test/gatehouse/githooks_commit_gate_tree_test.exs
+    app: gatehouse

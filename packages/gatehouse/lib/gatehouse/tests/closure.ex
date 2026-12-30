@@ -214,8 +214,12 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
+  # Words of heap a node graph keeps for each file it scans.
+  @file_words 7_000
+
   defp build_nodes(%Graph{} = graph, lookup, sources, scanned, hashes, opts) do
     root = graph.root
+    min_heap = Process.flag(:min_heap_size, @file_words * length(scanned))
     {scans, raws} = reach_all(root, scanned, hashes, opts[:cache])
     wiring = wiring(root, graph.settings, opts)
 
@@ -247,6 +251,8 @@ defmodule Gatehouse.Tests.Closure do
       Enum.reduce(graph.tree, edges, fn test, edges ->
         Map.update(edges, test, sources, &(&1 ++ sources))
       end)
+
+    Process.flag(:min_heap_size, min_heap)
 
     %Graph{
       graph
@@ -822,8 +828,11 @@ defmodule Gatehouse.Tests.Closure do
   defp helper(settings, test),
     do: Settings.in_app(Settings.app_dir(settings, test), "test/test_helper.exs")
 
-  defp local_globals(%Graph{apps: apps, settings: settings}, test),
-    do: Map.fetch!(apps, Settings.app_dir(settings, test))
+  # A failed file a caller names may lie outside `graph.tests`.
+  defp local_globals(%Graph{apps: apps, root: root, settings: settings}, test) do
+    app = Settings.app_dir(settings, test)
+    Map.get_lazy(apps, app, fn -> root |> app_globals(settings, [test]) |> Map.fetch!(app) end)
+  end
 
   defp app_globals(root, settings, tests) do
     for app <- tests |> Enum.map(&Settings.app_dir(settings, &1)) |> Enum.uniq(), into: %{} do

@@ -1,4 +1,5 @@
 # protects: testing/FR-1344 - an unstaged edit stays out of the verdict, a person's red commit is refused and an unjudged run lets it through.
+# protects: testing/FR-12280 - a step's command sees none of the variables git hands its hook, and the gate's commit keeps the author.
 defmodule Gatehouse.GithooksCommitGateTreeTest do
   use ExUnit.Case, async: true
 
@@ -101,5 +102,24 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
     assert status != 0
     assert out =~ "the commit is refused"
     assert commits(fx) == "2\n"
+  end
+
+  for {route, id} <- [{"checkout", "S1"}, {"shadow worktree", "S2"}] do
+    @tag scenario: "testing/FR-12280/#{id}"
+    test "a step in the #{route} sees none of the variables of the hook", %{tmp_dir: root} do
+      fx = fixture(root)
+      stage(fx, source(:fixed))
+      shadow? = unquote(id) == "S2"
+      if shadow?, do: put!(fx.project, "lib/bad.ex", source(:bad))
+
+      assert {out, 0} = commit(fx, "orchestrator")
+
+      assert [dir] = ran(fx)
+      assert out =~ "shadow worktree" == shadow?, out
+      assert step_git_env(fx) -- Map.keys(System.get_env()) == []
+
+      author = git!(dir, ["log", "-1", "--format=%s by %an <%ae>"])
+      assert not shadow? or author == "commit gate by t <t@t>\n"
+    end
   end
 end

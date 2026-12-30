@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LaneNewPoolTest do
-  # protects: coding-loop/FR-446 a lane takes its build from the host's warm build of the base in place of the invoking checkout's; coding-loop/FR-10011 a lane for a change handed back unlanded starts at that lane's tip
+  # protects: coding-loop/FR-446 a lane takes its build from the host's warm build of the base in place of the invoking checkout's; coding-loop/FR-10011 a lane started from the hand-back that carries its change starts at that lane's tip
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -65,7 +65,8 @@ defmodule Gatehouse.OpenSpec.LaneNewPoolTest do
     assert File.read!(Path.join(path, "_build/test/marker")) == "built"
   end
 
-  test "a lane for a change handed back unlanded starts at that lane's tip", ctx do
+  test "a lane started from the hand-back that carries its change starts at that lane's tip",
+       ctx do
     origin = Path.join(ctx.dir, "origin.git")
     {_, 0} = System.cmd("git", ["init", "-q", "--bare", "-b", "main", origin])
     git!(ctx.main, ["remote", "add", "origin", origin])
@@ -80,7 +81,12 @@ defmodule Gatehouse.OpenSpec.LaneNewPoolTest do
     git!(ctx.main, ["fetch", "-q", "origin"])
 
     assert {:ok, path} =
-             LaneNew.create(ctx.main, "next", dir: ctx.wt, env: ctx.env, change: "c")
+             LaneNew.create(ctx.main, "next",
+               base: "origin/lane/prev",
+               dir: ctx.wt,
+               env: ctx.env,
+               change: "c"
+             )
 
     assert git!(path, ["rev-parse", "HEAD"]) == tip
   end
