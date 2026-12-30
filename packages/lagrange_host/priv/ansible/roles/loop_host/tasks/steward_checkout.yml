@@ -114,6 +114,8 @@
 # A failed setup is recorded, not raised: no stamp is written, so the next converge runs it again.
 - name: Dependencies are fetched and compiled as the steward when mix.lock or the checkout's commit changed
   ansible.builtin.command:
+    # The script's `$PWD` is the checkout's, not that of the converge.
+    expand_argument_vars: false
     argv:
       - "{{ lagrange_loop_as }}"
       - -n
@@ -140,7 +142,7 @@
     msg: >-
       warning: the setup of the steward's checkout {{ lagrange_steward_checkout }} failed
       with status {{ lagrange_steward_setup.rc }} and left no stamp, so the next converge runs it again:
-      {{ (((lagrange_steward_setup.stdout_lines | default([])) + (lagrange_steward_setup.stderr_lines | default([]))) | select | list)[-5:] | join(' | ') }}
+      {{ (((lagrange_steward_setup.stdout_lines | default([])) + (lagrange_steward_setup.stderr_lines | default([]))) | select | list)[-12:] | join(' | ') }}
   when:
     - lagrange_steward_setup is not skipped
     - lagrange_steward_setup.rc != 0
@@ -164,8 +166,26 @@
     dest: "{{ lagrange_steward_etc }}/steward-build.env"
     owner: "{{ lagrange_steward_file_owner }}"
     mode: "0644"
-    force: "{{ lagrange_steward_setup is skipped or lagrange_steward_setup.rc == 0 }}"
-  when: lagrange_steward_git.stat.exists
+  when:
+    - lagrange_steward_git.stat.exists
+    - lagrange_steward_setup is skipped or lagrange_steward_setup.rc == 0
+
+# Before the units are written: a host whose first build failed keeps the units it runs.
+- name: The build the units name exists, or the converge ends here
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        path=$(sed -n 's/^MIX_BUILD_PATH=//p' "$1" 2>/dev/null)
+        [ -n "$path" ] && [ -d "$path" ] && exit 0
+        echo "$1 names no build that exists (${path:-no file}): the steward's units would not start" >&2
+        exit 1
+      - sh
+      - "{{ lagrange_steward_etc }}/steward-build.env"
+  changed_when: false
+  check_mode: false
+  when: lagrange_steward_git.stat.exists and not ansible_check_mode
 
 # The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it.
 - name: The stamp records what the steward's setup ran against

@@ -173,6 +173,42 @@ mkdir -p "${MIX_BUILD_PATH:-_build/dev}/lib"
   end
 
   @tag scenario: "deployment/FR-2204/S1"
+  test "a first build that failed ends the converge before the units change, and says why",
+       %{tmp_dir: dir} do
+    write_bins(dir, %{"mix" => "#!/bin/sh\necho 'the lock names no such app' >&2\nexit 1\n"})
+    step = task("Dependencies are fetched")["ansible.builtin.command"]["argv"] |> List.last()
+    [step] = render(dir, [step], %{})
+    setup = Path.join(@loop_host, "files/lagrange-checkout-setup")
+
+    assert {out, 1} =
+             System.cmd("sh", [setup, checkout(dir), "60", step],
+               env: @unset,
+               stderr_to_stdout: true
+             )
+
+    assert ["the lock names no such app", named] = String.split(out, "\n", trim: true)
+    assert named =~ ~r/^the step 'build=.*' exited 1$/
+
+    env = task("The units run the build")
+    assert "lagrange_steward_setup is skipped or lagrange_steward_setup.rc == 0" in env["when"]
+
+    argv = task("The build the units name exists")["ansible.builtin.command"]["argv"]
+    file = Path.join(dir, "steward-build.env")
+
+    check = fn ->
+      System.cmd("sh", ["-c", Enum.at(argv, 2), "sh", file], stderr_to_stdout: true)
+    end
+
+    assert {_, 1} = check.()
+    gone = Path.join(checkout(dir), "_build/steward-gone")
+    File.write!(file, "# written\nMIX_BUILD_PATH=#{gone}\n")
+    assert {out, 1} = check.()
+    assert out =~ gone
+    File.mkdir_p!(gone)
+    assert {"", 0} = check.()
+  end
+
+  @tag scenario: "deployment/FR-2204/S1"
   test "the newest two builds stay, and an older one while a pass runs on it", %{tmp_dir: dir} do
     [one, two, three, four] =
       for n <- 1..4 do
