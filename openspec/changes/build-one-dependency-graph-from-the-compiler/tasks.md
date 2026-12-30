@@ -30,6 +30,10 @@
   Caught-by: packages/gatehouse/test/gatehouse/code_links/compile_test.exs:86 -- "a tracer that fails names the file and the compile passes"
   Fault-injection: packages/gatehouse/priv/code_links/tracer.ex:67 -- `count/4` raises on each remote call; the compile exits 0 and names the file, which gets no record
   Caught-by: packages/gatehouse/test/gatehouse/code_links/compile_test.exs:47 -- "a file the step compiles and a test file a run loads have one record each"
+- [x] 1.3 Keep the record of a file whose import defines several modules (`testing/FR-12202/S3`). The key held the import's functions in the order its modules were traced and was read back in name order, so 63 test files that import `Gatehouse.GitFixture` had a record no reader found. Rung: `case`. Oracle: a source whose import defines three modules, recorded a second time, has a record. {tier: standard} {after: 1.1}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/code_links/record_test.exs` passes, 14 tests.
+  Fault-injection: packages/gatehouse/lib/gatehouse/code_links/record.ex:475 -- `dep_hash/2` hashes the functions in the order the record holds its modules
+  Caught-by: packages/gatehouse/test/gatehouse/code_links/record_test.exs:286 -- "a file recorded twice over an unchanged import keeps its record"
 
 ## 2. The graph
 

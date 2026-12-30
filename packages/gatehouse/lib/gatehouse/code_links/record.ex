@@ -472,7 +472,7 @@ defmodule Gatehouse.CodeLinks.Record do
           kind in [:def, :defmacro],
           do: {module, kind, name, arity}
 
-    {hash(record && public), state}
+    {hash(record && Enum.sort(public)), state}
   end
 
   defp head(path, state) do
