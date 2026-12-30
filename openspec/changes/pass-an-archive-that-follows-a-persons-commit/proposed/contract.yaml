@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-12277/S1
+    test: test/gatehouse/open_spec/archive_move_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12277/S2
+    test: test/gatehouse/open_spec/archive_move_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12277/S3
+    test: test/gatehouse/open_spec/archive_move_test.exs
+    app: gatehouse_openspec
