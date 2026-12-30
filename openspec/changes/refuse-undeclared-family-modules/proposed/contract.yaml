@@ -1,0 +1,28 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-052/S1
+    test: packages/lagrange_loop/test/lagrange/loop/session_budget_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-052/S3
+    test: packages/lagrange_loop/test/lagrange/loop/session_budget_test.exs
+    app: lagrange_loop
+  - id: testing/FR-12197/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/families_test.exs
+    app: gatehouse
+  - id: testing/FR-12197/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/families_test.exs
+    app: gatehouse
+  - id: testing/FR-12197/S3
+    test: packages/gatehouse/test/gatehouse/source_rules/families_test.exs
+    app: gatehouse
+  - id: testing/FR-12198/S1
+    test: packages/gatehouse/test/gatehouse/lines_per_task_test.exs
+    app: gatehouse
+  - id: testing/FR-12199/S1
+    test: ops/test/gates/comment_budget_test.exs
+    app: ops
