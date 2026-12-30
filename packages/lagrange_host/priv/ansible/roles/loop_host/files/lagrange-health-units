@@ -7,7 +7,7 @@
 #   Without a mode it is the pass's own step and only reads what answers at once (deployment/FR-2637): failed,
 #   timers, agents, bare, lasterr, builds and fallback, each step under LAGRANGE_HEALTH_STEP_SECONDS (5); a step past
 #   it is its scope's unread file. --probe (lagrange-health-probe.service) writes what crosses the network or reads
-#   the journal: restarts, lastwarn, units, seats, killed, checkload and checkhost. --disk (lagrange-health-disk.service) writes
+#   the journal: restarts, lastwarn, units, lanes, seats, killed, checkload and checkhost. --disk (lagrange-health-disk.service) writes
 #   seatdisk. Each mode stamps DIR/.stamp-probe or DIR/.stamp-disk with the Unix time it finished; the pass writes
 #   DIR/slow-host.txt, one line "KIND DETAIL" for a stamp older than LAGRANGE_HEALTH_PROBE_BOUND (600) or
 #   LAGRANGE_HEALTH_DISK_BOUND (10800) s, and one "pass ended RESULT" when DIR/.pass-result, the last pass's
@@ -44,7 +44,8 @@
 #   account off its row's branch or holding commits its mirror lacks (deployment/FR-2767).
 #
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
-#   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
+#   loop, run and answer unit (coding-loop/FR-1957). DIR/lanes-ACCOUNT.txt names each lane whose unit last ended in a
+#   failure in the last 6 h and does not run, for the steward (deployment/FR-12293). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
 #   person alert when it is older than 10 min.
 set -uo pipefail
 
@@ -125,6 +126,22 @@ progress() {
       grep -E '\*\* \(|error|is not available' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
     printf '%s %s %s %s\n' "$u" "${n:-0}" "${last:-0}" "$line"
   done
+}
+
+# The lanes of ACCOUNT whose unit's last end of the last 6 h was a failure, but those that run again
+# (deployment/FR-12293): one line each, `UNIT TIME LINE`, LINE what the user manager said of the end.
+lanes() {
+  local account="$1" uid active
+  uid=$("${LAGRANGE_ID:-id}" -u "$account") || return 1
+  active=$(userctl "$account" list-units --state=active,activating --plain --no-legend 'lane-*.service' | awk '{ print $1 }') || return 1
+  "$journalctl" --since=-6h -o short-unix --no-pager "_UID=$uid" _COMM=systemd |
+    active=" $(tr '\n' ' ' <<<"$active")" awk '
+      $4 ~ /^lane-.*\.service:$/ && /service: (Failed with result|Deactivated successfully)/ {
+        unit = substr($4, 1, length($4) - 1)
+        sub(/\..*/, "", $1)
+        end[unit] = $5 == "Failed" ? $1 substr($0, index($0, $4) + length($4)) : ""
+      }
+      END { for (unit in end) if (end[unit] != "" && !index(ENVIRON["active"], " " unit " ")) print unit, end[unit] }'
 }
 
 # The agent sessions of the loops (deployment/FR-1686): `agents N`, the `claude` processes in a lagrange-loop- or
@@ -491,6 +508,7 @@ case "$mode" in
     for account in "$@"; do
       write "$account" restarts restarts "$account" || true
       write "$account" units progress "$account" || true
+      write "$account" lanes lanes "$account" || true
     done
     if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
       write host seats seats || true

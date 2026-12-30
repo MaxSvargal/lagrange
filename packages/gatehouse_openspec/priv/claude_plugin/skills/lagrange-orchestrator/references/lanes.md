@@ -89,6 +89,9 @@ a report ending `NAME-DONE SHA` goes through
 and one ending `NAME-FAILED REASON` opens `lane_failed:NAME` in the inbox.
 A lane that still works is offered too: the committed tip that ticks a new
 task ships by its id, the lane goes on, and `NAME.offered` holds the outcome.
+A lane the host killed before it wrote a marker is started again by
+`NAME.launch` in the worktree it had, once per kill; after two such starts in
+six hours it opens `lane_killed:NAME` instead (`coding-loop/FR-12441`).
 Never land hand-backs with a script of your own (`references/tools.md`,
 "One command per act").
 

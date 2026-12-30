@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.StewardRepoFlagTest do
   # protects: coding-loop/FR-622 a person holds, lifts and reads the steward's
   # pass and the staging of one repository by its name from another checkout,
-  # and a staging form that finds no checkout of it changes nothing.
+  # and a staging form that finds no checkout of it changes nothing;
+  # coding-loop/FR-12441 `steward --units` reads the killed lanes of the health probe.
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   import Lagrange.Loop.Test.StewardCase
@@ -114,6 +115,25 @@ defmodule Lagrange.Loop.StewardRepoFlagTest do
     loop!(ctx.root, ~w(pause --staging --repo beta --by orchestrator --reason again))
     assert Staging.held(ctx.beta) =~ "set by orchestrator: again"
     assert Staging.held(ctx.root) == nil
+  end
+
+  @tag scenario: "coding-loop/FR-12441/S2"
+  test "steward --units answers a kill the health probe lists", %{dir: dir} do
+    ctx = dir |> repos_setup() |> policy!([@land])
+    for name <- ~w(lanes units), do: File.mkdir_p!(Path.join(dir, name))
+    profile!(dir, "[lane_reports: #{inspect(Path.join(dir, "lanes"))}]")
+    report = Path.join(dir, "lanes/a.report")
+    File.write!(report, "work\n")
+    kill = "lane-a.service 1798603822 Failed with result 'oom-kill'.\n"
+    File.write!(Path.join(dir, "units/lanes-dev1.txt"), kill)
+    units = ["--units", Path.join(dir, "units")]
+
+    loop!(ctx.root, ["steward", "--policy", ctx.policy, "--log", ctx.log | units])
+
+    assert [_, "a-RELAUNCHED killed 1798603822", "a-FAILED-SEEN killed 1798603822: " <> why] =
+             report |> File.read!() |> String.split("\n", trim: true)
+
+    assert why =~ "a.launch names no launch"
   end
 
   describe "coding-loop/FR-622/S3" do

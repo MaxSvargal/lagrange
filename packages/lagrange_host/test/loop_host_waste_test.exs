@@ -107,7 +107,7 @@ defmodule LagrangeHost.LoopHostWasteTest do
 
     assert service =~ "User=#{user()}\n"
     timer = File.read!(Path.join(units, "lagrange-waste.timer"))
-    assert timer =~ "OnCalendar=*-*-* 05:10:00\n"
+    assert timer =~ "OnCalendar=*-*-* 05:12:00\n"
     assert timer =~ "Persistent=true\n"
   end
 

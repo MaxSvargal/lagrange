@@ -14,6 +14,12 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   `lane_failed:NAME` and ends `NAME-FAILED-SEEN`. A report the account cannot
   write is left out, and the pass goes on with the others.
 
+  A lane the host killed (`coding-loop/FR-12441`) wrote no marker. The health
+  probe's `lanes-ACCOUNT.txt` in `opts[:units]` names it, and it is started again
+  by the same argv, its report ending `NAME-RELAUNCHED killed TIME`, so one kill
+  starts it once. Killed again after two such starts in six hours, or not
+  started, it opens `lane_killed:NAME` and ends `NAME-FAILED-SEEN`.
+
   A lane that still works (`coding-loop/FR-12414`) is offered too: `lane/NAME`
   checked out in a worktree of the repository, its report unended, its tip
   ticking a task `origin/main` has open. The commit is shipped by its id, so
@@ -32,7 +38,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.{LaneNew, Tasks}
-  alias Lagrange.Loop.{Git, Inbox, LaneReports, Spawn}
+  alias Lagrange.Loop.{Crashes, Git, Inbox, LaneReports, Spawn}
 
   # Under the 45 minutes the steward's unit gives a pass.
   @deadline 2_400_000
@@ -42,12 +48,15 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   @busy ~r/the host is busy|waited \d+ s for|under the \d+ MB of/
   @pushed ~r/^landed \S+\.\.(\S+)/m
   @idle_hours 6
+  @restarts 2
+  @restart_hours 6
 
   @doc """
   Acts on the done reports in `dir` for the repository at `root`; the
   `{name, outcome}` of each. Options: `:ship` and `:launch` (the verbs),
   `:alert` (the item opener), `:config`, `:checkouts` (the lanes' other
-  checkouts; an item is opened under the first).
+  checkouts; an item is opened under the first), `:units` (the health probe's
+  directory).
   """
   @spec check(Path.t(), Path.t() | nil, keyword()) :: [{String.t(), String.t()}]
   def check(root, dir, opts \\ [])
@@ -55,6 +64,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   def check(root, dir, opts) do
     Git.run(root, ["fetch", "-q", "origin"])
+    restarted = restart_killed(root, dir, opts)
 
     {held, done} =
       for({name, sha} <- done(dir), ref = shippable(root, name, sha, opts), do: {name, sha, ref})
@@ -81,7 +91,76 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         {name, line}
       end
 
-    ended ++ failed ++ offered
+    restarted ++ ended ++ failed ++ offered
+  end
+
+  defp restart_killed(root, dir, opts) do
+    kills =
+      for units when is_binary(units) <- [opts[:units]],
+          path <- Path.wildcard(Path.join(units, "lanes-*.txt")),
+          {:ok, text} <- [File.read(path)],
+          line <- String.split(text, "\n", trim: true),
+          [_, name, at, why] <- [Regex.run(~r/^lane-([\w.-]+)\.service (\d+) (.+)$/, line)],
+          Crashes.unit_class(nil, why) == "platform",
+          report = unended(dir, name),
+          not (report =~ "-RELAUNCHED killed #{at}\n"),
+          ours?(root, name, opts),
+          do: {String.to_integer(at), name, why, report}
+
+    for kill <- kills |> Enum.sort() |> Enum.take(@batch), do: restart(root, dir, kill, opts)
+  end
+
+  # The report of a lane at work, empty when it wrote none yet; nil for one that ended or the account cannot write.
+  defp unended(dir, name) do
+    path = Path.join(dir, name <> ".report")
+
+    if LaneReports.last(dir, "lane/" <> name) in [nil, "RELAUNCHED"] do
+      case File.stat(path) do
+        {:ok, %{access: :read_write}} -> File.read!(path)
+        {:error, :enoent} -> ""
+        _ -> nil
+      end
+    end
+  end
+
+  defp restart(root, dir, {at, name, why, report}, opts) do
+    starts =
+      for [_, then] <- Regex.scan(~r/-RELAUNCHED killed (\d+)$/m, report),
+          at - String.to_integer(then) < @restart_hours * 3600,
+          do: then
+
+    marker = "#{name}-RELAUNCHED killed #{at}"
+
+    started =
+      if length(starts) < @restarts do
+        File.write!(Path.join(dir, name <> ".task"), after_kill(name, why), [:append])
+        # A killed lane may have left half a line.
+        gap = if report == "" or String.ends_with?(report, "\n"), do: "", else: "\n"
+        append(dir, name, gap <> marker)
+        (opts[:launch] || (&launch/3)).(root, dir, name)
+      else
+        {:error, "it was started again twice in #{@restart_hours} hours"}
+      end
+
+    case started do
+      :ok ->
+        {name, marker}
+
+      {:error, reason} ->
+        item(root, opts, "lane_killed", name, "lane #{name} was killed (#{why}) and #{reason}")
+        {name, append(dir, name, "#{name}-FAILED-SEEN killed #{at}: #{reason}")}
+    end
+  end
+
+  defp after_kill(name, why) do
+    """
+
+    ## Go on after a kill
+
+    The host ended this lane's unit: #{why} The worktree holds what the lane had, uncommitted work
+    included. Read `git status` and the log of lane/#{name}, go on from there, and end the report with a
+    new `#{name}-DONE <tip>` line.
+    """
   end
 
   defp working(root, dir, opts) do
@@ -177,17 +256,8 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   end
 
   defp seen(root, dir, {name, why}, opts) do
-    alert(root, opts, %{
-      kind: "alert",
-      addressee: "orchestrator",
-      key: "lane_failed:" <> name,
-      reason: "lane #{name} handed back failed: #{why}",
-      data: %{"lane" => name, "branch" => "lane/" <> name}
-    })
-
-    line = name <> "-FAILED-SEEN"
-    File.write!(Path.join(dir, name <> ".report"), line <> "\n", [:append])
-    {name, line}
+    item(root, opts, "lane_failed", name, "lane #{name} handed back failed: #{why}")
+    {name, append(dir, name, name <> "-FAILED-SEEN")}
   end
 
   defp last_done(path, name) do
@@ -335,7 +405,10 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
 
   defp conflict(root, dir, name, paths, opts) do
     report = Path.join(dir, name <> ".report")
-    passes = Regex.scan(~r/^#{Regex.escape(name)}-RELAUNCHED/m, File.read!(report)) |> length()
+
+    passes =
+      Regex.scan(~r/^#{Regex.escape(name)}-RELAUNCHED pass/m, File.read!(report)) |> length()
+
     pass = passes + 2
 
     if passes > 0 do
@@ -384,22 +457,27 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
           "#{name}-RELAUNCHED pass #{pass}"
 
         {:refused, why} ->
-          alert(root, opts, %{
-            kind: "alert",
-            addressee: "orchestrator",
-            key: "lane_land:" <> name,
-            reason: why,
-            data: %{"lane" => name, "branch" => "lane/" <> name}
-          })
-
+          item(root, opts, "lane_land", name, why)
           "#{name}-LAND-REFUSED #{why}"
       end
 
+    append(dir, name, line)
+  end
+
+  defp append(dir, name, line) do
     File.write!(Path.join(dir, name <> ".report"), line <> "\n", [:append])
     line
   end
 
-  defp alert(root, opts, attrs) do
+  defp item(root, opts, key, name, why) do
+    attrs = %{
+      kind: "alert",
+      addressee: "orchestrator",
+      key: "#{key}:#{name}",
+      reason: why,
+      data: %{"lane" => name, "branch" => "lane/" <> name}
+    }
+
     case opts[:alert] do
       nil ->
         Inbox.alert(List.first(trees(root, opts) -- [root], root), opts[:config], attrs)
