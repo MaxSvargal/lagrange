@@ -234,6 +234,68 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
            ]
   end
 
+  # Three done lanes whose landing goes red, naming none, when it holds `culprit`.
+  defp red_with(ctx, culprit) do
+    for name <- ~w(three two) do
+      git(~w(push -q origin lane/one:lane/#{name}), ctx.root)
+      report(ctx, name, ["#{name}-DONE #{ctx.tip}"])
+    end
+
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    me = self()
+
+    ship = fn _root, refs ->
+      send(me, {:ship, refs})
+
+      if culprit in refs,
+        do: {Enum.map_join(refs, &"MERGED #{&1}\n") <> "deps: red\n", 1},
+        else: {Enum.map_join(refs, &"landed: #{&1} at abc123\n"), 0}
+    end
+
+    Keyword.put(opts(fn -> flunk("unused") end), :ship, ship)
+  end
+
+  @tag scenario: "coding-loop/FR-12464/S1"
+  test "a red that names no lane refuses only its culprit, half as many lanes a pass", ctx do
+    opts = red_with(ctx, "lane/three")
+    pass = fn -> HandbackLand.check(ctx.root, ctx.reports, opts) end
+
+    assert pass.() == []
+    assert_received {:ship, ["lane/one", "lane/three", "lane/two"]}
+    refute_received {:alert, _}
+
+    assert pass.() == []
+    assert_received {:ship, ["lane/one", "lane/three"]}
+
+    assert [{"one", "one-LANDED abc123"}] = pass.()
+    assert_received {:ship, ["lane/one"]}
+
+    assert pass.() == []
+    assert_received {:ship, ["lane/three", "lane/two"]}
+
+    assert [{"three", "three-LAND-REFUSED " <> why}] = pass.()
+    assert_received {:ship, ["lane/three"]}
+    assert why =~ "deps: red"
+    assert_received {:alert, %{key: "lane_land:three"}}
+
+    assert pass.() == [{"two", "two-LANDED abc123"}]
+    assert_received {:ship, ["lane/two"]}
+    refute_received {:alert, _}
+  end
+
+  @tag scenario: "coding-loop/FR-12464/S2"
+  test "a busy host keeps the narrowed batch for the next pass", ctx do
+    opts = red_with(ctx, "lane/three")
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    assert_received {:ship, [_, _, _]}
+
+    busy = Keyword.put(opts, :ship, fn _, _ -> {"", 75} end)
+    assert HandbackLand.check(ctx.root, ctx.reports, busy) == []
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    assert_received {:ship, ["lane/one", "lane/three"]}
+  end
+
   @tag scenario: "coding-loop/FR-12461/S1"
   test "the whole output of the last landing stays in one bounded file", ctx do
     report(ctx, "one", ["one-DONE #{ctx.tip}"])

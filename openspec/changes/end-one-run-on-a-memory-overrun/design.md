@@ -26,6 +26,29 @@ it cannot call the module.
 `Crashes.unit_class/2` knows `Failed with result 'oom-kill'` in the unit's tail. Backoff, seat and order of the
 restart are the existing ones.
 
+### D5. What a started run still owes
+
+`Gatehouse.HeavyRun.Room.group/1` reads the anonymous memory of each service in the slice. Units are one kind when they run the
+same work: loops and answers, lanes, seats' runs. A unit is expected to reach the median of its kind, a loop or an answer the
+1536 MB of a turn at least, and owes the rest. A new turn needs that same median. The median, and not the mean, keeps one odd
+run of 15656 MB from holding every other one, as `deployment/FR-12301` does for seats. A unit that holds nothing has ended.
+For the six turns of 2026-12-30 this gives 2001 MB for a turn and 1650 MB due, where the old reading had 1536 MB and 0.
+
+`lagrange-lane-gate` computes the same sum in `units_due` for loops, answers and lanes. Its own runs keep their recorded
+peaks in `growth_due`. No live unit records its peak of anonymous memory, so the recorded rows cannot serve the loops.
+
+### D6. One payment for a tick
+
+The watch reads the memory once per tick, before the answers, and the reading says how many starts it pays for. Answers
+take from it first and loops get what is left. An answer that waits for another reason keeps no memory from a loop.
+The profile's `answers` stays a ceiling (`coding-loop/FR-733`), and so does `coding-loop/FR-10184`.
+
+### D7. A unit that outgrows its share is told, not stopped
+
+The tree of 338 BEAMs passed every admission: it was one unit when it started. The watch has the anonymous memory of
+each unit from the reading of D6 and opens one inbox item over the floor the host keeps free. A stop or a `MemoryMax` per unit would
+also end a legitimate run at work, so the orchestrator decides.
+
 ## Forward review
 
 ### Related changes
@@ -77,5 +100,6 @@ The refusal "lagrange-runs.slice has R MB of its L MB ...; the host is busy", ex
 
 ### Second and third step
 
-If `loop.slice` stalls again, its own limit needs work. A scope (a hand run, a task gate) takes no
+A lane's own `MemoryMax` of 6 GB ends lanes that no admission can spare; it is set where the lane is started, outside this
+repository. Two watches that tick in the same second can pay twice for one room. If `loop.slice` stalls again, its own limit needs work. A scope (a hand run, a task gate) takes no
 `OOMScoreAdjust`; its processes would have to set it themselves.

@@ -481,18 +481,19 @@ read_only() {
 read_only
 
 # The builds a command of the source tree may read, one "ROOT ENV" line each that holds lib/$1: the caller's, then its
-# work tree's own, MIX_ENV first. An account's copy of the tree's build may be an empty shell (deployment/FR-9364).
+# work tree's own; MIX_ENV in either goes before another env in the first. An account's copy of the tree's build may be an empty shell (deployment/FR-9364).
 builds() {
-  local r e
+  local r e roots
   if [ -n "${MIX_BUILD_PATH:-}" ]; then
     [ ! -e "$MIX_BUILD_PATH/lib/$1" ] || printf '%s %s\n' "$menv" "${MIX_BUILD_ROOT:-_build}"
     return 0
   fi
-  # shellcheck disable=SC2086
-  for r in "${MIX_BUILD_ROOT:-_build}" "$(git rev-parse --show-toplevel 2> /dev/null || echo .)/_build"; do
-    for e in ${MIX_ENV:-} dev test; do
-      [ ! -e "$r/$e/lib/$1" ] || printf '%s %s\n' "$e" "$r"
-    done
+  roots=("${MIX_BUILD_ROOT:-_build}" "$(git rev-parse --show-toplevel 2> /dev/null || echo .)/_build")
+  {
+    [ -z "${MIX_ENV:-}" ] || for r in "${roots[@]}"; do printf '%s %s\n' "$MIX_ENV" "$r"; done
+    for r in "${roots[@]}"; do for e in dev test; do printf '%s %s\n' "$e" "$r"; done; done
+  } | while read -r e r; do
+    [ ! -e "$r/$e/lib/$1" ] || printf '%s %s\n' "$e" "$r"
   done | awk '!seen[$0]++'
 }
 

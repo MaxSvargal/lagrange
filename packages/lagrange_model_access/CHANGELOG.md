@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Cli.Events.classify_result/1` reads the Claude CLI's usage-limit answer as refused for `:quota`, and its rate-limit answer for `:rate_limit`, with `retry_after_ms` up to the reset the line names; it was a success before, so the limit line became the work (`model-access/FR-066`).
 - BREAKING: `Images.topic/1` is `Images.topic/2`, taking the tenant and the project, and a batch broadcasts on `images:<tenant>:<project>`; a batch carries `tenant_id` (`engine/FR-618`).
 
 - `Cli.Events.tool_events/1` carries an envelope's non-empty `parent_tool_use_id` as `:parent_tool_use_id` on every fact (`engine/FR-545`). `Catalog.builtin_tools/0` holds `Agent`, the current name of the sub-agent tool, beside `Task` (`agents/FR-550`).

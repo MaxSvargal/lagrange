@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12464/S1
+    test: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12464/S2
+    test: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-12309/S1
+    test: packages/lagrange_host/test/loop_git_insteadof_test.exs
+    app: lagrange_host

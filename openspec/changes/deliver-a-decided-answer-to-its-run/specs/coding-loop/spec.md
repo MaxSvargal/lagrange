@@ -85,11 +85,12 @@ round's ask SHALL name the empty commit. A repair of the finish gate keeps its o
 
 ### Requirement: `coding-loop/FR-012` — the machine's limits hold the next turn, never the current one
 
-`mix lagrange.loop limits` SHALL show and set the most coder turns that
-run at once on the machine. The loop SHALL start a coder turn only when
-the limit leaves room, and otherwise wait, marked in `status` with the
-limit that holds it. A limit SHALL never cut short a turn in progress.
-An unset limit SHALL show as none, not as a number. A loop's wait for a
+`mix lagrange.loop limits` SHALL show and set the most loops the watch
+runs at once on the machine; an unset limit SHALL show the default of
+`coding-loop/FR-321`, marked as a default. The loop SHALL start a coder
+turn only when the `lanes:` of its host or account leave room
+(`coding-loop/FR-140`), and otherwise wait, marked in `status` with what
+holds it. Neither limit SHALL cut short a turn in progress. A loop's wait for a
 turn slot or a gate check's wait for a heavy-run slot (`testing/FR-935`)
 SHALL last at most 60 minutes. When a turn slot wait runs out the loop
 SHALL record the wait as a run event naming what held it, keep its
@@ -100,13 +101,13 @@ SHALL record the wait as a run event naming what held it, keep its
 branch and park `waiting` on the seat (`coding-loop/FR-1511`).
 
 #### Scenario: one turn at a time {#coding-loop/FR-012/S1}
-- **GIVEN** the limit of turns at once set to 1, and two loops on two changes
+- **GIVEN** `lanes:` set to 1, and two loops on two changes
 - **WHEN** both have an open task
-- **THEN** one coder turn runs, the other loop's `status` names the turn limit, and its turn starts when the first turn ends
+- **THEN** one coder turn runs, the other loop's `status` names the lanes, and its turn starts when the first turn ends
 
 #### Scenario: a turn in progress {#coding-loop/FR-012/S3}
-- **GIVEN** two coder turns running and the limit of turns at once set to 2
-- **WHEN** a person lowers the limit to 1
+- **GIVEN** two coder turns running and `lanes:` set to 2
+- **WHEN** a person lowers `lanes:` to 1
 - **THEN** both turns and their checks complete, and the next turn starts only when one turn is left running
 
 #### Scenario: a wait that runs out exits 75 {#coding-loop/FR-012/S4}

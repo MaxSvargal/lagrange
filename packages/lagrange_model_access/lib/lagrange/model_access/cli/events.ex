@@ -15,6 +15,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   alias Lagrange.ModelAccess.Backend
   alias Lagrange.ModelAccess.Bounds
   alias Lagrange.ModelAccess.Cli.Env
+  alias Lagrange.ModelAccess.Cli.UsageLimit
   alias Lagrange.ModelAccess.Funding
   alias Lagrange.ModelAccess.InvocationIdentity
   alias Lagrange.ModelAccess.Usage
@@ -721,7 +722,8 @@ defmodule Lagrange.ModelAccess.Cli.Events do
 
   # ⚠️ A refusal that reached the terminal event. The HTTP status is only in the
   # `result` text. Requires both `is_error` and a status: either alone would
-  # misclassify ordinary failures or output that mentions a 429.
+  # misclassify ordinary failures or output that mentions a 429. The CLI's own
+  # limit line carries no status and is `UsageLimit`'s (`model-access/FR-066`).
   defp result_refusal(%{"is_error" => true, "result" => result}) when is_binary(result) do
     case Regex.run(~r/API Error:\s*(\d{3})/, result) do
       [_match, status] ->
@@ -735,9 +737,13 @@ defmodule Lagrange.ModelAccess.Cli.Events do
         end
 
       nil ->
-        :not_a_refusal
+        UsageLimit.refusal(result)
     end
   end
+
+  # A spent subscription arrives unmarked too, as the answer itself.
+  defp result_refusal(%{"result" => result}) when is_binary(result),
+    do: UsageLimit.refusal(result)
 
   defp result_refusal(_event), do: :not_a_refusal
 

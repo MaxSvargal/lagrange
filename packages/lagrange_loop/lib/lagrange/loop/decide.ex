@@ -146,7 +146,9 @@ defmodule Lagrange.Loop.Decide do
 
   @doc """
   Addresses the undecided `target` of `root` to the person; a decided one
-  is refused as a later act, naming who decided it. Options as `decide/4`.
+  is refused as a later act, naming who decided it. `on_wait` gets the item
+  with `:reason`, why it is theirs (`coding-loop/FR-054`). Other options as
+  `decide/4`.
   """
   @spec escalate(Path.t(), target(), keyword()) :: {:ok, struct()} | {:error, String.t()}
   def escalate(root, target, opts \\ []) do
@@ -163,10 +165,30 @@ defmodule Lagrange.Loop.Decide do
       end)
 
     case unwrap(result) do
-      {:escalated, item} -> {:ok, item}
-      {:later, held} -> conflict(root, held, by, "escalate")
-      {:error, reason} -> {:error, reason}
+      {:escalated, item} ->
+        told(item, opts[:reason] || "escalated")
+        {:ok, item}
+
+      {:later, held} ->
+        conflict(root, held, by, "escalate")
+
+      {:error, reason} ->
+        {:error, reason}
     end
+  end
+
+  defp told(%{target: "ask:" <> id}, reason),
+    do: TaskRun |> Ash.get!(id) |> Inbox.tell_person(nil, reason)
+
+  defp told(item, reason) do
+    data = Map.merge(item.data || %{}, %{"item" => item.id, "asks" => item.reason})
+
+    Inbox.announce(item.repo_root, nil, %{
+      kind: item.kind,
+      change: item.change,
+      reason: reason,
+      data: data
+    })
   end
 
   @doc """

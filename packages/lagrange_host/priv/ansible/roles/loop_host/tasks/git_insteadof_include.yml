@@ -1,0 +1,15 @@
+# The accounts of `lagrange_insteadof_into` read the rows' rewrites (deployment/FR-302, deployment/FR-12309).
+- name: The account's git config includes the rewrites, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ item }}"
+      - sh
+      - -c
+      - git config --global --get-all include.path | grep -qxF "$1" || { git config --global --add include.path "$1" && echo added; }
+      - sh
+      - "{{ lagrange_loop_insteadof_file }}"
+  loop: "{{ lagrange_insteadof_into if lagrange_insteadof_urls | default([]) | length > 0 else [] }}"
+  register: lagrange_insteadof_included
+  changed_when: "'added' in lagrange_insteadof_included.stdout"
