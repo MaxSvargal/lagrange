@@ -1,0 +1,15 @@
+## 1. The host
+
+- [ ] 1.1 Write `deployment/FR-12291/S1` and `S2` first in `packages/lagrange_host/test/loop_host_timer_spread_test.exs`, then move the hourly schedules in `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml` off minute 00 and fix the random delays. Update the schedule in `packages/lagrange_host/test/loop_host_disk_keeper_test.exs` and `packages/lagrange_host/test/loop_host_git_maintain_role_test.exs`. {tokens: 15000} {tier: standard}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_timer_spread_test.exs` is green.
+- [ ] 1.2 Write `deployment/FR-12292/S1` and `S2` first in `packages/lagrange_host/test/loop_host_self_converge_memory_test.exs`, then wait for free memory in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-self-converge` and pass the two settings in its unit. {tokens: 15000} {tier: standard}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_self_converge_memory_test.exs test/loop_host_self_converge_test.exs` is green on Linux.
+- [ ] 1.3 Write `deployment/FR-12293/S1` first in `packages/lagrange_host/test/loop_host_health_lanes_test.exs`, then list the killed lanes in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units` and pass the directory in `packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-steward.service.j2`. Add the file to the list in `packages/lagrange_host/test/loop_host_health_test.exs`. {tokens: 15000} {tier: standard}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_health_lanes_test.exs test/loop_host_health_test.exs test/loop_host_steward_test.exs` is green on Linux.
+- [ ] 1.4 Write `deployment/FR-12294/S1` first in `packages/lagrange_host/test/loop_host_lane_score_test.exs`, then write the drop-in in `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/slices.yml`. {tokens: 10000} {tier: standard}
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_score_test.exs` is green on a host that is not converged.
+
+## 2. The steward
+
+- [ ] 2.1 Write `coding-loop/FR-12441/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_killed_lane_test.exs`, then start a killed lane again in `packages/lagrange_loop/lib/lagrange/loop/steward/handback_land.ex`, call a collected unit's `signal` end a kill in `packages/lagrange_loop/lib/lagrange/loop/crashes.ex`, and say so in the orchestrator skill's `references/lanes.md`. {after: 1.3} {tokens: 25000} {tier: standard}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_killed_lane_test.exs test/lagrange/loop/steward_handback_land_test.exs test/lagrange/loop/platform_crash_test.exs` is green.
