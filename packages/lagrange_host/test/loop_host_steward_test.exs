@@ -25,6 +25,7 @@ exec "$@"
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 if [ "$1" = compile ] && [ -e "$STUB_MIX_FAIL" ]; then echo "compile refused: boom" >&2; exit 1; fi
+if [ "$1" = compile ]; then mkdir -p "$MIX_BUILD_PATH"; fi
 exit 0
 |
   }
@@ -56,6 +57,7 @@ exit 0
        "lagrange_review_log_group" => group(),
        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+       "lagrange_loop_mix_real" => Path.join(bin, "mix"),
        "lagrange_serve_rows" => [
          %{"name" => "product-staging", "staging" => true},
          %{"name" => "product", "staging" => false}
@@ -124,6 +126,7 @@ exit 0
     files = files(dir)
 
     assert Map.keys(files) |> Enum.sort() == [
+             "etc/lagrange/steward-build.env",
              "etc/lagrange/steward.env",
              "etc/lagrange/steward.exs",
              "sudoers.d/lagrange-steward",

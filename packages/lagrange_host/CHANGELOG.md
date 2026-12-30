@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The steward, health and waste passes run on a build the converge prepared, `_build/steward-HEAD` of the steward's checkout, and compile nothing (`deployment/FR-2204`): they ask no check seat and wait on no Mix build lock. A missing build fails the unit and names the directory. Each of their commands starts through `lagrange-as` (`deployment/FR-2205`). On 2026-12-30 a pass waited more than 15 minutes for a compile after each platform landing. Converge the loop hosts to apply it, in full: the tag `health` alone does not write `/etc/lagrange/steward-build.env`.
 - A host that only runs checks converges its own gate scripts from the mirror: `lagrange_loop_self_converge_tags: lane_gate` beside `lagrange_loop_self_converge` (`deployment/FR-12260`), and each script is replaced by a rename (`deployment/FR-12270`); the paths a converge writes from stand in one file, `priv/ansible/converge.paths`.
 - `lagrange-lane-gate queue [--json]` shows who holds the seats, who waits, for how long and which resource refuses; it needs no settings file and writes nothing (`deployment/FR-12271`).
 - `lagrange-mix` runs `gatehouse.openspec.gate_export`, and a `gatehouse.openspec.task_commit` whose commit holds no code, in the caller's own tree (`deployment/FR-12273`).

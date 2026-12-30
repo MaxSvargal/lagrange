@@ -10,10 +10,12 @@ UMask=0027
 StandardOutput=append:{{ lagrange_waste_log }}
 StandardError=append:{{ lagrange_waste_log }}
 EnvironmentFile={{ lagrange_steward_etc }}/steward.env
+EnvironmentFile={{ lagrange_steward_etc }}/steward-build.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 ExecStartPre=+{{ lagrange_waste_access_script }} {{ lagrange_steward_account }} {{ lagrange_waste_home_root }} {{ lagrange_waste_accounts | join(' ') }}
-ExecStart=/bin/sh -lc 'exec mix lagrange.loop metrics --waste --scan {{ lagrange_waste_home_root }} --accounts {{ lagrange_waste_accounts | join(',') }} --drafts {{ lagrange_waste_drafts_dir }}'
-# With no cached build and no free check seat the run ends at once and its journal names the seats (coding-loop/FR-2170).
+ExecCondition={{ lagrange_loop_as }} {{ lagrange_steward_account }} /bin/sh -c '{{ lagrange_steward_built }}'
+ExecStart={{ lagrange_steward_run }} mix lagrange.loop metrics --waste --scan {{ lagrange_waste_home_root }} --accounts {{ lagrange_waste_accounts | join(',') }} --drafts {{ lagrange_waste_drafts_dir }}
+# A mix the pass starts itself ends at once with no cached build and no free check seat (coding-loop/FR-2170).
 Environment=LAGRANGE_MIX_MAX_WAIT_S=0
 SuccessExitStatus=75
 TimeoutStartSec=30min

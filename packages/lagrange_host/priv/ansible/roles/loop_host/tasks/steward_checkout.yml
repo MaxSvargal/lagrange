@@ -99,7 +99,9 @@
       - -c
       - |
         repo=$1; stamp=$2
-        printf '%s %s\n' "$(sha256sum < "$repo/mix.lock")" "$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo none)"
+        head=$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo none)
+        [ -d "$repo/_build/steward-$head" ] && built= || built=' unbuilt'
+        printf '%s %s%s\n' "$(sha256sum < "$repo/mix.lock")" "$head" "$built"
         cat "$stamp" 2>/dev/null || true
       - sh
       - "{{ lagrange_steward_checkout }}"
@@ -125,7 +127,7 @@
       - mix local.hex --force --if-missing
       - mix local.rebar --force --if-missing
       - mix deps.get
-      - mix compile
+      - "{{ lagrange_steward_build_script }}"
   register: lagrange_steward_setup
   when:
     - lagrange_steward_git.stat.exists
@@ -142,6 +144,28 @@
   when:
     - lagrange_steward_setup is not skipped
     - lagrange_steward_setup.rc != 0
+
+- name: The steward's configuration directory
+  ansible.builtin.file:
+    path: "{{ lagrange_steward_etc }}"
+    state: directory
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
+# Root's, not the steward's: two of these units start a script as root in this environment. After a failed build the
+# units stay on the build they had. `Lagrange.Loop.Spawn` keeps the build path and the lock switch from a pass's child mix.
+- name: The units run the build of the checkout's HEAD
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-2204); a hand edit is restored.
+      MIX_BUILD_PATH={{ lagrange_steward_checkout }}/_build/steward-{{ lagrange_steward_state.stdout_lines[0].split()[2] }}
+      MIX_OS_CONCURRENCY_LOCK=0
+      GATEHOUSE_LOCAL_ONLY=1
+    dest: "{{ lagrange_steward_etc }}/steward-build.env"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+    force: "{{ lagrange_steward_setup is skipped or lagrange_steward_setup.rc == 0 }}"
+  when: lagrange_steward_git.stat.exists
 
 # The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it.
 - name: The stamp records what the steward's setup ran against

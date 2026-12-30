@@ -63,13 +63,6 @@
   become_user: postgres
   when: lagrange_steward_create_account | bool
 
-- name: The steward's configuration directory
-  ansible.builtin.file:
-    path: "{{ lagrange_steward_etc }}"
-    state: directory
-    owner: "{{ lagrange_steward_file_owner }}"
-    mode: "0755"
-
 - name: The steward's policy, the owner's, which the steward cannot write (design D1)
   ansible.builtin.copy:
     content: "{{ lagrange_steward_policy_text }}"

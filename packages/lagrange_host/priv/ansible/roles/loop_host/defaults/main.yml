@@ -443,6 +443,29 @@ lagrange_steward_repo: lagrange
 lagrange_steward_branch: main
 lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
 lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The compile step of that setup (`deployment/FR-2204`): `_build/steward-HEAD`, seeded from the newest build and renamed
+# into place whole. The newest two builds stay, and an older one while a pass holds its lock.
+lagrange_steward_build_script: |
+  set -e
+  build=$PWD/_build next=$PWD/_build/steward-next into=$PWD/_build/steward-$(git rev-parse HEAD)
+  if [ ! -d "$next" ]; then
+    from=$(ls -dt "$build"/steward-* "$build/dev" 2>/dev/null | head -n 1)
+    rm -rf "$build/seed"
+    [ -z "$from" ] || { cp -a --reflink=auto "$from" "$build/seed" && mv "$build/seed" "$next"; }
+  fi
+  MIX_BUILD_PATH=$next {{ lagrange_loop_mix_real }} compile
+  touch "$next"
+  rm -rf "$into"
+  mv "$next" "$into"
+  ls -dt "$build"/steward-* | tail -n +3 | while read -r old; do flock -n "$old" rm -rf "$old" || :; done
+# A unit's `/bin/sh -c` line, `$` doubled for systemd. 255 fails the unit; a lower code would skip it in silence.
+lagrange_steward_built: '[ -d "$$MIX_BUILD_PATH" ] || { echo "the steward build directory $$MIX_BUILD_PATH is missing" >&2; exit 255; }'
+# How a unit of the steward starts `mix TASK` on that build: the host's own mix, never the shim that asks a check seat,
+# marked as a VM of the loop for the health pass's build check, the build held by a shared lock while it runs.
+lagrange_steward_run: >-
+  {{ lagrange_loop_as }} {{ lagrange_steward_account }} /bin/sh -c '{{ lagrange_steward_built }};
+  exec 9< "$$MIX_BUILD_PATH"; flock -s 9; exec env LAGRANGE_MIX_RUN=local-vm:$$$$
+  {{ lagrange_loop_mix_real }} do deps.loadpaths --no-deps-check --no-compile + "$$@"'
 # The policy file's text: the owner's, with the entries the estate gives (`lagrange_platform_steward`,
 # deployment/FR-459) put first in its `allow:` list.
 lagrange_steward_policy_text: "{{ ((lagrange_steward_policy | default('[allow: []]\n')) | regex_replace('allow:\\s*\\[', 'allow: [' ~ lagrange_platform_steward, count=1)) if (lagrange_platform_steward | default('') | length > 0) else (lagrange_steward_policy | default('')) }}"
