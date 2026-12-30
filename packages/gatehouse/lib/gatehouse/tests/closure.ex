@@ -214,8 +214,12 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
+  # Words of heap a node graph keeps for each file it scans.
+  @file_words 7_000
+
   defp build_nodes(%Graph{} = graph, lookup, sources, scanned, hashes, opts) do
     root = graph.root
+    min_heap = Process.flag(:min_heap_size, @file_words * length(scanned))
     {scans, raws} = reach_all(root, scanned, hashes, opts[:cache])
     wiring = wiring(root, graph.settings, opts)
 
@@ -247,6 +251,8 @@ defmodule Gatehouse.Tests.Closure do
       Enum.reduce(graph.tree, edges, fn test, edges ->
         Map.update(edges, test, sources, &(&1 ++ sources))
       end)
+
+    Process.flag(:min_heap_size, min_heap)
 
     %Graph{
       graph

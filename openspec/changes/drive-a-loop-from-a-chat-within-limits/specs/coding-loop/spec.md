@@ -2,23 +2,18 @@
 
 ### Requirement: `coding-loop/FR-008` — a loop outlives the terminal that started it
 
-`mix lagrange.loop run --detach` SHALL start the loop as a process that
-does not end with the terminal or the SSH connection that started it,
-print the loop's id and return. `status` SHALL show a detached loop as
-running, and `mix lagrange.loop stop LOOP` SHALL end it after the step
-in progress, leaving every task run resumable with `--from`. The loop,
-its worktrees, its database and its coder SHALL all be on one machine;
-nothing of a run SHALL live on the machine a person drives it from.
+`mix lagrange.loop run CHANGE --unit` SHALL start the loop as a unit that
+does not end with the terminal or the SSH connection that started it
+(`coding-loop/FR-662`), print its name and return. `status` SHALL show
+the loop as running. `mix lagrange.loop stop --loop ID` SHALL end it as
+`coding-loop/FR-395` states. The loop, its worktrees, its database and
+its coder SHALL all be on one machine; nothing of a run SHALL live on
+the machine a person drives it from.
 
 #### Scenario: the connection drops {#coding-loop/FR-008/S1}
-- **GIVEN** a person who ran `mix lagrange.loop run C --detach` over SSH
+- **GIVEN** a person who ran `mix lagrange.loop run C --unit` over SSH
 - **WHEN** the SSH connection closes while a task's coder turn is running
 - **THEN** the turn finishes, its check runs, and a later `status` over a new connection shows the loop going on
-
-#### Scenario: a stop between steps {#coding-loop/FR-008/S2}
-- **GIVEN** a detached loop whose task 1.2 is in a coder turn
-- **WHEN** a person runs `mix lagrange.loop stop` for that loop
-- **THEN** the turn and its check complete, no next step starts, and `--from` that run continues task 1.2
 
 ### Requirement: `coding-loop/FR-009` — a person's chat drives the loop through its MCP server, and a coder cannot
 
@@ -71,34 +66,14 @@ be a run event and SHALL NOT stop the loop.
 
 ### Requirement: `coding-loop/FR-011` — a paused loop finishes its turn and starts nothing
 
-A hold SHALL name its target (one loop, every loop on the machine, or a
-target another requirement names, such as the change-request breaker of
-`coding-loop/FR-036`), its
-reason, who or what set it and when, and what lifts it: a person's
-`resume`, a time, or a person's next commit on the base. A held target
-SHALL let the step in progress and its check complete and start nothing
-new. `mix lagrange.loop pause` and `resume` SHALL take `LOOP` or
-`--all`, and the flag a later requirement adds for its target; `resume`
-SHALL refuse an agent actor.
-`status` SHALL list every hold. A paused loop SHALL stay running in
-`status`, keep its runs, worktrees and coder sessions, and go on where it
-stopped without `--from`. Pausing a paused loop and resuming a running
-one SHALL change nothing.
-
-#### Scenario: a pause mid-turn {#coding-loop/FR-011/S1}
-- **GIVEN** a detached loop whose task 1.2 is in a coder turn and whose task 1.3 is open
-- **WHEN** a person pauses that loop
-- **THEN** the turn and its check complete, no run starts for 1.3, and `status` shows the loop paused by that person
-
-#### Scenario: a resume {#coding-loop/FR-011/S2}
-- **GIVEN** the loop paused after task 1.2 passed
-- **WHEN** a person resumes it
-- **THEN** the run for task 1.3 starts on the same branch, with no `--from`
-
-#### Scenario: every loop at once {#coding-loop/FR-011/S3}
-- **GIVEN** two loops on two products on one machine, both running
-- **WHEN** a person runs `pause --all` and then `pause --all` again
-- **THEN** both loops are paused once, and `log` holds one pause event for each
+A hold SHALL name its target (`all` for one repository, a change, a
+provider, or a target another requirement names), its reason, who or what
+set it and when, and what lifts it: a `resume`, a time, or an event.
+`status` SHALL list every hold. `mix lagrange.loop pause` SHALL hold every
+start of an agent the watch makes (`coding-loop/FR-12296`), `--change
+NAME` one change (`coding-loop/FR-436`), and `--provider` one credential.
+Pausing twice and resuming what runs SHALL change nothing. `resume` SHALL
+refuse an agent actor.
 
 #### Scenario: an agent resumes {#coding-loop/FR-011/S4}
 - **GIVEN** a loop a person paused
@@ -107,20 +82,21 @@ one SHALL change nothing.
 
 ### Requirement: `coding-loop/FR-012` — the machine's limits hold the next turn, never the current one
 
-`mix lagrange.loop limits` SHALL show and set the most coder turns that
-run at once on the machine. The loop SHALL start a coder turn only when
-the limit leaves room, and otherwise wait, marked in `status` with the
-limit that holds it. A limit SHALL never cut short a turn in progress.
-An unset limit SHALL show as none, not as a number.
+`mix lagrange.loop limits` SHALL show and set the most loops the watch
+runs at once on the machine; an unset limit SHALL show the default of
+`coding-loop/FR-321`, marked as a default. The loop SHALL start a coder
+turn only when the `lanes:` of its host or account leave room
+(`coding-loop/FR-140`), and otherwise wait, marked in `status` with what
+holds it. Neither limit SHALL cut short a turn in progress.
 
 #### Scenario: one turn at a time {#coding-loop/FR-012/S1}
-- **GIVEN** the limit of turns at once set to 1, and two loops on two changes
+- **GIVEN** `lanes:` set to 1, and two loops on two changes
 - **WHEN** both have an open task
-- **THEN** one coder turn runs, the other loop's `status` names the turn limit, and its turn starts when the first turn ends
+- **THEN** one coder turn runs, the other loop's `status` names the lanes, and its turn starts when the first turn ends
 
 #### Scenario: a turn in progress {#coding-loop/FR-012/S3}
-- **GIVEN** two coder turns running and the limit of turns at once set to 2
-- **WHEN** a person lowers the limit to 1
+- **GIVEN** two coder turns running and `lanes:` set to 2
+- **WHEN** a person lowers `lanes:` to 1
 - **THEN** both turns and their checks complete, and the next turn starts only when one turn is left running
 
 ### Requirement: `coding-loop/FR-013` — a spent subscription pauses its account's loops, it does not fail the task
@@ -128,22 +104,26 @@ An unset limit SHALL show as none, not as a number.
 When a coder turn ends refused for `:rate_limit` or `:quota`
 (`model-access/FR-066`), the loop SHALL NOT count the turn against the
 task's repair bound and SHALL NOT end as harness fault. It SHALL hold
-every loop running on the refused turn's account (`coding-loop/FR-011`)
-until the refusal's reset time, or for the configured `limit_wait` when
-the refusal names none, and SHALL NOT hold a loop on another account. An
-account is the agent CLI's configuration directory (`CLAUDE_CONFIG_DIR`,
-else `~/.claude`), where its sign-in and its usage limit live. It SHALL
-open a notice for the orchestrator (`coding-loop/FR-054`) with the
-reason and the time it resumes, and then resume the refused turn's
-coder session. A reset already past SHALL retry at once. Reviewer turns
-SHALL wait on the same hold and be held by the same refusal. A turn
-refused three times in a row with no future reset from a rejected
-`rate_limit_event` (a reset past or none, or a refusal read only from the
-result text) SHALL end as a harness fault and a notice naming the
+the refused turn's provider (`coding-loop/FR-184`; with no providers
+declared, the `default` provider, the agent CLI's configuration
+directory) until the refusal's reset time, or for the configured
+`limit_wait` when the refusal names none, and SHALL NOT hold another
+provider. When the reset is within `loop: [switch_after:]` (default 15
+minutes) the batch SHALL wait and resume the refused session on the same
+provider; when it is later or names none, the batch SHALL end with its
+diff kept, and its remaining tasks SHALL start a fresh session on the
+next pick (`coding-loop/FR-185`). A `:rate_limit`, and any refusal with
+no providers declared, SHALL always wait and resume. It SHALL open a
+notice for the orchestrator (`coding-loop/FR-054`) with the reason and
+the time it resumes. A reset already past SHALL retry at once. Reviewer
+turns SHALL wait on the same hold and be held by the same refusal. A
+turn refused three times in a row with no future reset from a rejected
+`rate_limit_event` (a reset past or none, or a refusal read only from
+the result text) SHALL end as a harness fault and a notice naming the
 refusal's text; a rejected event with a future reset SHALL keep waiting.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
-- **GIVEN** a task whose first check failed
+- **GIVEN** a task whose first check failed, and a single provider, or a reset within `switch_after`
 - **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
 - **THEN** the loop waits until 18:00 with the task's repair count unchanged, the orchestrator's inbox holds a notice with the reason and 18:00, `on_wait` did not run, and at 18:00 the repair resumes the same coder session
 
@@ -208,11 +188,6 @@ their sessions' final answers.
 - **WHEN** a person's chat calls `status`
 - **THEN** the inbox lists the run addressed to the person with the reason "critical" and the request's file, and `on_wait` received the same reason and file
 
-#### Scenario: an item for the orchestrator {#coding-loop/FR-037/S3}
-- **GIVEN** a change request of a `contained` change that a reviewer rejected twice
-- **WHEN** a chat calls `inbox --for orchestrator`
-- **THEN** it lists the run with the reason "rejected twice" and the request's file, and `on_wait` did not run
-
 #### Scenario: an answered item {#coding-loop/FR-037/S2}
 - **GIVEN** an inbox holding one ask
 - **WHEN** a person answers it
@@ -230,30 +205,30 @@ tenant isolation, money, security or lost data or as contradicting
 another specification, or that belongs to a `critical` change
 (`coding-loop/FR-035`); a plan returned by `coding-loop/FR-027` for a
 contract entry its proposal does not name, and a planned draft that
-`approve --by orchestrator` refuses (`verification/FR-1008`); a landed change's `accept`
-or `reject` and a `critical` change waiting for a person's `accept`
-(`coding-loop/FR-043`); a held change-request breaker
+`approve --by orchestrator` refuses (`verification/FR-1008`); a landed
+change's `accept` or `reject` and a `critical` change waiting for a
+person's `accept` (`coding-loop/FR-043`); a held change-request breaker
 (`coding-loop/FR-036`); a deploy to production or a push to a remote
 that any role asks for; a start that would spend over the weekly budget
 and a `budget` hold of the machine, whose lifting is the person's
-(`coding-loop/FR-064`); and an item the orchestrator escalated. A
-staging deploy, a staging deploy's failure and a staging pause SHALL NOT
-be escalation items: each SHALL be an item or a notice for the
-orchestrator. Where
-another requirement says that a run waits on a person or parks with an
-ask, the item SHALL be routed by this requirement. An item for the
-person SHALL run `on_wait` (`coding-loop/FR-010`). An item for the
-orchestrator SHALL be queued, listed by `inbox --for orchestrator`
-(`coding-loop/FR-037`), and decided through the loop's commands with
-`--by orchestrator` (`coding-loop/FR-009`); `escalate ITEM --reason
-TEXT` SHALL re-address it to the person with that reason and run
-`on_wait`. A notice is an item that asks no decision; it SHALL leave the
-inbox once listed. A command with `--by orchestrator` that decides an
-item for the person SHALL be refused, naming the escalation entry. When
-no orchestrator is present, its items SHALL stay queued, each holding
-only the run or change it names, and the loop SHALL go on with every
-other change; no step of the loop SHALL wait on an orchestrator being
-present.
+(`coding-loop/FR-064`); and an item the orchestrator escalated. Until a
+reviewer decides change requests (`coding-loop/FR-035`), each one SHALL
+be the person's. A staging deploy, a staging deploy's failure and a
+staging pause SHALL NOT be escalation items: each SHALL be an item or a
+notice for the orchestrator. Where another requirement says that a run
+waits on a person or parks with an ask, the item SHALL be routed by this
+requirement. An item for the person SHALL run `on_wait`
+(`coding-loop/FR-010`). An item for the orchestrator SHALL be queued,
+listed by `inbox --for orchestrator` (`coding-loop/FR-037`), and decided
+through the loop's commands with `--by orchestrator`
+(`coding-loop/FR-009`); `escalate ITEM --reason TEXT` SHALL re-address
+it to the person with that reason and run `on_wait`. A notice is an item
+that asks no decision; it SHALL leave the inbox once listed. A command
+with `--by orchestrator` that decides an item for the person SHALL be
+refused, naming the escalation entry. When no orchestrator is present,
+its items SHALL stay queued, each holding only the run or change it
+names, and the loop SHALL go on with every other change; no step of the
+loop SHALL wait on an orchestrator being present.
 
 #### Scenario: a parked task asks the orchestrator {#coding-loop/FR-054/S1}
 - **GIVEN** `on_wait` set to a command that keeps its input, and a chat connected to `mix lagrange.loop mcp`
@@ -266,9 +241,9 @@ present.
 - **THEN** the item is addressed to the person, `on_wait` received it with that reason, and `inbox --for orchestrator` does not list it
 
 #### Scenario: the orchestrator cannot decide the person's item {#coding-loop/FR-054/S3}
-- **GIVEN** a `critical` change waiting for a person's `accept`
-- **WHEN** a chat calls `accept` for it with `--by orchestrator`
-- **THEN** the call is refused naming the escalation entry, and the change still waits
+- **GIVEN** an open item addressed to the person
+- **WHEN** a chat calls `decide` for it with `--by orchestrator`
+- **THEN** the call is refused naming the escalation entry, and the item still waits
 
 #### Scenario: the orchestrator escalates {#coding-loop/FR-054/S4}
 - **GIVEN** an item for the orchestrator naming a park of task 2.1

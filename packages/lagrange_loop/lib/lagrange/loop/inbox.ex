@@ -636,7 +636,8 @@ defmodule Lagrange.Loop.Inbox do
                 Enum.map_join(others, ", ", &String.slice(&1.id, 0, 8)) <>
                 "; one answer settles all)"
 
-        reason = reason <> raised_note(folds[fold_key(run)])
+        fold = folds[fold_key(run)]
+        reason = reason <> raised_note(fold) <> person_note(fold)
 
         run_short = String.slice(run.id, 0, 8)
 
@@ -771,6 +772,50 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  The waiting runs of `root` that are the person's, with the reason and the
+  file or question each one asks (`coding-loop/FR-037`): the same item the
+  inbox and `on_wait` read. An answered run leaves.
+  """
+  @spec person_runs(Path.t()) :: [String.t()]
+  def person_runs(root) do
+    folds = for %{data: %{"person_reason" => _}} = i <- items(root), into: %{}, do: {i.key, i}
+
+    for run <- waiting(root), item = folds[fold_key(run)] do
+      "run #{String.slice(run.id, 0, 8)} #{run.change} #{run.task}: #{TaskRun.asked(run)}" <>
+        person_note(item)
+    end
+  end
+
+  @doc """
+  Tells the person once why the waiting `run` is theirs (`coding-loop/FR-010`):
+  the reason goes on the ask's open item, so the inbox shows it, and `on_wait`
+  gets the run, its task, its ask, the reason and `path`, the change request's
+  file. The same reason again tells nothing.
+  """
+  @spec tell_person(struct(), keyword() | nil, String.t(), Path.t() | nil) ::
+          :ok | {:error, term()}
+  def tell_person(run, config, reason, path \\ nil) do
+    item = Enum.find(items(run.repo_root), &(&1.key == fold_key(run)))
+
+    if item && item.data["person_reason"] == reason do
+      :ok
+    else
+      if item,
+        do: Ash.update!(item, %{data: Map.put(item.data, "person_reason", reason)}, action: :fold)
+
+      notify(run.repo_root, config, %{
+        "kind" => if(scr?(run.ask), do: "change_request", else: "ask"),
+        "run" => run.id,
+        "change" => run.change,
+        "task" => run.task,
+        "ask" => TaskRun.asked(run),
+        "reason" => reason,
+        "path" => path
+      })
+    end
+  end
+
+  @doc """
   Closes the fold item of `run`'s ask once no run of its change, task and
   shape still waits: the ask was answered or withdrawn.
   """
@@ -800,6 +845,9 @@ defmodule Lagrange.Loop.Inbox do
     do: " (raised #{n} times, last at #{at})"
 
   defp raised_note(_item), do: ""
+
+  defp person_note(%{data: %{"person_reason" => reason}}), do: " (for the person: #{reason})"
+  defp person_note(_item), do: ""
 
   defp scr?(ask), do: is_binary(ask) and String.starts_with?(ask, "change request filed:")
 

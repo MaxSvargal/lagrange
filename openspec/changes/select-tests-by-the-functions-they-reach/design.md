@@ -340,6 +340,17 @@ After an edit it took 39 to 47 s against 39 to 43 s, for the edit gives every
 file that depends on the edited one a new record, and most of the 16 files are
 stale again.
 
+A node build raises the least heap of its process to 7,000 words for each file
+it scans, about 370 MB for this repository, and puts the old value back when it
+ends. The heap no longer grows by many small collections, each of which copies
+the graph so far. MEASURED 2026-12-31 on the same Mac, fresh processes in turn,
+load 66 to 116: a selection after an edit of `format.ex` took 35 s of processor
+time against 38 and 39 s, one with no edit 34 to 35 s against 36 to 38 s. The
+links, closures and keys were the same, and so were the edges but for their
+order, which no two builds share. The largest heap was no higher. A size per
+file keeps a small tree's build small. Rejected: the raised heap for the whole
+selection, which saved no more and held 0.4 to 0.9 GB more at its end.
+
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by

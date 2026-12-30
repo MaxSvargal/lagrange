@@ -28,7 +28,8 @@ defmodule Lagrange.Loop.Status do
   The status report of the repository at `root`, opening with the host
   profile's block when `profile` is given (`coding-loop/FR-140`). A live
   loop that waits for a slot of the profile's pool shows as `waiting for a
-  slot` (`coding-loop/FR-588`).
+  slot` (`coding-loop/FR-588`), and one whose newest event is its turn's
+  wait names what holds it (`coding-loop/FR-012`).
   """
   @spec report(Path.t(), HostProfile.t() | nil) :: String.t()
   def report(root, profile \\ nil) do
@@ -55,6 +56,7 @@ defmodule Lagrange.Loop.Status do
         handbacks(root) <>
         claims(root) <>
         in_progress(root) <>
+        for_person(root) <>
         answers_waiting(root, profile) <>
         checkout_line(root) <>
         platform_line(root) <>
@@ -609,6 +611,14 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
+  # `coding-loop/FR-037`: the runs that wait on the person, each with its reason.
+  defp for_person(root) do
+    case Inbox.person_runs(root) do
+      [] -> ""
+      runs -> Enum.join(["For the person:" | Enum.map(runs, &("  " <> &1))], "\n") <> "\n\n"
+    end
+  end
+
   # `coding-loop/FR-346`: the in-progress changes the watch does not start.
   defp in_progress(root) do
     case for(i <- Lagrange.Loop.Inbox.items(root), i.kind == "in_progress", do: i) do
@@ -924,7 +934,8 @@ defmodule Lagrange.Loop.Status do
       crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
       watched: for(e <- events, e.kind == "watch_started", uniq: true, do: e.loop_id),
       outcomes: outcome_counts(overflows, closed),
-      stops: stops(events)
+      stops: stops(events),
+      turns_waiting: turns_waiting(events)
     }
     |> rules()
   end
@@ -935,6 +946,18 @@ defmodule Lagrange.Loop.Status do
         into: %{},
         do: {e.loop_id, %{by: d["by"] || "person", reason: d["reason"] || "stopped"}}
   end
+
+  # Each loop whose newest event is a wait of its turn, with what holds it.
+  defp turns_waiting(events) do
+    for {id, %{kind: "turn_waiting", data: data}} <- Map.new(events, &{&1.loop_id, &1}),
+        into: %{},
+        do: {id, ", its turn waits on " <> held_by(data)}
+  end
+
+  defp held_by(%{"lanes" => lanes, "source" => source}), do: "lanes: #{lanes} (#{source})"
+  defp held_by(%{"limit_until" => until}), do: "a usage limit until #{until}"
+  defp held_by(%{"reason" => reason}), do: "the load: #{reason}"
+  defp held_by(_data), do: "the machine"
 
   defp stopped_by(nil), do: ""
   defp stopped_by(%{by: by, reason: reason}), do: " by #{by}: #{reason}"
@@ -1215,7 +1238,7 @@ defmodule Lagrange.Loop.Status do
   defp outcome(%{outcome: nil, id: id}, m) do
     if MapSet.member?(Map.get(m, :slot_waiting, MapSet.new()), id),
       do: "waiting for a slot",
-      else: "running"
+      else: "running" <> Map.get(Map.get(m, :turns_waiting, %{}), id, "")
   end
 
   defp outcome(loop, _m), do: loop.outcome

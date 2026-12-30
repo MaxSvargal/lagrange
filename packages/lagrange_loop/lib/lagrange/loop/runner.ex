@@ -65,6 +65,7 @@ defmodule Lagrange.Loop.Runner do
     InheritedRed,
     Pack,
     Land,
+    PersonReason,
     PlanCheck,
     LaunchWindow,
     LimitHold,
@@ -5283,15 +5284,7 @@ defmodule Lagrange.Loop.Runner do
         )
 
       scr != [] ->
-        file = hd(scr)
-
-        park(
-          st,
-          run,
-          task,
-          "change request filed: #{file}; answer with mix lagrange.loop answer",
-          %{"scr" => file}
-        )
+        request_park(st, run, task, hd(scr))
 
       refused = Blocked.contract_ask(Blocked.read(note), st.worktree, task.change) ->
         ask_refused(st, run, task, a, note, refused)
@@ -5749,6 +5742,15 @@ defmodule Lagrange.Loop.Runner do
   defp park(st, run, task, ask, data) do
     {:ok, ref} = keep(st, run, task)
     park_kept(st, run, task, ask, ref, data)
+  end
+
+  # `coding-loop/FR-010`: a change request is the person's, so its park tells them.
+  defp request_park(st, run, task, file) do
+    ask = "change request filed: #{file}; answer with mix lagrange.loop answer"
+    reason = PersonReason.of(st.worktree, task.change, file)
+    parked = park(st, run, task, ask, %{"scr" => file, "person_reason" => reason})
+    Inbox.tell_person(%{run | ask: ask}, st.config, reason, file)
+    parked
   end
 
   defp keep(st, run, task) do

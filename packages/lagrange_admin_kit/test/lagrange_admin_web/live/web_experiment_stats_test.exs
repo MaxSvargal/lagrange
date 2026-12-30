@@ -11,7 +11,7 @@ defmodule LagrangeAdminWeb.WebExperimentStatsTest do
 
   alias LagrangeAdminWeb.WebExperimentLive.Stats
 
-  @tag scenario: "admin-console/FR-064/S1"
+  @tag subject: "admin-console/FR-064/S1/published-figures"
   test "the spec's published figures" do
     assert four_places(Stats.wilson(100, 1000)) == {0.0829, 0.1202}
     assert four_places(Stats.wilson(130, 1000)) == {0.1106, 0.1523}
@@ -19,12 +19,12 @@ defmodule LagrangeAdminWeb.WebExperimentStatsTest do
     assert Stats.sample_ratio([1000, 1000], [5000, 5000]) >= 0.001
   end
 
-  @tag scenario: "admin-console/FR-064/S2"
+  @tag subject: "admin-console/FR-064/S2/ratio-mismatch"
   test "a 1000 to 1200 split of 5000/5000 is a ratio mismatch" do
     assert Stats.sample_ratio([1000, 1200], [5000, 5000]) < 0.001
   end
 
-  @tag scenario: "admin-console/FR-064/S2"
+  @tag subject: "admin-console/FR-064/S2/closed-form-rows"
   test "closed-form rows" do
     rows = [
       {:wilson_zero, Stats.wilson(0, 50) |> elem(1), 1.96 ** 2 / (50 + 1.96 ** 2)},
