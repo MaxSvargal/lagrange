@@ -7,6 +7,6 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-12441/S1
+  - id: coding-loop/FR-12471/S1
     test: packages/lagrange_loop/test/lagrange/loop/standing_split_test.exs
     app: lagrange_loop

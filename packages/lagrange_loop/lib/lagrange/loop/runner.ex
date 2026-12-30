@@ -6614,7 +6614,7 @@ defmodule Lagrange.Loop.Runner do
 
   # The kept diff on a split or stable-part commit: a path both edited (the change's `tasks.md`)
   # keeps the commit's side and the rest of the diff stays; a restore that fails otherwise leaves
-  # the clean tree. The whole diff stays under `ref` either way (`coding-loop/FR-12441`).
+  # the clean tree. The whole diff stays under `ref` either way (`coding-loop/FR-12471`).
   defp put_kept(st, run, task, ref) do
     wt = st.worktree
 

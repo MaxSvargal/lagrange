@@ -6,7 +6,7 @@ This place was found in the code. The `crashed` events of runs ac96b88a and 6f26
 
 ## What Changes
 
-- **`coding-loop/FR-12441`**: a continued overflow puts its kept diff back the way a split does.
+- **`coding-loop/FR-12471`**: a continued overflow puts its kept diff back the way a split does.
 
 ## Non-Goals
 
@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-12441`.
+- `coding-loop`: ADDED `coding-loop/FR-12471`.
 
 ## Impact
 

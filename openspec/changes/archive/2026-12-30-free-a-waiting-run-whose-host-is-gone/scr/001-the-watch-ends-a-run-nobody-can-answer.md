@@ -57,9 +57,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [x] contract.yaml (three scenario rows, `packages/lagrange_loop/test/free_a_waiting_run_whose_host_is_gone_test.exs`)
-- [x] specs/coding-loop/spec.md
-- [x] the scenario tags of the three tests, which stand there untagged
+- [ ] contract.yaml (three scenario rows, `packages/lagrange_loop/test/free_a_waiting_run_whose_host_is_gone_test.exs`)
+- [ ] specs/coding-loop/spec.md
+- [ ] the scenario tags of the three tests, which stand there untagged
 
 ## Alternatives considered
 

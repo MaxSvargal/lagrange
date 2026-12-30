@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-469 under a standing setting the loop splits an overflow by a planner turn the plan check accepts, and a kept diff whose tasks.md conflicts with the split commit goes on with the split's tasks.md, and coding-loop/FR-12441 a continued overflow keeps the committed side of a conflict
+# protects: coding-loop/FR-469 under a standing setting the loop splits an overflow by a planner turn the plan check accepts, and a kept diff whose tasks.md conflicts with the split commit goes on with the split's tasks.md, and coding-loop/FR-12471 a continued overflow keeps the committed side of a conflict
 defmodule Lagrange.Loop.StandingSplitTest do
   use Lagrange.Loop.Case, async: true
 
@@ -305,7 +305,7 @@ defmodule Lagrange.Loop.StandingSplitTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-12441/S1"
+  @tag scenario: "coding-loop/FR-12471/S1"
   test "a continued overflow whose tasks.md conflicts with its stable part goes on", %{dir: dir} do
     root = root!(dir)
     test = self()
