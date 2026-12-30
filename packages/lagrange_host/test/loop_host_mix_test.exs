@@ -270,6 +270,7 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
           {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
           {"LAGRANGE_MIX_MEM_FLOOR_KB", "0"},
+          {"LAGRANGE_MIX_GATE_FLOOR_KB", "0"},
           {"LAGRANGE_MIX_SELF", "130"},
           {"LAGRANGE_MIX_RUN", nil},
           {"LANE_GATE_EXIT", nil},
@@ -1055,6 +1056,40 @@ defmodule LagrangeHost.LoopHostMixTest do
     {out, _} = mix(dir, ["test"], env)
     assert out =~ "build:fallback:130"
     assert log(dir) =~ "local mix"
+  end
+
+  # Fault-injection: priv/ansible/roles/loop_host/files/lagrange-mix - room_here without the case of $task
+  # Caught-by: test/loop_host_mix_test.exs "a whole gate waits for its own memory floor, a small command does not"
+  @tag scenario: "deployment/FR-12303/S1"
+  @tag scenario: "deployment/FR-12303/S2"
+  @tag scenario: "deployment/FR-12303/S3"
+  test "a whole gate waits for its own memory floor, a small command does not", %{tmp_dir: dir} do
+    meminfo = Path.join(dir, "meminfo")
+
+    env = [
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+      {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+      {"LAGRANGE_MIX_MEMINFO", meminfo},
+      {"LAGRANGE_MIX_MEM_FLOOR_KB", nil},
+      {"LAGRANGE_MIX_GATE_FLOOR_KB", nil},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "1"}
+    ]
+
+    File.write!(meminfo, "MemAvailable: 12582912 kB\n")
+    {out, 75} = mix(dir, ["gatehouse.run", "precommit"], env)
+    assert out =~ "12288 MB of memory available, under the floor of 16384 MB"
+    refute log(dir) =~ "local mix"
+
+    {out, _} = mix(dir, ["compile"], env)
+    assert out =~ "build:fallback:130"
+
+    set = List.keystore(env, "LAGRANGE_MIX_GATE_FLOOR_KB", 0, {"LAGRANGE_MIX_GATE_FLOOR_KB", "0"})
+    {out, _} = mix(dir, ["gatehouse.run", "precommit"], set)
+    assert out =~ "build:fallback:130"
+
+    File.write!(meminfo, "MemAvailable: 16777216 kB\n")
+    {out, _} = mix(dir, ["gatehouse.run", "precommit"], env)
+    assert out =~ "build:fallback:130"
   end
 
   @tag scenario: "coding-loop/FR-1919/S9"
