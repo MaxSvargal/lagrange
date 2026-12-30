@@ -18,7 +18,7 @@ shift 2
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
-exit 0
+if [ "$1" = compile ]; then mkdir -p "$MIX_BUILD_PATH"; fi
 |
   }
 
@@ -45,6 +45,7 @@ exit 0
         "lagrange_review_log_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_loop_mix_real" => Path.join(bin, "mix"),
         "lagrange_serve_rows" => []
       },
       ["steward.yml"],

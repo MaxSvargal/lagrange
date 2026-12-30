@@ -14,6 +14,7 @@ defmodule Lagrange.Loop.SpawnTest do
     "MIX_BUILD_ROOT" => "/sentinel/build-root",
     "MIX_BUILD_PATH" => "/sentinel/build-path",
     "MIX_DEPS_PATH" => "/sentinel/deps",
+    "MIX_OS_CONCURRENCY_LOCK" => "0",
     "LAGRANGE_PATH" => "/sentinel/lagrange",
     "GIT_DIR" => "/sentinel/git-dir",
     "GIT_WORK_TREE" => "/sentinel/work-tree",
@@ -69,7 +70,7 @@ defmodule Lagrange.Loop.SpawnTest do
     refute {"MIX_DEPS_PATH", nil} in env
 
     for name <-
-          ~w(MIX_BUILD_ROOT MIX_BUILD_PATH MIX_LOCKFILE LAGRANGE_PATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE),
+          ~w(MIX_BUILD_ROOT MIX_BUILD_PATH MIX_LOCKFILE MIX_OS_CONCURRENCY_LOCK LAGRANGE_PATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE),
         do: assert({name, nil} in env)
   end
 
@@ -92,7 +93,10 @@ defmodule Lagrange.Loop.SpawnTest do
     assert seen["MIX_DEPS_PATH"] == "/slot/deps"
     assert seen["LAGRANGE_PATH"] == "/sentinel/lagrange"
 
-    assert Map.take(seen, ~w(MIX_BUILD_ROOT MIX_BUILD_PATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE)) ==
+    assert Map.take(
+             seen,
+             ~w(MIX_BUILD_ROOT MIX_BUILD_PATH MIX_OS_CONCURRENCY_LOCK GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE)
+           ) ==
              %{}
   end
 

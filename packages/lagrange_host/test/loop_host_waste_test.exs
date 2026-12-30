@@ -103,7 +103,7 @@ defmodule LagrangeHost.LoopHostWasteTest do
     assert service =~ "ExecStartPre=+#{script} lagrange-steward /home dev1 dev2\n"
 
     assert service =~
-             "exec mix lagrange.loop metrics --waste --scan /home --accounts dev1,dev2 --drafts #{drafts}"
+             "mix lagrange.loop metrics --waste --scan /home --accounts dev1,dev2 --drafts #{drafts}"
 
     assert service =~ "User=#{user()}\n"
     timer = File.read!(Path.join(units, "lagrange-waste.timer"))
