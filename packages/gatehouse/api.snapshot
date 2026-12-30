@@ -122,6 +122,8 @@ fun Gatehouse.Events.read/1
 fun Gatehouse.Events.read/2
 fun Gatehouse.Events.signature/1
 fun Gatehouse.Events.write_context/2
+fun Gatehouse.Executable.as/2
+fun Gatehouse.Executable.as/3
 fun Gatehouse.Executable.command/1
 fun Gatehouse.Executable.find/1
 fun Gatehouse.Executable.seat_built?/1
@@ -364,6 +366,12 @@ fun Gatehouse.StaticCheck.steps/1
 fun Gatehouse.StaticCheck.steps/2
 fun Gatehouse.StaticCheck.unparsed/1
 fun Gatehouse.StaticCheck.unparsed/2
+fun Gatehouse.Steal.file/0
+fun Gatehouse.Steal.note/0
+fun Gatehouse.Steal.note/1
+fun Gatehouse.Steal.note/2
+fun Gatehouse.Steal.percent/2
+fun Gatehouse.Steal.recent/1
 fun Gatehouse.Step.load/1
 fun Gatehouse.Steps.build/1
 fun Gatehouse.Steps.defaults/1
@@ -648,6 +656,7 @@ module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.SourceRules.UiReachability
 module Gatehouse.StaleDependents
 module Gatehouse.StaticCheck
+module Gatehouse.Steal
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.TempPath

@@ -141,7 +141,6 @@ fun Gatehouse.OpenSpec.ScenarioLinks.baseline_path/0
 fun Gatehouse.OpenSpec.ScenarioLinks.baseline_path/1
 fun Gatehouse.OpenSpec.ScenarioLinks.definitions/1
 fun Gatehouse.OpenSpec.ScenarioLinks.definitions/2
-fun Gatehouse.OpenSpec.ScenarioLinks.definitions/3
 fun Gatehouse.OpenSpec.ScenarioLinks.for_diff/2
 fun Gatehouse.OpenSpec.ScenarioLinks.linking_tests/2
 fun Gatehouse.OpenSpec.ScenarioLinks.requirements/1
@@ -200,6 +199,7 @@ fun Gatehouse.OpenSpec.Tier.assign/2
 fun Gatehouse.OpenSpec.Tier.describe/2
 fun Gatehouse.OpenSpec.Tier.names_guarded?/2
 fun Gatehouse.OpenSpec.Tier.write/2
+fun Gatehouse.OpenSpec.Tree.changes/2
 fun Gatehouse.OpenSpec.Tree.changes_dir/1
 fun Gatehouse.OpenSpec.Tree.load/0
 fun Gatehouse.OpenSpec.Tree.load/1
