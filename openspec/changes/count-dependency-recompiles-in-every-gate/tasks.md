@@ -27,5 +27,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard} {tier: gate}
   count-dependency-recompiles-in-every-gate --strict`. Verify each exits 0. {tokens: 10000}

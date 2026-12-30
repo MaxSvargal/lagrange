@@ -8,4 +8,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.task_commit drop-the-upgrade-steps-both-products-have-run --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.openspec.task_commit drop-the-upgrade-steps-both-products-have-run --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: gate}

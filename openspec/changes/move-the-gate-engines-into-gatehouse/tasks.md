@@ -24,4 +24,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 `mix precommit`, the gatehouse, lagrange_test_kit and lagrange_engine suites, and `mix openspec.check` are green. {no-behavior: gate runs} {tier: standard}
+- [ ] 6.1 `mix precommit`, the gatehouse, lagrange_test_kit and lagrange_engine suites, and `mix openspec.check` are green. {no-behavior: gate runs} {tier: gate}

@@ -12,4 +12,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check` and `openspec validate run-the-steward-wherever-the-fleet-runs-loops --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check` and `openspec validate run-the-steward-wherever-the-fleet-runs-loops --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}

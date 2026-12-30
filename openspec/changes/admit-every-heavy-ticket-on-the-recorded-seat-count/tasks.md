@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-every-heavy-ticket-on-the-recorded-seat-count --strict`. Verify each exits 0. {after: 1.2} {tokens: 15000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-every-heavy-ticket-on-the-recorded-seat-count --strict`. Verify each exits 0. {after: 1.2} {tokens: 15000} {tier: gate}

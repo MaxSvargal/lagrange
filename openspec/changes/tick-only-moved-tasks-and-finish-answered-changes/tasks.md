@@ -20,4 +20,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate tick-only-moved-tasks-and-finish-answered-changes --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate tick-only-moved-tasks-and-finish-answered-changes --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

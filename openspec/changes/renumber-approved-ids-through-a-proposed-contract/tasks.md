@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate renumber-approved-ids-through-a-proposed-contract --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 20000} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate renumber-approved-ids-through-a-proposed-contract --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 20000} {tier: gate}

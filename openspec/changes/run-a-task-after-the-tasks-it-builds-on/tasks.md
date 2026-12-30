@@ -19,4 +19,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-a-task-after-the-tasks-it-builds-on --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-a-task-after-the-tasks-it-builds-on --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: gate}

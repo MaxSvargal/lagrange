@@ -17,7 +17,7 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate budget-each-loops-machine-share --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate budget-each-loops-machine-share --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 5. Host measurement
 

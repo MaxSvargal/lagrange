@@ -7,4 +7,4 @@
 ## 2. Packages and gate
 
 - [ ] 2.1 Generate `packages/lagrange_ai/priv/gettext/integrations.pot` and `packages/lagrange_payments/priv/gettext/integrations.pot`, and run the writer with `--check` in the gettext step of `ops/lib/gates/runs.ex` for each package that ships items. Verify `mix precommit` passes and fails after an item summary is edited without regenerating. {after: 1.1} {no-behavior: generated templates and gate wiring} {tokens: 10000} {tier: standard}
-- [ ] 2.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 2.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 5000} {tier: gate}

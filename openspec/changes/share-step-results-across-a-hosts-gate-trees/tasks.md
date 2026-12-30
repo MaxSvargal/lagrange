@@ -47,5 +47,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs} Run `mix precommit`, `mix openspec.check` and `openspec validate {tier: standard} {tier: gate}
   share-step-results-across-a-hosts-gate-trees --strict`. Verify each exits 0. {tokens: 10000}

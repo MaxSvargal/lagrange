@@ -21,5 +21,5 @@
 
 ## 3. Gates and the real host
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate repair-a-shared-tree-in-one-walk-and-write-it-shared --strict`. Verify each exits 0. {after: 2.3} {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate repair-a-shared-tree-in-one-walk-and-write-it-shared --strict`. Verify each exits 0. {after: 2.3} {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 3.2 After this change and `share-only-what-drifted-in-a-loop-host-converge` land, a person runs `mix host.converge --host dev-server --tags loop_host` twice on dev1. Record in `docs/agents/measurements.md` as MEASURED: the sharing task's wall time each time against the 45-minute baseline of design.md, Evidence, and whether the second converge's sharing task reported `ok`. Verify the row names the host, the date and both times. {after: 3.1} {tokens: 8000} {no-behavior: a measurement; the logic is graded by 1.1 to 2.3} {tier: standard}

@@ -20,5 +20,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate admit-whole-suite-runs-one-at-a-time-and-say-the-place --strict`; grep the eight files for `assert .* < [0-9_]{3,}` outside `widen/1`. Verify that each exits 0 and the grep prints nothing. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 5.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate admit-whole-suite-runs-one-at-a-time-and-say-the-place --strict`; grep the eight files for `assert .* < [0-9_]{3,}` outside `widen/1`. Verify that each exits 0 and the grep prints nothing. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 5.2 After the lane, converge the loop host on the check host and record in design.md, `## Evidence`, the first two whole-suite runs that queued, with their place lines and the load at their start. Oracle: a run that started while another held the ticket fails the record. {tokens: 5000}

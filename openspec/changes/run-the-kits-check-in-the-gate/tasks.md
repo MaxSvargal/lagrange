@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `openspec validate run-the-kits-check-in-the-gate --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 5000} {tier: standard}
+- [ ] 2.1 Run `mix precommit`, `openspec validate run-the-kits-check-in-the-gate --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 5000} {tier: gate}

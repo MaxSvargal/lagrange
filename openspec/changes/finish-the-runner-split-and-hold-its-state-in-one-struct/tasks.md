@@ -14,4 +14,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.task_commit finish-the-runner-split-and-hold-its-state-in-one-struct --ticked` and `mix openspec.check`. Verify both green. {tokens: 6000} {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.openspec.task_commit finish-the-runner-split-and-hold-its-state-in-one-struct --ticked` and `mix openspec.check`. Verify both green. {tokens: 6000} {no-behavior: gate runs} {tier: gate}

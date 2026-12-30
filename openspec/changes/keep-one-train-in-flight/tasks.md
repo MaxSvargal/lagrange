@@ -49,4 +49,4 @@
 
 - [ ] 4.2 {needs: host dev1} After 4.1 lands on the loop host, run one day of landings through the lander with the orchestrator's `~/orch/trainq.sh` paused, RESHER's included once a person has committed its `land:` section and raised its pin, and record per repository trains formed, trains overlapping (target 0 outside an express), and `prepush_runs_per_landed_lane` against 0.39 of 2026-11-24, as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: the three figures and the commands that read them are there. {tokens: 15000} {no-behavior: measurement} {tier: standard}
 
-- [ ] 4.3 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-one-train-in-flight --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs} {tier: standard}
+- [ ] 4.3 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-one-train-in-flight --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs} {tier: gate}

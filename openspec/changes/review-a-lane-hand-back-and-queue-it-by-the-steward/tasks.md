@@ -9,5 +9,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate review-a-lane-hand-back-and-queue-it-by-the-steward --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate review-a-lane-hand-back-and-queue-it-by-the-steward --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}
 - [ ] 3.2 After the first 20 lanes the steward reviewed, record in design.md `## Evidence` as MEASURED the median minutes from done to queue and the orchestrator's review rows per day, against the baseline of 21 rows and a 4 minute median while awake. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

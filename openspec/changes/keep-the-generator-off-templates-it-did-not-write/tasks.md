@@ -12,5 +12,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-232` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-the-generator-off-templates-it-did-not-write --strict`. Verify each exits 0. {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-232` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-the-generator-off-templates-it-did-not-write --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

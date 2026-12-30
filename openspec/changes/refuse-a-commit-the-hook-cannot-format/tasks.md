@@ -4,4 +4,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate refuse-a-commit-the-hook-cannot-format --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix precommit` and `openspec validate refuse-a-commit-the-hook-cannot-format --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

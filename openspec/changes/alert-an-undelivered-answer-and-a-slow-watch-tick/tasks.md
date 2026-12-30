@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check` and `openspec validate alert-an-undelivered-answer-and-a-slow-watch-tick --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check` and `openspec validate alert-an-undelivered-answer-and-a-slow-watch-tick --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}

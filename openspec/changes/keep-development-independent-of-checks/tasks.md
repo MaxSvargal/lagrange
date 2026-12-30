@@ -26,4 +26,4 @@
 ## 6. Figures and gates
 
 - [ ] 6.1 Before 1.1 lands, record from the loop host's events the hand-back-to-start p90, the empty hand-backs that name a dependency and the lost sessions that spent a restart over 7 days, `MEASURED <date>`, beside the conveyor's figures in design.md Evidence. Verify: the figures are written here with the command used. {no-behavior: a measurement} {tier: standard}
-- [ ] 6.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-development-independent-of-checks --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 6.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-development-independent-of-checks --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}

@@ -15,5 +15,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-242` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate give-the-owner-every-record-it-manages --strict`. Verify each exits 0. {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-242` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate give-the-owner-every-record-it-manages --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

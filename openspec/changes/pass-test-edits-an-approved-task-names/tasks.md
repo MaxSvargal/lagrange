@@ -21,4 +21,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate pass-test-edits-an-approved-task-names --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate pass-test-edits-an-approved-task-names --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}

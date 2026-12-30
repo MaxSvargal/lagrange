@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 {no-behavior: a measurement} Before 1.1 lands, record the waiting share of task time and the longest chain of this repository's loop over the 7 days before from `mix lagrange.loop metrics --chains`, and again 7 days after 2.1 lands, as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: both figures and the command are written there. {tokens: 15000} {tier: standard}
-- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate start-the-task-with-the-longest-chain-first --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate start-the-task-with-the-longest-chain-first --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

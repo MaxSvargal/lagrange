@@ -58,4 +58,4 @@ Each is its own change, drafted after the decision it names.
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs} {tier: standard}
+- [ ] 5.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs} {tier: gate}

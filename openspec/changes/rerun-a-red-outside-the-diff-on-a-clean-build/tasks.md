@@ -20,7 +20,7 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-a-red-outside-the-diff-on-a-clean-build --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-a-red-outside-the-diff-on-a-clean-build --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: gate}
 
 ## 7. Measurement
 

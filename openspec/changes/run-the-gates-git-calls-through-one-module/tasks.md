@@ -31,4 +31,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, the `gatehouse` and `gatehouse_openspec` suites, `mix gatehouse.openspec.check` and `openspec validate run-the-gates-git-calls-through-one-module --strict`; verify each exits 0, and once `prove-a-refactor-keeps-behaviour` has landed, `mix gatehouse.behaviour --base main` names no changed function outside `Gatehouse.Git`. {no-behavior: gate runs} {tokens: 10000}
+- [ ] 5.1 Run `mix precommit`, the `gatehouse` and `gatehouse_openspec` suites, `mix gatehouse.openspec.check` and `openspec validate run-the-gates-git-calls-through-one-module --strict`; verify each exits 0, and once `prove-a-refactor-keeps-behaviour` has landed, `mix gatehouse.behaviour --base main` names no changed function outside `Gatehouse.Git`. {no-behavior: gate runs} {tokens: 10000} {tier: gate}

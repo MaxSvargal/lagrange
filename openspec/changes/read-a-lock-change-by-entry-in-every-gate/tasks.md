@@ -21,4 +21,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 3.2} {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 4.1 Run the lane gate and `mix openspec.check`. Verify each exits 0. {after: 3.2} {no-behavior: gate runs} {tokens: 5000} {tier: gate}

@@ -101,5 +101,5 @@
 
 ## 9. Gates
 
-- [ ] 9.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and `testing --peek` and confirm `coding-loop/FR-221` to `FR-227` and `testing/FR-1108` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-loop-agents-silent-until-the-handoff --strict`. Verify each exits 0. {tier: standard}
+- [ ] 9.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and `testing --peek` and confirm `coding-loop/FR-221` to `FR-227` and `testing/FR-1108` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-loop-agents-silent-until-the-handoff --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

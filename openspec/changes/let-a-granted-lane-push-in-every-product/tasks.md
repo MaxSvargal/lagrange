@@ -8,4 +8,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate let-a-granted-lane-push-in-every-product --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit` and `openspec validate let-a-granted-lane-push-in-every-product --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

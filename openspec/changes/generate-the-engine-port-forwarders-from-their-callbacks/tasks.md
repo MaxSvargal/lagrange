@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.task_commit generate-the-engine-port-forwarders-from-their-callbacks --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.openspec.task_commit generate-the-engine-port-forwarders-from-their-callbacks --ticked` (Bash timeout 600000). Verify it exits 0. {no-behavior: gate runs} {tokens: 15000} {tier: gate}

@@ -18,4 +18,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate give-the-starter-product-its-derived-suites --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate give-the-starter-product-its-derived-suites --strict`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}

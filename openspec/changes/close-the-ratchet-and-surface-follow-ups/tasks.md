@@ -26,5 +26,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate close-the-ratchet-and-surface-follow-ups --strict`. Verify each exits 0. {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate close-the-ratchet-and-surface-follow-ups --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

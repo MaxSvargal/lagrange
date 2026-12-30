@@ -25,4 +25,4 @@
 ## 6. Documentation and gates
 
 - [ ] 6.1 {no-behavior: documentation} Add `packages/lagrange_host/CHANGELOG.md` entries for the required `forward:`, the per-repository key path and `forward.state`, and update the `forward` comment of `roles/loop_host/defaults/main.yml`. Verify the comment names both forms and the key path. {tokens: 8000} {tier: standard}
-- [ ] 6.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `MIX_ENV=test mix gatehouse.openspec.check` and `openspec validate forward-each-mirror-as-declared --strict`. Verify each exits 0. {tokens: 15000} {tier: standard}
+- [ ] 6.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `MIX_ENV=test mix gatehouse.openspec.check` and `openspec validate forward-each-mirror-as-declared --strict`. Verify each exits 0. {tokens: 15000} {tier: gate}

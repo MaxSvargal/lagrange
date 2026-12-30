@@ -21,4 +21,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate build-derived-examples-for-parent-reads-and-patterns --strict` and the lane's precommit gate. Verify that each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate build-derived-examples-for-parent-reads-and-patterns --strict` and the lane's precommit gate. Verify that each exits 0. {tokens: 8000} {tier: gate}

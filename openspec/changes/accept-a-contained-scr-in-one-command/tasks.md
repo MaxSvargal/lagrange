@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate accept-a-contained-scr-in-one-command --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate accept-a-contained-scr-in-one-command --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}

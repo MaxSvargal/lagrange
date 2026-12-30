@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate let-a-product-require-a-contract-of-every-change-with-tasks --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate let-a-product-require-a-contract-of-every-change-with-tasks --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

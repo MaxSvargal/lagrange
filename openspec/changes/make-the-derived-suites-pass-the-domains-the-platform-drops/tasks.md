@@ -58,4 +58,4 @@ Not repeated here: parent-keyed reads and `match:` patterns
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-derived-suites-pass-the-domains-the-platform-drops --strict`; `git grep -n "make-the-derived-suites-pass" -- 'packages/*/config'` prints nothing. Verify each exits 0, the search 1. {no-behavior: gate runs} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-derived-suites-pass-the-domains-the-platform-drops --strict`; `git grep -n "make-the-derived-suites-pass" -- 'packages/*/config'` prints nothing. Verify each exits 0, the search 1. {no-behavior: gate runs} {tier: gate}

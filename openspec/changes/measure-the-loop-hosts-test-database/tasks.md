@@ -7,7 +7,7 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `openspec validate measure-the-loop-hosts-test-database --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix precommit`, `openspec validate measure-the-loop-hosts-test-database --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 3. Measure and adopt
 

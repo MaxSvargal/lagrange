@@ -10,5 +10,5 @@
 
 ## 3. Gates and the real hosts
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate name-the-fleet-file-by-its-run-and-refuse-an-empty-block --strict`. Verify each exits 0. {after: 2.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate name-the-fleet-file-by-its-run-and-refuse-an-empty-block --strict`. Verify each exits 0. {after: 2.1} {tokens: 15000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 3.2 After 3.1 lands, converge `check-178` and `dev-server` once each and read `authorized_keys` of the gate account on `check-178`: the fleet block is present. Record the readings in `docs/agents/measurements.md` as MEASURED with the date and the two host names. Verify the row names both hosts. {after: 3.1} {no-behavior: a real-host check; the logic is graded by 1.1 and 2.1} {tokens: 10000} {tier: standard}

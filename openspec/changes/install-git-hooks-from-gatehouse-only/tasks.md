@@ -18,4 +18,4 @@
 ## 5. Docs and gates
 
 - [ ] 5.1 Document the installer, the dispatcher, the `githooks:` and `commit_msg:` sections and the removed files in the `Gatehouse.Githooks` moduledoc, the gatehouse README, the CHANGELOG `Breaking` entry (`priv/runners/` and `commit-msg-text` removed; run `mix setup` once) and Lagrange's `README.md` setup section. Verify `mix precommit`'s `doc_rules` step passes. {no-behavior: docs text} {tokens: 8000} {tier: standard}
-- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate install-git-hooks-from-gatehouse-only --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate install-git-hooks-from-gatehouse-only --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}

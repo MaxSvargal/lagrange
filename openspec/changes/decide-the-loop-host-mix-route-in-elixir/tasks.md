@@ -12,5 +12,5 @@
 
 ## 2. Gates and the hosts
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate decide-the-loop-host-mix-route-in-elixir --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate decide-the-loop-host-mix-route-in-elixir --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}
 - [ ] 2.2 {needs: person} {no-behavior: a converge} After landing, converge the loop hosts' `loop_mix` tag. Verify `lagrange-mix-route` is installed beside `lagrange-mix` on 217 and a `mix lagrange.loop status` there answers. {after: 1.2} {tokens: 3000} {tier: standard}

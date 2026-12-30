@@ -23,4 +23,4 @@
 ## 6. Docs and gates
 
 - [ ] 6.1 Document the schema callback, the override table, `mix gatehouse.config`, `config.json`, the seat file and the moved keys in the `Gatehouse.Config` moduledoc, the gatehouse README and the CHANGELOG `Breaking` entry listing each renamed key. Verify `mix precommit`'s `package_surface` and `doc_rules` steps pass. {no-behavior: docs text} {tokens: 10000} {tier: standard}
-- [ ] 6.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-gatehouse-settings-in-one-schema --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 6.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate declare-gatehouse-settings-in-one-schema --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}

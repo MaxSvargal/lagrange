@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate keep-untracked-work-and-lane-coverage-through-an-instruct-commit --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate keep-untracked-work-and-lane-coverage-through-an-instruct-commit --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}

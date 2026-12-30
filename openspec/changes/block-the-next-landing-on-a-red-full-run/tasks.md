@@ -33,5 +33,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate block-the-next-landing-on-a-red-full-run --strict`; verify each exits 0. {tier: standard}
+- [ ] 6.1 Run `mix precommit`, `mix openspec.check` and `openspec validate block-the-next-landing-on-a-red-full-run --strict`; verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

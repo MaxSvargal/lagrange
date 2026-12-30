@@ -20,5 +20,5 @@
 
 ## 5. Gates and the converge
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate run-the-model-egress-proxy-as-a-loop-host-role --strict` and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate run-the-model-egress-proxy-as-a-loop-host-role --strict` and the precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
 - [ ] 5.2 {no-behavior: a converge and a measurement} After landing, converge 178, add the printed key to 130's `lagrange_egress_exit_clients`, converge 130, and read `/run/lagrange-egress-probe/status` on 178 for a week against the proposal's Metric, recorded with `MEASURED <date>`. {tokens: 10000} {tier: standard}

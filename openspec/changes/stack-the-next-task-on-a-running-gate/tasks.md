@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 {no-behavior: a measurement} Before 1.1 lands and 7 days after 2.1 lands, record the `gate_wait` idle slot-minutes of `mix lagrange.loop metrics` as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: both figures and the command are written there. {tokens: 10000} {tier: standard}
-- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stack-the-next-task-on-a-running-gate --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate stack-the-next-task-on-a-running-gate --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

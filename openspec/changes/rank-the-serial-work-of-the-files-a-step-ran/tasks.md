@@ -5,4 +5,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate rank-the-serial-work-of-the-files-a-step-ran --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate rank-the-serial-work-of-the-files-a-step-ran --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

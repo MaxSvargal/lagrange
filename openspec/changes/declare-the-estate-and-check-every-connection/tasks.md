@@ -40,5 +40,5 @@
 
 ## 7. Gates
 
-- [ ] 7.1 Run `mix precommit`, `openspec validate declare-the-estate-and-check-every-connection --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`; oracle: each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 7.1 Run `mix precommit`, `openspec validate declare-the-estate-and-check-every-connection --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`; oracle: each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
   Verify: the four commands exit 0

@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.migration_report --base BASE` for each package on the CI host, `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the 178 `step:affected` gate. Verify each is green and paste the report's total rows (lines, tests, seconds, flakes, survivors, base against tip) into this task line. {tokens: 15000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.migration_report --base BASE` for each package on the CI host, `MIX_ENV=test mix compile --warnings-as-errors`, `mix openspec.check` and the 178 `step:affected` gate. Verify each is green and paste the report's total rows (lines, tests, seconds, flakes, survivors, base against tip) into this task line. {tokens: 15000} {tier: gate}

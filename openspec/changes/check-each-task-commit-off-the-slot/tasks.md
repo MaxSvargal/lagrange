@@ -12,5 +12,5 @@
 
 ## 2. Gates and measurement
 
-- [ ] 2.1 Run `mix openspec.check` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 1.3} {no-behavior: gate runs} {tokens: 6000} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check` and one 178 lane gate `step:affected`. Verify each exits 0. {after: 1.3} {no-behavior: gate runs} {tokens: 6000} {tier: gate}
 - [ ] 2.2 After a day on 217, read the slot seconds held by checks from the `gate_run` and `turn` events. Verify they are under 5% of the slot-hours, against 25.5% measured on 2026-12-04. {after: 2.1} {no-behavior: measurement} {tokens: 6000} {tier: standard}

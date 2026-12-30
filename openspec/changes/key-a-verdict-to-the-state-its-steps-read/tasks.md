@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate key-a-verdict-to-the-state-its-steps-read --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate key-a-verdict-to-the-state-its-steps-read --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}

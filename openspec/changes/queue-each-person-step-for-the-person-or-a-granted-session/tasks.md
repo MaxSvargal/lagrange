@@ -9,5 +9,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate queue-each-person-step-for-the-person-or-a-granted-session --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate queue-each-person-step-for-the-person-or-a-granted-session --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}
 - [ ] 3.2 One week after the steward routes person items, count the accept scripts outside `person/`, the orchestrator's person tracking rows per day and the minutes from a person commit to the requeue, and record them in design.md `## Evidence` as MEASURED against 9 scripts and 22 rows a day. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

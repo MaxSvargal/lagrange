@@ -12,7 +12,7 @@
 
 ## 2. Gates and record
 
-- [ ] 2.1 Run `mix gatehouse.step proposal_checks`, `mix gatehouse.openspec.check` and `openspec validate hold-a-slot-by-its-live-taker-and-return-it-only-by-its-owner --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.step proposal_checks`, `mix gatehouse.openspec.check` and `openspec validate hold-a-slot-by-its-live-taker-and-return-it-only-by-its-owner --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 3. Record
 

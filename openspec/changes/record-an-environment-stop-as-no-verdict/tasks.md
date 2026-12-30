@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `openspec validate record-an-environment-stop-as-no-verdict --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
+- [ ] 2.1 Run `openspec validate record-an-environment-stop-as-no-verdict --strict`, `mix gatehouse.openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: gate}

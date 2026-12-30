@@ -8,4 +8,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate retry-a-partition-whose-database-setup-deadlocked --strict` and one 178 `lagrange-lane-gate lagrange precommit`; record the setup time with and without the lock in design.md, `## Evidence`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate retry-a-partition-whose-database-setup-deadlocked --strict` and one 178 `lagrange-lane-gate lagrange precommit`; record the setup time with and without the lock in design.md, `## Evidence`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}

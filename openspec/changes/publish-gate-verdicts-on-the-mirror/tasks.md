@@ -22,5 +22,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate publish-gate-verdicts-on-the-mirror --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check`, `mix gatehouse.openspec.ids` and `openspec validate publish-gate-verdicts-on-the-mirror --strict`. Verify each exits 0. {after: 2.2} {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}
 - [ ] 3.2 One week after the check host publishes, count `hand_verdict_imports` and `lane_push_refused_green` in the lane reports and record them in design.md `## Evidence` as MEASURED against 1 and 2. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

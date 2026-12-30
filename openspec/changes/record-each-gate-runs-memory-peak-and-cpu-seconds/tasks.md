@@ -12,5 +12,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate record-each-gate-runs-memory-peak-and-cpu-seconds --strict` and one 178 lane gate. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate record-each-gate-runs-memory-peak-and-cpu-seconds --strict` and one 178 lane gate. Verify each exits 0. {after: 2.1} {no-behavior: gate runs} {tokens: 8000} {tier: gate}
 - [ ] 3.2 {needs: host 178} One week after 178 converges with 1.1, record MEASURED in design.md the median and largest peak and CPU seconds per repository and gate from `runs.tsv`. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

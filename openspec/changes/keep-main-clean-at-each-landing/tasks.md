@@ -54,5 +54,5 @@
 
 ## 7. Gates
 
-- [ ] 7.1 Confirm `verification/FR-1123` to `FR-1126` and `coding-loop/FR-158` to `FR-160` are still this change's (`mix gatehouse.openspec.id_next <capability> --peek` and the reservation file), renumbering if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-main-clean-at-each-landing --strict`. Verify each exits 0. {tier: standard}
+- [ ] 7.1 Confirm `verification/FR-1123` to `FR-1126` and `coding-loop/FR-158` to `FR-160` are still this change's (`mix gatehouse.openspec.id_next <capability> --peek` and the reservation file), renumbering if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-main-clean-at-each-landing --strict`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

@@ -55,5 +55,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-a-person-gated-command-after-a-chat-answer --strict`; verify each exits 0. {tier: standard}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-a-person-gated-command-after-a-chat-answer --strict`; verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

@@ -11,4 +11,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate write-the-product-preset-into-the-scaffold --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate write-the-product-preset-into-the-scaffold --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

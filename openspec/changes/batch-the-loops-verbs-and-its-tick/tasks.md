@@ -20,4 +20,4 @@
 ## 3. Gates
 
 - [ ] 3.1 {no-behavior: a measurement} After the roll-out on the loop host, record the tick's milliseconds, the seconds of `checkin` and the calls of one tick in `docs/agents/measurements.md` as MEASURED, against 155 to 263 s, 37 s and five to eight calls. {after: 2.3} {tokens: 6000} {tier: standard}
-- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate batch-the-loops-verbs-and-its-tick --strict`; each exits 0. {after: 2.3} {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate batch-the-loops-verbs-and-its-tick --strict`; each exits 0. {after: 2.3} {tokens: 10000} {tier: gate}

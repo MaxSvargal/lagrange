@@ -28,4 +28,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {after: 3.2} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `mix openspec.check`. Verify each exits 0. {after: 3.2} {no-behavior: gate runs} {tokens: 8000} {tier: gate}

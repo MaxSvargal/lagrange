@@ -9,5 +9,5 @@
 
 ## 3. Gates and measurement
 
-- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate start-a-due-lane-on-an-account-with-headroom-and-move-it-on-a-limit --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 3.1 Run the lane gate on the check host, `mix openspec.check` and `openspec validate start-a-due-lane-on-an-account-with-headroom-and-move-it-on-a-limit --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}
 - [ ] 3.2 One week after the steward starts lanes, count the hand lane launches and account moves per day and the lane logs ending in a refusal with no restart, and record them in design.md `## Evidence` as MEASURED against 12 a day and 14 logs. {after: 3.1} {no-behavior: a measurement} {tokens: 4000} {tier: standard}

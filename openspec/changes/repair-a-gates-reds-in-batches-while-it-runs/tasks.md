@@ -16,4 +16,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate repair-a-gates-reds-in-batches-while-it-runs --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate repair-a-gates-reds-in-batches-while-it-runs --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

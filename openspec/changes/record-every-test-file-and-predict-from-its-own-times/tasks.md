@@ -20,4 +20,4 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate record-every-test-file-and-predict-from-its-own-times --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate record-every-test-file-and-predict-from-its-own-times --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

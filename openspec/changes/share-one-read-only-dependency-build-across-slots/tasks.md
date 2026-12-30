@@ -61,4 +61,4 @@
 ## 4. Figures and gates
 
 - [ ] 4.1 After 3.5, record under this task, read only on the loop host: the slots' private dependency-build bytes (4.9 GB on 2026-11-28), the store's size with `builds/`, free disk, the preparation median by `source` (`slot`, `seed`, `cold`) before and after, and for a seeded slot the split of its preparation into copy, relocation, Mix's digest pass over the unchanged sources and the compile of the changed and path-bound files (only the copy is measured so far: 15.5 s for 272 MB at load 73). {after: 3.5} {no-behavior: a measurement} {tokens: 5000} {tier: standard}
-- [ ] 4.2 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate share-one-read-only-dependency-build-across-slots --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 4.1} {no-behavior: gate runs} {tokens: 8000} {tier: standard}
+- [ ] 4.2 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate share-one-read-only-dependency-build-across-slots --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 4.1} {no-behavior: gate runs} {tokens: 8000} {tier: gate}

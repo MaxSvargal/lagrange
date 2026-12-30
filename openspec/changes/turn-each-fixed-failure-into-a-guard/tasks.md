@@ -27,4 +27,4 @@
 ## 6. Gates
 
 - [ ] 6.1 After the first landed records, read the kept reports and the records and write the classes cleared per week, the share with a guard, the unproven count and the rounds per class as `MEASURED` rows in `docs/agents/measurements.md`. Verify the rows carry date, host and head. {no-behavior: a measurement} {tier: standard}
-- [ ] 6.2 Run `mix precommit`, `mix openspec.check` and `openspec validate turn-each-fixed-failure-into-a-guard --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 6.2 Run `mix precommit`, `mix openspec.check` and `openspec validate turn-each-fixed-failure-into-a-guard --strict`; verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

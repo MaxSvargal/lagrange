@@ -68,4 +68,4 @@ Task 6.1 (`testing/FR-1306`, the early end of a fully skipped static step) moved
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate bound-the-prepush-plan-and-stop-it-at-the-first-red --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: standard}
+- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate bound-the-prepush-plan-and-stop-it-at-the-first-red --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000} {tier: gate}

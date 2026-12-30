@@ -8,7 +8,7 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate refuse-or-repair-another-accounts-files-in-a-loop-slot --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate refuse-or-repair-another-accounts-files-in-a-loop-slot --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}
 
 ## 3. Hotfix: a turn owns the slot's deps files (`coding-loop/FR-1979`)
 

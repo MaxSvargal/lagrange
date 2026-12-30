@@ -20,5 +20,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run the package suite, `openspec validate list-the-persons-decisions-from-the-repository --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. Verify each exits 0. {tier: standard}
+- [ ] 3.1 Run the package suite, `openspec validate list-the-persons-decisions-from-the-repository --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. Verify each exits 0. {tier: gate}
   {no-behavior: gate runs; no logic}

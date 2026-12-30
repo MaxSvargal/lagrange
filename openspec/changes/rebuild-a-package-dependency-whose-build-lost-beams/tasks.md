@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix format`, `mix openspec.check`, `openspec validate rebuild-a-package-dependency-whose-build-lost-beams --strict` and `mix compile --warnings-as-errors` at the root and in `packages/lagrange_engine` alone. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix format`, `mix openspec.check`, `openspec validate rebuild-a-package-dependency-whose-build-lost-beams --strict` and `mix compile --warnings-as-errors` at the root and in `packages/lagrange_engine` alone. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}

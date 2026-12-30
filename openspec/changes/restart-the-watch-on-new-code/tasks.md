@@ -34,4 +34,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-310` and `FR-311` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate restart-the-watch-on-new-code --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 5.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-310` and `FR-311` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate restart-the-watch-on-new-code --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

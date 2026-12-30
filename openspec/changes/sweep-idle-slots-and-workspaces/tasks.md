@@ -8,7 +8,7 @@
 
 - [ ] 2.1 After 1.2, write `sandbox/FR-1589/S2` and `S3` first in the same test file, with a temp tree, a scripted clock and `ExUnit.CaptureLog`; red while no worker runs a pass. Then add `Lagrange.Hosting.Workers.WorkspaceSweepWorker` (queue `hosting_reconcile`, unique, `max_per_pass`), the `Config` keys of design D5, the per-rule log line, a cron entry in the hosting extension's job list, and the usage-rules line in `packages/lagrange_hosting/usage-rules/api.md`. Verify S2, S3 and the extension's job-list test. Oracle: what remains on disk after the pass and the captured log line. {tokens: 40000} {tier: standard}
   Fault-injection plan: drop the publish-running skip; S2 fails on the removed build.
-- [ ] 2.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate sweep-idle-slots-and-workspaces --strict`. Verify each exits 0. {tokens: 5000} {tier: standard}
+- [ ] 2.2 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate sweep-idle-slots-and-workspaces --strict`. Verify each exits 0. {tokens: 5000} {tier: gate}
 
 ## 3. Production
 

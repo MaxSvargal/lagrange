@@ -7,7 +7,7 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate take-the-slot-that-holds-the-branch --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate take-the-slot-that-holds-the-branch --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
 
 ## 3. Evidence
 

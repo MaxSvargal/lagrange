@@ -5,4 +5,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `openspec validate recheck-ids-and-citations-when-a-branch-merges-into-trunk --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
+- [ ] 2.1 Run `openspec validate recheck-ids-and-citations-when-a-branch-merges-into-trunk --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: gate}

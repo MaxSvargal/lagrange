@@ -4,7 +4,7 @@
   Fault-injection plan: drop the sealed-twin check; S1 fails on `releases/D`.
 - [ ] 1.2 After 1.1, write `deployment/FR-2046/S4` first in `packages/lagrange_host/test/deploy_tidy_test.exs`, running `deploy.sh` against stub `release.sh` and `sudo`, as existing deploy tests do; red while `deploy.sh` never tidies. Then call `in_build ... release.sh tidy` after a good cutover with `|| say WARNING`, by design D2 and D4. Verify S4 and the existing `host_deploy_*_test.exs`. Oracle: the stub's call log and `deploy.sh`'s exit status. {tokens: 25000} {tier: standard}
   Fault-injection plan: remove `|| say WARNING`; S4 fails on the exit status.
-- [ ] 1.3 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate tidy-a-hosts-release-leftovers --strict`. Verify each exits 0. {tokens: 5000} {tier: standard}
+- [ ] 1.3 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate tidy-a-hosts-release-leftovers --strict`. Verify each exits 0. {tokens: 5000} {tier: gate}
 
 ## 2. Hosts
 

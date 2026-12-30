@@ -17,4 +17,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix xref graph --source lib/lagrange/product/upgrade.ex --sink lib/lagrange/product/upgrade/kernel.ex` in `packages/lagrange_kernel` (no path), then `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate split-the-upgrade-step-interface-from-the-kernels-steps --strict`. Verify all green. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 Run `mix xref graph --source lib/lagrange/product/upgrade.ex --sink lib/lagrange/product/upgrade/kernel.ex` in `packages/lagrange_kernel` (no path), then `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate split-the-upgrade-step-interface-from-the-kernels-steps --strict`. Verify all green. {no-behavior: gate runs} {tier: gate}

@@ -10,4 +10,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-each-queued-landing-on-a-free-seat-at-queue-time --strict`, then one 178 lane gate with the rehearse set the gate names. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.1 Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-each-queued-landing-on-a-free-seat-at-queue-time --strict`, then one 178 lane gate with the rehearse set the gate names. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

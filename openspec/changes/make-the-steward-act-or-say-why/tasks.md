@@ -26,4 +26,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run the 178 lane gate, `mix openspec.check` and `openspec validate make-the-steward-act-or-say-why --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+- [ ] 5.1 Run the 178 lane gate, `mix openspec.check` and `openspec validate make-the-steward-act-or-say-why --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}

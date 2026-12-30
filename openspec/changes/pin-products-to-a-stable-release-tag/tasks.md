@@ -14,4 +14,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate pin-products-to-a-stable-release-tag --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix precommit` and `openspec validate pin-products-to-a-stable-release-tag --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

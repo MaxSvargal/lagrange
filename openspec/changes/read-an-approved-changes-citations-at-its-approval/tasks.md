@@ -9,4 +9,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate read-an-approved-changes-citations-at-its-approval --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: standard}
+- [ ] 3.1 Run `openspec validate read-an-approved-changes-citations-at-its-approval --strict`, `mix openspec.check` and the lane gate. {no-behavior: gate runs} {tokens: 3000} {tier: gate}

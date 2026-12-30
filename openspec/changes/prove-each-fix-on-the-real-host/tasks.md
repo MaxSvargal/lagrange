@@ -17,5 +17,5 @@
 
 ## 3. Gates and the probe
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate prove-each-fix-on-the-real-host --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 2.2} {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate prove-each-fix-on-the-real-host --strict` and the 178 lane gate's precommit and `affected`. Verify each exits 0. {after: 2.2} {tokens: 10000} {tier: gate}
 - [ ] 3.2 {probe} {no-behavior: a measurement} After landing, run this change's probe on the loops host and write the `Probe-result:` note here. Verify: the note is dated after the newest commit of this change and shows `exit 0`. {after: 3.1} {tokens: 3000} {tier: standard}

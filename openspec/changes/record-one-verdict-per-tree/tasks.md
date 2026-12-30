@@ -17,4 +17,4 @@
 ## 5. Docs and gates
 
 - [ ] 5.1 Document the rung row, `mix gatehouse.passed`, `mix gatehouse.verdicts.sync` and the removed tasks in the `Gatehouse.Verdicts` moduledoc, the gatehouse README and the CHANGELOG `Breaking` entry (drop `gatehouse.passed.record` from aliases; the first push after the bump needs one `mix gatehouse.run prepush`). Verify `mix precommit`'s `doc_rules` step passes. {no-behavior: docs text} {tokens: 8000} {tier: standard}
-- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate record-one-verdict-per-tree --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: standard}
+- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate record-one-verdict-per-tree --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000} {tier: gate}

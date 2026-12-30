@@ -7,5 +7,5 @@
 
 ## 2. Gates and the host
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate converge-the-loop-mix-alone-by-its-tag --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate converge-the-loop-mix-alone-by-its-tag --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000} {tier: gate}
 - [ ] 2.2 {needs: person} {no-behavior: a measurement} After landing, run `mix host.converge 217 --tags loop_mix --check` and record its wall time in the change's `## Evidence`. Verify it is under 90 s. {after: 1.1} {tokens: 3000} {tier: standard}

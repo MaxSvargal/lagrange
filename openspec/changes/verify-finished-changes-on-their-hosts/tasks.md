@@ -201,7 +201,7 @@
 
 ## 49. The heavy runs of the gate tasks, once for all
 
-- [ ] 49.1 On the check host run one `mix gatehouse.step affected`, the whole suites of `lagrange_kernel`, `lagrange_host`, `gatehouse_openspec` and `lagrange_hosting`, one `mix prepush` of `main`, one `mix gatehouse.handback` on a lane there, and one whole `lagrange-lane-gate lagrange precommit` (on 2026-12-29 it stopped at `readonly`, silent past 900 s while it replayed 298 archives at load 116). Record each result and its tree here, and give every red that `main` did not have on 2026-12-29 a fix lane. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 49.1 On the check host run one `mix gatehouse.step affected`, the whole suites of `lagrange_kernel`, `lagrange_host`, `gatehouse_openspec` and `lagrange_hosting`, one `mix prepush` of `main`, one `mix gatehouse.handback` on a lane there, and one whole `lagrange-lane-gate lagrange precommit` (on 2026-12-29 it stopped at `readonly`, silent past 900 s while it replayed 298 archives at load 116). Record each result and its tree here, and give every red that `main` did not have on 2026-12-29 a fix lane. {no-behavior: gate runs; no logic} {tier: gate}
 
 ## 50. Moved from back-up-tenant-databases-off-the-platform-host
 

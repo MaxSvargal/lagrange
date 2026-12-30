@@ -11,4 +11,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 {no-behavior: a measurement} After 2.1, run the lint over every open change of this repository and record the share of complete cards before and after one fill pass as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: the two figures and the command are written there. {tokens: 15000} {tier: standard}
-- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate write-each-task-as-a-card --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate write-each-task-as-a-card --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}

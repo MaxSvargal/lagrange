@@ -42,5 +42,5 @@
 
 ## 10. Gates
 
-- [ ] 10.1 Run `openspec validate cut-the-orchestrators-load-found-on-1122 --strict`, `mix gatehouse.openspec.check` and `mix precommit`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 10.1 Run `openspec validate cut-the-orchestrators-load-found-on-1122 --strict`, `mix gatehouse.openspec.check` and `mix precommit`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 10.2 Two weeks after the last group lands, recount the Metric table from `decisions.tsv` and the loop's `metrics`, and record each as `MEASURED <date>` in `docs/agents/measurements.md`. Verify each target is met or opens a draft naming the gap. {no-behavior: measurement} {tier: standard}

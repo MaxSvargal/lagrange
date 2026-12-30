@@ -11,5 +11,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 `mix precommit`, the `lagrange_host` and `gatehouse` suites and `mix openspec.check` are green. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 `mix precommit`, the `lagrange_host` and `gatehouse` suites and `mix openspec.check` are green. {no-behavior: gate runs} {tier: gate}
 - [ ] 3.2 Converge dev-server-host and check-host-178 with `--tags toolchain` once and read back the product's pins. {no-behavior: host converge, person step} {tier: standard}

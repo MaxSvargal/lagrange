@@ -20,4 +20,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate settle-the-lane-gate-route-follow-ups --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 4.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate settle-the-lane-gate-route-follow-ups --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}

@@ -14,4 +14,4 @@
 ## 3. Figures and gates
 
 - [ ] 3.1 Before 1.1 lands, re-read each active `stream:` hold on the RESHER and Lagrange watches by park cause and record the own share under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the query are written here. {tokens: 15000} {no-behavior: a measurement} {tier: standard}
-- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hold-a-stream-only-for-the-parks-its-agents-caused --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hold-a-stream-only-for-the-parks-its-agents-caused --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic} {tier: gate}

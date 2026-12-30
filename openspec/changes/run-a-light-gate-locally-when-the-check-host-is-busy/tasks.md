@@ -7,7 +7,7 @@
 
 ## 2. Gates and the host
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate run-a-light-gate-locally-when-the-check-host-is-busy --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate run-a-light-gate-locally-when-the-check-host-is-busy --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
 - [ ] 2.2 {needs: host dev2} {no-behavior: a measurement} After the converge on 130, point `LAGRANGE_MIX_WARM` at the RESHER bridge's warm clone, retire the bridge, and record in this task the light gates that ran with `"host":"local"` while 178 answered 75. {after: 1.1} {tokens: 5000} {tier: standard}
 
 ## 3. Runs that cannot change the result (lane lgwaste-1220)

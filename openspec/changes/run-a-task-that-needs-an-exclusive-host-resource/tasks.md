@@ -28,4 +28,4 @@ Each task writes its scenarios first, red on `main`, then the code. Tests run wi
 
 ## 7. Gates
 
-- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate run-a-task-that-needs-an-exclusive-host-resource --strict` and the lane's task commit gate. Verify each exits 0. {after: 6.1} {tokens: 10000} {tier: standard}
+- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate run-a-task-that-needs-an-exclusive-host-resource --strict` and the lane's task commit gate. Verify each exits 0. {after: 6.1} {tokens: 10000} {tier: gate}

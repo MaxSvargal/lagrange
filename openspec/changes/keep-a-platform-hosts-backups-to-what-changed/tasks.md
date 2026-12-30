@@ -6,5 +6,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix precommit` and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 2.2 Converge `axonn-prod` and check `SHOW wal_compression` and the next differential's size in `pgbackrest info`. {no-behavior: production confirmation; no logic} {tier: standard}

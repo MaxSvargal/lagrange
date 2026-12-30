@@ -6,5 +6,5 @@
 
 ## 2. Gates and record
 
-- [ ] 2.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate park-a-loop-whose-slot-will-not-clean --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 2.1 Run `mix gatehouse.step proposal_checks`, `mix openspec.check` and `openspec validate park-a-loop-whose-slot-will-not-clean --strict`. Verify that each exits 0. {tokens: 6000} {no-behavior: gate runs; no logic} {tier: gate}
 - [ ] 2.2 After the deploy, record in design.md, `## Evidence`, with `MEASURED <date>`, the `slot_failed` events and set-aside slots of the first 7 days on the loop host, and the number of loops that ended with `worktree: is invalid` (target 0). Oracle: a crash with that text after the deploy fails the record. {tokens: 4000} {no-behavior: record} {tier: standard}

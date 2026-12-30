@@ -14,5 +14,5 @@ Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_collect_units_test.ex
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate collect-ended-loop-units-and-count-only-real-failures --strict`. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate collect-ended-loop-units-and-count-only-real-failures --strict`. Verify each exits 0. {tokens: 10000} {tier: gate}
 Verify: on the tree after `0459737` -- `MIX_ENV=test mix gatehouse.openspec.ids` exit 0, "id collisions: 0"; `MIX_ENV=test mix gatehouse.openspec.check` exit 0, "openspec: clean", with advisories only outside this change (unreserved ids of `watch-the-products-running-on-the-platform`, the Decision lines of `connect-an-organization-to-outside-providers/scr/001`); `openspec validate collect-ended-loop-units-and-count-only-real-failures --strict` exit 0; `mix precommit` green on the commit's tree through `task_commit`.

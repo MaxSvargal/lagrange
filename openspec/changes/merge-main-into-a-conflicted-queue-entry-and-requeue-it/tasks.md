@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate merge-main-into-a-conflicted-queue-entry-and-requeue-it --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate merge-main-into-a-conflicted-queue-entry-and-requeue-it --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}

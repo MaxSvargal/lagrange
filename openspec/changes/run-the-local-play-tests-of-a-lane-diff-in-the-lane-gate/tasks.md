@@ -17,7 +17,7 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate run-the-local-play-tests-of-a-lane-diff-in-the-lane-gate --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 2.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate run-the-local-play-tests-of-a-lane-diff-in-the-lane-gate --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}
 
 ## 3. The whole tier each night (from run-the-local-play-tier-in-a-container-on-a-converged-host)
 

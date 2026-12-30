@@ -15,4 +15,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate publish-the-internals-products-still-name --strict`. Verify: each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix precommit` and `openspec validate publish-the-internals-products-still-name --strict`. Verify: each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate cache-the-ansible-lint-collections-per-requirements-hash --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.1} {tokens: 10000} {tier: standard}
+- [ ] 2.1 Run `mix precommit` and `openspec validate cache-the-ansible-lint-collections-per-requirements-hash --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 1.1} {tokens: 10000} {tier: gate}

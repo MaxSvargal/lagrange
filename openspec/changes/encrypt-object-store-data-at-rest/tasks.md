@@ -20,4 +20,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate encrypt-object-store-data-at-rest --strict` and 178 `precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: standard}
+- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate encrypt-object-store-data-at-rest --strict` and 178 `precommit`. Verify that each exits 0. {no-behavior: gate runs} {tier: gate}

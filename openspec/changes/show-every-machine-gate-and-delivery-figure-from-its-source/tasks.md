@@ -44,4 +44,4 @@
 
 ## 3. Proof
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate show-every-machine-gate-and-delivery-figure-from-its-source --strict`, and on the loop host read the Network chart, a Gates slot wait and Delivery's tokens by model after a loop session. Verify: both exit 0; the three readings are in design.md `## Evidence` as MEASURED. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
+- [ ] 3.1 Run `mix precommit` and `openspec validate show-every-machine-gate-and-delivery-figure-from-its-source --strict`, and on the loop host read the Network chart, a Gates slot wait and Delivery's tokens by model after a loop session. Verify: both exit 0; the three readings are in design.md `## Evidence` as MEASURED. {no-behavior: gate runs} {tokens: 15000} {tier: gate}

@@ -17,4 +17,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-platform-tables-apart-from-a-products --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: standard}
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-platform-tables-apart-from-a-products --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tier: gate}

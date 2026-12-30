@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `openspec validate mark-tests-suspect-when-their-requirement-changes --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0 for this change. {no-behavior: gate runs} {tokens: 5000} {tier: standard}
+- [ ] 3.1 Run `openspec validate mark-tests-suspect-when-their-requirement-changes --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0 for this change. {no-behavior: gate runs} {tokens: 5000} {tier: gate}

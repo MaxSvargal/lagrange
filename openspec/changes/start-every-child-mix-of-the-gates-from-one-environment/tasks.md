@@ -24,4 +24,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `gatehouse_openspec` suites, `mix gatehouse.openspec.check` and `openspec validate start-every-child-mix-of-the-gates-from-one-environment --strict`; verify each exits 0, and once `prove-a-refactor-keeps-behaviour` has landed, `mix gatehouse.behaviour --base main` names no changed function outside `Gatehouse.ChildMix`. {no-behavior: gate runs} {tokens: 10000} {tier: standard}
+- [ ] 4.1 Run `mix precommit`, the `gatehouse` and `gatehouse_openspec` suites, `mix gatehouse.openspec.check` and `openspec validate start-every-child-mix-of-the-gates-from-one-environment --strict`; verify each exits 0, and once `prove-a-refactor-keeps-behaviour` has landed, `mix gatehouse.behaviour --base main` names no changed function outside `Gatehouse.ChildMix`. {no-behavior: gate runs} {tokens: 10000} {tier: gate}

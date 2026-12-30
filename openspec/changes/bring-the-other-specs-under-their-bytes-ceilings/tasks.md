@@ -17,5 +17,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `openspec validate bring-the-other-specs-under-their-bytes-ceilings --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. {tokens: 20000} {tier: standard}
+- [ ] 4.1 Run `openspec validate bring-the-other-specs-under-their-bytes-ceilings --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `mix precommit`. {tokens: 20000} {tier: gate}
   {no-behavior: gate runs; no logic}
