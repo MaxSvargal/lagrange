@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.ClosureModeTest do
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Recorder
+  alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Store
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -92,6 +93,14 @@ defmodule Gatehouse.Tests.ClosureModeTest do
 
     assert Affected.since(graph(root, :node), "HEAD") == []
     assert Affected.since(graph(root, :module), "HEAD") == [{@test, @a}]
+  end
+
+  test "a project keeps the module mode by its setting, and the variable wins" do
+    settings = Settings.build("/none", closure: :module)
+
+    assert Closure.mode(settings, nil) == :module
+    assert Closure.mode(settings, "node") == :node
+    assert_raise ArgumentError, ~r/closure:/, fn -> Settings.build("/none", closure: "module") end
   end
 
   @tag scenario: "testing/FR-1298/S4"

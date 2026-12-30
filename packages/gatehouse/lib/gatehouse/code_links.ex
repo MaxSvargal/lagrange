@@ -34,6 +34,7 @@ defmodule Gatehouse.CodeLinks do
     records =
       if store && opts[:compile], do: renewed(records, closure, store), else: records
 
+    records = Map.drop(records, opts[:without] || [])
     Graph.build(closure, records, opts[:links] || Runs.links(closure))
   end
 

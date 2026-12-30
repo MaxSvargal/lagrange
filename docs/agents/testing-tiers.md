@@ -49,16 +49,15 @@ docker tests build on `MaterializedSandbox.offline_image/0`, built once per
 bake digest; each file keeps one `:cold_image` test that builds it fresh.
 
 A tier changes no key: a pass is keyed over the test's closure under
-`GATEHOUSE_CLOSURE` (`module`, the default, or `node`; gates.md).
+`GATEHOUSE_CLOSURE` (`node`, the default, or `module`; gates.md).
 
 The nightly whole proof records which modules each test file ran and pushes
 that map to the mirror's `refs/gatehouse/coverage` (`deployment/FR-430`).
 
 ## Where a test's links come from
 
-Under `GATEHOUSE_CLOSURE=node` a test is selected when a chain of links
-leads from it to a changed function or body. Each link says its source
-(`testing/FR-12203`):
+A test is selected when a chain of links leads from it to a changed function
+or body. Each link says its source (`testing/FR-12203`):
 
 | source | the link comes from |
 |---|---|
@@ -69,9 +68,9 @@ leads from it to a changed function or body. Each link says its source
 | `module` | a file with no compiler record, which reaches all of its module closure |
 | `recorded` | `ops/baselines/recorded_links.tsv`: a module the test ran and no other source links |
 
-`GATEHOUSE_CLOSURE=node mix gatehouse.affected --since REF --dry-run
---explain` runs no test. It prints `test  <- cause` for each selected test,
-then the shortest chain to the cause, a link a line with its sources:
+`mix gatehouse.affected --since REF --dry-run --explain` runs no test.
+It prints `test  <- cause` for each selected test, then the shortest chain to
+the cause, a link a line with its sources:
 
 ```
 test/a_test.exs  <- lib/b.ex: B.run

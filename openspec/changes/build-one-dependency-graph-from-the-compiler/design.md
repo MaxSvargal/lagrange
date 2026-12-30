@@ -210,7 +210,7 @@ that adds a rule. No new gate step.
 
 ### Options
 
-Two-way door: `GATEHOUSE_CLOSURE=module` is the default and stays the way
+Two-way door: `GATEHOUSE_CLOSURE=module` stays the way
 back, and each reader moves in its own commit.
 
 - Chosen: the compiler's record, declarations for the rest, runs as a check.
