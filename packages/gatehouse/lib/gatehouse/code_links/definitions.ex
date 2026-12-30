@@ -5,16 +5,7 @@ defmodule Gatehouse.CodeLinks.Definitions do
   body, from the events alone. The shape is `Gatehouse.CodeLinks.Record`'s.
   """
 
-  alias Gatehouse.PackageSurface.Callers
-
-  @doc "The debug information in the `Dbgi` chunk of a module, or `nil` when it holds no definitions."
-  @spec decode(binary()) :: map() | nil
-  def decode(chunk) do
-    case :erlang.binary_to_term(chunk) do
-      {:debug_info_v1, _backend, {:elixir_v1, map, _specs}} -> map
-      _none -> nil
-    end
-  end
+  alias Gatehouse.CodeLinks.Bytecode
 
   @doc "The functions, behaviours and finders (`testing/FR-12204`) of `module`."
   @spec module(module(), map()) :: map()
@@ -46,7 +37,7 @@ defmodule Gatehouse.CodeLinks.Definitions do
     inside = Enum.group_by(inside, fn {{_, {_, from}, _, _, _}, _} -> base(from) end)
 
     calls =
-      for {:call, {_, name, arity}, {to, to_name, to_arity}, line} <- Callers.found(module, map),
+      for {:call, {_, name, arity}, {to, to_name, to_arity}, line} <- Bytecode.found(module, map),
           do: {{module, base({name, arity})}, :call, callee({to, {to_name, to_arity}}), line}
 
     named =

@@ -63,6 +63,28 @@ defmodule Gatehouse.DoctestPurityTest do
 
     def unexampled, do: File.read("x")
   end
+
+  defmodule Gatehouse.DoctestPurityTest.Indirect do
+    @doc \"\"\"
+        iex> Gatehouse.DoctestPurityTest.Indirect.captured([])
+        []
+    \"\"\"
+    def captured(paths), do: Enum.map(paths, &File.read!/1)
+
+    @doc \"\"\"
+        iex> Gatehouse.DoctestPurityTest.Indirect.checked()
+        false
+    \"\"\"
+    def checked, do: Ash.can?({:post, :read, DateTime.utc_now()}, nil)
+
+    @doc \"\"\"
+        iex> Gatehouse.DoctestPurityTest.Indirect.default()
+        1
+    \"\"\"
+    def default, do: dir()
+
+    defp dir(name \\\\ "x"), do: {name, File.cwd!()}
+  end
   """
 
   setup_all do
@@ -151,5 +173,36 @@ defmodule Gatehouse.DoctestPurityTest do
     listed = [{Gatehouse.DoctestPurityTest.Pure, "shows a running system"}]
     assert messages(unit(beams, ["Pure"], "", listed)) == []
     assert [_] = messages(unit(beams, ["Pure"], "", [{Gatehouse.DoctestPurityTest.Pure, " "}]))
+  end
+
+  @tag subject: "verification/FR-1251/a-captured-function-a-check-and-a-default-argument"
+  test "a captured function, a call inside a permission check and one behind a default argument are reached",
+       %{beams: beams} do
+    text =
+      unit(beams, ["Indirect"], "doctest Gatehouse.DoctestPurityTest.Indirect")
+      |> messages()
+      |> Enum.sort()
+
+    assert [captured, checked, default] = text
+    assert captured =~ "captured/1 reaches File.read!;"
+    assert checked =~ "checked/0 reaches DateTime.utc_now;"
+    assert default =~ "default/0 reaches File.cwd!;"
+  end
+
+  @tag subject: "verification/FR-1251/bytecode-with-no-definitions"
+  test "a module whose bytecode holds no definitions is reported and refuses nothing", %{
+    beams: beams
+  } do
+    path = Map.fetch!(beams, "Impure")
+    {:ok, module, chunks} = :beam_lib.all_chunks(File.read!(path))
+    {:ok, bare} = :beam_lib.build_module(List.keydelete(chunks, ~c"Dbgi", 0))
+    kept = Path.join(Path.dirname(path), "bare.beam")
+    File.write!(kept, bare)
+
+    unit = unit(%{"Bare" => kept}, ["Bare"], "doctest #{inspect(module)}")
+
+    assert [%{advisory: true, file: "test/kit_test.exs", message: message}] = Doctests.check(unit)
+    assert message =~ "doctest Gatehouse.DoctestPurityTest.Impure"
+    assert message =~ "no definitions"
   end
 end

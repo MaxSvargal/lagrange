@@ -45,6 +45,15 @@ An L1 domain declares `use Lagrange.Domain, ash: [...], boundary: [...]`, never
 options). `boundary:` is required: write `[check: [in: false, out: false]]`
 to opt out, so the opt-out is counted by `mix gatehouse.boundary_opt_outs`.
 
+## Finding modules
+
+To find modules by what they are, call `Lagrange.Discovery.modules/1` with a
+literal: `modules(behaviour: MyApp.Listener)` or
+`modules(exports: {:__routes__, 0})`. The test selection links the caller to
+the modules it finds. It cannot follow a filter over `:code.all_loaded/0` or a
+query built at run time, so a change to a module found that way may not select
+the caller's tests.
+
 ## Configuration (`config :lagrange_resource`)
 
 - `repo`: the platform repo.

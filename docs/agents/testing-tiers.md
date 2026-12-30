@@ -54,6 +54,55 @@ A tier changes no key: a pass is keyed over the test's closure under
 The nightly whole proof records which modules each test file ran and pushes
 that map to the mirror's `refs/gatehouse/coverage` (`deployment/FR-430`).
 
+## Where a test's links come from
+
+Under `GATEHOUSE_CLOSURE=node` a test is selected when a chain of links
+leads from it to a changed function or body. Each link says its source
+(`testing/FR-12203`):
+
+| source | the link comes from |
+|---|---|
+| `compiler` | the calls, macros, structs and modules the compiler recorded for the file |
+| `config` | a module named in the evaluated configuration of a loaded application, or the module `ports:` gives a port |
+| `declared` | a call to a finder |
+| `source` | the text alone: a string that names a file, a Mix task, a gate step, a module or a template |
+| `module` | a file with no compiler record, which reaches all of its module closure |
+| `recorded` | `ops/baselines/recorded_links.tsv`: a module the test ran and no other source links |
+
+`GATEHOUSE_CLOSURE=node mix gatehouse.affected --since REF --dry-run
+--explain` runs no test. It prints `test  <- cause` for each selected test,
+then the shortest chain to the cause, a link a line with its sources:
+
+```
+test/a_test.exs  <- lib/b.ex: B.run
+  test/a_test.exs -> test/a_test.exs: ATest.run  compiler
+  test/a_test.exs: ATest.run -> lib/a.ex: A.one  compiler
+  lib/a.ex: A.one -> lib/b.ex: B  declared
+  lib/b.ex: B -> lib/b.ex: B.run  compiler
+```
+
+A line that ends `module (no compiler record)` names a file that selects
+more than it has to. The lanes of `mix gatehouse.affected` and the gate step
+`boundary.packages` write the records; a plain `mix compile` writes none. A
+cause with no chain under it is one the present tree has no link to, such as
+a removed function.
+
+Code that looks for modules by what they are calls a finder with a literal
+query, `Lagrange.Discovery.modules(behaviour: B)` or `(exports: {:name, 0})`,
+and is linked to each module that has it (`testing/FR-12204`). A module
+marks its own function as a finder:
+
+```elixir
+Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)
+@gatehouse_finder {:modules, 1}
+```
+
+`mix gatehouse.reach --unresolved` lists the places no link can follow: code
+that lists loaded modules outside a finder, or evaluates a text that is no
+literal. `--against-runs` names each module a test ran that its closure
+lacks, and `--write` adds the rows. It prints a row as one to delete only
+when another source gives all of its module (`testing/FR-12206`).
+
 ## Writing a tier's switch
 
 * **Probe, do not assume.** Probe the dependency and exclude the tier, so a

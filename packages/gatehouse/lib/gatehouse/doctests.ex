@@ -17,6 +17,7 @@ defmodule Gatehouse.Doctests do
 
   @behaviour Gatehouse.Check
 
+  alias Gatehouse.CodeLinks.Bytecode
   alias Gatehouse.{CompiledApps, Config, Finding}
 
   @defaults [projects: [], listed: []]
@@ -105,8 +106,13 @@ defmodule Gatehouse.Doctests do
   end
 
   defp judge(_unit, module, %{examples: examples, beam: beam}, doctests) do
-    calls = calls(beam)
+    case calls(beam) do
+      nil -> [unread(module, hd(doctests))]
+      calls -> impure(calls, module, examples, doctests)
+    end
+  end
 
+  defp impure(calls, module, examples, doctests) do
     for doctest <- doctests,
         {name, arity} = function <- examples,
         runs?(doctest, function),
@@ -118,6 +124,14 @@ defmodule Gatehouse.Doctests do
           "a doctest runs pure functions only"
       )
     end
+  end
+
+  defp unread(module, doctest) do
+    message =
+      "doctest #{inspect(module)}: its bytecode holds no definitions, so no call was checked; " <>
+        "compile it with debug_info"
+
+    %{finding(doctest.file, message) | advisory: true}
   end
 
   defp runs?(%{only: only}, function) when is_list(only), do: function in only
@@ -177,44 +191,30 @@ defmodule Gatehouse.Doctests do
 
   defp named?(_none, _name), do: false
 
-  # `%{{name, arity} => [call]}`: a local call as `{name, arity}`, another as its name.
+  # `%{{name, arity} => [call]}`: a local call as `{name, arity}`, another as its
+  # name; `nil` when the bytecode holds no definitions.
   defp calls(beam) do
-    with {:ok, {module, [debug_info: {:debug_info_v1, backend, data}]}} <-
-           :beam_lib.chunks(String.to_charlist(beam), [:debug_info]),
-         {:ok, forms} <- backend.debug_info(:erlang_v1, module, data, []) do
-      for {:function, _, name, arity, clauses} <- forms, into: %{} do
-        {{name, arity}, clauses |> walk(module, []) |> Enum.uniq()}
-      end
-    else
-      _no_code -> %{}
+    with %{module: module, definitions: definitions} = map <-
+           beam |> File.read!() |> Bytecode.read() do
+      none = Map.new(definitions, fn {function, _kind, _meta, _clauses} -> {function, []} end)
+
+      for item <- Bytecode.found(module, map),
+          {{_, name, arity}, call} <- called(item, module),
+          reduce: none,
+          do: (calls -> Map.update!(calls, {name, arity}, &[call | &1]))
     end
   end
 
-  defp walk({:call, _, {:remote, _, {:atom, _, remote}, {:atom, _, name}}, args}, module, found) do
-    call = if remote == module, do: {:local, {name, length(args)}}, else: {:remote, remote, name}
-    walk(args, module, [call | found])
-  end
+  defp called({:checked, _from, found}, module), do: Enum.flat_map(found, &called(&1, module))
+  defp called({:receive, from}, _module), do: [{from, {:receive}}]
 
-  defp walk({:call, _, {:atom, _, name}, args}, module, found),
-    do: walk(args, module, [{:local, {name, length(args)}} | found])
+  defp called({kind, from, {module, name, arity}, _line}, module) when kind in [:call, :super],
+    do: [{from, {:local, {name, arity}}}]
 
-  defp walk({:fun, _, {:function, name, arity}}, _module, found),
-    do: [{:local, {name, arity}} | found]
+  defp called({:call, from, {remote, name, _arity}, _line}, _module),
+    do: [{from, {:remote, remote, name}}]
 
-  defp walk({:op, _, :!, left, right}, module, found),
-    do: walk([left, right], module, [{:remote, :erlang, :!} | found])
-
-  defp walk({:receive, _, clauses}, module, found),
-    do: walk(clauses, module, [{:receive} | found])
-
-  defp walk({:receive, _, clauses, timeout, body}, module, found),
-    do: walk([clauses, timeout, body], module, [{:receive} | found])
-
-  defp walk(node, module, found) when is_tuple(node),
-    do: node |> Tuple.to_list() |> walk(module, found)
-
-  defp walk([head | tail], module, found), do: walk(tail, module, walk(head, module, found))
-  defp walk(_leaf, _module, found), do: found
+  defp called(_item, _module), do: []
 
   defp reached(calls, function), do: reached(calls, [function], MapSet.new(), [])
 

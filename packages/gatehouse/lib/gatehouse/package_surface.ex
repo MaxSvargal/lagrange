@@ -1511,7 +1511,8 @@ defmodule Gatehouse.PackageSurface do
     remote =
       for {parts, fun, arity} <- uses.calls, do: {resolve_module(parts, aliases), fun, arity}
 
-    remote ++ for {fun, arity} <- uses.locals, module <- imports, do: {module, fun, arity}
+    imported = for {fun, arity} <- uses.locals, module <- imports, do: {module, fun, arity}
+    Enum.uniq(remote ++ imported)
   end
 
   # ⚠️ `collect/2` hides a piped call from the rest of the walk, so the other steps read it

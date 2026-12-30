@@ -10,7 +10,7 @@ defmodule Gatehouse.UiReachabilityTest do
 
   alias Gatehouse.SourceRules
   alias Gatehouse.UiReachability
-  alias Gatehouse.UiReachability.Declarations
+  alias Gatehouse.UiReachability.{Calls, Declarations}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -369,5 +369,67 @@ defmodule Gatehouse.UiReachabilityTest do
              found,
              &(&1.file == "lib/ui_reach.ex" and &1.message =~ "UiReach.Customer#merge")
            )
+  end
+
+  @graph ~S"""
+  defmodule UiReach.Graph do
+    @moduledoc false
+    def checked(actor), do: Ash.can?({UiReach.Order, inner(actor)}, actor)
+    def default(a, b \\ UiReach.Customer), do: {a, b}
+    def named, do: {UiReach.Graph, :hidden, []}
+    def captured, do: &Map.put/3
+    defp hidden(a), do: inner(a)
+    defp inner(a), do: a
+    def keep(a), do: hidden(a)
+    def names, do: UiReach.Order
+    def asks(order), do: Ash.can?(cancel(Ash.Changeset.for_update(order, :forgotten, %{})), nil)
+    def cancel(order), do: Ash.Changeset.for_update(order, :forgotten, %{})
+  end
+  """
+
+  defp compiled(source) do
+    kept = Code.get_compiler_option(:debug_info)
+    Code.put_compiler_option(:debug_info, true)
+
+    try do
+      Code.compile_string(source, "lib/ui_reach_graph.ex")
+    after
+      Code.put_compiler_option(:debug_info, kept)
+    end
+  end
+
+  @tag subject: "verification/FR-9162/the-edges-of-a-function"
+  test "a permission check is not entered; a default argument, a named and a captured function are edges" do
+    %{definitions: definitions, findings: []} = Calls.read(compiled(@graph))
+    graph = Calls.graph(definitions)
+
+    held = fn key, name, arity ->
+      graph[key] |> Map.get({UiReach.Graph, name, arity}, MapSet.new()) |> Enum.sort()
+    end
+
+    assert held.(:edges, :checked, 1) == [{Ash, :can?, 2}]
+    assert held.(:modules, :checked, 1) == []
+    assert held.(:edges, :default, 1) == [{UiReach.Graph, :default, 2}]
+    assert held.(:modules, :default, 1) == [UiReach.Customer]
+    assert held.(:edges, :named, 0) == [{UiReach.Graph, :hidden, 1}]
+    assert held.(:modules, :named, 0) == [UiReach.Graph]
+    assert held.(:edges, :captured, 0) == [{Map, :put, 3}]
+    assert held.(:modules, :captured, 0) == []
+    assert held.(:modules, :names, 0) == [UiReach.Order]
+    assert graph.edges[{UiReach.Graph, :names, 0}] == MapSet.new()
+
+    assert Calls.actions(definitions, [UiReach.Domain]).calls == %{
+             {UiReach.Graph, :cancel, 1} => MapSet.new([{UiReach.Order, :forgotten}])
+           }
+  end
+
+  @tag subject: "verification/FR-9162/a-module-with-no-definitions"
+  test "a module whose bytecode holds no definitions is a finding naming it" do
+    [{module, binary}] = compiled("defmodule UiReach.Bare, do: def(run, do: UiReach.Order)")
+    {:ok, {_module, bare}} = :beam_lib.strip(binary)
+    read = Calls.read([{module, bare}])
+
+    assert [%{code: :no_debug_info, target: "UiReach.Bare"}] = read.findings
+    assert read.definitions == %{}
   end
 end
