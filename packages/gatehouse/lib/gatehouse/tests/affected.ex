@@ -101,8 +101,9 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp chosen(graph, store, opts) do
+    opts = based(graph, opts)
     narrowed = narrow(graph, opts)
-    {chosen, dropped} = choose(graph, store, opts, narrowed.suites)
+    {graph, {chosen, dropped}} = choose_recorded(graph, store, opts, narrowed.suites)
     chosen = in_part(graph, chosen, opts[:part])
     dropped = dropped && in_part(graph, dropped, opts[:part])
     tests = Enum.map(chosen, &elem(&1, 0))
@@ -324,7 +325,10 @@ defmodule Gatehouse.Tests.Affected do
     graph = snapshot(root, store)
     results = run.()
 
-    case moved(graph, store, started) do
+    # A selection that loaded test files left the graph it chose by.
+    graphs = Enum.uniq([graph, :persistent_term.get(@snapshot)])
+
+    case Enum.flat_map(graphs, &moved(&1, store, started)) do
       [] ->
         :ok
 
@@ -354,7 +358,8 @@ defmodule Gatehouse.Tests.Affected do
   @doc """
   The tests whose pass was recorded in `store` under `graph`'s key at or
   after `since` (POSIX seconds) and whose key has moved since; their passes
-  are dropped.
+  are dropped. A record written since, as the run of a test file writes one,
+  moves no key.
   """
   def moved(graph, store, since, opts \\ []) do
     recorded =
@@ -363,7 +368,8 @@ defmodule Gatehouse.Tests.Affected do
           mtime >= since,
           do: {test, key}
 
-    defaults = [cache: cache(store), store: store, mode: graph.mode]
+    without = if graph.links, do: MapSet.to_list(graph.links.unrecorded), else: []
+    defaults = [cache: cache(store), store: store, mode: graph.mode, without: without]
     now = TestClosure.build(graph.root, Keyword.merge(defaults, opts))
 
     present = MapSet.new(now.tests)
@@ -402,23 +408,79 @@ defmodule Gatehouse.Tests.Affected do
 
   # `testing/FR-1271`: the declarations the diff leaves alone, and the suites a kit change reruns.
   defp narrow(graph, opts) do
-    ref =
-      case {opts[:since], opts[:since_base]} do
-        {nil, true} -> fork(graph.root)
-        {ref, _base} -> ref
-      end
-
-    if ref,
+    if ref = opts[:since],
       do: Derived.narrow(graph, changed(graph.root, ref)),
       else: %{skip: [], suites: []}
   end
 
-  defp fork(root) do
-    case Gatehouse.Base.fork(root, Gatehouse.Base.ref(root)) do
-      {:ok, fork} -> fork
-      {:error, _reason} -> nil
+  # `testing/FR-1374`: the diff from where HEAD left the resolved base, so
+  # commits the base gained after the fork select nothing. No fork selects
+  # every test (`testing/FR-1375`).
+  defp based(graph, opts) do
+    if opts[:since_base] && !opts[:files] do
+      base = Gatehouse.Base.ref(graph.root)
+
+      case Gatehouse.Base.fork(graph.root, base) do
+        {:ok, fork} ->
+          Mix.shell().info("base: #{base} (fork #{fork})")
+          Keyword.put(opts, :since, fork)
+
+        {:error, reason} ->
+          Mix.shell().info("base: #{base}, no fork: #{reason}")
+          opts
+      end
+    else
+      opts
     end
   end
+
+  # `testing/FR-12278`: a test file with no compiler record is chosen by all its
+  # modules reach. Loading it for its record costs less than running it, and
+  # that many spared runs pay for the second graph.
+  @load_from 50
+  defp choose_recorded(graph, store, opts, suites) do
+    choice = choose(graph, store, opts, suites)
+    {wide, spared} = if opts[:files], do: {[], 0}, else: widened(graph, choice)
+
+    if spared < @load_from do
+      {graph, choice}
+    else
+      Mix.shell().info("loading #{length(wide)} test files that have no compiler record")
+      CodeLinks.load(graph, wide, store)
+      graph = TestClosure.build(graph.root, Keyword.delete(graph.opts, :compile))
+      if :persistent_term.get(@snapshot, nil), do: :persistent_term.put(@snapshot, graph)
+      {graph, choose(graph, store, opts, suites)}
+    end
+  end
+
+  # The test files to load and how many of them a record would spare: of an
+  # app's others, the share that its recorded test files were left out in.
+  defp widened(%{links: %{unrecorded: unrecorded}} = graph, {chosen, dropped}) do
+    app = &Settings.app_dir(graph.settings, &1)
+    picked = MapSet.new(chosen ++ (dropped || []), &elem(&1, 0))
+
+    recorded =
+      graph.tests |> Enum.reject(&MapSet.member?(unrecorded, &1)) |> Enum.group_by(app)
+
+    # A changed test file, and every test after a changed global, runs with a record too.
+    wide =
+      for {test, cause} <- chosen,
+          MapSet.member?(unrecorded, test),
+          cause != test and cause not in graph.globals,
+          do: test
+
+    for {dir, files} <- Enum.group_by(wide, app),
+        share = left_out(recorded[dir], picked),
+        share > 0,
+        reduce: {[], 0} do
+      {load, spared} -> {files ++ load, spared + share * length(files)}
+    end
+  end
+
+  defp widened(_graph, _choice), do: {[], 0}
+
+  defp left_out(nil, _picked), do: 1
+  defp left_out(tests, picked), do: Enum.count(tests, &(&1 not in picked)) / length(tests)
 
   defp choose(graph, store, opts, suites) do
     case opts[:files] do
@@ -434,7 +496,10 @@ defmodule Gatehouse.Tests.Affected do
   defp choose_unnamed(graph, store, opts, suites) do
     case {opts[:since], opts[:since_base]} do
       {nil, true} ->
-        graph |> since_base() |> with_suites(suites) |> unpassed(graph, store, opts[:unpassed])
+        graph.tests
+        |> Enum.map(&{&1, "no fork"})
+        |> with_suites(suites)
+        |> unpassed(graph, store, opts[:unpassed])
 
       {nil, _} ->
         skipped = skipped(graph, store, graph.tests)
@@ -484,23 +549,6 @@ defmodule Gatehouse.Tests.Affected do
         true -> {[pick | kept], dropped}
       end
     end)
-  end
-
-  # `testing/FR-1374`: the diff from where HEAD left the resolved base, so
-  # commits the base gained after the fork select nothing. No fork selects
-  # every test (`testing/FR-1375`).
-  defp since_base(graph) do
-    base = Gatehouse.Base.ref(graph.root)
-
-    case Gatehouse.Base.fork(graph.root, base) do
-      {:ok, fork} ->
-        Mix.shell().info("base: #{base} (fork #{fork})")
-        since(graph, fork)
-
-      {:error, reason} ->
-        Mix.shell().info("base: #{base}, no fork: #{reason}")
-        Enum.map(graph.tests, &{&1, "no fork"})
-    end
   end
 
   @doc "`[{test, cause}]`: every test of `graph` whose closure holds a file changed since `ref`, or one `ref` held that is now gone."
