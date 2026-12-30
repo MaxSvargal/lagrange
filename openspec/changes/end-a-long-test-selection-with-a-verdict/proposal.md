@@ -6,7 +6,7 @@ Recorded passes exist and are written during the run (`testing/FR-2045`), yet th
 
 - The pass store of a product that names it under `~/` is one per host. Of 28 consecutive gate pairs of one branch, 14 had no changed global file and still found almost no pass. One commit was gated four times on 29 December and found none each time: the second gate chose its tests while the first had not finished one, and the third and fourth ran on the other host. The keys were not the cause: both seats of the first host computed the same key for all 4247 files.
 - A run stopped at its wall loses the times and the whole-file skips of the files it finished, so a host that never ends a broad run never learns how long it takes: one host planned 12 s for a selection that ran 5521 s.
-- A test file with `defmodule` in a string can be held back to the end of the suite: up to 74 of 4247 files. The same count took the compiler's own module of a file for one of its test modules, so a file could be recorded before its second module had run.
+- A test file with `defmodule` in a string can be held back to the end of the suite: up to 74 of 4247 files. The same count took the compiler's own module of a file for one of its test modules, so a file could be recorded before its second module had run (now counted at `packages/gatehouse/lib/gatehouse/tests/recorder.ex:195`).
 
 A selection that cannot end before the wall starts anyway, says nothing, and is stopped hours later.
 
@@ -21,3 +21,15 @@ A selection that cannot end before the wall starts anyway, says nothing, and is 
 
 - Which tests a change selects. The closure reaches almost every file of the measured product and moves most keys; `select-tests-by-the-functions-they-reach` owns that.
 - Sharing recorded times between hosts: each host learns its own.
+
+## Capabilities
+
+- `testing`: FR-2045, FR-2079 and FR-1437 are modified, FR-12281 is added.
+
+## Impact
+
+- `gatehouse`: the recorder, the pass store, the lanes of the selection, a new internal module for the parts, and the choice of a seat on another host. No other package changes.
+
+## Consumers
+
+- Every product gated by `gatehouse`. Cost: none, the behaviour across hosts is off by default. Escape hatch: leave `GATEHOUSE_PARTS` and `GATEHOUSE_SHARED_PASSES` unset.
