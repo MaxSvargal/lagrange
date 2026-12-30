@@ -1,7 +1,7 @@
 ## Why
 
 The lanes of the check host run under accounts of their own, while `mix gatehouse.lane.new` runs as the owner of the seed.
-The build it leaves belongs to that owner, and a compile fails on the first file whose time it sets ("not owner"). So the
+The build it leaves (`packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex:498`) belongs to that owner, and a compile fails on the first file whose time it sets ("not owner"). So the
 hand script behind the lanes copies the whole build a second time into `_build/as-ACCOUNT`, repairs the `priv` links that
 broke because that root is one level deeper, points `MIX_BUILD_ROOT` at it and changes the mode of every file. Lane
 lgdebt-1229 measured the second copy at about 30 s and 228 MB per lane.

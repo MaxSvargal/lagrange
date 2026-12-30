@@ -4,7 +4,7 @@
 (2026-12-29). To print about thirty rows it did the work of a watch tick:
 
 - it checked out HEAD by force into the worktree the running watch reads;
-- it built the roadmap of the whole tree, archive and specs included. `Tree.load` alone took 26.5 s under load 66 to 90;
+- it built the roadmap of the whole tree, archive and specs included. `Tree.load` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/tree.ex:52`) alone took 26.5 s under load 66 to 90;
 - for that roadmap it scanned all 3816 source files for module names, uncached, since the tree was a view and not the
   command's own root: 24.9 s to 48.4 s;
 - it withdrew the runs the picker skips, which the watch does at each tick;

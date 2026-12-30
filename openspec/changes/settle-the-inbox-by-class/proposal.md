@@ -4,7 +4,7 @@ On 2026-12-29 the loop database held about 1500 open inbox rows and perhaps 30 d
 `keep-the-inbox-to-decisions` takes waits and claims out of the printed inbox and folds asks of one shape. Read against
 the counts of that day, three things stay open:
 
-- **The rows of a machine state stay one per change.** `Inbox.waits/2` keys on `wait:CHANGE`: 499 rows said "no free
+- **The rows of a machine state stay one per change.** `Inbox.waits/2` (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:500`) keys on `wait:CHANGE`: 499 rows said "no free
   slot of" the same pool, and `status` prints a line for each.
 - **Rows outlive their condition.** `Inbox.clear/1` leaves every row addressed to the person (101 `raised` rows,
   "limit refused", all of 2026-12-15, long after the limit's reset). `Inbox.close_ended/1` reads one checkout's rows, so

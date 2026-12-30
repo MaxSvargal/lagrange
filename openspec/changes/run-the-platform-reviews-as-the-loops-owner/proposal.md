@@ -5,7 +5,7 @@ item per day, `report not written`, sixteen in all, and none said why. Three fau
 
 - The units ran as the steward. That account holds no agent sign-in, so the reviewer's session could not start (inferred:
   the units ended with status 1 and left only the `.json` of the figures, all of them empty).
-- `Lagrange.Loop.Review` threw the session's error away, so neither the item nor the output named it.
+- `Lagrange.Loop.Review` (`packages/lagrange_loop/lib/lagrange/loop/review.ex:60`) threw the session's error away, so neither the item nor the output named it.
 - The output went to the journal, which neither the loops' owner nor the steward may read.
 
 The figures were empty for the same reason as the first fault: they are read by the checkout's path, and the steward's

@@ -3,7 +3,7 @@
 A landing still needs steps a person writes by hand:
 
 - A fresh `git clone` has no `core.hooksPath`. Five commits and merges of one landing passed no hook, and nothing said so.
-- `mix gatehouse.hotfix.land --dry-run` (`packages/gatehouse/lib/gatehouse/hotfix_land.ex`) printed the plan, not the state of each branch, and one red branch stopped the whole batch. A branch whose commit was on `main` under another hash was still named as a hand-back hours later.
+- `mix gatehouse.hotfix.land --dry-run` (`packages/gatehouse/lib/gatehouse/hotfix_land.ex:105`) printed the plan, not the state of each branch, and one red branch stopped the whole batch. A branch whose commit was on `main` under another hash was still named as a hand-back hours later.
 - The loop's local `main` diverges when somebody pushes to the mirror during a batch review. The heal kept the base because the commits a landing makes for derived files carried no run, and two items named the one divergence.
 - The `silent` item fires on a run whose coder session is alive and writing.
 - `mix gatehouse.openspec.tree_check` takes the upstream of the base ref even when it is older than the ref, so a landing clone is judged on what `main` already holds.
