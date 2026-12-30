@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2237 an answer to a run whose worktree lay under another host's slot root takes a slot of this host's pool from the kept work, else ends the run abandoned with its keys given back; coding-loop/FR-2239 stop --release frees a loop that ended waiting. Plain ExUnit: each scenario is one run through git, the store and the runner, with no input space to derive or sweep.
+# protects: coding-loop/FR-2237 an answer to a run whose worktree lay under another host's slot root takes a slot of this host's pool from the kept work, else ends the run abandoned with its keys given back; coding-loop/FR-2239 stop --release frees a loop that ended waiting. coding-loop/FR-12424 the watch ends a week-old waiting run whose host and kept work are gone. Plain ExUnit: each scenario is one run through git, the store and the runner, with no input space to derive or sweep.
 defmodule FreeAWaitingRunWhoseHostIsGoneTest do
   use Lagrange.Loop.Case, async: true
 
@@ -88,6 +88,7 @@ defmodule FreeAWaitingRunWhoseHostIsGoneTest do
 
   defp later(days), do: DateTime.add(DateTime.utc_now(), days, :day)
 
+  @tag scenario: "coding-loop/FR-12424/S1"
   test "a tick ends a week-old waiting run whose slot root and kept work are gone", %{dir: dir} do
     {root, loop, _script, run} = parked!(dir)
     git!(root, ["update-ref", "-d", run.ref])
@@ -106,6 +107,7 @@ defmodule FreeAWaitingRunWhoseHostIsGoneTest do
     assert Ash.get!(Loop, loop.id).outcome == :abandoned
   end
 
+  @tag scenario: "coding-loop/FR-12424/S2"
   test "a run whose kept work is here still waits for its answer", %{dir: dir} do
     {root, _loop, _script, run} = parked!(dir)
 
@@ -113,6 +115,7 @@ defmodule FreeAWaitingRunWhoseHostIsGoneTest do
     assert Ash.get!(TaskRun, run.id).state == :waiting
   end
 
+  @tag scenario: "coding-loop/FR-12424/S3"
   test "a run of a checkout this host lacks ends once that checkout is silent for a week", %{
     dir: dir
   } do
