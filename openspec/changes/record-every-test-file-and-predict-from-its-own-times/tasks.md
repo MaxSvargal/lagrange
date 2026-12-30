@@ -16,7 +16,8 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 3. Measure
 
-- [ ] 3.1 {no-behavior: measurement} After 2.1 reaches the check host, read two Lagrange narrow-diff and two Axonn full logs: zero-test files selected on a repeat, and predicted against run time of the machine-global items. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
+- [x] 3.1 {no-behavior: measurement} After 2.1 reaches the check host, read two Lagrange narrow-diff and two Axonn full logs: zero-test files selected on a repeat, and predicted against run time of the machine-global items. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000} {tier: standard}
+- [ ] 3.2 {no-behavior: measurement} Read the two Axonn full logs of 3.1 on Axonn's gate host: zero-test files selected on a repeat, and predicted against run time of the machine-global items. {later: docs/agents/measurements.md live check Axonn full-run logs on Axonn's gate host} {tokens: 5000} {tier: standard}
 
 ## 4. Gates
 
