@@ -61,8 +61,8 @@ Capabilities affected: coding-loop
 
 - [x] specs/coding-loop/spec.md: MODIFIED `coding-loop/FR-031` (text, `S2`, `S5`) and `coding-loop/FR-1944` (title, `S2`), based on the deltas of `probe-a-held-stream-and-skip-host-faults` and `keep-every-startable-change-running-and-alert-every-silent-stop`, which archive first
 - [x] tasks.md: task 3.1's note
-- [ ] contract.yaml: the scenarios `coding-loop/FR-031/S2`, `S5` and `coding-loop/FR-1944/S2` (orchestrator, person step)
-- [ ] tests: `stream_cost_test.exs` FR-031/S2, the FR-031/S1 resume test that parks 10 of 10, the "no converged task in the window" test's last line, and `stream_coder_parks_test.exs` FR-1944/S2 (orchestrator, person commit under test_integrity)
+- [x] contract.yaml: no row; the tests carry the scenario ids, and `S5` left this change (SCR-002)
+- [x] tests: `stream_cost_test.exs` FR-031/S2, the FR-031/S1 resume test that parks 10 of 10, the "no converged task in the window" test's last line, and `stream_coder_parks_test.exs` FR-1944/S2 (orchestrator, person commit under test_integrity)
 
 ## Alternatives considered
 
