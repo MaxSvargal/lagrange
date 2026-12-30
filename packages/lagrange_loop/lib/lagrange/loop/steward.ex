@@ -85,7 +85,8 @@ defmodule Lagrange.Loop.Steward do
   The hold of the home repository, or of no repository, stops the whole run
   (`coding-loop/FR-621`); another repository's hold stops its own pass.
 
-  Options as `pass/1`, with `:checkouts`.
+  Options as `pass/1`, with `:checkouts` and `:units`, the directory of the
+  health probe's files.
   """
   @spec run(keyword()) :: [{String.t(), [result()]}]
   def run(opts) do
@@ -364,8 +365,12 @@ defmodule Lagrange.Loop.Steward do
   defp land_handbacks(ctx) do
     with {:ok, profile} <- Lagrange.Loop.HostProfile.load(ctx.root) do
       config = Lagrange.Loop.Config.load(ctx.root)
-      checkouts = Repository.loop_checkouts(ctx.repo)
-      HandbackLand.check(ctx.root, profile.lane_reports, config: config, checkouts: checkouts)
+
+      HandbackLand.check(ctx.root, profile.lane_reports,
+        config: config,
+        checkouts: Repository.loop_checkouts(ctx.repo),
+        units: ctx.opts[:units]
+      )
     end
   rescue
     e ->

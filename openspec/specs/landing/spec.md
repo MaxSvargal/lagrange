@@ -82,8 +82,8 @@ when it opens the item, and SHALL close the item on `base_green`. With
 ships any, and then ship each BRANCH in the order given: in a throwaway detached tree on the fetched `origin/main`
 it SHALL merge the BRANCH alone with the repository's merge drivers, rewrite its generated files as
 `coding-loop/FR-2691` says, fetch deps after a merge that changed a `mix.lock`, and run `mix compile`, each step
-with `GATEHOUSE_ACTOR=orchestrator`; compile SHALL be the only check before the push, and no precommit step, affected
-test or prepush SHALL run before it. A green head SHALL be
+with `GATEHOUSE_ACTOR=orchestrator`; after compile the guards of `landing/FR-012` SHALL judge the range, and no other
+precommit step, affected test or prepush SHALL run before the push. A green head SHALL be
 pushed to `main` alone with ssh keepalives, leased on the main it was built on, and checked with `git ls-remote`;
 with `--log`, one tab-separated row SHALL then be appended to PATH naming the date, the pushed sha, the BRANCH and a
 command that undoes the push. When the lease fails because `main` moved, the BRANCH SHALL be built once more on
@@ -591,3 +591,59 @@ After each fetch, the lander SHALL register in each train clone, and a loop host
 - **GIVEN** a clone fetched as in S1 and two lanes that each rewrote the `rehearsal.txt` of 12 changes
 - **WHEN** the train forms
 - **THEN** no conflict remains in those files
+
+### Requirement: `landing/FR-012` - a landing refuses an agent's edit of a protected path, whoever lands it
+
+Before its push, `mix gatehouse.hotfix.land` and `mix lagrange.ship` SHALL run the `readonly` and `test_integrity` guards over the whole range they push, judged as the work of an agent whatever `GATEHOUSE_ACTOR` the caller has. A finding SHALL keep its branch out of the landing and SHALL name the path, the guard and the way in: a commit of the person. A path whose every change in the range is a person's commit SHALL pass (`verification/FR-9121`). Other branches of the same call SHALL land.
+
+#### Scenario: the orchestrator lands an agent's edit {#landing/FR-012/S1}
+- **GIVEN** a branch whose commit, made without the hook, changes a path of `readonly:`
+- **WHEN** the orchestrator lands it with either command
+- **THEN** the branch is named with the path and the guard, and `main` stays without it
+
+#### Scenario: a person's edit lands {#landing/FR-012/S2}
+- **GIVEN** a branch whose only change of a path of `readonly:` is a person's commit
+- **WHEN** the orchestrator lands it with either command
+- **THEN** `main` holds it
+
+### Requirement: `landing/FR-013` - a shipped skill names a landing command every product has
+
+A line of a skill gatehouse_openspec ships that tells an agent to land SHALL name `mix gatehouse.hotfix.land`. A `mix lagrange.*` task that lands branches and is defined only in the platform's `ops/` (`lagrange.ship`, `lagrange.land`) SHALL stand in a shipped skill only on a line that also names the command a product has.
+
+#### Scenario: a skill names only the platform's command {#landing/FR-013/S1}
+- **GIVEN** the shipped skills and the landing tasks defined in `ops/lib/mix/tasks/`
+- **WHEN** the skill tests read them
+- **THEN** a line naming such a task without `mix gatehouse.hotfix.land` fails, with its file and line
+
+### Requirement: `landing/FR-010` - a landing passes the hooks whatever clone it runs in
+
+`mix gatehouse.hotfix.land`, `mix lagrange.ship`, `mix lagrange.land --batch` and `mix gatehouse.lane.push` SHALL set `core.hooksPath` of the clone they work in to gatehouse's hooks. Before its push `mix gatehouse.hotfix.land` SHALL run the commit hook's guards over the whole range it pushes, and a red SHALL stop the push and name its finding.
+
+#### Scenario: a fresh clone gets its hooks {#landing/FR-010/S1}
+- **GIVEN** a clone with no `core.hooksPath`
+- **WHEN** a branch lands from it
+- **THEN** the clone's `core.hooksPath` names gatehouse's hooks
+
+#### Scenario: a range no hook has seen {#landing/FR-010/S2}
+- **GIVEN** a branch whose commit the commit hook would have refused
+- **WHEN** the batch lands
+- **THEN** the guards name it and `main` stays without it
+
+### Requirement: `landing/FR-011` - a dry run answers for each branch, and a red branch stays out
+
+`mix gatehouse.hotfix.land BRANCH... --dry-run` SHALL merge and prove the branches as a landing does, push nothing, and print one line per branch: merged with its commit count and the tests that cover it, in conflict with its files, red with its step, or held by `main`. When a batch is red, each branch SHALL be merged and proved by itself, a red one SHALL be left out and named, and the others SHALL land. A branch whose every commit is on `main` by patch id SHALL count as held.
+
+#### Scenario: one line per branch {#landing/FR-011/S1}
+- **GIVEN** a branch with a test, one without, and one in conflict
+- **WHEN** the dry run ends
+- **THEN** each has its line and `main` did not move
+
+#### Scenario: a red branch stays out {#landing/FR-011/S2}
+- **GIVEN** two branches, one of which is red in a static check
+- **WHEN** the batch lands
+- **THEN** `main` holds the green one, and the red one is named with its step
+
+#### Scenario: a branch on main under another hash {#landing/FR-011/S3}
+- **GIVEN** a branch whose commit was cherry-picked onto `main`
+- **WHEN** the batch reads it
+- **THEN** it is named as held and not merged

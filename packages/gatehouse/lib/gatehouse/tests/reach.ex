@@ -12,6 +12,9 @@ defmodule Gatehouse.Tests.Reach do
   @moduledoc tier: :public
 
   alias Gatehouse.RawFile
+  alias Gatehouse.Tests.Closure
+  alias Gatehouse.Tests.Lookup
+  alias Gatehouse.Tests.Marks
 
   defstruct root: nil, files: MapSet.new(), edges: %{}, mods: %{}, scans: %{}, wiring: %{}
 
@@ -66,10 +69,10 @@ defmodule Gatehouse.Tests.Reach do
   The scan of one source at `path`: each node's raw references, the modules
   it defines, its protocol implementations and the lines of each attribute's
   value, or an unparsed scan whose `:top` holds every module name and path
-  literal of the text.
+  literal of the text. `quoted` is what `Code.string_to_quoted/2` gives of `source`.
   """
-  def parse(source, path) do
-    case Code.string_to_quoted(source, emit_warnings: false) do
+  def parse(source, path, quoted \\ nil) do
+    case quoted || Code.string_to_quoted(source, emit_warnings: false) do
       {:ok, ast} ->
         st = %{
           node: :top,
@@ -86,11 +89,12 @@ defmodule Gatehouse.Tests.Reach do
         }
 
         {_env, st} = stmts(ast, %{module: nil, aliases: %{}, scope: []}, st)
+        guards = guards(source)
 
         %{
           path: path,
           unparsed: false,
-          refs: st.refs,
+          refs: Map.update(st.refs, :top, guards, &(guards ++ &1)),
           mods: st.mods,
           impls: st.impls,
           values: st.values,
@@ -103,6 +107,9 @@ defmodule Gatehouse.Tests.Reach do
         unparsed(source, path)
     end
   end
+
+  # The path of each `# guards: PATH` line, as in the module closure.
+  defp guards(source), do: for(path <- Closure.guards(source), do: {:guards, path})
 
   defp unparsed(source, path) do
     split = fn name -> name |> String.split(".") |> Enum.map(&String.to_atom/1) end
@@ -126,7 +133,7 @@ defmodule Gatehouse.Tests.Reach do
     %{
       path: path,
       unparsed: true,
-      refs: %{top: values ++ literals},
+      refs: %{top: guards(source) ++ values ++ literals},
       mods: modules,
       impls: [],
       values: [],
@@ -185,14 +192,18 @@ defmodule Gatehouse.Tests.Reach do
 
   @doc """
   The links the text gives over `input`: `root`, `files` (the listed project
-  files), `scans` (`%{path => parse/2}`), `wiring` (`%{module => [module]}`, the
+  files) or a `lookup` over them, `scans` (`%{path => parse/2}`), `wiring` (`%{module => [module]}`, the
   ports and configuration edges) and `inert_uses` (the module names whose
   `use` does not drive the module that has it). A file a node evaluates is
   parsed here when `scans` lacks it.
   """
   def graph(%{root: root, scans: scans} = input) do
-    listed = MapSet.new(Map.get(input, :files, Map.keys(scans)))
-    base = %{root: Path.expand(root), listed: listed, literals: %{}}
+    lookup =
+      Map.get_lazy(input, :lookup, fn ->
+        Lookup.new(root, Map.get(input, :files, Map.keys(scans)))
+      end)
+
+    base = %{root: lookup.root, listed: lookup.listed, lookup: lookup, literals: %{}}
     {scans, literals} = with_evaluated(scans, scans, base)
     mods = modules(scans, inert(Map.get(input, :inert_uses, [])))
     ctx = Map.merge(base, %{literals: literals, mods: mods, scans: scans})
@@ -200,7 +211,7 @@ defmodule Gatehouse.Tests.Reach do
 
     %__MODULE__{
       root: root,
-      files: listed,
+      files: lookup.listed,
       edges: Map.new(edges, fn {node, out} -> {node, Enum.uniq(out)} end),
       mods: mods,
       scans: scans,
@@ -241,95 +252,21 @@ defmodule Gatehouse.Tests.Reach do
 
   @doc """
   The files each value of `starts` (`%{key => [node]}`) reaches, the starts
-  included, in one pass: `files(reach(graph, nodes))` for each key. Each
-  strongly connected component gets one bit set over the files, holding its
-  own files and those of every component it reaches.
+  included, in one pass: `files(reach(graph, nodes))` for each key, with the
+  files `given`, each `{path, mark}` by the order of the keys.
   """
-  def files_from(%__MODULE__{edges: edges}, starts) do
-    paths =
-      for {from, tos} <- edges,
-          node <- [from | tos],
-          path <- file_of(node),
-          uniq: true,
-          do: path
+  def files_from(%__MODULE__{edges: edges}, starts, given \\ []) do
+    {keys, starts} = Enum.unzip(starts)
 
-    started = for {_key, nodes} <- starts, node <- nodes, path <- file_of(node), do: path
-    paths = Enum.sort(Enum.uniq(paths ++ started))
-    index = paths |> Enum.with_index() |> Map.new()
-    st = %{edges: edges, index: index, order: %{}, low: %{}, stack: [], next: 0, bits: %{}}
-
-    st =
-      for {_key, nodes} <- starts, node <- nodes, reduce: st do
-        st -> if is_map_key(st.order, node), do: st, else: connect(node, st)
+    files =
+      for {node, mark} <- Marks.of(edges, starts), path <- file_of(node), reduce: %{} do
+        marks -> Marks.put(marks, path, mark)
       end
 
-    paths = List.to_tuple(paths)
+    files = for {path, mark} <- given, reduce: files, do: (marks -> Marks.put(marks, path, mark))
 
-    Map.new(starts, fn {key, nodes} ->
-      set = Enum.reduce(nodes, 0, &Bitwise.bor(&2, Map.fetch!(st.bits, &1)))
-      {key, decode(set, paths)}
-    end)
-  end
-
-  # Tarjan's walk: a component closes after every component it reaches, so
-  # the bit sets of its successors are known when it closes.
-  defp connect(v, st) do
-    n = st.next
-
-    st = %{
-      st
-      | order: Map.put(st.order, v, n),
-        low: Map.put(st.low, v, n),
-        stack: [v | st.stack],
-        next: n + 1
-    }
-
-    st =
-      st.edges
-      |> Map.get(v, [])
-      |> Enum.reduce(st, fn w, st ->
-        cond do
-          not is_map_key(st.order, w) ->
-            st = connect(w, st)
-            %{st | low: Map.update!(st.low, v, &min(&1, st.low[w]))}
-
-          not is_map_key(st.bits, w) ->
-            %{st | low: Map.update!(st.low, v, &min(&1, st.order[w]))}
-
-          true ->
-            st
-        end
-      end)
-
-    if st.low[v] == n, do: close(v, st), else: st
-  end
-
-  defp close(v, st) do
-    {members, [^v | rest]} = Enum.split_while(st.stack, &(&1 != v))
-    members = [v | members]
-    inside = MapSet.new(members)
-
-    set =
-      Enum.reduce(members, 0, fn m, acc ->
-        acc =
-          Enum.reduce(file_of(m), acc, &Bitwise.bor(&2, Bitwise.bsl(1, st.index[&1])))
-
-        for w <- Map.get(st.edges, m, []), not MapSet.member?(inside, w), reduce: acc do
-          acc -> Bitwise.bor(acc, st.bits[w])
-        end
-      end)
-
-    %{st | stack: rest, bits: Enum.reduce(members, st.bits, &Map.put(&2, &1, set))}
-  end
-
-  defp decode(set, paths) do
-    size = tuple_size(paths)
-
-    for <<(bit::1 <- <<set::size(size)>>)>>, reduce: {[], size - 1} do
-      {acc, i} -> {if(bit == 1, do: [elem(paths, i) | acc], else: acc), i - 1}
-    end
-    |> elem(0)
-    |> MapSet.new()
+    files = Marks.each(Enum.to_list(files), length(keys), fn _i, paths -> MapSet.new(paths) end)
+    keys |> Enum.zip(files) |> Map.new()
   end
 
   @doc "The file a node lives in, in a list."
@@ -410,6 +347,12 @@ defmodule Gatehouse.Tests.Reach do
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
   end
 
+  defp resolve({:guards, guard}, _owner, path, ctx) do
+    ctx.lookup
+    |> Lookup.guarded(guard, Path.dirname(Path.join(ctx.root, path)))
+    |> Enum.map(&{&1, :file})
+  end
+
   # `Gatehouse.CodeLinks` links what the others name.
   defp resolve(_ref, _owner, _path, _ctx), do: []
 
@@ -430,32 +373,17 @@ defmodule Gatehouse.Tests.Reach do
 
   # ⚠️ A listed file is a regular file, so the file system is asked only for a glob, or when
   # an unlisted file near the code could shadow a listed one at the root.
-  defp literal_files(ctx, dir, literal) do
-    dir = Path.join(ctx.root, dir)
-    [near, far] = [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
+  defp literal_files(%Lookup{root: root} = lookup, dir, literal) do
+    [near, far] = fulls = [Path.expand(literal, Path.join(root, dir)), Path.expand(literal, root)]
+    [rel_near, rel_far] = rels = Enum.map(fulls, &Path.relative_to(&1, root))
 
-    if String.contains?(literal, "*") do
-      [near, far]
-      |> Enum.find_value([], fn full ->
-        files =
-          for path <- wildcard(full),
-              file = String.replace_prefix(path, ctx.root <> "/", ""),
-              MapSet.member?(ctx.listed, file) or RawFile.regular?(path),
-              do: file
-
-        if files != [], do: files
-      end)
-      |> Enum.filter(&MapSet.member?(ctx.listed, &1))
-    else
-      [rel_near, rel_far] = Enum.map([near, far], &Path.relative_to(&1, ctx.root))
-
-      cond do
-        dir_literal?(literal) -> dir_files(ctx.listed, [rel_near, rel_far])
-        MapSet.member?(ctx.listed, rel_near) -> [rel_near]
-        near == far or not MapSet.member?(ctx.listed, rel_far) -> []
-        RawFile.regular?(near) -> []
-        true -> [rel_far]
-      end
+    cond do
+      String.contains?(literal, "*") -> Enum.find_value(fulls, [], &Lookup.glob(lookup, &1))
+      dir_literal?(literal) -> dir_files(lookup.listed, rels)
+      Lookup.listed?(lookup, rel_near) -> [rel_near]
+      near == far or not Lookup.listed?(lookup, rel_far) -> []
+      Lookup.regular?(lookup, near) -> []
+      true -> [rel_far]
     end
   end
 
@@ -478,15 +406,9 @@ defmodule Gatehouse.Tests.Reach do
       "config" in Path.split(binary)
   end
 
-  defp wildcard(pattern) do
-    RawFile.wildcard(pattern)
-  rescue
-    ErlangError -> []
-  end
-
   # The scans with the files an evaluated literal of `fresh` names, and the
   # files each literal names from the directory of its file.
-  defp with_evaluated(fresh, scans, ctx) do
+  defp with_evaluated(fresh, scans, %{lookup: lookup} = ctx) do
     keys =
       for {path, scan} <- fresh,
           dir = Path.dirname(path),
@@ -497,12 +419,12 @@ defmodule Gatehouse.Tests.Reach do
           uniq: true,
           do: key
 
-    # ⚠️ Whole chunks, for each task copies the listed files.
+    # ⚠️ A few large chunks, for each task copies the listed files.
     literals =
       keys
-      |> Enum.chunk_every(100)
+      |> Enum.chunk_every(max(div(length(keys), 2 * System.schedulers_online()), 100))
       |> Task.async_stream(
-        &for({dir, literal} = key <- &1, do: {key, literal_files(ctx, dir, literal)}),
+        &for({dir, literal} = key <- &1, do: {key, literal_files(lookup, dir, literal)}),
         ordered: false,
         timeout: :infinity
       )

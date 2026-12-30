@@ -28,9 +28,7 @@ The watch SHALL lift, on each tick, every active hold of a kind nothing places a
 - **WHEN** the watch's hold pass runs
 - **THEN** `landing:resher` is lifted by `platform` and `change:c` stays
 
-## MODIFIED Requirements
-
-### Requirement: `coding-loop/FR-1959` - main is green on the full suite within 60 minutes of a landing
+### Requirement: `coding-loop/FR-1959` - main is proven within 60 minutes of a landing, and a red main holds nothing
 
 When the green ref of a repository is not its main tip and no full prove of the tip younger than 60 minutes runs, the checker SHALL raise `main:unproven`; when the prove of the tip is red it SHALL raise `main:red` and open one fix item for the landing's owner, and SHALL place no hold: landings go on (`coding-loop/FR-10026`).
 
@@ -43,6 +41,8 @@ When the green ref of a repository is not its main tip and no full prove of the 
 - **GIVEN** a red full prove of the main tip
 - **WHEN** the checker runs twice
 - **THEN** no hold is active, and one fix item, addressed to the landing's owner, names the tip and the failed step
+
+## MODIFIED Requirements
 
 ### Requirement: `coding-loop/FR-1968` - one record of main lets a batch land through main's own red
 
@@ -67,3 +67,10 @@ Each repository's land queue SHALL keep one record of the last full prove of `ma
 - **GIVEN** two red proves of `main` at the same sha and then a green prove
 - **WHEN** each prove writes the record
 - **THEN** one `main-red:REPO` item is opened after the first, none after the second, and the green prove closes it
+
+## REMOVED Requirements
+
+### Requirement: `coding-loop/FR-1959` - main is green on the full suite within 60 minutes of a landing
+
+**Reason**: a red main stops no landing (`coding-loop/FR-10026`). The id stays, with a new title and a new title of S2.
+**Migration**: `coding-loop/FR-1959` under ADDED.

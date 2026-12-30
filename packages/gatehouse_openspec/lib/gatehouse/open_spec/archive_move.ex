@@ -4,9 +4,10 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
   files moved unchanged from `<changes>/C/` to
   `<changes>/archive/<date>-C/`, and the living specs as
   `Gatehouse.OpenSpec.Archive` writes them archiving `C` over the base. A
-  path only an archive commit since the fork changed, or only the archive
-  the working tree holds over HEAD, passes when it is exactly the archive
-  replayed on its parent (`verification/FR-9202`).
+  path only archive commits since the fork changed, or only the archive
+  the working tree holds over HEAD, passes when each is exactly the archive
+  replayed on its parent (`verification/FR-9202`); a person's commit of the
+  path may stand among them (`verification/FR-12277`).
   """
   @moduledoc tier: :public
 
@@ -47,13 +48,19 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
       {"HEAD", archived(root, "HEAD", changes), for(p <- paths, by_path[p] == nil, do: p),
        &File.read(Path.join(root, &1))}
 
-    commits =
-      for {[sha], mine} <- Enum.group_by(paths -- dirty, &by_path[&1]),
-          do: {sha <> "^", archived(root, sha <> "^", changes, sha), mine, &blob(root, sha, &1)}
+    pairs = for path <- paths -- dirty, sha <- by_path[path] || [], do: {sha, path}
+    person = Gatehouse.Ceilings.person_changes(root, fork, pairs)
 
-    for {parent, [_ | _] = archived, [_ | _] = mine, read} <- [staged | commits],
-        path <- replayed(root, parent, spec_root, archived, mine, read),
-        do: path
+    archive =
+      for {sha, mine} <- Enum.group_by(pairs -- person, &elem(&1, 0), &elem(&1, 1)),
+          names = archived(root, sha <> "^", changes, sha),
+          path <- replayed(root, sha <> "^", spec_root, names, mine, &blob(root, sha, &1)),
+          do: {sha, path}
+
+    open = MapSet.new(pairs -- (person ++ archive), &elem(&1, 1))
+    committed = for {_, path} <- pairs, path not in open, uniq: true, do: path
+    {parent, names, mine, read} = staged
+    replayed(root, parent, spec_root, names, mine, read) ++ committed
   end
 
   defp archived(root, fork, changes, to \\ nil) do
@@ -97,6 +104,9 @@ defmodule Gatehouse.OpenSpec.ArchiveMove do
         paths
     end
   end
+
+  defp replayed(_root, _parent, _spec_root, [], _paths, _read), do: []
+  defp replayed(_root, _parent, _spec_root, _archived, [], _read), do: []
 
   defp replayed(root, parent, spec_root, archived, paths, read) do
     tmp = Gatehouse.TempPath.path("gatehouse-archive")

@@ -2,16 +2,17 @@ defmodule Lagrange.Loop.Spawn do
   @moduledoc """
   Every child process the loop starts (`coding-loop/FR-10330`, `coding-loop/FR-10390`):
   the loop runtime's `MIX_BUILD_ROOT`, `MIX_BUILD_PATH`, `MIX_DEPS_PATH`,
-  `MIX_LOCKFILE`, `LAGRANGE_PATH` and the git variables that name a repository
-  are unset unless the caller names one; the child runs in its own process
-  group under a required deadline, and that group is killed when the deadline
-  passes, when the caller exits or when the port closes; output is capped. The
-  deadline's timer waits in steps of one second, so no waiting process outlives
-  the command or a killed starter by more than one.
+  `MIX_LOCKFILE`, `MIX_OS_CONCURRENCY_LOCK`, `LAGRANGE_PATH` and the git
+  variables that name a repository are unset unless the caller names one; the
+  child runs in its own process group under a required deadline, and that group
+  is killed when the deadline passes, when the caller exits or when the port
+  closes; output is capped. The deadline's timer waits in steps of one second,
+  so no waiting process outlives the command or a killed starter by more than
+  one.
   """
   @moduledoc tier: :internal
 
-  @extra ["LAGRANGE_PATH"]
+  @extra ["LAGRANGE_PATH", "MIX_OS_CONCURRENCY_LOCK"]
   @max_output 16 * 1024 * 1024
 
   @wrapper ~S"""

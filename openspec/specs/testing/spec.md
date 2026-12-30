@@ -442,8 +442,9 @@ A test file's key SHALL be a hash over the sorted paths and contents of
 its closure. When a test file passes with no failure, its key SHALL be
 recorded in a store under the repository's git common directory, shared
 by every worktree. A `machine_global` file SHALL be recorded the same way.
-A failure, a skip of the whole file and an interrupted run SHALL NOT be
-recorded as a pass. A file every test of which the run excluded or skipped
+A failure and a skip of the whole file SHALL NOT be recorded as a pass;
+an interrupted run SHALL record only the files it finished
+(`testing/FR-2045`). A file every test of which the run excluded or skipped
 SHALL be recorded as a skip instead. `mix test.affected` with no `--since`
 SHALL run every test file whose key has neither a recorded pass nor a
 recorded skip. `mix prepush`'s suite step SHALL run that selection.
@@ -6415,3 +6416,138 @@ Every step of `mix precommit` that compares against a base SHALL read it from `G
 - **GIVEN** the checkout of S1 with a migration added between A and B
 - **WHEN** `mix lagrange.migrations.check` runs with no `--base` and no `GATEHOUSE_BASE`
 - **THEN** it takes B as the base, does not list that migration as added, and prints `base origin/main (default)`
+
+### Requirement: `testing/FR-12197` - a new module of a declared family needs a reasoned exit
+
+`Gatehouse.SourceRules.Families` SHALL read a product's families from
+`source_rules: [families: [...]]`: a name, a match (a `use`, a behaviour, a
+path or a block), an optional line limit, a hint and a ceiling file. A module
+that matches a family, whose name no file changed since the base held there,
+SHALL be a finding naming the module, the family and the hint, unless it
+carries `@moduledoc manual_exit: [family:, reason:]` or `@manual_exit`. An
+exit with an empty reason SHALL be a finding. A family with more modules
+without an exit than its ceiling SHALL be a finding, and so SHALL a ceiling
+above its base value that no person's commit raised.
+
+#### Scenario: a new module without an exit {#testing/FR-12197/S1}
+- **GIVEN** the family `small_validation` and a branch that adds a module of it
+- **WHEN** `source_rules` runs
+- **THEN** the finding names the module, the family and its hint, and a moved or edited module of the base has none
+
+#### Scenario: an exit carries a reason {#testing/FR-12197/S2}
+- **GIVEN** two new modules of the family with an exit, one with an empty reason
+- **WHEN** `source_rules` runs
+- **THEN** only the empty reason is a finding
+
+#### Scenario: a ceiling falls {#testing/FR-12197/S3}
+- **GIVEN** a ceiling of 1
+- **WHEN** an agent's commit sets it to 2, or a second module joins the family
+- **THEN** each is a finding, and a lower ceiling that the count meets is none
+
+### Requirement: `testing/FR-12198` - the lines a branch adds are reported per ticked task
+
+The lane report, the hand-back and a gate run SHALL state the `lib` and
+`test` lines a branch adds and removes against its base, the tasks it ticks,
+the net `lib` lines per task and the net `test` lines per `lib` line. The
+report SHALL refuse nothing. A change moved to the archive SHALL count no
+tick.
+
+#### Scenario: two tasks {#testing/FR-12198/S1}
+- **GIVEN** a branch with 120 net `lib` lines, 48 `test` lines and two ticked tasks
+- **WHEN** the lane report is written
+- **THEN** it states 60 `lib` lines per task and 0.4 `test` lines per `lib` line
+
+### Requirement: `testing/FR-12199` - a long module description is a warning in the file a branch touches
+
+The comment budget SHALL warn of a `@moduledoc` over 8 lines in a file the
+branch touched, naming the file, and SHALL not name an untouched one. A
+description that shows a code example SHALL pass at any length.
+
+#### Scenario: a touched file {#testing/FR-12199/S1}
+- **GIVEN** two touched files whose descriptions have 9 lines, one with a code block
+- **WHEN** `source_rules` runs
+- **THEN** it warns of the one without a code block and fails nothing
+
+### Requirement: `testing/FR-12278` - a selection records the test files it would widen for
+
+A test file with no valid compiler record (`testing/FR-12202`) keeps its
+module links (`testing/FR-12205`), so a change to one function selects it by
+all its modules reach. When a selection by function holds such test files,
+chosen neither by their own change nor by a global file, the run SHALL
+predict how many of them a record would leave out: for each app, their number
+times the share of the app's recorded test files that the selection leaves
+out, or all of them when the app has no recorded test file. From 50 files on
+the run SHALL load the ones of each app with any to leave out, with the
+compiler's links traced and with no test run, SHALL record each file that
+loads, and SHALL select once more. A test file that does not load SHALL be
+named with its reason, SHALL keep its module links and SHALL NOT cost another
+file its record. Below 50, and for files named by hand, the run SHALL load
+nothing.
+
+A gate that drops the passes whose key moved while it ran SHALL NOT count a
+compiler record written during the gate as such a move.
+
+#### Scenario: a macro every test file uses changed earlier {#testing/FR-12278/S1}
+- **GIVEN** 50 test files whose records expired with a macro they use, where the first calls `A.one` and the others call `A.two`
+- **WHEN** `A.one` changes and a selection runs
+- **THEN** the 50 files are loaded once, no test runs, each has a valid record, and the selection holds the first file alone
+
+#### Scenario: a test file that does not load {#testing/FR-12278/S2}
+- **GIVEN** the files of S1, where the changed macro file makes the second raise while it loads
+- **WHEN** `A.one` changes and a selection runs, and then another
+- **THEN** the first selection names the second file with its reason and holds the first and the second, the other 49 have a valid record, and the second selection loads nothing and holds the same two
+
+#### Scenario: fewer files than a load pays for {#testing/FR-12278/S3}
+- **GIVEN** 49 test files whose records expired
+- **WHEN** a change selects all of them
+- **THEN** all 49 are selected and none is loaded
+
+#### Scenario: a change that selects every recorded file {#testing/FR-12278/S4}
+- **GIVEN** 50 test files whose records expired and one with a valid record
+- **WHEN** a change selects the recorded file too
+- **THEN** all 51 are selected and none is loaded
+
+#### Scenario: a pass whose run gave the file its record {#testing/FR-12278/S5}
+- **GIVEN** a gate that started with a test file that has no valid record
+- **WHEN** the test file passes in the gate, and its run writes the record
+- **THEN** the gate keeps the pass
+
+### Requirement: `testing/FR-12279` - one walk of the graph serves every test file
+
+The closures and the keys of all test files SHALL come from one walk of the
+graph's strongly connected components, in which each component gathers the
+marks of the components it reaches once. A closure and a key SHALL equal those
+of a walk that starts at that test file alone.
+
+#### Scenario: any graph, cycles included {#testing/FR-12279/S1}
+- **GIVEN** any graph of up to 12 nodes, any marks on its nodes and any set of starts
+- **WHEN** the walk runs once for all the starts
+- **THEN** each start has exactly the marks of the nodes a walk from it alone visits
+
+### Requirement: `testing/FR-2045` - a file's pass is recorded once the file is done, not when the suite ends
+
+While a run goes on, the recorder SHALL record a test file's pass once
+every module the file defines is loaded, every test module of it has
+finished, at least one of its tests passed and none failed, at the latest a
+few seconds after its last module finished. A run that is stopped, killed or
+ends red afterwards SHALL keep the passes it recorded. A file whose key had
+no pass before the run, recorded by it and failing afterwards, SHALL lose
+the pass and SHALL NOT be reported as a closure miss; a file whose key had
+a pass before the run and fails SHALL still be a closure miss
+(`testing/FR-004`). A file a module of which has not been loaded yet SHALL
+NOT be recorded before the suite ends.
+
+#### Scenario: a passed file is kept when the run stops {#testing/FR-2045/S1}
+- **GIVEN** a run whose file's only module passed and finished
+- **WHEN** a second passes and the run is then stopped
+- **THEN** the file's key has a recorded pass
+
+#### Scenario: a later failure undoes the run's own pass only {#testing/FR-2045/S2}
+- **GIVEN** a file recorded during the run, and another whose key passed before the run
+- **WHEN** a test of each fails afterwards and the suite ends
+- **THEN** the first loses its pass and is no closure miss; the second is a closure miss
+
+#### Scenario: a file still compiling waits {#testing/FR-2045/S3}
+- **GIVEN** a file defining two modules, the first finished and the second not loaded
+- **WHEN** two seconds pass
+- **THEN** no pass is recorded for the file

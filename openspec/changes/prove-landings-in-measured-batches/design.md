@@ -1,8 +1,10 @@
 ## Context
 
-`land-every-lane-through-one-queue` (`coding-loop/FR-155`, `FR-157`) gives
+`land-every-lane-through-one-queue` (`coding-loop/FR-155`) gives
 one lander per repository that lands entries FIFO, each by the six steps
 of the lane landing, taking its finish gate through `testing/FR-935`.
+The queue keeps a failed entry and skips it until its head changes
+(`coding-loop/FR-10394`); "returned" names that state here.
 `schedule-gate-work-by-measured-cost` (`testing/FR-1221`) lets the queue
 prove up to `k` heads in one prepush and bisect on red.
 `queue-heavy-runs-and-wait-on-them-by-id` orders heavy waiters

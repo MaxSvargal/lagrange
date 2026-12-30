@@ -416,15 +416,13 @@ defmodule Gatehouse.HotfixLand do
 
   # The commit hook's own guards, over every commit of the range: a commit made without the hook meets them here.
   defp step(:guards, ctx) do
-    case mix(ctx.root, ["gatehouse.step", "readonly,test_integrity"], [
-           {"GATEHOUSE_BASE", ctx.old}
-         ]) do
-      {_out, 0} ->
+    case Gatehouse.Landing.guards(ctx.root, ctx.old, mix_path(), mix_env([])) do
+      :ok ->
         {:ok,
          "guards: #{commits(ctx.root, ctx.old, "HEAD")} commits pass the commit hook's guards",
          ctx}
 
-      {out, _status} ->
+      {:error, out} ->
         {:error, "guards: red over the range", out}
     end
   end
@@ -707,10 +705,12 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp mix(root, args, env \\ []) do
-    mix = Config.override(:mix) || System.find_executable("mix") || "mix"
-    env = [{"MIX_ENV", Atom.to_string(Mix.env())} | env]
-    System.cmd(mix, args, cd: root, env: env, stderr_to_stdout: true)
+    System.cmd(mix_path(), args, cd: root, env: mix_env(env), stderr_to_stdout: true)
   end
+
+  defp mix_path, do: Config.override(:mix) || System.find_executable("mix") || "mix"
+
+  defp mix_env(env), do: [{"MIX_ENV", Atom.to_string(Mix.env())} | env]
 
   defp git(root, args), do: System.cmd("git", args, cd: root, stderr_to_stdout: true)
 

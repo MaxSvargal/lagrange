@@ -94,7 +94,9 @@ None.
   loop `Config` (`land_repairs`).
 - `gatehouse_openspec`: `Gatehouse.OpenSpec.Land` (the returned entry's
   findings by step, the held state of a stacked entry).
-- Depends on `land-every-lane-through-one-queue` (`coding-loop/FR-155`,
-  `FR-535`), `prove-landings-in-measured-batches` (`coding-loop/FR-454` to
+- Depends on `land-every-lane-through-one-queue` (`coding-loop/FR-155`; the
+  queue keeps a failed entry and skips it until its head changes,
+  `coding-loop/FR-10394`, and "returned" names that state here),
+  `prove-landings-in-measured-batches` (`coding-loop/FR-454` to
   `FR-459`) and `steward-the-loop-host-by-a-written-policy`
   (`coding-loop/FR-365`, `FR-368`).

@@ -53,10 +53,12 @@ defmodule Gatehouse.CodeLinks.Graph do
     places = places(reach, code, bare)
     finders = Declared.finders(code)
     inert_uses = closure.settings.inert_uses
+    sources = Map.new(Rules.all(), &{&1.name, &1.source})
 
     # ⚠️ In tasks of whole chunks, for each copies `places`. Here each garbage
     # collection would walk every scan and record as well.
-    from_code =
+    # Each chunk's links go into the map as they come, for a list of all is many times the map.
+    {links, unresolved} =
       code
       |> Enum.map(fn {path, record} -> {{path, record}, reach.scans[path].values} end)
       |> Enum.chunk_every(200)
@@ -68,7 +70,9 @@ defmodule Gatehouse.CodeLinks.Graph do
         ordered: false,
         timeout: :infinity
       )
-      |> Enum.map(fn {:ok, found} -> found end)
+      |> Enum.reduce({%{}, []}, fn {:ok, {found, unresolved}}, {links, all} ->
+        {derived({:code, found}, links, sources), unresolved ++ all}
+      end)
 
     found =
       for {from, path, module} <- Declared.found(code, finders),
@@ -83,7 +87,6 @@ defmodule Gatehouse.CodeLinks.Graph do
 
     rules =
       [
-        code: Enum.flat_map(from_code, &elem(&1, 0)),
         no_record: Enum.flat_map(bare, &unrecorded(&1, places)) ++ widened(bare, closure.edges),
         text: for({from, tos} <- reach.edges, to <- tos, do: {from, to}),
         port: ports(reach, places),
@@ -93,14 +96,7 @@ defmodule Gatehouse.CodeLinks.Graph do
 
     # A tree with no record at all has the links of the module closure alone.
     rules = if code == %{}, do: Keyword.take(rules, [:no_record]), else: rules
-    sources = Map.new(Rules.all(), &{&1.name, &1.source})
-
-    derived =
-      for {rule, links} <- rules,
-          source = Map.fetch!(sources, rule),
-          {from, to} <- links,
-          do: {from, to, source}
-
+    links = Enum.reduce(rules, links, &derived(&1, &2, sources))
     named = for {parts, _paths} <- places, into: %{}, do: {name(parts), parts}
 
     recorded =
@@ -110,15 +106,16 @@ defmodule Gatehouse.CodeLinks.Graph do
           do: {node, to, source}
 
     %__MODULE__{
-      links: Enum.reduce(derived ++ recorded, %{}, &add/2),
+      links: Enum.reduce(recorded, links, &add/2),
       unrecorded: bare |> Map.keys() |> MapSet.new(),
-      unresolved:
-        for(
-          {path, line, what} <-
-            from_code |> Enum.flat_map(&elem(&1, 1)) |> Enum.sort(),
-          do: "#{path}:#{line}: #{what}"
-        )
+      unresolved: for({path, line, what} <- Enum.sort(unresolved), do: "#{path}:#{line}: #{what}")
     }
+  end
+
+  # `links` with those a rule found, of the source the rule has.
+  defp derived({rule, found}, links, sources) do
+    source = Map.fetch!(sources, rule)
+    Enum.reduce(found, links, fn {from, to}, links -> add({from, to, source}, links) end)
   end
 
   defp add({same, same, _source}, links), do: links

@@ -23,7 +23,7 @@ sobelow	10
 test_put_env	10
 text	13
 time_budget	4
-tree_guards	4
+tree_guards	1188	# change: select-tests-by-the-functions-they-reach
 affected	50
 ansible_lint	4
 canary	4

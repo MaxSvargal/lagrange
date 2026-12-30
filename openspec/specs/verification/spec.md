@@ -2828,19 +2828,39 @@ each approved change that held a `contract.yaml`.
 
 ### Requirement: `verification/FR-1213` - a person narrows an approved contract by an accepted SCR
 
-`mix gatehouse.openspec.approve CHANGE --narrow` SHALL approve a proposed
+`mix gatehouse.openspec.approve CHANGE... --narrow` SHALL approve a proposed
 contract that `verification/FR-1212` finds narrower only when the run is a
-person's (`--by person`, `GATEHOUSE_ACTOR` unset), names exactly one
-change, and the change's `scr/` holds an accepted SCR
+person's (`--by person`, `GATEHOUSE_ACTOR` unset) and the change's own
+`scr/` holds an accepted SCR
 (`Gatehouse.OpenSpec.Scr.accepted?/1`) whose `Covers:` lines name every
 narrowed element: `contract.yaml#<scenario id>`, `contract.yaml#<key>` or
 `contract/<path>`. A `contract/` file such an SCR covers and the proposed
 directory lacks SHALL be removed in the same commit. It SHALL refuse
-`--narrow` with `--by orchestrator`, for an `agent` or `runner` actor, or
-with more than one change, with `approve.narrow_actor`, and a narrowing
-an accepted SCR does not cover with `approve.narrow_scr`, naming each
-uncovered element. Every other rule of the approval SHALL hold. The
+`--narrow` with `--by orchestrator` unless the setting below allows it, and
+for an `agent` or `runner` actor, with `approve.narrow_actor`, and a
+narrowing an accepted SCR does not cover with `approve.narrow_scr`, naming
+each uncovered element. Every other rule of the approval SHALL hold. The
 commit SHALL carry `Approval-Kind: narrowing` and `Amends: <change>`.
+
+Of several changes in one call each SHALL be judged alone by these rules.
+One refused SHALL refuse the call, the others with
+`approve.narrow_together` naming it, and no contract SHALL be written; else
+all SHALL be one commit with an `Amends:` line each.
+
+Where the product sets `openspec: [orchestrator_narrows: [except: NAMES]]`,
+`--by orchestrator` SHALL be allowed for a main session under the same
+rules, and its commit SHALL also carry `Approved-By: orchestrator`. It
+SHALL still be refused with `approve.narrow_actor`, naming each reason,
+when the change is one an orchestrator may not approve at all (its
+`blast_radius:` or `autonomy:`, a guard of `openspec/guards.txt`), when the
+change or its contracts touch a capability of `deep_capabilities:` or a
+capability or app of `except:`, when a covering SCR states the blast radius
+`critical`, or when that SCR or a narrowed element names a field of
+`tenant_fields:`. What cannot be told SHALL be the person's: a change that
+names no capability or states no `blast_radius:`, a contract that cannot be
+read, and a covering SCR that states no one blast radius. The setting SHALL
+be absent by default. `--check` SHALL answer for any actor as the run by
+that `--by` would.
 
 #### Scenario: a covered narrowing {#verification/FR-1213/S1}
 - **GIVEN** an in-progress change whose approved contract lists two scenarios with a test file each, a proposed contract that drops one scenario and its file, and an SCR with `Decision: accepted` covering both
@@ -2856,6 +2876,31 @@ commit SHALL carry `Approval-Kind: narrowing` and `Amends: <change>`.
 - **GIVEN** the tree of S1 with the SCR's `Decision:` line removed, and again with its `Covers:` naming only the scenario
 - **WHEN** a person runs the command of S1
 - **THEN** each is refused with `approve.narrow_scr`, the second naming only the test file, and nothing is written
+
+#### Scenario: the orchestrator signs where the product lets it {#verification/FR-1213/S4}
+- **GIVEN** a contained change whose proposed contract drops a scenario that an accepted, contained SCR covers, and `orchestrator_narrows: [except: []]`
+- **WHEN** a main session runs the command of S1 with `--by orchestrator`
+- **THEN** the commit carries `Approval-Kind: narrowing`, `Amends: CHANGE` and `Approved-By: orchestrator`, and `readonly` passes it for an agent; an `agent` or `runner` actor is refused with `approve.narrow_actor`
+
+#### Scenario: what the person kept {#verification/FR-1213/S5}
+- **GIVEN** the tree of S4 with, one at a time, its capability in `deep_capabilities:` or `except:`, its app in `except:`, `blast_radius: critical` or none, `autonomy: human`, a touched guard, an SCR that is critical or states no radius, and an SCR that names `tenant_id`
+- **WHEN** the orchestrator runs the command
+- **THEN** each is refused with `approve.narrow_actor` naming that reason, nothing is written, and a person's run approves it
+
+#### Scenario: a rehearsal answers for the signer {#verification/FR-1213/S6}
+- **GIVEN** the tree of S4 without the setting, with it, and with the app in `except:`
+- **WHEN** an agent runs the command with `--by orchestrator --check`
+- **THEN** it answers as the run of a main session by the orchestrator does, and writes nothing
+
+#### Scenario: several narrowings in one call {#verification/FR-1213/S7}
+- **GIVEN** two changes like the one of S4
+- **WHEN** a person names both in the command of S1, and again the orchestrator where the product lets it
+- **THEN** one commit holds both contracts and an `Amends:` line for each, and `readonly` passes it for an agent
+
+#### Scenario: one refused refuses the call {#verification/FR-1213/S8}
+- **GIVEN** the two changes of S7, the second with an SCR that is not accepted, and again with `blast_radius: critical` under `--by orchestrator`
+- **WHEN** both are named with `--commit`, without it, and with `--check`
+- **THEN** the second is refused with its own reason, the first with `approve.narrow_together`, and neither the tree nor HEAD changes
 
 ### Requirement: `verification/FR-1401` - an assertion moved into a test kit is moved
 
@@ -3070,7 +3115,7 @@ The required headings of a schema SHALL be the `###` headings under `## Forward 
 
 ### Requirement: `verification/FR-1305` - a change's citations are checked at commit
 
-`mix precommit` SHALL run the citations check of `verification/FR-1018` and the forward review check of `verification/FR-1304` whenever the diff it judges holds a `proposal.md` or `design.md` of an open change, and SHALL skip both when it holds neither.
+`mix precommit` SHALL run the citations check of `verification/FR-1018` and the forward review check of `verification/FR-1304` whenever the diff it judges holds a `proposal.md` or `design.md` of an open change, and SHALL skip both when it holds neither. It SHALL refuse only a finding of a change whose files the diff touches, by the rule of `verification/FR-9200`. When the diff cannot be read, every finding SHALL count.
 
 #### Scenario: a broken citation fails the commit gate {#verification/FR-1305/S1}
 - **GIVEN** a staged new change whose `design.md` cites a line past the end of a tracked file
@@ -3081,6 +3126,11 @@ The required headings of a schema SHALL be the `###` headings under `## Forward 
 - **GIVEN** a staged edit to one package source file only
 - **WHEN** `mix precommit` runs
 - **THEN** neither the citations check nor the forward review check runs
+
+#### Scenario: another change's broken citation refuses nothing {#verification/FR-1305/S3}
+- **GIVEN** a change on the base whose proposal cites a line past the end of a file, and a staged proposal of a second change with no finding
+- **WHEN** `mix precommit` runs
+- **THEN** the step passes, and when the diff cannot be read it fails naming the first change
 
 ### Requirement: `verification/FR-1306` - open work related to a topic is listed by its words
 
@@ -3586,7 +3636,7 @@ and SHALL list `:graph` in the `precommit` steps it writes.
 
 ### Requirement: `verification/FR-9156` - the readonly step passes what an approval wrote
 
-The `readonly` step SHALL pass, for every actor, a read-only path under the directory `<changes>/C/` of an open change `C` (never under `<changes>/archive/`) when the working tree holds it as HEAD does and every commit between the fork and HEAD that changes it leaves there exactly the content, or the absence, that `Gatehouse.OpenSpec.Approve` writes there when it approves, with `reapprove: true` and without `narrow:`, the open changes whose directories that commit touches, run over a copy of that commit's parent tree. The step SHALL judge by that content alone, never by a commit trailer, the commit's author or an environment switch, so a person's and an orchestrator's approval pass alike. Every other change to a read-only path SHALL stay a finding, and a path whose replay fails or cannot be judged SHALL stay a finding.
+The `readonly` step SHALL pass, for every actor, a read-only path under the directory `<changes>/C/` of an open change `C` (never under `<changes>/archive/`) when the working tree holds it as HEAD does and every commit between the fork and HEAD that changes it leaves there exactly the content, or the absence, that `Gatehouse.OpenSpec.Approve` writes there when it approves, with `reapprove: true`, the open changes whose directories that commit touches, run over a copy of that commit's parent tree. The replay SHALL be without `narrow:`, except for a commit that carries `Approval-Kind: narrowing` and `Approved-By: person` or `orchestrator`: it SHALL be replayed with `narrow: true` by that signer, under every rule of `verification/FR-1213`, the SCRs and settings being the parent tree's. The step SHALL judge by that content alone, never by the commit's author or an environment switch, and a trailer SHALL choose the replay and pass nothing by itself, so a person's and an orchestrator's approval pass alike. Every other change to a read-only path SHALL stay a finding, and a path whose replay fails or cannot be judged SHALL stay a finding.
 
 #### Scenario: a genuine approval commit passes {#verification/FR-9156/S1}
 - **GIVEN** `readonly:` holding `openspec/changes/*/.openspec.yaml` and `openspec/changes/*/contract.yaml`, and a base holding the draft change `c` with `proposed/contract.yaml`
@@ -3607,6 +3657,11 @@ The `readonly` step SHALL pass, for every actor, a read-only path under the dire
 - **GIVEN** the base of S1
 - **WHEN** the branch holds the commit `mix gatehouse.openspec.approve c --by orchestrator --commit` wrote, trailer `Approved-By: orchestrator`
 - **THEN** the step passes
+
+#### Scenario: a person's narrowing passes {#verification/FR-9156/S5}
+- **GIVEN** the commit a person's `--narrow --commit` wrote over a covered narrowing, and that commit with one more line in the contract
+- **WHEN** an agent runs the `readonly` step on each
+- **THEN** the first passes, and the second blocks naming the contract
 
 ### Requirement: `verification/FR-1424` - the messages of a commit range are judged for Cyrillic
 
@@ -4232,7 +4287,7 @@ The `readonly` step SHALL pass, for every actor, a path matching a `readonly:` g
 
 ### Requirement: `verification/FR-9170` - the readonly step passes a staged approval
 
-The `readonly` step SHALL pass a read-only path of an open change that is staged and not committed when `Gatehouse.OpenSpec.Approve`, replayed over a copy of HEAD for every open change the index touches, writes exactly the staged content, and the actor is one that may approve. One path outside those changes, or one path whose content differs, SHALL leave every read-only path of that index a finding.
+The `readonly` step SHALL pass a read-only path of an open change that is staged and not committed when `Gatehouse.OpenSpec.Approve`, replayed over a copy of HEAD for every open change the index touches, writes exactly the staged content, and the actor is one that may approve. The approval SHALL name the signer of a narrowing to the hooks of its own commit in `GATEHOUSE_NARROWED_BY`, unset for any other approval, and the replay SHALL then be that signer's narrowing; an `agent` or a `runner` SHALL pass nothing by it. One path outside those changes, or one path whose content differs, SHALL leave every read-only path of that index a finding.
 
 #### Scenario: two approvals staged together pass {#verification/FR-9170/S1}
 - **GIVEN** two open changes whose proposals are in HEAD, both approved by `Gatehouse.OpenSpec.Approve` and staged
@@ -4248,6 +4303,16 @@ The `readonly` step SHALL pass a read-only path of an open change that is staged
 - **GIVEN** the index of S1
 - **WHEN** the step runs for an `agent` and for a `runner`
 - **THEN** each names both contracts
+
+#### Scenario: a staged narrowing passes for its signer {#verification/FR-9170/S4}
+- **GIVEN** a covered narrowing by a person, and one by the orchestrator where the product lets it, each staged
+- **WHEN** the step runs inside the approval's commit, without the signer named, and with the signer named for an `agent` and a `runner`
+- **THEN** it passes the first and names the contract in the others
+
+#### Scenario: a staged narrowing with an edit stays refused {#verification/FR-9170/S5}
+- **GIVEN** a person's staged narrowing with one more line in the contract, and one staged as the orchestrator's in a product that does not let it
+- **WHEN** the step runs for a person
+- **THEN** each names the contract
 
 ### Requirement: `verification/FR-9171` - an amendment may repeat approved rows
 
@@ -4265,7 +4330,7 @@ When a change holds an approved contract, the entry rules of `verification/FR-10
 
 ### Requirement: `verification/FR-9172` - one approval of several changes is one commit, checked in advance
 
-`mix gatehouse.openspec.approve CHANGE... --commit` SHALL commit every named change it approves in one commit with one run of the commit's gate, and SHALL first commit the proposals of those changes that HEAD lacks. `--check` SHALL also make that commit on a throwaway clone with its hooks on, SHALL print what the gate refuses and exit non-zero, and SHALL leave the working tree, the index and the refs as they were. When the commit is refused, the command SHALL restore the files and the index it changed.
+`mix gatehouse.openspec.approve CHANGE... --commit` SHALL commit every named change it approves in one commit with one run of the commit's gate, and SHALL first commit the proposals of those changes that HEAD lacks. `--check` SHALL also make that commit on a throwaway clone with its hooks on, SHALL print what the gate refuses and exit non-zero, and SHALL leave the working tree, the index and the refs as they were. The hooks of that clone SHALL get the `deps` directory of the tree in `MIX_DEPS_PATH`, not the link the clone holds, and the shadow worktree of a commit gate SHALL get the directory such a link leads to. When the commit is refused, the command SHALL restore the files and the index it changed.
 
 #### Scenario: a gate red for the want of all of them {#verification/FR-9172/S1}
 - **GIVEN** three changes, a commit hook that is red until all three contracts are approved, and proposals not committed
@@ -4287,6 +4352,16 @@ When a change holds an approved contract, the entry rules of `verification/FR-10
 - **WHEN** two changes are approved with `--commit`
 - **THEN** both proposals are where they were, neither status changed, and a second run after the hook turns green approves both
 
+#### Scenario: the rehearsal reads the dependencies of the tree {#verification/FR-9172/S5}
+- **GIVEN** a project with a dependency that has a path dependency of its own, and a commit hook that loads the dependencies with `mix`
+- **WHEN** a change is approved with `--check`
+- **THEN** the hook passes on the clone, as it does in the tree
+
+#### Scenario: the shadow worktree of a clone {#verification/FR-9172/S6}
+- **GIVEN** a checkout whose `deps` is a link
+- **WHEN** the commit gate prepares its shadow worktree
+- **THEN** `MIX_DEPS_PATH` names the directory the link leads to
+
 ### Requirement: `verification/FR-9125` - the backlog pass reports duplicate and stale open changes
 
 `mix gatehouse.openspec.backlog --hygiene` SHALL print each pair of open changes whose names share a leading run of three or more words, or whose related score of one proposal against the other is above the pair threshold, once per pair, and each open change with no commit to its directory and no loop run in 30 days.
@@ -4304,3 +4379,31 @@ Once a day the steward's backlog pass SHALL archive, through the loop's archive 
 - **GIVEN** two open changes with every task ticked and no loop, the second with an `archive_ready` reason
 - **WHEN** the backlog pass runs
 - **THEN** the first is archived in one commit and the second stays open, listed with its reason
+
+### Requirement: `verification/FR-12277` - the readonly step judges a path commit by commit
+
+Beside `verification/FR-9121` and `verification/FR-9202`, the `readonly` step SHALL pass a read-only path that the working tree leaves as committed when each first-parent commit since the fork that changed it is either a person's commit that opens the path or an archive commit whose content of the path equals the archive replayed on that commit's parent. One commit that is neither SHALL leave the path refused.
+
+#### Scenario: an archive after a person's approval passes {#verification/FR-12277/S1}
+- **GIVEN** a branch where a person's commit changed the `contract.yaml` of change c, and a later commit archived c
+- **WHEN** the readonly step runs as an agent
+- **THEN** it passes
+
+#### Scenario: an agent's commit before the archive is still refused {#verification/FR-12277/S2}
+- **GIVEN** the branch of S1, with the commit before the archive made by an agent
+- **WHEN** the readonly step runs as an agent
+- **THEN** it reports the `contract.yaml`
+
+#### Scenario: two archives that write one spec pass {#verification/FR-12277/S3}
+- **GIVEN** a branch with two archive commits that each write the same living spec
+- **WHEN** the readonly step runs as an agent
+- **THEN** it passes
+
+### Requirement: `verification/FR-12276` - the tree check judges from the newer base
+
+`mix gatehouse.openspec.tree_check SHA` SHALL take as its base the newer of the points where SHA left the base ref and where it left that ref's upstream, and the upstream's when neither holds the other. A base ref that holds SHA itself SHALL be no base; with no other, every finding counts.
+
+#### Scenario: an old upstream or an old local ref {#verification/FR-12276/S1}
+- **GIVEN** a finding on `main` and a clean lane commit on top of it
+- **WHEN** either the ref or its upstream is behind that `main`
+- **THEN** the check passes, and it fails when both are behind

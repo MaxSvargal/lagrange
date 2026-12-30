@@ -295,6 +295,21 @@ average 7 to 8, five rounds): the node keys took 10.2 to 11.1 s, against
 same rounds the node build and every closure took 3.32 to 4.10 times the
 module build, so task 1.3 stays open.
 
+Each source is now parsed once for both graphs, each path and glob is asked
+of the file system once a build, and every closure starts from project files
+looked up once for each app. MEASURED 2026-12-30 on the same Mac (3260 test
+files, load average 40 to 53, one cold and three warm rounds of each code
+without a cache; the medians of the warm ones are given): the node build took
+14.4 s against 21.9 s before, every closure 3.6 s against 6.1 s, and the
+module build 4.5 s against 7.2 s. The edges, closures and keys of both modes
+are the same. The node graph and its closures are a third faster, but so is
+the module build they are held to: 4.3 to 6.4 times it, against 3.6 to 4.8
+before. Task 1.3 stays open.
+
+The records and the links are no longer held whole beside the graph: each
+chunk's links go into the map as they come. The guards of the tree, killed
+once over the step's 4096 MB, pass under a cap of 2048 MB.
+
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
@@ -332,8 +347,9 @@ default. The acceptance check of task 5.2, the default, is:
 - `aaee19ef` to `baf90dae` selects under 200 tests under the node mode
   (task 5.1);
 - the replay of task 4.1 reports no miss: no test file that fails under
+  a - the replay of task 4.1 reports no miss: no test file that fails under
   a fault is outside the node selection while the module-level closure
-  selects it;
+  selects it (within its limits of time and test files, SCR-013);
 - recorded, with no target: the own reach's and the full closure's p10,
   p50, p90 and max, the full closure with and without the globals.
 
@@ -611,9 +627,51 @@ whole-file change then selected 2,470 tests on average over 47 library
 files, against 1,632 under the module mode, since messages and documents
 name functions, so a rule for code in a string has to be narrower.
 
-"No miss" is not met, so the default stays `module`. The two cheap rules
-keep most of the gain, but 13 test files remain, their causes unread, and
-nine in ten test files have not been traced.
+"No miss" was not met, so the default stayed `module` until 2026-12-30.
+
+MEASURED 2026-12-30 on the developer Mac at tree `1f81781777`, with the links
+from the compiler (`testing/FR-12202`): `mix gatehouse.reach.replay --count 40
+--seed 20261230 --minutes 22 --timeout 240000` took 27.5 minutes. One of the 40
+faults did not compile (`LagrangeGen.Backend.spelled`) and 39 ran: no miss, one
+timed out. The one that timed out (`Lagrange.Loop.AskStream.warn`) ran beside
+another compile; its 40 test files pass under the same fault alone (219 tests).
+The traced calls of `gatehouse`, `lagrange_admin_kit`, `lagrange_kernel` and
+`lagrange_engine` outside the reach are 0 in the node mode, and 10, 57, 659 and
+483 in the module mode.
+
+What the replay does not show: 17 of the 39 faults had a test file to run, 352
+runs in all, and at most 40 for one fault. Of the rest, 20 select every test
+file, so they cannot miss. The safety net is the full run on `main` with its
+closure-miss line (task 6.2).
+
+Test files a change of one function selects, of 3,273 (98 functions drawn):
+
+| Selection | Mean | Median |
+|---|---|---|
+| module | 1,911 | 3,273 |
+| node, each test file has a record | 1,263 | 1,005 |
+| node, 543 test files without one | 1,337 | 979 |
+| node, 1,483 test files without one | 2,081 | 3,273 |
+
+A test file loses its record when code it compiles against changes, and gets it
+back when it runs. So the first run after such a change is as wide as in the
+module mode, and the runs after it are narrow.
+
+The build reads a record for each of about 6,500 files and peaks at 1,188 MB,
+against 179 MB in the module mode; the built graph holds about 200 MB. A gate
+step that builds it has its row in `ops/baselines/memory.tsv` at that peak.
+
+MEASURED 2026-12-30 on RESHER `4d696a4339`, in a copy, of 4,233 test files each
+with a record: a change of one function selects 3,074 files (median 3,740) in
+the module mode and 3,768 (median 4,233) in the node mode, 100 functions drawn,
+and the graph takes 99 s to build in place of 29 s. Two links make the
+difference: `config/config.exs` names the domains, and each test links to all
+that the configuration names; the text of a support module's `@moduledoc` names
+a renderer, and the test helper reaches that module. Without both the node mode
+selects 3,076 files on the 40 functions drawn, as many as the module mode:
+RESHER's resources reach each other through their domains. RESHER therefore
+keeps the module mode by `tests: [closure: :module]`, and narrower links for a
+domain and its resources are a change of their own.
 
 ## Risks
 
@@ -636,6 +694,6 @@ nine in ten test files have not been traced.
 
 The first run under the node key re-keys every test once. Task 2.1 lands
 the new mode behind `GATEHOUSE_CLOSURE=node`, task 5.2 makes it the
-default after the replay of task 4.1 and the measurement of task 5.1, and
-task 6.2 watches three full runs after the landing and sets it back on a
+default after the replay of task 4.1 and the measurement of task 5.1
+(SCR-013, 2026-12-30), and task 6.2 watches three full runs after the landing and sets it back on a
 miss.

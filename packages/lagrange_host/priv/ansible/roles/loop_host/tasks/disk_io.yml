@@ -140,6 +140,7 @@
         [Timer]
         OnCalendar={{ lagrange_gl_sweep_schedule }}
         RandomizedDelaySec=5min
+        FixedRandomDelay=true
         Persistent=true
 
         [Install]

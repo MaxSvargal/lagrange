@@ -8,7 +8,7 @@ the sites disagree:
 - `packages/gatehouse/lib/gatehouse/commit_gate.ex:135` unsets
   `MIX_BUILD_PATH`, `MIX_BUILD_ROOT`, `MIX_LOCKFILE` and `MIX_EXS` and sets
   `MIX_DEPS_PATH`; `packages/gatehouse/lib/gatehouse/mutation/runner.ex:232`
-  and `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:363` do the
+  and `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:343` do the
   same with `false` for `nil`.
 - `packages/gatehouse/lib/gatehouse/handback.ex:229` and
   `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:242` also

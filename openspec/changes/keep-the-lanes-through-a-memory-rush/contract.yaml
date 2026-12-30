@@ -1,0 +1,34 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12291/S1
+    test: test/loop_host_timer_spread_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12291/S2
+    test: test/loop_host_timer_spread_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12292/S1
+    test: test/loop_host_self_converge_memory_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12292/S2
+    test: test/loop_host_self_converge_memory_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12293/S1
+    test: test/loop_host_health_lanes_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12294/S1
+    test: test/loop_host_lane_score_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12441/S1
+    test: test/lagrange/loop/steward_killed_lane_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12441/S2
+    test: test/lagrange/loop/steward_killed_lane_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12441/S3
+    test: test/lagrange/loop/steward_killed_lane_test.exs
+    app: lagrange_loop

@@ -24,6 +24,32 @@ defmodule Gatehouse.OpenSpec.Scr do
   @spec covers(String.t()) :: [String.t()]
   def covers(text), do: for([_, anchor] <- Regex.scan(@covers, text), do: anchor)
 
+  @radius ~r/^##[^\n]*\n\s*([^\n]+)/m
+
+  @doc """
+  The blast radius an SCR text states: the one word of `contained`, `coupled`
+  and `critical` on the first line under any `##` heading; `nil` when it
+  states none, or the template's three.
+  """
+  @spec radius(String.t()) :: String.t() | nil
+  def radius(text) do
+    lines =
+      for [_, line] <- Regex.scan(@radius, text),
+          do:
+            Regex.run(
+              ~r/^[`*_]*(contained|coupled|critical)\b(?!.*\b(?:contained|coupled|critical)\b)/i,
+              line
+            )
+
+    case lines
+         |> Enum.reject(&is_nil/1)
+         |> Enum.map(&String.downcase(List.last(&1)))
+         |> Enum.uniq() do
+      [radius] -> radius
+      _ -> nil
+    end
+  end
+
   @doc """
   The anchors that accepted SCRs under `changes` (relative to `root`)
   cover. For `:agent` each SCR is read as `base` holds it, so an acceptance

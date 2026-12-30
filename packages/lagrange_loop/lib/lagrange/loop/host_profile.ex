@@ -386,7 +386,7 @@ defmodule Lagrange.Loop.HostProfile do
   def pool(nil), do: nil
 
   def pool(%__MODULE__{root: root, checkout: checkout} = profile) do
-    case profile.slots || profile.lanes || 0 do
+    case pool_size(profile) do
       0 ->
         nil
 
@@ -398,6 +398,10 @@ defmodule Lagrange.Loop.HostProfile do
         }
     end
   end
+
+  @doc "The slots `pool/1` gives `profile`, 0 for no pool."
+  @spec pool_size(t()) :: non_neg_integer()
+  def pool_size(%__MODULE__{slots: slots, lanes: lanes}), do: slots || lanes || 0
 
   @doc """
   The pool of `profile` with `slots` and `lanes` as its file holds them now

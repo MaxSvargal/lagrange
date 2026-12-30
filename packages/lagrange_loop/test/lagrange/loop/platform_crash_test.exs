@@ -192,6 +192,9 @@ defmodule Lagrange.Loop.PlatformCrashTest do
   test "a collected unit that memory pressure ended is a platform end" do
     tail = "lagrange-loop-abc.service: Failed with result 'oom-kill'.\n"
     assert Crashes.unit_class("success", tail) == "platform"
+
+    assert Crashes.unit_class(nil, "Failed with result 'signal'.") == "platform"
+    assert Crashes.unit_class(nil, "Failed with result 'exit-code'.") == nil
   end
 
   defp boom(_, _, _, _) do

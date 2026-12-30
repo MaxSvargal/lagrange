@@ -21,7 +21,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, PersonFiles, ScrStatus, Tree}
+  alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, PersonFiles, ScrStatus, Tasks, Tree}
 
   @types ~w(approve machine scr protected-edit external-action ownership deadline)
   @radii ~w(critical coupled contained)
@@ -265,7 +265,7 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
       Enum.any?(markers, fn m -> Enum.any?([task.text | task.notes], &String.contains?(&1, m)) end)
 
   defp attended?(task) do
-    Regex.match?(@attended, task.text) or
+    Regex.match?(@attended, task.text) or Tasks.person?(task) or
       (task.heading != nil and task.heading =~ ~r/\(attended\)/i)
   end
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `openspec: [orchestrator_narrows: [except: NAMES]]` lets `mix gatehouse.openspec.approve CHANGE --narrow --by orchestrator` sign what an accepted SCR covers (`verification/FR-1213`); what the change, its contracts or its SCR mark as the person's stays refused with the reason. Absent by default: every narrowing is a person's.
+- `mix gatehouse.openspec.approve CHANGE... --narrow` signs several narrowings in one commit, or none (`verification/FR-1213`), and the readonly step replays a narrowing, staged or committed, as its signer's (`verification/FR-9156`, `verification/FR-9170`): it named the contract of each as an edit.
+- The rehearsal of an approval runs the clone's hooks with the dependencies of the tree (`verification/FR-9172`): they were refused as not locked.
+- `mix gatehouse.lane.new` names the lane's own files as the sources of the modules it copies, and compiles again a module that embeds templates (`testing/FR-9176`): a lane's gate key read the source in the checkout the build came from.
 - `mix gatehouse.openspec.approve` names every gap of a draft's metric, contract, proposed contract and forward review in one refusal (`verification/FR-12275`).
 - The steps the session hook detaches wait for a seat by a bound of their own (`LAGRANGE_MIX_MAX_WAIT_S`, 7200): `mix gatehouse.lane.new` from an agent's shell on a busy host left the lane unprepared (`deployment/FR-12264`).
 - `mix gatehouse.lane.new NAME --account ACCOUNT` copies the build and prepares the lane as the account that works in it (`testing/FR-12277`): no second copy to `_build/as-ACCOUNT`, no build root to set.

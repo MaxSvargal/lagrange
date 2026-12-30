@@ -17,6 +17,7 @@ defmodule Ops.LandTest do
   # protects: coding-loop/FR-249
   # protects: coding-loop/FR-256
   # protects: coding-loop/FR-10242
+  # protects: landing/FR-012
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -37,6 +38,9 @@ defmodule Ops.LandTest do
     if { [ "$1" = check ] || { [ "$1" = compile ] && [ "$(basename "$PWD")" = ship ]; }; } &&
       [ -n "${STUB_MOVE:-}" ]; then
       git --git-dir="#{dir}/origin.git" update-ref refs/heads/main "refs/heads/$STUB_MOVE"
+    fi
+    if [ "$1" = gatehouse.step ] && [ -f "#{dir}/real_guards" ]; then
+      ERL_LIBS="#{Path.expand("../..", Application.app_dir(:gatehouse))}/lib" exec "#{System.find_executable("mix")}" "$@"
     fi
     if [ "$1" = check ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
       g="git --git-dir=#{dir}/origin.git"
@@ -454,6 +458,41 @@ defmodule Ops.LandTest do
     refute_received {:enqueued, _, _, _}
   end
 
+  @tag scenario: "landing/FR-012/S1"
+  test "ship: an agent's edit of a protected path stays out, the next branch lands", ctx do
+    guarded(ctx)
+    branch(ctx, "lane/frozen", %{"frozen/a" => "agent"})
+
+    assert {{:ok, report}, _} = ship(ctx, ["lane/frozen", "lane/one"], [])
+
+    assert [{"lane/frozen", why}] = report.red
+    assert why =~ "readonly: frozen/a needs a commit of the person"
+    assert [{"lane/one", _sha}] = report.landed
+    refute git(ctx.origin, ["ls-tree", "-r", "--name-only", "main"]) =~ "frozen/a"
+  end
+
+  @tag scenario: "landing/FR-012/S2"
+  test "ship: a person's edit of a protected path lands", ctx do
+    guarded(ctx)
+    branch(ctx, "lane/frozen", %{"frozen/a" => "person"})
+    git(ctx.main, ["switch", "-q", "lane/frozen"])
+
+    git(ctx.main, [
+      "commit",
+      "-q",
+      "--amend",
+      "--author=P <p@example.com>",
+      "-m",
+      "Freeze a\n\nApproved-By: person\nApproval-Rule: instruction\n" <>
+        "Person: P <p@example.com>\nInstruction: ok\nCovers: frozen/**"
+    ])
+
+    git(ctx.main, ["switch", "-q", "main"])
+
+    assert {{:ok, %{landed: [{"lane/frozen", _}], red: []}}, _} = ship(ctx, ["lane/frozen"], [])
+    assert git(ctx.origin, ["show", "main:frozen/a"]) == "person"
+  end
+
   # guards: landing/FR-010
   test "ship: a fresh clone gets its hooks", ctx do
     git(ctx.main, ["config", "--unset", "core.hooksPath"])
@@ -493,6 +532,22 @@ defmodule Ops.LandTest do
     end
 
     with_io(fn -> Ops.Ship.run(ctx.main, branches, opts ++ [enqueue: enqueue] ++ ctx.opts) end)
+  end
+
+  # A `readonly:` path and a person on `main`, judged by the real guards.
+  defp guarded(ctx) do
+    File.touch!(Path.join(ctx.tmp_dir, "real_guards"))
+    put(ctx.main, ".gatehouse.exs", ~s([readonly: ["frozen/**"], persons: ["p@example.com"]]\n))
+
+    put(ctx.main, "mix.exs", """
+    defmodule ShipFixture.MixProject do
+      use Mix.Project
+      def project, do: [app: :ship_fixture, version: "0.1.0"]
+    end
+    """)
+
+    commit(ctx.main, "guards")
+    git(ctx.main, ["push", "-q", "origin", "main"])
   end
 
   defp branch(ctx, name, files) do

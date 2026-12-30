@@ -1,0 +1,31 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-256/S1
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-256/S2
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-256/S3
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-256/S4
+    test: test/land_test.exs
+    app: ops
+  - id: coding-loop/FR-256/S5
+    test: test/land_test.exs
+    app: ops
+  - id: landing/FR-012/S1
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    app: gatehouse
+  - id: landing/FR-012/S2
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    app: gatehouse
+  - id: landing/FR-013/S1
+    test: packages/gatehouse_openspec/test/claude_plugin/lane_commands_skill_test.exs
+    app: gatehouse_openspec

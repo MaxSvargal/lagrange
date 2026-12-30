@@ -62,6 +62,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
     bin = manager!(dir, [watch])
     Limits.set_turns(2)
 
+    assert Limits.in_flight(bin) == %{}
     assert [_, _] = watch_tick(dir, bin).start
   end
 

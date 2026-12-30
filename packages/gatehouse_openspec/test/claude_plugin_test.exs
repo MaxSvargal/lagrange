@@ -287,7 +287,10 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert before_lane =~ "unlanded hand-backs"
       assert before_lane =~ "git log --grep"
       assert before_lane =~ "instead of re-briefing"
-      assert delivery =~ "`mix lagrange.ship BRANCH...`"
+
+      assert delivery =~
+               "`mix lagrange.ship BRANCH...` (a product: `mix gatehouse.hotfix.land BRANCH...`)"
+
       assert delivery =~ "No train or landing waits on a heavy check"
       assert text =~ "## Hotfixes"
     end

@@ -5,6 +5,7 @@ Description=Remove finished lane worktrees of {{ lagrange_acct.name }} each day
 [Timer]
 OnCalendar={{ lagrange_loop_seat_prune_schedule }}
 RandomizedDelaySec=10min
+FixedRandomDelay=true
 Persistent=true
 
 [Install]

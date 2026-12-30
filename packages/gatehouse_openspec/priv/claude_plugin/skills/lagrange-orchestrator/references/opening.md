@@ -12,7 +12,7 @@ it, never a short report pointing at "the opening above".
 
 ## Mode
 
-1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop` (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command; another host's server is `lagrange-loop-NAME`), or `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop <command>`. The runner lands its runs; you decide items, steer, and land your own lanes (the brief's `lanes`) with `mix lagrange.ship` the moment they merge and compile.
+1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop` (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command; another host's server is `lagrange-loop-NAME`), or `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop <command>`. The runner lands its runs; you decide items, steer, and land your own lanes (the brief's `lanes`) with `mix lagrange.ship` (a product: `mix gatehouse.hotfix.land`) the moment they merge and compile.
 2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop` does not load. You run approved changes as lanes yourself (worktree per change, sub-agent per lane) and land each hand-back the way the runner would, leaving the same records. Playbook: `references/lanes.md`.
 
 Never mix: in loop mode do not spawn coders for a change the loop runs.

@@ -81,18 +81,43 @@ defmodule Gatehouse.Ceilings do
   def by_person(_root, _base, []), do: []
 
   def by_person(root, base, rels) do
-    persons = persons(root, base)
-    commits = for c <- walk(root, base), person?(c, persons), into: %{}, do: {c.sha, c}
+    commits = person_commits(root, base)
 
     with true <- commits != %{},
-         {:ok, fork} <- Base.fork(root, base),
-         do: Enum.filter(rels, &only_by?(root, fork, &1, commits)),
-         else: (_ -> [])
+         {:ok, fork} <- Base.fork(root, base) do
+      for rel <- rels,
+          {:ok, ""} == git(root, ["status", "--porcelain", "--", rel]),
+          only_by?(root, "#{fork}..HEAD", rel, commits),
+          do: rel
+    else
+      _ -> []
+    end
   end
 
-  defp only_by?(root, fork, rel, commits) do
-    with {:ok, ""} <- git(root, ["status", "--porcelain", "--", rel]),
-         {:ok, log} <- git(root, ["log", "--format=%H", "#{fork}..HEAD", "--", rel]) do
+  @doc """
+  The `{sha, rel}` pairs among `pairs`, first-parent commits since the base,
+  that `by_person/3`'s rule opens for `rel`; a merge by the commits it brings
+  (`verification/FR-12277`).
+  """
+  @spec person_changes(Path.t(), String.t(), [{String.t(), String.t()}]) ::
+          [{String.t(), String.t()}]
+  def person_changes(root, base, pairs) do
+    case person_commits(root, base) do
+      none when none == %{} ->
+        []
+
+      commits ->
+        Enum.filter(pairs, fn {sha, rel} -> only_by?(root, "#{sha}^..#{sha}", rel, commits) end)
+    end
+  end
+
+  defp person_commits(root, base) do
+    persons = persons(root, base)
+    for c <- walk(root, base), person?(c, persons), into: %{}, do: {c.sha, c}
+  end
+
+  defp only_by?(root, range, rel, commits) do
+    with {:ok, log} <- git(root, ["log", "--format=%H", range, "--", rel]) do
       shas = String.split(log, "\n", trim: true)
       shas != [] and Enum.all?(shas, &opens?(root, Map.get(commits, &1), rel))
     else

@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-12-30
+status: approved
+level: process
+skip_specs: false
+depends_on: []
+blast_radius: contained
+stream: gates
+origin: orchestrator
+metric: false_readonly_findings_per_landing lower

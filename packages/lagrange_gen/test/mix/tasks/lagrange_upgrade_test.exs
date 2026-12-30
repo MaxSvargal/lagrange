@@ -306,6 +306,56 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert printed =~ "precommit: ok"
   end
 
+  defp with_copies(product) do
+    write(product, %{
+      ".gatehouse/skills.json" =>
+        ~s|{"files": {".claude/skills/a/SKILL.md": "1", ".agents/skills/a/SKILL.md": "1"}}|,
+      "lib/skills.ex" => """
+      defmodule Mix.Tasks.Gatehouse.Openspec.Skills do
+        use Mix.Task
+
+        def run(args) do
+          File.mkdir_p!("tmp")
+          File.write!("tmp/refreshed", [Enum.join(args, " "), File.read!("mix.exs")], [:append])
+        end
+      end
+      """
+    })
+  end
+
+  @tag scenario: "platform/FR-381/S1"
+  test "a bump refreshes the recorded skill copies at the new pin, before the gate", %{
+    product: product,
+    new: new
+  } do
+    with_copies(product)
+    upgrade(product, [new, "--json"])
+
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+
+    assert Enum.take(steps, -3) == [
+             {"gatehouse.openspec.skills", "ok"},
+             {"precommit", "ok"},
+             {"message", "ok"}
+           ]
+
+    refreshed = File.read!(Path.join(product, "tmp/refreshed"))
+    assert [_, _] = String.split(refreshed, "--agents agents,claude")
+    assert refreshed =~ ~s|ref: "#{new}"|
+  end
+
+  @tag scenario: "platform/FR-381/S2"
+  test "only a product with recorded skill copies has their step", %{product: product, new: new} do
+    steps = fn ->
+      upgrade(product, [new, "--dry-run", "--json"])
+      for step <- JSON.decode!(output())["steps"], do: step["step"]
+    end
+
+    refute "gatehouse.openspec.skills" in steps.()
+    with_copies(product)
+    assert steps.() == ["pin", "lagrange_fixture.upgrade", "gatehouse.openspec.skills", "message"]
+  end
+
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/json-prints-the-steps"
   test "--json prints the steps and their results", %{product: product, new: new} do
     upgrade(product, [new, "--dry-run", "--json"])

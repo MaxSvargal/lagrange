@@ -102,10 +102,10 @@ person to notice it. The rule the loops follow, that a landing pushes
 - `check-the-archived-tree-before-an-archive` (`verification/FR-1301`,
   `verification/FR-1073`): one archive command, checked in a throwaway
   copy. The archive run calls it.
-- `land-every-lane-through-one-queue` (`coding-loop/FR-157`,
-  `land --archive-done`): archiving a finished change as it lands through
-  the queue. The archive run lands through that queue when it exists, and
-  through `coding-loop/FR-032` until then.
+- `land-every-lane-through-one-queue` (`coding-loop/FR-155`): the landing
+  queue. It lands branches and archives nothing; the loop archives a change
+  that arrives finished (`coding-loop/FR-269`). The archive run lands
+  through that queue.
 - `key-each-gate-step-on-its-own-inputs` (`gates/FR-030`) and
   `make-the-commit-the-gate` (`testing/FR-1343`): a step's input key and
   its reuse. The archive run uses those keys; it defines no new key.

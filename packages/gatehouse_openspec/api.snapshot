@@ -195,6 +195,7 @@ fun Gatehouse.OpenSpec.Tasks.holds/1
 fun Gatehouse.OpenSpec.Tasks.line/1
 fun Gatehouse.OpenSpec.Tasks.parse/1
 fun Gatehouse.OpenSpec.Tasks.paths/1
+fun Gatehouse.OpenSpec.Tasks.person?/1
 fun Gatehouse.OpenSpec.Tier.assign/2
 fun Gatehouse.OpenSpec.Tier.describe/2
 fun Gatehouse.OpenSpec.Tier.names_guarded?/2

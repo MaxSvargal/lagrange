@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-12-30
+status: approved
+level: process
+skip_specs: false
+depends_on: [land-without-hand-written-steps]
+blast_radius: contained
+stream: gates
+origin: agent
+metric: landing_routes_without_blocking_guards lower

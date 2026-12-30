@@ -87,6 +87,9 @@ lagrange_loop_mix_cpu_ceil_pct: 80
 # at or under this percent, as read at its start (`testing/FR-9162`); empty: no quota.
 lagrange_loop_fallback_cpu_max_pct: 85
 lagrange_loop_mix_local_slots: ""
+# `precommit` and `gatehouse.run` start here only with this many MB available (`deployment/FR-12303`); 0: the floor of
+# every command.
+lagrange_loop_mix_gate_floor_mb: 16384
 lagrange_loop_mix_slot_dir: /run/lagrange-mix
 lagrange_loop_mix_slot_max_s: 7200
 # The loop's warm seeds, one per mix.lock, from which the mix makes each account's warm checkout (`deployment/FR-12240`).
@@ -183,6 +186,10 @@ lagrange_loop_deploy_after_landing: true
 lagrange_loop_self_converge: ""
 # The tags that converge plays: a host that only checks sets `lane_gate`.
 lagrange_loop_self_converge_tags: base,loop_host
+# A converge waits while the host has less memory free than this many MB, 0 never, for at most this many seconds
+# (`deployment/FR-12292`).
+lagrange_loop_self_converge_free_mb: 4096
+lagrange_loop_self_converge_wait_s: 900
 lagrange_loop_self_converge_bin: /usr/local/sbin/lagrange-self-converge
 lagrange_loop_self_converge_kit: /etc/lagrange/self-converge
 lagrange_loop_self_converge_state: /var/lib/lagrange-self-converge
@@ -367,8 +374,9 @@ lagrange_loop_filler_repeat: 5
 lagrange_loop_filler: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-filler"
 lagrange_loop_git_maintain: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-git-maintain"
 # When each account's lagrange-git-maintain.timer repacks the repositories of its seat registry and the mirrors,
-# in place of git's auto gc, which every loop account has off.
-lagrange_loop_git_maintain_schedule: hourly
+# in place of git's auto gc, which every loop account has off. The heavy timers of the role each start in a minute of
+# their own, their random delay included (`deployment/FR-12291`).
+lagrange_loop_git_maintain_schedule: "*-*-* *:20:00"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 
@@ -443,6 +451,29 @@ lagrange_steward_repo: lagrange
 lagrange_steward_branch: main
 lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
 lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The compile step of that setup (`deployment/FR-2204`): `_build/steward-HEAD`, seeded from the newest build and renamed
+# into place whole. The newest two builds stay, and an older one while a pass holds its lock.
+lagrange_steward_build_script: |
+  set -e
+  build=$PWD/_build next=$PWD/_build/steward-next into=$PWD/_build/steward-$(git rev-parse HEAD)
+  if [ ! -d "$next" ]; then
+    from=$(ls -dt "$build"/steward-* "$build/dev" 2>/dev/null | head -n 1)
+    rm -rf "$build/seed"
+    [ -z "$from" ] || { cp -a --reflink=auto "$from" "$build/seed" && mv "$build/seed" "$next"; }
+  fi
+  MIX_BUILD_PATH=$next {{ lagrange_loop_mix_real }} compile
+  touch "$next"
+  rm -rf "$into"
+  mv "$next" "$into"
+  ls -dt "$build"/steward-* | tail -n +3 | while read -r old; do flock -n "$old" rm -rf "$old" || :; done
+# A unit's `/bin/sh -c` line, `$` doubled for systemd. 255 fails the unit; a lower code would skip it in silence.
+lagrange_steward_built: '[ -d "$$MIX_BUILD_PATH" ] || { echo "the steward build directory $$MIX_BUILD_PATH is missing" >&2; exit 255; }'
+# How a unit of the steward starts `mix TASK` on that build: the host's own mix, never the shim that asks a check seat,
+# marked as a VM of the loop for the health pass's build check, the build held by a shared lock while it runs.
+lagrange_steward_run: >-
+  {{ lagrange_loop_as }} {{ lagrange_steward_account }} /bin/sh -c '{{ lagrange_steward_built }};
+  exec 9< "$$MIX_BUILD_PATH"; flock -s 9; exec env LAGRANGE_MIX_RUN=local-vm:$$$$
+  {{ lagrange_loop_mix_real }} do deps.loadpaths --no-deps-check --no-compile + "$$@"'
 # The policy file's text: the owner's, with the entries the estate gives (`lagrange_platform_steward`,
 # deployment/FR-459) put first in its `allow:` list.
 lagrange_steward_policy_text: "{{ ((lagrange_steward_policy | default('[allow: []]\n')) | regex_replace('allow:\\s*\\[', 'allow: [' ~ lagrange_platform_steward, count=1)) if (lagrange_platform_steward | default('') | length > 0) else (lagrange_steward_policy | default('')) }}"
@@ -544,7 +575,7 @@ lagrange_disk_keeper_start: true
 lagrange_disk_keeper: /usr/local/bin/lagrange-disk-keeper
 lagrange_disk_keeper_units: /etc/systemd/system
 lagrange_disk_keeper_file_owner: root
-lagrange_disk_keeper_schedule: hourly
+lagrange_disk_keeper_schedule: "*-*-* *:15:00"
 lagrange_disk_keeper_path: /
 lagrange_disk_keeper_core_days: 3
 lagrange_disk_keeper_log_days: 14
@@ -566,12 +597,12 @@ lagrange_disk_keeper_lane_reports: "{{ lagrange_loop_owner.lane_reports | defaul
 # mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
 # health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
 lagrange_hourly_canary_repo: ""
-lagrange_hourly_canary_every: hourly
+lagrange_hourly_canary_every: "*-*-* *:45:00"
 lagrange_hourly_canary_script: /usr/local/bin/lagrange-hourly-canary
 lagrange_hourly_canary_checkout: "/home/{{ lagrange_loop_owner.name }}/loops/{{ lagrange_hourly_canary_repo }}"
 # The nightly agent-waste pass (deployment/FR-1671): the loop accounts' transcripts, read as the steward, daily.
 lagrange_waste_enabled: "{{ lagrange_steward_enabled }}"
-lagrange_waste_schedule: "*-*-* 05:10:00"
+lagrange_waste_schedule: "*-*-* 05:12:00"
 lagrange_waste_access_script: /usr/local/bin/lagrange-waste-access
 lagrange_waste_home_root: /home
 lagrange_waste_accounts: "{{ lagrange_loop_scratch_accounts }}"
@@ -636,7 +667,7 @@ lagrange_lane_gate_io_full: 30
 # The lane-gate run directories at the top of /tmp, removed by a root timer once unchanged this many minutes.
 lagrange_gl_sweep_dir: /tmp
 lagrange_gl_sweep_minutes: 720
-lagrange_gl_sweep_schedule: hourly
+lagrange_gl_sweep_schedule: "*-*-* *:50:00"
 lagrange_gl_sweep_units: /etc/systemd/system
 lagrange_loop_scratch_file_owner: root
 lagrange_loop_scratch_checkout_owner: "{{ lagrange_loop_owner.name }}"
@@ -678,6 +709,9 @@ lagrange_sessions_limit: 1000
 lagrange_sessions_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '~\\1') | list }}"
 # How long an account's shared connection to a peer outlives its last ssh.
 lagrange_fleet_ssh_persist: 10m
+# The accounts that never share a connection: with ControlPersist the first ssh leaves its master in the background and
+# exits 0, so a service that is one `ssh -N`, as the model egress tunnel is, ends and restarts forever.
+lagrange_fleet_unshared_accounts: ["{{ lagrange_egress_tunnel_user | default('lagrange-egress-tunnel') }}"]
 lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs
 # The rehearsal seat (deployment/FR-9356 to FR-9359): "present" makes the account lagrange_loop_rehearsal_user with
 # its home on its own XFS image (project quota) mounted at lagrange_loop_rehearsal_mount, lingering, its system slice

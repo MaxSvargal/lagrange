@@ -34,6 +34,7 @@ defmodule Gatehouse.CodeLinks do
     records =
       if store && opts[:compile], do: renewed(records, closure, store), else: records
 
+    records = Map.drop(records, opts[:without] || [])
     Graph.build(closure, records, opts[:links] || Runs.links(closure))
   end
 
@@ -80,18 +81,7 @@ defmodule Gatehouse.CodeLinks do
   # A source that a compile without the tracer took is up to date to Mix, so
   # it is loaded again for its events.
   defp renew(app, paths, root, store) do
-    cd = Path.join(root, app)
-    deps = Path.join(root, "deps")
-    shared? = File.dir?(deps) and not File.dir?(Path.join(cd, "deps"))
-
-    env = [
-      {"MIX_ENV", "test"},
-      {"MIX_DEPS_PATH", if(shared?, do: deps)},
-      {"MIX_BUILD_PATH", nil},
-      {"MIX_BUILD_ROOT", nil}
-    ]
-
-    opts = [root: root, cd: cd, env: env, store: store]
+    opts = building(app, root, store)
     read = fn -> Record.read(root, dir(store), paths) end
 
     case compile(["mix", "compile"], opts) do
@@ -120,6 +110,92 @@ defmodule Gatehouse.CodeLinks do
     end
   end
 
+  defp building(app, root, store) do
+    cd = Path.join(root, app)
+    deps = Path.join(root, "deps")
+    shared? = File.dir?(deps) and not File.dir?(Path.join(cd, "deps"))
+
+    env = [
+      {"MIX_ENV", "test"},
+      {"MIX_DEPS_PATH", if(shared?, do: deps)},
+      {"MIX_BUILD_PATH", nil},
+      {"MIX_BUILD_ROOT", nil}
+    ]
+
+    [root: root, cd: cd, env: env, store: store]
+  end
+
+  # A file that does not load leaves the others theirs. Of the helper, which
+  # starts what a run needs, only the fixtures are loaded.
+  @load_tests ~S"""
+  {:ok, _} = Application.ensure_all_started(:ex_unit)
+  Application.put_env(:ex_unit, :autorun, false)
+
+  load = fn file ->
+    try do
+      Code.require_file(file)
+    catch
+      kind, reason ->
+        [why | _] = kind |> Exception.format_banner(reason) |> String.split("\n")
+        IO.puts(:stderr, "code links: #{file} does not load: #{why}")
+    end
+  end
+
+  with {:ok, text} <- File.read("test/test_helper.exs"),
+       {:ok, code} <- Code.string_to_quoted(text) do
+    code
+    |> Macro.prewalker()
+    |> Enum.each(fn
+      {{:., _, [{:__aliases__, _, [:Code]}, :require_file]}, _, [file, {:__DIR__, _, _}]}
+      when is_binary(file) ->
+        load.(Path.join("test", file))
+
+      _ ->
+        :ok
+    end)
+  end
+
+  System.argv() |> Task.async_stream(load, ordered: false, timeout: :infinity) |> Stream.run()
+  """
+
+  @doc """
+  Loads the test files `tests` of `closure`, and the scripts beside them that
+  have no record, and runs none, so that each one that loads has a record
+  beside `store` (`testing/FR-12278`).
+  """
+  @spec load(%Gatehouse.Tests.Closure.Graph{}, [Path.t()], Path.t()) :: :ok
+  def load(%{root: root, settings: settings} = closure, tests, store) do
+    app = &app(&1, settings, root)
+
+    scripts =
+      for path <- closure.links.unrecorded,
+          Path.extname(path) == ".exs",
+          Settings.source?(settings, path),
+          do: path
+
+    (scripts ++ tests)
+    |> Enum.uniq()
+    |> Enum.group_by(app)
+    |> Map.take(Enum.map(tests, app))
+    |> Task.async_stream(fn {app, files} -> load_app(app, files, building(app, root, store)) end,
+      max_concurrency: 2,
+      timeout: :infinity
+    )
+    |> Stream.run()
+  end
+
+  defp load_app(app, files, opts) do
+    args = Enum.map(files, &Path.relative_to(&1, app))
+
+    with {_, {_out, 0}} <- {"compile", compile(["mix", "compile"], opts)},
+         command = ["mix", "run", "--no-start", "-e", @load_tests | args],
+         {_, {out, 0}} <- {"load", compile(command, [{:loads, files} | opts])} do
+      for "code links: " <> _ = line <- String.split(out, "\n"), do: IO.puts(:stderr, line)
+    else
+      {what, {out, _status}} -> without(app, what, out)
+    end
+  end
+
   defp without(app, what, out) do
     why = out |> String.split("\n", trim: true) |> List.last()
     IO.puts(:stderr, "code links: #{app} does not #{what}: #{why}")
@@ -141,8 +217,8 @@ defmodule Gatehouse.CodeLinks do
   Runs `command`, a `mix` compile, with the tracer loaded and records each
   file it compiled. Returns the output and status of the command, which no
   failure to record changes. `opts`: `root:` the repository, `cd:`, `env:`,
-  `store:` the pass store, else the repository's, and `loads:` the sources
-  the command loads once more, recorded when it succeeds. A tree outside git
+  `store:` the pass store, else the repository's, and `loads:` the files
+  the command loads, recorded when it succeeds. A tree outside git
   has no store and is compiled untraced.
   """
   @spec compile([String.t()], keyword()) :: {String.t(), non_neg_integer()}

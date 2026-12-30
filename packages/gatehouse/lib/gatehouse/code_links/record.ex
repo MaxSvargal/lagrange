@@ -9,6 +9,7 @@ defmodule Gatehouse.CodeLinks.Record do
   """
 
   alias Gatehouse.CodeLinks.{Bytecode, Definitions}
+  alias Gatehouse.RawFile
 
   @format 3
 
@@ -48,7 +49,7 @@ defmodule Gatehouse.CodeLinks.Record do
   @doc """
   Writes into `dir` the record of each file in the tracer's `facts`: for
   `{:compiled, again}` the files of the builds the traced compile wrote, with
-  the files `again` of a build that it loaded once more, for `:loaded` the
+  the files `again`, sources or scripts, that it loaded, for `:loaded` the
   scripts a test run loaded, which no build holds.
   """
   @spec write(map(), Path.t(), {:compiled, [Path.t()]} | :loaded) :: :ok
@@ -76,7 +77,8 @@ defmodule Gatehouse.CodeLinks.Record do
           Map.keys(loaded)
 
         {:compiled, again} ->
-          for {file, %{fresh?: fresh?}} <- built, fresh? or file in again, do: file
+          for({file, %{fresh?: fresh?}} <- built, fresh? or file in again, do: file) ++
+            for file <- Map.keys(loaded), file in again, do: file
       end
 
     records =
@@ -138,21 +140,32 @@ defmodule Gatehouse.CodeLinks.Record do
     state = state(root, dir, %{})
     state = %{state | contents: at_once(paths, &content(root, &1))}
     names = Enum.flat_map(paths, &Map.get(state.names, head(&1, state), []))
-    state = %{state | stored: at_once(names, &stored(Path.join(dir, &1)))}
+    state = %{state | stored: at_once(names, &outline(stored(Path.join(dir, &1))))}
 
     {found, _state} =
-      Enum.map_reduce(paths, state, fn path, state ->
-        {record, state} = find(path, state)
-        {{path, record}, state}
+      Enum.flat_map_reduce(paths, state, fn path, state ->
+        {found, state} = find(path, state)
+        {if(found, do: [{path, found.names}], else: []), state}
       end)
 
-    for {path, %__MODULE__{} = record} <- found, into: %{}, do: {path, record}
+    # Records nothing reads are pruned by their age.
+    found
+    |> at_once(fn {_path, names} ->
+      files = Enum.map(names, &Path.join(dir, &1))
+      Enum.each(files, &RawFile.touch/1)
+      files |> Enum.map(&stored/1) |> joined()
+    end)
+    |> Map.new(fn {{path, _names}, record} -> {path, record} end)
   end
 
   defp at_once(keys, fun) do
     keys
-    |> Task.async_stream(&{&1, fun.(&1)}, ordered: false, timeout: :infinity)
-    |> Map.new(fn {:ok, pair} -> pair end)
+    |> Enum.chunk_every(50)
+    |> Task.async_stream(&for(key <- &1, do: {key, fun.(key)}),
+      ordered: false,
+      timeout: :infinity
+    )
+    |> Enum.reduce(%{}, fn {:ok, pairs}, found -> Enum.into(pairs, found) end)
   end
 
   @doc """
@@ -369,9 +382,12 @@ defmodule Gatehouse.CodeLinks.Record do
 
   defp state(root, dir, records) do
     names =
-      case File.ls(dir) do
-        {:ok, names} -> Enum.group_by(names, &(&1 |> String.split("-") |> hd()))
-        {:error, _} -> %{}
+      case :prim_file.list_dir(dir) do
+        {:ok, names} ->
+          names |> Enum.map(&to_string/1) |> Enum.group_by(&(&1 |> String.split("-") |> hd()))
+
+        {:error, _} ->
+          %{}
       end
 
     common = {@format, System.version(), System.otp_release(), content(root, "mix.lock")}
@@ -388,6 +404,7 @@ defmodule Gatehouse.CodeLinks.Record do
     }
   end
 
+  # The records of `path` that hold: their names, and the public functions they give.
   defp find(path, %{records: records} = state) when is_map_key(records, path),
     do: {records[path], state}
 
@@ -396,26 +413,35 @@ defmodule Gatehouse.CodeLinks.Record do
     # A file whose imports lead back to it reads no record.
     state = put_in(state.records[path], nil)
 
-    {stored, state} =
+    {holding, state} =
       names
       |> Enum.group_by(&(&1 |> String.split("-") |> Enum.at(1)))
       |> Enum.flat_map_reduce(state, fn {deps, [name | _] = names}, state ->
-        record = load(name, state)
-        {held, state} = held_hash(record.deps, state)
-
-        current =
-          for other <- names,
-              match?([_, ^deps, ^held, _], String.split(other, "-")),
-              do: if(other == name, do: record, else: load(other, state))
-
-        {current, state}
+        {held, state} = held_hash(load(name, state).deps, state)
+        {Enum.filter(names, &match?([_, ^deps, ^held, _], String.split(&1, "-"))), state}
       end)
 
-    record = joined(List.wrap(state.fresh[path]) ++ stored)
-    {record, put_in(state.records[path], record)}
+    outlines =
+      List.wrap(state.fresh[path] && outline(state.fresh[path])) ++
+        Enum.map(holding, &load(&1, state))
+
+    public = outlines |> Enum.flat_map(& &1.public) |> Enum.uniq() |> Enum.sort()
+    found = if outlines != [], do: %{names: holding, public: public, digest: hash(public)}
+
+    {found, put_in(state.records[path], found)}
   end
 
-  defp joined([]), do: nil
+  # What finding a record needs of it: its links are the most of it.
+  defp outline(record) do
+    public =
+      for %{name: module, functions: functions} <- record.modules,
+          {kind, name, arity} <- functions,
+          kind in [:def, :defmacro],
+          do: {module, kind, name, arity}
+
+    %{deps: record.deps, public: public}
+  end
+
   defp joined([record]), do: record
 
   defp joined([%{file: file} | _] = records) do
@@ -440,12 +466,9 @@ defmodule Gatehouse.CodeLinks.Record do
 
   defp load(name, %{stored: stored}) when is_map_key(stored, name), do: stored[name]
 
-  defp load(name, state), do: stored(Path.join(state.dir, name))
+  defp load(name, state), do: outline(stored(Path.join(state.dir, name)))
 
-  defp stored(path) do
-    File.touch(path)
-    path |> File.read!() |> :erlang.binary_to_term()
-  end
+  defp stored(path), do: path |> RawFile.read!() |> :erlang.binary_to_term()
 
   defp held_hash(deps, state) do
     {hashes, state} = Enum.map_reduce(deps, state, &dep_hash/2)
@@ -464,15 +487,8 @@ defmodule Gatehouse.CodeLinks.Record do
   end
 
   defp dep_hash({path, :functions}, state) do
-    {record, state} = find(path, state)
-
-    public =
-      for %{name: module, functions: functions} <- if(record, do: record.modules, else: []),
-          {kind, name, arity} <- functions,
-          kind in [:def, :defmacro],
-          do: {module, kind, name, arity}
-
-    {hash(record && public), state}
+    {found, state} = find(path, state)
+    {if(found, do: found.digest, else: hash(nil)), state}
   end
 
   defp head(path, state) do
@@ -483,7 +499,7 @@ defmodule Gatehouse.CodeLinks.Record do
   end
 
   defp content(root, path) do
-    case File.read(Path.join(root, path)) do
+    case RawFile.read(Path.join(root, path)) do
       {:ok, bytes} -> hash(bytes)
       {:error, _} -> nil
     end

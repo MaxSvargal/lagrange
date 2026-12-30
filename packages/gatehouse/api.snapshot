@@ -69,6 +69,7 @@ fun Gatehouse.CodeLinks.attach/1
 fun Gatehouse.CodeLinks.compile/2
 fun Gatehouse.CodeLinks.dir/1
 fun Gatehouse.CodeLinks.graph/2
+fun Gatehouse.CodeLinks.load/3
 fun Gatehouse.Config.ash_domains/1
 fun Gatehouse.Config.check/1
 fun Gatehouse.Config.child_env/0
@@ -206,6 +207,7 @@ fun Gatehouse.Kit.catalogue/1
 fun Gatehouse.Kit.parts/1
 fun Gatehouse.Landing.checks/2
 fun Gatehouse.Landing.findings/2
+fun Gatehouse.Landing.guards/4
 fun Gatehouse.Landing.refusing/2
 fun Gatehouse.LaneReport.describe/1
 fun Gatehouse.LaneReport.kinds/0
@@ -468,9 +470,11 @@ fun Gatehouse.Tests.Lanes.table/1
 fun Gatehouse.Tests.Reach.file_of/1
 fun Gatehouse.Tests.Reach.files/1
 fun Gatehouse.Tests.Reach.files_from/2
+fun Gatehouse.Tests.Reach.files_from/3
 fun Gatehouse.Tests.Reach.graph/1
 fun Gatehouse.Tests.Reach.names/1
 fun Gatehouse.Tests.Reach.parse/2
+fun Gatehouse.Tests.Reach.parse/3
 fun Gatehouse.Tests.Reach.reach/2
 fun Gatehouse.Tests.Reach.unparsed?/2
 fun Gatehouse.Tests.ReachReplay.run/3

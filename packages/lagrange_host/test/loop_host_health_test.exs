@@ -158,7 +158,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(.stamp-disk .stamp-probe agents-host.txt bare-dev1.txt builds-host.txt checkhost-gate@ci.txt checkload-gate@ci.txt checkout-dev1.txt failed-dev1.txt failed-system.txt fallback-host.txt forward-host.txt heartbeat.txt killed-host.txt lasterr-system.txt lastwarn-system.txt restarts-dev1.txt restarts-system.txt seats-host.txt slow-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
+             ~w(.stamp-disk .stamp-probe agents-host.txt bare-dev1.txt builds-host.txt checkhost-gate@ci.txt checkload-gate@ci.txt checkout-dev1.txt failed-dev1.txt failed-system.txt fallback-host.txt forward-host.txt heartbeat.txt killed-host.txt lanes-dev1.txt lasterr-system.txt lastwarn-system.txt restarts-dev1.txt restarts-system.txt seats-host.txt slow-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -425,8 +425,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
     probe = File.read!(Path.join(units, "lagrange-health-probe.service"))
     assert probe =~ "ExecStartPre=+#{access} lagrange-steward /home 180 dev1 dev2\n"
     assert service =~ "health --units /run/lagrange-health --agent-share --disk"
-    assert service =~ "exec mix lagrange.loop health --units /run/lagrange-health"
-    assert service =~ "--slo'\n"
+    assert service =~ "mix lagrange.loop health --units /run/lagrange-health"
+    assert service =~ "--slo\n"
     assert service =~ "User=lagrange-steward\n"
     assert File.read!(Path.join(units, "lagrange-health.timer")) =~ "OnUnitInactiveSec=2min\n"
   end

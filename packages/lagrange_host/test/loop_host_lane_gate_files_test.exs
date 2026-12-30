@@ -293,6 +293,31 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     assert File.regular?(Path.join(build, ".mix/compile.elixir"))
   end
 
+  # guards: deployment/FR-12276 a build linked into a deps cache that is gone fails every later compile of the seat.
+  @tag scenario: "deployment/FR-12276/S1"
+  test "a build linked to deps outside the seat reads its own", %{tmp_dir: dir} do
+    clone = Path.join(dir, "clone")
+    lib = Path.join(clone, "_build/test/lib")
+    write(clone, "deps/html/priv/static/html.js", "own")
+    write(clone, "deps/live/include/live.hrl", "own")
+    write(dir, "cache/deps-new/deps/live/include/live.hrl", "cached")
+    write(dir, "shared/priv/kept.txt", "kept")
+    for app <- ~w(html live local), do: File.mkdir_p!(Path.join(lib, app))
+    File.ln_s!(Path.join(dir, "cache/deps-gone/deps/html/priv"), Path.join(lib, "html/priv"))
+    File.ln_s!(Path.join(dir, "cache/deps-new/deps/live/include"), Path.join(lib, "live/include"))
+    File.ln_s!(Path.join(dir, "shared/priv"), Path.join(lib, "local/priv"))
+    project(dir, nil)
+
+    {out, _} = gate(dir, "precommit")
+
+    assert out =~ "lane-gate: 2 links of the build led to deps outside this seat", out
+    assert File.read!(Path.join(lib, "html/priv/static/html.js")) == "own"
+    assert File.read!(Path.join(lib, "live/include/live.hrl")) == "own"
+    assert File.read_link!(Path.join(lib, "html/priv")) == "../../../../deps/html/priv"
+    assert File.read!(Path.join(lib, "local/priv/kept.txt")) == "kept"
+    refute elem(gate(dir, "precommit"), 0) =~ "led to deps outside this seat"
+  end
+
   defp section(options) do
     """
     defmodule Demo.Section do

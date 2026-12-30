@@ -9,6 +9,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommandsSkillTest do
   use ExUnit.Case, async: true
 
   # protects: coding-loop/FR-154
+  # protects: landing/FR-013
 
   @skills Path.expand("../../priv/claude_plugin/skills", __DIR__)
 
@@ -36,6 +37,23 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommandsSkillTest do
       refute line =~ ~r/git(\s+-C\s+\S+)?\s+worktree\s+(add|remove)/,
              "#{name} holds a bare worktree line: #{line}"
     end
+  end
+
+  @tag scenario: "landing/FR-013/S1"
+  test "landing/FR-013/S1 a line that names the platform's landing task names the product's too" do
+    tasks = Path.expand("../../../../ops/lib/mix/tasks", __DIR__)
+
+    for task <- ~w(ship land),
+        do: assert(File.regular?(Path.join(tasks, "lagrange.#{task}.ex")), "no lagrange.#{task}")
+
+    bare =
+      for file <- Path.wildcard(Path.join(@skills, "**/*.md")),
+          {line, n} <- file |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+          line =~ ~r/mix lagrange\.(ship|land)\b/,
+          not (line =~ "mix gatehouse.hotfix.land"),
+          do: "#{Path.relative_to(file, @skills)}:#{n}: #{line}"
+
+    assert bare == []
   end
 
   @tag scenario: "coding-loop/FR-154/S2"

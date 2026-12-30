@@ -21,6 +21,19 @@ defmodule Gatehouse.RawFileTest do
     :ok
   end
 
+  test "a touched file has the time now and keeps its contents and mode", %{tmp_dir: dir} do
+    a = Path.join(dir, "lib/a.ex")
+    File.chmod!(a, 0o640)
+    mode = File.stat!(a).mode
+    File.touch!(a, 1_000_000)
+
+    assert RawFile.touch(a) == :ok
+    assert %{mode: ^mode, mtime: mtime} = File.stat!(a, time: :posix)
+    assert_in_delta mtime, System.os_time(:second), 60
+    assert File.read!(a) == "a"
+    assert RawFile.touch(Path.join(dir, "lib/none.ex")) == {:error, :enoent}
+  end
+
   test "each answer is the one File and Path.wildcard give", %{tmp_dir: dir} do
     a = Path.join(dir, "lib/a.ex")
     missing = Path.join(dir, "lib/none.ex")

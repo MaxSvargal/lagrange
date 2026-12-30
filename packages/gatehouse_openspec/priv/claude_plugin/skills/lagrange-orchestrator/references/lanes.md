@@ -84,14 +84,19 @@ green, every ticked task states its verify step and, for behaviour, its
 of collisions (`mix gatehouse.openspec.ids`).
 
 With `lane_reports:` in the host profile the steward does this for you:
-a report ending `NAME-DONE SHA` goes through `mix lagrange.ship lane/NAME`,
+a report ending `NAME-DONE SHA` goes through
+`mix lagrange.ship lane/NAME` (a product: `mix gatehouse.hotfix.land lane/NAME`),
 and one ending `NAME-FAILED REASON` opens `lane_failed:NAME` in the inbox.
 A lane that still works is offered too: the committed tip that ticks a new
 task ships by its id, the lane goes on, and `NAME.offered` holds the outcome.
+A lane the host killed before it wrote a marker is started again by
+`NAME.launch` in the worktree it had, once per kill; after two such starts in
+six hours it opens `lane_killed:NAME` instead (`coding-loop/FR-12441`).
 Never land hand-backs with a script of your own (`references/tools.md`,
 "One command per act").
 
-Pass: land it at once with `mix lagrange.ship BRANCH...`: each lane that
+Pass: land it at once with
+`mix lagrange.ship BRANCH...` (a product: `mix gatehouse.hotfix.land BRANCH...`): each lane that
 merges and compiles lands on `main`, and one prepush of the last head is
 queued after it, never waited on (`coding-loop/FR-256`). A `doubled:` line names a
 task the landed branch did that `main` had landed first: keep `main`'s,

@@ -25,6 +25,7 @@ exec "$@"
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 if [ "$1" = compile ] && [ -e "$STUB_MIX_FAIL" ]; then echo "compile refused: boom" >&2; exit 1; fi
+if [ "$1" = compile ]; then mkdir -p "$MIX_BUILD_PATH"; fi
 exit 0
 |
   }
@@ -56,6 +57,9 @@ exit 0
        "lagrange_review_log_group" => group(),
        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+       "lagrange_loop_mix_real" => Path.join(bin, "mix"),
+       "lagrange_loop_mix" => Path.join(dir, "lagrange-mix"),
+       "lagrange_loop_check_hosts" => opts[:check_hosts] || [],
        "lagrange_serve_rows" => [
          %{"name" => "product-staging", "staging" => true},
          %{"name" => "product", "staging" => false}
@@ -124,6 +128,7 @@ exit 0
     files = files(dir)
 
     assert Map.keys(files) |> Enum.sort() == [
+             "etc/lagrange/steward-build.env",
              "etc/lagrange/steward.env",
              "etc/lagrange/steward.exs",
              "sudoers.d/lagrange-steward",
@@ -158,6 +163,38 @@ exit 0
              "LAGRANGE_LOOP_HOST=/srv/other.exs"
            ],
            out
+  end
+
+  @tag scenario: "deployment/FR-12306/S1"
+  test "a mix the steward starts by name is the loop host's, also behind the toolchain", %{
+    tmp_dir: dir
+  } do
+    {out, 0} = converge(dir, %{}, check_hosts: [%{"host" => "gate@1.2.3.4", "repos" => ["x"]}])
+    assert steward_mix(dir) == "the host's mix", out
+  end
+
+  @tag scenario: "deployment/FR-12306/S2"
+  test "with no check host the steward keeps the toolchain's mix", %{tmp_dir: dir} do
+    {out, 0} = converge(dir, %{})
+    assert steward_mix(dir) == "the toolchain's mix", out
+  end
+
+  # What `mix` is to the steward's account behind `lagrange-as`: its ~/.local/bin, then the toolchain, then the system.
+  defp steward_mix(dir) do
+    toolchain = Path.join(dir, "toolchain")
+    File.mkdir_p!(toolchain)
+
+    for {path, says} <- [
+          {Path.join(toolchain, "mix"), "the toolchain's mix"},
+          {Path.join(dir, "lagrange-mix"), "the host's mix"}
+        ] do
+      File.write!(path, "#!/bin/sh\necho \"#{says}\"\n")
+      File.chmod!(path, 0o755)
+    end
+
+    path = Enum.join([Path.join(dir, "steward/.local/bin"), toolchain, "/usr/bin", "/bin"], ":")
+    {said, 0} = System.cmd("/bin/sh", ["-c", "mix"], env: [{"PATH", path}])
+    String.trim(said)
   end
 
   test "the review timers run the daily and the weekly review as the owner of the loops, with a log its group reads",
@@ -208,8 +245,8 @@ exit 0
            out
   end
 
-  describe "the steward's checkout" do
-    test "the checkout the service's WorkingDirectory names is a clone of the mirror's main, compiled once, and a second converge changes nothing",
+  describe "the checkout of the steward" do
+    test "the checkout the WorkingDirectory of the service names is a clone of main of the mirror, compiled once, and a second converge changes nothing",
          %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
 
@@ -279,7 +316,7 @@ exit 0
     end
   end
 
-  describe "a converge under the role's tag" do
+  describe "a converge under the tag of the role" do
     @main Path.join(LagrangeHost.package_roles(), "loop_host/tasks/main.yml")
     @apply "    apply:\n      tags: [loop_host]\n"
 
@@ -338,7 +375,7 @@ exit 0
     end
 
     @tag scenario: "deployment/FR-12260/S2"
-    test "a landing that changes no role runs the checkout's tasks and no other of the steward",
+    test "a landing that changes no role runs the tasks of the checkout and no other of the steward",
          %{tmp_dir: dir} do
       seed_mirror(dir)
 
@@ -373,7 +410,7 @@ exit 0
       git(~w(rev-parse HEAD), cd: work)
     end
 
-    test "each one is cloned beside the steward's checkout, fast-forwarded, never compiled, and a mirror without main is named",
+    test "each one is cloned beside the checkout of the steward, fast-forwarded, never compiled, and a mirror without main is named",
          %{tmp_dir: dir} do
       seed_mirror(dir)
       head = seed_other(dir)
