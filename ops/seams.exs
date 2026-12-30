@@ -563,6 +563,8 @@
       "lists the build directories under `_build`, which git ignores and so never lists",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "walks a fixture root that is no git checkout, where nothing lists it",
+    "packages/gatehouse/lib/gatehouse/tests/lookup.ex" =>
+      "asks which files a test's glob names, those git ignores and so never lists among them",
     "packages/gatehouse/lib/gatehouse/worktree_removal.ex" =>
       "walks a worktree directory that is no git checkout of the repository it is removed from",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex" =>

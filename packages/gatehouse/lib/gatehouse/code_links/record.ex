@@ -148,15 +148,24 @@ defmodule Gatehouse.CodeLinks.Record do
         {if(found, do: [{path, found.names}], else: []), state}
       end)
 
+    # Records nothing reads are pruned by their age.
     found
-    |> at_once(fn {_path, names} -> names |> Enum.map(&used(Path.join(dir, &1))) |> joined() end)
+    |> at_once(fn {_path, names} ->
+      files = Enum.map(names, &Path.join(dir, &1))
+      Enum.each(files, &RawFile.touch/1)
+      files |> Enum.map(&stored/1) |> joined()
+    end)
     |> Map.new(fn {{path, _names}, record} -> {path, record} end)
   end
 
   defp at_once(keys, fun) do
     keys
-    |> Task.async_stream(&{&1, fun.(&1)}, ordered: false, timeout: :infinity)
-    |> Map.new(fn {:ok, pair} -> pair end)
+    |> Enum.chunk_every(50)
+    |> Task.async_stream(&for(key <- &1, do: {key, fun.(key)}),
+      ordered: false,
+      timeout: :infinity
+    )
+    |> Enum.reduce(%{}, fn {:ok, pairs}, found -> Enum.into(pairs, found) end)
   end
 
   @doc """
@@ -373,9 +382,12 @@ defmodule Gatehouse.CodeLinks.Record do
 
   defp state(root, dir, records) do
     names =
-      case File.ls(dir) do
-        {:ok, names} -> Enum.group_by(names, &(&1 |> String.split("-") |> hd()))
-        {:error, _} -> %{}
+      case :prim_file.list_dir(dir) do
+        {:ok, names} ->
+          names |> Enum.map(&to_string/1) |> Enum.group_by(&(&1 |> String.split("-") |> hd()))
+
+        {:error, _} ->
+          %{}
       end
 
     common = {@format, System.version(), System.otp_release(), content(root, "mix.lock")}
@@ -413,9 +425,8 @@ defmodule Gatehouse.CodeLinks.Record do
       List.wrap(state.fresh[path] && outline(state.fresh[path])) ++
         Enum.map(holding, &load(&1, state))
 
-    found =
-      if outlines != [],
-        do: %{names: holding, public: outlines |> Enum.flat_map(& &1.public) |> Enum.uniq()}
+    public = outlines |> Enum.flat_map(& &1.public) |> Enum.uniq() |> Enum.sort()
+    found = if outlines != [], do: %{names: holding, public: public, digest: hash(public)}
 
     {found, put_in(state.records[path], found)}
   end
@@ -457,12 +468,6 @@ defmodule Gatehouse.CodeLinks.Record do
 
   defp load(name, state), do: outline(stored(Path.join(state.dir, name)))
 
-  # Records nothing reads are pruned by their age.
-  defp used(path) do
-    File.touch(path)
-    stored(path)
-  end
-
   defp stored(path), do: path |> RawFile.read!() |> :erlang.binary_to_term()
 
   defp held_hash(deps, state) do
@@ -483,7 +488,7 @@ defmodule Gatehouse.CodeLinks.Record do
 
   defp dep_hash({path, :functions}, state) do
     {found, state} = find(path, state)
-    {hash(found && Enum.sort(found.public)), state}
+    {if(found, do: found.digest, else: hash(nil)), state}
   end
 
   defp head(path, state) do
