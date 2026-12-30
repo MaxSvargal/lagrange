@@ -2,6 +2,8 @@
 # between its polls, so no run of its class that came later goes first; a run that is gone holds nobody back
 # protects: deployment/FR-12271, `queue` names the holder of each seat and, for each waiting run, how long it waits and
 # what refused it, for an account with no settings of its own, and it changes nothing
+# protects: deployment/FR-12308, a landing with several check hosts starts on the first with room, and holds the lane checks
+# back on each while it waits
 defmodule LagrangeHost.LoopHostLaneGateTicketTest do
   use ExUnit.Case, async: true
 
@@ -55,6 +57,12 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     while [ "${1#-}" != "$1" ]; do case "$1" in -i | -o) shift ;; esac; shift; done
     shift 2
     exec env -u MIX_BUILD_ROOT bash "$LANE_GATE" "$@"
+    """,
+    "two-ssh" => ~S"""
+    #!/bin/bash
+    while [ "${1#-}" != "$1" ]; do case "$1" in -i | -o) shift ;; esac; shift; done
+    [ "$1" != gate@second ] || export LAGRANGE_LANE_GATE_CONF="$SECOND_CONF" LAGRANGE_LANE_GATE_LOADAVG="$SECOND_LOAD"
+    exec ssh "$@"
     """,
     "old-ssh" => ~S"""
     #!/bin/bash
@@ -401,5 +409,100 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
     {port, _} = attached(dir, [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/old-ssh")}])
     assert_receive {^port, {:exit_status, 0}}, 60_000
     assert ran(dir) == ["ran attached main"]
+  end
+
+  defp load(dir, file, load),
+    do: File.write!(Path.join(dir, file), "#{load} #{load} #{load} 1/100 1234\n")
+
+  # A second check host with a seat and logs of its own, its load read from `second-load`.
+  defp second(dir) do
+    conf = Path.join(dir, "second.env")
+    git(dir, ["clone", "-q", "demo.git", "second-clone"])
+    File.mkdir_p!(Path.join(dir, "second-clone/deps"))
+
+    File.write!(
+      conf,
+      dir
+      |> Path.join("gate.env")
+      |> File.read!()
+      |> String.replace(Path.join(dir, "logs"), Path.join(dir, "second-logs"))
+      |> String.replace(Path.join(dir, "clone"), Path.join(dir, "second-clone"))
+    )
+
+    [
+      {"LAGRANGE_MIX_HOST", "gate@seat gate@second"},
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/two-ssh")},
+      {"LAGRANGE_MIX_CLASS", "land"},
+      {"LAGRANGE_LANE_GATE_STAT", Path.join(dir, "stat0") <> ":" <> Path.join(dir, "stat0")},
+      {"SECOND_CONF", conf},
+      {"SECOND_LOAD", Path.join(dir, "second-load")}
+    ]
+  end
+
+  # An attached precommit of a lane, one shot: what the entry printed and its exit.
+  defp lane_claim(dir, repo, extra \\ []) do
+    bundle = Path.join(dir, "claim.bundle")
+    work = Path.join(dir, "work")
+    claim = git(work, ["commit-tree", "main^{tree}", "-p", "main", "-m", "claim"])
+    git(work, ["update-ref", "refs/heads/claim", claim])
+    git(work, ["bundle", "create", "-q", bundle, "main..claim"])
+
+    System.cmd("sh", ["-c", ~S|exec bash "$0" "$1" precommit < "$2"|, @gate, repo, bundle],
+      env: env(dir, extra),
+      stderr_to_stdout: true
+    )
+  end
+
+  @goes_first "a landing check waits for the next free seat and goes first"
+
+  for {short, id} <- [{"seats", "S1"}, {"load", "S2"}] do
+    @tag scenario: "deployment/FR-12308/#{id}"
+    test "a landing that waits on two hosts, the first short of #{short}, starts on the second once it has room",
+         %{tmp_dir: dir, holder: holder} do
+      if unquote(short) == "load" do
+        release(holder)
+        load(dir, "loadavg", 999)
+      end
+
+      load(dir, "second-load", 999)
+      two = second(dir)
+      {port, _} = attached(dir, two)
+      said(port, "this run waits for the first free seat")
+
+      assert {out, 75} = lane_claim(dir, "demo")
+      assert out =~ @goes_first, out
+
+      there = [{"LAGRANGE_LANE_GATE_CONF", two |> Map.new() |> Map.fetch!("SECOND_CONF")}]
+      assert {out, 75} = lane_claim(dir, "demo", there)
+      assert out =~ @goes_first, out
+      assert ran(dir) == []
+
+      load(dir, "second-load", "0.10")
+      assert_receive {^port, {:exit_status, 0}}, 60_000
+      assert ran(dir) == ["ran attached main"]
+      assert queue(dir) == []
+    end
+  end
+
+  @tag scenario: "deployment/FR-12308/S3"
+  test "the kept place of a landing the host refused holds the lanes of another repository for a bounded time",
+       %{tmp_dir: dir} do
+    now = System.os_time(:second)
+    name = fn since -> "2#{String.pad_leading("#{since}", 12, "0")}-ticket-land" end
+    refused = "memory pressure 12.00 over the bound 5 (full avg10); the host is busy"
+    waits = "a landing of demo waits for the host and goes first"
+
+    entry(dir, name.(now - 60), ["mix abc #{now}", refused])
+    assert {out, 75} = lane_claim(dir, "other")
+    assert out =~ waits, out
+
+    entry(dir, name.(now - 60), ["mix abc #{now - 100}", refused])
+    assert {out, _} = lane_claim(dir, "other")
+    refute out =~ waits, out
+    File.rm!(Path.join([dir, "logs/lane-gate-demo-queue", name.(now - 60)]))
+
+    entry(dir, name.(now - 1900), ["mix abc #{now}", refused])
+    assert {out, _} = lane_claim(dir, "other")
+    refute out =~ waits, out
   end
 end

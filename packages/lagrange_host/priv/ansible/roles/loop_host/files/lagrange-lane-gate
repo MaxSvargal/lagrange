@@ -124,9 +124,11 @@
 #   entry claims only while the queue is empty; one with --ticket=ID that is refused exits 75 with its own place in the
 #   queue, "lagrange-lane-gate: run ID of REPO queued N[, a seat in about M min]", and keeps it while its client asks again with the same ID: a
 #   ticket not renewed for LANE_GATE_TICKET_S (90) holds nobody back, one not renewed for LANE_GATE_MAX_QUEUE_S goes, and
-#   `cancel ID` drops it at once (deployment/FR-12262). `status ID` and `attach ID` show "queued N"; `cancel ID` removes a
-#   queued run (exit 130, cancelled) or stops a running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires
-#   with 75; `heavy status` lists the queue first (deployment/FR-534). `queue [--json]` lists every seat with its holder
+#   `cancel ID` drops it at once (deployment/FR-12262). A landing with a ticket and no --wait is answered so at once and
+#   holds the lane checks back while its ticket is renewed, as a landing that waits here does (deployment/FR-12308).
+#   `status ID` and `attach ID` show "queued N"; `cancel ID` removes a queued run (exit 130, cancelled) or stops a
+#   running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires with 75; `heavy status` lists the queue first
+#   (deployment/FR-534). `queue [--json]` lists every seat with its holder
 #   and every waiting run with its age and the refusal of its last look, for any account (deployment/FR-12271).
 #   `--class main|land|lane` (default lane) and, with land, `--urgent` order the queue (coding-loop/FR-1970): a freed
 #   seat goes to the oldest queued run of the highest class, main, then urgent land, then land, then lane. Only the
@@ -825,6 +827,17 @@ case "$land_floor" in '' | *[!0-9]*) land_floor="$floor" ;; esac
 land_seats="${LANE_GATE_LAND_SEATS:-0}"
 case "$land_seats" in '' | *[!0-9]*) land_seats=0 ;; esac
 [ "$land_seats" -lt "$seats" ] || land_seats=$((seats - 1))
+# The kept places of landings among the queue files given, each asked for again within LANE_GATE_TICKET_S
+# (deployment/FR-12308).
+land_tickets() {
+  local f at
+  for f in "$@"; do
+    [ -e "$f" ] && [ "$(class_of "$f")" != lane ] || continue
+    at="" && { read -r _ _ at < "$f"; } 2> /dev/null || true
+    case "$at" in '' | *[!0-9]*) continue ;; esac
+    [ $(($(date +%s) - at)) -gt "${LANE_GATE_TICKET_S:-90}" ] || printf '%s\n' "$f"
+  done
+}
 # The attached landings waiting for a seat, one file per entry pid, "GATE TREE SINCE CLASS" (GATE `-` for a ticket's run,
 # which REPO's queue lists) and its refusal; lane claims yield while one lives.
 land_wait="$LANE_GATE_LOGS/lane-gate-$repo-land-wait" landing=""
@@ -835,7 +848,7 @@ land_waits() {
     if kill -0 "${f##*/}" 2>/dev/null; then return 0; fi
     rm -f "$f"
   done
-  return 1
+  [ -n "$(land_tickets "$queue_dir"/*-ticket-*)" ]
 }
 # The first other repository of the account whose landing has waited for the host under LANE_GATE_LAND_HOLD_S.
 land_ahead() {
@@ -851,6 +864,14 @@ land_ahead() {
     printf '%s' "${f##*/lane-gate-}"
     return 0
   done
+  while IFS= read -r f; do
+    [ -n "$f" ] && [ "${f%/*}" != "$queue_dir" ] || continue
+    case "$(sed -n 2p "$f" 2> /dev/null)" in *"; the host is busy") ;; *) continue ;; esac
+    [ $(($(date +%s) - $(queued_since "$f"))) -lt "$land_hold_s" ] || continue
+    f="${f%-queue/*}"
+    printf '%s' "${f##*/lane-gate-}"
+    return 0
+  done <<< "$(land_tickets "$LANE_GATE_LOGS"/lane-gate-*-queue/*-ticket-*)"
 }
 # Whether a lane run holds a seat of REPO other than this run's; a lock from before the class was written is a lane's.
 lane_held() {
@@ -2593,10 +2614,13 @@ QUEUE
   return 0
 }
 
-# Writes this attached run's ticket, new or renewed (deployment/FR-12262).
-renew_ticket() { [ -z "$ticket" ] || printf '%s %s %s\n' "$gate" "$tree" "$(date +%s)" > "$mine"; }
-# Leaves refusal $1 as the second line of the renewed ticket (deployment/FR-12271).
-note_ticket() { [ -z "$ticket" ] || [ ! -e "$mine" ] || printf '%s\n' "$1" >> "$mine"; }
+# Writes this attached run's ticket, new or renewed (deployment/FR-12262), its second line the refusal $1, else the last
+# one (deployment/FR-12271).
+renew_ticket() {
+  [ -z "$ticket" ] ||
+    printf '%s %s %s\n%s\n' "$gate" "$tree" "$(date +%s)" "${1-$(sed -n 2p "$mine" 2> /dev/null)}" > "$mine"
+}
+note_ticket() { [ -z "$ticket" ] || [ ! -e "$mine" ] || renew_ticket "$1"; }
 # This run's place in REPO's queue and, from ten recorded runs on, the minutes to it: the median of the last 40 runs of
 # REPO for each round of the seats before it.
 place_eta() {
@@ -2754,10 +2778,11 @@ elif [ -n "$why" ] && [ -n "$main_prove" ]; then
     why="$(refusal "$gate")"
     pause_filler "$why" || true
   done
-elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] &&
+elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] && { [ -z "$ticket" ] || [ -n "$load_wait" ]; } &&
   { seat_short "$why" || { [ -n "$load_wait" ] && [ "${why%; the host is busy}" != "$why" ]; }; }; then
   # An attached landing refused for seats, or with --wait for the host (coding-loop/FR-2229), waits; lane claims yield
-  # to its mark. A host wait ends after LANE_GATE_LOAD_WAIT_S.
+  # to its mark. A host wait ends after LANE_GATE_LOAD_WAIT_S. One with a ticket and no --wait asks other hosts too, so
+  # it gets its place below at once (deployment/FR-12308).
   mkdir -p "$land_wait"
   : > "$land_wait/$$"
   landing=1

@@ -245,7 +245,7 @@ defmodule Lagrange.Loop.LaunchWindow do
   defp history(opts, brief),
     do: Keyword.put_new_lazy(opts, :history, fn -> history(brief.kind) end)
 
-  @doc "The usage records (`turn` events) of `account`'s turns in the 5 hours before `now`."
+  @doc "The usage records (`turn` events) of `account`'s turns in the 5 hours before `now`, oldest first."
   @spec turns(String.t(), DateTime.t()) :: [%{at: DateTime.t(), tokens: non_neg_integer()}]
   def turns(account, now) do
     since = DateTime.add(now, -@window_s)
@@ -254,6 +254,7 @@ defmodule Lagrange.Loop.LaunchWindow do
     |> Ash.Query.filter(
       kind == "turn" and inserted_at >= ^since and fragment("?->>'account'", data) == ^account
     )
+    |> Ash.Query.sort(seq: :asc)
     |> Ash.read!()
     |> Enum.map(&%{at: &1.inserted_at, tokens: weighted(&1)})
   end

@@ -207,7 +207,7 @@ defmodule Lagrange.Loop.GateRouteTest do
              Gatehouse.Verdicts.fetch(root, tree, "precommit")
   end
 
-  @tag scenario: "coding-loop/FR-673/S4"
+  @tag subject: "coding-loop/FR-673/S4/a-routed-precommit"
   test "a precommit routed to a remote seat never waits, one run here does", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))

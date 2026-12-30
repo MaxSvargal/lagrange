@@ -1,5 +1,5 @@
 # protects: testing/FR-2190 a product's tenant is deleted with its rows without a tenant column, past triggers, and a killed run's tenants are swept under a lock
-defmodule KitTest.Examples.TenantCleanupTest do
+defmodule LagrangeTestKit.TenantCleanupTest do
   use ExUnit.Case, async: false
 
   alias LagrangeTestKit.Database
