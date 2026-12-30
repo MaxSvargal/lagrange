@@ -14,6 +14,8 @@ defmodule Gatehouse.OpenSpec.Tasks do
   @marker ~r/\{(?<key>[a-z_]+):(?<value>[^}]*)\}/
   @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh|lock))`/
 
+  @person ~r/^(?:\([^)]*\)\s*|\{[^}]*\}\s*)*\[(?:person|человек)\]/iu
+
   @type box :: :open | :ticked | :in_progress
   @type line :: %{
           box: box(),
@@ -111,6 +113,10 @@ defmodule Gatehouse.OpenSpec.Tasks do
   @doc "Whether `task` is deferred by a `{later: REASON}` marker (`verification/FR-9167`)."
   @spec deferred?(task()) :: boolean()
   def deferred?(task), do: Map.has_key?(task.markers, "later")
+
+  @doc "Whether the text of `task` opens with a `[person]` or `[человек]` tag (`coding-loop/FR-12462`)."
+  @spec person?(task()) :: boolean()
+  def person?(task), do: Regex.match?(@person, task.text)
 
   @doc """
   The repository paths `text` names in backticks: a path with a slash or a
