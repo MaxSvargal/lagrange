@@ -216,7 +216,7 @@ defmodule Lagrange.Examples.DerivedInputsTest do
   defp companion(resource, action),
     do: Module.concat([fx("Suite"), "#{@fx}.#{resource}" |> String.replace(".", ""), action])
 
-  @tag scenario: "verification/FR-9121/S1"
+  @tag scenario: "verification/FR-9159/S1"
   test "the base of a restore action restores a version the row really has" do
     companion = companion("Note", "RestoreVersion")
     Generated.forget(companion)
@@ -225,7 +225,7 @@ defmodule Lagrange.Examples.DerivedInputsTest do
     assert :ok = Domain.run(companion, :generated, %{})
   end
 
-  @tag scenario: "verification/FR-9122/S1"
+  @tag scenario: "verification/FR-9160/S1"
   test "the base leaves an optional reference unset" do
     for action <- [:create, :move] do
       values = Generated.values(fx("Bin"), action)
@@ -238,7 +238,7 @@ defmodule Lagrange.Examples.DerivedInputsTest do
     assert :ok = Domain.run(companion("Bin", "Move"), :generated, %{})
   end
 
-  @tag scenario: "verification/FR-9122/S2"
+  @tag scenario: "verification/FR-9160/S2"
   test "the base still seeds a reference the action requires" do
     values = Generated.values(fx("Bin"), :nest)
 
@@ -248,7 +248,7 @@ defmodule Lagrange.Examples.DerivedInputsTest do
     assert values.input.store_id == {:given, :store, :id}
   end
 
-  @tag scenario: "verification/FR-9123/S1"
+  @tag scenario: "verification/FR-9161/S1"
   test "a unique row keeps its uuid identity keys whole" do
     tenant_id = Ash.UUID.generate()
     store_id = Ash.UUID.generate()

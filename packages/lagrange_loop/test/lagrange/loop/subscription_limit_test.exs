@@ -285,7 +285,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     assert Settle.limited?(run.ask)
   end
 
-  @tag scenario: "coding-loop/FR-013/S7"
+  @tag scenario: "coding-loop/FR-013/S9"
   test "a refused review holds the account and ends at once, not graded", %{dir: dir} do
     config = Lagrange.Loop.Config.validate(limit_wait: 1)
 
@@ -316,7 +316,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     assert length(ScriptedAgent.requests(script)) == 1
   end
 
-  @tag scenario: "coding-loop/FR-013/S7"
+  @tag scenario: "coding-loop/FR-013/S9"
   test "a review on a held account starts no session and ends at once", %{dir: dir} do
     LimitHold.place(@account, DateTime.from_unix!(now_s() + 600), "quota", "loop")
 

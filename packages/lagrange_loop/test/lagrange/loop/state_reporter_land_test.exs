@@ -36,7 +36,8 @@ defmodule Lagrange.Loop.StateReporterLandTest do
     iso(DateTime.add(at, seconds))
   end
 
-  test "a landing closes with its own outcome {#observability/FR-042/S1}", %{dir: dir} do
+  @tag scenario: "observability/FR-042/S1"
+  test "a landing closes with its own outcome", %{dir: dir} do
     root = repo!(dir, %{})
     dir = Store.dir(root)
 

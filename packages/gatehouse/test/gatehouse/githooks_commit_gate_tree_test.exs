@@ -105,7 +105,7 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
   end
 
   for {route, id} <- [{"checkout", "S1"}, {"shadow worktree", "S2"}] do
-    @tag scenario: "testing/FR-12280/#{id}"
+    @tag scenario: ["testing/FR-12280/S1", "testing/FR-12280/S2"]
     test "a step in the #{route} sees none of the variables of the hook", %{tmp_dir: root} do
       fx = fixture(root)
       stage(fx, source(:fixed))

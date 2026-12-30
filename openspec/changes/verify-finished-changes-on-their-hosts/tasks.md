@@ -500,3 +500,7 @@
 
 - [ ] 118.1 {needs: host 178} After a converge, `systemctl show user@1000.service -p ManagedOOMMemoryPressure` prints `auto`, `oomctl` lists `lagrange-runs.slice` at 60 % and not `user@1000.service`, and the next overrun ends one unit. {no-behavior: a measurement} {tokens: 5000} {tier: standard} (from end-one-run-on-a-memory-overrun 2.2)
 - [ ] 118.2 {needs: host 178} One day after a converge and a restart of both watches, count the units that ended by `oom-kill`, split into lanes at their own `MemoryMax` and the rest, against 46 on 2026-12-30. {after: 118.1} {no-behavior: a measurement} {tokens: 5000} {tier: standard} (from end-one-run-on-a-memory-overrun 2.3)
+
+## 119. Moved from connect-every-console-run-to-its-source
+
+- [ ] 119.1 {needs: host 178} On the loop host, after a loop turn, read one `gate.run`, one `agent.run` and one `land.entry` outcome in the console. Verify: the three records are named in `docs/agents/measurements.md` as MEASURED. {no-behavior: a recorded run} {tokens: 8000} {tier: standard} (from connect-every-console-run-to-its-source 3.1)

@@ -1845,6 +1845,16 @@ msgstr "На удачную правку"
 
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
+msgid "Plan items"
+msgstr "Пункты плана"
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Planned steps that wait for a person."
+msgstr "Запланированные шаги, которые ждут человека."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
 msgctxt "area"
 msgid "Platform"
 msgstr "Платформа"
@@ -3251,6 +3261,7 @@ msgid "not approved"
 msgstr "не одобрены"
 
 #: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
 msgid "not collected yet"
 msgstr "пока не собирается"

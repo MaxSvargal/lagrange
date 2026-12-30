@@ -7,12 +7,10 @@
 
 ## 2. The object store tests
 
-- [x] 2.1 Tag `garage_sse_c_test.exs` and `examples/objects_env_test.exs` of the test kit `integration_docker`, the tier the kit probes with `docker info`. Verify that a plain `mix test` of the test kit holds them back with Docker off. {tier: standard}
-  {no-behavior: a tier tag; the tests are unchanged}
+- [x] 2.1 Tag `garage_sse_c_test.exs` and `examples/objects_env_test.exs` of the test kit `integration_docker`, the tier the kit probes with `docker info`. Verify that a plain `mix test` of the test kit holds them back with Docker off. {no-behavior: a tier tag; the tests are unchanged} {tier: standard}
   Verify: `mix test` in packages/lagrange_test_kit with Docker off, 13 excluded, the four among them; not run with Docker on.
 
 ## 3. Documentation
 
-- [x] 3.1 Name the installed PostgreSQL beside Docker in `docs/agents/testing-runs.md`, the kernel's getting-started guide, the starter's README and the test kit's changelog. Verify `mix gatehouse.openspec.check` and the starter's golden test. {tier: standard}
-  {no-behavior: documentation}
+- [x] 3.1 Name the installed PostgreSQL beside Docker in `docs/agents/testing-runs.md`, the kernel's getting-started guide, the starter's README and the test kit's changelog. Verify `mix gatehouse.openspec.check` and the starter's golden test. {no-behavior: documentation} {tier: standard}
   Verify: `mix test test/lagrange/platform_starter_output_test.exs` in packages/lagrange_kernel passed.

@@ -18,7 +18,8 @@ defmodule Lagrange.Loop.RunnerAgentRunsTest do
         do: {Path.basename(file, ".json"), file |> File.read!() |> JSON.decode!()}
   end
 
-  test "two subagents of one loop turn are two runs {#observability/FR-040/S1}", %{
+  @tag scenario: "observability/FR-040/S1"
+  test "two subagents of one loop turn are two runs", %{
     tmp_dir: dir
   } do
     [init, first, second | rest] = events()

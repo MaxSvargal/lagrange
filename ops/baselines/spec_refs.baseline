@@ -2,6 +2,10 @@
 
 # Illustrative: fixtures and examples in scenarios.
 packages/x/tmp/loop
+packages/bad
+packages/new
+packages/old
+packages/old/mix.exs
 openspec/changes/x
 openspec/changes/x/contract.yaml
 openspec/changes/c/rehearsal.txt

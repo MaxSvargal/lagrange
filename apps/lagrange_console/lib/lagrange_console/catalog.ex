@@ -55,6 +55,7 @@ defmodule LagrangeConsole.Catalog do
     {"waiting", "holds", "Holds", {:state, "loop.hold"}, @reporter},
     {"waiting", "asks", "Asks", {:state, "loop.ask"}, @reporter},
     {"waiting", "items", "Items", {:state, "loop.item"}, @reporter},
+    {"waiting", "plan-items", "Plan items", {:state, "loop.plan"}, @reporter},
     {"spend", "turns", "Agent turns", {:event, "loop_turn"}, @runner},
     {"spend", "outcomes", "Task outcomes", {:event, "loop_outcome"}, @runner},
     {"spend", "repairs", "Loop repairs", {:event, "loop_repair"}, @runner},

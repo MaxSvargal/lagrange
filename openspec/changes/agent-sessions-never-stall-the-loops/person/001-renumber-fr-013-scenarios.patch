@@ -1,0 +1,15 @@
+--- a/openspec/changes/archive/2026-12-31-agent-sessions-never-stall-the-loops/contract.yaml
++++ b/openspec/changes/archive/2026-12-31-agent-sessions-never-stall-the-loops/contract.yaml
+@@ -22,10 +22,10 @@
+   - id: coding-loop/FR-013/S5
+     test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+     app: lagrange_loop
+-  - id: coding-loop/FR-013/S6
++  - id: coding-loop/FR-013/S8
+     test: packages/lagrange_loop/test/lagrange/loop/settle_test.exs
+     app: lagrange_loop
+-  - id: coding-loop/FR-013/S7
++  - id: coding-loop/FR-013/S9
+     test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+     app: lagrange_loop
+   - id: coding-loop/FR-1954/S1

@@ -14,4 +14,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check` and `openspec validate alert-an-undelivered-answer-and-a-slow-watch-tick --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}
+- [x] 3.1 Run `mix openspec.check` and `openspec validate alert-an-undelivered-answer-and-a-slow-watch-tick --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+  Verified 2026-12-31 on main 1bc0df232e: `openspec validate alert-an-undelivered-answer-and-a-slow-watch-tick --strict` exit 0, `mix gatehouse.openspec.ids` exit 0 (0 collisions), `mix openspec.check` exit 0. The 2 test files this file names in `Caught-by:` pass. No `mix prepush`: the owner removed it as a condition on 10.12.2026, it runs on the server after a landing.

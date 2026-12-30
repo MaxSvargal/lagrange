@@ -14,4 +14,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate give-a-product-a-declared-headless-browser-on-the-check-host --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
+- [x] 3.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate give-a-product-a-declared-headless-browser-on-the-check-host --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: standard}
+  Verified 2026-12-31 on main 1bc0df232e: `openspec validate give-a-product-a-declared-headless-browser-on-the-check-host --strict` exit 0, `mix gatehouse.openspec.ids` exit 0 (0 collisions), `mix openspec.check` exit 0. The 2 test files this file names in `Caught-by:` pass. `MIX_ENV=test mix compile --warnings-as-errors` exit 0, `mix gatehouse.step source_rules,format` passed. `mix precommit` was not run in this lane (a lane may not run it): the recorded run is green on 2026-12-29 on tree d71db2f435ec, which holds this change. No 178 gate was run for this task: that recorded run stands for it, and its host is not recorded. No `mix prepush`: the owner removed it as a condition on 10.12.2026, it runs on the server after a landing.

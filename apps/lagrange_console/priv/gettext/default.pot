@@ -1778,6 +1778,16 @@ msgstr ""
 
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
+msgid "Plan items"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Planned steps that wait for a person."
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
 msgctxt "area"
 msgid "Platform"
 msgstr ""

@@ -66,7 +66,7 @@ defmodule Lagrange.Loop.LimitRefusedCliTest do
     assert DateTime.diff(LimitHold.until(@account), DateTime.utc_now()) > 3000
   end
 
-  @tag scenario: "coding-loop/FR-013/S6"
+  @tag scenario: "coding-loop/FR-013/S8"
   test "a probe is accepted from an answering CLI and refused from a limit line, which holds the account",
        %{dir: dir} do
     config = Lagrange.Loop.Config.validate(limit_wait: 3600, config_dir: @account)

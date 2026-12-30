@@ -27,6 +27,17 @@ refusal; a refused probe holds its account as a refused turn does. A turn
 refused three times in a row with a reset already past (from a rejected
 `rate_limit_event` or read from the result text), each retried at once,
 SHALL end as a harness fault and a notice naming the refusal's text.
+With providers declared the hold is the refused turn's provider
+(`coding-loop/FR-184`), and a `:quota` reset later than
+`loop: [switch_after:]`, or none, ends the batch for the next pick
+(`coding-loop/FR-185`) instead of parking its run.
+A turn whose result text is the agent CLI's usage-limit line or a billing
+refusal (the account cannot use its subscription), whether or not the
+result is marked an error, SHALL be read as refused: `:quota` for a
+billing refusal and the limit's kind otherwise. Such a turn SHALL never
+count as a finished turn, a converged task or a run's result; its account
+SHALL be held as above and passed over by the pool, and the notice SHALL
+open within 5 minutes of the refusal, once per account and refusal.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
 - **GIVEN** a task whose first check failed, or an agent CLI that prints "You've hit your 5-hour limit" and exits 1
@@ -53,12 +64,22 @@ SHALL end as a harness fault and a notice naming the refusal's text.
 - **WHEN** the third refusal is read
 - **THEN** the run ends as a harness fault and a notice names the refusal's text; a rejected event with a future reset parks the run instead and is never a fault
 
-#### Scenario: the watch retries a refused run once a probe is accepted {#coding-loop/FR-013/S6}
+#### Scenario: a refused new session moves to another account of the pool {#coding-loop/FR-013/S6}
+- **GIVEN** the pool `one` and `two` and a new-session coder turn running on `one`
+- **WHEN** the turn is refused for `:quota` with a reset at 18:00
+- **THEN** `one` is held until 18:00, and the turn starts again at once on `two`
+
+#### Scenario: a billing refusal in a result not marked an error is no finished turn {#coding-loop/FR-013/S7}
+- **GIVEN** the pool `one`, `two` and `three`, none held, and a coder turn on `one` whose stream ends with a result, `is_error` false, whose text says the account cannot use its Claude subscription
+- **WHEN** the runner reads the turn, the turn starts again on `two`, and that turn ends with a result whose text says it hit the Claude limit
+- **THEN** neither turn counts as finished and no task converges or ticks from them, `one` is held as `:quota` and `two` as refused, the turn starts again on `three`, and the orchestrator's inbox holds one notice per held account within 5 minutes
+
+#### Scenario: the watch retries a refused run once a probe is accepted {#coding-loop/FR-013/S8}
 - **GIVEN** a run parked on `limit refused: ` older than the settle age
 - **WHEN** the settle pass runs with a probe the CLI refuses, then with one it answers
 - **THEN** the first pass leaves the run waiting and the refused probe holds its account; the second retries the run; a tick with no such run runs no probe
 
-#### Scenario: a refused review ends at once {#coding-loop/FR-013/S7}
+#### Scenario: a refused review ends at once {#coding-loop/FR-013/S9}
 - **GIVEN** a reviewer session refused for a limit, or a review on a held account
 - **WHEN** the review runs
 - **THEN** it answers `unknown` naming the refusal at once, starts no second session and asks no person

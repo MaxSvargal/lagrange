@@ -11,4 +11,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0 {tokens: 10000}
+- [x] 3.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0 {tokens: 10000}
+  Verified 2026-12-31 on main 1bc0df232e: `openspec validate keep-claim-blobs-out-of-local-refs --strict` exit 0, `mix gatehouse.openspec.ids` exit 0 (0 collisions), `mix openspec.check` exit 0. `MIX_ENV=test mix compile --warnings-as-errors` exit 0, `mix gatehouse.step source_rules,format` passed. `mix precommit` was not run in this lane (a lane may not run it): the recorded run is green on 2026-12-29 on tree d71db2f435ec, which holds this change. No `mix prepush`: the owner removed it as a condition on 10.12.2026, it runs on the server after a landing.

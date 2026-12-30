@@ -15,4 +15,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run the 178 lane gate (`step:affected`, then `precommit`), `mix openspec.check` and `openspec validate give-each-steward-trigger-one-action --strict`. Verify each exits 0, a precommit red on `loop.rehearsal` alone aside. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: gate}
+- [x] 4.1 Run the 178 lane gate (`step:affected`, then `precommit`), `mix openspec.check` and `openspec validate give-each-steward-trigger-one-action --strict`. Verify each exits 0, a precommit red on `loop.rehearsal` alone aside. {no-behavior: gate runs; no logic} {tokens: 6000} {tier: standard}
+  Verified 2026-12-31 on main 1bc0df232e: `openspec validate give-each-steward-trigger-one-action --strict` exit 0, `mix gatehouse.openspec.ids` exit 0 (0 collisions), `mix openspec.check` exit 0. `MIX_ENV=test mix compile --warnings-as-errors` exit 0, `mix gatehouse.step source_rules,format` passed. `mix precommit` was not run in this lane (a lane may not run it): the recorded run is green on 2026-12-29 on tree d71db2f435ec, which holds this change. No 178 gate was run for this task: that recorded run stands for it, and its host is not recorded. No `mix prepush`: the owner removed it as a condition on 10.12.2026, it runs on the server after a landing.

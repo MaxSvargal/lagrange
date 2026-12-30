@@ -70,7 +70,7 @@ defmodule Gatehouse.OpenSpec.ArchiveBatchMoveTest do
   ]
 
   for {opened_on, scenario} <- [{"main", "S1"}, {"work", "S2"}] do
-    @tag scenario: "verification/FR-10637/#{scenario}"
+    @tag scenario: ["verification/FR-10637/S1", "verification/FR-10637/S2"]
     test "a batch archived out of name order passes, its changes opened on #{opened_on}",
          %{tmp_dir: root} do
       deltas =

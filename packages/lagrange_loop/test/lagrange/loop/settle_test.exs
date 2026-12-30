@@ -319,8 +319,8 @@ defmodule Lagrange.Loop.SettleTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-013/S6"
-  test "coding-loop/FR-013/S6 a run a limit refusal parked is retried once a probe is accepted, not before",
+  @tag scenario: "coding-loop/FR-013/S8"
+  test "coding-loop/FR-013/S8 a run a limit refusal parked is retried once a probe is accepted, not before",
        %{dir: dir} do
     root = root!(dir)
 
@@ -338,8 +338,8 @@ defmodule Lagrange.Loop.SettleTest do
     assert settled(root) == [{"limit", "retry"}]
   end
 
-  @tag scenario: "coding-loop/FR-013/S6"
-  test "coding-loop/FR-013/S6 no probe runs while no run waits on a limit refusal", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-013/S8"
+  test "coding-loop/FR-013/S8 no probe runs while no run waits on a limit refusal", %{dir: dir} do
     root = root!(dir)
     parked!(root, "1.2", "which lot does the writer read?")
 

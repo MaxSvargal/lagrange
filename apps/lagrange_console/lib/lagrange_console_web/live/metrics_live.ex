@@ -137,6 +137,7 @@ defmodule LagrangeConsoleWeb.MetricsLive do
   defp name("holds", _name), do: gettext("Holds")
   defp name("asks", _name), do: gettext("Asks")
   defp name("items", _name), do: gettext("Items")
+  defp name("plan-items", _name), do: gettext("Plan items")
   defp name("turns", _name), do: gettext("Agent turns")
   defp name("outcomes", _name), do: gettext("Task outcomes")
   defp name("limits", _name), do: gettext("Account limits")
@@ -199,6 +200,7 @@ defmodule LagrangeConsoleWeb.MetricsLive do
   defp hint("holds"), do: gettext("Pauses that stop work on an improvement.")
   defp hint("asks"), do: gettext("Questions that wait for an answer.")
   defp hint("items"), do: gettext("Points that wait for a decision.")
+  defp hint("plan-items"), do: gettext("Planned steps that wait for a person.")
 
   defp hint("turns"),
     do: gettext("Each step of an AI assistant, with its volume of work and cost.")

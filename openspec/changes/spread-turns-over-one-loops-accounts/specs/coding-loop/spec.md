@@ -197,24 +197,35 @@ worktree, and the base SHALL move only through the lander
 
 ### Requirement: `coding-loop/FR-013` — a spent subscription pauses its account's loops, it does not fail the task
 
-When a coder turn ends refused for `:rate_limit` or `:quota`
-(`model-access/FR-066`), the loop SHALL NOT count the turn against the
-task's repair bound and SHALL NOT end as harness fault. It SHALL hold
-the refused turn's account until the refusal's reset time, or for the
-configured `limit_wait` when the refusal names none, so that no loop on
-the host starts a turn on that account (`coding-loop/FR-011`), and SHALL
-NOT hold another account. An account is the agent CLI's configuration
-directory (`CLAUDE_CONFIG_DIR`, else `~/.claude`), where its sign-in and
-its usage limit live; with a pool (`coding-loop/FR-240`) a refused new
-session starts again at once on another account. It SHALL open a notice
-for the orchestrator (`coding-loop/FR-054`) with the reason and the time
-it resumes, and then resume the refused turn's coder session on the same
-account. A reset already past SHALL retry at once. Reviewer turns SHALL
-wait on the same hold and be held by the same refusal. A turn refused
-three times in a row with no future reset from a rejected
-`rate_limit_event` (a reset past or none, or a refusal read only from the
-result text) SHALL end as a harness fault and a notice naming the
-refusal's text; a rejected event with a future reset SHALL keep waiting.
+When a coder, reviewer or planner session ends refused for `:rate_limit` or
+`:quota` (`model-access/FR-066`), whether the agent CLI wrote a structured
+refusal or only printed its usage limit line and exited, the loop SHALL NOT
+count the turn against the task's repair bound and SHALL NOT end as harness
+fault. It SHALL hold the refused turn's account until the refusal's reset
+time, or for the configured `limit_wait` when the refusal names none, so that
+no loop on the host starts a session on that account (`coding-loop/FR-011`),
+and SHALL NOT hold another account. An account is the agent CLI's
+configuration directory (`CLAUDE_CONFIG_DIR`, else `~/.claude`), where its
+sign-in and its usage limit live; with a pool (`coding-loop/FR-240`) a refused
+new session starts again at once on another account. A reset already past
+SHALL retry at once. When every account the turn may use is held, the turn
+SHALL start no session and SHALL never wait in place: it SHALL end at once as
+refused, the coder's run parked with the ask `limit refused: ` and the time
+the hold ends, its turn slot and its loop slot freed, and a reviewer's finish
+SHALL end the run without a person's question. The loop SHALL open a notice
+for the orchestrator (`coding-loop/FR-054`) with the reason and the time the
+hold ends. The watch's settle pass (`coding-loop/FR-1927`) SHALL run one probe
+session (one turn, no tools, the fallback model, through the same accounts and
+holds) on a tick where a run parked by a refusal has waited its settle age,
+and SHALL retry those runs only when the probe ended with an answer and no
+refusal; a refused probe holds its account as a refused turn does. A turn
+refused three times in a row with a reset already past (from a rejected
+`rate_limit_event` or read from the result text), each retried at once,
+SHALL end as a harness fault and a notice naming the refusal's text.
+With providers declared the hold is the refused turn's provider
+(`coding-loop/FR-184`), and a `:quota` reset later than
+`loop: [switch_after:]`, or none, ends the batch for the next pick
+(`coding-loop/FR-185`) instead of parking its run.
 A turn whose result text is the agent CLI's usage-limit line or a billing
 refusal (the account cannot use its subscription), whether or not the
 result is marked an error, SHALL be read as refused: `:quota` for a
@@ -224,19 +235,19 @@ SHALL be held as above and passed over by the pool, and the notice SHALL
 open within 5 minutes of the refusal, once per account and refusal.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
-- **GIVEN** a task whose first check failed
-- **WHEN** its repair turn is refused for `:quota` with a reset at 18:00
-- **THEN** the loop waits until 18:00 with the task's repair count unchanged, the orchestrator's inbox holds a notice with the reason and 18:00, `on_wait` did not run, and at 18:00 the repair resumes the same coder session
+- **GIVEN** a task whose first check failed, or an agent CLI that prints "You've hit your 5-hour limit" and exits 1
+- **WHEN** its repair turn is refused for `:quota` with a reset at 18:00, or the fake CLI is called
+- **THEN** the turn ends at once with the run waiting on the ask `limit refused: ` naming 18:00, the task's repair count unchanged, the account held until 18:00, the orchestrator's inbox holding a notice with the reason and 18:00, no second session started and no harness fault
 
 #### Scenario: the other loops on the account {#coding-loop/FR-013/S2}
 - **GIVEN** two loops on one account
 - **WHEN** a coder turn of the first is refused for `:quota`
-- **THEN** the second starts no coder turn until the same reset time, and its turn in progress completes
+- **THEN** the second starts no session until the same reset time and parks its run at once, and its turn in progress completes
 
 #### Scenario: no reset time {#coding-loop/FR-013/S3}
-- **GIVEN** `limit_wait` set to 30 minutes
+- **GIVEN** `limit_wait` set to 10 minutes
 - **WHEN** a coder turn is refused for `:rate_limit` with no reset time
-- **THEN** the loops wait 30 minutes and then resume the refused session
+- **THEN** the account is held for 10 minutes and the run is parked at once on the refusal
 
 #### Scenario: a loop on another account keeps running {#coding-loop/FR-013/S4}
 - **GIVEN** a hold for a refusal on one account and a loop running on another account
@@ -244,9 +255,9 @@ open within 5 minutes of the refusal, once per account and refusal.
 - **THEN** the turn starts at once, and `status` lists the hold with the account it belongs to
 
 #### Scenario: a refusal that repeats past its reset ends as a fault {#coding-loop/FR-013/S5}
-- **GIVEN** a coder turn refused for a limit three times in a row, each with no future reset
-- **WHEN** the third refusal arrives
-- **THEN** the turn ends as a harness fault naming the refusal's text, the orchestrator's inbox holds a notice with it, and the loop holds no longer
+- **GIVEN** a coder turn refused for a limit three times in a row, each with a reset already past
+- **WHEN** the third refusal is read
+- **THEN** the run ends as a harness fault and a notice names the refusal's text; a rejected event with a future reset parks the run instead and is never a fault
 
 #### Scenario: a refused new session moves to another account of the pool {#coding-loop/FR-013/S6}
 - **GIVEN** the pool `one` and `two` and a new-session coder turn running on `one`
@@ -257,6 +268,16 @@ open within 5 minutes of the refusal, once per account and refusal.
 - **GIVEN** the pool `one`, `two` and `three`, none held, and a coder turn on `one` whose stream ends with a result, `is_error` false, whose text says the account cannot use its Claude subscription
 - **WHEN** the runner reads the turn, the turn starts again on `two`, and that turn ends with a result whose text says it hit the Claude limit
 - **THEN** neither turn counts as finished and no task converges or ticks from them, `one` is held as `:quota` and `two` as refused, the turn starts again on `three`, and the orchestrator's inbox holds one notice per held account within 5 minutes
+
+#### Scenario: the watch retries a refused run once a probe is accepted {#coding-loop/FR-013/S8}
+- **GIVEN** a run parked on `limit refused: ` older than the settle age
+- **WHEN** the settle pass runs with a probe the CLI refuses, then with one it answers
+- **THEN** the first pass leaves the run waiting and the refused probe holds its account; the second retries the run; a tick with no such run runs no probe
+
+#### Scenario: a refused review ends at once {#coding-loop/FR-013/S9}
+- **GIVEN** a reviewer session refused for a limit, or a review on a held account
+- **WHEN** the review runs
+- **THEN** it answers `unknown` naming the refusal at once, starts no second session and asks no person
 
 ### Requirement: `coding-loop/FR-140` - a host profile sets only where and how much, never how
 

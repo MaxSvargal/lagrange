@@ -16,14 +16,14 @@ Each health pass SHALL keep a reading of the host's stolen CPU ticks. When over 
 
 ## MODIFIED Requirements
 
-### Requirement: `coding-loop/FR-523` - a stolen core is no free one, the load holds no turn, and a host may set the bound
+### Requirement: `coding-loop/FR-523` - the load is read net of steal, holds no turn, and a host may set the bound
 
 The machine's reading (`Lagrange.Loop.HostProfile.reading/0`) SHALL carry the
 steal share: the share of CPU time in the steal column of `/proc/stat` since
 the previous reading. A host without a steal column SHALL read steal 0. A bound
 per core SHALL be held on the cores that are left, the cores times one less the
-steal share and at least one, against the load as it is read. The
-load SHALL hold no turn (`coding-loop/FR-1922`). `load_per_core` SHALL be one
+steal share and at least one, against the load as it is read. The load SHALL
+hold no turn (`coding-loop/FR-1922`). `load_per_core` SHALL be one
 of the keys a host profile may replace (`coding-loop/FR-140`); it bounds no
 turn and stays the default of the gate's route floor (`coding-loop/FR-723`).
 

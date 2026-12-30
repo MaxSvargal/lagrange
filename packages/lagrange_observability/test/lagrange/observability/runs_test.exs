@@ -55,7 +55,8 @@ defmodule Lagrange.Observability.RunsTest do
         extra
       )
 
-  test "a subagent stop closes its run {#observability/FR-040/S2}", %{
+  @tag scenario: "observability/FR-040/S2"
+  test "a subagent stop closes its run", %{
     source: source,
     token: token
   } do
@@ -98,7 +99,8 @@ defmodule Lagrange.Observability.RunsTest do
   defp deploy(phase, target, extra \\ %{}),
     do: Map.merge(%{"phase" => phase, "target" => target, "sha" => "abc123"}, extra)
 
-  test "a deploy is running, then done {#observability/FR-041/S1}", %{
+  @tag scenario: "observability/FR-041/S1"
+  test "a deploy is running, then done", %{
     source: source,
     token: token
   } do

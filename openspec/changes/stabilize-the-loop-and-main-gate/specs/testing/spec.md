@@ -30,30 +30,6 @@ test files the lane adds or changes, and SHALL NOT run in `mix prepush`.
 
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1190` - the hooks come from gatehouse, and a push to main reads the landing's prepush record
-
-The repository's git hooks SHALL be the ones under `packages/gatehouse/priv/githooks`, named by `core.hooksPath`, and the repository SHALL keep no other hook directory. The `pre-push` hook SHALL, for a push that updates `refs/heads/main` or `refs/heads/master` to a commit, run `mix gatehouse.passed prepush <sha>`, which reads the pass `mix prepush` recorded on that tree (`coding-loop/FR-249`) and runs no suite. For a push that updates or deletes any other ref under `refs/heads/` or `refs/tags/` it SHALL run `mix openspec.check`, and for a push of only other refs it SHALL run nothing and exit 0. Its exit status SHALL be that of the first command that fails.
-
-#### Scenario: a landed push to main reads the record {#testing/FR-1190/S1}
-- **GIVEN** a repository whose head has a recorded prepush pass
-- **WHEN** the hook receives a push of that head to `refs/heads/main`
-- **THEN** `mix gatehouse.passed prepush` runs, no `mix prepush` or `mix precommit` runs, and the hook exits 0
-
-#### Scenario: a failed check refuses the push {#testing/FR-1190/S2}
-- **GIVEN** `mix openspec.check` exits 1, and a head with no recorded prepush pass
-- **WHEN** the hook receives a push to another branch, and a push of that head to `refs/heads/main`
-- **THEN** the hook exits 1 both times
-
-#### Scenario: one hook source {#testing/FR-1190/S3}
-- **GIVEN** the repository after `mix lagrange.setup` or a fresh clone's install
-- **WHEN** `git config core.hooksPath` is read and the tree is listed
-- **THEN** it names `packages/gatehouse/priv/githooks`, which holds `commit-msg`, `pre-commit` and `pre-push`, and no `.githooks/` directory exists
-
-#### Scenario: a push of only claim refs runs no check {#testing/FR-1190/S4}
-- **GIVEN** `mix openspec.check` would exit 1
-- **WHEN** the hook receives a push of only `refs/ids/testing/FR-1` or `refs/claims/x`
-- **THEN** no `mix` command runs and the hook exits 0, while a push of a tag in the same repository runs `mix openspec.check`
-
 ### Requirement: `testing/FR-1188` - container and role converge tests run in tiers and at night, never in prepush
 
 `:integration_docker` tests SHALL NOT run from a plain `mix test` in `lagrange_host`, `ops` or `lagrange_browser`, from `mix test.affected` with or without `--gate`, nor from `mix prepush`. They SHALL run when named by `--only` or `--include`, from `mix test.tiers`, and in the nightly whole proof of the loop host (`deployment/FR-295`). A machine with no Docker daemon SHALL print that the tier did not run.

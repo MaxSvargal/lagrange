@@ -71,6 +71,13 @@ base's side and the rebase SHALL go on, in the land queue and in the
 runner's landing. A step whose output names a missing host helper
 (`/usr/local/bin/...` or `lagrange-...`, not found) SHALL be an environment
 wait that keeps the entry queued and names `mix host.converge`, not a red.
+A landing whose failed gate step gave a finding of preamble lines only, or
+one the verdict classes name a harness cause, SHALL be queued again at the
+same head, at most twice, with a `requeued` outcome line; an explicit
+enqueue of a head whose last landing failed SHALL write the same line, so
+the lander takes it again (`coding-loop/FR-10394`). After the third such red
+the entry and its lane SHALL stay, and one `train` item for the orchestrator
+SHALL name the branch and the command that lands it.
 
 #### Scenario: progress around a red {#coding-loop/FR-10240/S1}
 - **GIVEN** a failed step whose output holds compile progress lines and one `gatehouse: red format:` line
@@ -126,6 +133,14 @@ session that holds the conflicting hunks or the findings, graded as any
 task. Past `finish_repairs` (default 1) the change SHALL park with an ask
 naming the files or findings, and leave the base unchanged. The loop
 SHALL push only when the product's settings set `push: true`.
+A repair of the finish or the landing, other than of a review finding, that
+ends `failed`, `stalled` or `refused` SHALL end the run `waiting` with one
+item for the orchestrator naming the branch and, once the change is
+archived, the commands that land it. When the base's merge conflicts in
+`openspec/specs`, the runner SHALL drop the archive commit, rebase the
+change's own commits on the base and archive again, recording
+`archive_redone`; when that fails, the conflict SHALL go to a repair as
+before.
 
 #### Scenario: a finished change {#coding-loop/FR-020/S1}
 - **GIVEN** a change whose reviewer passed and whose base has not moved

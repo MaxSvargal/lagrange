@@ -19,8 +19,6 @@
 - **WHEN** `mix gatehouse.passed precommit C` runs on the first, and `mix gatehouse.passed prepush C` on the second
 - **THEN** the first exits 0 and the second exits 1
 
-## MODIFIED Requirements
-
 ### Requirement: `testing/FR-1190` - the hooks come from gatehouse, and a push to main reads the landing's precommit record
 
 The repository's git hooks SHALL be the ones under `packages/gatehouse/priv/githooks`, named by `core.hooksPath`, and the repository SHALL keep no other hook directory. The `pre-push` hook SHALL, for a push that updates `refs/heads/main` or `refs/heads/master` to a commit, run `mix gatehouse.passed precommit <sha>`, which reads the green precommit the landing recorded on that tree (`testing/FR-9158`, `coding-loop/FR-249`) and runs no suite. When the pushed range from the remote's head deletes or renames a `packages/<name>/mix.exs`, it SHALL instead run `mix gatehouse.passed prepush <sha>`, since only the prepush's canary step proves `testing/FR-1043`. It SHALL NOT wait on, run or read the whole proof of `main` otherwise: that proof runs after the push (`deployment/FR-295`), and its red files a repair item (`coding-loop/FR-238`) and refuses no push. For a push that updates or deletes any other ref under `refs/heads/` or `refs/tags/` it SHALL run `mix openspec.check`, and for a push of only other refs it SHALL run nothing and exit 0. Its exit status SHALL be that of the first command that fails.
@@ -50,6 +48,8 @@ The repository's git hooks SHALL be the ones under `packages/gatehouse/priv/gith
 - **WHEN** the hook receives a push of each to `refs/heads/main` over the one before, and the last as a new branch with an all-zero remote sha
 - **THEN** the edit and the new branch run `mix gatehouse.passed precommit`, and the rename and the deletion run `mix gatehouse.passed prepush`
 
+## MODIFIED Requirements
+
 ### Requirement: `testing/FR-1286` - a gate defined as a mix alias records its pass or the check names the missing step
 
 For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE`, `precommit` and `prepush` (`testing/FR-1190`), `mix gatehouse.alias.check` SHALL resolve the gate's mix alias in the product's `mix.exs`. When the gate is an alias list whose last element is not `gatehouse.passed.record GATE`, or is a single string or function, the check SHALL fail naming the product, the alias, the gate and the line to add. A gate that Gatehouse runs itself is out of scope. `mix precommit` of a product SHALL run the check as a step, and the pre-push hook's refusal for a gate with no record SHALL name the same missing step.
@@ -78,8 +78,3 @@ For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE
 - **GIVEN** a fixture product whose `precommit` alias is `["compile", "test"]`, then the same alias ending with `"gatehouse.passed.record precommit"`
 - **WHEN** `mix gatehouse.alias.check` runs on each
 - **THEN** the first exits 1 naming the `precommit` alias and `gatehouse.passed.record precommit`, and the second exits 0
-
-## RENAMED Requirements
-
-- FROM: `### Requirement: `testing/FR-1190` - the hooks come from gatehouse, and a push to main reads the landing's prepush record`
-- TO: `### Requirement: `testing/FR-1190` - the hooks come from gatehouse, and a push to main reads the landing's precommit record`

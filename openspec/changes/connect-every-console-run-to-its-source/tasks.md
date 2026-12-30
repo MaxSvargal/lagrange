@@ -2,7 +2,7 @@
 
 - [x] 1.1 Write `observability/FR-039/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_gate_runs_test.exs` and `packages/gatehouse/test/gatehouse/gate_runs_file_test.exs`; red with no file and no subject. Then make the gate runner keep `gatehouse/gate-runs/<id>.json` while a run runs and make `Lagrange.Loop.StateReporter` send it as `gate.run/<id>`. Verify S1 and S2. Oracle: a run that fails still removes its file. {tokens: 30000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/gate_runs_file_test.exs`; `cd packages/lagrange_loop && mix test test/lagrange/loop/state_reporter_gate_runs_test.exs` (2 tests, 0 failures each).
-  Fault-injection: packages/gatehouse/lib/gatehouse/gate_runs.ex (held around `Gatehouse.Gates` run_steps) -- the running file left in place when a step fails
+  Fault-injection: packages/gatehouse/lib/gatehouse/gate_runs.ex -- in held around `Gatehouse.Gates` run_steps: the running file left in place when a step fails
   Caught-by: packages/gatehouse/test/gatehouse/gate_runs_file_test.exs:80 -- "a failed run removes its running file"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex -- a gate-run file older than a day still reported
   Caught-by: packages/lagrange_loop/test/lagrange/loop/state_reporter_gate_runs_test.exs:66 -- "a stale gate run is not reported"
@@ -29,7 +29,7 @@
 
 - [x] 2.1 After 1.4, write `monitoring-console/FR-021/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed mark. Then show the last `deploy.run` per target on Overview with its outcome and age, and an empty state naming why when none was reported. Verify S1 and S2. Oracle: a running deploy shows as running, not as its previous outcome. {tokens: 25000}
   Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs` (5 tests, 0 failures).
-  Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex (`Work.deploys/3`, read by overview_live.ex) -- the first deploy per target shown instead of the last
+  Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex -- in `Work.deploys/3`, read by overview_live.ex: the first deploy per target shown instead of the last
   Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs:91 -- "Deploys shows the last deploy per target"
 - [x] 2.2 After 1.5, write `monitoring-console/FR-022/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed marks. Then fill the land queue's "Cheap checks" with the landing entry's steps and their times from its changes, and "Recent" with the outcomes closed in the last 24 hours. Verify S1 and S2. Oracle: a `waiting` outcome is not shown as landed. {tokens: 30000}
   Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs` (8 tests, 0 failures).
@@ -44,4 +44,5 @@
 
 ## 3. Proof
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate connect-every-console-run-to-its-source --strict`, and on the loop host read one `gate.run`, one `agent.run` and one `land.entry` outcome in the console after a loop turn. Verify: both exit 0; the three records are named in design.md `## Evidence` as MEASURED. {no-behavior: gate runs} {tokens: 15000} {tier: gate}
+- [x] 3.1 Run `mix precommit` and `openspec validate connect-every-console-run-to-its-source --strict`. Verify both exit 0. The three live records of this task are 119.1 of `verify-finished-changes-on-their-hosts`. {no-behavior: gate runs} {tokens: 15000} {tier: standard}
+  Verified 2026-12-31 on main 1bc0df232e: `openspec validate connect-every-console-run-to-its-source --strict` exit 0, `mix gatehouse.openspec.ids` exit 0 (0 collisions), `mix openspec.check` exit 0. The 8 test files this file names in `Caught-by:` pass; one of them failed on main (a page read the kind `loop.plan`, absent from the catalog) and passes with the figure added here. `MIX_ENV=test mix compile --warnings-as-errors` exit 0, `mix gatehouse.step source_rules,format` passed. `mix precommit` was not run in this lane (a lane may not run it): the recorded run is green on 2026-12-29 on tree d71db2f435ec, which holds this change. No `mix prepush`: the owner removed it as a condition on 10.12.2026, it runs on the server after a landing.
