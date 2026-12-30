@@ -527,7 +527,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   defp copy_env(from, to, _env, _unshared, as), do: copy(from, to, as)
 
-  @place ~r/__DIR__|__ENV__\.file|File\.cwd/
+  @place ~r/__DIR__|__ENV__\.file|File\.cwd|embed_templates/
 
   # Mix 1.20's Elixir manifest (version 35). A source that read a moved compile-time config
   # value through `compile_env`, or names its own place (`@place`), is marked changed, so the
@@ -556,10 +556,60 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         file
       end
 
-    if as, do: own(staged, as)
+    staged = if(as, do: staged, else: []) ++ name_sources(manifests, prefixes, to, as)
+    if as, do: staged |> Enum.chunk_every(500) |> Enum.each(&own(&1, as))
   end
 
-  # Only its owner may set a file's time, so the account replaces each manifest by a copy of its own.
+  # ⚠️ `Gatehouse.StepKey` keys a step on the file `module_info(:compile)[:source]` names, so a
+  # copied beam names the lane's. A renamed copy leaves a hard link's other names as they were.
+  defp name_sources(manifests, prefixes, to, as) do
+    beams =
+      for {manifest, _mtime, term} <- manifests,
+          cwd = move(elem(term, 6), prefixes, to),
+          not String.contains?(cwd, "/deps/"),
+          ebin = manifest |> Path.dirname() |> Path.dirname() |> Path.join("ebin"),
+          {module, record} <- elem(term, 1),
+          [path | _] <- [elem(record, 2)],
+          do: {Path.join(ebin, "#{module}.beam"), cwd, path}
+
+    name = fn source, cwd, path ->
+      dep = Path.join([to, "deps", source |> String.split("/deps/", parts: 2) |> List.last()])
+
+      cond do
+        String.ends_with?(source, "/" <> path) -> Path.join(cwd, path)
+        File.regular?(dep) -> dep
+        true -> move(source, prefixes, to)
+      end
+    end
+
+    beams
+    |> Task.async_stream(fn {beam, cwd, path} -> name_source(beam, &name.(&1, cwd, path), as) end,
+      ordered: false,
+      timeout: :infinity
+    )
+    |> Enum.flat_map(fn {:ok, staged} -> staged end)
+  end
+
+  defp name_source(beam, name, as) do
+    with {:ok, info} <- Gatehouse.CodePath.compile_info(beam),
+         {:ok, _module, chunks} <- :beam_lib.all_chunks(String.to_charlist(beam)),
+         source = to_string(info[:source]),
+         named = name.(source),
+         true <- named != source,
+         {:ok, %File.Stat{mtime: mtime}} <- File.stat(beam, time: :posix) do
+      info = Keyword.put(info, :source, String.to_charlist(named))
+      chunks = List.keyreplace(chunks, ~c"CInf", 0, {~c"CInf", :erlang.term_to_binary(info)})
+      {:ok, binary} = :beam_lib.build_module(chunks)
+      File.write!(beam <> ".lane", binary)
+      File.touch!(beam <> ".lane", mtime)
+      unless as, do: File.rename!(beam <> ".lane", beam)
+      if as, do: [beam <> ".lane"], else: []
+    else
+      _ -> []
+    end
+  end
+
+  # Only its owner may set a file's time, so the account replaces each file by a copy of its own.
   defp own(staged, {account, cfg}) do
     script =
       ~S(for f; do cp -p -- "$f" "$f.own" && mv -f -- "$f.own" "${f%.lane}" || exit 1; done)

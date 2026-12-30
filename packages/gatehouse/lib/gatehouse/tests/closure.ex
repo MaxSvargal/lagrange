@@ -24,8 +24,11 @@ defmodule Gatehouse.Tests.Closure do
   """
   @moduledoc tier: :public
 
+  import Bitwise, only: [<<<: 2]
+
   alias Gatehouse.CodeLinks
   alias Gatehouse.RawFile
+  alias Gatehouse.Tests.Marks
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
   alias Gatehouse.Tests.Unrecorded
@@ -192,13 +195,6 @@ defmodule Gatehouse.Tests.Closure do
   defp named_in?(path, wide),
     do: Enum.any?(wide, &(&1 == path or String.starts_with?(path, &1 <> "/")))
 
-  # The dependency entries of the key of `test` whose closure holds `files`
-  # (`testing/FR-1501`).
-  defp dep_paths(%Graph{deps: deps, settings: settings}, test, files) do
-    Map.get(deps.apps, Settings.app_dir(settings, test), []) ++
-      Enum.flat_map(files, &Map.get(deps.files, &1, []))
-  end
-
   # The closure mode `GATEHOUSE_CLOSURE` names, else the one of the settings
   # (`testing/FR-1298`). Public for its test.
   @doc false
@@ -346,7 +342,18 @@ defmodule Gatehouse.Tests.Closure do
         |> Enum.map(&Path.relative_to(&1, root))
       end
 
-    files |> Enum.filter(&RawFile.regular?(Path.join(root, &1))) |> Enum.uniq() |> Enum.sort()
+    files
+    |> at_once(fn files -> Enum.filter(files, &RawFile.regular?(Path.join(root, &1))) end)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  # `fun` over parts of `items`, each in a task.
+  defp at_once(items, fun) do
+    items
+    |> Enum.chunk_every(500)
+    |> Task.async_stream(fun, timeout: :infinity)
+    |> Enum.flat_map(fn {:ok, found} -> found end)
   end
 
   def closure_in(%Graph{mode: :node, reach: reach} = graph, test) do
@@ -414,153 +421,94 @@ defmodule Gatehouse.Tests.Closure do
   """
   def keys_in(graph, tests, keep \\ fn _path -> true end)
 
-  def keys_in(%Graph{mode: :node} = graph, tests, keep) do
+  def keys_in(%Graph{mode: :node, reach: reach} = graph, tests, keep) do
     {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
-    starts = Map.new(walked, &{&1, node_starts(graph, &1)})
-    table = node_table(graph.reach, starts, keep)
-    slim = for_keys(graph)
+    marks = Marks.of(reach.edges, Enum.map(walked, &node_starts(graph, &1)))
+    reached = for {{path, _local}, mark} when is_binary(path) <- marks, do: {path, mark}
+    leaves = for {{path, :file}, mark} when is_binary(path) <- marks, do: {path, mark}
 
-    walked
-    |> spread()
-    |> Task.async_stream(&node_keys(slim, table, &1, keep), timeout: :infinity)
-    |> Enum.flat_map(fn {:ok, keys} -> keys end)
-    |> Map.new()
-    |> Map.merge(file_keys(slim, Enum.map(tree, &{&1, nil}), keep))
+    files =
+      [leaves, always(graph, walked), dep_marks(graph, walked, reached)]
+      |> entries(graph, keep, &[?f, &1])
+
+    kept =
+      for path <- MapSet.new(reached, &elem(&1, 0)), keep.(path), into: MapSet.new(), do: path
+
+    code =
+      for {{path, local}, mark} when is_binary(path) and local != :file <- marks, path in kept do
+        hashes = Map.get(reach.scans[path] || %{}, :hashes, %{})
+        {{path, local, Map.get(hashes, local, "none")}, mark}
+      end
+      |> at_once(&for({node, mark} <- &1, do: {node_entry(node), mark}))
+
+    [{IO.iodata_to_binary(mode_entry(:node)), all(walked)} | files]
+    |> Enum.concat(Enum.sort(code))
+    |> digests(walked)
+    |> Map.merge(file_keys(graph, tree, keep))
   end
 
-  def keys_in(%Graph{} = graph, tests, keep),
-    do: file_keys(for_keys(graph), Enum.map(tests, &{&1, nil}), keep)
+  def keys_in(%Graph{} = graph, tests, keep), do: file_keys(graph, tests, keep)
 
-  # ⚠️ Each key task gets a copy of what it is given: pass only what a key reads, never the
-  # parsed sources and name tables.
-  defp for_keys(%Graph{} = graph),
-    do: %Graph{graph | names: %{}, defs: %{}, reach: nil, links: nil}
-
-  defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
-
-  # Neighbours in a sorted list reach alike, so each task takes every nth test.
-  defp spread(tests) do
-    tests
-    |> Enum.with_index(&{rem(&2, System.schedulers_online()), &1})
-    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-    |> Map.values()
-  end
-
-  # The node graph over ids. The ids follow the order of the nodes' entries in a key, so
-  # sorting a test's ids sorts its entries.
-  defp node_table(%Reach{scans: scans, edges: edges}, starts, keep) do
-    rows =
-      for({from, tos} <- edges, node <- [from | tos], uniq: true, do: node)
-      |> Enum.concat(starts |> Map.values() |> Enum.concat())
-      |> Enum.uniq()
-      |> Enum.map(&node_row(&1, scans))
-      |> Enum.sort()
-
-    ids = rows |> Enum.with_index() |> Map.new(fn {{_entry, node}, id} -> {node, id} end)
-    out = for {_entry, node} <- rows, do: edges |> Map.get(node, []) |> Enum.map(&ids[&1])
-
-    %{
-      rows: List.to_tuple(rows),
-      out: List.to_tuple(out),
-      starts: Map.new(starts, fn {test, nodes} -> {test, Enum.map(nodes, &ids[&1])} end),
-      dropped: for(path <- Map.keys(scans), not keep.(path), into: MapSet.new(), do: path)
-    }
-  end
-
-  defp node_row({path, local} = node, scans) when is_binary(path) and local != :file do
-    hashes = Map.get(scans[path] || %{}, :hashes, %{})
-    {node_entry(path, local, Map.get(hashes, local, "none")), node}
-  end
-
-  defp node_row(node, _scans), do: {"", node}
-
-  defp walk_ids([], _out, seen), do: Map.keys(seen)
-
-  defp walk_ids([id | rest], out, seen) do
-    {rest, seen} =
-      Enum.reduce(elem(out, id), {rest, seen}, fn
-        to, acc when is_map_key(elem(acc, 1), to) -> acc
-        to, {rest, seen} -> {[to | rest], Map.put(seen, to, true)}
-      end)
-
-    walk_ids(rest, out, seen)
-  end
-
-  defp node_entry(path, local, hash),
+  defp node_entry({path, local, hash}),
     do: IO.iodata_to_binary([?n, path, 0, inspect(local), 0, hash, ?\n])
 
-  defp node_keys(graph, table, tests, keep) do
-    parts =
-      for test <- tests do
-        starts = table.starts[test]
+  defp file_keys(graph, tests, keep) do
+    marks = Marks.of(graph.edges, Enum.map(tests, &[&1 | local_globals(graph, &1)]))
+    closure = marked([marks, always(graph, tests)])
+    files = entries([closure, dep_marks(graph, tests, closure)], graph, keep, &[&1])
+    mode = if graph.mode == :node, do: mode_entry(:node), else: []
+    digests([{IO.iodata_to_binary(mode), all(tests)} | files], tests)
+  end
 
-        {code, leaves} =
-          starts
-          |> walk_ids(table.out, Map.new(starts, &{&1, true}))
-          |> Enum.sort(:desc)
-          |> Enum.reduce({[], []}, fn id, {code, leaves} ->
-            case elem(table.rows, id) do
-              {_entry, {path, :file}} -> {code, [path | leaves]}
-              {entry, {path, _local}} when is_binary(path) -> {[{path, entry} | code], leaves}
-              _join -> {code, leaves}
-            end
-          end)
+  # What the key of each of `tests` holds whatever the test reaches.
+  defp always(graph, tests) do
+    own =
+      for {test, i} <- Enum.with_index(tests),
+          path <- [test | local_globals(graph, test) ++ listing(graph, test)],
+          do: {path, 1 <<< i}
 
-        deps =
-          dep_paths(graph, test, leaves ++ Enum.dedup(Enum.map(code, &elem(&1, 0))))
+    Enum.map(graph.globals, &{&1, all(tests)}) ++ own
+  end
 
-        files =
-          Enum.uniq(
-            leaves ++
-              graph.globals ++ local_globals(graph, test) ++ [test | listing(graph, test) ++ deps]
-          )
+  defp all(tests), do: (1 <<< length(tests)) - 1
 
-        entries = for {path, entry} <- code, not MapSet.member?(table.dropped, path), do: entry
-        {test, entries, Enum.filter(files, keep)}
-      end
+  # The dependency entries of the tests whose closure holds the `reached`
+  # files, and those of their apps (`testing/FR-1501`).
+  defp dep_marks(%Graph{deps: deps, settings: settings}, tests, reached) do
+    for({path, mark} <- reached, dep <- Map.get(deps.files, path, []), do: {dep, mark}) ++
+      for {test, i} <- Enum.with_index(tests),
+          dep <- Map.get(deps.apps, Settings.app_dir(settings, test), []),
+          do: {dep, 1 <<< i}
+  end
 
-    missing =
-      for {_test, _code, files} <- parts,
-          path <- files,
-          not is_map_key(graph.hashes, path),
-          uniq: true,
-          do: path
-
-    hashes = Map.merge(graph.hashes, hash_all(missing, graph.root))
-
-    for {test, code, files} <- parts do
-      files = Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
-      entries = [Enum.sort([mode_entry(:node) | files]) | code]
-      {test, :sha256 |> :crypto.hash(entries) |> Base.encode16(case: :lower)}
+  defp marked(lists) do
+    for list <- lists, {path, mark} <- list, reduce: %{} do
+      marks -> Marks.put(marks, path, mark)
     end
   end
 
-  defp file_keys(%Graph{root: root} = graph, pairs, keep) do
-    pairs
-    |> Enum.chunk_every(chunk(pairs))
-    |> Task.async_stream(
-      fn pairs ->
-        closures =
-          Map.new(pairs, fn {test, closure} ->
-            closure = closure || closure_in(graph, test)
-            deps = dep_paths(graph, test, closure)
-            {test, closure |> MapSet.union(MapSet.new(deps)) |> MapSet.filter(keep)}
-          end)
+  defp entries(lists, graph, keep, prefix) do
+    files = lists |> marked() |> Enum.filter(fn {path, _mark} -> keep.(path) end) |> Enum.sort()
+    missing = for {path, _mark} <- files, not is_map_key(graph.hashes, path), do: path
+    hashes = Map.merge(graph.hashes, hash_all(missing, graph.root))
 
-        missing =
-          for {_test, closure} <- closures,
-              path <- closure,
-              not is_map_key(graph.hashes, path),
-              uniq: true,
-              do: path
+    for {path, mark} <- files,
+        do: {IO.iodata_to_binary([prefix.(path), 0, Map.fetch!(hashes, path), ?\n]), mark}
+  end
 
-        hashes = Map.merge(graph.hashes, hash_all(missing, root))
-        Enum.map(closures, fn {test, closure} -> {test, digest(closure, hashes, graph.mode)} end)
-      end,
-      timeout: :infinity
-    )
-    |> Enum.flat_map(fn {:ok, keys} -> keys end)
-    |> Map.new()
+  # Neighbours that the same tests hold are one entry.
+  defp digests(entries, tests) do
+    keys =
+      entries
+      |> Enum.chunk_by(&elem(&1, 1))
+      |> Enum.map(fn [{_, mark} | _] = run ->
+        {run |> Enum.map(&elem(&1, 0)) |> IO.iodata_to_binary(), mark}
+      end)
+      |> Marks.each(length(tests), fn _i, entries ->
+        :sha256 |> :crypto.hash(entries) |> Base.encode16(case: :lower)
+      end)
+
+    tests |> Enum.zip(keys) |> Map.new()
   end
 
   # The mode is part of every node-mode key, so a pass recorded under one
@@ -568,14 +516,6 @@ defmodule Gatehouse.Tests.Closure do
   # no mode entry and keeps the value it had before the node mode existed;
   # the entry starts with a byte no path holds, so no module key can equal it.
   defp mode_entry(:node), do: [0, "mode node", ?\n]
-
-  defp digest(closure, hashes, mode) do
-    entries = closure |> Enum.sort() |> Enum.map(&[&1, 0, Map.fetch!(hashes, &1), ?\n])
-
-    if(mode == :node, do: [mode_entry(:node) | entries], else: entries)
-    |> then(&:crypto.hash(:sha256, &1))
-    |> Base.encode16(case: :lower)
-  end
 
   @doc """
   `[{test, cause}]`, sorted by test: each test a change of `changed` selects,
@@ -1004,7 +944,10 @@ defmodule Gatehouse.Tests.Closure do
         parsed
 
     write_cache(cache, Map.new(scans, fn {_path, hash, raw} -> {{@scan, hash}, raw} end), cached)
-    Map.new(scans, fn {path, _hash, raw} -> {path, resolve_files(root, path, raw)} end)
+
+    scans
+    |> at_once(&for({path, _hash, raw} <- &1, do: {path, resolve_files(root, path, raw)}))
+    |> Map.new()
   end
 
   defp reach_all(root, paths, hashes, cache) do

@@ -1060,9 +1060,7 @@ defmodule LagrangeHost.LoopHostMixTest do
 
   # Fault-injection: priv/ansible/roles/loop_host/files/lagrange-mix - room_here without the case of $task
   # Caught-by: test/loop_host_mix_test.exs "a whole gate waits for its own memory floor, a small command does not"
-  @tag scenario: "deployment/FR-12303/S1"
-  @tag scenario: "deployment/FR-12303/S2"
-  @tag scenario: "deployment/FR-12303/S3"
+  @tag scenario: ["deployment/FR-12303/S1", "deployment/FR-12303/S2", "deployment/FR-12303/S3"]
   test "a whole gate waits for its own memory floor, a small command does not", %{tmp_dir: dir} do
     meminfo = Path.join(dir, "meminfo")
 

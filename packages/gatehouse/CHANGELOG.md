@@ -3,6 +3,8 @@
 ## Unreleased
 
 - The commit gate names the real directory of a linked `deps` to its shadow worktree (`verification/FR-9172`): through the link a dependency with a path dependency was taken for two packages.
+- A selection by function loads the test files whose compiler record expired, runs none of them, and selects again, when a record would leave out at least 50 of them (`testing/FR-12278`). `Gatehouse.CodeLinks.load/3` does the load. A gate no longer drops a pass because the test's run wrote its first record.
+- The closures and the keys of all test files come from one walk of the graph (`testing/FR-12279`). No key changes.
 - A configuration section may answer `lane_changes/2`, the changes the host's lane queue names for a lane (`coding-loop/FR-403`).
 - A module marks a function that looks for modules by what they are as a finder: `Module.register_attribute(__MODULE__, :gatehouse_finder, persist: true)` and `@gatehouse_finder {:modules, 1}`. The dependency graph then links each caller with a literal `behaviour:` or `exports:` query to the modules it names (`testing/FR-12204`). A second pair `named:`, the end of the names, is left out of the link.
 - A gate's verdict row holds `steal`, the percent of the host's CPU time its provider took over the last ten minutes (`testing/FR-12272`).

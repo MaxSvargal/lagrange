@@ -70,9 +70,9 @@ report of duplicates and the archive of ticked changes are the draft `keep-the-c
 
 ## Non-Goals
 
-- Archiving. `land-every-lane-through-one-queue` archives on landing and
-  sweeps with `--archive-done` (`coding-loop/FR-157`). This change only
-  counts what that sweep leaves and files archive changes as hardening.
+- Archiving. The loop archives a change that arrives finished
+  (`coding-loop/FR-269`). This change only counts what that leaves and
+  files archive changes as hardening.
 - Choosing what the loop pays or paces (`coding-loop/FR-060` to
   `FR-069`). The share applies to whatever number of lanes the
   controller sets.

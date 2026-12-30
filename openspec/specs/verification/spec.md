@@ -3070,7 +3070,7 @@ The required headings of a schema SHALL be the `###` headings under `## Forward 
 
 ### Requirement: `verification/FR-1305` - a change's citations are checked at commit
 
-`mix precommit` SHALL run the citations check of `verification/FR-1018` and the forward review check of `verification/FR-1304` whenever the diff it judges holds a `proposal.md` or `design.md` of an open change, and SHALL skip both when it holds neither.
+`mix precommit` SHALL run the citations check of `verification/FR-1018` and the forward review check of `verification/FR-1304` whenever the diff it judges holds a `proposal.md` or `design.md` of an open change, and SHALL skip both when it holds neither. It SHALL refuse only a finding of a change whose files the diff touches, by the rule of `verification/FR-9200`. When the diff cannot be read, every finding SHALL count.
 
 #### Scenario: a broken citation fails the commit gate {#verification/FR-1305/S1}
 - **GIVEN** a staged new change whose `design.md` cites a line past the end of a tracked file
@@ -3081,6 +3081,11 @@ The required headings of a schema SHALL be the `###` headings under `## Forward 
 - **GIVEN** a staged edit to one package source file only
 - **WHEN** `mix precommit` runs
 - **THEN** neither the citations check nor the forward review check runs
+
+#### Scenario: another change's broken citation refuses nothing {#verification/FR-1305/S3}
+- **GIVEN** a change on the base whose proposal cites a line past the end of a file, and a staged proposal of a second change with no finding
+- **WHEN** `mix precommit` runs
+- **THEN** the step passes, and when the diff cannot be read it fails naming the first change
 
 ### Requirement: `verification/FR-1306` - open work related to a topic is listed by its words
 
@@ -4323,3 +4328,12 @@ Beside `verification/FR-9121` and `verification/FR-9202`, the `readonly` step SH
 - **GIVEN** a branch with two archive commits that each write the same living spec
 - **WHEN** the readonly step runs as an agent
 - **THEN** it passes
+
+### Requirement: `verification/FR-12276` - the tree check judges from the newer base
+
+`mix gatehouse.openspec.tree_check SHA` SHALL take as its base the newer of the points where SHA left the base ref and where it left that ref's upstream, and the upstream's when neither holds the other. A base ref that holds SHA itself SHALL be no base; with no other, every finding counts.
+
+#### Scenario: an old upstream or an old local ref {#verification/FR-12276/S1}
+- **GIVEN** a finding on `main` and a clean lane commit on top of it
+- **WHEN** either the ref or its upstream is behind that `main`
+- **THEN** the check passes, and it fails when both are behind

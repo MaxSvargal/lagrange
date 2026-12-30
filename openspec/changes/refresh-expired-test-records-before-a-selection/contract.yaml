@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-12278/S1
+    test: test/gatehouse/code_links/script_renewal_test.exs
+    app: gatehouse
+  - id: testing/FR-12278/S2
+    test: test/gatehouse/code_links/script_renewal_test.exs
+    app: gatehouse
+  - id: testing/FR-12278/S3
+    test: test/gatehouse/code_links/script_renewal_test.exs
+    app: gatehouse
+  - id: testing/FR-12278/S4
+    test: test/gatehouse/code_links/script_renewal_test.exs
+    app: gatehouse
+  - id: testing/FR-12278/S5
+    test: test/gatehouse/code_links/script_renewal_test.exs
+    app: gatehouse
+  - id: testing/FR-12279/S1
+    test: test/gatehouse/tests/marks_test.exs
+    app: gatehouse

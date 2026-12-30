@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-30 the check host 178 reached a memory pressure of 20 percent (full, avg300) with 7 GB available. Its largest holder was one loop whose `mix gatehouse.run precommit` found every seat busy and ran in the warm checkout of the host itself: five to seven test VMs of 1.7 GB each, 10 to 12 GB for 86 minutes. The seats had refused that run for lack of memory. The mix of the host then started it on the same host at the 8 GB floor that every small command has, outside the memory admission of the seats.
+On 2026-12-30 the check host 178 reached a memory pressure of 20 percent (full, avg300) with 7 GB available. Its largest holder was one loop whose `mix gatehouse.run precommit` found every seat busy and ran in the warm checkout of the host itself: five to seven test VMs of 1.7 GB each, 10 to 12 GB for 86 minutes. The seats had refused that run for lack of memory. The mix of the host (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:127`) then started it on the same host at the 8 GB floor that every small command has, outside the memory admission of the seats.
 
 ## What Changes
 
