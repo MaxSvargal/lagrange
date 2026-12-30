@@ -189,13 +189,12 @@ defmodule Gatehouse.Tests.Lanes do
         Mix.shell().info("lanes: none to run")
 
       args in [[], ["--full"]] ->
-        Gatehouse.HeavyRun.hold(
-          Enum.join(["mix test.lanes" | args], " "),
-          fn ->
-            run(lanes, selection, Keyword.merge([root: root, table: table, full: true], opts))
-          end,
-          root: root
-        )
+        label = Enum.join(["mix test.lanes" | args], " ")
+        full = Keyword.merge([root: root, table: table, full: true], opts)
+
+        Gatehouse.Gates.stoppable(label, fn ->
+          Gatehouse.HeavyRun.hold(label, fn -> run(lanes, selection, full) end, root: root)
+        end)
 
       true ->
         run(lanes, selection, Keyword.merge([root: root, table: table], opts))

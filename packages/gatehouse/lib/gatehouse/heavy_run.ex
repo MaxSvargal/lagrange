@@ -46,12 +46,14 @@ defmodule Gatehouse.HeavyRun do
     else
       opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
 
+      Process.put(:gatehouse_waiting, true)
       phase(label, "asks for a heavy seat")
 
       locked(seats(), label, Keyword.merge(opts, order: true, held: true), fn token ->
         phase(label, "has the heavy lock")
 
         host_seat(label, Keyword.put(opts, :held, true), fn ->
+          Process.delete(:gatehouse_waiting)
           phase(label, "has its host seat")
           DockerDisk.check!()
           phase(label, "checked the Docker disk, starts")

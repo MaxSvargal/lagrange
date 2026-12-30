@@ -20,7 +20,8 @@ defmodule Gatehouse.GateSlot do
   `GATEHOUSE_HEAVY_PORT` (47047) less 100 downwards. A record beside each
   port names its holder for a waiter to print; the port alone decides.
   The light slots are the two ports below those. A command stopped by
-  `SIGTERM`, waiting or holding, exits 143, never 0.
+  `SIGTERM`, waiting or holding, says which and exits 143, never 0
+  (`testing/FR-1278`).
 
   Waiters take a freed slot in the order they began to wait, among those
   that could use it (`testing/FR-1317`, `Gatehouse.GateSlot.Arrival`); a
@@ -124,7 +125,12 @@ defmodule Gatehouse.GateSlot do
   # that waited or ran unfinished: it exits 143 instead.
   defp stoppable(label, fun) do
     case System.trap_signal(:sigterm, fn ->
-           IO.puts(:stderr, "gate slot: #{label} stopped by SIGTERM; exiting 143")
+           phase =
+             if System.get_env(@slot_env),
+               do: "while running #{label}",
+               else: "while waiting for the seat"
+
+           IO.puts(:stderr, "gate slot: #{label} stopped by SIGTERM; exiting 143, terminated #{phase}")
            Arrival.leave(Arrival.current())
            System.halt(143)
          end) do
