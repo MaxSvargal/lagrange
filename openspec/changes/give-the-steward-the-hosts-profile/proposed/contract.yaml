@@ -1,0 +1,10 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12275/S1
+    test: test/loop_host_steward_test.exs
+    app: lagrange_host
