@@ -416,7 +416,9 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
-  defp egress(opts) do
+  @doc "Whether the agent's API answers this account; options as `auth_status/1` (`coding-loop/FR-2136`)."
+  @spec egress(keyword()) :: :ok | {:error, String.t()}
+  def egress(opts \\ []) do
     env = Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
 
     case Lagrange.Loop.Spawn.cmd("sh", ["-c", @own_probe, "sh", egress_url(opts)],
