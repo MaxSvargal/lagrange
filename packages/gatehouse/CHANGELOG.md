@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A selection by function builds its graph in a heap that starts at a size for the files it scans, about 370 MB for 6,900 files, and takes about 8 % less processor time. The result does not change.
 - The commit gate removes the variables git sets for its hook, the author of the commit among them, before it starts a step (`testing/FR-12280`): a repository a test made recorded the hook's author, so a test green outside the hook refused the commit.
 - The commit gate names the real directory of a linked `deps` to its shadow worktree (`verification/FR-9172`): through the link a dependency with a path dependency was taken for two packages.
 - A selection by function loads the test files whose compiler record expired, runs none of them, and selects again, when a record would leave out at least 50 of them (`testing/FR-12278`). `Gatehouse.CodeLinks.load/3` does the load. A gate no longer drops a pass because the test's run wrote its first record.
