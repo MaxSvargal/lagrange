@@ -1,7 +1,7 @@
 defmodule Gatehouse.UiReachability.Calls do
   @moduledoc """
-  The call graph and the Ash action calls of a product's bytecode, read from
-  each module's `debug_info` (`verification/FR-9162`). A node is
+  The call graph and the Ash action calls of a product's bytecode
+  (`verification/FR-9162`), as `Gatehouse.CodeLinks.Bytecode` reads it. A node is
   `{module, function, arity}`; an edge is a local or remote call, a capture
   or an `{M, :f, args}` tuple; a module literal in a function is kept apart.
   The walk does not enter `Ash.can?/2` and `Ash.can/2`: a permission check
@@ -9,6 +9,8 @@ defmodule Gatehouse.UiReachability.Calls do
   """
   @moduledoc tier: :internal
   @compile {:no_warn_undefined, [Ash.Domain.Info, Ash.Resource.Info]}
+
+  alias Gatehouse.CodeLinks.Bytecode
 
   @builders %{
     Ash.Changeset => [:for_create, :for_update, :for_destroy, :for_action],
@@ -38,15 +40,15 @@ defmodule Gatehouse.UiReachability.Calls do
   """
   def read(beams) do
     Enum.reduce(beams, %{definitions: %{}, files: %{}, findings: []}, fn {module, binary}, acc ->
-      case debug_data(binary) do
-        {:ok, data} ->
+      case Bytecode.read(binary) do
+        %{} = data ->
           %{
             acc
             | definitions: Map.put(acc.definitions, module, data.definitions),
               files: Map.put(acc.files, module, data.relative_file)
           }
 
-        :error ->
+        nil ->
           %{acc | findings: acc.findings ++ [no_debug_info(module)]}
       end
     end)
@@ -56,17 +58,36 @@ defmodule Gatehouse.UiReachability.Calls do
   def graph(definitions) do
     arities = arities(definitions)
 
-    scanned =
+    none =
       for {module, functions} <- definitions,
-          {{name, arity}, _kind, _meta, clauses} <- functions,
+          {{name, arity}, _kind, _meta, _clauses} <- functions,
           into: %{},
-          do: {{module, name, arity}, scan(module, clauses, arities)}
+          do: {{module, name, arity}, MapSet.new()}
 
-    %{
-      edges: Map.new(scanned, fn {node, found} -> {node, found.edges} end),
-      modules: Map.new(scanned, fn {node, found} -> {node, found.modules} end)
-    }
+    for {module, functions} <- definitions,
+        item <- Bytecode.found(module, %{definitions: functions}),
+        reduce: %{edges: none, modules: none} do
+      graph -> add(graph, item, arities)
+    end
   end
+
+  defp add(graph, {kind, from, to, _line}, _arities) when kind in [:call, :super],
+    do: put(graph, :edges, from, to)
+
+  # The caller of `{M, :f, args}` appends its own arguments, so every arity from `length(args)` up is a target.
+  defp add(graph, {:tuple, from, {module, name, min}, _line}, arities) do
+    for arity <- Map.get(arities, {module, name}, []),
+        min == :any or arity >= min,
+        reduce: graph do
+      graph -> put(graph, :edges, from, {module, name, arity})
+    end
+  end
+
+  defp add(graph, {:literal, from, module}, _arities), do: put(graph, :modules, from, module)
+  defp add(graph, _item, _arities), do: graph
+
+  defp put(graph, key, from, to),
+    do: %{graph | key => Map.update!(graph[key], from, &MapSet.put(&1, to))}
 
   @doc """
   The action calls by node, `%{calls: %{node => set of {resource, action}},
@@ -279,16 +300,6 @@ defmodule Gatehouse.UiReachability.Calls do
 
   defp add_ambiguous(acc, node, action), do: %{acc | ambiguous: [{node, action} | acc.ambiguous]}
 
-  defp debug_data(binary) do
-    with {:ok, {module, [debug_info: {:debug_info_v1, backend, data}]}} <-
-           :beam_lib.chunks(binary, [:debug_info]),
-         {:ok, %{definitions: _} = map} <- backend.debug_info(:elixir_v1, module, data, []) do
-      {:ok, map}
-    else
-      _no_data -> :error
-    end
-  end
-
   defp no_debug_info(module) do
     target = inspect(module)
 
@@ -307,68 +318,4 @@ defmodule Gatehouse.UiReachability.Calls do
       acc -> Map.update(acc, {module, name}, [arity], &[arity | &1])
     end
   end
-
-  defp scan(module, clauses, arities) do
-    empty = %{edges: MapSet.new(), modules: MapSet.new()}
-
-    Enum.reduce(clauses, empty, fn {_meta, args, guards, body}, acc ->
-      {_, acc} = Macro.prewalk([args, guards, body], acc, &visit(&1, &2, module, arities))
-      acc
-    end)
-  end
-
-  defp visit({{:., _, [target, name]}, _, _args}, acc, _module, _arities)
-       when is_permission_check(target, name),
-       do: {nil, acc}
-
-  defp visit(
-         {:&, _, [{:/, _, [{{:., _, [target, name]}, _, []}, arity]}]},
-         acc,
-         _module,
-         _arities
-       )
-       when is_atom(target) and is_atom(name) and is_integer(arity),
-       do: {nil, add_edge(acc, {target, name, arity})}
-
-  defp visit({:&, _, [{:/, _, [{name, _, context}, arity]}]}, acc, module, _arities)
-       when is_atom(name) and is_atom(context) and is_integer(arity),
-       do: {nil, add_edge(acc, {module, name, arity})}
-
-  defp visit({{:., _, [target, name]}, _, args}, acc, _module, _arities)
-       when is_atom(target) and is_atom(name) and is_list(args),
-       do: {args, add_edge(acc, {target, name, length(args)})}
-
-  # The caller of `{M, :f, args}` appends its own arguments, so every arity from `length(args)` up is a target.
-  defp visit({:{}, _, [target, name, args]} = node, acc, _module, arities)
-       when is_atom(target) and is_atom(name) do
-    targets =
-      for arity <- Map.get(arities, {target, name}, []),
-          not is_list(args) or arity >= length(args),
-          do: {target, name, arity}
-
-    {node, Enum.reduce(targets, acc, &add_edge(&2, &1))}
-  end
-
-  defp visit({:super, meta, args} = node, acc, module, _arities) when is_list(args) do
-    {_kind, name} = Keyword.fetch!(meta, :super)
-    {node, add_edge(acc, {module, name, length(args)})}
-  end
-
-  defp visit({name, _, args} = node, acc, module, arities) when is_atom(name) and is_list(args) do
-    arity = length(args)
-
-    if arity in Map.get(arities, {module, name}, []),
-      do: {node, add_edge(acc, {module, name, arity})},
-      else: {node, acc}
-  end
-
-  defp visit(atom, acc, _module, _arities) when is_atom(atom) do
-    if atom |> Atom.to_string() |> String.starts_with?("Elixir."),
-      do: {atom, %{acc | modules: MapSet.put(acc.modules, atom)}},
-      else: {atom, acc}
-  end
-
-  defp visit(node, acc, _module, _arities), do: {node, acc}
-
-  defp add_edge(acc, edge), do: %{acc | edges: MapSet.put(acc.edges, edge)}
 end
