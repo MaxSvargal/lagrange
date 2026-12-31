@@ -504,3 +504,7 @@
 ## 119. Moved from connect-every-console-run-to-its-source
 
 - [ ] 119.1 {needs: host 178} On the loop host, after a loop turn, read one `gate.run`, one `agent.run` and one `land.entry` outcome in the console. Verify: the three records are named in `docs/agents/measurements.md` as MEASURED. {no-behavior: a recorded run} {tokens: 8000} {tier: standard} (from connect-every-console-run-to-its-source 3.1)
+
+## 120. Moved from settle-the-inbox-by-class
+
+- [ ] 120.1 {needs: host 178} On the loop host, on two days, `mix lagrange.loop decide --match '*' close --dry-run` counts under 60 open undecided rows, against about 1500 on 2026-12-29. {no-behavior: a measurement} {tokens: 3000} {tier: standard} (from settle-the-inbox-by-class 4.1)

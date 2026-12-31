@@ -24,7 +24,3 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/inbox_class_test.exs -- "a dry run counts a class, the act settles it"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/decide.ex -- the person's items are not left out
   Caught-by: packages/lagrange_loop/test/lagrange/loop/inbox_class_test.exs -- "the orchestrator's act leaves the person's items"
-
-## 4. Host
-
-- [ ] 4.1 {no-behavior: a measurement} Read the Metric's figure on the loop host on two days. {tokens: 3000} {tier: standard}
