@@ -28,6 +28,14 @@
   mode: :blocking,
   ceiling: 0,
   reaches: %{
+    "packages/lagrange_resource/lib/lagrange/config.ex" =>
+      {[LagrangeTestKit.Config],
+       "a product's test build reads the kit's overlay by name; this package has the kit only " <>
+         "in test, so a dependency here would put the kit into a release"},
+    "packages/lagrange_test_kit/lib/lagrange_test_kit/switch.ex" =>
+      {[Lagrange.Config],
+       "the kit asks the reader for its overlay where the resource package is loaded; that " <>
+         "package's tests depend on this one, so a dependency back would be a cycle"},
     "packages/lagrange_observability/lib/lagrange/observability/catalog.ex" =>
       {[LagrangeWeb.Experiments],
        "the experiment counters exist when the web kit's config declares experiments; the " <>
