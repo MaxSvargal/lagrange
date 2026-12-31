@@ -124,6 +124,146 @@ defmodule Gatehouse.WorktreesPruneTest do
     assert result.freed > 0
   end
 
+  defp landed!(repo, lanes, name) do
+    path = lane!(repo, lanes, name)
+    land!(repo, name)
+    path
+  end
+
+  defp lines(root, opts) do
+    test = self()
+    result = Prune.run(root, [{:report, &send(test, {:line, &1})} | opts])
+    {result, received([])}
+  end
+
+  defp received(acc) do
+    receive do
+      {:line, line} -> received([line | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  @tag scenario: "testing/FR-12283/S1"
+  test "a spent budget leaves the rest, names how many and starts there next time", %{
+    repo: repo,
+    lanes: lanes
+  } do
+    open = lane!(repo, lanes, "a")
+    b = landed!(repo, lanes, "b")
+    c = landed!(repo, lanes, "c")
+    cursor = Path.join(repo, ".git/gatehouse-prune-cursor")
+
+    {%{removed: []}, out} = lines(repo, budget_ms: 0)
+    assert "2 worktrees left for the next run (time budget of 0 ms reached)" in out
+    assert File.read!(cursor) == open
+
+    assert {%{removed: [^b]}, _} = lines(repo, budget_ms: 0)
+    assert {%{removed: [^c]}, _} = lines(repo, budget_ms: 0)
+    assert File.exists?(open)
+
+    lines(repo, budget_ms: 60_000)
+    refute File.exists?(cursor)
+  end
+
+  test "a dry run keeps no place", %{repo: repo, lanes: lanes} do
+    lane!(repo, lanes, "a")
+    lane!(repo, lanes, "b")
+
+    lines(repo, budget_ms: 0, dry_run: true)
+
+    refute File.exists?(Path.join(repo, ".git/gatehouse-prune-cursor"))
+  end
+
+  @tag scenario: "testing/FR-12283/S2"
+  test "each worktree is judged after the one before it is reported", %{
+    repo: repo,
+    lanes: lanes
+  } do
+    one = landed!(repo, lanes, "one")
+    two = landed!(repo, lanes, "two")
+
+    report = fn line ->
+      if String.starts_with?(line, "removed #{one}"), do: GitFixture.put!(two, "new.txt", "n")
+    end
+
+    assert %{removed: [^one], kept: kept} = Prune.run(repo, report: report)
+    assert {two, "unclean: new.txt"} in kept
+  end
+
+  @tag scenario: "testing/FR-12283/S3"
+  test "one listing of the base and of the branches serves every lane", %{
+    repo: repo,
+    lanes: lanes,
+    tmp_dir: dir
+  } do
+    for name <- ~w(one two three), do: landed!(repo, lanes, name)
+    log = Path.join(dir, "git.log")
+    git = Path.join(dir, "git")
+    File.write!(git, ~s|#!/bin/sh\necho "$1" >> #{log}\nexec git "$@"\n|)
+    File.chmod!(git, 0o755)
+    Config.put_scoped(:git, git)
+
+    assert %{removed: [_, _, _]} = quiet(repo, [])
+
+    calls = log |> File.read!() |> String.split("\n")
+    assert Enum.count(calls, &(&1 == "rev-list")) == 1
+    assert Enum.count(calls, &(&1 == "for-each-ref")) == 1
+    refute "merge-base" in calls
+  end
+
+  @tag scenario: "testing/FR-12283/S4"
+  test "untracked build output is not work and goes with a landed lane", %{repo: repo} = ctx do
+    GitFixture.put!(repo, "packages/g/mix.exs", "x")
+    GitFixture.commit!(repo, "package")
+    built = landed!(repo, ctx.lanes, "built")
+    dirty = landed!(repo, ctx.lanes, "dirty")
+    for lane <- [built, dirty], do: GitFixture.put!(lane, "packages/g/_build/x.beam", "x")
+    GitFixture.put!(dirty, "packages/g/new.ex", "n")
+
+    result = quiet(repo, [])
+
+    assert result.removed == [built]
+    assert {dirty, "unclean: packages/g/new.ex"} in result.kept
+    assert File.exists?(Path.join(dirty, "packages/g/_build/x.beam"))
+  end
+
+  # The test's own files stand for another account's when `:identity` names another uid.
+  defp stranger(dir) do
+    helper = Path.join(dir, "no-helper")
+    File.write!(helper, "#!/bin/sh\necho \"$@\" >> #{dir}/helper.log\nexit 1\n")
+    File.chmod!(helper, 0o755)
+    {:ok, %{gid: gid}} = File.stat(dir)
+    [helper: helper, sudo: nil, identity: {999_999, [gid]}, owner_of: fn _ -> "other" end]
+  end
+
+  @tag scenario: "testing/FR-12283/S5"
+  test "another account's files in directories this account may write keep no lane", ctx do
+    lane = landed!(ctx.repo, ctx.lanes, "shared")
+    GitFixture.put!(lane, "_build/x.beam", "x")
+    {_, 0} = System.cmd("chmod", ["-R", "g+w", lane])
+
+    assert %{removed: [^lane]} = quiet(ctx.repo, removal: stranger(ctx.tmp_dir))
+    refute File.exists?(lane)
+    refute File.exists?(Path.join(ctx.tmp_dir, "helper.log"))
+  end
+
+  @tag scenario: "testing/FR-12283/S6"
+  test "a tracked directory this account may not write keeps the lane whole", ctx do
+    GitFixture.put!(ctx.repo, "sealed/s.txt", "s")
+    GitFixture.commit!(ctx.repo, "sealed")
+    lane = landed!(ctx.repo, ctx.lanes, "sealed")
+    GitFixture.put!(lane, "_build/sealed/x.beam", "x")
+    for d <- ["sealed", "_build/sealed"], do: File.chmod!(Path.join(lane, d), 0o555)
+    on_exit(fn -> System.cmd("chmod", ["-R", "u+w", ctx.lanes]) end)
+
+    result = quiet(ctx.repo, removal: [owner_of: fn _ -> "other" end])
+
+    assert [{^lane, reason}] = Enum.filter(result.kept, &(elem(&1, 0) == lane))
+    assert reason == "git refused: files of other accounts: #{Path.join(lane, "sealed")}"
+    assert File.exists?(Path.join(lane, "_build/sealed/x.beam"))
+  end
+
   test "Prune is the only module that calls Worktrees.remove/2" do
     callers =
       Path.wildcard(Path.expand("../../../*/lib/**/*.ex", __DIR__))

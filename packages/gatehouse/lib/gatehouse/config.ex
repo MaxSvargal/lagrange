@@ -172,6 +172,8 @@ defmodule Gatehouse.Config do
      "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
     {"GATEHOUSE_PROC", :path, nil, "A directory read in place of /proc by the host's admission."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
+    {"GATEHOUSE_PRUNE_BUDGET_SECONDS", :integer, nil,
+     "Seconds after which a lane prune starts no further worktree; the seat prune shares 2700."},
     {"GATEHOUSE_PUSH_DRAFT", :text, nil,
      "The draft heads a push carries, for the approved-edit check."},
     {"GATEHOUSE_PUSH_REMOTE", :text, nil,

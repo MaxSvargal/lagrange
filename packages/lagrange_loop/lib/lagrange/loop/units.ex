@@ -4,12 +4,15 @@ defmodule Lagrange.Loop.Units do
   (`coding-loop/FR-662`): the outcome codes other than 0 that end a run by
   design are a success to the service manager, and the watch records each
   failed unit whose process is gone as a `unit_ended` event, then resets it.
+  A failed `lagrange-*` unit the loop does not name, one started by hand
+  among them, also becomes an inbox item with its reason
+  (`coding-loop/FR-12477`).
   """
   @moduledoc tier: :internal
 
   require Logger
 
-  alias Lagrange.Loop.Runner
+  alias Lagrange.Loop.{Inbox, Runner}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @prefixes ~w(lagrange-loop- lagrange-answer- lagrange-prepush-)
@@ -33,8 +36,8 @@ defmodule Lagrange.Loop.Units do
   def failure?(code), do: code not in by_design()
 
   @doc """
-  Records each failed loop, answer or prepush unit whose main process is
-  gone in `root` and resets it, with the `systemctl` on `path`. A unit with
+  Records each failed `lagrange-*` unit whose main process is gone in `root`
+  and resets it, with the `systemctl` on `path`. A unit with
   a live process and a unit installed on disk (a watch's own service) are
   left alone. With no `systemctl` nothing runs, and that is said once.
   """
@@ -47,7 +50,7 @@ defmodule Lagrange.Loop.Units do
       for unit <- failed(out),
           {:ok, %{"MainPID" => "0"} = props} <- [show(systemctl, unit)],
           props["Transient"] != "no" do
-        record(root, unit, number(props["ExecMainStatus"] || ""))
+        record(root, unit, props)
         cmd(systemctl, ["--user", "reset-failed", unit])
       end
 
@@ -62,12 +65,12 @@ defmodule Lagrange.Loop.Units do
   defp failed(out) do
     for line <- String.split(out, "\n"),
         [unit | _] <- [String.split(line)],
-        String.starts_with?(unit, @prefixes),
         do: unit
   end
 
   defp show(systemctl, unit) do
-    props = Enum.flat_map(~w(MainPID ExecMainStatus Transient), &["-p", &1])
+    names = ~w(MainPID ExecMainStatus Transient Result InactiveEnterTimestamp)
+    props = Enum.flat_map(names, &["-p", &1])
 
     with {:ok, out} <- cmd(systemctl, ["--user", "show"] ++ props ++ [unit]) do
       {:ok,
@@ -80,23 +83,40 @@ defmodule Lagrange.Loop.Units do
     end
   end
 
-  defp record(root, unit, code) do
+  defp record(root, unit, props) do
     name = String.replace_suffix(unit, ".service", "")
     prefix = Enum.find(@prefixes, &String.starts_with?(name, &1))
-    run = String.replace_prefix(name, prefix, "")
-
+    run = String.replace_prefix(name, prefix || "lagrange-", "")
+    code = number(props["ExecMainStatus"] || "")
+    # An outcome code means something only from a unit the loop started.
     outcome =
-      Enum.find_value(@outcomes, "crash", &if(Runner.exit_code(&1) == code, do: to_string(&1)))
+      prefix &&
+        Enum.find_value(@outcomes, &if(Runner.exit_code(&1) == code, do: to_string(&1)))
 
     Ash.create!(
       Event,
       Map.merge(owner(root, prefix, run), %{
         repo_root: root,
         kind: "unit_ended",
-        data: %{"unit" => name, "code" => code, "outcome" => outcome, "run" => run}
+        data: %{"unit" => name, "code" => code, "outcome" => outcome || "crash", "run" => run}
       }),
       action: :record
     )
+
+    if is_nil(prefix), do: raise_item(root, name, code, props)
+  end
+
+  defp raise_item(root, name, code, props) do
+    Inbox.open(root, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      key: "unit_failed:" <> name,
+      reason:
+        "unit #{name} failed: result #{props["Result"] || "unknown"}, " <>
+          "exit status #{code || "unknown"}, at #{props["InactiveEnterTimestamp"] || "unknown"}. " <>
+          "It was reset; start it again if its work is still wanted.",
+      data: %{"unit" => name, "code" => code}
+    })
   end
 
   # The loop or task run of `root` that the unit's name points to, if any.

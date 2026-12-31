@@ -5,7 +5,9 @@ defmodule Gatehouse.Seat.Prune do
   path per line), the macOS LaunchAgent `dev.lagrange.seat.prune` that runs
   `mix gatehouse.seat.prune`, and the run itself, which sweeps aborted-fetch
   garbage in each registered repository (`testing/FR-2074`) and runs
-  `mix gatehouse.lanes.prune` in those with linked worktrees.
+  `mix gatehouse.lanes.prune` in those with linked worktrees, printing as it
+  goes. The repositories share one time budget (`testing/FR-12283`): each
+  gets what is left divided by those still to run.
 
   The home directory, the operating system, the `launchctl` runner and the
   per-repository runner come from `Gatehouse.Config.override(:seat)` (a
@@ -18,6 +20,8 @@ defmodule Gatehouse.Seat.Prune do
   @label "dev.lagrange.seat.prune"
   @hour 4
   @minute 15
+  # Under the hour the seat's systemd unit allows.
+  @budget_seconds 2700
 
   @doc "The LaunchAgent's label."
   @spec label() :: String.t()
@@ -203,37 +207,54 @@ defmodule Gatehouse.Seat.Prune do
   event through `report`: the sweep of aborted-fetch garbage and `git gc
   --auto` (`testing/FR-2074`), then the lane prune where the repository has
   linked worktrees. A path that is not a repository is skipped, a failing
-  repository does not stop the next. Always returns `:ok`.
+  repository does not stop the next. The runner is `fn path, env ->
+  {unprinted output, exit code}`. Always returns `:ok`.
   """
   @spec prune_all((String.t() -> any())) :: :ok
   def prune_all(report) do
-    runner = setting(:runner) || (&run_prune/1)
+    runner = setting(:runner) || (&run_prune/2)
     report.("seat prune at #{DateTime.utc_now() |> DateTime.to_iso8601()}")
     bound = garbage_hours()
+    repos = repos()
+    deadline = System.monotonic_time(:second) + budget_seconds()
 
-    for path <- repos() do
+    Enum.reduce(repos, Enum.count(repos, &lanes?/1), fn path, waiting ->
       if repository?(path) do
         report.("== #{path}")
+        share = max(div(deadline - System.monotonic_time(:second), max(waiting, 1)), 1)
+        lanes? = lanes?(path)
 
         try do
           report.(sweep(path, bound))
-          if worktrees?(path), do: lanes(runner, path, report)
+          if lanes?, do: lanes(runner, path, share, report)
         rescue
           error -> report.("#{path}: #{Exception.message(error)}")
         end
+
+        if lanes?, do: waiting - 1, else: waiting
       else
         report.("skip #{path}: not a repository")
+        waiting
       end
-    end
+    end)
 
     :ok
   end
 
-  defp lanes(runner, path, report) do
-    case runner.(path) do
-      {out, 0} -> report.(String.trim_trailing(out))
-      {out, code} -> report.("#{path}: exit #{code}\n" <> String.trim_trailing(out))
+  defp budget_seconds do
+    case Integer.parse(Config.env("GATEHOUSE_PRUNE_BUDGET_SECONDS") || "") do
+      {seconds, ""} when seconds > 0 -> seconds
+      _ -> @budget_seconds
     end
+  end
+
+  defp lanes?(path), do: repository?(path) and worktrees?(path)
+
+  defp lanes(runner, path, share, report) do
+    {out, code} = runner.(path, [{"GATEHOUSE_PRUNE_BUDGET_SECONDS", to_string(share)}])
+    out = String.trim_trailing(out)
+    if code != 0, do: report.("#{path}: exit #{code}")
+    if out != "", do: report.(out)
   end
 
   defp garbage_hours do
@@ -289,10 +310,15 @@ defmodule Gatehouse.Seat.Prune do
     not File.dir?(git) or match?({:ok, [_ | _]}, File.ls(Path.join(git, "worktrees")))
   end
 
-  defp run_prune(path) do
+  defp run_prune(path, env) do
     case mix() do
-      nil -> {"no `mix` on PATH", 127}
-      mix -> System.cmd(mix, ["gatehouse.lanes.prune"], cd: path, stderr_to_stdout: true)
+      nil ->
+        {"no `mix` on PATH", 127}
+
+      mix ->
+        opts = [cd: path, env: env, stderr_to_stdout: true, into: IO.stream()]
+        {_stream, code} = System.cmd(mix, ["gatehouse.lanes.prune"], opts)
+        {"", code}
     end
   end
 

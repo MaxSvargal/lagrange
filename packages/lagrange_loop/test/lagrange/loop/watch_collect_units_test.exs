@@ -88,6 +88,33 @@ defmodule Lagrange.Loop.WatchCollectUnitsTest do
     assert day["failed_units"] == 1
   end
 
+  @tag scenario: "coding-loop/FR-12477/S1"
+  test "a failed unit nobody names becomes an inbox item with its reason and is reset", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{})
+
+    bin =
+      fakes(dir, [
+        {"lagrange-redeliver-385ad671.service", 0, "12\nResult=exit-code"},
+        {"lagrange-answer-8e4b99c8.service", 0, 12}
+      ])
+
+    tick(root, start: :unit, path: path(bin))
+
+    assert [item] = items(root)
+    assert item.key == "unit_failed:lagrange-redeliver-385ad671"
+    assert item.reason =~ "result exit-code, exit status 12"
+    assert %{"outcome" => "crash"} = ended(root)["lagrange-redeliver-385ad671"]
+    assert "--user reset-failed lagrange-redeliver-385ad671.service" in resets(bin)
+  end
+
+  defp items(root) do
+    Lagrange.Loop.Store.Item
+    |> Ash.Query.filter(repo_root == ^root and contains(key, "unit_failed:"))
+    |> Ash.read!()
+  end
+
   @tag scenario: "coding-loop/FR-662/S3"
   test "a failed-listed unit whose main pid is live is left alone", %{dir: dir} do
     root = repo!(dir, %{})

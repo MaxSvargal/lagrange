@@ -4,16 +4,21 @@ defmodule Gatehouse.Worktrees.Prune do
   The one caller of `Gatehouse.Worktrees.remove/2`: `mix gatehouse.lanes.prune`,
   a landing (`testing/FR-1340`), `mix gatehouse.lane.new` under disk pressure
   (`testing/FR-1341`) and the seat's daily run (`testing/FR-1342`) all judge
-  with `Gatehouse.Worktrees.plan/1`, so none can loosen it.
+  with `Gatehouse.Worktrees.plan/2`, so none can loosen it. Each worktree is
+  judged, acted on and reported before the next (`testing/FR-12283`).
 
   Options: `:dry_run` removes nothing; `:only` is a list of branch names that
   narrows which judged entries are reported and removed, never widens them;
   `:report` is the function that gets each line (default `Mix.shell()`);
-  `:removal` holds the options of `Gatehouse.Worktrees.remove/3`.
+  `:removal` holds the options of `Gatehouse.Worktrees.remove/3`;
+  `:budget_ms` starts no worktree after that time (one is always done) and
+  keeps the place in the git directory, so the next run begins after it.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.{Disk, Worktrees}
+
+  @cursor "gatehouse-prune-cursor"
 
   @type result :: %{
           freed: non_neg_integer(),
@@ -27,16 +32,53 @@ defmodule Gatehouse.Worktrees.Prune do
     only = Keyword.get(opts, :only)
     report = Keyword.get(opts, :report, fn line -> Mix.shell().info(line) end)
     removal = Keyword.get(opts, :removal, [])
+    budget = Keyword.get(opts, :budget_ms)
+    deadline = budget && now() + budget
+    cursor = budget && Path.join(Worktrees.common_dir(root), @cursor)
 
-    entries =
-      root
-      |> Worktrees.plan()
-      |> Enum.filter(&(only == nil or &1.branch in only))
+    wanted? = &(only == nil or &1.branch in only)
 
-    Enum.reduce(entries, %{freed: 0, removed: [], kept: []}, fn entry, acc ->
-      step(root, entry, entry.verdict, {dry?, removal}, report, acc)
-    end)
+    {main, count, judged} =
+      Worktrees.plan(root, fn linked -> linked |> Enum.filter(wanted?) |> resume(cursor) end)
+
+    act = &step(root, &1, &1.verdict, {dry?, removal}, report, &2)
+    empty = %{freed: 0, removed: [], kept: []}
+    acc = if wanted?.(main), do: act.(main, empty), else: empty
+
+    {acc, done, last} =
+      Enum.reduce_while(judged, {acc, 0, nil}, fn entry, {acc, done, _last} ->
+        next = {act.(entry, acc), done + 1, entry.path}
+        if deadline && now() >= deadline, do: {:halt, next}, else: {:cont, next}
+      end)
+
+    left = count - done
+
+    if left > 0,
+      do: report.("#{left} worktrees left for the next run (time budget of #{budget} ms reached)")
+
+    if cursor && not dry?, do: keep_place(cursor, left, last)
+    acc
   end
+
+  defp now, do: System.monotonic_time(:millisecond)
+
+  defp resume(linked, nil), do: linked
+
+  defp resume(linked, cursor) do
+    sorted = Enum.sort_by(linked, & &1.path)
+
+    case File.read(cursor) do
+      {:ok, last} ->
+        {before, later} = Enum.split_with(sorted, &(&1.path <= last))
+        later ++ before
+
+      {:error, _} ->
+        sorted
+    end
+  end
+
+  defp keep_place(cursor, 0, _last), do: File.rm(cursor)
+  defp keep_place(cursor, _left, last), do: File.write(cursor, last)
 
   defp step(_root, entry, {:keep, reason}, _dry?, report, acc) do
     report.("keep #{entry.path}: #{reason}")
