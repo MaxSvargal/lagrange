@@ -45,7 +45,7 @@ defmodule Lagrange.Loop.TaskGateSnapshotMtimeTest do
     {:ok, root: root, sha: String.trim(git!(root, ["rev-parse", "HEAD"]))}
   end
 
-  @tag subject: "Lagrange.Loop.TaskGate.snapshot/2"
+  @tag subject: "Lagrange.Loop.TaskGate.snapshot/2/mtimes"
   test "the snapshot's deps and _build keep the worktree's mtimes", %{root: root, sha: sha} do
     snap = TaskGate.snapshot(root, sha)
 

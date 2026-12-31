@@ -8,6 +8,7 @@ defmodule Lagrange.Loop.WaitOnUnrunTaskTest do
   @person "1.1 Approve the plan {person: owner}"
 
   @tag scenario: "coding-loop/FR-10400/S1"
+  @tag subject: "coding-loop/FR-10400/S1/no-startable-task"
   test "the task after an open person task is skipped and the next one runs", %{dir: dir} do
     lines = [
       @person,
@@ -29,6 +30,7 @@ defmodule Lagrange.Loop.WaitOnUnrunTaskTest do
   end
 
   @tag scenario: "coding-loop/FR-10400/S1"
+  @tag subject: "coding-loop/FR-10400/S1/an-open-person-task"
   test "with no startable task the run ends waiting and starts no coder", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks([@person, "1.2 Build `lib/a.ex` {after: 1.1}"])}})
 

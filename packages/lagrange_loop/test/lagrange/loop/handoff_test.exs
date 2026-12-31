@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.HandoffTest do
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [
-        %{write: %{"lib/b.ex" => "b"}},
+        %{write: %{"lib/b.ex" => "b", "lib/old.ex" => "RED still"}},
         %{write: %{"lib/old.ex" => "old"}}
       ])
 

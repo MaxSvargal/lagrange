@@ -31,7 +31,8 @@ defmodule Lagrange.Loop.TurnFiguresTest do
       "learned" => "nothing",
       "fragile" => "nothing",
       "next" => "write it",
-      "not_done" => "waits for another change"
+      "not_done" => "waits for another change",
+      "waits_on" => "other-change"
     }
 
     {{:ok, :waiting, loop}, _} =

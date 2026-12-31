@@ -81,6 +81,7 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
   @aged %{"id" => "r7", "waited" => 1000}
 
   @tag scenario: "coding-loop/FR-1922/S1"
+  @tag subject: "coding-loop/FR-1922/S1/an-aged-run"
   test "an aged run and a load over the cores hold no turn", %{dir: dir} do
     profile = profile!(dir)
     running_turn!(profile)
@@ -96,6 +97,7 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
   end
 
   @tag scenario: "coding-loop/FR-1922/S1"
+  @tag subject: "coding-loop/FR-1922/S1/an-aged-run-under-the-cores"
   test "with an aged run under the cores the turn starts", %{dir: dir} do
     profile = profile!(dir)
     running_turn!(profile)
@@ -124,6 +126,7 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
   end
 
   @tag scenario: "coding-loop/FR-1922/S1"
+  @tag subject: "coding-loop/FR-1922/S1/a-proof-and-an-aged-run"
   test "a proof and an aged run do not halve the room", %{dir: dir} do
     profile = profile!(dir)
     running_turn!(profile)

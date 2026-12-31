@@ -119,6 +119,7 @@ defmodule Lagrange.Loop.StewardRepoFlagTest do
   end
 
   @tag scenario: "coding-loop/FR-12441/S2"
+  @tag subject: "coding-loop/FR-12441/S2/a-kill-the-health-probe-lists"
   test "steward --units answers a kill the health probe lists", %{dir: dir} do
     ctx = dir |> repos_setup() |> policy!([@land])
     for name <- ~w(lanes units), do: File.mkdir_p!(Path.join(dir, name))

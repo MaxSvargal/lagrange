@@ -177,6 +177,7 @@ defmodule Lagrange.Loop.GateRouteCompileTest do
   end
 
   @tag scenario: "coding-loop/FR-523/S3"
+  @tag subject: "coding-loop/FR-523/S3/the-gate-route"
   test "a load under the floor on all cores and over it on those left sends the gate", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     seat!(dir, root, 8)

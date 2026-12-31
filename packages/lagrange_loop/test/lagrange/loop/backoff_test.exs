@@ -11,8 +11,9 @@ defmodule Lagrange.Loop.BackoffTest do
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])})}
 
-  # `outcomes`, newest first: one code loop of `c` each, finished `at` seconds
-  # before `now` apart by a minute, the newest handed back.
+  # `outcomes`, newest first: one code loop of `c` each, the newest finished `ago`
+  # seconds before `now` and handed back, the others 12 hours apart, so the daily
+  # ceiling of `coding-loop/FR-570` holds none.
   defp loops!(root, outcomes, ago, now) do
     loops =
       outcomes
@@ -24,7 +25,7 @@ defmodule Lagrange.Loop.BackoffTest do
             action: :start
           )
 
-        at = DateTime.add(now, -(ago + i * 60), :second)
+        at = DateTime.add(now, -(ago + i * 43_200), :second)
         Ash.update!(loop, %{outcome: outcome}, action: :finish)
         set_finished!(loop, at)
         loop
@@ -48,10 +49,13 @@ defmodule Lagrange.Loop.BackoffTest do
   end
 
   defp set_finished!(loop, at) do
-    Lagrange.Loop.Repo.query!("UPDATE loops SET finished_at = $1 WHERE id = $2", [
-      at,
-      Ecto.UUID.dump!(loop.id)
-    ])
+    Lagrange.Loop.Repo.query!(
+      "UPDATE loops SET inserted_at = $1, finished_at = $1 WHERE id = $2",
+      [
+        at,
+        Ecto.UUID.dump!(loop.id)
+      ]
+    )
   end
 
   defp started?(decision), do: decision.start == [["c"]]

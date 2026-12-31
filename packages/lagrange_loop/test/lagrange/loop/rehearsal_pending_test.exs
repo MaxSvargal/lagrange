@@ -31,6 +31,7 @@ defmodule Lagrange.Loop.RehearsalPendingTest do
   end
 
   @tag scenario: "coding-loop/FR-351/S1"
+  @tag subject: "coding-loop/FR-351/S1/the-selection"
   test "the stale records alone are selected", %{tmp_dir: dir} do
     root = checkout!(dir)
     assert Rehearsal.stale(root) == ["old"]

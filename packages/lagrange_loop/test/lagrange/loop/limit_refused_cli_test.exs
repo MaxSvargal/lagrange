@@ -40,6 +40,7 @@ defmodule Lagrange.Loop.LimitRefusedCliTest do
   @refusal "You've hit your 5-hour limit - resets 9pm (Europe/Moscow)"
 
   @tag scenario: "coding-loop/FR-013/S1"
+  @tag subject: "coding-loop/FR-013/S1/a-cli-limit-line"
   test "a CLI that prints its limit line and exits ends the turn at once as refused",
        %{dir: dir} do
     {cli, calls} = fake_cli!(dir, @refusal, 1)
@@ -67,6 +68,7 @@ defmodule Lagrange.Loop.LimitRefusedCliTest do
   end
 
   @tag scenario: "coding-loop/FR-013/S8"
+  @tag subject: "coding-loop/FR-013/S8/the-probe-of-a-cli"
   test "a probe is accepted from an answering CLI and refused from a limit line, which holds the account",
        %{dir: dir} do
     config = Lagrange.Loop.Config.validate(limit_wait: 3600, config_dir: @account)

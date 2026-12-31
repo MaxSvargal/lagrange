@@ -87,6 +87,7 @@ defmodule Lagrange.Loop.HarnessVerdictTest do
   end
 
   @tag scenario: "coding-loop/FR-10191/S1"
+  @tag subject: "coding-loop/FR-10191/S1/the-heal-before-a-warm"
   test "the heal points a link into a gone deps cache at the slot's deps/ before any warm", %{
     dir: dir
   } do

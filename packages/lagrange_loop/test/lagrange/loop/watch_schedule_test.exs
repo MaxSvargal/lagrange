@@ -41,6 +41,7 @@ defmodule Lagrange.Loop.WatchScheduleTest do
   end
 
   @tag scenario: "coding-loop/FR-293/S5"
+  @tag subject: "coding-loop/FR-293/S5/the-watch"
   test "a change a parked loop holds waits on that loop and is not started", %{dir: dir} do
     root = repo!(dir, %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])})})
 
@@ -68,6 +69,7 @@ defmodule Lagrange.Loop.WatchScheduleTest do
   end
 
   @tag scenario: "coding-loop/FR-588/S2"
+  @tag subject: "coding-loop/FR-588/S2/one-free-slot"
   test "a line of several changes takes one free slot" do
     slots = %{dir: "/pool", size: 2, free: 1, waiting: 0, parked: [], running: 1}
     rows = [row("a", ["app"]), row("b", ["app"]), row("c", ["other"])]
@@ -80,6 +82,7 @@ defmodule Lagrange.Loop.WatchScheduleTest do
   end
 
   @tag scenario: "coding-loop/FR-325/S2"
+  @tag subject: "coding-loop/FR-325/S2/after-a-failure-on-merits"
   test "a platform crash after a failure on merits starts again after its backoff", %{dir: dir} do
     root = repo!(dir, %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])})})
 
@@ -111,6 +114,7 @@ defmodule Lagrange.Loop.WatchScheduleTest do
   end
 
   @tag scenario: "coding-loop/FR-324/S4"
+  @tag subject: "coding-loop/FR-324/S4/the-loop-database"
   test "an error of the loop database is a platform crash" do
     canceled =
       "bulk query update: Lagrange.Loop.Store.Hold.lift\n\n* ** (Postgrex.Error) ERROR 57014 " <>

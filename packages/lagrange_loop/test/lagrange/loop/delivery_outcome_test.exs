@@ -38,6 +38,7 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
   end
 
   @tag scenario: "coding-loop/FR-462/S3"
+  @tag subject: "coding-loop/FR-462/S3/a-wait-for-a-slot"
   test "a delivery whose answer raises records its failure and keeps the answer", %{dir: dir} do
     {root, run, script} = parked!(dir, %{run: fn _ -> raise "the agent CLI crashed" end})
 
@@ -82,6 +83,7 @@ defmodule Lagrange.Loop.DeliveryOutcomeTest do
   end
 
   @tag scenario: "coding-loop/FR-462/S3"
+  @tag subject: "coding-loop/FR-462/S3/a-raising-answer"
   test "a delivery that waits for a free slot waits in line and uses up no try", %{dir: dir} do
     {root, run, _script} = parked!(dir, %{write: %{"lib/a.ex" => "a"}})
     [{^run, rec_item}] = Enum.filter(Delivery.recorded(root), fn {r, _} -> r.id == run.id end)
