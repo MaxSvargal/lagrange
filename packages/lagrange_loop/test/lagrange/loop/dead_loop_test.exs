@@ -44,5 +44,6 @@ defmodule Lagrange.Loop.DeadLoopTest do
 
     assert orphaned.data["owner"] == String.trim(pid)
     assert orphaned.data["last_seen"]
+    assert orphaned.data["reason"] =~ "its owner is gone"
   end
 end

@@ -1121,9 +1121,11 @@ defmodule Lagrange.Loop.Inbox do
   (`coding-loop/FR-524`). The withdrawn run.
   """
   @spec withdraw_run(Path.t(), struct(), String.t()) :: struct()
-  def withdraw_run(root, run, reason), do: withdrawn(root, run, reason)
+  def withdraw_run(root, run, reason), do: withdrawn(root, run, reason, %{})
 
-  defp withdrawn(root, run, reason) do
+  # `own` marks a withdrawal the platform decided, no failure of the change's
+  # work whatever its reason reads (`coding-loop/FR-12496`).
+  defp withdrawn(root, run, reason, mark \\ %{"own" => true}) do
     Ash.create!(
       Event,
       %{
@@ -1133,7 +1135,7 @@ defmodule Lagrange.Loop.Inbox do
         change: run.change,
         task: run.task,
         kind: "skipped",
-        data: %{"task" => run.task, "reason" => reason, "withdrawn" => run.id}
+        data: Map.merge(mark, %{"task" => run.task, "reason" => reason, "withdrawn" => run.id})
       },
       action: :record
     )

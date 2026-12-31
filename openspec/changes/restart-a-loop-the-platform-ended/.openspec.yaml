@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2027-01-01
+status: draft
+skip_specs: false
+metric: open_failed_merits_items lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

@@ -95,7 +95,11 @@ defmodule Lagrange.Loop.Handback do
           loop_id: loop.id,
           repo_root: root,
           kind: "orphaned",
-          data: %{"owner" => owner, "last_seen" => DateTime.to_iso8601(seen)}
+          data: %{
+            "owner" => owner,
+            "last_seen" => DateTime.to_iso8601(seen),
+            "reason" => "handed back: its owner is gone"
+          }
         },
         action: :record
       )

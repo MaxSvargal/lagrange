@@ -319,7 +319,11 @@ defmodule Lagrange.Loop.Gc do
           repo_root: root,
           change: List.first(loop.changes),
           kind: "orphaned",
-          data: %{"owner" => loop.owner, "by" => "gc"}
+          data: %{
+            "owner" => loop.owner,
+            "by" => "gc",
+            "reason" => "gc: its owner is gone and it holds no key"
+          }
         },
         action: :record
       )
