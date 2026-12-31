@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.openspec.ash_verify` counts as scope creep a fact changed or removed since the baseline that the contract does not declare, a changed path under a `non_goals` `paths:` glob, and an escape hatch no `escape_hatches` entry names on a resource the change touches (`verification/FR-1220`); each item carries a `kind`, and an entry nothing grades is listed under `notes`.
 - `openspec: [ash_verify: [implicit: MODULES]]` names modules of the behaviour `Gatehouse.OpenSpec.AshVerify.Implicit`, whose ids `mix gatehouse.openspec.ash_verify` leaves out of scope creep and lists under `implicit` (`verification/FR-1219`); `Gatehouse.OpenSpec.AshVerify.Implicit.Ash` answers what Ash adds. Empty by default.
 - `mix gatehouse.openspec.ash_verify` reads relationships, state machines with their transitions, policies, embedded resources a type reaches, and more properties of attributes, arguments, identities and actions (`verification/FR-1218`).
 - The escape hatches `mix gatehouse.openspec.ash_sync` notes on an action count inline preparations, resource-level steps and an inline `run` too (`verification/FR-1220`); an inline `run` rendered as a module.

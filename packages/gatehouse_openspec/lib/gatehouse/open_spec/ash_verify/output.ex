@@ -61,7 +61,8 @@ defmodule Gatehouse.OpenSpec.AshVerify.Output do
        "in the DSL since this baseline, but a kind of key the baseline " <>
          "predates (grader vocabulary, not creep):", "?"},
       {:info, "scope_creep_known",
-       "scope creep: UNKNOWN (no .baseline.json; run with --snapshot before iterating)", nil}
+       "scope creep: UNKNOWN (no .baseline.json; run with --snapshot before iterating)", nil},
+      {:info, "notes", "notes:", "-"}
     ]
   end
 
@@ -84,7 +85,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Output do
   defp item(mark, %{"claimed_by" => owners} = item),
     do: "  #{mark} #{item["criterion"]}  <- #{Enum.join(owners, ", ")}"
 
-  defp item(mark, %{"criterion" => criterion, "reason" => reason}) when mark in ["?", "-"],
+  defp item(mark, %{"criterion" => criterion, "reason" => reason}) when mark in ["?", "-", "!"],
     do: "  #{mark} #{criterion}\n      #{reason}"
 
   defp item(mark, %{"criterion" => criterion}), do: "  #{mark} #{criterion}"

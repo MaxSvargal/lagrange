@@ -7,7 +7,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshVerify do
   (`verification/FR-1077`). Exits 0 satisfied, 1 remaining work, 2 scope
   creep, 3 cannot grade. With `--base REF`, a change the diff from REF does
   not touch and only a missing capability keeps from grading prints one
-  warning line and exits 0 (`verification/FR-1309`).
+  warning line and exits 0 (`verification/FR-1309`). The paths of a
+  contract's `non_goals` are matched against the diff from REF, by default
+  the project's base ref (`verification/FR-1220`).
 
       mix gatehouse.openspec.ash_verify <change>
       mix gatehouse.openspec.ash_verify <change> --base main

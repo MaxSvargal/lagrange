@@ -27,7 +27,13 @@
 
 ## 4. Creep
 
-- [ ] 4.1 Write `verification/FR-1220/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_creep_test.exs`; red while creep sees added facts only. Then extend `ash_verify/creep.ex` with `modified`, `removed`, `non_goal` and `escape_hatch` items and `notes`, add `--base REF` and the changed paths of design D7 to `mix gatehouse.openspec.ash_verify`, and add the new sections to `ash_verify/output.ex`. Verify S1 to S4, `ash_verify_test.exs` and `ash_verify_scenarios_test.exs`. Fault-injection plan: compare properties on the union of keys; S1 still passes and a baseline written before 1.1 (fewer keys) turns a kept fact into `modified`, which a row added to S1 catches. Second: let `*` cross a `/`; S3's negative row `lib/shop/billing/sub/x.ex` against `lib/*/billing/*.ex` fails. Oracle: an escape-hatch rule that skips untouched resources by contract name only passes S4 and fails a fixture where only a fact of the resource is in the delta. {tokens: 45000}
+- [x] 4.1 Write `verification/FR-1220/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_creep_test.exs`; red while creep sees added facts only. Then extend `ash_verify/creep.ex` with `modified`, `removed`, `non_goal` and `escape_hatch` items and `notes`, add `--base REF` and the changed paths of design D7 to `mix gatehouse.openspec.ash_verify`, and add the new sections to `ash_verify/output.ex`. Verify S1 to S4, `ash_verify_test.exs` and `ash_verify_scenarios_test.exs`. Fault-injection plan: compare properties on the union of keys; S1 still passes and a baseline written before 1.1 (fewer keys) turns a kept fact into `modified`, which a row added to S1 catches. Second: let `*` cross a `/`; S3's negative row `lib/shop/billing/sub/x.ex` against `lib/*/billing/*.ex` fails. Oracle: an escape-hatch rule that skips untouched resources by contract name only passes S4 and fails a fixture where only a fact of the resource is in the delta. {tokens: 45000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/creep.ex:116 -- compares the union of the keys, not those the baseline holds
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_creep_test.exs -- "is judged on the keys the baseline holds too"
+  Fault-injection: packages/gatehouse/lib/gatehouse/glob.ex:31 -- `*` crosses a `/`
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_creep_test.exs -- "`*` stays within a segment and `**` crosses any number"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/creep.ex:85 -- the implicit filter reads added facts only
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_creep_test.exs -- "is no creep when a listed module answers it as implicit"
 
 ## 5. Coverage registry
 

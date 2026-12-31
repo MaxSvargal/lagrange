@@ -11,7 +11,16 @@ defmodule Gatehouse.OpenSpec.AshVerify do
 
   @compile {:no_warn_undefined, [Ash.Domain.Info]}
 
-  alias Gatehouse.OpenSpec.AshVerify.{Claims, Creep, Facts, Implicit, Scenarios, Vocabulary}
+  alias Gatehouse.OpenSpec.AshVerify.{
+    ChangeFiles,
+    Claims,
+    Creep,
+    EscapeHatches,
+    Facts,
+    Implicit,
+    Scenarios,
+    Vocabulary
+  }
 
   @defaults [
     domains: nil,
@@ -84,8 +93,8 @@ defmodule Gatehouse.OpenSpec.AshVerify do
 
   @doc """
   `{result, exit_code}` for `contract` against `actual` and `baseline`.
-  Scenario verdicts, isolation, foreign claims, baseline age and the
-  capability probes arrive in `opts`; nothing here runs or reads.
+  Scenario verdicts, isolation, baseline age, the capability probes and what
+  `Creep.measure/4` compares arrive in `opts`; nothing here runs or reads.
   """
   @spec evaluate(String.t(), map(), map(), map() | nil, keyword()) :: {map(), 0..3}
   def evaluate(change, contract, actual, baseline, opts \\ []) do
@@ -93,7 +102,6 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       capabilities(contract, Keyword.get(opts, :capabilities, default_capabilities()))
 
     {remaining, satisfied} = Claims.evaluate(contract, actual)
-    scope = Creep.measure(contract, actual, baseline, opts)
     scenarios = scenarios(contract, Keyword.get(opts, :scenario_verdicts))
     order_dependent = Enum.map(Keyword.get(opts, :order_dependent, []), &"scenario:#{&1}")
 
@@ -104,25 +112,25 @@ defmodule Gatehouse.OpenSpec.AshVerify do
            scenarios.passed -- order_dependent},
         else: {[], scenarios.passed}
 
-    result = %{
-      "change" => change,
-      "remaining_work" => remaining ++ scenarios.failed ++ isolation_work,
-      "satisfied" => satisfied ++ passed,
-      "order_dependent" => order_dependent,
-      "unconfirmed" => Enum.map(Keyword.get(opts, :unconfirmed, []), &"scenario:#{&1}"),
-      "scope_creep" => scope.items,
-      "scope_creep_foreign" => scope.foreign,
-      "scope_creep_vocabulary" => scope.vocabulary,
-      "scope_creep_known" => scope.known,
-      "baseline_age_days" => Keyword.get(opts, :baseline_age_days),
-      "implicit" => opts |> Keyword.get(:implicit, []) |> Enum.sort(),
-      "missing_capabilities" => missing,
-      "unknown_capabilities" => unknown,
-      "ungraded_keys" => Vocabulary.ungraded_keys(contract),
-      "unknown_resources" => Vocabulary.unknown_resources(contract, actual),
-      "states_nothing" => Vocabulary.states_nothing?(contract),
-      "ungradeable" => scenarios.ungradeable
-    }
+    result =
+      contract
+      |> Creep.measure(actual, baseline, opts)
+      |> Map.merge(%{
+        "change" => change,
+        "remaining_work" => remaining ++ scenarios.failed ++ isolation_work,
+        "satisfied" => satisfied ++ passed,
+        "order_dependent" => order_dependent,
+        "unconfirmed" => Enum.map(Keyword.get(opts, :unconfirmed, []), &"scenario:#{&1}"),
+        "baseline_age_days" => Keyword.get(opts, :baseline_age_days),
+        "implicit" => opts |> Keyword.get(:implicit, []) |> Enum.sort(),
+        "missing_capabilities" => missing,
+        "unknown_capabilities" => unknown,
+        "ungraded_keys" => Vocabulary.ungraded_keys(contract),
+        "unknown_resources" => Vocabulary.unknown_resources(contract, actual),
+        "states_nothing" => Vocabulary.states_nothing?(contract),
+        "ungradeable" =>
+          scenarios.ungradeable ++ Creep.unread_paths(contract, opts[:changed_paths])
+      })
 
     {result, code(result, Keyword.get(opts, :strict, false))}
   end
@@ -204,10 +212,10 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   """
   @spec grade(String.t(), keyword(), keyword()) :: {map(), 0..3}
   def grade(change, settings, opts \\ []) do
-    dir = change_dir(settings, change)
-    contract = load_contract!(dir)
+    dir = ChangeFiles.dir(settings, change)
+    contract = ChangeFiles.contract!(dir)
     probes = settings[:capabilities]
-    previous = previous_grade(settings, change)
+    previous = ChangeFiles.previous_grade(settings, change)
 
     {verdicts, isolation} =
       case capabilities(contract, probes) do
@@ -226,25 +234,38 @@ defmodule Gatehouse.OpenSpec.AshVerify do
           {%{}, %{order_dependent: [], unconfirmed: []}}
       end
 
-    record_grade(settings, change, previous, verdicts)
+    ChangeFiles.record_grade(settings, change, previous, verdicts)
     actual = Keyword.get_lazy(opts, :actual, fn -> state(settings) end)
+    resources = settings |> domains() |> Facts.resources()
 
     evaluate(
       change,
       contract,
       actual,
-      load_baseline(dir),
+      ChangeFiles.baseline(dir),
       strict: opts[:strict] == true,
       order_dependent_is_work: opts[:order_dependent_is_work] == true,
       capabilities: probes,
       scenario_verdicts: verdicts,
       order_dependent: isolation.order_dependent,
       unconfirmed: isolation.unconfirmed,
-      foreign_claims: foreign_claims(settings, change),
-      implicit: Implicit.ids(settings[:implicit], Facts.resources(domains(settings)), actual),
-      baseline_age_days: baseline_age_days(dir)
+      foreign_claims: ChangeFiles.foreign_claims(settings, change),
+      implicit: Implicit.ids(settings[:implicit], resources, actual),
+      changed_paths: changed_paths(contract, settings, opts),
+      escape_hatches: resources |> Enum.map(&elem(&1, 1)) |> EscapeHatches.list(),
+      baseline_age_days: ChangeFiles.baseline_age_days(dir)
     )
     |> untouched({change, dir, contract}, settings, opts)
+  end
+
+  # `--base`, by default the project's base ref (`verification/FR-1220`).
+  defp changed_paths(contract, settings, opts) do
+    if Creep.non_goal_paths(contract) != [] do
+      root = settings[:root]
+
+      with {:ok, changes} <- Gatehouse.Base.changes(root, opts[:base] || Gatehouse.Base.ref(root)),
+           do: {:ok, Enum.map(changes, &elem(&1, 1))}
+    end
   end
 
   # `verification/FR-1309`: with `--base`, a change whose only reason it
@@ -305,96 +326,8 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   @doc "Writes the change's `.baseline.json` from `actual`, returning its path."
   @spec snapshot(String.t(), keyword(), map()) :: Path.t()
   def snapshot(change, settings, actual) do
-    path = Path.join(change_dir(settings, change), ".baseline.json")
+    path = Path.join(ChangeFiles.dir(settings, change), ".baseline.json")
     File.write!(path, Gatehouse.OpenSpec.AshVerify.Output.pretty(actual))
     path
-  end
-
-  defp change_dir(settings, change) do
-    dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:openspec]), change)
-    if File.dir?(dir), do: dir, else: Mix.raise("no such change: #{dir}")
-  end
-
-  defp load_contract!(dir) do
-    path = Path.join(dir, "contract.yaml")
-
-    if !File.exists?(path) do
-      Mix.raise("""
-      no contract.yaml in #{dir}
-
-      A change graded by this task declares what it intends to change. A
-      change that touches no Ash resource and states no requirement belongs
-      on the `lagrange-minimal` schema and is not graded here.
-      """)
-    end
-
-    case Gatehouse.OpenSpec.Contract.yaml(File.read!(path)) do
-      {:ok, nil} -> %{}
-      {:ok, map} when is_map(map) -> map
-      {:ok, _} -> Mix.raise("#{path} must be a YAML mapping")
-      {:error, reason} -> Mix.raise("#{path} is not valid YAML: #{inspect(reason)}")
-    end
-  end
-
-  defp load_baseline(dir) do
-    case File.read(Path.join(dir, ".baseline.json")) do
-      {:ok, body} -> JSON.decode!(body)
-      {:error, _} -> nil
-    end
-  end
-
-  defp grade_path(settings, change),
-    do: Path.join([settings[:root], ".loop/runs", "#{change}.scenarios.json"])
-
-  defp previous_grade(settings, change) do
-    with {:ok, body} <- File.read(grade_path(settings, change)),
-         {:ok, %{} = previous} <- JSON.decode(body) do
-      previous
-    else
-      _ -> %{}
-    end
-  end
-
-  defp record_grade(settings, change, previous, verdicts) do
-    path = grade_path(settings, change)
-    File.mkdir_p!(Path.dirname(path))
-
-    current = Map.new(verdicts, fn {id, verdict} -> {id, grade_word(verdict)} end)
-    File.write!(path, Gatehouse.OpenSpec.AshVerify.Output.pretty(Map.merge(previous, current)))
-  end
-
-  defp grade_word(:passed), do: "passed"
-  defp grade_word({word, _reason}), do: Atom.to_string(word)
-
-  defp foreign_claims(settings, change) do
-    changes = Gatehouse.OpenSpec.Tree.changes_dir(settings[:openspec])
-
-    [Path.join(changes, "*/contract.yaml"), Path.join(changes, "archive/*/contract.yaml")]
-    |> Enum.flat_map(&Path.wildcard/1)
-    |> Enum.map(&{&1 |> Path.dirname() |> Path.basename(), &1})
-    |> Enum.reject(&(elem(&1, 0) == change))
-    |> Enum.flat_map(fn {owner, path} ->
-      case YamlElixir.read_from_file(path) do
-        {:ok, %{} = contract} -> [{owner, contract}]
-        _ -> []
-      end
-    end)
-    |> Creep.foreign_claims()
-  end
-
-  defp baseline_age_days(dir) do
-    path = Path.join(dir, ".baseline.json")
-
-    with true <- File.exists?(path),
-         {out, 0} <-
-           System.cmd("git", ["log", "-1", "--format=%ct", "--", Path.basename(path)],
-             cd: dir,
-             stderr_to_stdout: true
-           ),
-         {seconds, _} <- Integer.parse(String.trim(out)) do
-      div(System.os_time(:second) - seconds, 86_400)
-    else
-      _ -> nil
-    end
   end
 end
