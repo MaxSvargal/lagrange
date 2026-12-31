@@ -84,7 +84,10 @@
   same merge on three texts, keeping a task's ticked side only where the other
   side left it as the base had it. After a merge, a landing calls
   `Gatehouse.MergeDrivers.regenerate/3` on the merged tree to rewrite each
-  `merge=regenerate` file from its writer and commit it into the merge.
+  `merge=regenerate` file from its writer and commit it into the merge. Its
+  guards judge the range with those files as main has them, so a branch may
+  carry regenerated files, `contract.md` pages among them; an edit beside a
+  page's generated region is judged as any other (`landing/FR-017`).
 - `mix check` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts

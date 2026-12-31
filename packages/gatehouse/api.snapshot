@@ -246,6 +246,7 @@ fun Gatehouse.MergeDrivers.ash_sections/2
 fun Gatehouse.MergeDrivers.check/2
 fun Gatehouse.MergeDrivers.config/1
 fun Gatehouse.MergeDrivers.main/1
+fun Gatehouse.MergeDrivers.put_back/3
 fun Gatehouse.MergeDrivers.regenerate/2
 fun Gatehouse.MergeDrivers.regenerate/3
 fun Gatehouse.MergeDrivers.register/2

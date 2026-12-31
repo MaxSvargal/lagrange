@@ -18,6 +18,7 @@ defmodule Ops.LandTest do
   # protects: coding-loop/FR-256
   # protects: coding-loop/FR-10242
   # protects: landing/FR-012
+  # protects: landing/FR-017
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -42,6 +43,7 @@ defmodule Ops.LandTest do
     if [ "$1" = gatehouse.step ] && [ -f "#{dir}/real_guards" ]; then
       ERL_LIBS="#{Path.expand("../..", Application.app_dir(:gatehouse))}/lib" exec "#{System.find_executable("mix")}" "$@"
     fi
+    [ "$1" = gatehouse.openspec.ash_sync ] && perl -pi -e 's/stale/current/' frozen/contract.md
     if [ "$1" = check ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
       g="git --git-dir=#{dir}/origin.git"
       new=$($g commit-tree -p refs/heads/main -m again 'refs/heads/main^{tree}')
@@ -491,6 +493,26 @@ defmodule Ops.LandTest do
 
     assert {{:ok, %{landed: [{"lane/frozen", _}], red: []}}, _} = ship(ctx, ["lane/frozen"], [])
     assert git(ctx.origin, ["show", "main:frozen/a"]) == "person"
+  end
+
+  @tag scenario: "landing/FR-017/S1"
+  test "ship: a page the lane regenerated lands as its writer writes it", ctx do
+    page = &"#{&2}\n<!-- ash-derived:start -->\n#{&1}\n<!-- ash-derived:end -->\n"
+    put(ctx.main, ".gitattributes", "frozen/contract.md merge=regenerate\n")
+    put(ctx.main, "frozen/contract.md", page.("stale", "# Page"))
+    guarded(ctx)
+    branch(ctx, "lane/region", %{"frozen/contract.md" => page.("by the lane", "# Page")})
+    branch(ctx, "lane/beside", %{"frozen/contract.md" => page.("by the lane", "# Reworded")})
+
+    {{:ok, report}, _} =
+      Gatehouse.Config.with_scoped(:mix, ctx.opts[:mix], fn ->
+        ship(ctx, ["lane/region", "lane/beside"], [])
+      end)
+
+    assert [{"lane/region", _sha}] = report.landed
+    assert git(ctx.origin, ["show", "main:frozen/contract.md"]) == page.("current", "# Page")
+    assert [{"lane/beside", why}] = report.red
+    assert why =~ "readonly: frozen/contract.md needs a commit of the person"
   end
 
   # guards: landing/FR-010

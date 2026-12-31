@@ -5,6 +5,7 @@
 # protects: landing/FR-014 - a host without room never makes a branch red.
 # protects: landing/FR-015 - a range without a held path lands before its slow checks, never before its tests.
 # protects: landing/FR-016 - a test main already fails refuses no landing, a new red still does.
+# protects: landing/FR-017 - what a lane wrote in a generated file neither refuses its landing nor reaches main.
 # Plain ExUnit: each case lands real branches of a bare remote; `mix format` is the real one, the other steps' `mix` is a stub.
 defmodule Gatehouse.HotfixLandBatchTest do
   use ExUnit.Case, async: true
@@ -47,7 +48,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     case "$1" in
       format) exec #{System.find_executable("mix")} format ;;
       write_gen) ls lib > gen.txt; if grep -rq BROKEN lib; then echo writer: no lib/red.ex table; exit 1; fi ;;
-      gatehouse.openspec.ash_sync) sed -i s/stale/current/ contract.md ;;
+      gatehouse.openspec.ash_sync) perl -pi -e s/stale/current/ contract.md ;;
       compile) [ -x #{dir}/on_compile ] && #{dir}/on_compile; exit 0 ;;
       gatehouse.heavy) echo run-7 ;;
       gatehouse.affected) red=$(grep -rl FAILS test) || exit 0
@@ -276,6 +277,37 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert show(ctx, "test/a_test.exs") == "assert A.n() == 0\n"
   end
 
+  @tag scenario: "landing/FR-017/S1"
+  test "a generated region of a protected page lands as its writer writes it", ctx do
+    pages!(ctx)
+    lane!(ctx, "lane/hand", %{"contract.md" => page("by hand"), "gen.txt" => "by hand\n"})
+
+    assert {:ok, _lines} = land(ctx, ~w(lane/hand))
+
+    assert show(ctx, "contract.md") == page("current")
+    assert show(ctx, "gen.txt") == "a.ex\n"
+  end
+
+  @tag scenario: "landing/FR-017/S2"
+  test "an edit beside the region stays out by its page, also when main moved the region", ctx do
+    pages!(ctx)
+    lane!(ctx, "lane/beside", %{"contract.md" => page("stale", "reworded")})
+    lane!(ctx, "lane/both", %{"contract.md" => page("by hand", "reworded")})
+    lane!(ctx, "lane/other", %{"frozen/a" => "agent\n"})
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    main!(ctx, %{"contract.md" => page("stale, by main")})
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(lane/beside lane/both lane/other lane/one))
+
+    for {lane, path} <- [beside: "contract.md", both: "contract.md", other: "frozen/a"] do
+      line = Enum.find(lines, "", &(&1 =~ "RED lane/#{lane}: guards"))
+      assert line =~ "readonly: #{path} needs a commit of the person"
+    end
+
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
+    assert show(ctx, "contract.md") == page("current, by main")
+  end
+
   @tag scenario: "landing/FR-011/S1"
   test "a dry run answers with one line per branch and pushes nothing", ctx do
     b = "defmodule B do\n  def n, do: 1\nend\n"
@@ -472,6 +504,21 @@ defmodule Gatehouse.HotfixLandBatchTest do
     refute GitFixture.git!(ctx.remote, ["branch", "--contains", red]) =~ "main"
   end
 
+  # On main, a protected page whose region a writer owns.
+  defp pages!(ctx) do
+    File.touch!(Path.join(ctx.tmp_dir, "real_guards"))
+
+    main!(ctx, %{
+      ".gitattributes" => "gen.txt merge=regenerate\ncontract.md merge=regenerate\n",
+      ".gatehouse.exs" =>
+        ~s([merge_writers: [{"gen.txt", ["write_gen"]}], readonly: ["frozen/**", "contract.md"]]\n),
+      "contract.md" => page("stale")
+    })
+  end
+
+  defp page(region, beside \\ "By hand."),
+    do: "# Page\n\n#{beside}\n\n<!-- ash-derived:start -->\n#{region}\n<!-- ash-derived:end -->\n"
+
   defp settings(land),
     do: ~s([land: [prove: ["mix", "prepush"], #{land}], readonly: ["frozen/**"]]\n)
 
@@ -485,7 +532,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
   end
 
   defp main!(ctx, files) do
-    main = clone!(ctx.tmp_dir, ctx.remote, "main")
+    main = clone!(ctx.tmp_dir, ctx.remote, "main-#{System.unique_integer([:positive])}")
     for {rel, body} <- files, do: GitFixture.put!(main, rel, body)
     GitFixture.commit!(main, "main")
     GitFixture.git!(main, ["push", "-q", "origin", "HEAD:main"])

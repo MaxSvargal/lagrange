@@ -4,15 +4,15 @@ defmodule Ops.Ship do
   lands on `main` the moment it alone merges onto the current `origin/main`
   with the repository's merge drivers and compiles: no heavy check runs
   before a landing. In a throwaway detached tree on the fetched
-  `origin/main` it merges the branch, rewrites the generated files
-  (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
-  and runs `mix compile`; when the branch changes a project's migrations
+  `origin/main` it merges the branch, fetches deps after a lock change and runs
+  `mix compile`; the commit hook's two guards judge the range as an agent's work
+  (`landing/FR-012`) with the generated files as main has them, and their writers
+  rewrite those (`landing/FR-017`); when the branch changes a project's migrations
   (`priv/repo/*migrations/`), that project's test helper builds their
   chain on a scratch database (`mix test --exclude test`, the test kit's
   template build) and a red names the migration it broke at
   (`coding-loop/FR-10242`); it commits the regenerated Ash sections
-  (`gates/FR-2000`), then the static steps (`gates/FR-1992`) and the commit
-  hook's two guards as an agent's work (`landing/FR-012`); a green
+  (`gates/FR-2000`), then the static steps (`gates/FR-1992`); a green
   head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
@@ -26,6 +26,7 @@ defmodule Ops.Ship do
   caller's checkout.
   """
 
+  alias Gatehouse.Githooks
   alias Gatehouse.MergeDrivers
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.OpenSpec.{LaneNew, Tasks}
@@ -154,13 +155,13 @@ defmodule Ops.Ship do
          main = rev(ctx.root, "origin/main"),
          :ok <- tree(ctx, main),
          :ok <- merge(ctx, branch),
-         :ok <- regenerate(ctx, main),
          :ok <- deps(ctx, main),
          :ok <- compile(ctx, branch),
+         :ok <- guards(ctx, main, branch),
+         :ok <- regenerate(ctx, main),
          :ok <- chain(ctx, main),
          :ok <- ash_sections(ctx),
-         :ok <- static(ctx, branch),
-         :ok <- guards(ctx, main, branch) do
+         :ok <- static(ctx, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
   end
@@ -416,15 +417,14 @@ defmodule Ops.Ship do
     end
   end
 
-  # A fresh clone names no hooks (`landing/FR-010`).
-  defp hooks(root) do
-    Gatehouse.Githooks.install(root)
-    :ok
-  end
-
+  # A fresh clone names no hooks (`landing/FR-010`) and an older one runs older drivers.
   defp fetch(ctx) do
-    case cmd(ctx.root, ["fetch", "--prune", "origin"], ctx.env) do
-      {_, 0} -> hooks(ctx.root)
+    with {_, 0} <- cmd(ctx.root, ["fetch", "--prune", "origin"], ctx.env),
+         :ok <- Githooks.merge_drivers(ctx.root) do
+      Githooks.install(ctx.root)
+      :ok
+    else
+      {:error, names} -> {:error, "no merge driver #{Enum.join(names, ", ")} in #{ctx.root}"}
       {out, _} -> {:error, "fetch origin failed in #{ctx.root}:\n" <> String.trim(out)}
     end
   end

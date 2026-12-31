@@ -10,9 +10,11 @@ defmodule Gatehouse.MergeDrivers do
   had it keeps the ticked side. A task changed in any other way, or on both
   sides, leaves the whole conflict marked.
 
-  `regenerate` keeps the base side so the merge goes on; `regenerate/2`
-  then rewrites each such file from its writer on the merged tree and
-  commits it in the merge. The writer of a package snapshot and of a file with
+  `regenerate` keeps the base side so the merge goes on, and merges what no writer
+  writes (`Gatehouse.MergeDrivers.Generated`);
+  a landing puts the base's copy back before it judges the branch (`put_back/3`,
+  `landing/FR-017`), and `regenerate/3` rewrites each such file from its writer on
+  the merged tree and commits it in the merge. The writer of a package snapshot and of a file with
   a generated Ash region is built in; any other is the mix task `merge_writers:` in `.gatehouse.exs` names for the
   file's glob (`coding-loop/FR-2691`).
 
@@ -21,6 +23,7 @@ defmodule Gatehouse.MergeDrivers do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.MergeDrivers.Generated
   alias Gatehouse.PackageSurface.Api
 
   @box ~r/\A(?<head>\s*- \[)(?<box>[ xX~])(?<tail>\].*)\z/s
@@ -33,7 +36,7 @@ defmodule Gatehouse.MergeDrivers do
 
   @doc """
   The git config of each driver, for a checkout whose `tasks` script is
-  `script`; the `record` (`Gatehouse.MergeDrivers.Record`,
+  `script`; the `regenerate`, `record` (`Gatehouse.MergeDrivers.Record`,
   `coding-loop/FR-961`), `po` and `bookkeeping` (`verification/FR-050`)
   scripts are its siblings.
   """
@@ -41,13 +44,14 @@ defmodule Gatehouse.MergeDrivers do
   def config(script) do
     record = Path.join(Path.dirname(script), "record_merge.exs")
     po = Path.join(Path.dirname(script), "po_merge.exs")
+    regenerate = Path.join(Path.dirname(script), "regenerate_merge.exs")
     bookkeeping = Path.join(Path.dirname(script), "bookkeeping_merge.exs")
 
     [
       {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
       {"merge.tasks.driver", "elixir #{script} %O %A %B %P %L"},
       {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
-      {"merge.regenerate.driver", "cp %O %A"},
+      {"merge.regenerate.driver", "elixir #{regenerate} %O %A %B"},
       {"merge.record.name", "generated records, the side that names the merged tree"},
       {"merge.record.driver", "elixir #{record} %O %A %B %P"},
       {"merge.po.name", "gettext catalogs, by msgctxt and msgid"},
@@ -166,6 +170,28 @@ defmodule Gatehouse.MergeDrivers do
          :ok <- run_writers(dir, rest, env) do
       commit(dir, paths, env)
     end
+  end
+
+  @doc """
+  Puts each `merge=regenerate` file that a commit since `before` changed back as
+  `before` holds it, committed as `regenerate/3` commits, so nobody judges or lands
+  what a branch wrote in it (`landing/FR-017`). A file with a generated Ash region
+  whose text outside the region differs from `before`'s stays as it is.
+  """
+  @spec put_back(Path.t(), String.t(), [{String.t(), String.t() | nil}]) ::
+          :ok | {:error, String.t()}
+  def put_back(dir, before, env) do
+    {:ok, paths} = generated(dir, before)
+
+    back =
+      for path <- paths,
+          {held, 0} <- [git(dir, ["show", "#{before}:#{path}"], env)],
+          Generated.frame(held) == Generated.frame(File.read!(Path.join(dir, path))) do
+        File.write!(Path.join(dir, path), held)
+        path
+      end
+
+    commit(dir, back, env)
   end
 
   @ash_subject "specs: regenerate Ash sections"
