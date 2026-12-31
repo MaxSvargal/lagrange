@@ -8648,7 +8648,9 @@ At the first tick after a loop ends `failed` that no rule of
 recorded events: `transient` when it ended on an OOM kill or a signal, a turn
 or unit timeout, a harness fault, a gate that ended on the environment or on
 load, a preflight refusal with exit 75, or a fault the platform attributes to
-the host (`coding-loop/FR-499`); `merits` otherwise. A `transient` loop SHALL
+the host (`coding-loop/FR-499`), or when the platform ended it and no work of
+the change failed; `unrecorded` when no event names a cause; `merits` otherwise
+(`coding-loop/FR-12496`). A `transient` loop SHALL
 start again from its branch, under the usual limits, claims and holds, after a
 backoff of 10 minutes that doubles with each retry up to 60 minutes, at most
 `health: [failed_retries:]` times (default 2) per change and class. A `merits`
@@ -8656,7 +8658,8 @@ loop, or a `transient` one past its retries, SHALL be parked with one inbox
 item addressed to the orchestrator that names the change, the class, the
 first line of the last error, the changes waiting on it, and a recommended
 answer: `mix lagrange.loop run CHANGE --from RUN` for `transient`, an SCR or a
-task edit for `merits`. A failed loop SHALL never be left with neither a
+task edit for `merits`. An `unrecorded` loop SHALL start again once, as a
+`transient` one, and then be parked as a platform fault. A failed loop SHALL never be left with neither a
 pending retry nor an open item. A change whose newest loop ended `failed` or
 `stalled` past its retries (`coding-loop/FR-665`, `coding-loop/FR-478`) SHALL
 keep its item and SHALL start again from that loop's branch once the base
@@ -8951,8 +8954,9 @@ The loop store SHALL carry an index for each filter its read actions use on
 `events`, `holds`, `task_runs`, `loops` and `items`, created by a migration that
 is a no-op where the index exists. Once per UTC day the watch tick SHALL remove,
 in the database, the events older than 14 days that no waiting, running or
-stalled run owns, the items closed over 7 days ago (a digest item stays, it keeps
-its commit single) and the holds lifted over 14 days ago.
+stalled run owns and that are no cause of a failed loop whose change has not
+converged since (`coding-loop/FR-12496`), the items closed over 7 days ago (a
+digest item stays, it keeps its commit single) and the holds lifted over 14 days ago.
 
 #### Scenario: the hot reads scan an index {#coding-loop/FR-10236/S1}
 - **GIVEN** the loop store after its migrations, with `enable_seqscan` off
@@ -11465,3 +11469,77 @@ Under `task_gate: :end` a task whose Verify text holds no `mix test` command SHA
 - **GIVEN** a task with a `mix test` command after Verify that names another test file beside it
 - **WHEN** the task is checked
 - **THEN** only the command runs
+
+### Requirement: `coding-loop/FR-12498` - a busy loop command runs on a build of its own dependencies
+
+When no seat compiles the build of a `mix lagrange.loop` command, `lagrange-mix` SHALL run it on the newest cached build
+of the repository whose dependencies are those of the checkout's `mix.lock`, and on no other. With no such build the
+command SHALL wait for a seat, and its message SHALL name the dependencies it found no build of. A command that never
+waits for a seat (`coding-loop/FR-2170`: the read-only ones, `mix help` and the prunes of this machine) SHALL run on such a
+build too, a read-only loop command first on the checkout's own `_build` when its stamps name the checkout's HEAD and
+`mix.lock`; with neither it SHALL run on the newest cached build of any tree and say so on stderr. The cache SHALL keep
+the newest build on main's `mix.lock` beside its four newest builds, at most one build more.
+
+#### Scenario: a build of other dependencies is not taken {#coding-loop/FR-12498/S1}
+- **GIVEN** every seat busy and a cached build of the repository on another `mix.lock`
+- **WHEN** `mix lagrange.loop gc` runs with no wait allowed
+- **THEN** it exits 75, names the dependencies of the checkout's `mix.lock`, and nothing ran on that build
+
+#### Scenario: the newest build of the same dependencies is taken {#coding-loop/FR-12498/S2}
+- **GIVEN** every seat busy, a newer cached build on another `mix.lock` and two older ones on the checkout's
+- **WHEN** `mix lagrange.loop gc` runs
+- **THEN** it runs on the newer of the two
+
+#### Scenario: a read-only command answers at once {#coding-loop/FR-12498/S3}
+- **GIVEN** every seat busy and a cached build on another `mix.lock`
+- **WHEN** `mix lagrange.loop status` runs, then again with a cached build on the checkout's `mix.lock`, then again with a fresh `_build`
+- **THEN** the first runs on the other build with a line on stderr, the second on the fitting build and the third on the checkout's own, both silent, and no seat is asked
+
+#### Scenario: the build of main outlives newer ones {#coding-loop/FR-12498/S4}
+- **GIVEN** two old cached builds on main's `mix.lock` and four newer ones of other trees
+- **WHEN** a seat sends a build of a fifth tree
+- **THEN** the cache holds its four newest builds and the newer of the two on main's `mix.lock`
+
+### Requirement: `coding-loop/FR-12496` - a change is parked only when its own work failed
+
+The watch SHALL park a change for a person or the orchestrator only when the
+change's own work failed: a crash of class `change` whose error is not the
+host's, a `stalled` or `refused` verdict, or a run withdrawn for a reason that
+is not the platform's. A loop that a hold, a dependency, a moved base, a task
+done or gone on the base, a newer loop, a run past its wait, a dead delivery, a
+duplicate start or the host ended SHALL count as `transient` when no such
+failure stands beside it: the watch starts the change again once the cause is
+gone, within `health: [failed_retries:]` and the ceiling of `coding-loop/FR-570`,
+and files no item before those are used. The reading SHALL hold for loops that
+ended before it: an open item it no longer justifies closes at the next tick.
+A failed loop whose events name no cause SHALL start again at most once; when
+the next one ends with no cause too, one orchestrator item SHALL call it a
+platform fault and name the loop and the missing record. One tick SHALL start at
+most the free turns of the machine's limit, however many changes are due. Every
+path that ends a loop `failed` SHALL record its reason, and the daily prune SHALL
+keep that record until a later loop of the change converges.
+
+#### Scenario: a loop the platform ended starts again {#coding-loop/FR-12496/S1}
+- **GIVEN** change `c` with an open item `failed:c:merits`, whose loop failed only by a run withdrawn as "retried on a moved base", "done on main at SHA", "held by its dependency x, which has not landed" or "its loop was superseded by loop N", or by a crash on "permission denied" or "git reset timed out"
+- **WHEN** the watch ticks
+- **THEN** the item closes and none opens, and `c` starts at once after a withdrawal, after the backoff after a crash of the host, and when `x` landed after the hold on `x`
+
+#### Scenario: a failure of the change's own work asks once {#coding-loop/FR-12496/S2}
+- **GIVEN** change `c` whose loop holds a crash in its own code, a verdict `stalled` or `refused`, or a run withdrawn as "settled: the task cannot be built as written", beside a run withdrawn as "done on main at SHA"
+- **WHEN** the watch ticks twice
+- **THEN** `c` is not started and one item `failed:c:merits` stands
+
+#### Scenario: no recorded cause is a platform fault after one start {#coding-loop/FR-12496/S3}
+- **GIVEN** change `c` whose loop failed with no event that names a cause
+- **WHEN** the watch ticks 11 minutes later, and the loop it starts fails with no cause too
+- **THEN** `c` started once, and one orchestrator item `failed:c:unrecorded` names the second loop and the missing record and recommends no edit of `c`
+
+#### Scenario: many due changes start no storm {#coding-loop/FR-12496/S4}
+- **GIVEN** five changes the platform ended, all due, and a limit of 2 turns with none in use
+- **WHEN** the watch ticks
+- **THEN** it starts 2 and the other 3 wait on the limit; a change the platform ended three times in a row with `failed_retries` 2 is not started and has one orchestrator item
+
+#### Scenario: the cause outlives the prune {#coding-loop/FR-12496/S5}
+- **GIVEN** a failed loop of `c` with a withdrawal and a turn event, both 20 days old
+- **WHEN** the daily prune runs, then a later loop of `c` converges and the prune runs the next day
+- **THEN** the first prune removes the turn alone and the second removes the withdrawal
