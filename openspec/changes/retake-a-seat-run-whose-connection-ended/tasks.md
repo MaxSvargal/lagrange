@@ -3,7 +3,7 @@
 - [x] 1.1 Write `deployment/FR-12312/S1` to `S5` first in `packages/lagrange_host/test/loop_host_mix_test.exs`, then keep the result of a mix run by its ticket and answer `--rejoin` in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`, and rejoin, start again once and end with 75 in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix`. {tokens: 60000} {tier: standard}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_mix_test.exs` is green on a machine with `flock`.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:880 -- a lost connection is not joined again
-  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs:373 -- a connection that ends ends no run
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs:363 -- a connection that ends ends no run
 
 ## 2. Two alarms that named no fault
 
