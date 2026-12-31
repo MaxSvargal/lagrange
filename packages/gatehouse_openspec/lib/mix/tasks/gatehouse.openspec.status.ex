@@ -102,16 +102,20 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     blocking
   end
 
-  # verification/FR-1102: the `Gatehouse.Refusal` key of each finding.
-  defp fix_key(:missing), do: "status.missing"
-  defp fix_key({:unreadable, _why}), do: "status.unreadable"
-  defp fix_key(:off_vocabulary), do: "status.renamed"
-  defp fix_key(:unknown), do: "status.unknown"
-  defp fix_key(:draft_with_work), do: "status.draft_with_work"
-  defp fix_key("operator marker"), do: "status.operator_marker"
-  defp fix_key("change status"), do: "status.agent_approval"
-  defp fix_key("dependency chains"), do: "status.chain_ceiling"
-  defp fix_key("inferred dependency"), do: "status.inferred_dependency"
+  @doc false
+  # verification/FR-1102: the `Gatehouse.Refusal` key of each verdict and rule.
+  @spec fix_key(atom() | {:unreadable, String.t()} | String.t()) :: String.t()
+  def fix_key(:missing), do: "status.missing"
+  def fix_key({:unreadable, _why}), do: "status.unreadable"
+  def fix_key(:off_vocabulary), do: "status.renamed"
+  def fix_key(:unknown), do: "status.unknown"
+  def fix_key(:draft_with_work), do: "status.draft_with_work"
+  def fix_key("operator marker"), do: "status.operator_marker"
+  def fix_key("change metadata"), do: "status.metadata"
+  def fix_key("change status"), do: "status.agent_approval"
+  def fix_key("dependency chains"), do: "status.chain_ceiling"
+  def fix_key("inferred dependency"), do: "status.inferred_dependency"
+  def fix_key(_kind), do: "status.other"
 
   defp print_waiting(rows) do
     Mix.shell().info("open work:")

@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-12282/S1
+    test: test/gatehouse/open_spec/refusal_fix_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12282/S2
+    test: test/gatehouse/open_spec/refusal_fix_test.exs
+    app: gatehouse_openspec

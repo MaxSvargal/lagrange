@@ -5,6 +5,7 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
   import Gatehouse.OpenSpec.TreeFixture
 
   alias Gatehouse.Refusal
+  alias Mix.Tasks.Gatehouse.Openspec.Status
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -149,6 +150,37 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
       ])
 
     assert output =~ "fix: run `mix gatehouse.openspec.status --fix`"
+  end
+
+  @tag scenario: "verification/FR-12282/S1"
+  test "a metadata finding ends the status list with its fix line", %{tmp_dir: root} do
+    config(root, [])
+    change(root, "held", %{"tasks.md" => "## 1. A\n\n- [ ] 1.1 Rotate the key {hold: }\n"})
+
+    output =
+      assert_refusal(task(root, "gatehouse.openspec.status", ["--list"]), ["status.metadata"])
+
+    assert output =~ "`{hold: }` with no reason"
+  end
+
+  # The rules are read from the source, so a new one is walked with the rest.
+  @tag scenario: "verification/FR-12282/S2"
+  test "every kind of finding of the status check has a fix line" do
+    rules =
+      for file <- ~w(status inferred_dependencies),
+          source = File.read!(Path.expand("../../../lib/gatehouse/open_spec/#{file}.ex", __DIR__)),
+          [rule] <- Regex.scan(~r/rule: "([^"]+)"/, source, capture: :all_but_first),
+          uniq: true,
+          do: rule
+
+    assert "change metadata" in rules
+    assert "inferred dependency" in rules
+
+    verdicts = [:missing, {:unreadable, "why"}, :off_vocabulary, :unknown, :draft_with_work]
+    keys = Enum.map(verdicts ++ rules ++ ["a new rule"], &Status.fix_key/1)
+
+    assert Enum.uniq(keys) -- Refusal.keys() == []
+    assert List.last(keys) == "status.other"
   end
 
   @tag scenario: "verification/FR-1102/S1"
