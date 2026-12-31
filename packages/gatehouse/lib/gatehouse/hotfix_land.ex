@@ -38,6 +38,8 @@ defmodule Gatehouse.HotfixLand do
             tests rehearse refetch tree_check push prove)a
   @batch ~w(batch deps regenerate format openspec prove)a
   @proofs ~w(deps regenerate compile format ash_sections static guards openspec)a
+  # What a merge of other files cannot turn red.
+  @by_file ~w(format ash_sections static)a
   @tries 3
   @lost 75
   @codes %{
@@ -178,7 +180,8 @@ defmodule Gatehouse.HotfixLand do
       merged: [],
       skipped: [],
       apart: false,
-      told: []
+      told: [],
+      proved: nil
     }
 
     if batch?(opts), do: alone(root, fn -> walk(plan(opts), ctx) end), else: walk(plan(opts), ctx)
@@ -213,7 +216,7 @@ defmodule Gatehouse.HotfixLand do
     case step(step, ctx) do
       {:ok, line, ctx} ->
         say(line)
-        walk(rest, ctx)
+        walk(again(step, rest, ctx), ctx)
 
       {:done, line, ctx} ->
         say(line)
@@ -246,6 +249,34 @@ defmodule Gatehouse.HotfixLand do
           {:error, code(step)}
         end
     end
+  end
+
+  # A main that moved under a proved HEAD costs only the proofs its merge can turn red: none when the
+  # tree stays the same, and not the per-file ones when the two sides share no file and no root file,
+  # which holds the rules of the checks, moved.
+  defp again(:merge, rest, %{proved: {base, head}} = ctx) do
+    theirs = paths(ctx.root, base, ctx.ref)
+
+    cond do
+      rev(ctx.root, "HEAD^{tree}") == rev(ctx.root, head <> "^{tree}") ->
+        say("proved: the tree is the one proved before the merge")
+        rest -- [:tests, :rehearse | @proofs]
+
+      Enum.any?(theirs, &(Path.dirname(&1) == ".")) or
+          theirs -- paths(ctx.root, base, head) != theirs ->
+        rest
+
+      true ->
+        say("proved: the two sides share no file, so #{Enum.join(@by_file, ", ")} hold")
+        rest -- @by_file
+    end
+  end
+
+  defp again(_step, rest, _ctx), do: rest
+
+  defp paths(root, from, to) do
+    {out, 0} = git(root, ["diff", "--name-only", "--no-renames", from, to])
+    String.split(out, "\n", trim: true)
   end
 
   # A dry run's answer: one line per branch, a merged one with its own commits and the tests that cover them.
@@ -464,8 +495,7 @@ defmodule Gatehouse.HotfixLand do
       if fast_forward?(ctx.root, ctx.ref),
         do: {:ok, "fast-forward: HEAD holds #{ctx.ref} at #{short(old)}", %{ctx | old: old}},
         else:
-          {:moved, "NOT-FF: #{ctx.ref} moved to #{short(old)}, which HEAD lacks",
-           %{ctx | old: old}}
+          {:moved, "NOT-FF: #{ctx.ref} moved to #{short(old)}, which HEAD lacks", moved(ctx, old)}
     end
   end
 
@@ -490,12 +520,14 @@ defmodule Gatehouse.HotfixLand do
 
       {out, _status} ->
         with {:ok, old} when old != ctx.old <- fetch(ctx) do
-          {:moved, "push: #{ctx.ref} moved to #{short(old)}", %{ctx | old: old}}
+          {:moved, "push: #{ctx.ref} moved to #{short(old)}", moved(ctx, old)}
         else
           _ -> {:error, "push: #{ctx.remote} refused HEAD:main", out}
         end
     end
   end
+
+  defp moved(ctx, old), do: %{ctx | old: old, proved: {ctx.old, rev(ctx.root, "HEAD")}}
 
   defp branch(root) do
     case git(root, ["symbolic-ref", "--short", "-q", "HEAD"]) do
