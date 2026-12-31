@@ -1,6 +1,7 @@
-schema: lagrange
+schema: lagrange-minimal
 created: 2026-12-31
 status: draft
+skip_specs: false
 metric: nightly_prune_lanes_left lower
 level: process
 depends_on: []

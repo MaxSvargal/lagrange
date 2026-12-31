@@ -2,7 +2,8 @@
 
 On 2026-12-30 the host's nightly `lagrange-seat-prune` was cut at its hour
 with 564 lane worktrees standing (MEASURED, user journal: `lagrange` took
-30 minutes, `resher` never ended). Each worktree cost a full first-parent
+30 minutes, `resher` never ended; the seat's hour is bounded at
+`packages/gatehouse/lib/gatehouse/seat/prune.ex:23`). Each worktree cost a full first-parent
 listing of the base (0.65 s), a `git cherry` for an unlanded one (up to
 10 s), a cold `git status` (up to 70 s) and a size count (up to 8.5 s), and
 every line waited for the whole judgment. 44 landed lanes were refused for
