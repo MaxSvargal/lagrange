@@ -1,19 +1,28 @@
 defmodule Lagrange.Config do
   @moduledoc """
   The application environment as the platform reads it (`testing/FR-025`).
-  Compiled for `:test`, a value a test set with the test kit's `with_config/2` is
+  Compiled for `:test`, or under `config :lagrange_resource, test_kit: true` (`testing/FR-056`),
+  a value a test set with the test kit's `with_config/2` is
   read first, through `LagrangeTestKit.Config`, from the calling process or a
-  process along its owner chain, then from the `async: false` test that set it; compiled for
-  any other environment, the application environment alone. A `:lagrange_kernel` key
+  process along its owner chain, then from the `async: false` test that set it; compiled
+  otherwise, the application environment alone. A `:lagrange_kernel` key
   falls back to the same key under `:lagrange_platform` for one pin.
   """
   @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
-  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
+  @overlay Mix.env() == :test or Application.compile_env(:lagrange_resource, :test_kit, false)
+
+  @doc false
+  @spec overlay?() :: boolean()
+  def overlay?, do: @overlay
+
+  if @overlay do
+    @kit LagrangeTestKit.Config
+
     defp lookup(app, key) do
-      case LagrangeTestKit.Config.override(app, key) do
+      case apply(@kit, :override, [app, key]) do
         :error -> Application.fetch_env(app, key)
         :unset -> :error
         found -> found

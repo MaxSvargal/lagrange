@@ -1,0 +1,24 @@
+route mix precommit: check-178 1200 s + transport 2 s = 1202 s (0 held, 0 queued, 3 heavy seats, load 12.1/24)
+lane-gate: seat 1 of resher runs tree 5384a55d1945e5e047eb27dd7fb402496675cb9a in lagrange-runs.slice as lagrange-lane-gate-resher-1
+Running ExUnit with seed: 402211, max_cases: 16
+
+..............................
+
+  1) test the registry of company resources has one row per resource (ResherTest.Fixtures.RegistryTest)
+     test/support/fixtures/registry_test.exs:86
+     Assertion with == failed
+     code:  assert missing == []
+     left:  [Resher.Integrations.Connection]
+     right: []
+     stacktrace:
+       test/support/fixtures/registry_test.exs:91: (test)
+
+....................
+Finished in 212.4 seconds (180.1s async, 32.3s sync)
+
+Result: 5255/5257 passed, 375 excluded
+Failed: 2 tests
+** (Mix) the suite failed in: test-r0+12
+fails alone: test/support/fixtures/registry_test.exs:86 (test-r0+12, rank 3), test/suite/serial_reasons_test.exs:20 (test-r0+12, rank 5)
+the lanes left the machine or checkout unclean:
+  priv/static/assets/: a test wrote it into the checkout; build under System.tmp_dir!/0

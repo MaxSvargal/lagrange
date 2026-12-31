@@ -6,13 +6,18 @@ The test kit for an application on `lagrange_app`. Depend on it for tests only:
 {:lagrange_test_kit, "~> 0.1", only: :test}
 ```
 
-and turn on the readers' test switch in `config/test.exs`, naming each port's
+and turn on the readers' test switches in `config/test.exs`, naming each port's
 behaviour:
 
 ```elixir
 config :lagrange_app, test_kit: true
+config :lagrange_resource, test_kit: true
 config :lagrange_test_kit, ports: [mailer: MyApp.Mailer]
 ```
+
+`lagrange_resource`'s switch makes `Lagrange.Config` read a test's `with_config/2` value
+wherever the product builds the package as a dependency (`testing/FR-056`). Without a switch
+`use LagrangeTestKit.DataCase` raises and names the missing line.
 
 Start the suite with `LagrangeTestKit.start_platform(product: MyApp.Product)` in
 `test/test_helper.exs`, under the mix alias `test: "test --no-start"`, and declare your

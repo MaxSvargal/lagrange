@@ -51,6 +51,11 @@ defmodule Lagrange.Loop.Gate do
   @stopped ~r/^lane-gate: .* ran over its wall time of (\d+) s; stopped\s*$/
   @timed_out 124
   @result ~r/^\s*(?:Failed: .+|.*\b[1-9]\d* failures?\b.*)$/
+  @failure ~r/^\s*\d+\) \S.* \(\S+\)\s*$/
+  @location ~r/^\s*(\S+\.exs):(\d+)\s*$/
+  @alone ~r/([^\s,()]+\.exs):(\d+)/
+  @unclean "the lanes left the machine or checkout unclean:"
+  @left ~r/^\s+(\S+): (?:a test wrote it into the checkout;.*|links back into the checkout)\s*$/
   @finished ~r/^\s*Finished in ([\d.]+) seconds/
   @heavy_wait :timer.minutes(60)
   # Two hours of work after the two hours `lagrange-mix` waits for a seat at most.
@@ -819,7 +824,9 @@ defmodule Lagrange.Loop.Gate do
   (`gates/FR-035`). A red whose test template does not build is one `migrations`
   finding naming its migration, never a harness fault (`coding-loop/FR-10242`). A red
   whose JSON lines name no failing step takes its
-  findings from the gate's summary line, else from a compile failure, else
+  findings from the gate's summary line, else from the suite's own red and the
+  paths its tests left in the checkout (`coding-loop/FR-811`,
+  `coding-loop/FR-812`), else from a compile failure, else
   ends `environment: :harness` with the output's tail (`coding-loop/FR-525`):
   `:slot` when it ends with errors on dependencies and `:seat_output` when a
   check seat ran it (`coding-loop/FR-796`). A stop at the wall time is read
@@ -917,7 +924,7 @@ defmodule Lagrange.Loop.Gate do
         true -> {findings, environment}
       end
 
-    names = findings |> Enum.map(& &1.step) |> Enum.uniq()
+    names = names(findings, failing, out)
 
     skipped =
       for [name] <- Regex.scan(@skipped, String.replace(out, @ansi, ""), capture: :all_but_first),
@@ -938,8 +945,20 @@ defmodule Lagrange.Loop.Gate do
     end
   end
 
+  # A suite red that names its failed lanes keeps their names beside its tests (`coding-loop/FR-811`).
+  defp names([%{step: "test", file: file} | _], [], out) when is_binary(file) do
+    case out |> plain() |> lanes_red() do
+      nil -> ["test"]
+      red -> [red.step]
+    end
+  end
+
+  defp names(findings, _failing, _out), do: findings |> Enum.map(& &1.step) |> Enum.uniq()
+
+  defp plain(out), do: out |> String.replace(@ansi, "") |> String.split("\n")
+
   defp put_red_step(check, out) do
-    case out |> String.replace(@ansi, "") |> String.split("\n") |> red_step() do
+    case out |> plain() |> red_step() do
       nil -> check
       red -> Map.put(check, :red_step, red)
     end
@@ -1080,7 +1099,7 @@ defmodule Lagrange.Loop.Gate do
   end
 
   defp unnamed(out) do
-    lines = out |> String.replace(@ansi, "") |> String.split("\n")
+    lines = plain(out)
 
     case lines |> Enum.flat_map(&summarized/1) |> List.last() do
       names when is_list(names) ->
@@ -1089,6 +1108,7 @@ defmodule Lagrange.Loop.Gate do
       nil ->
         cond do
           Regex.match?(@no_deps, out) -> {[], :slot}
+          (red = suite_red(lines) ++ unclean(lines)) != [] -> {red, nil}
           Regex.match?(@compile_failed, out) -> {[agent_finding("compile", tail(out))], nil}
           Enum.any?(lines, &Regex.match?(@seat_start, &1)) -> {[], :seat_output}
           red = red_step(lines) -> {[agent_finding(red.step, red.message)], nil}
@@ -1096,6 +1116,57 @@ defmodule Lagrange.Loop.Gate do
         end
     end
   end
+
+  # `coding-loop/FR-811`: the tests the suite names on its last `fails alone:` line, else each failure it printed.
+  defp suite_red(lines) do
+    printed = failures(lines)
+
+    case for "fails alone: " <> tests <- lines,
+             [_ | _] = found <- [Regex.scan(@alone, tests)],
+             do: found do
+      [_ | _] = named ->
+        for [_, file, line] <- List.last(named) do
+          at = {file, String.to_integer(line)}
+
+          test_finding(
+            at,
+            Enum.find_value(printed, "fails alone", &(elem(&1, 0) == at && elem(&1, 1)))
+          )
+        end
+
+      _ ->
+        for {at, message} <- printed, do: test_finding(at, message)
+    end
+  end
+
+  defp failures([head, place | _] = lines) do
+    with true <- Regex.match?(@failure, head),
+         [_, file, line] <- Regex.run(@location, place) do
+      block = lines |> Enum.take(@tail) |> Enum.take_while(&(String.trim(&1) != ""))
+      [{{file, String.to_integer(line)}, Enum.join(block, "\n")} | failures(tl(lines))]
+    else
+      _ -> failures(tl(lines))
+    end
+  end
+
+  defp failures(_lines), do: []
+
+  # `coding-loop/FR-812`: each path a test left in the checkout.
+  defp unclean(lines) do
+    lines
+    |> Enum.drop_while(&(not String.ends_with?(String.trim(&1), @unclean)))
+    |> Enum.drop(1)
+    |> Enum.take_while(&(&1 =~ ~r/^\s+\S/))
+    |> Enum.flat_map(fn line ->
+      case Regex.run(@left, line) do
+        [_, path] -> [test_finding({path, nil}, String.trim(line))]
+        nil -> []
+      end
+    end)
+  end
+
+  defp test_finding({file, line}, message),
+    do: %{agent_finding("test", message) | file: file, line: line}
 
   defp summarized(line) do
     case Regex.run(@summary, String.trim(line), capture: :all_but_first) do

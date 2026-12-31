@@ -21,14 +21,16 @@ defmodule Lagrange.Loop.MainStatic do
 
   @doc """
   The files of `findings` when every finding names a file and none is in
-  `touched`, else `nil`.
+  `touched`, else `nil`. A failing test is the diff's wherever its file lies
+  (`coding-loop/FR-811`).
   """
   @spec outside([map()], [String.t()]) :: [String.t()] | nil
   def outside([_ | _] = findings, touched) do
     files = Enum.map(findings, &(&1[:file] || &1["file"]))
 
-    if Enum.all?(files, &(is_binary(&1) and String.trim_leading(&1, "./") not in touched)),
-      do: Enum.uniq(files)
+    if not Enum.any?(findings, &((&1[:step] || &1["step"]) == "test")) and
+         Enum.all?(files, &(is_binary(&1) and String.trim_leading(&1, "./") not in touched)),
+       do: Enum.uniq(files)
   end
 
   def outside(_findings, _touched), do: nil

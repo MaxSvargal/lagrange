@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The kit's cases refuse a product whose `lagrange_resource` reads no test values, and name `config :lagrange_resource, test_kit: true` for `config/test.exs` (`testing/FR-056`). Affects: a product on `lagrange_resource` adds that line and recompiles the package.
 - `LagrangeTestKit.start/1` preloads the modules of the started applications only; an application that is loaded and never started (credo, sbom) no longer holds its code in each test VM.
 - Where Docker does not answer, the kit starts the installed PostgreSQL of the pinned image's major version, shared by the account's runs and stopped when idle (`testing/FR-12209`).
 - A template build whose error names a lost database connection and no refusal of the server is built once more by the same run; a second loss ends the run with an error that names the seat (`testing/FR-12200`).
