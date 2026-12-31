@@ -68,7 +68,9 @@ defmodule LagrangeHost.LoopHostMixTest do
         printf '{"step":"run%s"}\n' "$n" > .gatehouse/reds.jsonl; exit 1 ;;
       compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" deps/dep/include && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"
         echo hrl > deps/dep/include/h.hrl && mkdir -p "_build/${MIX_ENV:-dev}/lib/dep" &&
-        ln -s ../../../../deps/dep/include "_build/${MIX_ENV:-dev}/lib/dep/include"; exit 0 ;;
+        ln -s ../../../../deps/dep/include "_build/${MIX_ENV:-dev}/lib/dep/include"
+        mkdir -p packages/app/priv && echo tool > packages/app/priv/tool &&
+        ln -s ../../../../packages/app/priv "_build/${MIX_ENV:-dev}/lib/app/priv"; exit 0 ;;
     esac
     exit 3
     """,
@@ -1411,6 +1413,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert [build] = Path.wildcard(Path.join(dir, "cache/demo/build-*-dev"))
     assert File.read!(Path.join(build, "_build/dev/lib/app/ebin/a.beam")) == "beam\n"
     assert File.read!(Path.join(build, "_build/dev/lib/dep/include/h.hrl")) == "hrl\n"
+    assert File.read!(Path.join(build, "_build/dev/lib/app/priv/tool")) == "tool\n"
 
     assert log(dir) =~
              "local mix do deps.loadpaths --no-deps-check --no-compile + lagrange.loop health " <>

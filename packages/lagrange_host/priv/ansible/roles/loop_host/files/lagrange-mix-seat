@@ -93,7 +93,15 @@ git update-ref -d refs/lagrange-mix/result
 if [ -n "$back" ] && [ "$code" = 0 ]; then
   menv=dev
   for e in ${envs[@]+"${envs[@]}"}; do case "$e" in MIX_ENV=*) menv="${e#MIX_ENV=}" ;; esac; done
-  tar -czf "$out/build.tgz" -C "$root/$dir" "_build/$menv" || code=1
+  # The build links the `priv` of a project of the tree as `../../../../packages/APP/priv`: its files go along at that
+  # path, or a command that runs on the build elsewhere finds none (deployment/FR-1676/S4). `deps` goes on its own.
+  top="$(cd "$root/$dir" && pwd -P)"
+  privs=()
+  for link in "$top/_build/$menv"/lib/*/priv; do
+    [ -L "$link" ] && priv="$(cd "$link" 2> /dev/null && pwd -P)" || continue
+    case "$priv" in "$top"/deps/*) ;; "$top"/*) privs+=("${priv#"$top"/}") ;; esac
+  done
+  tar -czf "$out/build.tgz" -C "$top" "_build/$menv" ${privs[@]+"${privs[@]}"} || code=1
   [ -z "$deps" ] || [ ! -d "$root/deps" ] || tar -czf "$out/deps.tgz" -C "$root" deps || code=1
 fi
 exit "$code"
