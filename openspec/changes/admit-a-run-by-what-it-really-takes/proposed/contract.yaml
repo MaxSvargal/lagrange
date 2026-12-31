@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-12301/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12301/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12301/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12301/S4
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12307/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12307/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12307/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_anon_test.exs
+    app: lagrange_host
+  - id: testing/FR-12282/S1
+    test: packages/gatehouse/test/gatehouse/heavy_run/room_group_test.exs
+    app: gatehouse
+  - id: testing/FR-12282/S2
+    test: packages/gatehouse/test/gatehouse/heavy_run/room_group_test.exs
+    app: gatehouse
