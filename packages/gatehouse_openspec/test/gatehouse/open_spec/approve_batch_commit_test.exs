@@ -112,6 +112,25 @@ defmodule Gatehouse.OpenSpec.ApproveBatchCommitTest do
     assert out(root, ~w(status --porcelain)) == ""
   end
 
+  @tag scenario: "verification/FR-9172/S1"
+  test "an edit and a note beside the proposal are not in the person's commit", %{root: root} do
+    propose(root, "a", 1)
+    put(root, "openspec/changes/a/tasks.md", "- [ ] 1.1 A task written before the approval\n")
+    commit(root, "tasks")
+    put(root, "openspec/changes/a/tasks.md", "- [ ] 1.1 An edit nobody committed\n")
+    put(root, "openspec/changes/a/notes.md", "a note\n")
+
+    assert {:ok, %{approved: ["a"], commit: sha}} = approve(root, ~w(a))
+
+    assert Enum.sort(files(root, sha)) == [
+             "openspec/changes/a/.openspec.yaml",
+             "openspec/changes/a/contract.yaml",
+             "openspec/changes/a/proposed/contract.yaml"
+           ]
+
+    assert "openspec/changes/a/notes.md" in files(root, "HEAD~1")
+  end
+
   @tag scenario: "verification/FR-9172/S2"
   test "--check names the refusal of a gate that is red for both together", ctx do
     %{root: root, runs: runs} = ctx
