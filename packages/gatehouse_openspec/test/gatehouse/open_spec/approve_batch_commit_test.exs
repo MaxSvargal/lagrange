@@ -115,9 +115,9 @@ defmodule Gatehouse.OpenSpec.ApproveBatchCommitTest do
   @tag scenario: "verification/FR-9172/S1"
   test "an edit and a note beside the proposal are not in the person's commit", %{root: root} do
     propose(root, "a", 1)
-    put(root, "openspec/changes/a/tasks.md", "- [ ] 1.1 A task written before the approval\n")
+    put(root, "openspec/changes/a/tasks.md", "- [ ] 1.1 A task of the change {tier: deep}\n")
     commit(root, "tasks")
-    put(root, "openspec/changes/a/tasks.md", "- [ ] 1.1 An edit nobody committed\n")
+    put(root, "openspec/changes/a/tasks.md", "- [ ] 1.1 An edit nobody committed {tier: deep}\n")
     put(root, "openspec/changes/a/notes.md", "a note\n")
 
     assert {:ok, %{approved: ["a"], commit: sha}} = approve(root, ~w(a))
