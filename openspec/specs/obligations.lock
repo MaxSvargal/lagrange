@@ -3234,6 +3234,12 @@ deployment/FR-12308	80ed2098b928
 	deployment/FR-12308/S4	954feeedea7e
 deployment/FR-12309	02324cc8b111
 	deployment/FR-12309/S1	91d6e970c4e4
+deployment/FR-12312	17609a176607
+	deployment/FR-12312/S1	563b43e61692
+	deployment/FR-12312/S2	e35556c7f5d2
+	deployment/FR-12312/S3	ca3f5139ff36
+	deployment/FR-12312/S4	2736c3cc23b4
+	deployment/FR-12312/S5	8c6e78caa829
 deployment/FR-145	6dbbc2b86626
 	deployment/FR-145/S1	ae0342acaf10
 	deployment/FR-145/S2	13a365fe0916
@@ -3618,11 +3624,12 @@ deployment/FR-253	c7c4c0858c02
 	deployment/FR-253/S6	844c2efcf8b5
 	deployment/FR-253/S7	385fde5acc0d
 	deployment/FR-253/S8	c1f07c91e222
-deployment/FR-255	0cd33953edaf
+deployment/FR-255	c3a209cbc4ff
 	deployment/FR-255/S1	b2e91c88e7b3
 	deployment/FR-255/S2	9a9e4a8aff74
 	deployment/FR-255/S3	10419325a339
 	deployment/FR-255/S4	57ce0695765f
+	deployment/FR-255/S5	f8580dbead57
 deployment/FR-256	23e680b2fd39
 	deployment/FR-256/S1	49aac6f77011
 	deployment/FR-256/S2	7b4d82a23a39
@@ -8725,10 +8732,11 @@ verification/FR-1253	14382cc6036e
 	verification/FR-1253/S3	f0230b618bf1
 verification/FR-1254	79abc8c67d96
 	verification/FR-1254/S1	91f8a3b91267
-verification/FR-1271	18add5572908
+verification/FR-1271	487beb3c7fa6
 	verification/FR-1271/S1	b9c1a728664f
 	verification/FR-1271/S2	f5516084339b
 	verification/FR-1271/S3	1088d499257d
+	verification/FR-1271/S4	2f9d9b584eb7
 verification/FR-1272	96cb4f677c1b
 	verification/FR-1272/S1	33a4eeb7fa25
 	verification/FR-1272/S2	1622c32fbbe2

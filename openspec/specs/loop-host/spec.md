@@ -16,8 +16,9 @@ update the installed plugins, and SHALL update an installed plugin whose recorde
 under check mode SHALL run none. A command that fails SHALL NOT fail the play: the play SHALL
 print a `warning:` naming the account, the repository and the error. `mix host.probe --loop`
 SHALL print a `skill:<repository>` row per repository, `fail` when `lagrange-lane-protocol`
-is neither under the checkout's `.claude/skills/` nor in an installed plugin the checkout's
-settings enable, and `ok` otherwise.
+is neither under the checkout's `.claude/skills/`, nor in an installed plugin the checkout's
+settings enable, nor among the pinned platform's skills the loop links into each slot
+(`coding-loop/FR-10459`), and `ok` otherwise.
 
 #### Scenario: the checkout becomes the marketplace and its plugin is installed {#deployment/FR-255/S1}
 - **GIVEN** `dev1`'s checkout holds a marketplace and settings enabling one of its plugins, and the account knows no marketplace
@@ -38,6 +39,11 @@ settings enable, and `ok` otherwise.
 - **GIVEN** one account whose enabled plugin is installed and holds the skill, and another whose enabled plugin is not installed
 - **WHEN** `mix host.probe --loop` runs
 - **THEN** it prints an `ok` `skill:` row for the first and a `fail` row naming the next converge for the second
+
+#### Scenario: a checkout that deleted its copy of the platform's skill {#deployment/FR-255/S5}
+- **GIVEN** a checkout with no such skill under `.claude/skills/` and no enabled plugin, whose `deps/lagrange` ships it
+- **WHEN** `mix host.probe --loop` runs
+- **THEN** it prints an `ok` `skill:` row naming the package that holds the skill
 
 ### Requirement: `deployment/FR-256` - a loop account starts and awaits a prepush run with one command
 
