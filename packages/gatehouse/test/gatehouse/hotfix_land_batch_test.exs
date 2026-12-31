@@ -44,7 +44,8 @@ defmodule Gatehouse.HotfixLandBatchTest do
     fi
     case "$1" in
       format) exec #{System.find_executable("mix")} format ;;
-      write_gen) ls lib > gen.txt; if grep -rq BROKEN lib; then exit 1; fi ;;
+      write_gen) ls lib > gen.txt; if grep -rq BROKEN lib; then echo writer: no lib/red.ex table; exit 1; fi ;;
+      gatehouse.openspec.ash_sync) sed -i s/stale/current/ contract.md ;;
       compile) [ -x #{dir}/on_compile ] && #{dir}/on_compile; exit 0 ;;
       gatehouse.heavy) echo run-7 ;;
       gatehouse.static) if grep -rn RED lib; then exit 1; fi ;;
@@ -150,9 +151,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert line =~ "another landing holds"
     File.rm!(lock)
 
-    File.write!(Path.join(ctx.tmp_dir, "on_compile"), "#!/bin/sh\necho boom; exit 1\n")
-    File.chmod!(Path.join(ctx.tmp_dir, "on_compile"), 0o755)
-    File.write!(ctx.mix, String.replace(File.read!(ctx.mix), "; exit 0 ;;", "; exit $? ;;"))
+    compile!(ctx, "echo boom; exit 1")
     assert {{:error, 10}, lines} = land(ctx, ~w(lane/one))
     assert ["compile: red", "boom"] = Enum.take(lines, -2)
 
@@ -179,7 +178,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert {{:error, 21}, lines} = land(ctx, ~w(lane/one))
 
     assert "guards: red over the range" in lines
-    assert "gatehouse.step readonly,test_integrity" in calls(ctx)
+    assert ["deps.get --check-locked", "gatehouse.step readonly,test_integrity"] = calls(ctx)
     assert File.read!(Path.join(ctx.tmp_dir, "guard_base")) == before
     assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
   end
@@ -194,6 +193,11 @@ defmodule Gatehouse.HotfixLandBatchTest do
 
     assert "RED lane/frozen: guards: " <> why = Enum.find(lines, &(&1 =~ "RED lane/frozen"))
     assert why =~ "readonly: frozen/a needs a commit of the person"
+
+    assert "guards: red over the range: readonly: frozen/a needs" <> split =
+             Enum.find(lines, &(&1 =~ "one branch at a time"))
+
+    assert split =~ "merging one branch at a time"
     assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
     refute GitFixture.git!(ctx.remote, ["ls-tree", "-r", "--name-only", "main"]) =~ "frozen/a"
   end
@@ -202,22 +206,31 @@ defmodule Gatehouse.HotfixLandBatchTest do
   test "a person edit of a protected path lands", ctx do
     File.touch!(Path.join(ctx.tmp_dir, "real_guards"))
     lane!(ctx, "lane/frozen", %{"frozen/a" => "person\n"})
-    lane = Path.join(ctx.tmp_dir, "frozen")
-
-    GitFixture.git!(lane, [
-      "commit",
-      "-q",
-      "--amend",
-      "--author=P <p@example.com>",
-      "-m",
-      "Freeze a\n\nApproved-By: person\nApproval-Rule: instruction\n" <>
-        "Person: P <p@example.com>\nInstruction: ok\nCovers: frozen/**"
-    ])
-
-    GitFixture.git!(lane, ["push", "-q", "--force", "origin", "lane/frozen"])
+    person!(ctx, "lane/frozen", "frozen/**")
 
     assert {:ok, _lines} = land(ctx, ~w(lane/frozen))
     assert show(ctx, "frozen/a") == "person\n"
+  end
+
+  @tag scenario: "gates/FR-2000/S1", subject: "landing/FR-012/S2/a-derived-commit-after-it"
+  test "the derived commit of a batch that holds an approved test removal lands", ctx do
+    File.touch!(Path.join(ctx.tmp_dir, "real_guards"))
+    main = clone!(ctx.tmp_dir, ctx.remote, "main")
+    GitFixture.put!(main, "test/a_test.exs", "assert A.n() == 0\nassert A.n() < 1\n")
+    GitFixture.put!(main, "contract.md", "<!-- ash-derived:start -->\nstale\n")
+    GitFixture.commit!(main, "seed")
+    GitFixture.git!(main, ["push", "-q", "origin", "HEAD:main"])
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    lane!(ctx, "lane/removal", %{"test/a_test.exs" => "assert A.n() == 0\n"})
+    person!(ctx, "lane/removal", "test/**")
+
+    assert {:ok, _lines} = land(ctx, ~w(lane/one lane/removal))
+
+    assert GitFixture.git!(ctx.remote, ["log", "-1", "--format=%s", "main"]) ==
+             "Specs: regenerate Ash sections\n"
+
+    assert show(ctx, "contract.md") =~ "current"
+    assert show(ctx, "test/a_test.exs") == "assert A.n() == 0\n"
   end
 
   @tag scenario: "landing/FR-011/S1"
@@ -269,9 +282,33 @@ defmodule Gatehouse.HotfixLandBatchTest do
 
     assert {{:error, 9}, lines} = land(ctx, ~w(lane/one lane/red))
 
-    assert Enum.any?(lines, &(&1 =~ "RED lane/red: regenerate: red"))
+    assert Enum.any?(
+             lines,
+             &(&1 =~ ~r/^regenerate: red: the writer `mix write_gen` .*; merging one branch/)
+           )
+
+    assert "writer: no lib/red.ex table" in lines
+    assert Enum.any?(lines, &(&1 =~ "RED lane/red: regenerate: red: the writer `mix write_gen`"))
     assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
     assert show(ctx, "gen.txt") == "a.ex\nb.ex\n"
+  end
+
+  @tag scenario: "landing/FR-011/S2"
+  test "a compile red for the batch names its error in the split and at its branch", ctx do
+    lane!(ctx, "lane/red", %{"lib/red.ex" => "defmodule Red do\nend\n"})
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+
+    compile!(
+      ctx,
+      "[ ! -f lib/red.ex ] || { echo Compiling 2 files; echo error: no n/0; exit 1; }"
+    )
+
+    assert {{:error, 9}, lines} = land(ctx, ~w(lane/red lane/one))
+
+    assert "compile: red: error: no n/0; merging one branch at a time" in lines
+    assert "Compiling 2 files" in lines
+    assert "RED lane/red: compile: red: error: no n/0" in lines
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
   end
 
   @tag scenario: "landing/FR-014/S1"
@@ -350,6 +387,26 @@ defmodule Gatehouse.HotfixLandBatchTest do
     GitFixture.commit!(lane, name)
     GitFixture.git!(lane, ["push", "-q", "origin", branch])
     GitFixture.git!(lane, ["rev-parse", "HEAD"]) |> String.trim()
+  end
+
+  # The lane's commit, made the person's own.
+  defp person!(ctx, branch, covers) do
+    lane = Path.join(ctx.tmp_dir, Path.basename(branch))
+
+    message =
+      "Approve\n\nApproved-By: person\nApproval-Rule: instruction\n" <>
+        "Person: P <p@example.com>\nInstruction: ok\nCovers: #{covers}"
+
+    GitFixture.git!(lane, ~w(commit -q --amend) ++ ["--author=P <p@example.com>", "-m", message])
+    GitFixture.git!(lane, ["push", "-q", "--force", "origin", branch])
+  end
+
+  # The compile step runs `script` and ends with its status.
+  defp compile!(ctx, script) do
+    hook = Path.join(ctx.tmp_dir, "on_compile")
+    File.write!(hook, "#!/bin/sh\n#{script}\n")
+    File.chmod!(hook, 0o755)
+    File.write!(ctx.mix, String.replace(File.read!(ctx.mix), "; exit 0 ;;", "; exit $? ;;"))
   end
 
   defp clone!(dir, remote, name) do

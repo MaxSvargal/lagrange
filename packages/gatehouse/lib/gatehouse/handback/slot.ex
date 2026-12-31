@@ -165,7 +165,7 @@ defmodule Gatehouse.Handback.Slot do
 
   defp alive?(pid) do
     pid = String.trim(pid)
-    pid =~ ~r/^\d+$/ and match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))
+    pid =~ ~r/^\d+$/ and Gatehouse.HeavyRun.Records.alive?(pid)
   end
 
   defp git(dir, args) do

@@ -34,10 +34,10 @@ defmodule Gatehouse.HotfixLand do
     skip_tests: :boolean,
     dry_run: :boolean
   ]
-  @steps ~w(clean fetch batch merge deps regenerate compile format ash_sections static guards openspec
+  @steps ~w(clean fetch batch merge deps guards regenerate compile format ash_sections static openspec
             tests rehearse refetch tree_check push prove)a
   @batch ~w(batch deps regenerate format openspec prove)a
-  @proofs ~w(deps regenerate compile format ash_sections static guards openspec)a
+  @proofs ~w(deps guards regenerate compile format ash_sections static openspec)a
   @tries 3
   @lost 75
   @codes %{
@@ -235,7 +235,8 @@ defmodule Gatehouse.HotfixLand do
 
       {:error, line, detail} ->
         if step in @proofs and match?(%{apart: false, merged: [_, _ | _]}, ctx) do
-          say(line <> "; merging one branch at a time")
+          say(because(line, detail) <> "; merging one branch at a time")
+          if detail != "", do: say(tail(detail))
           back(ctx.root, "HEAD")
           steps = Enum.drop_while(plan(ctx.opts), &(&1 != :batch))
           walk(steps, %{ctx | apart: true, merged: [], skipped: [], told: []})
@@ -354,7 +355,7 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp step(:regenerate, ctx) do
-    case MergeDrivers.regenerate(ctx.root, ctx.old, derived_env()) do
+    case MergeDrivers.regenerate(ctx.root, ctx.old, mix_env([])) do
       :ok -> {:ok, "regenerate: generated files current on the merged tree", ctx}
       {:error, out} -> {:error, "regenerate: red", out}
       {:lost, out} -> lost(:regenerate, out)
@@ -403,7 +404,7 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp step(:ash_sections, ctx) do
-    case MergeDrivers.ash_sections(ctx.root, derived_env()) do
+    case MergeDrivers.ash_sections(ctx.root, mix_env([])) do
       :ok -> {:ok, "ash_sections: current on the merged tree", ctx}
       {:error, out} -> {:error, "ash_sections: the regeneration failed", out}
       {:lost, out} -> lost(:ash_sections, out)
@@ -573,10 +574,16 @@ defmodule Gatehouse.HotfixLand do
 
         {:error, line, detail} ->
           back(ctx.root, before)
-          finding = detail |> String.split("\n", trim: true) |> List.first("")
-          leave(ctx, branch, "RED #{branch}: #{line}: #{String.slice(finding, 0, 200)}")
+          leave(ctx, branch, "RED #{branch}: #{because(line, detail)}")
       end
     end
+  end
+
+  # The red step with the line of its output that names the failure, else its first line.
+  defp because(line, detail) do
+    lines = String.split(detail, "\n", trim: true)
+    cause = Enum.find(lines, List.first(lines), &(&1 =~ ~r/error|failed/i))
+    if cause, do: "#{line}: #{String.slice(cause, 0, 200)}", else: line
   end
 
   defp joined(%{} = ctx), do: {:cont, ctx}
@@ -588,10 +595,6 @@ defmodule Gatehouse.HotfixLand do
 
   defp lost(step, out),
     do: {:lost, "#{step}: no verdict, the host had no room or stopped it; run this again", out}
-
-  # The landing's own steps judge the commits it derives, so their commit hook runs no gate.
-  defp derived_env,
-    do: [{"MIX_ENV", Atom.to_string(Mix.env())}, {"GATEHOUSE_IN_HOOK", "1"}]
 
   defp back(root, rev) do
     {_, 0} = git(root, ["reset", "-q", "--hard", rev])

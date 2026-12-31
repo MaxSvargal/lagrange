@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `mix gatehouse.hotfix.land` runs `guards` right after the merge, before the compile, and a batch that splits prints the line that failed and the last 30 lines of the step (`landing/FR-010`). The commit of regenerated files runs no gate in its hook: a batch holding an approved test removal was refused at a commit of generated files (2026-12-31).
+- The landing lock of a live process of another account is kept: `kill -0` fails for one, so a second landing took over its lock and its worktree (`coding-loop/FR-12474`).
 - A selection whose planned wall time is longer than the time left before `GATEHOUSE_RERUNS_UNTIL` says so before its first lane and is cut into parts that each fit: one runs here, one on each other host's seat with room (`testing/FR-12281`). Under `GATEHOUSE_LOCAL_ONLY=1` this needs `GATEHOUSE_PARTS=1` in the host's gate row; without it the line is printed and all of it runs here.
 - A run stopped at its wall keeps the times and the whole-file skips of the files it finished, not their passes alone, and a `defmodule` inside a string or a `quote` of a test file no longer holds its pass back until the suite ends (`testing/FR-2045`). A pass merged by `GATEHOUSE_SHARED_PASSES` keeps the time its store recorded it, so two hosts reading each other's store still prune it (`testing/FR-2079`).
 - `mix gatehouse.hotfix.land` ends with exit 75 when the host had no room for a step, or stopped it: it splits no batch and names no branch red (`landing/FR-014`).
