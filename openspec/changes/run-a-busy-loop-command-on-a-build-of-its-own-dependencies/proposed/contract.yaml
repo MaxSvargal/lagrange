@@ -5,16 +5,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-12496/S1
+  - id: coding-loop/FR-12498/S1
     test: test/loop_host_mix_test.exs
     app: lagrange_host
-  - id: coding-loop/FR-12496/S2
+  - id: coding-loop/FR-12498/S2
     test: test/loop_host_mix_test.exs
     app: lagrange_host
-  - id: coding-loop/FR-12496/S3
+  - id: coding-loop/FR-12498/S3
     test: test/loop_host_mix_test.exs
     app: lagrange_host
-  - id: coding-loop/FR-12496/S4
+  - id: coding-loop/FR-12498/S4
     test: test/loop_host_mix_test.exs
     app: lagrange_host
   - id: deployment/FR-12313/S1

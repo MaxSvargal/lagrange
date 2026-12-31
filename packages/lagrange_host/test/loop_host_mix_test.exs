@@ -14,7 +14,7 @@
 # verification/FR-10453 the result file of a task gate reaches the seat; deployment/FR-12274 a commit made on the seat
 # carries the sender's identity, and a repository with an identity of its own keeps it there;
 # coding-loop/FR-2170 the loop's VM and its read-only commands take no fallback slot;
-# coding-loop/FR-12496 a busy loop command runs on a cached build of its own dependencies, and the cache keeps main's;
+# coding-loop/FR-12498 a busy loop command runs on a cached build of its own dependencies, and the cache keeps main's;
 # coding-loop/FR-2171 a slot past its lease no longer counts and its holder lives;
 # deployment/FR-12312 a run whose connection ends is joined again or
 # its kept result fetched, started again once when it is gone, and ended with no verdict after a second loss
@@ -726,7 +726,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.stat!(cache, time: :posix).mtime >= now
   end
 
-  @tag scenario: "coding-loop/FR-12496/S4"
+  @tag scenario: "coding-loop/FR-12498/S4"
   test "the newest build on the mix.lock of main outlives the four newest, an older one of it does not",
        %{tmp_dir: dir, work: work} do
     older = cached_build(dir, "main1", "none", 1)
@@ -943,7 +943,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "lagrange.loop watch run local-vm build #{build}/_build/dev only 1\n"
   end
 
-  @tag scenario: ["coding-loop/FR-12496/S1", "coding-loop/FR-12496/S2"]
+  @tag scenario: ["coding-loop/FR-12498/S1", "coding-loop/FR-12498/S2"]
   test "a loop command with busy seats runs on the newest build of its own dependencies, never on another",
        %{tmp_dir: dir, work: work} do
     env = one_slot(dir)
@@ -965,7 +965,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "+ lagrange.loop gc run local-vm build #{build}/_build/dev only 1\n"
   end
 
-  @tag scenario: "coding-loop/FR-12496/S3"
+  @tag scenario: "coding-loop/FR-12498/S3"
   test "a read-only command prefers its fresh own build, then one of its dependencies, and says when it has neither",
        %{tmp_dir: dir, work: work} do
     env = one_slot(dir)
