@@ -29,8 +29,8 @@ defmodule Gatehouse.Verdicts do
 
   @type verdict :: %{String.t() => term()}
 
-  @judging ~w(GATEHOUSE_ALL GATEHOUSE_CLOSURE GATEHOUSE_FLAKE_BUDGET GATEHOUSE_TIERS
-              GATEHOUSE_TIME_BUDGET GATEHOUSE_WARNS_AHEAD)
+  @judging ~w(GATEHOUSE_ALL GATEHOUSE_CLOSURE GATEHOUSE_DEFERRED GATEHOUSE_FLAKE_BUDGET
+              GATEHOUSE_TIERS GATEHOUSE_TIME_BUDGET GATEHOUSE_WARNS_AHEAD)
   @own Path.expand("../..", __DIR__)
 
   @doc "The record's absolute path for the checkout at `root`, or nil outside git."
