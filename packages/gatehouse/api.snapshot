@@ -359,6 +359,7 @@ fun Gatehouse.SourceRules.text/1
 fun Gatehouse.StaleDependents.mark/1
 fun Gatehouse.StaleDependents.mark_lib/2
 fun Gatehouse.StaticCheck.format/1
+fun Gatehouse.StaticCheck.lost?/1
 fun Gatehouse.StaticCheck.parse!/0
 fun Gatehouse.StaticCheck.parse!/1
 fun Gatehouse.StaticCheck.run/1
