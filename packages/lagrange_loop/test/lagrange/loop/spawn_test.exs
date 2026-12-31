@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.SpawnTest do
   # guards: real child processes with grandchildren under a poisoned parent env, and a source scan; the scan is the only way to see a new call site.
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureIO, only: [capture_io: 1]
   import LagrangeTestKit.Env, only: [with_env: 1]
 
   alias Lagrange.Loop.Spawn
@@ -132,6 +133,21 @@ defmodule Lagrange.Loop.SpawnTest do
 
     assert byte_size(out) < 1_100
     assert out =~ "[output capped]"
+  end
+
+  test "a text stream gets whole characters where the port cuts one, and an invalid byte replaced" do
+    script = "printf 'a\\320'; sleep 0.3; printf '\\277\\377b\\320'"
+
+    out =
+      capture_io(fn ->
+        assert {_, 0} =
+                 Spawn.cmd("bash", ["-c", script],
+                   deadline: 10_000,
+                   into: IO.stream(:stdio, :line)
+                 )
+      end)
+
+    assert out == "a\u043F\uFFFDb\uFFFD"
   end
 
   test "a missing deadline refuses before anything starts" do

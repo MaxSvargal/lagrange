@@ -65,7 +65,9 @@ defmodule Lagrange.Loop.Spawn do
   Runs `exe` as `System.cmd/3` does (`:cd`, `:env`, `:stderr_to_stdout`,
   `:into`), under `env/1`, killed with its process group after `:deadline`
   milliseconds (required; status 124) and keeping at most `:max_output` bytes
-  (`:infinity` for a stream); `:inherit` as in `env/2`.
+  (`:infinity` for a stream); `:inherit` as in `env/2`. A stream of text, as
+  `IO.stream/2` gives, gets whole characters, an invalid byte replaced: the
+  port cuts a character where its buffer ends, and that write ended the loop.
   """
   @spec cmd(String.t(), [String.t()], keyword()) :: {Collectable.t(), non_neg_integer()}
   def cmd(exe, args, opts) do
@@ -80,7 +82,7 @@ defmodule Lagrange.Loop.Spawn do
             if(opts[:stderr_to_stdout], do: [:stderr_to_stdout], else: [])
       )
 
-    {acc, fun} = Collectable.into(Keyword.get(opts, :into, ""))
+    {acc, fun} = into(Keyword.get(opts, :into, ""))
     collect(port, acc, fun, Keyword.get(opts, :max_output, @max_output))
   end
 
@@ -145,6 +147,37 @@ defmodule Lagrange.Loop.Spawn do
 
   defp seconds(ms) when is_integer(ms) and ms > 0,
     do: :erlang.float_to_binary(ms / 1000, decimals: 3)
+
+  defp into(%IO.Stream{raw: false} = stream) do
+    {acc, fun} = Collectable.into(stream)
+
+    {{acc, ""},
+     fn
+       {acc, rest}, {:cont, data} ->
+         data = rest <> data
+         cut = byte_size(data) - unfinished(data)
+         {fun.(acc, {:cont, chars(data, 0, cut)}), binary_part(data, cut, byte_size(data) - cut)}
+
+       {acc, rest}, :done ->
+         acc |> fun.({:cont, chars(rest, 0, byte_size(rest))}) |> fun.(:done)
+     end}
+  end
+
+  defp into(collectable), do: Collectable.into(collectable)
+
+  defp chars(data, from, size), do: data |> binary_part(from, size) |> String.replace_invalid()
+
+  # how many bytes at the end begin a character the next chunk ends
+  defp unfinished(data) do
+    size = byte_size(data)
+
+    Enum.find(1..min(3, size)//1, 0, fn n ->
+      match?(
+        {:incomplete, "", _},
+        :unicode.characters_to_binary(binary_part(data, size, -n))
+      )
+    end)
+  end
 
   defp collect(port, acc, fun, :infinity) do
     receive do
