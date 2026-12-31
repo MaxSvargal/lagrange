@@ -16,6 +16,7 @@ defmodule LagrangeHost.LoopHostScratchSkipTest do
 echo "mix $* in $(pwd)" >> "$STUB_LOG"
 [ -e "$(pwd)/mix-parked" ] && echo "parked: run 58bdefeb of loop 524cfbe1 waits on: blocked: task 2.1 (kept)"
 [ -e "$(pwd)/mix-fails" ] && exit 1
+[ -e "$(pwd)/mix-busy" ] && { echo "waits ${LAGRANGE_MIX_MAX_WAIT_S:-unbounded}" >> "$STUB_LOG"; exit 75; }
 [ -e "$(pwd)/mix-no-seats" ] && {
   echo "lagrange-lane-gate: no /etc/lane-gate-x.env; x has no lane-gate seats on this host, converge the loop host" >&2
   exit 2
@@ -52,6 +53,8 @@ echo "docker $*" >> "$STUB_LOG"
         {"HOME", Path.join(dir, "home")},
         {"PATH", bin <> ":" <> System.get_env("PATH")},
         {"STUB_LOG", Path.join(dir, "log")},
+        {"XDG_STATE_HOME", Path.join(dir, "state")},
+        {"LAGRANGE_MIX_MAX_WAIT_S", nil},
         {"LAGRANGE_SCRATCH_TMP", Path.join(dir, "tmp")}
       ]
     )
@@ -87,6 +90,34 @@ echo "docker $*" >> "$STUB_LOG"
     assert out =~ "<5>lagrange-scratch: skipped #{seatless} (no lane-gate seats)"
     refute out =~ "gc failed"
     assert log(dir) =~ "mix lagrange.loop gc in #{lagrange}"
+  end
+
+  test "a gc that found no seat and no build is a notice, and fails the sweep once it is missed for over a day",
+       %{tmp_dir: dir} do
+    busy = checkout(dir, "demo", ["mix.exs", "mix-busy"])
+    lagrange = checkout(dir, "lagrange", ["mix.exs"])
+    stamp = Path.join(dir, "state/lagrange/scratch-missed/demo")
+    age = fn hours -> File.touch!(stamp, System.os_time(:second) - hours * 3600) end
+
+    {out, status} = sweep(dir)
+    assert status == 0, out
+    assert out =~ "<5>lagrange-scratch: skipped #{busy} (no seat and no build for its gc)"
+    refute out =~ "gc failed"
+    assert log(dir) =~ "waits 0\n"
+    assert log(dir) =~ "mix lagrange.loop gc in #{lagrange}"
+
+    age.(23)
+    assert {_, 0} = sweep(dir)
+
+    age.(25)
+    {out, status} = sweep(dir)
+    assert status == 1, out
+    assert out =~ "<4>lagrange-scratch: no gc ran in #{busy} for over 24 h (no seat and no build)"
+
+    File.rm!(Path.join(busy, "mix-busy"))
+    assert {_, 0} = sweep(dir)
+    File.write!(Path.join(busy, "mix-busy"), "")
+    assert {_, 0} = sweep(dir)
   end
 
   describe "deployment/FR-583/S2" do
