@@ -139,7 +139,12 @@ defmodule Lagrange.Loop.Stop do
             "reap: loop #{short(loop)} holds its keys from another host; nothing reaped"
 
           true ->
-            event(root, loop, "orphaned", %{"owner" => loop.owner, "by" => "reap"})
+            event(root, loop, "orphaned", %{
+              "owner" => loop.owner,
+              "by" => "reap",
+              "reason" => "reaped by command: its owner is gone"
+            })
+
             Lagrange.Loop.Store.LoopMove.finish(loop, :failed)
             runs = for r <- Lagrange.Loop.Reap.reap(root), r.loop_id == loop.id, do: r.task
 

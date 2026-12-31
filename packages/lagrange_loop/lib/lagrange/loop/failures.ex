@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.Failures do
   in-progress change (`coding-loop/FR-2143`) whose newest code loop, refused, orphaned and slot-timed-out loops aside,
   ended `failed` outside a platform crash (`coding-loop/FR-325` restarts
   those), `held/4` reads a head: the failed loop, its class from its events
-  (`transient` or `merits`), the failed loops of that class in a row, and
+  (`transient`, `merits` or `unrecorded`), the failed loops of that class in a row, and
   the case, `:due` (the tick may start it again), `:waiting` or `:final`,
   with the wait line and the dependants' blocker text.
 
@@ -15,9 +15,12 @@ defmodule Lagrange.Loop.Failures do
   (`coding-loop/FR-12413`); a `merits` one once the base moved past the loop's commit
   or `failed_retry_hours:` passed since its last event. Either retries at
   most `failed_retries:` times in a row; past them it is due again once the
-  base moved past the newest loop's commit. `alert/4` keeps one orchestrator
+  base moved past the newest loop's commit. An `unrecorded` one, whose loop
+  names no cause, is retried once as a `transient` one. A due head only lets
+  the change start: `Lagrange.Loop.Watch.decide/2` starts at most the free
+  turns of its limit in one tick. `alert/4` keeps one orchestrator
   item per change and class (`failed:<change>:<class>`) for a waiting
-  `merits` head and a final `transient` one, and the person item of a final
+  `merits` head and a final one of another class, and the person item of a final
   `merits` head, and writes the parked item into the wait lines.
   """
   @moduledoc tier: :internal
@@ -30,7 +33,6 @@ defmodule Lagrange.Loop.Failures do
   @oom "Failed with result 'oom-kill'"
   @transient_outcomes ["harness", "capped"]
   @ended [:failed, :stalled]
-  @failures ~w(failed stopped refused stalled)
 
   @typedoc "One failed change's head."
   @type head :: %{
@@ -75,6 +77,7 @@ defmodule Lagrange.Loop.Failures do
     limit = at[:load_per_core]
     tick = %{base: base, now: now, passes: at[:passes] || [], limit: limit}
     class_of = &if(HostCheck.class(&1, limit), do: "transient", else: class(&1))
+    retries = health[:failed_retries] || 2
 
     answering = Reap.answering(for {_, [loop | _]} <- newest, do: loop.id)
 
@@ -94,7 +97,7 @@ defmodule Lagrange.Loop.Failures do
           row
           |> Enum.take_while(&(class_of.(Map.get(events, &1.id, [])) == class))
           |> length(),
-        of: health[:failed_retries] || 2,
+        of: if(class == "unrecorded", do: min(retries, 1), else: retries),
         hours: health[:failed_retry_hours] || 6
       }
 
@@ -150,27 +153,64 @@ defmodule Lagrange.Loop.Failures do
   `transient` on an OOM kill or a signal, a harness fault or turn timeout,
   a platform crash, a slot that failed to prepare, a gate or a worktree
   placement that ended on the environment, on load or with exit 75, or a
-  host cause, and when its only failures are runs the runner withdrew itself:
-  their hold is read again (`coding-loop/FR-12413`), their task is done on
-  main or they are retried (`coding-loop/FRB`); `merits` otherwise.
+  host cause, and when no work of its own failed and the platform ended it:
+  a hold, a dependency, a moved base, a newer loop or a run past its wait
+  (`coding-loop/FR-12496`); `merits` on a crash, a stalled or refused verdict or a
+  run withdrawn for any other reason; `unrecorded` when no event names a cause.
   """
   @spec class([struct()]) :: String.t()
   def class(events) do
-    if Enum.any?(events, &transient?/1) or withdrawn?(events), do: "transient", else: "merits"
+    cond do
+      Enum.any?(events, &transient?/1) or withdrawn?(events) -> "transient"
+      Enum.any?(events, &failure?/1) -> "merits"
+      true -> "unrecorded"
+    end
   end
 
   defp withdrawn?(events),
-    do: Enum.any?(events, &own_withdrawal?/1) and not Enum.any?(events, &failure?/1)
+    do: Enum.any?(events, &platform_end?/1) and not Enum.any?(events, &failure?/1)
 
-  defp own_withdrawal?(%{kind: "skipped", data: %{"withdrawn" => _, "reason" => reason}}),
-    do: Blocked.reread?(reason) or Inbox.done?(reason) or Settle.retried?(reason)
+  # The reasons of the platform's own withdrawals, beside those `Lagrange.Loop.Inbox`
+  # marks `own` and those `Blocked`, `Inbox` and `Settle` know: an event stored
+  # before the mark holds its reason alone.
+  @ends [
+    ~r/\Athe hold .+ lifted\z/,
+    ~r/\Aretried (on a moved base|after its backoff)\z/,
+    ~r/\Ait waited with no /,
+    ~r/\Aits loop (was superseded by loop |ended; re-run on current main)/,
+    ~r/\A(held by its (dependency|marker)|skipped by its marker|behind the hold of |held behind )/,
+    ~r/\A(waits on after:|answered through |moved to |its change no longer exists)/,
+    ~r/\Athe base or the change moved past its person-owned red/,
+    ~r/\Ablocked: .+; the picker takes the task again\z/s,
+    ~r/\Aits change \S+ is archived on /,
+    ~r/\Atask \S+ is in neither tasks\.md of /,
+    ~r/\A(settled: )?.+ is no longer (an open change|a task of \S+) on the base/,
+    ~r/\Asettled: .+ (is ticked on the base|is already committed at) /,
+    ~r/\Asettled: what \S+ repairs no longer stands at /,
+    ~r/\Aits run was left running by delivery /
+  ]
 
-  defp own_withdrawal?(_event), do: false
+  defp platform_end?(%{kind: "skipped", data: %{"withdrawn" => _, "own" => true}}), do: true
+
+  defp platform_end?(%{kind: "skipped", data: %{"withdrawn" => _, "reason" => reason}}),
+    do:
+      Blocked.reread?(reason) or Inbox.done?(reason) or Settle.retried?(reason) or
+        Enum.any?(@ends, &(reason =~ &1))
+
+  defp platform_end?(%{kind: "delivery_failed", data: %{"reason" => reason}}),
+    do: Enum.any?(@ends, &(reason =~ &1))
+
+  defp platform_end?(%{kind: "reaped", data: %{"to" => "failed"}}), do: true
+  defp platform_end?(%{kind: "duplicate"}), do: true
+  defp platform_end?(_event), do: false
 
   defp failure?(%{kind: "crashed"}), do: true
   defp failure?(%{kind: "verdict", data: %{"verdict" => v}}), do: v in ["stalled", "refused"]
-  defp failure?(%{kind: "loop_ended", data: %{"outcome" => o}}), do: o in @failures
-  defp failure?(%{kind: "skipped", data: %{"withdrawn" => _}} = e), do: not own_withdrawal?(e)
+
+  # An end `failed` names no cause: the crash, the verdict or the withdrawal beside it does.
+  defp failure?(%{kind: "loop_ended", data: %{"outcome" => o}}), do: o in ["stalled", "refused"]
+
+  defp failure?(%{kind: "skipped", data: %{"withdrawn" => _}} = e), do: not platform_end?(e)
   defp failure?(_event), do: false
 
   defp transient?(%{kind: "harness_fault"}), do: true
@@ -216,7 +256,7 @@ defmodule Lagrange.Loop.Failures do
         count > retries and moved? ->
           {:due, "retries now: #{tick.base} moved past its last try #{of}"}
 
-        count > retries and head.class == "transient" ->
+        count > retries and head.class != "merits" ->
           {:final,
            "#{count} retries used of #{retries}; retries again when #{moves(tick.base, head.loop.commit)}"}
 
@@ -225,7 +265,7 @@ defmodule Lagrange.Loop.Failures do
            "failed #{count} times in a row, #{retries} of #{retries} retries used; " <>
              "retries when #{moves(tick.base, head.loop.commit)} or when mix lagrange.loop resume --change #{head.change} hands it back"}
 
-        head.class == "transient" and head[:host] != nil and tick[:passes] not in [nil, []] ->
+        head.class != "merits" and head[:host] != nil and tick[:passes] not in [nil, []] ->
           case HostCheck.green(tick.passes, head.at, tick[:limit], tick.now) do
             nil ->
               {:waiting,
@@ -236,7 +276,7 @@ defmodule Lagrange.Loop.Failures do
                "retries now: the steward read the host green at #{iso(pass.inserted_at)} #{of}"}
           end
 
-        head.class == "transient" ->
+        head.class != "merits" ->
           until = DateTime.add(head.at, backoff(head, count))
 
           if DateTime.compare(tick.now, until) != :lt,
@@ -283,7 +323,7 @@ defmodule Lagrange.Loop.Failures do
   @doc """
   Keeps the items of `heads` and closes the other `failed:` items: one
   orchestrator item `failed:<change>:<class>` for a waiting `merits` head
-  and a final `transient` one, naming the class, the error's first line,
+  and a final one of another class, naming the class, the error's first line,
   the changes `dependants` lists for it and a recommended answer
   (`coding-loop/FR-570`), and one person item for a final `merits` head
   (`coding-loop/FR-665`). The heads, each parked one's lines naming its
@@ -322,6 +362,20 @@ defmodule Lagrange.Loop.Failures do
     )
   end
 
+  # `coding-loop/FR-12496`: twice no cause is a fault of the platform's record, not of the change.
+  defp item(change, %{case: :final, class: "unrecorded"} = head, dependants) do
+    run = String.slice(head.loop.id, 0, 8)
+
+    orchestrator(
+      change,
+      head,
+      dependants,
+      "a platform fault: its loops ended failed #{head.count} times in a row with no cause recorded; " <>
+        "loop #{run} holds no crash, verdict, withdrawal or host event; " <>
+        "recommended: repair the path that ended it unrecorded, #{change} itself needs no edit"
+    )
+  end
+
   defp item(change, %{case: :final} = head, _dependants) do
     run = String.slice(head.loop.id, 0, 8)
 
@@ -355,7 +409,7 @@ defmodule Lagrange.Loop.Failures do
   `openspec/changes/` with neither a pending retry nor an open `failed`
   item (`coding-loop/FR-571`): `{change, loop}`, oldest first. A
   `transient` loop always has a pending retry or an item, so only `merits`
-  ones count.
+  and `unrecorded` ones count.
   """
   @spec untriaged(Path.t()) :: [{String.t(), struct()}]
   def untriaged(root) do
@@ -379,14 +433,14 @@ defmodule Lagrange.Loop.Failures do
     events = loop_events(root, for({_, l} <- newest, do: l.id))
 
     newest
-    |> Enum.filter(fn {_, l} -> class(Map.get(events, l.id, [])) == "merits" end)
+    |> Enum.filter(fn {_, l} -> class(Map.get(events, l.id, [])) != "transient" end)
     |> Enum.reverse()
   end
 
   @doc """
   The figures of `mix lagrange.loop metrics` for each of `dates` and their
-  total (`coding-loop/FR-571`): `failed_transient` and `failed_merits`, the
-  failed code loops of the day by class; `retries_converged`, the loops of
+  total (`coding-loop/FR-571`): `failed_merits`, the failed code loops of the
+  day by their own work, and `failed_transient`, the others; `retries_converged`, the loops of
   the day that converged right after a failed loop of their change; and
   `untriaged`, the loops of `untriaged/1` that ended that day.
   """
@@ -413,7 +467,7 @@ defmodule Lagrange.Loop.Failures do
     row = fn pick ->
       %{
         "failed_transient" =>
-          Enum.count(classes, &(pick.(elem(&1, 0)) and elem(&1, 1) == "transient")),
+          Enum.count(classes, &(pick.(elem(&1, 0)) and elem(&1, 1) != "merits")),
         "failed_merits" => Enum.count(classes, &(pick.(elem(&1, 0)) and elem(&1, 1) == "merits")),
         "retries_converged" => Enum.count(retries, &pick.(elem(&1, 0))),
         "untriaged" => Enum.count(open, pick)

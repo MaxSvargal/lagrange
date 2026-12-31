@@ -363,6 +363,7 @@ defmodule Lagrange.Loop.LiveLoopTest do
     assert leases(root, "d") == []
     assert stored_outcome(a) == "failed"
     assert stored_outcome(b) == nil
+    assert [%{data: %{"reason" => "it ran beside" <> _}}] = events(a, "duplicate")
     assert File.read!(Path.join(bin, "stopped")) =~ unit
     assert live_on("c") == 1
     assert live_on("d") == 0

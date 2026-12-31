@@ -3340,6 +3340,8 @@ defmodule Lagrange.Loop.Watch do
       with {:ok, %{outcome: outcome} = loop} when outcome in [nil, :waiting] <-
              Ash.get(Loop, loop.id),
            {:ok, refs} <- keep_runs(loop) do
+        reason = "it ran beside the loop that holds its change"
+        record_unit(root, loop, "duplicate", %{"owner" => loop.owner, "reason" => reason})
         LoopMove.finish(loop, :failed)
         duplicate_item(root, loop, holding, refs)
       end

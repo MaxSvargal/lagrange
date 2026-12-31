@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.WatchFailedRetryTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Config, Inbox}
-  alias Lagrange.Loop.Store.Loop
+  alias Lagrange.Loop.Store.{Event, Loop}
   alias Lagrange.Loop.Worktree
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])})}
@@ -21,19 +21,26 @@ defmodule Lagrange.Loop.WatchFailedRetryTest do
     git!(root, ["commit", "-q", "-m", "move main"])
   end
 
-  # A code loop of `change` started at main's head that failed.
+  # A code loop of `change` started at main's head that failed on its own crash.
   defp failed!(root, change \\ "c") do
     commit = git!(root, ["rev-parse", "HEAD"])
 
-    root
-    |> then(
-      &Ash.create!(
+    loop =
+      Ash.create!(
         Loop,
-        %{repo_root: &1, changes: [change], base: "main", kind: "code", commit: commit},
+        %{repo_root: root, changes: [change], base: "main", kind: "code", commit: commit},
         action: :start
       )
+
+    data = %{"class" => "change", "error" => "** (KeyError) key :lot not found"}
+
+    Ash.create!(
+      Event,
+      %{loop_id: loop.id, repo_root: root, change: change, kind: "crashed", data: data},
+      action: :record
     )
-    |> Ash.update!(%{outcome: :failed}, action: :finish)
+
+    Ash.update!(loop, %{outcome: :failed}, action: :finish)
   end
 
   defp branch!(root, loop) do

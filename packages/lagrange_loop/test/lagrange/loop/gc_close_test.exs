@@ -40,7 +40,11 @@ defmodule Lagrange.Loop.GcCloseTest do
     assert out =~ "closed: loop #{gone.id}"
     assert out =~ "interrupted: loop #{leased.id}"
     assert %{outcome: :failed, finished_at: %DateTime{}} = Ash.get!(Loop, gone.id)
-    assert [%{data: %{"by" => "gc", "owner" => "999999"}}] = events(gone, "orphaned")
+
+    assert [%{data: %{"by" => "gc", "owner" => "999999", "reason" => reason}}] =
+             events(gone, "orphaned")
+
+    assert reason =~ "its owner is gone"
     assert %{outcome: nil} = Ash.get!(Loop, leased.id)
     assert %{outcome: nil} = Ash.get!(Loop, live.id)
   end
