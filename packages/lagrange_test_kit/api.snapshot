@@ -104,6 +104,8 @@ fun LagrangeTestKit.Owner.open/2
 fun LagrangeTestKit.Owner.owner_of/1
 fun LagrangeTestKit.Owner.value/1
 fun LagrangeTestKit.Owner.value/2
+fun LagrangeTestKit.Property.runs/0
+fun LagrangeTestKit.Property.runs/2
 fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.own_count/2
@@ -171,6 +173,7 @@ module LagrangeTestKit.Laws
 module LagrangeTestKit.Load
 module LagrangeTestKit.Mutants
 module LagrangeTestKit.Owner
+module LagrangeTestKit.Property
 module LagrangeTestKit.Queries
 module LagrangeTestKit.Refusals
 module LagrangeTestKit.Scope

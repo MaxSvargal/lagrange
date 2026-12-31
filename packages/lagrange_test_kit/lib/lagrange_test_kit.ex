@@ -99,6 +99,12 @@ defmodule LagrangeTestKit do
       example: "test/lagrange_test_kit/load_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Property, :runs, 0},
+      practice: "declared-tiers",
+      replaces: [],
+      example: "test/lagrange_test_kit/property_tier_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Owner, :allow, 2},
       practice: "explicit-collaborators",
       replaces: [:put_env],

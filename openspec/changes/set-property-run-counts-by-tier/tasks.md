@@ -4,7 +4,9 @@
 
 ## 1. Helper
 
-- [ ] 1.1 The kit offers a property helper that returns the run count by gate tier for a DB-backed check (`testing/FR-1474`).
+- [x] 1.1 The kit offers a property helper that returns the run count by gate tier for a DB-backed check (`testing/FR-1474`).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/property.ex:14 -- every gate runs 100 cases
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/property_tier_test.exs -- "precommit runs fewer cases than prepush, and nightly more"
 - [ ] 1.2 The helper states the check's deadline in work done (`testing/FR-1475`).
 
 ## 2. Acceptance

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.Property` gives a property that touches the database its run count by gate, from `LAGRANGE_GATE`: 25 cases in precommit, 100 in prepush, 500 nightly, or a pinned count with a reason (`testing/FR-1474`).
 - `LagrangeTestKit.start/1` preloads the modules of the started applications only; an application that is loaded and never started (credo, sbom) no longer holds its code in each test VM.
 - Where Docker does not answer, the kit starts the installed PostgreSQL of the pinned image's major version, shared by the account's runs and stopped when idle (`testing/FR-12209`).
 - A template build whose error names a lost database connection and no refusal of the server is built once more by the same run; a second loss ends the run with an error that names the seat (`testing/FR-12200`).
