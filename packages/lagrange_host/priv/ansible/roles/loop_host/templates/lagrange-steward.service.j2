@@ -13,6 +13,8 @@ ExecCondition={{ lagrange_steward_run }} mix lagrange.loop steward --check
 ExecStart={{ lagrange_steward_run }} mix lagrange.loop steward --policy {{ lagrange_steward_etc }}/steward.exs --units {{ lagrange_health_units_dir }} --no-land
 # A mix the pass starts itself ends at once with no cached build and no free check seat (coding-loop/FR-2170).
 Environment=LAGRANGE_MIX_MAX_WAIT_S=0
+# A push of the unit waits for the mirror's forward: a background one ends with the unit's cgroup (deployment/FR-1935).
+Environment=LAGRANGE_FORWARD_WAIT=1
 SuccessExitStatus=75
 TimeoutStartSec=45min
 NoNewPrivileges=false

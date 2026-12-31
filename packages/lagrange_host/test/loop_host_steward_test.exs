@@ -145,6 +145,17 @@ exit 0
     refute timer =~ ~r/OnUnitActiveSec|OnCalendar/
   end
 
+  # A oneshot unit's end kills what its cgroup still runs: a forward left in the background never reaches the check
+  # host, and the seat then refuses the landing's own main as an unknown base.
+  @tag scenario: "deployment/FR-1935/S1"
+  test "a unit that pushes main waits for the mirror's forward", %{tmp_dir: dir} do
+    {out, 0} = converge(dir, %{"LAGRANGE_MIRROR" => "/srv/git/lagrange.git"})
+
+    for name <- ~w(lagrange-landing@ lagrange-steward) do
+      assert files(dir)["units/#{name}.service"] =~ "\nEnvironment=LAGRANGE_FORWARD_WAIT=1\n", out
+    end
+  end
+
   @tag scenario: "coding-loop/FR-366/S2"
   test "the steward's environment and files name no production host or key", %{tmp_dir: dir} do
     {out, 0} = converge(dir, %{"LAGRANGE_MIRROR" => "/srv/git/lagrange.git"})

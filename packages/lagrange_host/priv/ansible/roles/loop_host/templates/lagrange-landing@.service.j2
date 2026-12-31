@@ -13,6 +13,8 @@ ExecCondition={{ lagrange_steward_run }} mix lagrange.loop steward --check
 ExecStart={{ lagrange_steward_run }} mix lagrange.loop steward --land --repo %i --policy {{ lagrange_steward_etc }}/steward.exs
 # Each step of the landing waits this long for room on a busy host.
 Environment=LAGRANGE_MIX_MAX_WAIT_S={{ lagrange_landing_max_wait_s }}
+# A push of the unit waits for the mirror's forward: a background one ends with the unit's cgroup (deployment/FR-1935).
+Environment=LAGRANGE_FORWARD_WAIT=1
 SuccessExitStatus=75
 TimeoutStartSec={{ lagrange_landing_wall }}
 NoNewPrivileges=false

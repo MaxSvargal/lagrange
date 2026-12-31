@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A landing's push reaches the check hosts before its unit ends: the landing and steward units wait for the mirror's forward (`deployment/FR-1935`).
 - With every check seat busy a loop command of `lagrange-mix` runs only on a cached build with the dependencies of its checkout's `mix.lock`, else it waits and names the missing build (`coding-loop/FR-2170`): on 2026-12-31 the hourly `mix lagrange.loop gc` fell to a build of an older platform, which refused the host's settings. The read-only commands take the checkout's own fresh `_build` first and name on stderr a build of another tree. The cache keeps the newest build on main's `mix.lock` beside its four newest. A `gc` of `lagrange-scratch` that finds no seat and no build is a notice, and fails the unit once it is missed for over 24 hours (`deployment/FR-583`). Converge the loop hosts to apply it.
 - A mix run on a check host is no longer lost with its ssh connection (`deployment/FR-12312`): `lagrange-mix` joins the run again or fetches the result the host kept, starts a run that is gone again once, and after a second loss ends with 75, no verdict, where it ended with 255. Each run has an ssh connection of its own. On 2026-12-31 a run of 65 files was lost twice, 40 minutes each. Converge the check hosts before the loop hosts.
 - The `skill:` row of `mix host.probe --loop` is `ok` for a checkout whose pinned platform ships the skill, which the loop links into each slot (`deployment/FR-255`).
