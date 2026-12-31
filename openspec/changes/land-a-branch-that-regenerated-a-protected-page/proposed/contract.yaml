@@ -1,0 +1,17 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: landing/FR-017/S1
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: what a branch wrote in a generated region gives way to its writer
+  - id: landing/FR-017/S2
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: an edit beside the region and one of another protected file stay refused by path
+  - id: landing/FR-017/S3
+    test: packages/gatehouse/test/gatehouse/merge_drivers_test.exs
+    what: the driver merges the text outside a region and leaves a conflict there
+non_goals:
+  - a change of the readonly guard
+escape_hatches: []
+coverage_keys: []
