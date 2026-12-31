@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2027-01-01
+status: draft
+skip_specs: false
+metric: scratch_sweeps_failed_by_a_foreign_build lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

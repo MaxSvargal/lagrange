@@ -1,4 +1,4 @@
-# protects: deployment/FR-583 the daily scratch sweep runs gc only in a checkout that holds a mix.exs, names each checkout it skipped, exits 0 for what gc keeps and parks, and still exits 1 for a gc that fails in a Mix project
+# protects: deployment/FR-583 the daily scratch sweep runs gc only in a checkout that holds a mix.exs, names each checkout it skipped, exits 0 for what gc keeps and parks, and still exits 1 for a gc that fails in a Mix project; deployment/FR-12313 a gc that found no seat and no build is a notice until it was missed for over a day
 defmodule LagrangeHost.LoopHostScratchSkipTest do
   use ExUnit.Case, async: true
 
@@ -92,6 +92,7 @@ echo "docker $*" >> "$STUB_LOG"
     assert log(dir) =~ "mix lagrange.loop gc in #{lagrange}"
   end
 
+  @tag scenario: ["deployment/FR-12313/S1", "deployment/FR-12313/S2"]
   test "a gc that found no seat and no build is a notice, and fails the sweep once it is missed for over a day",
        %{tmp_dir: dir} do
     busy = checkout(dir, "demo", ["mix.exs", "mix-busy"])

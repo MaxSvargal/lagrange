@@ -1,0 +1,25 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12496/S1
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12496/S2
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12496/S3
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-12496/S4
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12313/S1
+    test: test/loop_host_scratch_skip_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12313/S2
+    test: test/loop_host_scratch_skip_test.exs
+    app: lagrange_host
