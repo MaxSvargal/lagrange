@@ -7,6 +7,8 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   contract's directory that no setting moves refuses the change with
   `approve.proposed_unmoved` (`verification/FR-1210`), and a first approval
   whose test directory's target exists with `approve.contract_dir_exists`.
+  A `proposed_contract_dir:` that is a file or holds none refuses it too
+  (`verification/FR-12279`).
   When the change already holds a `contract.yaml`, the proposed one only
   widens it (`verification/FR-1212`): each approved scenario keeps every
   key it has (`verification/FR-12278`), and each other approved key and each replaced
@@ -41,7 +43,8 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
     dir = tests_dir(yaml, settings[:proposed_contract_dir])
     tests = tests_moves(abs, yaml, dir)
 
-    with nil <- unmoved(abs, change.dir, yaml, Enum.map(tests, &elem(&1, 0))),
+    with nil <- no_tests(abs, dir, tests),
+         nil <- unmoved(abs, change.dir, yaml, Enum.map(tests, &elem(&1, 0))),
          nil <- target_exists(abs, yaml, dir, tests) do
       moves = yaml_move(abs, yaml) ++ tests
       amended? = moves != [] and File.regular?(Path.join(abs, "contract.yaml"))
@@ -170,6 +173,19 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
            Enum.map_join(uncovered, "; ", fn {anchor, why} -> "#{anchor} (#{why})" end)}
     end
   end
+
+  # verification/FR-12279: a tests directory that is there holds a test.
+  defp no_tests(abs, dir, []) when is_binary(dir) do
+    path = Path.join(abs, dir)
+
+    cond do
+      File.dir?(path) -> {"approve.proposed_contract", "has an empty tests folder #{dir}/"}
+      File.exists?(path) -> {"approve.proposed_contract", "#{dir} is a file, not a tests folder"}
+      true -> nil
+    end
+  end
+
+  defp no_tests(_abs, _dir, _tests), do: nil
 
   defp unmoved(abs, rel, nil, _moved) do
     case files(abs, "proposed") do

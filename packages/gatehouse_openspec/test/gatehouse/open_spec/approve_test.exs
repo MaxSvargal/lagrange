@@ -969,13 +969,14 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
   end
 
   describe "a contract test written after approval" do
+    @contract_dirs [
+      proposed_contract: "proposed/contract.yaml",
+      proposed_contract_dir: "proposed/contract"
+    ]
     @late_contract "scenarios:\n  - id: verification/FR-1008/S1\n    test: contract/b_test.exs\n    app: demo\n"
 
     defp late_fixture(root, files, status \\ "approved") do
-      config(root,
-        proposed_contract: "proposed/contract.yaml",
-        proposed_contract_dir: "proposed/contract"
-      )
+      config(root, @contract_dirs)
 
       valid(
         root,
@@ -1030,6 +1031,31 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
 
         assert reason =~ named
         assert files_of(at) == before
+        assert git_out(at, ~w(status --porcelain)) == ""
+      end
+    end
+
+    @tag scenario: "verification/FR-12279/S1"
+    test "moves nothing when its folder is empty or a file", %{tmp_dir: root} do
+      for {name, files, why} <- [
+            {"empty", %{}, "has an empty tests folder proposed/contract/"},
+            {"file", %{"proposed/contract" => "x"}, "proposed/contract is a file"}
+          ] do
+        at = Path.join(root, name)
+        config(at, @contract_dirs)
+        base = %{".openspec.yaml" => "status: in-progress\n", "contract.yaml" => @late_contract}
+        valid(at, "a", Map.merge(base, files))
+        git_init(at)
+        commit(at, "fixture")
+
+        if files == %{},
+          do: File.mkdir_p!(Path.join(at, "openspec/changes/a/proposed/contract"))
+
+        assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: [fix]}} =
+                 Approve.approve(at, ~w(a), actor: :person, reapprove: true)
+
+        assert reason =~ why
+        assert fix == "approve.proposed_contract"
         assert git_out(at, ~w(status --porcelain)) == ""
       end
     end
