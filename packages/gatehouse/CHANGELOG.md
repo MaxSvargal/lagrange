@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A lane table may answer `deferred(name)` with `[touch: [GLOB]]` for a slow lane: a gate that compares with a base starts it only when the diff changes a file of the globs or one its tests reach, and names it in its summary otherwise. The nightly, and any run under `GATEHOUSE_DEFERRED=run`, runs every lane (`testing/FR-2082`).
 - `Gatehouse.Unwired` counts the `lib/` modules only tests reach against a ceiling that only falls (`verification/FR-12281`); `unwired: [discovery:]` names the places a product finds modules in another way. Off until a product adds its step.
 - `land: [checks_after: [unless: GLOBS]]`: `mix gatehouse.hotfix.land` pushes a range that changed none of `GLOBS` after its build, guards and tests, and leaves the Ash sections, static and OpenSpec checks to the proof of the landed `main` (`landing/FR-015`). The tests of a landing refuse only failures its base does not have; `Gatehouse.Landing.tests/4` (`landing/FR-016`).
 - `mix gatehouse.step task_ledger` runs in a project whose gates do not list it (`coding-loop/FR-12492`).

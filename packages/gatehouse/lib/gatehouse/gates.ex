@@ -951,7 +951,7 @@ defmodule Gatehouse.Gates do
           end
 
         String.trim_trailing(
-          "  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{note(result)}"
+          "  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{note(result)}#{deferred_text(result.stats)}"
         ) <>
           error_lines(result, logs, "    ", opts[:errors] == true)
       end)
@@ -1020,6 +1020,12 @@ defmodule Gatehouse.Gates do
 
   defp note(%Result{message: message}) when is_binary(message), do: "  " <> first_line(message)
   defp note(_result), do: ""
+
+  # testing/FR-2082: the lanes a test step left to the nightly.
+  defp deferred_text(%{"deferred_lanes" => names}),
+    do: "  deferred to the nightly: #{Enum.join(names, ", ")}"
+
+  defp deferred_text(_stats), do: ""
 
   # testing/FR-1302: what a red test step did not start or rerun.
   defp skipped_text(%{"not_started" => started, "not_rerun" => rerun}),

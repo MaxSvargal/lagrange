@@ -210,6 +210,35 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
            ) == []
   end
 
+  @tag subject: "testing/FR-12288/S1"
+  test "an unlinked scenario names the interpolated tag that begins as its id", %{root: root} do
+    put(root, "apps/a/test/route_test.exs", """
+    defmodule RouteTest do
+      use ExUnit.Case, async: true
+
+      for n <- ["S1"] do
+        @tag scenario: "fixture-routing/FR-001/\#{n}"
+        test "case \#{n}", do: :ok
+      end
+
+      for n <- ["1"] do
+        @tag scenario: "fixture-routing/FR-00\#{n}/S1"
+        test "wider \#{n}", do: :ok
+
+        @tag scenario: "other/\#{n}"
+        test "other \#{n}", do: :ok
+      end
+    end
+    """)
+
+    assert [s1, _s2] = root |> of(:unlinked) |> Enum.map(& &1.message)
+
+    assert s1 ==
+             "fixture-routing/FR-001/S1 has no test keyed by it; apps/a/test/route_test.exs:6 " <>
+               ~S|holds the interpolated tag `fixture-routing/FR-001/#{...}`, which this check | <>
+               "does not evaluate: write the full id as a literal"
+  end
+
   @tag subject: "testing/FR-016/S7"
   test "a tag key given twice at one level is refused with its line and the list form", %{
     root: root

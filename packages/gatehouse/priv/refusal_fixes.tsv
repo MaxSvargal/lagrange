@@ -38,6 +38,8 @@ status.renamed	run `mix gatehouse.openspec.status --fix`, which applies the conf
 status.unknown	set `status:` by hand to a state of the vocabulary named above (docs/agents/conventions.md#change-metadata)
 status.draft_with_work	run `mix gatehouse.openspec.status --fix`, which sets the change to `in-progress`
 status.operator_marker	give each named `{operator: }` its text: what the operator does
+status.metadata	repair what each finding names in the change's `.openspec.yaml` or `tasks.md`: a known key, a valid `hold:`, `hold_by:` or `land:`, a marker with its reason (docs/agents/conventions.md#change-metadata)
+status.other	repair what each finding names, in the file it names (docs/agents/conventions.md#change-metadata)
 status.chain_ceiling	cite in the dependent what each added edge needs from its dependency (a requirement id or a contract module), or drop the edge; a person raises a ceiling only with a ceiling row naming the change, committed on their explicit word by `mix gatehouse.instruct`
 status.inferred_dependency	run `mix gatehouse.openspec.status --fix`, which adds the adding change to `depends_on`; where it would close a cycle or two contracts add one module, a person settles the order or the adder
 status.agent_approval	put back the status the base holds, `draft` for a new change; the person or the orchestrator approves with `mix gatehouse.openspec.approve CHANGE`

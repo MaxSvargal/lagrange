@@ -57,7 +57,13 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
       for {id, {file, line}} <- Enum.sort(living.scenarios),
           not linked.(id),
           id not in baseline,
-          do: finding(:unlinked, file, line, "#{id} has no test keyed by it")
+          do:
+            finding(
+              :unlinked,
+              file,
+              line,
+              "#{id} has no test keyed by it" <> interpolated(id, tests)
+            )
 
     stale =
       for id <- Enum.sort(baseline),
@@ -82,6 +88,21 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
     read_none(settings, known, tests, unlinked) ++
       unlinked ++ stale ++ baselined_linked ++ coverage ++ keyed ++ doubled_tags(tests)
+  end
+
+  # The test whose interpolated key begins as `id` does, the longest such key
+  # first: its value exists only once the file is compiled.
+  defp interpolated(id, tests) do
+    held = for test <- tests, key <- test.prefixes, String.starts_with?(id, key), do: {key, test}
+
+    case Enum.max_by(held, &byte_size(elem(&1, 0)), fn -> nil end) do
+      nil ->
+        ""
+
+      {key, test} ->
+        "; #{test.file}:#{test.line} holds the interpolated tag `#{key}\#{...}`, which this check " <>
+          "does not evaluate: write the full id as a literal"
+    end
   end
 
   # The `coverage:` rows (`verification/FR-1006`, `verification/FR-1007`):

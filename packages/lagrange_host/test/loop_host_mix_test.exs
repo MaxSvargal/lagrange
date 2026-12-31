@@ -360,25 +360,53 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert git(dir, ["-C", work, "for-each-ref", "refs/lagrange-mix"]) == ""
   end
 
-  for {scenario, drops, command, text} <- [
-        {"S1", "seated", "joined",
-         "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"},
-        {"S1", "seated\nsilent", "joined",
-         "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"},
-        {"S2", "ended", "format", "this is the result it kept"},
-        {"S3", "gone", "format", "the run starts again, once"},
-        {"S3", "gone\nsilent", "format", "the run starts again, once"}
-      ] do
-    @tag scenario: "deployment/FR-12312/#{scenario}"
-    test "a connection that ends #{String.replace(drops, "\n", " then ")} ends no run, #{text}",
-         %{tmp_dir: dir, work: work} do
-      {out, status} = dropped(dir, unquote(drops), unquote(command))
+  @tag scenario: "deployment/FR-12312/S1"
+  test "a lost connection joins its run again", %{tmp_dir: dir, work: work} do
+    kept(
+      dir,
+      work,
+      "seated",
+      "joined",
+      "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"
+    )
+  end
 
-      assert status == 3, out
-      assert out =~ unquote(text), out
-      assert File.read!(Path.join(work, "lib/a.ex")) == "formatted\n"
-      assert [_] = Regex.scan(~r/^seat mix #{unquote(command)} /m, log(dir))
-    end
+  @tag scenario: "deployment/FR-12312/S1"
+  test "a connection lost twice while it joins ends no run", %{tmp_dir: dir, work: work} do
+    kept(
+      dir,
+      work,
+      "seated\nsilent",
+      "joined",
+      "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"
+    )
+  end
+
+  @tag scenario: "deployment/FR-12312/S2"
+  test "a run that ended without its caller gives the result it kept", %{tmp_dir: dir, work: work} do
+    kept(dir, work, "ended", "format", "this is the result it kept")
+  end
+
+  @tag scenario: "deployment/FR-12312/S3"
+  test "a run the seat does not know starts again once", %{tmp_dir: dir, work: work} do
+    kept(dir, work, "gone", "format", "the run starts again, once")
+  end
+
+  @tag scenario: "deployment/FR-12312/S3"
+  test "a run the seat lost starts again once when the first question went unheard", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    kept(dir, work, "gone\nsilent", "format", "the run starts again, once")
+  end
+
+  defp kept(dir, work, drops, command, text) do
+    {out, status} = dropped(dir, drops, command)
+
+    assert status == 3, out
+    assert out =~ text, out
+    assert File.read!(Path.join(work, "lib/a.ex")) == "formatted\n"
+    assert [_] = Regex.scan(~r/^seat mix #{command} /m, log(dir))
   end
 
   @tag scenario: "deployment/FR-12312/S4"

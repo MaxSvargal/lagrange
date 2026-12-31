@@ -145,6 +145,14 @@
   ten failed tests of a red lane rerun alone, flaky if they pass. Seed repeats
   take the files a push changed; `load-sensitive:` marks one that passed
   alone under its seed and fails nothing (`testing/FR-079`).
+- A lane table may defer a slow lane (`testing/FR-2082`):
+  `def deferred("browser"), do: [touch: ["assets/**"]]` and `nil` for every
+  other name. A run compared with a base starts the lane only when the diff
+  changes a file of `touch:` or one its tests reach; otherwise it prints
+  `lane browser deferred: ...` and the step's summary row names the lane. A
+  run without a base, as the nightly on `main`, and `GATEHOUSE_DEFERRED=run`
+  run every lane; `--files` runs what it names. Name a touch glob outside
+  the tests' closures in `globals:` too, so a change there also selects them.
 - List the shipped source rules (`Gatehouse.SourceRules.AshWay` and the
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,

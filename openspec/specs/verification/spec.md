@@ -3854,7 +3854,7 @@ The rows SHALL be the product's `*.txt` files under the section's `exemptions:` 
 
 ### Requirement: `verification/FR-1271` - a change's metadata holds only known keys
 
-`mix gatehouse.openspec.check` SHALL report a finding for each top-level key of an open change's `.openspec.yaml` that is neither in the dialect's key list nor in the product's `openspec: [metadata_keys:]`, naming the key, the change and the nearest known key. It SHALL also report a `hold:` that is not non-empty text, a `hold_by:` other than `person` or `orchestrator`, a `hold_by:` without a `hold:`, and a `{hold:}` or `{skip:}` task marker with no reason. The loop's watch SHALL start no run of a change with such a finding and SHALL open one inbox item for the orchestrator naming the finding. Archived changes SHALL NOT be checked.
+`mix gatehouse.openspec.check` SHALL report a finding for each top-level key of an open change's `.openspec.yaml` that is neither in the dialect's key list nor in the product's `openspec: [metadata_keys:]`, naming the key, the change and the nearest known key. It SHALL also report a `hold:` that is not non-empty text, a `hold_by:` other than `person`, its synonym `owner` or `orchestrator`, a `hold_by:` without a `hold:`, and a `{hold:}` or `{skip:}` task marker with no reason. The loop's watch SHALL start no run of a change with such a finding and SHALL open one inbox item for the orchestrator naming the finding. Archived changes SHALL NOT be checked. Every reader of a change's metadata SHALL read `hold_by: owner` as `hold_by: person`.
 
 #### Scenario: a misspelled hold {#verification/FR-1271/S1}
 - **GIVEN** an open change whose `.openspec.yaml` sets `hlod: owner review`
@@ -3870,6 +3870,11 @@ The rows SHALL be the product's `*.txt` files under the section's `exemptions:` 
 - **GIVEN** a product whose `openspec: [metadata_keys: ["owner_team"]]` is set and an open change with `owner_team: billing`
 - **WHEN** `mix gatehouse.openspec.check` runs
 - **THEN** it reports nothing for the key
+
+#### Scenario: a hold by the owner {#verification/FR-1271/S4}
+- **GIVEN** an open change with `hold: deferred by the owner` and `hold_by: owner`
+- **WHEN** its metadata is read and `mix gatehouse.openspec.check` runs
+- **THEN** `hold_by` reads `person` and the check reports nothing for the change
 
 ### Requirement: `verification/FR-1272` - an agent's diff cannot place or lift a hold
 
@@ -4533,3 +4538,18 @@ When `openspec: [proposed_contract_dir:]` names a path that exists in the change
 - **GIVEN** a valid draft
 - **WHEN** a person approves it with `--trailer "Approved-By: person"`, with the key in lower case, or with a second line in the value
 - **THEN** each call is refused, the status stays `draft` and HEAD does not move
+
+### Requirement: `verification/FR-12282` - every kind of status finding ends with a fix line
+
+`mix gatehouse.openspec.status`, with and without `--list`, SHALL end with the fix line of each kind of finding it
+printed. A finding in a change's metadata SHALL have a line of its own, and a kind the table has no line for SHALL get
+the default line, never an error of the task.
+
+#### Scenario: a finding in the metadata {#verification/FR-12282/S1}
+- **GIVEN** a change whose task carries `{hold: }` with no reason
+- **WHEN** `mix gatehouse.openspec.status --list` runs
+- **THEN** it prints the finding and is refused with the fix line for change metadata
+
+#### Scenario: every kind the check knows {#verification/FR-12282/S2}
+- **WHEN** each kind the status check gives, and one it does not know, is asked for its fix line
+- **THEN** each has one, and the unknown kind has the default

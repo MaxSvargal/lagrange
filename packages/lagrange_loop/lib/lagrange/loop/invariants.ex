@@ -367,7 +367,7 @@ defmodule Lagrange.Loop.Invariants do
           task: item.task,
           reason: "the ask \"#{String.slice(item.reason, 0, 120)}\" was #{notice}",
           evidence: "mix lagrange.loop log #{short(loop.id)}",
-          key: "ask:closed:" <> item.id
+          key: Inbox.void_key(item.id)
         })
       end
 
