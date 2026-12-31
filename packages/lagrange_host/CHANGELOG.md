@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Each cluster the `databases` role serves is set to `auto` in its `start.conf` on every run (`deployment/FR-372`): after a restart of a host on 2026-12-31 the upgraded cluster stayed down on `manual`. Converge the hosts with databases to apply it.
 - A landing with several check hosts asks each of them at every poll and starts on the first with room, where it waited up to two hours on the first one (`deployment/FR-12308`). Its ticket holds the lane checks back on each host while it waits. A run with no check host waits for room here again; it ended with `hold: unbound variable`. Converge the check hosts before the loop hosts.
 - The account of the model egress tunnel shares no ssh connection (`lagrange_fleet_unshared_accounts`): the fleet's `ControlPersist` sent its `ssh -N` into the background, the unit restarted about 400 times on 2026-12-30 and every loop turn of the host failed (`deployment/FR-480`).
 - `mix precommit` and `mix gatehouse.run` start on a loop host itself only with 16 GB of memory available: such a gate holds 10 to 12 GB, and one started at the 8 GB of every command drove the check host into memory pressure. `lagrange_loop_mix_gate_floor_mb` sets the figure, `0` keeps the one floor (`deployment/FR-12303`).

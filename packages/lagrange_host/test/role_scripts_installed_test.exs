@@ -1,6 +1,7 @@
 # protects: deployment/FR-359 and every other role script: a script a role ships in its files directory is the
-# source of a copy or template task of that role, or the command of its script task, so a host gets what the role
-# ships; lagrange-verdict and lagrange-verdicts sat in loop_host/files with no task, and every gate that calls the
+# source of a copy or template task of that role, or the command of its script task or an argument a command task
+# looks up, so a host gets what the role ships, unless a task of the role removes it from the host;
+# lagrange-verdict and lagrange-verdicts sat in loop_host/files with no task, and every gate that calls the
 # writer by `command -v` recorded nothing
 defmodule LagrangeHost.RoleScriptsInstalledTest do
   use ExUnit.Case, async: true
@@ -22,7 +23,8 @@ defmodule LagrangeHost.RoleScriptsInstalledTest do
   defp flatten(_), do: []
 
   # The file names a task takes from the role: a copy or template `src` (a looped `{{ item... }}` source reads the
-  # loop's rows), or the first word of a script task's command.
+  # loop's rows), the first word of a script task's command, a file a command's argument looks up, or a retired
+  # script the task removes.
   defp sources(task) do
     copied =
       for mod <- ["ansible.builtin.copy", "ansible.builtin.template"],
@@ -37,7 +39,27 @@ defmodule LagrangeHost.RoleScriptsInstalledTest do
         _ -> []
       end
 
-    Enum.map(copied, &Path.basename/1) ++
+    looked_up =
+      with %{"argv" => argv} when is_list(argv) <- task["ansible.builtin.command"] do
+        for arg <- argv,
+            [_, name] <-
+              Regex.scan(
+                ~r/^\{\{ lookup\('ansible\.builtin\.file', '([^']+)'\) \}\}$/,
+                to_string(arg)
+              ),
+            do: name
+      else
+        _ -> []
+      end
+
+    removed =
+      case task["ansible.builtin.file"] do
+        %{"state" => "absent", "path" => path} -> [path]
+        _ -> []
+      end
+
+    looked_up ++
+      Enum.map(copied ++ removed, &Path.basename/1) ++
       Enum.map(run, &(&1 |> String.split() |> List.first() |> to_string()))
   end
 

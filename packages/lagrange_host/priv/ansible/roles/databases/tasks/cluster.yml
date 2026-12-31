@@ -6,13 +6,19 @@
     cmd: >-
       pg_createcluster --port {{ lagrange_dbc.port }} --start-conf auto
       {{ lagrange_pg_version }} {{ lagrange_dbc.name }}
-    creates: "/etc/postgresql/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/postgresql.conf"
+    creates: "{{ lagrange_pg_etc }}/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/postgresql.conf"
+
+- name: The cluster starts with the machine
+  ansible.builtin.copy:
+    content: "auto\n"
+    dest: "{{ lagrange_pg_etc }}/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/start.conf"
+    mode: "0644"
 
 - name: Sized against this host's MemTotal
   when: lagrange_dbc.sized | default(true) | bool
   ansible.builtin.template:
     src: cluster.conf.j2
-    dest: "/etc/postgresql/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/conf.d/10-{{ lagrange_product }}.conf"
+    dest: "{{ lagrange_pg_etc }}/{{ lagrange_pg_version }}/{{ lagrange_dbc.name }}/conf.d/10-{{ lagrange_product }}.conf"
     owner: root
     group: root
     mode: "0644"

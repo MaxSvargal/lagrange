@@ -131,6 +131,10 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
   defp log(dir),
     do: dir |> Path.join("stub.log") |> File.read!() |> String.split("\n", trim: true)
 
+  # What the unit ran; the entry prepares the seat through `as` before it.
+  defp unit_log(dir),
+    do: dir |> log() |> Enum.drop_while(&(not String.starts_with?(&1, "unit runs")))
+
   # Signal 0 sends nothing: an unshielded kill(-1, 0) here signals no process either.
   @tag scenario: "deployment/FR-1690/S1"
   @tag :linux_host
@@ -155,7 +159,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
   } do
     conf(dir, "LANE_GATE_SHIELD=#{Path.join(dir, "bin/shield-ok")}")
     assert {out, 0} = entry(dir, ["files:test/a_test.exs"])
-    assert log(dir) == ["unit runs shield-ok", "shield runs as", "as runs"], out
+    assert unit_log(dir) == ["unit runs shield-ok", "shield runs as", "as runs"], out
     refute out =~ "no kill shield", out
 
     File.write!(Path.join(dir, "stub.log"), "")
@@ -163,7 +167,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
     File.rm_rf!(Path.join(dir, "logs/lane-gate-demo-green"))
     conf(dir, "LANE_GATE_SHIELD=#{Path.join(dir, "bin/shield-broken")}")
     assert {out, 0} = entry(dir, ["files:test/a_test.exs"])
-    assert log(dir) == ["unit runs as", "as runs"], out
+    assert unit_log(dir) == ["unit runs as", "as runs"], out
 
     assert out =~
              "lane-gate: the run has no kill shield: #{Path.join(dir, "bin/shield-broken")} fails its check",
@@ -175,7 +179,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
   test "the shield of the role is the default beside the entry", %{tmp_dir: dir} do
     conf(dir, "")
     assert {out, 0} = entry(dir, ["files:test/a_test.exs"])
-    assert log(dir) == ["unit runs lagrange-killshield", "as runs"], out
+    assert unit_log(dir) == ["unit runs lagrange-killshield", "as runs"], out
   end
 
   @tag scenario: "deployment/FR-1691/S1"

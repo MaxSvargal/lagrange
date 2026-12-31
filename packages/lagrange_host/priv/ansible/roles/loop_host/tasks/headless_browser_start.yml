@@ -12,6 +12,7 @@
   delay: "{{ lagrange_headless_start_delay }}"
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Read-back, each headless browser starts with its sandbox as each account
   ansible.builtin.assert:

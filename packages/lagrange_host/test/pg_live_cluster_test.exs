@@ -32,6 +32,10 @@ defmodule LagrangeHost.PgLiveClusterTest do
     done
     echo "$2  $6  $port online postgres $new /dev/null" >> "$STUB_CLUSTERS"
     """,
+    "pg_ctlcluster" => ~S"""
+    #!/bin/sh
+    echo "pg_ctlcluster $*" >> "$STUB_LOG"
+    """,
     "runuser" => ~S"""
     #!/bin/sh
     user=$2
@@ -272,6 +276,30 @@ defmodule LagrangeHost.PgLiveClusterTest do
       assert log == "pg_upgradecluster -v 18 -m upgrade 17 platform\n", out
       assert File.read!(Path.join(dir, "etc/17/platform/start.conf")) == "manual\n"
       assert File.dir?(Path.join(dir, "data/18/platform/base/16384"))
+    end
+
+    test "the serving cluster converges to auto after an upgrade and when it was already there on manual",
+         %{tmp_dir: dir} do
+      new = mkdir(Path.join(dir, "etc/18/platform"))
+      File.write!(Path.join(new, "postgresql.conf"), "")
+
+      for clusters <- [
+            [{"17", "platform", 5432, "online", @held}],
+            [{"17", "platform", 5433, "down", @three}, {"18", "platform", 5432, "online", @held}]
+          ] do
+        File.write!(Path.join(new, "start.conf"), "manual\n")
+
+        {out, 0, _} =
+          play(
+            dir,
+            ["cluster.yml"],
+            %{"lagrange_dbc" => %{"name" => "platform", "port" => 5432, "sized" => false}},
+            clusters
+          )
+
+        assert File.read!(Path.join(new, "start.conf")) == "auto\n", out
+        assert File.read!(Path.join(dir, "etc/17/platform/start.conf")) == "manual\n", out
+      end
     end
 
     test "an older major that holds only the three databases is not upgraded", %{tmp_dir: dir} do
