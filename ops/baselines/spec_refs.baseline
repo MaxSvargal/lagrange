@@ -24,6 +24,7 @@ Pkg.Public
 Pkg.Behaviour
 Pkg.Helper
 Shop.Basket
+Shop.Web.CartLive
 Shop.Orders
 Stock.Item
 docs/agents/new-topic.md
