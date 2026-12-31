@@ -51,7 +51,7 @@
 
 ## 7. Template
 
-- [ ] 7.1 Add the keys of `verification/FR-1217`, `implicit:` and `coverage_registry:` to `packages/gatehouse_openspec/priv/openspec/schemas/lagrange/templates/contract.yaml`; verify by reading it against `Vocabulary.graded/0`. {no-behavior: template text only} {tokens: 8000}
+- [x] 7.1 Add the keys of `verification/FR-1217`, `implicit:` and `coverage_registry:` to `packages/gatehouse_openspec/priv/openspec/schemas/lagrange/templates/contract.yaml`; verify by reading it against `Vocabulary.graded/0`. {no-behavior: template text only} {tokens: 8000}
 
 ## 8. Consumers
 
