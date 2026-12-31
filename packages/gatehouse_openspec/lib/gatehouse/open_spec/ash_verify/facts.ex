@@ -26,6 +26,14 @@ defmodule Gatehouse.OpenSpec.AshVerify.Facts do
         do: fact
   end
 
+  @doc "`facts` split by the resource each is of, keyed by its `resource:<M>` id."
+  @spec by_resource(%{String.t() => map()}) :: %{String.t() => %{String.t() => map()}}
+  def by_resource(facts) do
+    facts
+    |> Enum.group_by(fn {id, _fact} -> id |> String.split("/") |> hd() end)
+    |> Map.new(fn {resource, own} -> {resource, Map.new(own)} end)
+  end
+
   @doc """
   Each resource of `domains` with its domain, then each embedded resource an
   attribute or argument type reaches, once, with the domain that reaches it.

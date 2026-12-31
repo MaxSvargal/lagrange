@@ -19,7 +19,11 @@
 
 ## 3. Implicit facts
 
-- [ ] 3.1 Write `verification/FR-1219/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_implicit_test.exs`, with a fixture extension adding `tenant_id` and a fixture `Implicit` module; red while `implicit:` is not a setting. Then add the behaviour `Gatehouse.OpenSpec.AshVerify.Implicit`, `Gatehouse.OpenSpec.AshVerify.Implicit.Ash`, the `implicit:` key in `AshVerify.settings/1` (default `[]`), the filter of design D3 before `Creep.measure/4`, and an `implicit` list in the JSON. Verify S1 to S3 and `ash_verify_settings_test.exs`. Fault-injection plan: filter the DSL side only; S3 fails when the baseline holds a `<M>.Version` fact the DSL dropped. Second: filter claims too; S2 fails on exit 1. Oracle: a filter that matches whole resource ids only passes S3 and fails S1. {tokens: 30000}
+- [x] 3.1 Write `verification/FR-1219/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_implicit_test.exs`, with a fixture extension adding `tenant_id` and a fixture `Implicit` module; red while `implicit:` is not a setting. Then add the behaviour `Gatehouse.OpenSpec.AshVerify.Implicit`, `Gatehouse.OpenSpec.AshVerify.Implicit.Ash`, the `implicit:` key in `AshVerify.settings/1` (default `[]`), the filter of design D3 before `Creep.measure/4`, and an `implicit` list in the JSON. Verify S1 to S3 and `ash_verify_settings_test.exs`. Fault-injection plan: filter the DSL side only; S3 fails when the baseline holds a `<M>.Version` fact the DSL dropped. Second: filter claims too; S2 fails on exit 1. Oracle: a filter that matches whole resource ids only passes S3 and fails S1. {tokens: 30000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex:95 -- an implicit fact's claim is left out too
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_implicit_test.exs -- "an implicit fact the contract declares is graded"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/creep.ex:72 -- a resource answered whole covers only itself
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_implicit_test.exs -- "a resource answered whole is not creep"
 
 ## 4. Creep
 

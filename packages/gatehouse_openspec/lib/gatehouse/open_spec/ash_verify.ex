@@ -11,9 +11,16 @@ defmodule Gatehouse.OpenSpec.AshVerify do
 
   @compile {:no_warn_undefined, [Ash.Domain.Info]}
 
-  alias Gatehouse.OpenSpec.AshVerify.{Claims, Creep, Facts, Scenarios, Vocabulary}
+  alias Gatehouse.OpenSpec.AshVerify.{Claims, Creep, Facts, Implicit, Scenarios, Vocabulary}
 
-  @defaults [domains: nil, app: nil, capabilities: %{}, solo_task: nil, parallel: false]
+  @defaults [
+    domains: nil,
+    app: nil,
+    capabilities: %{},
+    solo_task: nil,
+    parallel: false,
+    implicit: []
+  ]
 
   @doc """
   The `ash_verify:` settings of the `openspec:` section under `root`, with
@@ -29,6 +36,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   * `solo_task` -- the mix task re-running two or more scenarios alone in
     one app (`Gatehouse.OpenSpec.AshVerify.Solo`); `nil`, one `mix test` each.
   * `parallel` -- whether apps' test runs may go side by side.
+  * `implicit` -- the `Gatehouse.OpenSpec.AshVerify.Implicit` modules listed.
   """
   @spec settings(Path.t()) :: keyword()
   def settings(root \\ Gatehouse.Config.root()) do
@@ -85,7 +93,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       capabilities(contract, Keyword.get(opts, :capabilities, default_capabilities()))
 
     {remaining, satisfied} = Claims.evaluate(contract, actual)
-    scope = Creep.measure(contract, actual, baseline, Keyword.get(opts, :foreign_claims, %{}))
+    scope = Creep.measure(contract, actual, baseline, opts)
     scenarios = scenarios(contract, Keyword.get(opts, :scenario_verdicts))
     order_dependent = Enum.map(Keyword.get(opts, :order_dependent, []), &"scenario:#{&1}")
 
@@ -107,6 +115,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       "scope_creep_vocabulary" => scope.vocabulary,
       "scope_creep_known" => scope.known,
       "baseline_age_days" => Keyword.get(opts, :baseline_age_days),
+      "implicit" => opts |> Keyword.get(:implicit, []) |> Enum.sort(),
       "missing_capabilities" => missing,
       "unknown_capabilities" => unknown,
       "ungraded_keys" => Vocabulary.ungraded_keys(contract),
@@ -218,11 +227,12 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       end
 
     record_grade(settings, change, previous, verdicts)
+    actual = Keyword.get_lazy(opts, :actual, fn -> state(settings) end)
 
     evaluate(
       change,
       contract,
-      Keyword.get_lazy(opts, :actual, fn -> state(settings) end),
+      actual,
       load_baseline(dir),
       strict: opts[:strict] == true,
       order_dependent_is_work: opts[:order_dependent_is_work] == true,
@@ -231,6 +241,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       order_dependent: isolation.order_dependent,
       unconfirmed: isolation.unconfirmed,
       foreign_claims: foreign_claims(settings, change),
+      implicit: Implicit.ids(settings[:implicit], Facts.resources(domains(settings)), actual),
       baseline_age_days: baseline_age_days(dir)
     )
     |> untouched({change, dir, contract}, settings, opts)

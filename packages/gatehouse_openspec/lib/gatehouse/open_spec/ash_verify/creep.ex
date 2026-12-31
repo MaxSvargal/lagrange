@@ -13,18 +13,23 @@ defmodule Gatehouse.OpenSpec.AshVerify.Creep do
 
   @type t :: %{items: [map()], foreign: [map()], vocabulary: [map()], known: boolean()}
 
-  @doc "The creep of `actual` over `baseline`; with no baseline it is unknown."
-  @spec measure(map(), map(), map() | nil, map()) :: t()
-  def measure(_contract, _actual, nil, _foreign),
+  @doc """
+  The creep of `actual` over `baseline`; with no baseline it is unknown.
+  `opts` are the `foreign_claims` of `foreign_claims/1` and the `implicit` ids.
+  """
+  @spec measure(map(), map(), map() | nil, keyword()) :: t()
+  def measure(_contract, _actual, nil, _opts),
     do: %{items: [], foreign: [], vocabulary: [], known: false}
 
-  def measure(contract, actual, baseline, foreign) do
+  def measure(contract, actual, baseline, opts) do
+    foreign = Keyword.get(opts, :foreign_claims, %{})
+    implicit = MapSet.new(Keyword.get(opts, :implicit, []))
     mine = Claims.modules(contract)
 
     added =
       actual
       |> Map.keys()
-      |> Enum.filter(&declarable?/1)
+      |> Enum.filter(&(declarable?(&1) and not implied?(&1, implicit)))
       |> MapSet.new()
       |> MapSet.difference(MapSet.new(Map.keys(baseline)))
       |> MapSet.difference(Claims.keys(contract))
@@ -62,6 +67,9 @@ defmodule Gatehouse.OpenSpec.AshVerify.Creep do
       acc -> Map.update(acc, key, [owner], &Enum.uniq([owner | &1]))
     end
   end
+
+  defp implied?(key, implicit),
+    do: key in implicit or (key |> String.split("/") |> hd()) in implicit
 
   defp unlearned_kinds(actual, baseline, mine) do
     known = MapSet.new(Map.keys(baseline), &kind_of/1)
