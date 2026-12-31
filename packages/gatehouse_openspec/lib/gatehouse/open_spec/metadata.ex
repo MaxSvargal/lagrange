@@ -4,6 +4,7 @@ defmodule Gatehouse.OpenSpec.Metadata do
   with a YAML parser, so a block list reads as a list; `put/3` sets one
   top-level key and leaves every other line of the text as it was, which a
   dump of the parsed map would not (it drops comments and reorders keys).
+  `hold_by: owner` reads as `person` for every reader (`verification/FR-1271`).
   """
   @moduledoc tier: :internal
 
@@ -13,6 +14,7 @@ defmodule Gatehouse.OpenSpec.Metadata do
   @spec parse(String.t()) :: {:ok, t()} | {:error, String.t()}
   def parse(text) do
     case Gatehouse.OpenSpec.Contract.yaml(text) do
+      {:ok, %{"hold_by" => "owner"} = map} -> {:ok, %{map | "hold_by" => "person"}}
       {:ok, map} when is_map(map) -> {:ok, map}
       {:ok, nil} -> {:ok, %{}}
       {:ok, other} -> {:error, "holds #{inspect(other)}, not a mapping of keys"}

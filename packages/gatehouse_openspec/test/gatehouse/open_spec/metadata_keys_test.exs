@@ -55,6 +55,14 @@ defmodule Gatehouse.OpenSpec.MetadataKeysTest do
            ]) == []
   end
 
+  @tag scenario: "verification/FR-1271/S4"
+  test "verification/FR-1271/S4 hold_by owner reads as person" do
+    held = change("held", "status: approved\nhold: deferred by the owner\nhold_by: owner\n")
+
+    assert held.metadata["hold_by"] == "person"
+    assert metadata_findings([held]) == []
+  end
+
   @tag scenario: "verification/FR-1271/S2"
   test "verification/FR-1271/S2 a hold or skip marker without a reason is a finding" do
     findings =
