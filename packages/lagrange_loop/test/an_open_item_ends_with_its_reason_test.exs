@@ -2,11 +2,12 @@ defmodule Lagrange.Loop.AnOpenItemEndsWithItsReasonTest do
   # protects: coding-loop/FR-12295 a run_ended or lapsed-claim item closes once
   # its change was run again, answered, landed or archived, and one change has
   # one open item of each, and an ended loop whose answer runs
-  # reads as live, so its failed item closes and a slot wait names it live.
+  # reads as live, so its failed item closes and a slot wait names it live;
+  # coding-loop/FR-12431 the notice of a closed ask ends with the ask's cause.
   # Plain ExUnit: each check drives store rows through the pass that owns them.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Config, HostProfile, Inbox, Reap, Silences, Status}
+  alias Lagrange.Loop.{Config, HostProfile, Inbox, Invariants, Reap, Silences, Status}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   defp item!(root, change, key, kind \\ "run_ended") do
@@ -135,6 +136,62 @@ defmodule Lagrange.Loop.AnOpenItemEndsWithItsReasonTest do
     Inbox.clear(root)
 
     assert open(root) == Enum.sort(Enum.map([landed, raised | still], & &1.id))
+  end
+
+  # The notice `Invariants.asks/3` leaves of an ask of `change` whose loop ended.
+  defp voided!(root, change, reason) do
+    ended = root |> loop!(change) |> Ash.update!(%{outcome: :stopped}, action: :finish)
+
+    ask =
+      Inbox.open(root, %{
+        kind: "raised",
+        addressee: "person",
+        change: change,
+        reason: reason,
+        key: "raised:" <> change,
+        data: %{"loop" => ended.id}
+      })
+
+    fn ->
+      Invariants.asks(root, DateTime.add(ended.finished_at, 3601))
+      Enum.find(Inbox.rows(root), &(&1.key == Inbox.void_key(ask.id)))
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-12431/S4"
+  test "a notice of a closed ask ends with the cause of the ask", %{dir: dir} do
+    root = repo!(dir, %{}, files: %{"openspec/changes/archive/2026-12-01-gone/tasks.md" => ""})
+    moved = "the base main moved and conflicts with branch loop/c/1 in: lib/a.ex"
+
+    limit = fn seconds ->
+      at = DateTime.utc_now() |> DateTime.add(seconds) |> DateTime.to_iso8601()
+
+      "limit refused: every agent CLI account the turn may use is held for a usage limit until " <>
+        at
+    end
+
+    asks =
+      for {change, reason} <- [
+            {"again", moved},
+            {"answered", moved},
+            {"gone", moved},
+            {"still", moved},
+            {"reset", limit.(-60)},
+            {"held", limit.(3600)}
+          ],
+          do: {change, voided!(root, change, reason)}
+
+    # Both happen before the notices open: a notice is an hour younger than the end of its run.
+    later = loop!(root, "again")
+    event!(root, later, "answered", "answered")
+
+    notices = Map.new(asks, fn {change, notice!} -> {change, notice!.()} end)
+    assert Enum.all?(notices, fn {_, item} -> item.kind == "notice" end)
+
+    Inbox.clear(root)
+
+    assert open(root) == Enum.sort([notices["still"].id, notices["held"].id])
+    assert Ash.get!(Item, notices["again"].id).closed_as == "cleared"
   end
 
   @tag scenario: "coding-loop/FR-12295/S3"

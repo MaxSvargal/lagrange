@@ -24,6 +24,7 @@ defmodule Lagrange.Loop.Inbox do
   @fields ~w(kind addressee change task reason evidence key data)a
 
   @lapsed "claim_lapsed:"
+  @void "ask:closed:"
   @machine_state ~r/^(no free slot of [^:]+|held by loop [^;]+|waiting on the claim held by .+|the machine's limit|waiting: share|waiting: the seat's target|waiting behind .+|.*held for a usage limit)/
   @retained ~w(wait notice run_ended oom_killed)
   @retention_s 48 * 3600
@@ -98,7 +99,8 @@ defmodule Lagrange.Loop.Inbox do
   `harness:delivery:` or `harness:finish:` item whose change had a later run,
   answer or landing, or is archived at the `HEAD` of `root` for a checkout of
   its repository; a `run_ended` or lapsed-claim item with a newer open item of
-  its kind (`coding-loop/FR-12295`).
+  its kind (`coding-loop/FR-12295`). A notice that the ask of an ended run was
+  closed (`void_key/1`), by the same rules, read from when the ask was raised.
   """
   @spec clear(Path.t(), DateTime.t()) :: non_neg_integer()
   def clear(root, now \\ DateTime.utc_now()) do
@@ -118,7 +120,35 @@ defmodule Lagrange.Loop.Inbox do
     moved =
       expr(
         kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%")) or
-          like(key, "harness:delivery:%") or like(key, "harness:finish:%")
+          like(key, "harness:delivery:%") or like(key, "harness:finish:%") or
+          like(key, ^(@void <> "%"))
+      )
+
+    moved_on =
+      expr(
+        exists(
+          Loop,
+          repo_root == parent(repo_root) and parent(change) in changes and
+            (is_nil(outcome) or outcome != :refused) and
+            inserted_at > parent(inserted_at) and
+            (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
+        ) or
+          exists(
+            Event,
+            repo_root == parent(repo_root) and change == parent(change) and
+              kind in ["answered", "landed", "task_landed"] and
+              inserted_at > parent(inserted_at) and
+              (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
+          )
+      )
+
+    reset =
+      expr(
+        fragment(
+          "(substring(? from '^(\\?:the ask \")\\?limit refused: .* until ([0-9-]{10}T[0-9:.]+Z)'))::timestamptz <= (?::text)::timestamptz",
+          reason,
+          ^now
+        )
       )
 
     checkouts =
@@ -136,28 +166,17 @@ defmodule Lagrange.Loop.Inbox do
       is_nil(closed_at) and is_nil(decision) and inserted_at <= ^read_at and
         (id in ^gone or
            (kind == "hold:overdue" and fragment("?->>'hold'", data) not in ^holds) or
-           (kind == "raised" and
-              (key not in ^asked or
-                 fragment(
-                   "(substring(? from '^limit refused: .* until ([0-9-]{10}T[0-9:.]+Z)'))::timestamptz <= (?::text)::timestamptz",
-                   reason,
-                   ^now
-                 ))) or
-           (^moved and
-              ((change in ^archived and repo_root in ^checkouts) or
+           (kind == "raised" and (key not in ^asked or ^reset)) or
+           (^moved and ((change in ^archived and repo_root in ^checkouts) or ^moved_on)) or
+           (like(key, ^(@void <> "%")) and
+              (^reset or
                  exists(
-                   Loop,
-                   repo_root == parent(repo_root) and parent(change) in changes and
-                     (is_nil(outcome) or outcome != :refused) and
-                     inserted_at > parent(inserted_at) and
-                     (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
-                 ) or
-                 exists(
-                   Event,
-                   repo_root == parent(repo_root) and change == parent(change) and
-                     kind in ["answered", "landed", "task_landed"] and
-                     inserted_at > parent(inserted_at) and
-                     (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
+                   Item,
+                   id ==
+                     fragment(
+                       "(substring(? from '^ask:closed:([0-9a-f-]{36})$'))::uuid",
+                       parent(key)
+                     ) and ^moved_on
                  ))) or
            ((kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
               exists(
@@ -192,6 +211,10 @@ defmodule Lagrange.Loop.Inbox do
   @doc "The key of the one open item on the lapsed claim of `change`."
   @spec lapse_key(String.t()) :: String.t()
   def lapse_key(change), do: @lapsed <> change
+
+  @doc "The key of the notice that the ask item `id` was closed with its ended run."
+  @spec void_key(String.t()) :: String.t()
+  def void_key(id), do: @void <> id
 
   @doc "Closes the lapsed-claim items of `root` whose change is in `claimed`; how many."
   @spec reclaimed(Path.t(), [String.t()]) :: non_neg_integer()

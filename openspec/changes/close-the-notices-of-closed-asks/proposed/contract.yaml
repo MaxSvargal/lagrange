@@ -1,0 +1,10 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-12431/S4
+    test: test/an_open_item_ends_with_its_reason_test.exs
+    app: lagrange_loop
