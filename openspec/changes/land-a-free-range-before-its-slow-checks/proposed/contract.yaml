@@ -1,0 +1,36 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: landing/FR-015/S1
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: a range without a held path lands on its tests and guards, static left to the proof of main
+  - id: landing/FR-015/S2
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: a range with a held path passes every check in front of the push
+  - id: landing/FR-016/S1
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: a failure main already has refuses nothing
+  - id: landing/FR-016/S2
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: a new failure names its branch and the other one lands
+  - id: coding-loop/FR-12492/S1
+    test: packages/lagrange_loop/test/lagrange/loop/task_gate_guards_env_test.exs
+    what: one command judges every guard of a task
+  - id: coding-loop/FR-12492/S2
+    test: packages/lagrange_loop/test/lagrange/loop/task_gate_guards_env_test.exs
+    what: a guard without a row counts as not run
+  - id: coding-loop/FR-12492/S3
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_gate_test.exs
+    what: the ledger runs by name where no gate lists it
+  - id: coding-loop/FR-12493/S1
+    test: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs
+    what: a branch a recent batch holds waits, and lands once that batch is old
+  - id: coding-loop/FR-12493/S2
+    test: packages/lagrange_loop/test/lagrange/loop/steward_handback_land_test.exs
+    what: a branch another reported branch is stacked on lands on its own
+non_goals:
+  - a project without the setting
+  - leaving out or putting off a guard
+escape_hatches: []
+coverage_keys: []

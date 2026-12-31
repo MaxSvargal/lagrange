@@ -111,6 +111,7 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
   defp land(root, dir, opts) do
     {held, done} =
       for({name, sha} <- done(dir), ref = shippable(root, name, sha, opts), do: {name, sha, ref})
+      |> Enum.reject(fn {name, sha, _ref} -> batched?(root, dir, name, sha, opts) end)
       |> Enum.split_with(fn {_name, sha, _ref} -> landed?(root, sha) end)
 
     working = for {name, tip} <- working(root, dir, opts), do: {name, tip, tip}
@@ -289,8 +290,26 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
         not offered?(dir, name, tip),
         fetched?(root, tree, name, tip),
         not landed?(root, tip),
+        not batched?(root, dir, name, tip, opts),
         ticks?(root, tip),
         do: {name, tip}
+  end
+
+  # A recent branch no lane reports on holds the commit: someone lands it in a batch of
+  # their own (`coding-loop/FR-12493`), and it is offered again when that branch grows old.
+  defp batched?(root, dir, name, sha, opts) do
+    hours = opts[:config][:claim_lapse_hours] || @idle_hours
+    since = System.os_time(:second) - hours * 3600
+    format = "--format=%(refname:lstrip=4)%09%(committerdate:unix)"
+    refs = lines(root, ["for-each-ref", "--contains", sha, format, "refs/remotes/origin/lane/"])
+
+    not landed?(root, sha) and
+      Enum.any?(refs, fn line ->
+        [branch, at] = String.split(line, "\t")
+
+        branch != name and String.to_integer(at) > since and
+          not File.exists?(Path.join(dir, branch <> ".report"))
+      end)
   end
 
   defp trees(root, opts),

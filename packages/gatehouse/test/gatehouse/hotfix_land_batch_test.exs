@@ -3,6 +3,8 @@
 # protects: landing/FR-012 - an agent's edit of a protected path stays out of a landing, whoever lands it.
 # protects: landing/FR-011 - one dry run says what each branch would do, and a red branch does not hold the others back.
 # protects: landing/FR-014 - a host without room never makes a branch red.
+# protects: landing/FR-015 - a range without a held path lands before its slow checks, never before its tests.
+# protects: landing/FR-016 - a test main already fails refuses no landing, a new red still does.
 # Plain ExUnit: each case lands real branches of a bare remote; `mix format` is the real one, the other steps' `mix` is a stub.
 defmodule Gatehouse.HotfixLandBatchTest do
   use ExUnit.Case, async: true
@@ -48,6 +50,8 @@ defmodule Gatehouse.HotfixLandBatchTest do
       gatehouse.openspec.ash_sync) sed -i s/stale/current/ contract.md ;;
       compile) [ -x #{dir}/on_compile ] && #{dir}/on_compile; exit 0 ;;
       gatehouse.heavy) echo run-7 ;;
+      gatehouse.affected) red=$(grep -rl FAILS test) || exit 0
+        for f in $red; do printf '\\n  1) test %s (T)\\n     %s:3\\n' "$(sed -n 's/.*FAILS //p' $f)" $f; done; exit 2 ;;
       gatehouse.static) if grep -rn RED lib; then exit 1; fi ;;
       gatehouse.step) echo "$GATEHOUSE_BASE" >> #{dir}/guard_base
         [ -f #{dir}/real_guards ] && ERL_LIBS=#{Path.expand("../..", Application.app_dir(:gatehouse))}/lib exec #{System.find_executable("mix")} "$@"
@@ -416,6 +420,75 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert {:ok, lines} = land(ctx, ~w(--dry-run lane/one))
     assert "HELD lane/one" in lines
     assert "batch: nothing to land" in lines
+  end
+
+  @tag scenario: "landing/FR-015/S1"
+  test "a range without a held path lands on its tests, before its slow checks", ctx do
+    main!(ctx, %{".gatehouse.exs" => settings(~s(checks_after: [unless: ["priv/**"]]))})
+    lane!(ctx, "lane/one", %{"lib/a.ex" => "defmodule A do\nend\n", "test/a_test.exs" => suite()})
+
+    assert {:ok, lines} = land(ctx, ~w(lane/one))
+
+    assert "checks: ash_sections, static, openspec after the push, no held path in the range" in lines
+    assert "tests: 1 files green" in lines
+
+    assert %{"compile" => 1, "gatehouse.affected" => 1, "gatehouse.step" => 1} =
+             tally = tally(ctx)
+
+    refute Map.has_key?(tally, "gatehouse.static")
+  end
+
+  @tag scenario: "landing/FR-015/S2"
+  test "a range with a held path passes every check in front of the push", ctx do
+    main!(ctx, %{".gatehouse.exs" => settings(~s(checks_after: [unless: ["priv/**"]]))})
+    lane!(ctx, "lane/one", %{"priv/one.sql" => "one\n", "lib/b.ex" => "defmodule B do\nend\n"})
+
+    assert {:ok, lines} = land(ctx, ~w(lane/one))
+
+    assert "checks: all in front of the push, for priv/one.sql" in lines
+    assert %{"gatehouse.static" => 1} = tally(ctx)
+  end
+
+  @tag scenario: "landing/FR-016/S1"
+  test "a test main already fails refuses nothing", ctx do
+    main!(ctx, %{"test/a_test.exs" => suite("old")})
+    lane!(ctx, "lane/one", %{"lib/a.ex" => "defmodule A do\nend\n"})
+
+    assert {:ok, lines} = land(ctx, ~w(--run-tests lane/one))
+    assert Enum.any?(lines, &(&1 =~ ~r/^tests: only 1 failures \w+ already has$/))
+  end
+
+  @tag scenario: "landing/FR-016/S2"
+  test "a new red names its branch and the other one lands", ctx do
+    main!(ctx, %{"test/a_test.exs" => suite("old")})
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    red = lane!(ctx, "lane/red", %{"test/a_test.exs" => suite("new")})
+
+    argv = ~w(--run-tests lane/one lane/red)
+    assert {{:error, 9}, lines} = land(ctx, argv)
+
+    assert Enum.any?(lines, &(&1 =~ "RED lane/red: tests: red over 1 files"))
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed \w+\.\.\w+ lane\/one$/))
+    refute GitFixture.git!(ctx.remote, ["branch", "--contains", red]) =~ "main"
+  end
+
+  defp settings(land),
+    do: ~s([land: [prove: ["mix", "prepush"], #{land}], readonly: ["frozen/**"]]\n)
+
+  defp suite(fails \\ nil) do
+    """
+    defmodule ATest do
+      use ExUnit.Case
+      test "a", do: assert(A) # #{if fails, do: "FAILS #{fails}"}
+    end
+    """
+  end
+
+  defp main!(ctx, files) do
+    main = clone!(ctx.tmp_dir, ctx.remote, "main")
+    for {rel, body} <- files, do: GitFixture.put!(main, rel, body)
+    GitFixture.commit!(main, "main")
+    GitFixture.git!(main, ["push", "-q", "origin", "HEAD:main"])
   end
 
   # Another landing of `files`, or of an empty commit, reaches main while the batch is compiled.

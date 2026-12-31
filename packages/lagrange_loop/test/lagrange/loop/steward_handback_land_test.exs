@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
   # landing's output and asks once about lanes left for later over an hour (coding-loop/FR-12461);
   # coding-loop/FR-12474 the landing and the pass's own duties run apart; coding-loop/FR-12475 a
   # lane with no launch of its own starts by the host's command
+  # coding-loop/FR-12493 a lane another recent branch holds is left to who lands that one
   # guards: Lagrange.Loop.Steward.HandbackLand
   use ExUnit.Case, async: true
 
@@ -104,6 +105,42 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
     assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
     refute_received {:ship, _}
     refute_received {:launch, _}
+  end
+
+  @tag scenario: "coding-loop/FR-12493/S1"
+  test "a finished branch inside a recent batch waits, and lands once that batch is old",
+       ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)
+    batch!(ctx, DateTime.utc_now())
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == []
+    refute_received {:ship, _}
+
+    batch!(ctx, DateTime.add(DateTime.utc_now(), -7, :hour))
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == [{"one", "one-LANDED abc123"}]
+  end
+
+  @tag scenario: "coding-loop/FR-12493/S2"
+  test "a branch another reported branch is stacked on lands on its own", ctx do
+    report(ctx, "one", ["one-DONE #{ctx.tip}"])
+    report(ctx, "batch", ["working"])
+    batch!(ctx, DateTime.utc_now())
+    opts = opts(fn -> {"landed: lane/one at abc123\n", 0} end)
+
+    assert HandbackLand.check(ctx.root, ctx.reports, opts) == [{"one", "one-LANDED abc123"}]
+  end
+
+  # `lane/batch` holds the lane's commit under one committed `at`.
+  defp batch!(ctx, at) do
+    env = [{"GIT_COMMITTER_DATE", DateTime.to_iso8601(at)} | @git_env]
+    commit = ["commit-tree", "lane/one^{tree}", "-p", "lane/one", "-m", "batch"]
+    {sha, 0} = System.cmd("git", commit, cd: ctx.root, env: env)
+
+    git(
+      ["push", "-q", "--force", "origin", String.trim(sha) <> ":refs/heads/lane/batch"],
+      ctx.root
+    )
   end
 
   @tag scenario: "coding-loop/FR-12414/S2"

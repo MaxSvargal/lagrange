@@ -1,6 +1,7 @@
 defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
   @moduledoc "Every commit guard of a task runs in the test build, whatever the runner's env (`testing/FR-9166`)."
-  # protects: testing/FR-9166, coding-loop/FR-10026, coding-loop/FR-12491
+  # protects: testing/FR-9166, coding-loop/FR-10026, coding-loop/FR-12491,
+  # protects: coding-loop/FR-12492 the guards of a task wait for one seat
   # guards: a stand-in `mix` on a declared PATH records the env each guard ran in.
   use ExUnit.Case, async: true
 
@@ -10,14 +11,17 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  test "the guards run with MIX_ENV=test when the runner env says dev", %{tmp_dir: dir} do
+  @tag scenario: "coding-loop/FR-12492/S1"
+  test "one run with MIX_ENV=test judges every guard when the runner env says dev", %{
+    tmp_dir: dir
+  } do
     log = Path.join(dir, "envs")
     mix = Path.join(dir, "mix")
 
     File.write!(mix, """
     #!/bin/sh
     printf '%s %s\\n' "$2" "$MIX_ENV" >> '#{log}'
-    printf '{"step":"%s","status":"passed","findings":[]}\\n' "$2"
+    #{passed()}
     """)
 
     File.chmod!(mix, 0o755)
@@ -25,8 +29,7 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
 
     assert %{passed: true, unread: []} = TaskGate.guards(dir, env: [{"MIX_ENV", "dev"}])
 
-    assert File.read!(log) |> String.split("\n", trim: true) ==
-             ["readonly test", "test_integrity test", "task_ledger test"]
+    assert File.read!(log) == "readonly,test_integrity,task_ledger test\n"
   end
 
   test "a MIX_BUILD_ROOT of the runner process does not reach the guards", %{tmp_dir: dir} do
@@ -36,7 +39,7 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
     File.write!(mix, """
     #!/bin/sh
     printf '%s [%s]\\n' "$2" "$MIX_BUILD_ROOT" >> '#{log}'
-    printf '{"step":"%s","status":"passed","findings":[]}\\n' "$2"
+    #{passed()}
     """)
 
     File.chmod!(mix, 0o755)
@@ -48,8 +51,7 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
 
     assert %{passed: true} = TaskGate.guards(dir, env: [])
 
-    assert File.read!(log) |> String.split("\n", trim: true) ==
-             ["readonly []", "test_integrity []", "task_ledger []"]
+    assert File.read!(log) == "readonly,test_integrity,task_ledger []\n"
   end
 
   # The stand-in `mix` judges as gatehouse's readonly step does: a changed path under
@@ -74,11 +76,10 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
     File.write!(Path.join(bin, "mix"), """
     #!/bin/sh
     edited=$(git status --porcelain -- openspec/specs)
-    if [ "$2" = readonly ] && [ -n "$edited" ]; then
+    #{passed()}
+    if [ -n "$edited" ]; then
       if [ "$GATEHOUSE_ACTOR" = agent ]; then status=blocked; else status=reported; fi
       printf '{"step":"readonly","status":"%s","findings":[{"file":"openspec/specs/x/spec.md","message":"read-only"}]}\\n' "$status"
-    else
-      printf '{"step":"%s","status":"passed","findings":[]}\\n' "$2"
     fi
     """)
 
@@ -102,11 +103,8 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
 
       File.write!(Path.join(dir, "mix"), """
       #!/bin/sh
-      if [ "$2" = readonly ]; then
-        printf '{"step":"readonly","status":"blocked","findings":[#{rows}]}\\n'
-      else
-        printf '{"step":"%s","status":"passed","findings":[]}\\n' "$2"
-      fi
+      #{passed()}
+      printf '{"step":"readonly","status":"blocked","findings":[#{rows}]}\\n'
       """)
 
       File.chmod!(Path.join(dir, "mix"), 0o755)
@@ -114,5 +112,30 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
 
       assert Map.take(TaskGate.guards(dir, env: []), Map.keys(answer)) == answer
     end
+  end
+
+  @tag scenario: "coding-loop/FR-12492/S2"
+  test "a guard the run never reached is unread, and the ones before it are judged", %{
+    tmp_dir: dir
+  } do
+    File.write!(Path.join(dir, "mix"), """
+    #!/bin/sh
+    printf '{"step":"readonly","status":"blocked","findings":[{"file":null,"message":"read-only"}]}\\n'
+    printf '{"step":"test_integrity","status":"passed","findings":[]}\\n'
+    echo '** (Mix) gatehouse.step: no step "task_ledger"' >&2; exit 1
+    """)
+
+    File.chmod!(Path.join(dir, "mix"), 0o755)
+    with_env(%{"PATH" => dir <> ":" <> System.get_env("PATH", "")})
+
+    assert %{passed: false, gaming: true, failing: ["readonly"], unread: ["task_ledger"]} =
+             TaskGate.guards(dir, env: [])
+  end
+
+  # A row of each named step, as the real task prints it.
+  defp passed do
+    ~S"""
+    for step in $(echo "$2" | tr , ' '); do printf '{"step":"%s","status":"passed","findings":[]}\n' "$step"; done
+    """
   end
 end

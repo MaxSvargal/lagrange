@@ -19,8 +19,8 @@ defmodule Lagrange.Loop.TaskGate do
   @pending {__MODULE__, :pending}
 
   @doc """
-  Runs the guard steps in `dir` with `mix gatehouse.step NAME --format json`
-  under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`),
+  Runs the guard steps in `dir` with one `mix gatehouse.step NAME,NAME --format json`,
+  so a task waits for one seat (`coding-loop/FR-12492`), under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`),
   and as `GATEHOUSE_ACTOR=agent`, so a guard blocks the agent work it judges (`coding-loop/FR-10390`).
   A step that blocks fails the check, and a blocked
   `readonly` or `test_integrity` marks it gaming. A step whose result cannot
@@ -34,7 +34,7 @@ defmodule Lagrange.Loop.TaskGate do
       |> List.keystore("MIX_ENV", 0, {"MIX_ENV", "test"})
       |> List.keystore("GATEHOUSE_ACTOR", 0, {"GATEHOUSE_ACTOR", "agent"})
 
-    results = Enum.map(@guards, &{&1, step(dir, &1, env)})
+    results = steps(dir, env)
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
     failing = Enum.map(blocked, &elem(&1, 0))
 
@@ -48,33 +48,35 @@ defmodule Lagrange.Loop.TaskGate do
     }
   end
 
-  defp step(dir, name, env) do
+  defp steps(dir, env) do
+    names = Enum.join(@guards, ",")
+
     {out, _status} =
-      Lagrange.Loop.Spawn.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+      Lagrange.Loop.Spawn.cmd("mix", ["gatehouse.step", names, "--format", "json"],
         deadline: 3_600_000,
         cd: dir,
         env: env,
         stderr_to_stdout: true
       )
 
-    out
-    |> String.split("\n", trim: true)
-    |> Enum.reverse()
-    |> Enum.find_value(:unread, fn line ->
-      case JSON.decode(line) do
-        {:ok, %{"step" => _, "status" => "blocked", "findings" => findings}} ->
-          if findings != [] and Enum.all?(findings, &skipped?/1),
-            do: :unread,
-            else: {:blocked, Enum.map(findings, &finding(name, &1))}
+    rows =
+      for line <- String.split(out, "\n", trim: true),
+          {:ok, %{"step" => name, "status" => _} = row} <- [JSON.decode(line)],
+          into: %{},
+          do: {name, row}
 
-        {:ok, %{"step" => _, "status" => _}} ->
-          :passed
-
-        _ ->
-          nil
-      end
-    end)
+    for name <- @guards, do: {name, verdict(name, rows[name])}
   end
+
+  defp verdict(_name, nil), do: :unread
+
+  defp verdict(name, %{"status" => "blocked", "findings" => findings}) do
+    if findings != [] and Enum.all?(findings, &skipped?/1),
+      do: :unread,
+      else: {:blocked, Enum.map(findings, &finding(name, &1))}
+  end
+
+  defp verdict(_name, _row), do: :passed
 
   # The row `Gatehouse.StepRun` writes for a step whose prerequisite failed.
   defp skipped?(%{"message" => "skipped: " <> _}), do: true

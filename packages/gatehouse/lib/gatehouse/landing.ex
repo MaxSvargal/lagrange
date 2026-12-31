@@ -13,6 +13,7 @@ defmodule Gatehouse.Landing do
 
   @unset ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @located ~r{((?:[\w.@-]+/)*[\w.@-]+\.(?:exs?|heex|eex|ya?ml|json|md|tsv|sh|js|ts|css))\b:?(\d+)?}
+  @failed ~r/^\s+\d+\) (test .+) \([\w.]+\)\s*\n\s+(\S+\.exs):\d+/m
   @ansi ~r/\e\[[0-9;]*m/
 
   @type finding() :: %{
@@ -136,12 +137,73 @@ defmodule Gatehouse.Landing do
     if lines == [], do: String.trim(out), else: Enum.join(lines, "\n")
   end
 
-  defp static(dir, deps) do
-    env =
-      [{"MIX_ENV", "test"} | for(n <- @unset, do: {n, nil})] ++
-        if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: [])
+  @doc """
+  The test `files` over the tree at `worktree`, run by the executable `mix`:
+  `{:ok, inherited}`, the failed tests that fail on the commit `base` too,
+  `{:error, output}`, or `{:lost, output}` without a verdict (`landing/FR-016`).
+  Only the files with a failure run on the base, in the checkout of `checks/2`.
+  """
+  @spec tests(Path.t(), String.t(), [Path.t()], String.t()) ::
+          {:ok, [String.t()]} | {:error | :lost, String.t()}
+  def tests(worktree, base, files, mix) do
+    deps = Path.join(worktree, "deps")
 
-    case StaticCheck.run(dir, env) do
+    case run_tests(worktree, deps, files, mix) do
+      {:red, [], out} -> {:error, out}
+      {:red, failed, out} -> inherited(worktree, base, files, failed, out, deps, mix)
+      :green -> {:ok, []}
+      lost -> lost
+    end
+  end
+
+  defp inherited(worktree, base, files, failed, out, deps, mix) do
+    dir = base_tree(worktree, git!(worktree, ["rev-parse", base <> "^{commit}"]))
+    red = for {file, _name} <- failed, uniq: true, do: file
+
+    there =
+      for file <- files,
+          Enum.any?(red, &String.ends_with?(file, &1)),
+          File.regular?(Path.join(dir, file)),
+          do: file
+
+    case if(there == [], do: :green, else: run_tests(dir, deps, there, mix)) do
+      {:lost, out} ->
+        {:lost, out}
+
+      {:red, known, _out} ->
+        if failed -- known == [], do: {:ok, Enum.map(failed, &label/1)}, else: {:error, out}
+
+      :green ->
+        {:error, out}
+    end
+  end
+
+  defp label({file, name}), do: "#{file}: #{name}"
+
+  # ExUnit names a failure on one line and its file and line on the next.
+  defp run_tests(dir, deps, files, mix) do
+    args = ["gatehouse.affected", "--files", Enum.join(files, ",")]
+    {out, status} = System.cmd(mix, args, cd: dir, env: env(deps), stderr_to_stdout: true)
+
+    cond do
+      status == 0 ->
+        :green
+
+      StaticCheck.lost?(status) ->
+        {:lost, out}
+
+      true ->
+        failed =
+          for [_, name, file] <- Regex.scan(@failed, String.replace(out, @ansi, "")),
+              uniq: true,
+              do: {file, name}
+
+        {:red, failed, out}
+    end
+  end
+
+  defp static(dir, deps) do
+    case StaticCheck.run(dir, env(deps)) do
       :ok -> []
       {:error, out} -> findings("static", out)
       {:lost, out} -> {:lost, out}
@@ -166,14 +228,22 @@ defmodule Gatehouse.Landing do
     end
   end
 
-  defp on_base(worktree, sha) do
+  defp on_base(worktree, sha),
+    do: static(base_tree(worktree, sha), Path.join(worktree, "deps"))
+
+  defp base_tree(worktree, sha) do
     dir = Path.join([common(worktree), "gatehouse", "landing-base-tree"])
 
     if File.dir?(dir),
       do: git!(dir, ["checkout", "-q", "--force", "--detach", sha]),
       else: git!(worktree, ["worktree", "add", "-q", "--detach", dir, sha])
 
-    static(dir, Path.join(worktree, "deps"))
+    dir
+  end
+
+  defp env(deps) do
+    [{"MIX_ENV", "test"} | for(n <- @unset, do: {n, nil})] ++
+      if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: [])
   end
 
   defp common(dir), do: git!(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"])

@@ -17,12 +17,17 @@ defmodule Gatehouse.HotfixLand do
   stop, ends the landing with 75 and makes no branch red (`landing/FR-014`). After the
   push `land: [prove: COMMAND]` is queued as a heavy run, not waited on.
 
+  `land: [checks_after: [unless: GLOBS]]` lands a range that changed none of `GLOBS`
+  before its slow checks (`landing/FR-015`): the tests it reaches run in front of the
+  push, and the full proof of the landed `main` meets the rest.
+
   Every landing sets the hooks of the tree it works in and runs the commit hook's
   guards over the whole range it pushes (`landing/FR-010`).
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config, Events, Gates, Githooks, MergeDrivers, StaticCheck}
+  alias Gatehouse.{Base, Config, Events, Gates, Githooks, Glob, Landing, MergeDrivers}
+  alias Gatehouse.StaticCheck
   alias Gatehouse.Handback.Slot
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Closure, Store}
@@ -40,6 +45,8 @@ defmodule Gatehouse.HotfixLand do
   @proofs ~w(deps guards regenerate compile format ash_sections static openspec)a
   # What a merge of other files cannot turn red.
   @by_file ~w(format ash_sections static)a
+  # The slow checks a range without a held path lands before.
+  @put_off ~w(ash_sections static openspec)a
   @tries 3
   @lost 75
   @codes %{
@@ -216,7 +223,7 @@ defmodule Gatehouse.HotfixLand do
     case step(step, ctx) do
       {:ok, line, ctx} ->
         say(line)
-        walk(again(step, rest, ctx), ctx)
+        walk(after_step(step, rest, ctx), ctx)
 
       {:done, line, ctx} ->
         say(line)
@@ -237,7 +244,7 @@ defmodule Gatehouse.HotfixLand do
         {:error, @lost}
 
       {:error, line, detail} ->
-        if step in @proofs and match?(%{apart: false, merged: [_, _ | _]}, ctx) do
+        if step in [:tests | @proofs] and match?(%{apart: false, merged: [_, _ | _]}, ctx) do
           say(because(line, detail) <> "; merging one branch at a time")
           if detail != "", do: say(tail(detail))
           back(ctx.root, "HEAD")
@@ -252,10 +259,41 @@ defmodule Gatehouse.HotfixLand do
     end
   end
 
+  defp after_step(:merge, rest, ctx) do
+    case held(ctx) do
+      nil ->
+        again(rest, ctx)
+
+      {:held, path} ->
+        say("checks: all in front of the push, for #{path}")
+        again(rest, ctx)
+
+      :free ->
+        say("checks: #{Enum.join(@put_off, ", ")} after the push, no held path in the range")
+        rest |> put_off() |> again(ctx)
+    end
+  end
+
+  defp after_step(_step, rest, _ctx), do: rest
+
+  # nil without the setting.
+  defp held(ctx) do
+    if after_push = Config.section(:land, ctx.root)[:checks_after] do
+      globs = Keyword.fetch!(after_push, :unless)
+      path = Enum.find(paths(ctx.root, ctx.old, "HEAD"), &Glob.match?(globs, &1))
+      if path, do: {:held, path}, else: :free
+    end
+  end
+
+  defp put_off(steps) do
+    {proofs, rest} = Enum.split_while(steps -- [:tests | @put_off], &(&1 in @proofs))
+    proofs ++ [:tests | rest]
+  end
+
   # A main that moved under a proved HEAD costs only the proofs its merge can turn red: none when the
   # tree stays the same, and not the per-file ones when the two sides share no file and no root file,
   # which holds the rules of the checks, moved.
-  defp again(:merge, rest, %{proved: {base, head}} = ctx) do
+  defp again(rest, %{proved: {base, head}} = ctx) do
     theirs = paths(ctx.root, base, ctx.ref)
 
     cond do
@@ -273,7 +311,7 @@ defmodule Gatehouse.HotfixLand do
     end
   end
 
-  defp again(_step, rest, _ctx), do: rest
+  defp again(rest, _ctx), do: rest
 
   defp paths(root, from, to) do
     {out, 0} = git(root, ["diff", "--name-only", "--no-renames", from, to])
@@ -443,7 +481,7 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp step(:static, ctx) do
-    case Gatehouse.Landing.checks(ctx.root, ctx.old) do
+    case Landing.checks(ctx.root, ctx.old) do
       {:ok, []} ->
         {:ok, "static: green on the merged tree", ctx}
 
@@ -460,7 +498,7 @@ defmodule Gatehouse.HotfixLand do
 
   # The commit hook's own guards, over every commit of the range: a commit made without the hook meets them here.
   defp step(:guards, ctx) do
-    case Gatehouse.Landing.guards(ctx.root, ctx.old, mix_path(), mix_env([])) do
+    case Landing.guards(ctx.root, ctx.old, mix_path(), mix_env([])) do
       :ok ->
         {:ok,
          "guards: #{commits(ctx.root, ctx.old, "HEAD")} commits pass the commit hook's guards",
@@ -647,7 +685,14 @@ defmodule Gatehouse.HotfixLand do
   defp proved(%{apart: false} = ctx), do: {:ok, ctx}
 
   defp proved(ctx) do
-    Enum.reduce_while(@proofs, {:ok, ctx}, fn step, {:ok, ctx} ->
+    steps =
+      cond do
+        held(ctx) == :free -> put_off(@proofs)
+        ctx.opts.skip_tests -> @proofs
+        true -> @proofs ++ [:tests]
+      end
+
+    Enum.reduce_while(steps, {:ok, ctx}, fn step, {:ok, ctx} ->
       case step(step, ctx) do
         {:ok, _line, ctx} -> {:cont, {:ok, ctx}}
         red -> {:halt, red}
@@ -685,8 +730,8 @@ defmodule Gatehouse.HotfixLand do
 
     case extra -- graph.tests do
       [] ->
-        since = quiet(fn -> Affected.since(graph, base) end)
-        {:ok, Enum.uniq(Enum.map(since, &elem(&1, 0)) ++ extra)}
+        since = quiet(fn -> Affected.since(graph, base) end) |> Enum.map(&elem(&1, 0))
+        {:ok, Enum.uniq(Closure.unpassed_in(graph, Store.default(root), since) ++ extra)}
 
       unknown ->
         {:error, "tests: not a test file of this project: #{Enum.join(unknown, ", ")}"}
@@ -694,9 +739,18 @@ defmodule Gatehouse.HotfixLand do
   end
 
   defp tests(ctx, files) do
-    case mix(ctx.root, ["gatehouse.affected", "--files", Enum.join(files, ",")]) do
-      {_out, 0} -> {:ok, "tests: #{length(files)} files green", ctx}
-      {out, status} -> red(:tests, status, out, "red over #{length(files)} files")
+    case Landing.tests(ctx.root, ctx.old, files, mix_path()) do
+      {:ok, []} ->
+        {:ok, "tests: #{length(files)} files green", ctx}
+
+      {:ok, base} ->
+        {:ok, "tests: only #{length(base)} failures #{short(ctx.old)} already has", ctx}
+
+      {:error, out} ->
+        {:error, "tests: red over #{length(files)} files", out}
+
+      {:lost, out} ->
+        lost(:tests, out)
     end
   end
 

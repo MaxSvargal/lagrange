@@ -3,6 +3,8 @@ defmodule Gatehouse.OpenSpec.TaskLedgerGateTest do
   # protects: verification/FR-10453 a tick is refused while its task defers or waits, or while the task gate did not run its Caught-by file green
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureIO, only: [capture_io: 1]
+
   alias Gatehouse.OpenSpec.TaskLedger
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -159,5 +161,19 @@ defmodule Gatehouse.OpenSpec.TaskLedgerGateTest do
       TaskLedger.tasks("- [x] 2.2 A.\n" <> @record <> "  Caught-by: `test/b_test.exs` -- b\n")
 
     assert TaskLedger.caught_by(task) == ["test/a_test.exs", "test/b_test.exs"]
+  end
+
+  # protects: coding-loop/FR-12492 a project whose gates list no ledger step still has its ticks judged
+  @tag scenario: "coding-loop/FR-12492/S3"
+  test "the ledger runs by name in a project whose gates do not list it", %{tmp_dir: dir} do
+    put!(dir, ".gatehouse.exs", ~s([base: "main", gates: [precommit: []]]\n))
+
+    out =
+      capture_io(fn ->
+        assert Gatehouse.StepRun.main(["task_ledger", "--format", "json"], dir) == 0
+      end)
+
+    assert out =~ ~s("step":"task_ledger")
+    assert out =~ ~s("status":"passed")
   end
 end

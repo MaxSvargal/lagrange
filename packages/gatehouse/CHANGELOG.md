@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `land: [checks_after: [unless: GLOBS]]`: `mix gatehouse.hotfix.land` pushes a range that changed none of `GLOBS` after its build, guards and tests, and leaves the Ash sections, static and OpenSpec checks to the proof of the landed `main` (`landing/FR-015`). The tests of a landing refuse only failures its base does not have; `Gatehouse.Landing.tests/4` (`landing/FR-016`).
+- `mix gatehouse.step task_ledger` runs in a project whose gates do not list it (`coding-loop/FR-12492`).
 - `mix gatehouse.hotfix.land` runs `guards` right after the merge, before the compile, and a batch that splits prints the line that failed and the last 30 lines of the step (`landing/FR-010`). The commit of regenerated files runs no gate in its hook: a batch holding an approved test removal was refused at a commit of generated files (2026-12-31).
 - The landing lock of a live process of another account is kept: `kill -0` fails for one, so a second landing took over its lock and its worktree (`coding-loop/FR-12474`).
 - A selection whose planned wall time is longer than the time left before `GATEHOUSE_RERUNS_UNTIL` says so before its first lane and is cut into parts that each fit: one runs here, one on each other host's seat with room (`testing/FR-12281`). Under `GATEHOUSE_LOCAL_ONLY=1` this needs `GATEHOUSE_PARTS=1` in the host's gate row; without it the line is printed and all of it runs here.

@@ -1,7 +1,7 @@
 defmodule Gatehouse.StepRun do
   @moduledoc """
   One gate step run alone by name, or a shipped guard step (`readonly`,
-  `test_integrity`) that no gate lists: it exits 0 when it
+  `test_integrity`, `task_ledger`) that no gate lists: it exits 0 when it
   passes or only reports and 1 when it blocks, and `--format json` prints each
   finding with its file, line, message, fix and whether it blocks. A step that
   is no `Gatehouse.Check` has one finding when it fails, its failure message.
@@ -10,6 +10,8 @@ defmodule Gatehouse.StepRun do
   alias Gatehouse.{Check, Config, Finding, Gates, Step}
 
   @guards ~w(readonly test_integrity)
+  # The step of a package this one does not depend on.
+  @ledger Gatehouse.OpenSpec.TaskLedger
 
   @type row :: %{
           rule: String.t(),
@@ -147,6 +149,9 @@ defmodule Gatehouse.StepRun do
       | run: fn _ -> Gatehouse.SourceRules.TestIntegrity.run(root) end
     }
   end
+
+  defp guard("task_ledger", _root),
+    do: if(Code.ensure_loaded?(@ledger), do: apply(@ledger, :step, []))
 
   defp guard(_name, _root), do: nil
 
