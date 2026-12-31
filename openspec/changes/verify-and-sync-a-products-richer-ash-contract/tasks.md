@@ -5,7 +5,9 @@
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_facts_test.exs -- "the state machine and each transition are facts"
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/facts.ex:42 -- the embedded closure keeps no seen set
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_facts_test.exs -- "an embedded resource is read once, through an array, a nested type or an argument"
-- [ ] 1.2 Add `packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/escape_hatches.ex` by design D5, and move `AshSync`'s inline note onto it; verify `ash_sync_test.exs` passes unchanged and a unit test in `ash_verify_facts_test.exs` lists a manual action, a `modify_query` and a resource-level inline change at each action it applies to. Fault-injection plan: skip resource-level steps; the resource-level row fails. Oracle: a reader that counts only `Ash.Resource.Change.Function` passes the change row and fails the inline validation row. {tokens: 20000}
+- [x] 1.2 Add `packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/escape_hatches.ex` by design D5, and move `AshSync`'s inline note onto it; verify `ash_sync_test.exs` passes unchanged and a unit test in `ash_verify_facts_test.exs` lists a manual action, a `modify_query` and a resource-level inline change at each action it applies to. Fault-injection plan: skip resource-level steps; the resource-level row fails. Oracle: a reader that counts only `Ash.Resource.Change.Function` passes the change row and fails the inline validation row. {tokens: 20000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/escape_hatches.ex:49 -- resource-level changes are skipped
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_facts_test.exs -- "every hatch is listed, a resource-level step at each action it applies to"
 
 ## 2. Vocabulary and claims
 

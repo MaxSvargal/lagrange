@@ -164,7 +164,7 @@ defmodule Gatehouse.OpenSpec.AshVerifyFactsTest do
   # protects: the facts hold relationships, state machines, policies and the embedded resources a type reaches (verification/FR-1218)
   use ExUnit.Case, async: true
 
-  alias Gatehouse.OpenSpec.{AshVerify, AshVerify.Facts}
+  alias Gatehouse.OpenSpec.{AshVerify, AshVerify.EscapeHatches, AshVerify.Facts}
   alias Gatehouse.OpenSpec.AshVerifyFactsTest.{Import, Line, Note, Order, Reason, Shop}
 
   @order "resource:Gatehouse.OpenSpec.AshVerifyFactsTest.Order"
@@ -267,5 +267,20 @@ defmodule Gatehouse.OpenSpec.AshVerifyFactsTest do
              "source_attribute" => "parent_id",
              "destination_attribute" => "id"
            }
+  end
+
+  test "every hatch is listed, a resource-level step at each action it applies to" do
+    import = "resource:#{inspect(Import)}"
+
+    assert EscapeHatches.list([Import]) == [
+             %{at: import <> "/action:copy", kind: "change"},
+             %{at: import <> "/action:load", kind: "change"},
+             %{at: import <> "/action:read", kind: "modify_query"},
+             %{at: import <> "/action:read", kind: "preparation"},
+             %{at: import <> "/action:rename", kind: "manual"},
+             %{at: import <> "/action:rename", kind: "validation"},
+             %{at: import <> "/action:sweep", kind: "run"},
+             %{at: import <> "/calculation:label", kind: "calculation"}
+           ]
   end
 end

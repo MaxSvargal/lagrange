@@ -18,6 +18,8 @@ defmodule Gatehouse.OpenSpec.AshSync do
 
   @compile {:no_warn_undefined, [Ash.Domain.Info, Ash.Resource.Info, Ash.Policy.Info]}
 
+  alias Gatehouse.OpenSpec.AshVerify.EscapeHatches
+
   @start_marker "<!-- ash-derived:start"
   @end_marker "<!-- ash-derived:end -->"
   @task "mix gatehouse.openspec.ash_sync"
@@ -301,13 +303,15 @@ defmodule Gatehouse.OpenSpec.AshSync do
   end
 
   defp render_resource(domain, resource) do
+    hatches = EscapeHatches.list([resource])
+
     IO.iodata_to_binary([
       "### `#{inspect(resource)}`\n\n",
       render_multitenancy(resource),
       render_attributes(resource),
       render_identities(resource),
       render_relationships(resource),
-      render_actions(resource),
+      render_actions(resource, hatches),
       render_resource_steps(resource),
       render_policies(domain, resource)
     ])
@@ -384,15 +388,19 @@ defmodule Gatehouse.OpenSpec.AshSync do
     end
   end
 
-  defp render_actions(resource) do
+  defp render_actions(resource, hatches) do
     actions = resource |> Ash.Resource.Info.actions() |> Enum.sort_by(&{&1.type, &1.name})
+    kinds = Enum.group_by(hatches, & &1.at, & &1.kind)
 
     [
       "#### Actions\n\n",
       Enum.map(actions, fn action ->
         [
           "- **`#{action.name}`** (`#{action.type}`#{primary_note(action)})",
-          escape_hatch_note(action),
+          escape_hatch_note(
+            action,
+            Map.get(kinds, "resource:#{inspect(resource)}/action:#{action.name}", [])
+          ),
           "\n",
           description_note(action),
           arguments_note(action),
@@ -522,51 +530,25 @@ defmodule Gatehouse.OpenSpec.AshSync do
 
   defp arguments_note(_), do: ""
 
-  defp escape_hatch_note(action) do
-    hatches =
-      Enum.reject(
-        [
-          manual_hatch(action),
-          modify_query_hatch(action),
-          generic_run_hatch(action),
-          inline_change_hatch(action)
-        ],
-        &is_nil/1
-      )
+  defp escape_hatch_note(action, kinds) do
+    notes =
+      Enum.filter(["manual", "modify_query"], &(&1 in kinds)) ++
+        run_note(action, kinds) ++
+        inline_note(kinds, ["change", "validation"]) ++ inline_note(kinds, ["preparation"])
 
-    case hatches do
-      [] -> ""
-      list -> " -- **escape hatch:** " <> Enum.join(list, ", ")
+    if notes == [], do: "", else: " -- **escape hatch:** " <> Enum.join(notes, ", ")
+  end
+
+  defp run_note(%{run: {module, _}}, kinds),
+    do: [if("run" in kinds, do: "generic (inline fn)", else: "generic (`#{inspect(module)}`)")]
+
+  defp run_note(_action, _kinds), do: []
+
+  defp inline_note(kinds, wanted) do
+    case Enum.count(kinds, &(&1 in wanted)) do
+      0 -> []
+      n -> ["#{n} inline #{Enum.join(wanted, "/")}"]
     end
-  end
-
-  defp manual_hatch(%{manual: m}) when not is_nil(m), do: "manual"
-  defp manual_hatch(_), do: nil
-
-  defp modify_query_hatch(action) do
-    if Map.get(action, :modify_query), do: "modify_query"
-  end
-
-  defp generic_run_hatch(%{type: :action} = action) do
-    case Map.get(action, :run) do
-      {Ash.Resource.Actions.Implementation.Function, _} -> "generic (inline fn)"
-      {mod, _opts} -> "generic (`#{inspect(mod)}`)"
-      nil -> nil
-      _ -> "generic"
-    end
-  end
-
-  defp generic_run_hatch(_), do: nil
-
-  defp inline_change_hatch(action) do
-    inline =
-      Enum.count(Map.get(action, :changes) || [], fn
-        %{change: {Ash.Resource.Change.Function, _}} -> true
-        %{validation: {Ash.Resource.Validation.Function, _}} -> true
-        _ -> false
-      end)
-
-    if inline > 0, do: "#{inline} inline change/validation"
   end
 
   defp render_resource_steps(resource) do

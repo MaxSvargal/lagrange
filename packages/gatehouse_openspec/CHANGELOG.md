@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `mix gatehouse.openspec.ash_verify` reads relationships, state machines with their transitions, policies, embedded resources a type reaches, and more properties of attributes, arguments, identities and actions (`verification/FR-1218`).
+- The escape hatches `mix gatehouse.openspec.ash_sync` notes on an action count inline preparations, resource-level steps and an inline `run` too (`verification/FR-1220`); an inline `run` rendered as a module.
 - `hold_by: owner` in a change's `.openspec.yaml` reads as `person` (`verification/FR-1271`); each such hold was a finding and an inbox item.
 - `mix gatehouse.openspec.approve CHANGE --commit --trailer "Co-Authored-By: NAME <EMAIL>"`, repeatable, adds that line to the approval commit (`verification/FR-12280`); any other key is refused before anything is written.
 - An approval refuses a `proposed_contract_dir:` that is a file or holds no file, also for a change with no proposed contract (`verification/FR-12279`): an in-progress change read approved while nothing moved.
