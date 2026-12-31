@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
   @moduledoc """
   The claims a contract's `resources:` make, each keyed by the criterion id
   its fact carries, and whether the DSL facts meet them
-  (`verification/FR-1078`). Only a field the contract states is compared:
+  (`verification/FR-1078`, `verification/FR-1217`). Only a field the contract states is compared:
   naming an attribute alone asserts that it exists.
   """
   @moduledoc tier: :internal
@@ -45,14 +45,25 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
   defp resource_claims(%{"module" => module} = resource) do
     present = Map.get(resource, "operation") != "removed"
 
-    attribute_claims(module, resource, present) ++
+    data_layer_claims(module, resource, present) ++
+      attribute_claims(module, resource, present) ++
       identity_claims(module, resource, present) ++
+      relationship_claims(module, resource, present) ++
+      state_machine_claims(module, resource, present) ++
       action_claims(module, resource, present) ++
+      removed_claims(module, resource) ++
       multitenancy_claims(module, resource) ++
       policy_claims(module, resource)
   end
 
   defp resource_claims(_), do: []
+
+  defp data_layer_claims(module, resource, present) do
+    case resource["data_layer"] do
+      nil -> []
+      layer -> [{"resource:#{module}", %{present: present, data_layer: to_string(layer)}}]
+    end
+  end
 
   defp attribute_claims(module, resource, present) do
     for attr <- named(resource, "attributes") do
@@ -63,6 +74,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
          allow_nil: attr["allow_nil?"],
          public: attr["public?"],
          default: attr["default"],
+         primary_key: attr["primary_key?"],
          constraints: attr["constraints"]
        }}
     end
@@ -71,9 +83,101 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
   defp identity_claims(module, resource, present) do
     for identity <- named(resource, "identities") do
       {"resource:#{module}/identity:#{identity["name"]}",
-       %{present: present and kept?(identity), keys: Facts.name_set(identity["keys"])}}
+       %{
+         present: present and kept?(identity),
+         keys: Facts.name_set(identity["keys"]),
+         nils_distinct: identity["nils_distinct?"],
+         where: with(where when not is_nil(where) <- identity["where"], do: expression(where))
+       }}
     end
   end
+
+  defp expression(where) when is_binary(where), do: Facts.expression(where)
+  defp expression(where), do: where
+
+  defp relationship_claims(module, resource, present) do
+    for relationship <- named(resource, "relationships") do
+      {"resource:#{module}/relationship:#{relationship["name"]}",
+       %{
+         present: present and kept?(relationship),
+         type: relationship["type"],
+         destination: relationship["destination"],
+         source_attribute: name(relationship["source_attribute"]),
+         destination_attribute: name(relationship["destination_attribute"])
+       }}
+    end
+  end
+
+  defp state_machine_claims(module, resource, present) do
+    case resource["state_machine"] do
+      %{} = machine ->
+        [
+          {"resource:#{module}/state_machine",
+           %{
+             present: present,
+             attribute: name(machine["attribute"]),
+             initial_states: names(machine["initial_states"]),
+             states: names(machine["states"])
+           }}
+          | transition_claims(module, machine, present)
+        ]
+
+      _ ->
+        []
+    end
+  end
+
+  defp transition_claims(module, machine, present) do
+    machine
+    |> Map.get("transitions")
+    |> List.wrap()
+    |> Enum.filter(&transition?/1)
+    |> Enum.group_by(
+      &"resource:#{module}/transition:#{name(&1["action"])}:#{Enum.join(names(&1["from"]), "+")}",
+      &List.wrap(&1["to"])
+    )
+    |> Enum.map(fn {id, to} ->
+      {id, %{present: present, to: if([] not in to, do: to |> Enum.concat() |> names())}}
+    end)
+  end
+
+  @doc "True when `entry` names the action and the states a transition's id is made of."
+  @spec transition?(term()) :: boolean()
+  def transition?(%{"action" => action, "from" => from}),
+    do: action != nil and from not in [nil, []]
+
+  def transition?(_entry), do: false
+
+  defp removed_claims(module, resource) do
+    for id <- List.wrap(resource["removed"]),
+        relative = fact_id(id),
+        do: {"resource:#{module}/#{relative}", %{present: false}}
+  end
+
+  @doc """
+  `id` as a resource's own fact spells it, the states of a transition sorted;
+  `nil` for an id no fact carries.
+  """
+  @spec fact_id(term()) :: String.t() | nil
+  def fact_id("transition:" <> rest) do
+    with [action, from] when action != "" and from != "" <- String.split(rest, ":"),
+         do: "transition:#{action}:#{from |> String.split("+") |> names() |> Enum.join("+")}",
+         else: (_ -> nil)
+  end
+
+  def fact_id(id) when is_binary(id) do
+    if id =~
+         ~r"\A(state_machine|(attribute|identity|relationship|action|policy):[^/:]+|action:[^/:]+/argument:[^/:]+)\z",
+       do: id
+  end
+
+  def fact_id(_id), do: nil
+
+  defp name(nil), do: nil
+  defp name(name), do: name |> to_string() |> String.trim_leading(":")
+
+  defp names(nil), do: nil
+  defp names(names), do: names |> List.wrap() |> Enum.map(&name/1) |> Enum.uniq() |> Enum.sort()
 
   defp action_claims(module, resource, present) do
     Enum.flat_map(named(resource, "actions"), fn action ->
@@ -84,10 +188,24 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
         for arg <- named(action, "arguments"),
             do:
               {"#{id}/argument:#{arg["name"]}",
-               %{present: present, type: arg["type"], allow_nil: arg["allow_nil?"]}}
+               %{
+                 present: present,
+                 type: arg["type"],
+                 allow_nil: arg["allow_nil?"],
+                 constraints: arg["constraints"]
+               }}
 
       [
-        {id, %{present: present, type: action["type"], accept: Facts.name_set(action["accept"])}}
+        {id,
+         %{
+           present: present,
+           type: action["type"],
+           accept: Facts.name_set(action["accept"]),
+           primary: action["primary?"],
+           manual: action["manual?"],
+           upsert: action["upsert?"],
+           upsert_identity: name(action["upsert_identity"])
+         }}
         | arguments
       ]
     end)
@@ -143,17 +261,22 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
   defp field_matches?({:present, _}, _found), do: true
   defp field_matches?({_field, nil}, _found), do: true
   defp field_matches?({:type, t}, found), do: type_matches?(found["type"], t)
-  defp field_matches?({:allow_nil, v}, found), do: found["allow_nil"] == v
-  defp field_matches?({:public, v}, found), do: found["public"] == v
-  defp field_matches?({:strategy, s}, found), do: found["strategy"] == s
   defp field_matches?({:tenant_attribute, a}, found), do: found["attribute"] == a
-  defp field_matches?({:keys, k}, found), do: found["keys"] == k
-  defp field_matches?({:accept, a}, found), do: found["accept"] == a
   defp field_matches?({:default, d}, found), do: literal_matches?(found["default"], d)
-  defp field_matches?({:constraints, c}, found), do: constraints_match?(found["constraints"], c)
+  defp field_matches?({:constraints, c}, found), do: constraints_match?(found, c)
+  defp field_matches?({:data_layer, d}, found), do: data_layer_matches?(found["data_layer"], d)
 
   defp field_matches?({:min_policies, minimum}, found),
     do: is_integer(found["count"]) and found["count"] >= minimum
+
+  defp field_matches?({field, value}, found), do: found[to_string(field)] == value
+
+  defp data_layer_matches?(nil, expected), do: expected in ["simple", "Ash.DataLayer.Simple"]
+
+  defp data_layer_matches?(found, expected) do
+    short = Macro.camelize(expected)
+    found in [expected, "Ash#{short}.DataLayer", "Ash.DataLayer.#{short}"]
+  end
 
   defp literal_matches?(found, expected) when is_binary(expected),
     do: found == expected or found == inspect(expected)
@@ -163,14 +286,17 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
 
   defp literal_matches?(found, expected), do: found == Facts.literal(expected)
 
-  defp constraints_match?(found, %{} = expected) when is_map(found) do
+  defp constraints_match?(%{"constraints" => %{} = constraints} = found, %{} = expected) do
     Enum.all?(expected, fn
       {"one_of", values} when is_list(values) ->
-        accepted = list_items(found["one_of"])
+        accepted = list_items(constraints["one_of"])
         Enum.all?(values, &(expected_literal(&1) in accepted))
 
+      {bound, value} when bound in ["min", "max"] and not is_nil(value) ->
+        found[bound] == Facts.number(value) or literal_matches?(constraints[bound], value)
+
       {key, value} ->
-        literal_matches?(Map.get(found, to_string(key)), value)
+        literal_matches?(Map.get(constraints, to_string(key)), value)
     end)
   end
 

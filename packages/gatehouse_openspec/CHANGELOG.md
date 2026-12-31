@@ -4,6 +4,9 @@
 
 - `mix gatehouse.openspec.status` ends with a fix line for every kind of finding (`verification/FR-12282`): `--list` ended with a `FunctionClauseError` while a finding in a change's metadata existed.
 - The finding for a scenario with no test names the interpolated tag that begins as its id, with its file and line, and says to write the full id as a literal (`testing/FR-12288`).
+- `mix gatehouse.openspec.ash_verify` reads relationships, state machines with their transitions, policies, embedded resources a type reaches, and more properties of attributes, arguments, identities and actions (`verification/FR-1218`).
+- The escape hatches `mix gatehouse.openspec.ash_sync` notes on an action count inline preparations, resource-level steps and an inline `run` too (`verification/FR-1220`); an inline `run` rendered as a module.
+- `mix gatehouse.openspec.ash_verify` grades relationships, state machines, `removed:`, `data_layer`, `non_goals`, `escape_hatches` and more keys of attributes, arguments, identities and actions, and takes `reason`, `why`, `what` and `note` as prose at every level (`verification/FR-1217`); each was an ungraded key and exit 3.
 - `hold_by: owner` in a change's `.openspec.yaml` reads as `person` (`verification/FR-1271`); each such hold was a finding and an inbox item.
 - `mix gatehouse.openspec.approve CHANGE --commit --trailer "Co-Authored-By: NAME <EMAIL>"`, repeatable, adds that line to the approval commit (`verification/FR-12280`); any other key is refused before anything is written.
 - An approval refuses a `proposed_contract_dir:` that is a file or holds no file, also for a change with no proposed contract (`verification/FR-12279`): an in-progress change read approved while nothing moved.

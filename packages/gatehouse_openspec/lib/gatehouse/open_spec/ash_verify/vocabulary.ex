@@ -10,17 +10,33 @@ defmodule Gatehouse.OpenSpec.AshVerify.Vocabulary do
 
   alias Gatehouse.OpenSpec.AshVerify.Claims
 
-  @graded %{
-    "contract" => ~w(version status level requires resources scenarios),
-    "resource" => ~w(module domain operation multitenancy attributes identities actions policies),
-    "attribute" => ~w(name operation type allow_nil? public? default constraints),
-    "identity" => ~w(name operation keys),
-    "action" => ~w(name operation type arguments accept),
-    "argument" => ~w(name type allow_nil?),
-    "multitenancy" => ~w(strategy attribute reason),
-    "policies" => ~w(minimum reason),
-    "scenario" => ~w(id test app statement)
-  }
+  @prose ~w(reason why what note)
+
+  @graded Map.new(
+            %{
+              "contract" =>
+                ~w(version status level requires resources scenarios non_goals escape_hatches),
+              "resource" =>
+                ~w(module domain operation data_layer multitenancy attributes identities
+                   relationships state_machine actions policies removed),
+              "attribute" =>
+                ~w(name operation type allow_nil? public? primary_key? default constraints),
+              "identity" => ~w(name operation keys nils_distinct? where),
+              "relationship" =>
+                ~w(name operation type destination source_attribute destination_attribute),
+              "state_machine" => ~w(attribute initial_states states transitions),
+              "transition" => ~w(action from to),
+              "action" =>
+                ~w(name operation type arguments accept primary? manual? upsert? upsert_identity),
+              "argument" => ~w(name type allow_nil? constraints),
+              "multitenancy" => ~w(strategy attribute),
+              "policies" => ~w(minimum),
+              "scenario" => ~w(id test app statement),
+              "non_goal" => ~w(paths),
+              "escape_hatch" => ~w(at)
+            },
+            fn {level, keys} -> {level, keys ++ @prose} end
+          )
 
   @doc "The graded keys at each level of a contract."
   @spec graded() :: %{String.t() => [String.t()]}
@@ -55,10 +71,28 @@ defmodule Gatehouse.OpenSpec.AshVerify.Vocabulary do
 
     resources = contract |> Claims.resources() |> Enum.flat_map(&resource_outside/1)
 
-    (outside(contract, "contract", "contract") ++ scenarios ++ resources)
+    (outside(contract, "contract", "contract") ++
+       entries(contract, "non_goals", "non_goal", "contract", &non_goal?/1) ++
+       entries(contract, "escape_hatches", "escape_hatch", "contract", &escape_hatch?/1) ++
+       scenarios ++ resources)
     |> Enum.sort()
     |> Enum.uniq()
   end
+
+  # The entries of a list whose shape gives no claim, then the ungraded keys of the rest.
+  defp entries(map, key, level, label, graded?) do
+    Enum.flat_map(list(map, key), fn entry ->
+      if graded?.(entry),
+        do: outside(entry, level, "#{label} #{key}"),
+        else: ["#{label}: #{key} #{inspect(entry)}"]
+    end)
+  end
+
+  defp non_goal?(entry), do: is_binary(entry) or (is_map(entry) and strings?(entry["paths"]))
+  defp escape_hatch?(entry), do: is_map(entry) and strings?(entry["at"])
+  defp relationship?(entry), do: is_map(entry) and entry["name"] != nil
+
+  defp strings?(value), do: value |> List.wrap() |> Enum.all?(&is_binary/1)
 
   defp resource_outside(resource) when is_map(resource) do
     label = Map.get(resource, "module", "a resource naming no module")
@@ -66,12 +100,21 @@ defmodule Gatehouse.OpenSpec.AshVerify.Vocabulary do
     outside(resource, "resource", label) ++
       nested(resource, "attributes", "attribute", &"#{label}.#{&1}") ++
       nested(resource, "identities", "identity", &"#{label} identity #{&1}") ++
+      entries(resource, "relationships", "relationship", label, &relationship?/1) ++
+      entries(resource, "removed", nil, label, &(Claims.fact_id(&1) != nil)) ++
       Enum.flat_map(list(resource, "actions"), &action_outside(&1, label)) ++
+      section(resource, "state_machine", label) ++
+      transitions_outside(resource["state_machine"], label) ++
       section(resource, "multitenancy", label) ++
       section(resource, "policies", label)
   end
 
   defp resource_outside(_), do: []
+
+  defp transitions_outside(%{} = machine, label),
+    do: entries(machine, "transitions", "transition", label, &Claims.transition?/1)
+
+  defp transitions_outside(_machine, _label), do: []
 
   defp action_outside(action, resource_label) when is_map(action) do
     label = "#{resource_label}.#{name_of(action)}"
@@ -86,7 +129,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Vocabulary do
     case Map.get(resource, key) do
       %{} = map -> outside(map, key, "#{label} #{key}")
       nil -> []
-      _ when key == "policies" -> ["#{label}: policies"]
+      _ when key in ["policies", "state_machine"] -> ["#{label}: #{key}"]
       _ -> []
     end
   end
