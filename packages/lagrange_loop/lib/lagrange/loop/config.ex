@@ -67,7 +67,7 @@ defmodule Lagrange.Loop.Config do
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
     `land: [auto:]` (`coding-loop/FR-598`), `land: [handoff:]`, true to queue a finished
-    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` (the default) to check a coder turn with the guards and gate its task commit off the slot, its verdict brought to the next turn (`coding-loop/FR-2026`, `coding-loop/FR-2069`), `:sync` to run the full gate in the slot, `:end` to check a turn with the guards and the task's Verify tests and gate no task commit, the finish gate judging the head once (`coding-loop/FR-2145`);
+    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` (the default) to check a coder turn with the guards and gate its task commit off the slot, its verdict brought to the next turn (`coding-loop/FR-2026`, `coding-loop/FR-2069`), `:sync` to run the full gate in the slot, `:end` to check a turn with the guards and the task's Verify tests and gate no task commit, the finish gate judging the head once (`coding-loop/FR-2145`), which a host profile's `task_gate: :end` sets where the default stands (`coding-loop/FR-12494`);
     `heal_diverged:` (`coding-loop/FR-881`);
     `base_changed_answer:`, `false` to leave a parked run whose base changed its
     change waiting (`coding-loop/FR-797`);
@@ -855,11 +855,17 @@ defmodule Lagrange.Loop.Config do
   @doc """
   The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in.
   Without a `push:` of its own it takes the host profile's, where `origin` is
-  the host's mirror (`coding-loop/FR-1545`).
+  the host's mirror (`coding-loop/FR-1545`), and with the default `task_gate:` the
+  host profile's `:end` (`coding-loop/FR-12494`).
   """
   @spec load(Path.t()) :: keyword()
   def load(root) do
     section = Gatehouse.Config.get(:loop, nil, root) || validate([])
+
+    section =
+      if section[:task_gate] == :async and Lagrange.Loop.HostProfile.own_tests?(),
+        do: Keyword.put(section, :task_gate, :end),
+        else: section
 
     if is_nil(section[:push]) and Lagrange.Loop.HostProfile.push?() and
          Lagrange.Loop.Land.mirror(root) == :ok,

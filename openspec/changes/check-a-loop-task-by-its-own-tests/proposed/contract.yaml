@@ -1,0 +1,30 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-12494/S1
+    test: packages/lagrange_loop/test/lagrange/loop/task_own_tests_test.exs
+    what: the profile's mode stands where the repository keeps the default
+  - id: coding-loop/FR-12494/S2
+    test: packages/lagrange_loop/test/lagrange/loop/task_own_tests_test.exs
+    what: a mode the repository names wins over the profile's
+  - id: coding-loop/FR-12494/S3
+    test: packages/lagrange_loop/test/lagrange/loop/task_own_tests_test.exs
+    what: a profile with another value is refused by the key's name
+  - id: coding-loop/FR-12494/S4
+    test: packages/lagrange_host/test/loop_host_profile_render_test.exs
+    what: the inventory row's mode reaches the host profile
+  - id: coding-loop/FR-12495/S1
+    test: packages/lagrange_loop/test/lagrange/loop/task_own_tests_test.exs
+    what: a task without a command runs its named and changed test files
+  - id: coding-loop/FR-12495/S2
+    test: packages/lagrange_loop/test/lagrange/loop/task_own_tests_test.exs
+    what: a red run blocks the task, a run without a verdict does not
+  - id: coding-loop/FR-12495/S3
+    test: packages/lagrange_loop/test/lagrange/loop/task_own_tests_test.exs
+    what: a Verify command is the check of its task on its own
+non_goals:
+  - the finish gate and the checks of a landing
+  - the platform's default mode
+escape_hatches: []
+coverage_keys: []

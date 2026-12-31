@@ -50,6 +50,9 @@ defmodule Lagrange.Loop.HostProfile do
   (`coding-loop/FR-12412`).
   `push: true` pushes each landing to the host's mirror where the repository's
   `loop:` settings name no `push:` (`coding-loop/FR-1545`, `Lagrange.Loop.Config.load/1`).
+  `task_gate: :end` checks each task of the host's loops by its own tests and leaves the
+  full gate to the finish, where the repository keeps the default `task_gate: :async`
+  (`coding-loop/FR-12494`).
   """
   @moduledoc tier: :internal
 
@@ -85,7 +88,8 @@ defmodule Lagrange.Loop.HostProfile do
     :lane_launch,
     :lane_queue,
     :mirrors,
-    :push
+    :push,
+    :task_gate
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -154,10 +158,16 @@ defmodule Lagrange.Loop.HostProfile do
 
   @doc "Whether the profile file under `env` holds `push: true` (`coding-loop/FR-1545`)."
   @spec push?(map()) :: boolean()
-  def push?(env \\ os_env()) do
+  def push?(env \\ os_env()), do: setting(env, :push) == true
+
+  @doc "Whether the profile file under `env` holds `task_gate: :end` (`coding-loop/FR-12494`)."
+  @spec own_tests?(map()) :: boolean()
+  def own_tests?(env \\ os_env()), do: setting(env, :task_gate) == :end
+
+  defp setting(env, key) do
     case read(path(env)) do
-      {:ok, terms} when is_list(terms) -> terms[:push] == true
-      _ -> false
+      {:ok, terms} when is_list(terms) -> terms[key]
+      _ -> nil
     end
   end
 
@@ -604,7 +614,8 @@ defmodule Lagrange.Loop.HostProfile do
         lane_launch: nil,
         lane_queue: nil,
         mirrors: [],
-        push: nil
+        push: nil,
+        task_gate: nil
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -694,6 +705,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp value(:service, v) when v in @services, do: {:ok, v}
   defp value(:push, v) when is_boolean(v), do: {:ok, v}
+  defp value(:task_gate, v) when v in [:async, :end], do: {:ok, v}
 
   defp value(key, v)
        when key in [:lanes, :lanes_min, :weekly_tokens, :answers] and is_integer(v) and v > 0,
@@ -810,6 +822,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:mirrors), do: "expected a list of absolute directories"
   defp expected(:lane_launch), do: "expected a program and its arguments, a list of strings"
   defp expected(:push), do: "expected true or false"
+  defp expected(:task_gate), do: "expected :async or :end"
 
   defp expected(:effect_commands),
     do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"

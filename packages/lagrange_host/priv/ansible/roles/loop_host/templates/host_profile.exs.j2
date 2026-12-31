@@ -39,6 +39,9 @@
 {% if acct.push is defined %}
   push: {{ acct.push | bool | lower }},
 {% endif %}
+{% if acct.task_gate is defined %}
+  task_gate: :{{ acct.task_gate }},
+{% endif %}
 {% if acct.plan is defined %}
   plan: :{{ acct.plan }},
 {% endif %}
