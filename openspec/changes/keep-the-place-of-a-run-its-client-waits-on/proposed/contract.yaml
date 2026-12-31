@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-534/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-534/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-534/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-534/S4
+    test: packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12314/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12314/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-12314/S3
+    test: packages/lagrange_host/test/lane_run_test.exs
+    app: lagrange_host
+  - id: testing/FR-12290/S1
+    test: packages/lagrange_host/test/lane_run_test.exs
+    app: lagrange_host
+  - id: testing/FR-12290/S2
+    test: packages/lagrange_host/test/lane_run_test.exs
+    app: lagrange_host

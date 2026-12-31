@@ -1,6 +1,8 @@
 # protects: testing/FR-1554 an agent sends a focused run of its worktree to a lane-gate seat without a build:
 # the bundle holds the tree with its uncommitted files, the worktree's index, branch and refs stay, a busy seat is
-# waited on, and nothing runs here; a spill host that refuses without a seat fails closed (testing/FR-9162/S6).
+# waited on, and nothing runs here; a spill host that refuses without a seat fails closed (testing/FR-9162/S6);
+# testing/FR-12290 the accounts of a repository share the memory of its runs; deployment/FR-12314 no exit 1 without a
+# run.
 defmodule LagrangeHost.LaneRunTest do
   use ExUnit.Case, async: true
 
@@ -30,7 +32,7 @@ defmodule LagrangeHost.LaneRunTest do
     echo "ask $n $*" >> "$STUB_LOG.asks"
     args=" $* "
     case "$args" in *" attach 7 "*)
-      read -r -t "${STUB_ATTACH_S:-0}" <> <(:)
+      sleep "${STUB_ATTACH_S:-0}" > /dev/null 2>&1
       echo "lane-gate: run 7 of p, gate G, tree T, exit ${STUB_ATTACH_CODE:-0}" >&2
       exit "${STUB_ATTACH_CODE:-0}" ;;
     esac
@@ -41,6 +43,7 @@ defmodule LagrangeHost.LaneRunTest do
     echo "seat output $n"
     case "${STUB_SEAT:-}:$code" in
       :75 | :255) ;;
+      none:*) ;;
       :2) echo "lagrange-lane-gate: usage: lagrange-lane-gate REPO GATE" >&2 ;;
       *) echo "lane-gate: seat 1 of p runs tree T" >&2 ;;
     esac
@@ -220,6 +223,77 @@ defmodule LagrangeHost.LaneRunTest do
              "ask 1 seat lagrange-lane-gate p precommit --detach",
              "ask 2 seat lagrange-lane-gate p attach 7"
            ]
+  end
+
+  defp waited(ctx, wait, extra, umask \\ "022") do
+    args = [@script, "p", "precommit", "--wait", wait]
+
+    System.cmd("sh", ["-c", ~S|umask "$0"; exec bash "$@"|, umask | args],
+      cd: ctx.work,
+      env: run_env(ctx, [0], "seat") ++ extra,
+      stderr_to_stdout: true
+    )
+  end
+
+  @going [{"STUB_ATTACH_S", "30"}]
+
+  @tag scenario: "testing/FR-12290/S1"
+  test "the memory of a run is open to the group whatever the umask", ctx do
+    runs = Path.join(ctx.work, ".git/lagrange-lane-run")
+    File.mkdir!(runs)
+    File.chmod!(runs, 0o755)
+    {gid, 0} = System.cmd("id", ["-g"])
+    File.chgrp!(runs, gid |> String.trim() |> String.to_integer())
+
+    {_out, 75} = waited(ctx, "1", @going, "077")
+
+    assert Bitwise.band(File.stat!(runs).mode, 0o2070) == 0o2070
+    assert [state] = File.ls!(runs)
+    assert Bitwise.band(File.stat!(Path.join(runs, state)).mode, 0o060) == 0o060
+  end
+
+  @tag scenario: "testing/FR-12290/S2"
+  test "a memory closed to this account is said and kept in its own place", ctx do
+    runs = Path.join(ctx.work, ".git/lagrange-lane-run")
+    File.mkdir!(runs)
+    File.chmod!(runs, 0o555)
+    home = [{"XDG_STATE_HOME", Path.join(ctx.tmp_dir, "state")}]
+
+    {out, 75} = waited(ctx, "1", home ++ @going)
+    assert [_] = Regex.scan(~r/^lagrange-lane-run: #{runs} is closed to .*$/m, out), out
+
+    {_out, 0} = waited(ctx, "60", home)
+    asks = Enum.join(asks(ctx.log), "\n")
+    assert [_] = Regex.scan(~r/--detach/, asks), asks
+    assert asks =~ ~r/attach 7\z/
+  end
+
+  test "a memory that names a host the settings do not is not followed", ctx do
+    {_out, 75} = waited(ctx, "1", @going)
+    [state] = Path.wildcard(Path.join(ctx.work, ".git/lagrange-lane-run/*"))
+    File.write!(state, "-oProxyCommand=x 7\n")
+    File.rm!(ctx.log <> ".asks")
+
+    {_out, 0} = waited(ctx, "60", [])
+    assert ["ask 1 seat lagrange-lane-gate p precommit --detach", _] = asks(ctx.log)
+  end
+
+  @tag scenario: "deployment/FR-12314/S3"
+  test "an exit 1 with no seat is no verdict", ctx do
+    lost = fn codes, args ->
+      System.cmd("bash", [@script, "p", "precommit" | args],
+        cd: ctx.work,
+        env: run_env(ctx, codes, "seat") ++ [{"STUB_SEAT", "none"}],
+        stderr_to_stdout: true
+      )
+    end
+
+    {out, 255} = lost.([1], [])
+    assert out =~ "nothing ran here"
+
+    File.rm!(ctx.log <> ".asks")
+    {_out, 0} = lost.([1, 0], ["--wait", "60"])
+    assert length(asks(ctx.log)) == 3
   end
 
   @gate_arg "test:packages/p/test/a_test.exs"
