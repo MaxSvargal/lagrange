@@ -116,14 +116,21 @@ defmodule Gatehouse.OpenSpec.AshVerifySettingsTest do
       assert %{"default" => ":open", "constraints" => %{"one_of" => "[:closed, :open]"}} =
                actual["#{@item}/attribute:status"]
 
-      assert actual["#{@item}/identity:one_label"] == %{"keys" => ["label"]}
+      assert actual["#{@item}/identity:one_label"] == %{
+               "keys" => ["label"],
+               "nils_distinct" => true,
+               "where" => nil
+             }
 
       assert %{"type" => "create", "arguments" => ["seed"], "accept" => ["label"]} =
                actual["#{@item}/action:open"]
 
       assert actual["#{@item}/action:open/argument:seed"] == %{
                "type" => "Ash.Type.String",
-               "allow_nil" => false
+               "allow_nil" => false,
+               "constraints" => %{"allow_empty?" => "false", "trim?" => "true"},
+               "min" => nil,
+               "max" => nil
              }
 
       assert actual["#{@item}/multitenancy"]["strategy"] == "nil"

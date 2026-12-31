@@ -22,7 +22,9 @@ defmodule Gatehouse.OpenSpec.AshVerify.Creep do
     mine = Claims.modules(contract)
 
     added =
-      Map.keys(actual)
+      actual
+      |> Map.keys()
+      |> Enum.filter(&declarable?/1)
       |> MapSet.new()
       |> MapSet.difference(MapSet.new(Map.keys(baseline)))
       |> MapSet.difference(Claims.keys(contract))
@@ -74,9 +76,14 @@ defmodule Gatehouse.OpenSpec.AshVerify.Creep do
     |> MapSet.new(&elem(&1, 0))
   end
 
+  # A new resource shows in its other facts, and a contract states policies by `minimum`.
+  defp declarable?(key),
+    do: String.contains?(key, "/") and kind_of(key) != "policy"
+
   defp kind_of(key) do
     case key |> String.split("/") |> List.last() |> String.split(":", parts: 2) do
       [kind, _] -> kind
+      ["state_machine"] -> "state_machine"
       _ -> nil
     end
   end
