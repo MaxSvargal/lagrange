@@ -110,6 +110,33 @@ defmodule Lagrange.Loop.AnOpenItemEndsWithItsReasonTest do
     assert open(root) == Enum.sort([ended.id, lapsed.id])
   end
 
+  @tag scenario: "coding-loop/FR-12431/S3"
+  test "a failure and a harness alert end once their change moved on", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    items = fn change ->
+      [
+        item!(root, change, "failed:#{change}:merits", "failed"),
+        item!(root, change, "harness:delivery:" <> change, "alert"),
+        item!(root, change, "harness:finish:" <> change, "alert")
+      ]
+    end
+
+    still = items.("still")
+    items.("again")
+    landed = item!(root, "again", "lane:again", "lane_failed")
+    [raised | _] = items.("raised")
+
+    loop = loop!(root, "again")
+    loop!(root, "raised")
+    Inbox.seen(raised)
+    event!(root, loop, "still", "skipped")
+
+    Inbox.clear(root)
+
+    assert open(root) == Enum.sort(Enum.map([landed, raised | still], & &1.id))
+  end
+
   @tag scenario: "coding-loop/FR-12295/S3"
   test "an ended loop whose answer runs reads as live and its failed item closes", %{dir: dir} do
     root = repo!(dir, %{"c" => planned("status: approved\n")})

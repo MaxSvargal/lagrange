@@ -359,10 +359,11 @@ defmodule Lagrange.Loop.HealthPass.Units do
   end
 
   # A transient unit's run suffix (`lagrange-answer-41b6b63d.service`, the
-  # `run-r0f28….scope` systemd-run names itself) folds into its family; every
-  # other unit is its own.
+  # `run-r0f28….scope` systemd-run names itself) and a login's `session-N.scope`
+  # fold into their family; every other unit is its own.
   defp family(name) do
-    case Regex.run(~r/^(.+?)-r?[0-9a-f]{8,}[^.]*\.[a-z]+$/, name) do
+    case Regex.run(~r/^(session)-\d+\.scope$/, name) ||
+           Regex.run(~r/^(.+?)-r?[0-9a-f]{8,}[^.]*\.[a-z]+$/, name) do
       [_, family] -> family
       nil -> name
     end

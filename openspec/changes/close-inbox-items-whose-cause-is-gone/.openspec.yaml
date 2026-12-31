@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-31
+status: draft
+level: process
+skip_specs: false
+depends_on: [settle-the-inbox-by-class]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: open_undecided_inbox_items lower

@@ -122,12 +122,17 @@ defmodule Lagrange.Loop.InboxClassTest do
   test "an alert on a gone scope and an ask of a gone checkout close", %{dir: dir} do
     root = repo!(dir, %{})
     file = Path.join(dir, "failed-dev1.txt")
-    File.write!(file, "session-13.scope loaded failed failed Session 13\n")
+    File.write!(file, "session-13.scope loaded failed failed 13\nsession-15.scope x\n")
+    assert Lagrange.Loop.HealthPass.Units.failed_families(file) == ["session"]
     name = Lagrange.Loop.Steward.Repository.name(root)
 
     [gone, listed, unread] =
-      for {n, path} <- [{12, file}, {13, file}, {14, Path.join(dir, "failed-none.txt")}],
-          do: item!(name, key: "alert:unit:dev1:session-#{n}.scope", evidence: path)
+      for {unit, path} <- [
+            {"session-12.scope", file},
+            {"session", file},
+            {"session-14.scope", Path.join(dir, "failed-none.txt")}
+          ],
+          do: item!(name, key: "alert:unit:dev1:" <> unit, evidence: path)
 
     away = Path.join(dir, "no-such-checkout")
     [ended, waits] = for c <- ["a", "b"], do: waiting!(away, c, "which table?")

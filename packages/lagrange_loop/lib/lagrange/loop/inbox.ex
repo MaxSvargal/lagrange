@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.Inbox do
   """
   @moduledoc tier: :internal
 
+  import Ash.Expr, only: [expr: 1]
   require Ash.Query
   require Logger
 
@@ -24,7 +25,7 @@ defmodule Lagrange.Loop.Inbox do
 
   @lapsed "claim_lapsed:"
   @machine_state ~r/^(no free slot of [^:]+|held by loop [^;]+|waiting on the claim held by .+|the machine's limit|waiting: share|waiting: the seat's target|waiting behind .+|.*held for a usage limit)/
-  @retained ~w(wait notice run_ended)
+  @retained ~w(wait notice run_ended oom_killed)
   @retention_s 48 * 3600
   @orphan_s 30 * 60
   @gone_s 7 * 86_400
@@ -76,8 +77,8 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
-  Closes as `expired` (`closed_as`) every open `wait`, `notice` and `run_ended` item
-  opened before `now` less 48 hours, in one update; how many (`coding-loop/FR-10303`).
+  Closes as `expired` (`closed_as`) every open `wait`, `notice`, `run_ended` and
+  `oom_killed` item opened before `now` less 48 hours, in one update; how many (`coding-loop/FR-10303`).
   """
   @spec expire(DateTime.t()) :: non_neg_integer()
   def expire(now \\ DateTime.utc_now()) do
@@ -93,11 +94,11 @@ defmodule Lagrange.Loop.Inbox do
   over at `now`, whoever it is addressed to, in one update; how many
   (`coding-loop/FR-12431`). A `hold:overdue` item whose hold was lifted; a `raised`
   item no run waits on or whose usage limit reset; an alert on a failed unit the
-  collector's file no longer lists; a `failed`,
-  `run_ended` or lapsed-claim item of a checkout of the repository of `root`
-  whose change is archived at the `HEAD` of `root`; a `run_ended` or
-  lapsed-claim item whose change had a later run, answer or landing, or a
-  newer open item of its kind (`coding-loop/FR-12295`).
+  collector's file no longer lists. A `failed`, `run_ended`, lapsed-claim,
+  `harness:delivery:` or `harness:finish:` item whose change had a later run,
+  answer or landing, or is archived at the `HEAD` of `root` for a checkout of
+  its repository; a `run_ended` or lapsed-claim item with a newer open item of
+  its kind (`coding-loop/FR-12295`).
   """
   @spec clear(Path.t(), DateTime.t()) :: non_neg_integer()
   def clear(root, now \\ DateTime.utc_now()) do
@@ -114,12 +115,15 @@ defmodule Lagrange.Loop.Inbox do
     archived = root |> archived("HEAD") |> Enum.map(&change_name/1)
     repository = Steward.Repository.name(root)
 
+    moved =
+      expr(
+        kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%")) or
+          like(key, "harness:delivery:%") or like(key, "harness:finish:%")
+      )
+
     checkouts =
       Item
-      |> Ash.Query.filter(
-        (kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%"))) and is_nil(closed_at) and
-          change in ^archived
-      )
+      |> Ash.Query.filter(^moved and is_nil(closed_at) and change in ^archived)
       |> Ash.Query.distinct(:repo_root)
       |> Ash.read!()
       |> Enum.map(& &1.repo_root)
@@ -139,30 +143,30 @@ defmodule Lagrange.Loop.Inbox do
                    reason,
                    ^now
                  ))) or
-           ((kind in ["failed", "run_ended"] or like(key, ^(@lapsed <> "%"))) and
-              change in ^archived and repo_root in ^checkouts) or
-           ((kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
-              (exists(
-                 Loop,
-                 repo_root == parent(repo_root) and parent(change) in changes and
-                   (is_nil(outcome) or outcome != :refused) and
-                   inserted_at > parent(inserted_at) and
-                   (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
-               ) or
+           (^moved and
+              ((change in ^archived and repo_root in ^checkouts) or
+                 exists(
+                   Loop,
+                   repo_root == parent(repo_root) and parent(change) in changes and
+                     (is_nil(outcome) or outcome != :refused) and
+                     inserted_at > parent(inserted_at) and
+                     (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
+                 ) or
                  exists(
                    Event,
                    repo_root == parent(repo_root) and change == parent(change) and
                      kind in ["answered", "landed", "task_landed"] and
                      inserted_at > parent(inserted_at) and
                      (is_nil(parent(last_seen_at)) or inserted_at > parent(last_seen_at))
-                 ) or
-                 exists(
-                   Item,
-                   repo_root == parent(repo_root) and change == parent(change) and
-                     kind == parent(kind) and is_nil(closed_at) and
-                     (kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
-                     inserted_at > parent(inserted_at)
-                 ))))
+                 ))) or
+           ((kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
+              exists(
+                Item,
+                repo_root == parent(repo_root) and change == parent(change) and
+                  kind == parent(kind) and is_nil(closed_at) and
+                  (kind == "run_ended" or like(key, ^(@lapsed <> "%"))) and
+                  inserted_at > parent(inserted_at)
+              )))
     )
     |> close_all(:clear)
   end

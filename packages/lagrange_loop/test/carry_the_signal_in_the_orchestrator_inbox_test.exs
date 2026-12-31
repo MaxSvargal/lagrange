@@ -206,13 +206,15 @@ defmodule Lagrange.Loop.CarryTheSignalInTheOrchestratorInboxTest do
   end
 
   @tag scenario: "coding-loop/FR-10303/S1"
-  test "wait, notice and run_ended items older than 48 h close as expired", %{dir: dir} do
+  test "wait, notice, run_ended and oom_killed items older than 48 h close as expired", %{
+    dir: dir
+  } do
     root = Path.join(dir, "repo")
-    for kind <- ~w(wait notice run_ended), do: aged!(item!(root, %{kind: kind}), 49)
+    for kind <- ~w(wait notice run_ended oom_killed), do: aged!(item!(root, %{kind: kind}), 49)
     young = item!(root, %{kind: "wait"})
     alert = aged!(item!(root, %{kind: "alert", key: "pin:main"}), 49)
 
-    assert Inbox.expire() == 3
+    assert Inbox.expire() == 4
     assert Enum.map(Inbox.rows(root), & &1.id) |> Enum.sort() == Enum.sort([young.id, alert.id])
 
     assert Item
