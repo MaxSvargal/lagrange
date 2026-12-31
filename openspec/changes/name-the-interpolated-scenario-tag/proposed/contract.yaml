@@ -1,0 +1,10 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-12288/S1
+    test: test/gatehouse/open_spec/scenario_links_test.exs
+    app: gatehouse_openspec
