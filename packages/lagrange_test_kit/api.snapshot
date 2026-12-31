@@ -104,6 +104,8 @@ fun LagrangeTestKit.Owner.open/2
 fun LagrangeTestKit.Owner.owner_of/1
 fun LagrangeTestKit.Owner.value/1
 fun LagrangeTestKit.Owner.value/2
+fun LagrangeTestKit.Property.deadline/1
+fun LagrangeTestKit.Property.deadline/2
 fun LagrangeTestKit.Property.runs/0
 fun LagrangeTestKit.Property.runs/2
 fun LagrangeTestKit.Queries.capture_queries/1

@@ -105,6 +105,12 @@ defmodule LagrangeTestKit do
       example: "test/lagrange_test_kit/property_tier_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Property, :deadline, 1},
+      practice: "declared-tiers",
+      replaces: [],
+      example: "test/lagrange_test_kit/property_tier_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Owner, :allow, 2},
       practice: "explicit-collaborators",
       replaces: [:put_env],
