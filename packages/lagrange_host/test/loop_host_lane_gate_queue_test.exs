@@ -1,6 +1,7 @@
 # protects: deployment/FR-533 and deployment/FR-534, a detached lane-gate run that cannot start now waits in its
 # repository's queue in arrival order, a later entry does not pass it, the same tree is queued once, a load over the
-# ceiling queues too, and a queued run shows its place, can be cancelled and expires
+# ceiling queues too, and a queued run shows its place, can be cancelled and expires once nobody asks for it;
+# deployment/FR-12314, a fault of the entry before it has a seat is exit 75, never 1
 defmodule LagrangeHost.LoopHostLaneGateQueueTest do
   use ExUnit.Case, async: true
 
@@ -131,23 +132,25 @@ exit "$code"
         stdin | args
       ],
       stderr_to_stdout: true,
-      env:
-        extra ++
-          [
-            {"HOME", home(dir)},
-            {"GIT_CONFIG_GLOBAL", "/dev/null"},
-            {"GIT_CONFIG_SYSTEM", "/dev/null"},
-            {"STUB_HOMES", Path.join(dir, "homes")},
-            {"STUB_LOG", Path.join(dir, "log")},
-            {"STUB_UNITS", Path.join(dir, "units")},
-            {"STUB_GATE", Path.join(dir, "gate.sh")},
-            {"STUB_CORES", "32"},
-            {"LANE_GATE_POLL_S", "1"},
-            {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
-            {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "lane-gate-demo.env")},
-            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
-          ]
+      env: extra ++ env(dir)
     )
+  end
+
+  defp env(dir) do
+    [
+      {"HOME", home(dir)},
+      {"GIT_CONFIG_GLOBAL", "/dev/null"},
+      {"GIT_CONFIG_SYSTEM", "/dev/null"},
+      {"STUB_HOMES", Path.join(dir, "homes")},
+      {"STUB_LOG", Path.join(dir, "log")},
+      {"STUB_UNITS", Path.join(dir, "units")},
+      {"STUB_GATE", Path.join(dir, "gate.sh")},
+      {"STUB_CORES", "32"},
+      {"LANE_GATE_POLL_S", "1"},
+      {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+      {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "lane-gate-demo.env")},
+      {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+    ]
   end
 
   defp gate(dir, body), do: File.write!(Path.join(dir, "gate.sh"), body)
@@ -192,6 +195,8 @@ exit "$code"
     [_, id, place] =
       Regex.run(~r/^lane-gate: run (\S+) of demo queued (\d+)$/m, out) || flunk(out)
 
+    # A run left queued would write into the next test's directory.
+    on_exit(fn -> exited?(dir, id) || entry(dir, "/dev/null", ["cancel", id]) end)
     {id, String.to_integer(place), out}
   end
 
@@ -420,9 +425,93 @@ exit "$code"
       refute a.commit in gate_order(dir, [a.commit])
     end
 
+    test "an attach whose client is gone holds no place", %{tmp_dir: dir} do
+      a = lane_bundle(dir, "a")
+      gate(dir, "sleep 1\n")
+      hold(dir, 1, 60)
+      hold(dir, 2, 60)
+      {r1, 1, _} = queued(dir, a.bundle, "precommit", [{"LANE_GATE_MAX_QUEUE_S", "3"}])
+
+      {_, 0} =
+        System.cmd(
+          "sh",
+          ["-c", ~S|"$0" demo attach "$1" > /dev/null 2>&1 < /dev/null & sleep 2|] ++
+            [Path.join(dir, "bin/lagrange-lane-gate"), r1],
+          env: env(dir)
+        )
+
+      eventually(fn -> exited?(dir, r1) end, 200)
+      assert status(dir, r1) == "expired"
+    end
+
     test "the role writes the queue's bound into the settings", %{tmp_dir: dir} do
       settings = File.read!(Path.join(home(dir), ".config/lagrange/lane-gate-demo.env"))
       assert settings =~ ~r/^LANE_GATE_MAX_QUEUE_S=3600$/m, settings
+    end
+  end
+
+  describe "deployment/FR-534/S4" do
+    @describetag scenario: "deployment/FR-534/S4"
+
+    test "a run a client waits on or sends again keeps its place past the bound", %{tmp_dir: dir} do
+      a = lane_bundle(dir, "a")
+      b = lane_bundle(dir, "b")
+      gate(dir, "sleep 1\n")
+      first = hold(dir, 1, 60)
+      hold(dir, 2, 60)
+      bound = [{"LANE_GATE_MAX_QUEUE_S", "3"}]
+
+      {r1, 1, _} = queued(dir, a.bundle, "precommit", bound)
+      {r2, 2, _} = queued(dir, b.bundle, "precommit", bound)
+      waiter = Task.async(fn -> entry(dir, "/dev/null", ["attach", r1]) end)
+
+      for _ <- 1..4 do
+        Process.sleep(1_500)
+        assert {^r2, 2, _} = queued(dir, b.bundle, "precommit", bound)
+      end
+
+      release(first)
+      assert {_, 0} = entry(dir, "/dev/null", ["attach", r2])
+      assert {out, 0} = Task.await(waiter, 60_000)
+      assert out =~ "lane-gate: run #{r1} of demo, gate precommit"
+      assert gate_order(dir, [a.commit, b.commit]) == [a.commit, b.commit]
+    end
+  end
+
+  describe "deployment/FR-12314/S1" do
+    @describetag scenario: "deployment/FR-12314/S1"
+
+    test "a queue longer than a pipe holds is read to its end", %{tmp_dir: dir} do
+      a = lane_bundle(dir, "a")
+      hold(dir, 1, 60)
+      hold(dir, 2, 60)
+      {r1, 1, _} = queued(dir, a.bundle, "precommit")
+      later = System.os_time(:second) + 60
+
+      for n <- 1..20 do
+        name = "3#{String.pad_leading("#{later + n}", 12, "0")}-other-#{n}"
+        File.write!(Path.join(queue(dir), name), "mix:#{String.duplicate("A", 9_000)} tree#{n}\n")
+      end
+
+      assert {^r1, 1, out} = queued(dir, a.bundle, "precommit")
+      refute out =~ "Broken pipe"
+    end
+  end
+
+  describe "deployment/FR-12314/S2" do
+    @describetag scenario: "deployment/FR-12314/S2"
+
+    test "an entry a fault ends before its seat exits 75 and says that nothing ran", %{
+      tmp_dir: dir
+    } do
+      a = lane_bundle(dir, "a")
+      hold(dir, 1, 60)
+      hold(dir, 2, 60)
+      File.write!(queue(dir), "a file where the queue belongs")
+
+      assert {out, 75} = entry(dir, a.bundle, ["precommit", "--detach"])
+      assert out =~ "a fault ended this entry before it had a seat; nothing ran", out
+      assert gate_order(dir, [a.commit]) == []
     end
   end
 end

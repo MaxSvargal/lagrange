@@ -284,8 +284,8 @@ lagrange_loop_lane_gate_max_seconds:
 lagrange_loop_lane_gate_orphan_seconds: 300
 # The bound in seconds of one fetch into a lane-gate seat clone (`deployment/FR-2301`).
 lagrange_loop_lane_gate_fetch_seconds: 600
-# How long a detached lane-gate run waits in its repository's queue for a seat; past it the run expires with 75
-# (deployment/FR-534).
+# How long a detached lane-gate run stays in its repository's queue for a seat with no client that asks for it; past it
+# the run expires with 75 (deployment/FR-534).
 lagrange_loop_lane_gate_max_queue_seconds: 3600
 lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
 # The connections one lane-gate run may hold on the loop cluster, written into every lane-gate row's settings as

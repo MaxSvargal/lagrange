@@ -131,9 +131,11 @@
 #   `cancel ID` drops it at once (deployment/FR-12262). A landing with a ticket and no --wait is answered so at once and
 #   holds the lane checks back while its ticket is renewed, as a landing that waits here does (deployment/FR-12308).
 #   `status ID` and `attach ID` show "queued N"; `cancel ID` removes a queued run (exit 130, cancelled) or stops a
-#   running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires with 75; `heavy status` lists the queue first
-#   (deployment/FR-534). `queue [--json]` lists every seat with its holder
-#   and every waiting run with its age and the refusal of its last look, for any account (deployment/FR-12271).
+#   running one; a queued run that no attach, status or second detach asked for in LANE_GATE_MAX_QUEUE_S (3600) expires
+#   with 75, and one a client waits on keeps its place; `heavy status` lists the queue first (deployment/FR-534). An
+#   entry whose own fault ends it before a seat exits 75, never 1 (deployment/FR-12314). `queue [--json]` lists every
+#   seat with its holder and every waiting run with its age and the refusal of its last look, for any account
+#   (deployment/FR-12271).
 #   `--class main|land|lane` (default lane) and, with land, `--urgent` order the queue (coding-loop/FR-1970): a freed
 #   seat goes to the oldest queued run of the highest class, main, then urgent land, then land, then lane. Only the
 #   argument sets the class; a ref name, `hotfix/NAME` among them, sets none.
@@ -662,8 +664,11 @@ class_of() {
   s="${s%%-*}"
   case "${#s}:${s%"${s#?}"}" in 13:1 | 13:2) printf land ;; 13:0) printf main ;; *) printf lane ;; esac
 }
-# The queued run may claim once no run queued before it could take a seat now.
-place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR; exit }'; }
+# The queued run may claim once no run queued before it could take a seat now. A reader of the queue reads it to its end:
+# one that stops early breaks the pipe of a long queue, which `pipefail` turns into exit 1 (deployment/FR-12314).
+place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR }'; }
+# A client asked for detached run ID: its wait in the queue counts from now on (deployment/FR-534).
+asked() { : 2>/dev/null > "$runs/$1/asked" || true; }
 
 # The account's gate and test VMs outside every unit (deployment/FR-535), read from LANE_GATE_PROC_ROOT (/proc):
 # "PID PPID AGE CPU CWD" per line, CPU in percent of a core over its age. A `beam.smp` running `mix` with a gate or
@@ -1247,6 +1252,7 @@ if [ "$gate" = attach ] || [ "$gate" = status ] || [ "$gate" = cancel ]; then
     [ "$now" != running ] || exit 1
     exit 0
   fi
+  asked "$2"
   [ "$gate" = attach ] || { line "$now" "$2"; exit 0; }
   line "$now" "$2"
   copier=""
@@ -1255,7 +1261,8 @@ if [ "$gate" = attach ] || [ "$gate" = status ] || [ "$gate" = cancel ]; then
       copy_log "$rd/run.log" &
       copier=$!
     fi
-    [ ! -e "$gone_mark" ] || { rm -f "$gone_mark"; exit 129; }
+    client_here || { rm -f "$gone_mark"; exit 129; }
+    asked "$2"
     sleep "$poll"
     was="$now"
     now="$(state "$2")"
@@ -2323,6 +2330,10 @@ cleanup() {
   trap - EXIT HUP INT TERM
   trap '' USR1 USR2 ALRM
   set +e
+  if [ "$code" = 1 ] && [ -z "$owned$joined$rejoin" ]; then
+    printf 'lagrange-lane-gate: a fault ended this entry before it had a seat; nothing ran\n' >&2
+    code="$busy"
+  fi
   if [ -n "$watchdog" ] && [ "$watchdog" -gt 0 ]; then
     kill "$watchdog" 2>/dev/null
     wait "$watchdog" 2>/dev/null
@@ -2791,9 +2802,10 @@ fi
 if [ -n "$why" ] && [ -n "$detached" ]; then
   # A detach that cannot start now waits in REPO's queue, one entry per gate and tree (design D1, D2).
   mkdir -p "$queue_dir"
-  same="$(queued_runs | awk -v g="$gate" -v t="$tree" '$2 == g && $3 == t && $1 !~ /-ticket-/ { print $1; exit }')"
+  same="$(queued_runs | awk -v g="$gate" -v t="$tree" '$2 == g && $3 == t && $1 !~ /-ticket-/ && !n++ { print $1 }')"
   if [ -n "$same" ]; then
     same_name="${same##*/}"
+    asked "${same_name#*-}"
     printf 'lane-gate: run %s of %s queued %s\n' "${same_name#*-}" "$repo" "$(place_of "$same")"
     exit 0
   fi
@@ -2801,6 +2813,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
   printf '%s %s\n' "$gate" "$tree" > "$mine"
   printf '%s\n' "$why" > "$rd/why"
   printf 'lane-gate: run %s of %s queued %s\n' "$LANE_GATE_RUN" "$repo" "$(place_of "$mine")"
+  asked_at="$(date +%s)"
   until may_claim; do
     release_claim
     sleep "$poll"
@@ -2811,8 +2824,11 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     pause_filler "$why" || true
     # A cancel removed the entry (deployment/FR-534).
     [ -e "$mine" ] || exit 130
-    if [ "$(($(date +%s) - $(queued_since "$mine")))" -ge "$max_queue" ]; then
-      printf 'lagrange-lane-gate: run %s of %s waited %s s in the queue for a seat; expired: %s\n' "$LANE_GATE_RUN" "$repo" \
+    if [ -e "$rd/asked" ]; then
+      rm -f "$rd/asked"
+      asked_at="$(date +%s)"
+    elif [ "$(($(date +%s) - asked_at))" -ge "$max_queue" ]; then
+      printf 'lagrange-lane-gate: run %s of %s, asked for by nobody, waited %s s in the queue for a seat; expired: %s\n' "$LANE_GATE_RUN" "$repo" \
         "$max_queue" "$why"
       printf 'expired\n' > "$rd/state"
       exit "$busy"
