@@ -159,8 +159,7 @@ defmodule Ops.Gates do
     "change folder" => :report,
     "docs.rules" => :report,
     "consumers" => :report,
-    "time_budget" => :report,
-    "package_tests" => [change: "give-every-ratchet-an-owner-and-an-end", until: ~D[2026-12-31]]
+    "time_budget" => :report
   }
 
   @impl true
