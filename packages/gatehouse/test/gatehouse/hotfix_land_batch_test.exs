@@ -135,7 +135,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert Enum.count(calls(ctx), &(&1 =~ "compile")) == 2
   end
 
-  @tag subject: "a moved main costs only the proofs its merge can turn red"
+  @tag scenario: "landing/FR-009/S4"
   test "a main that moved in other files is compiled again, not judged file by file", ctx do
     lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
     move_on_compile!(ctx, %{"docs/moved.md" => "moved\n"})
@@ -147,7 +147,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert %{"compile" => 2, "gatehouse.static" => 1, "gatehouse.step" => 2} = tally(ctx)
   end
 
-  @tag subject: "a moved main costs only the proofs its merge can turn red"
+  @tag scenario: "landing/FR-009/S4"
   test "a main that moved in a file of the batch is judged in full", ctx do
     lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
 
@@ -162,7 +162,7 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert %{"compile" => 2, "gatehouse.static" => 2} = tally(ctx)
   end
 
-  @tag subject: "a moved main costs only the proofs its merge can turn red"
+  @tag scenario: "landing/FR-009/S5"
   test "a main that moved to the tree already proved is pushed without a second proof", ctx do
     lane!(ctx, "lane/one", %{"docs/one.md" => "one\n"})
     move_on_compile!(ctx, %{})
