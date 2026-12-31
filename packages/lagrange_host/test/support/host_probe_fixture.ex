@@ -127,8 +127,13 @@ defmodule LagrangeHost.HostProbeFixture do
 
   def seed_skill(_dir, _acct, :none), do: :ok
 
-  def seed_skill(dir, acct, :local) do
-    skill = Path.join(dir, "homes/#{acct}/loops/lagrange/.claude/skills/lagrange-lane-protocol")
+  def seed_skill(dir, acct, kind) when kind in [:local, :pinned] do
+    skills =
+      if kind == :local,
+        do: ".claude/skills",
+        else: "deps/lagrange/packages/gatehouse_openspec/priv/claude_plugin/skills"
+
+    skill = Path.join([dir, "homes/#{acct}/loops/lagrange", skills, "lagrange-lane-protocol"])
     File.mkdir_p!(skill)
     File.touch!(Path.join(skill, "SKILL.md"))
   end

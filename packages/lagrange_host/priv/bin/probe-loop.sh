@@ -136,6 +136,17 @@ EOS
         row ok "skill:$a" "$c is under .claude/skills/"
         continue
       fi
+      # The loop links the pinned platform's copy into each slot that has none (coding-loop/FR-10459).
+      pinned=""
+      for p in packages/gatehouse_openspec deps/gatehouse_openspec deps/lagrange/packages/gatehouse_openspec; do
+        [ -d "$path/$p/priv/claude_plugin/skills" ] || continue
+        [ ! -f "$path/$p/priv/claude_plugin/skills/$c/SKILL.md" ] || pinned="$p"
+        break
+      done
+      if [ -n "$pinned" ]; then
+        row ok "skill:$a" "$c is the pinned platform's in $pinned, which the loop links into each slot"
+        continue
+      fi
       plugins="$HOME/.claude/plugins/installed_plugins.json"
       [ -z "${CLAUDE_CONFIG_DIR:-}" ] || plugins="$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
       found=$(python3 -I -c '
@@ -165,7 +176,7 @@ for key, on in enabled.items():
       if [ -n "$found" ]; then
         row ok "skill:$a" "$c is provided by the installed plugin $found"
       else
-        row fail "skill:$a" "no skill $c under $path/.claude/skills/ or in an installed plugin the checkout's settings enable; the next converge installs the plugins of the checkout's marketplace"
+        row fail "skill:$a" "no skill $c under $path/.claude/skills/, in an installed plugin the checkout's settings enable or in the pinned platform under deps/; the next converge installs the plugins of the checkout's marketplace"
       fi
       ;;
     docker)

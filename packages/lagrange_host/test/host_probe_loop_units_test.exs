@@ -156,6 +156,18 @@ defmodule LagrangeHost.HostProbeLoopUnitsTest do
     end
   end
 
+  describe "deployment/FR-255/S5" do
+    @describetag scenario: "deployment/FR-255/S5"
+
+    test "a checkout with neither, whose pinned platform ships the skill, is ok", %{tmp_dir: dir} do
+      {out, :ok} = probe(dir, setup_host(dir, skill: %{"dev1" => :pinned}), [])
+
+      assert out =~
+               ~r"^ok dev1:skill:lagrange .*deps/lagrange/packages/gatehouse_openspec, which the loop links"m,
+             out
+    end
+  end
+
   describe "deployment/FR-255/S4" do
     @describetag scenario: "deployment/FR-255/S4"
 
