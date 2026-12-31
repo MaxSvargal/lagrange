@@ -25,7 +25,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs "an untouched slow lane is not started" (testing/FR-2082/S1)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- defer in a run with no base; S3 starts `test` only.
   Caught-by: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs "a run without a base runs every lane" (testing/FR-2082/S3)
-- [ ] 3.2 {no-behavior: docs} Document `deferred:` and `GATEHOUSE_DEFERRED` in `packages/gatehouse/usage-rules.md`, and name in the hand-back RESHER's `committed` lane of `tools/gates/test_lanes.ex` for RESHER's own change (its `browser` lane already runs only at night). Verify `mix openspec.check` passes. {after: 3.1} {tier: mechanical}
+- [x] 3.2 {no-behavior: docs} Document `deferred:` and `GATEHOUSE_DEFERRED` in `packages/gatehouse/usage-rules.md`, and name in the hand-back RESHER's `committed` lane of `tools/gates/test_lanes.ex` for RESHER's own change (its `browser` lane already runs only at night). Verify `mix openspec.check` passes. {after: 3.1} {tier: mechanical}
 
 ## 4. A heavy seat kept for a landing (`deployment/FR-2308`)
 

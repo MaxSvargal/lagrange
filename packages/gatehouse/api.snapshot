@@ -468,6 +468,7 @@ fun Gatehouse.Tests.Lanes.run/3
 fun Gatehouse.Tests.Lanes.side_by_side/3
 fun Gatehouse.Tests.Lanes.side_by_side_lanes/2
 fun Gatehouse.Tests.Lanes.side_by_side_lanes/3
+fun Gatehouse.Tests.Lanes.side_by_side_lanes/4
 fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
 fun Gatehouse.Tests.Reach.file_of/1
