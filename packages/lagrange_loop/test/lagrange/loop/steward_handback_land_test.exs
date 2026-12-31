@@ -367,6 +367,35 @@ defmodule Lagrange.Loop.StewardHandbackLandTest do
   end
 
   @tag scenario: "coding-loop/FR-12438/S3"
+  test "a landing makes its missing worktree, and one that lost it or got none says so and refuses no lane",
+       ctx do
+    tree = Path.join(ctx.tmp_dir, "repo-wt/land")
+    mix = Path.join(ctx.tmp_dir, "mix")
+    File.write!(mix, "#!/bin/sh\nrm -rf #{tree}\necho '** (File.Error)'\nexit 1\n")
+    File.chmod!(mix, 0o755)
+
+    File.rm_rf!(Path.dirname(tree))
+    assert {out, 75} = HandbackLand.ship(ctx.root, ["lane/one"], mix)
+    assert out =~ "worktree #{tree} was removed while it ran; run this again\n** (File.Error)"
+
+    git(~w(update-ref -d refs/remotes/origin/main), ctx.root)
+    assert {out, 75} = HandbackLand.ship(ctx.root, ["lane/one"], mix)
+    assert out =~ "the worktree #{tree} was not made"
+  end
+
+  # The lock names process 1, which lives and belongs to another account.
+  @tag scenario: "coding-loop/FR-12474/S3"
+  test "a landing of another account keeps its lock and its worktree", ctx do
+    tree = Path.join(ctx.tmp_dir, "repo-wt/land")
+    File.mkdir_p!(tree)
+    File.write!(tree <> ".lock", "1")
+
+    assert {out, 4} = HandbackLand.ship(ctx.root, ["lane/one"], "false")
+    assert out =~ "another landing"
+    assert File.dir?(tree)
+  end
+
+  @tag scenario: "coding-loop/FR-12438/S3"
   test "an account without a git name lands under the steward's, and a name of its own stays",
        ctx do
     mix = Path.join(ctx.tmp_dir, "mix")

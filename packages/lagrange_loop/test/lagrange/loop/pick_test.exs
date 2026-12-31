@@ -54,6 +54,7 @@ defmodule Lagrange.Loop.PickTest do
   end
 
   @tag scenario: "coding-loop/FR-185/S4"
+  @tag subject: "coding-loop/FR-185/S4/the-pick"
   test "a reset within switch_after waits on the same provider" do
     assert Pick.on_quota(DateTime.add(@now, 600, :second), @now, 900) == :wait
 
@@ -67,6 +68,7 @@ defmodule Lagrange.Loop.PickTest do
   end
 
   @tag scenario: "coding-loop/FR-185/S5"
+  @tag subject: "coding-loop/FR-185/S5/the-pick"
   test "a reset past switch_after, or none named, moves the batch to the next pick" do
     assert Pick.on_quota(DateTime.add(@now, 5 * 3600, :second), @now, 900) == :switch
     assert Pick.on_quota(nil, @now, 900) == :switch

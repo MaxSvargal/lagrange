@@ -13,6 +13,7 @@ defmodule Lagrange.Loop.SpendTest do
   end
 
   @tag scenario: ["coding-loop/FR-282/S1", "coding-loop/FR-1958/S3"]
+  @tag subject: ["coding-loop/FR-282/S1", "coding-loop/FR-1958/S3/ten-parks-of-one-task"]
   test "ten parks of one task in ten runs open the stream's fix item, not a hold", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
 

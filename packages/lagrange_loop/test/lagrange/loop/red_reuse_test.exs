@@ -278,6 +278,7 @@ defmodule Lagrange.Loop.RedReuseTest do
   end
 
   @tag scenario: "coding-loop/FR-527/S1"
+  @tag subject: "coding-loop/FR-527/S1/the-outcome-of-a-run"
   test "each gate run records its outcome", %{dir: _dir} do
     assert Lagrange.Loop.Runner.outcome(%{passed: true}, 0) == "green"
     assert Lagrange.Loop.Runner.outcome(%{passed: false, findings: []}, 75) == "capped"

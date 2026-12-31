@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.StatusCheckoutLagTest do
     def run(_argv, _opts), do: {"", 0}
   end
 
-  # A checkout detached at its fixture commit, and `origin/green` three
+  # A checkout on `main` at its fixture commit, and `origin/green` three
   # commits on: the oldest, `hours_ago` hours old, touches loop code, the
   # other two only docs, one hour old and new.
   defp lagging!(dir, hours_ago) do
@@ -36,7 +36,7 @@ defmodule Lagrange.Loop.StatusCheckoutLagTest do
     end
 
     git!(root, ["update-ref", "refs/remotes/origin/green", commit(root, "main")])
-    git!(root, ["checkout", "-q", "--detach", a])
+    git!(root, ["reset", "-q", "--hard", a])
     root
   end
 
@@ -78,7 +78,7 @@ defmodule Lagrange.Loop.StatusCheckoutLagTest do
     watch_tick(root)
     assert [_] = lag_items(root)
 
-    git!(root, ["checkout", "-q", "--detach", "origin/green"])
+    git!(root, ["reset", "-q", "--hard", "origin/green"])
     watch_tick(root)
 
     assert lag_line(root) =~ "checkout: 0 commits, 0 h behind origin/green"

@@ -139,6 +139,7 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
 
   # RESHER slots on 178 on 2026-12-19: 33 to 99 build links each into a deps cache whose key had moved.
   @tag scenario: "coding-loop/FR-10191/S1"
+  @tag subject: "coding-loop/FR-10191/S1/each-build-root-before-a-turn"
   test "before a turn each build root's link into a gone deps cache reaches the slot's deps/", %{
     dir: dir
   } do

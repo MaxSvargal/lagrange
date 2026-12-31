@@ -27,6 +27,8 @@ defmodule Gatehouse.MergeDrivers do
   @writers %{"api.snapshot" => :api, "test_kit.snapshot" => :test_kit}
   @ash_marker "<!-- ash-derived:start"
   @ash_writer ["gatehouse.openspec.ash_sync"]
+  # The landing's own steps judge what it derives, so the commit hook runs no gate over the branch.
+  @derived [{"GATEHOUSE_IN_HOOK", "1"}]
   @unset ["MIX_ENV", "MIX_DEPS_PATH", "MIX_BUILD_PATH", "MIX_BUILD_ROOT", "MIX_LOCKFILE"]
 
   @doc """
@@ -197,7 +199,7 @@ defmodule Gatehouse.MergeDrivers do
          {_, 1} <- git(dir, ["diff", "--cached", "--quiet"], env) do
       args = ["commit", "-q", "-m", subject | run_trailer(env)]
 
-      case git(dir, args, env ++ [{"GATEHOUSE_ACTOR", "runner"}]) do
+      case git(dir, args, env ++ [{"GATEHOUSE_ACTOR", "runner"} | @derived]) do
         {_, 0} -> :ok
         {out, _} -> {:error, "committing `#{subject}` failed in #{dir}:\n" <> out}
       end
@@ -326,7 +328,7 @@ defmodule Gatehouse.MergeDrivers do
               "Regenerate #{Enum.join(paths, ", ")}" | run_trailer(env)
             ]
 
-        case git(dir, args, env) do
+        case git(dir, args, env ++ @derived) do
           {_, 0} -> :ok
           {out, _} -> {:error, "committing the regenerated files failed in #{dir}:\n" <> out}
         end

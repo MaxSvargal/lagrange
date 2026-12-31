@@ -131,6 +131,7 @@ defmodule Lagrange.Loop.ProviderSwitchTest do
   end
 
   @tag scenario: "coding-loop/FR-185/S7"
+  @tag subject: "coding-loop/FR-185/S7/the-run-event"
   test "the pick's run event names its inputs and choice and replays to the same pick" do
     now = ~U[2026-12-20 12:00:00Z]
 

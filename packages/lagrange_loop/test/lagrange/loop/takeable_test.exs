@@ -18,6 +18,7 @@ defmodule Lagrange.Loop.TakeableTest do
   defp run(task, ask \\ nil), do: %{id: "run#{task}0000", change: "c", task: task, ask: ask}
 
   @tag scenario: "coding-loop/FR-10400/S1"
+  @tag subject: "coding-loop/FR-10400/S1/each-wait-kind"
   test "the pick starts no loop for a change with only waiting tasks and runs the other",
        %{dir: dir} do
     root =
@@ -44,6 +45,7 @@ defmodule Lagrange.Loop.TakeableTest do
   end
 
   @tag scenario: "coding-loop/FR-10400/S1"
+  @tag subject: "coding-loop/FR-10400/S1/a-person-marker"
   test "a person marker and an after: on an open person task hold their tasks", %{dir: dir} do
     lines = ["1.1 Approve the plan {person: owner}", "1.2 Build `lib/a.ex` {after: 1.1}"]
     root = repo!(dir, %{"c" => planned("status: approved\n", %{tasks: tasks(lines)})})
@@ -57,6 +59,7 @@ defmodule Lagrange.Loop.TakeableTest do
   end
 
   @tag scenario: "coding-loop/FR-10400/S1"
+  @tag subject: "coding-loop/FR-10400/S1/the-pick"
   test "each wait kind of the store holds what it names and nothing else" do
     open = [task("1.1"), task("1.2"), task("2.1"), task("2.2", "Build after 1.1")]
 

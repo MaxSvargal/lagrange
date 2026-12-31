@@ -77,6 +77,7 @@ defmodule Lagrange.Loop.PoolReapTest do
   end
 
   @tag scenario: "coding-loop/FR-475/S1"
+  @tag subject: "coding-loop/FR-475/S1/the-tag-of-a-turn"
   test "a reap ends the tagged shell and its child", %{dir: dir, profile: profile} do
     pid = start!(@run)
     [child | _] = children(pid)
@@ -90,6 +91,7 @@ defmodule Lagrange.Loop.PoolReapTest do
   end
 
   @tag scenario: "coding-loop/FR-475/S1"
+  @tag subject: "coding-loop/FR-475/S1/the-reap"
   test "a turn as a pool user carries the loop's tag", %{dir: dir} do
     seen = Path.join(dir, "seen")
     work = Path.join(dir, "work") |> tap(&File.mkdir_p!/1)

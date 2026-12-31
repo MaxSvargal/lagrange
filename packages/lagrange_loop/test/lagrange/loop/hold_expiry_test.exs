@@ -62,6 +62,7 @@ defmodule Lagrange.Loop.HoldExpiryTest do
   end
 
   @tag scenario: "coding-loop/FR-10327/S2"
+  @tag subject: "coding-loop/FR-10327/S2/a-hold-of-a-changes-file"
   test "a hold of a change's file has no bound to pass, and its open item closes", %{dir: dir} do
     root = Path.join(dir, "repo")
     past = DateTime.add(DateTime.utc_now(), -60)

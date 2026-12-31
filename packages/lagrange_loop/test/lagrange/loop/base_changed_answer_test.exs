@@ -13,7 +13,11 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
     "done" => "nothing",
     "fragile" => "nothing",
     "next" => "wait",
-    "blocked" => "request orchestrator approval of contract.yaml"
+    "blocked" => %{
+      "kind" => "product_question",
+      "text" => "request orchestrator approval of contract.yaml",
+      "evidence" => "openspec/changes/c/contract.yaml:1"
+    }
   }
 
   defp land!(root, path, body) do
@@ -148,10 +152,11 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
     @gone ".claude/skills/lagrange-lane-protocol/SKILL.md"
 
     defp parked_on_gone!(dir) do
-      note = %{
-        @contract_ask
-        | "blocked" => ~s(one finding failed three times: {"#{@gone}", "red"})
-      }
+      note =
+        put_in(
+          @contract_ask["blocked"]["text"],
+          ~s(one finding failed three times: {"#{@gone}", "red"})
+        )
 
       root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/app.ex`"]), contract: @contract}})
       steps = [%{write: %{"lib/app.ex" => "wip\n"}, note: note}, %{note: @contract_ask}]

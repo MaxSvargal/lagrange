@@ -588,13 +588,19 @@ defmodule Lagrange.Loop.Steward.HandbackLand do
     case Git.run(root, ["worktree", "add", "-q", "--force", "--detach", dir, "origin/main"]) do
       {:ok, _} ->
         try do
-          fun.(dir)
+          {out, status} = fun.(dir)
+
+          if status == 0 or File.dir?(dir),
+            do: {out, status},
+            else:
+              {"the landing's worktree #{dir} was removed while it ran; run this again\n#{out}",
+               75}
         after
           clear(root, dir)
         end
 
       {:error, why} ->
-        {"the worktree #{dir} was not made: #{inspect(why)}", 1}
+        {"the worktree #{dir} was not made: #{inspect(why)}", 75}
     end
   end
 

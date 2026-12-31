@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.WarmPoolHitTest do
   end
 
   @tag scenario: "coding-loop/FR-446/S1"
+  @tag subject: "coding-loop/FR-446/S1/a-config-only-move"
   test "a main move that changes only config keeps the seed, which seeds a slot of the new main",
        %{dir: dir} do
     root = product!(dir)
@@ -73,6 +74,7 @@ defmodule Lagrange.Loop.WarmPoolHitTest do
   end
 
   @tag scenario: "coding-loop/FR-446/S1"
+  @tag subject: "coding-loop/FR-446/S1/a-killed-gits-lock"
   test "a killed git's index.lock in the scratch does not stop the next seed", %{dir: dir} do
     root = product!(dir)
     pool = pool(dir)
@@ -112,6 +114,7 @@ defmodule Lagrange.Loop.WarmPoolHitTest do
   end
 
   @tag scenario: "coding-loop/FR-446/S2"
+  @tag subject: "coding-loop/FR-446/S2/a-slots-write"
   test "a slot's write into a dependency's git files leaves the seed whole", %{dir: dir} do
     src = Path.join(dir, "src")
     write!(src, "deps/dep_a/lib/a.ex", "a")

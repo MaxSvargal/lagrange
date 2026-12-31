@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.AnswerRuleMergeTest do
   end
 
   @tag scenario: "coding-loop/FR-364/S1"
+  @tag subject: "coding-loop/FR-364/S1/before-the-answers-turn"
   test "a moved main that conflicts on an append-only file is merged before the answer's turn",
        %{dir: dir} do
     root =

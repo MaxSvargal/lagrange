@@ -147,6 +147,7 @@ defmodule Lagrange.Loop.GateRouteTest do
   end
 
   @tag scenario: "coding-loop/FR-803/S1"
+  @tag subject: "coding-loop/FR-803/S1/a-routed-run"
   test "a routed run stopped at its wall carries the route's prediction", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     known = %{"mix precommit" => %{"seconds" => 219, "samples" => 5, "source" => "history"}}

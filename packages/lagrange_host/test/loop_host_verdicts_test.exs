@@ -22,6 +22,7 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
+if [ "$1" = gatehouse.run ]; then shift; fi
 case "$1" in
   prepush)
     if [ -n "$STUB_HOLD" ]; then
@@ -224,7 +225,7 @@ exit 0
          ctx do
       File.touch!(Path.join(ctx.dir, "tiers_fail"))
 
-      {_, 1} = run(ctx, @green, [ctx.mirror, @prepush])
+      {_, 1} = run(ctx, @green, ["--all-tiers", ctx.mirror, @prepush])
 
       assert File.read!(Path.join(ctx.mirror, "lagrange-green-failed")) =~ ctx.sha
       assert [row] = verdicts(ctx)
@@ -239,7 +240,7 @@ exit 0
       File.chmod!(Path.join(ctx.dir, "bin/refuse"), 0o755)
 
       {_, 1} =
-        run(ctx, @green, [ctx.mirror, Path.join(ctx.dir, "bin/refuse")], [
+        run(ctx, @green, ["--all-tiers", ctx.mirror, Path.join(ctx.dir, "bin/refuse")], [
           {"LAGRANGE_VERDICT", @writer}
         ])
 

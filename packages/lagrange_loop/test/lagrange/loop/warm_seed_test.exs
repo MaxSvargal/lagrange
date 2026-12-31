@@ -227,6 +227,7 @@ defmodule Lagrange.Loop.WarmSeedTest do
   end
 
   @tag scenario: "coding-loop/FR-10191/S1"
+  @tag subject: "coding-loop/FR-10191/S1/a-seeded-slot"
   test "a seeded slot's build links into a deps cache since gone read the slot's own deps",
        %{dir: dir} do
     warm = Path.join(dir, "warm")
