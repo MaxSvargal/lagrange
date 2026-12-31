@@ -361,15 +361,15 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   for {scenario, drops, command, text} <- [
-        {"S1", "seated", "joined",
+        {"deployment/FR-12312/S1", "seated", "joined",
          "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"},
-        {"S1", "seated\nsilent", "joined",
+        {"deployment/FR-12312/S1", "seated\nsilent", "joined",
          "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"},
-        {"S2", "ended", "format", "this is the result it kept"},
-        {"S3", "gone", "format", "the run starts again, once"},
-        {"S3", "gone\nsilent", "format", "the run starts again, once"}
+        {"deployment/FR-12312/S2", "ended", "format", "this is the result it kept"},
+        {"deployment/FR-12312/S3", "gone", "format", "the run starts again, once"},
+        {"deployment/FR-12312/S3", "gone\nsilent", "format", "the run starts again, once"}
       ] do
-    @tag scenario: "deployment/FR-12312/#{scenario}"
+    @tag scenario: scenario
     test "a connection that ends #{String.replace(drops, "\n", " then ")} ends no run, #{text}",
          %{tmp_dir: dir, work: work} do
       {out, status} = dropped(dir, unquote(drops), unquote(command))
