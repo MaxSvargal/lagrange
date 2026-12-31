@@ -108,10 +108,11 @@ end
 
 defmodule Lagrange.TestKitWeb.Fixture.ScreenLive do
   @moduledoc """
-  The fixture product's notes screen, in four variants by live action:
+  The fixture product's notes screen, in five variants by live action:
   `:sound` draws `archive` only when allowed and refuses a forged event;
   `:shown` draws it for everyone; `:forged` runs it with `authorize?: false`;
-  `:swapped` destroys the note when `archive` is pressed.
+  `:swapped` destroys the note when `archive` is pressed; `:task` is `:sound`
+  with the action run in a task the screen starts.
   """
   use Phoenix.LiveView
 
@@ -148,7 +149,8 @@ defmodule Lagrange.TestKitWeb.Fixture.ScreenLive do
       case socket.assigns.live_action do
         :forged -> Ash.update(note, %{}, action: :archive, authorize?: false)
         :swapped -> Ash.destroy(note, actor: actor)
-        _checked -> Ash.update(note, %{}, action: :archive, actor: actor)
+        :task -> Task.await(Task.async(fn -> archive(note, actor) end))
+        _checked -> archive(note, actor)
       end
 
     case result do
@@ -159,6 +161,8 @@ defmodule Lagrange.TestKitWeb.Fixture.ScreenLive do
         {:noreply, load(socket)}
     end
   end
+
+  defp archive(note, actor), do: Ash.update(note, %{}, action: :archive, actor: actor)
 
   @impl true
   def render(assigns) do
@@ -176,7 +180,7 @@ defmodule Lagrange.TestKitWeb.Fixture.ScreenLive do
           Archive
         </button>
         <button
-          :if={@live_action in [:sound, :forged] and not MapSet.member?(@allowed, note.id)}
+          :if={@live_action in [:sound, :forged, :task] and not MapSet.member?(@allowed, note.id)}
           data-action="archive"
           phx-value-id={note.id}
           disabled

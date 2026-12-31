@@ -31,7 +31,7 @@ if Mix.env() == :test do
 
     use Boundary, top_level?: true
 
-    @compile {:no_warn_undefined, [LagrangeTestKit.Refusals]}
+    @compile {:no_warn_undefined, [LagrangeTestKit.Owner, LagrangeTestKit.Refusals]}
 
     alias Lagrange.Examples.{Given, Product}
 
@@ -240,6 +240,8 @@ if Mix.env() == :test do
       end
     end
 
+    # The handler hears every process of the VM: it counts those that run as this
+    # test, by `$callers`, `$ancestors` or owner, so its view and that view's tasks.
     defp capture(fun, domain) do
       test = self()
       ref = make_ref()
@@ -251,7 +253,8 @@ if Mix.env() == :test do
         handler,
         events,
         fn [_ash, _domain, type, _start], _m, meta, _c ->
-          send(test, {ref, {meta[:resource_short_name], meta[:action], type}})
+          if test in LagrangeTestKit.Owner.chain(),
+            do: send(test, {ref, {meta[:resource_short_name], meta[:action], type}})
         end,
         nil
       )
