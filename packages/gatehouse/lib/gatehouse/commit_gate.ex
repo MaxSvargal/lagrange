@@ -10,7 +10,9 @@ defmodule Gatehouse.CommitGate do
   [first: true]` a check host judges the tree before any step runs here
   (`testing/FR-1456`). The orchestrator's tree that changes only loop state
   (`Gatehouse.LoopState`) runs no step unless `gates: [loop_state_commits:
-  :full]` (`coding-loop/FR-791`). The run
+  :full]` (`coding-loop/FR-791`). A tracked `assets/package.json` with no
+  `node_modules` refuses before any step and records nothing
+  (`testing/FR-1839`). The run
   appends its verdict, red included, to `Gatehouse.Verdicts`; an
   `environment` end records none and exits 75.
   """
@@ -51,9 +53,24 @@ defmodule Gatehouse.CommitGate do
         cond do
           Gatehouse.Config.env(@shadow_env) -> in_shadow(root, tree, config, opts)
           loop_state(root, tree, config) == :ok -> :ok
-          on_check_host(root, tree, config) == :ok -> :ok
+          installed!(root) && on_check_host(root, tree, config) == :ok -> :ok
           true -> here(root, tree, config, opts)
         end
+    end
+  end
+
+  # ⚠️ Records no verdict: the tree is not at fault, and a recorded red would refuse it after the install.
+  defp installed!(root) do
+    case Gatehouse.Packages.missing(root) do
+      [] ->
+        true
+
+      missing ->
+        Mix.raise(
+          "precommit refused: #{Enum.join(missing, ", ")} in #{root} tracks package.json but has no " <>
+            "node_modules; no step ran and no verdict is recorded; fix: " <>
+            Enum.map_join(missing, " && ", &"npm ci --prefix #{&1}")
+        )
     end
   end
 

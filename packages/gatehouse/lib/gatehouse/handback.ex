@@ -118,32 +118,10 @@ defmodule Gatehouse.Handback do
     end
   end
 
-  # The directories beside each `package.json` the lane tracks, `.` for its
-  # root (`testing/FR-1295`).
-  defp package_dirs(root) do
-    case git(root, ["ls-files", "--", ":(glob)**/package.json"]) do
-      {:ok, files} ->
-        for file <- String.split(files, "\n", trim: true),
-            dir = Path.dirname(file),
-            "node_modules" not in Path.split(dir),
-            do: dir
-
-      :error ->
-        []
-    end
-  end
-
   # ⚠️ A lane's setup installs `assets/node_modules` (`mix gatehouse.lane.new`); without it
   # the trial's checks fail later on a missing directory.
-  @installed ["assets"]
-
   defp installed(root) do
-    case for(
-           dir <- package_dirs(root),
-           dir in @installed,
-           not File.dir?(Path.join([root, dir, "node_modules"])),
-           do: dir
-         ) do
+    case Gatehouse.Packages.missing(root) do
       [] ->
         :ok
 
@@ -253,7 +231,7 @@ defmodule Gatehouse.Handback do
     trial_deps = Path.join(dir, "deps")
     if File.dir?(deps), do: clone_dir(deps, trial_deps)
 
-    for package <- package_dirs(root),
+    for package <- Gatehouse.Packages.dirs(root),
         from = Path.join([root, package, "node_modules"]),
         File.dir?(from),
         do: clone_dir(from, Path.join([dir, package, "node_modules"]))
