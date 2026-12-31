@@ -6991,6 +6991,10 @@ testing/FR-12280	569cc91e7a32
 	testing/FR-12280/S2	9f04ea65ccc7
 testing/FR-12288	a284abce62eb
 	testing/FR-12288/S1	c542f413b891
+testing/FR-12289	f45a3eec0d59
+	testing/FR-12289/S1	99916744199e
+	testing/FR-12289/S2	c65dba9d8105
+	testing/FR-12289/S3	edac2e35150d
 testing/FR-1229	a3b39cf37434
 	testing/FR-1229/S3	7dbf681bff69
 	testing/FR-1229/S4	d71806c716fd
@@ -8672,6 +8676,11 @@ verification/FR-12281	50b2dd2180ef
 verification/FR-12282	6b9b0bf25f54
 	verification/FR-12282/S1	1ab41d7bd097
 	verification/FR-12282/S2	73faeb98cb76
+verification/FR-12283	76829378a258
+	verification/FR-12283/S1	d531b84e6252
+	verification/FR-12283/S2	223f732416de
+	verification/FR-12283/S3	08fcd3551ac1
+	verification/FR-12283/S4	1533ccbddcf3
 verification/FR-1233	51591e3f4dfc
 	verification/FR-1233/S1	1f668fef9e4e
 	verification/FR-1233/S2	655a2addb809
