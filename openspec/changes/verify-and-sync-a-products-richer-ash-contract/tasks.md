@@ -37,7 +37,9 @@
 
 ## 5. Coverage registry
 
-- [ ] 5.1 Write `verification/FR-1221/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_coverage_test.exs`, with a fixture registry module; red while `coverage_keys` is ungraded. Then add the behaviour `Gatehouse.OpenSpec.AshVerify.CoverageRegistry`, the `coverage_registry:` key and `unknown_coverage_keys` in `AshVerify.evaluate/5` and `Output`. Verify S1 to S3. Fault-injection plan: treat `{:unavailable, _}` as an empty key set; a row added to S1 for an unavailable registry fails on exit 3. Oracle: grading `coverage_keys` as satisfied with no registry set passes S2 and fails S3. {tokens: 20000}
+- [x] 5.1 Write `verification/FR-1221/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_coverage_test.exs`, with a fixture registry module; red while `coverage_keys` is ungraded. Then add the behaviour `Gatehouse.OpenSpec.AshVerify.CoverageRegistry`, the `coverage_registry:` key and `unknown_coverage_keys` in `AshVerify.evaluate/5` and `Output`. Verify S1 to S3. Fault-injection plan: treat `{:unavailable, _}` as an empty key set; a row added to S1 for an unavailable registry fails on exit 3. Oracle: grading `coverage_keys` as satisfied with no registry set passes S2 and fails S3. {tokens: 20000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/coverage_registry.ex:19 -- an unavailable registry reads as an empty one
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_coverage_test.exs -- "an unavailable registry is a note and grades no key"
 
 ## 6. Sync
 

@@ -1,4 +1,5 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Gatehouse.OpenSpec.AshVerify.CoverageRegistry.keys/1
 callback Gatehouse.OpenSpec.AshVerify.Implicit.implicit/2
 callback Gatehouse.OpenSpec.ContractComparator.section/3
 callback Gatehouse.OpenSpec.ContractComparator.test_file/3
@@ -224,6 +225,7 @@ module Gatehouse.OpenSpec.ArchiveReady
 module Gatehouse.OpenSpec.ArchivedScenarios
 module Gatehouse.OpenSpec.AshSync
 module Gatehouse.OpenSpec.AshVerify
+module Gatehouse.OpenSpec.AshVerify.CoverageRegistry
 module Gatehouse.OpenSpec.AshVerify.Implicit
 module Gatehouse.OpenSpec.AshVerify.Implicit.Ash
 module Gatehouse.OpenSpec.AshVerify.Solo

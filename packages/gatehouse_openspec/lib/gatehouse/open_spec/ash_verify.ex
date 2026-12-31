@@ -14,6 +14,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   alias Gatehouse.OpenSpec.AshVerify.{
     ChangeFiles,
     Claims,
+    CoverageRegistry,
     Creep,
     EscapeHatches,
     Facts,
@@ -28,7 +29,8 @@ defmodule Gatehouse.OpenSpec.AshVerify do
     capabilities: %{},
     solo_task: nil,
     parallel: false,
-    implicit: []
+    implicit: [],
+    coverage_registry: nil
   ]
 
   @doc """
@@ -46,6 +48,9 @@ defmodule Gatehouse.OpenSpec.AshVerify do
     one app (`Gatehouse.OpenSpec.AshVerify.Solo`); `nil`, one `mix test` each.
   * `parallel` -- whether apps' test runs may go side by side.
   * `implicit` -- the `Gatehouse.OpenSpec.AshVerify.Implicit` modules listed.
+  * `coverage_registry` -- the `Gatehouse.OpenSpec.AshVerify.CoverageRegistry`
+    module a contract's `coverage_keys` are graded against; `nil`, they are
+    an ungraded key.
   """
   @spec settings(Path.t()) :: keyword()
   def settings(root \\ Gatehouse.Config.root()) do
@@ -112,10 +117,12 @@ defmodule Gatehouse.OpenSpec.AshVerify do
            scenarios.passed -- order_dependent},
         else: {[], scenarios.passed}
 
+    coverage = opts[:coverage]
+    {unknown_coverage, coverage_notes} = CoverageRegistry.unknown(contract, coverage)
+    creep = Creep.measure(contract, actual, baseline, opts)
+
     result =
-      contract
-      |> Creep.measure(actual, baseline, opts)
-      |> Map.merge(%{
+      Map.merge(creep, %{
         "change" => change,
         "remaining_work" => remaining ++ scenarios.failed ++ isolation_work,
         "satisfied" => satisfied ++ passed,
@@ -125,7 +132,12 @@ defmodule Gatehouse.OpenSpec.AshVerify do
         "implicit" => opts |> Keyword.get(:implicit, []) |> Enum.sort(),
         "missing_capabilities" => missing,
         "unknown_capabilities" => unknown,
-        "ungraded_keys" => Vocabulary.ungraded_keys(contract),
+        "unknown_coverage_keys" => unknown_coverage,
+        "notes" => creep["notes"] ++ coverage_notes,
+        "ungraded_keys" =>
+          Vocabulary.ungraded_keys(
+            if(coverage, do: Map.delete(contract, "coverage_keys"), else: contract)
+          ),
         "unknown_resources" => Vocabulary.unknown_resources(contract, actual),
         "states_nothing" => Vocabulary.states_nothing?(contract),
         "ungradeable" =>
@@ -138,7 +150,8 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   defp code(result, strict?) do
     cond do
       Enum.any?(
-        ~w(missing_capabilities unknown_capabilities ungraded_keys unknown_resources ungradeable),
+        ~w(missing_capabilities unknown_capabilities ungraded_keys unknown_resources
+           unknown_coverage_keys ungradeable),
         &(result[&1] != [])
       ) ->
         3
@@ -252,10 +265,16 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       foreign_claims: ChangeFiles.foreign_claims(settings, change),
       implicit: Implicit.ids(settings[:implicit], resources, actual),
       changed_paths: changed_paths(contract, settings, opts),
+      coverage: coverage(contract, settings),
       escape_hatches: resources |> Enum.map(&elem(&1, 1)) |> EscapeHatches.list(),
       baseline_age_days: ChangeFiles.baseline_age_days(dir)
     )
     |> untouched({change, dir, contract}, settings, opts)
+  end
+
+  defp coverage(contract, settings) do
+    if settings[:coverage_registry] && contract["coverage_keys"],
+      do: settings[:coverage_registry].keys(settings[:root])
   end
 
   # `--base`, by default the project's base ref (`verification/FR-1220`).

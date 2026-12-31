@@ -42,6 +42,8 @@ defmodule Gatehouse.OpenSpec.AshVerify.Output do
       {:error, "unknown_resources",
        "cannot grade: the contract names resources the DSL does not hold, " <>
          "and does not declare them `operation: added` or `operation: removed`", "?"},
+      {:error, "unknown_coverage_keys",
+       "cannot grade: `coverage_keys:` names keys the coverage registry does not hold", "?"},
       {:error, "states_nothing",
        "cannot grade: the contract states no claim and declares no scenario, " <>
          "so every criterion it has is met by doing nothing", nil},
