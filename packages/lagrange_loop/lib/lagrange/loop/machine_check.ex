@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.MachineCheck do
       Enum.map_join(
         behind,
         "; ",
-        &"deps/#{&1.name} holds #{&1.from || "no commit"}, mix.lock names #{&1.to}"
+        &"deps/#{&1.name} holds #{&1.from || "nothing"}, mix.lock names #{&1.to}"
       )
     else
       [] -> nil

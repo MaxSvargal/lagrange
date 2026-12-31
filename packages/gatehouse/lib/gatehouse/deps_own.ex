@@ -120,7 +120,9 @@ defmodule Gatehouse.DepsOwn do
   defp held({:hex, _, _, _, _, _, _}, dir), do: hex_version(dir)
   defp held({:git, _, _, _}, dir), do: git_head(dir)
 
-  defp hex_version(dir) do
+  @doc "The version of the hex package fetched into `dir`, nil where it holds none."
+  @spec hex_version(Path.t()) :: String.t() | nil
+  def hex_version(dir) do
     with {:ok, terms} <- :file.consult(String.to_charlist(Path.join(dir, "hex_metadata.config"))),
          {_, version} <- List.keyfind(terms, "version", 0) do
       version
