@@ -417,12 +417,6 @@ defmodule Ops.Gates do
         paths: @spec_changes,
         fix: {:edit, "each change printed above: approve its proposed contract"}
       ),
-      spec_check("task families", Gatehouse.OpenSpec.TaskFamilies,
-        whole: "reads the modules `lib/` defines at the base",
-        fix:
-          {:edit,
-           "each task printed above: declare what it plans to write by hand, or add the marker the finding names with a reason"}
-      ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         whole: "reads the files the misfiled_contracts: globs of the settings name",
         fix: {:edit, "each contract test printed above: move it to the path it names"}

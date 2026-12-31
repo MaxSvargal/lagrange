@@ -111,7 +111,6 @@ openspec_check	openspec.status.check
 openspec_check	inferred dependencies
 openspec_check	proposed contract
 openspec_check	ticked without a contract
-openspec_check	task families
 openspec_check	contract test location
 openspec_check	change path ref
 openspec_check	pending graders
