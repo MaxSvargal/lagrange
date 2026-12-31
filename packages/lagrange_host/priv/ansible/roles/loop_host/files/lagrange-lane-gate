@@ -118,6 +118,10 @@
 #   prints "lane-gate: nothing to cancel" and exits 0 when nothing ran.
 #   A detach removes run directories older than 7 days.
 #
+#   A mix gate with --ticket=ID belongs to that caller (deployment/FR-12312): its result, the run's exit in it as `exit`, and
+#   its log stay in lane-gate-REPO-results/ID for ten minutes. With --rejoin, sent once the caller's connection ended, the
+#   entry joins the caller's live run, else sends that result, else exits 75 and starts nothing.
+#
 #   A detach that would be refused for held seats or the load waits instead in REPO's queue, lane-gate-REPO-queue/, in
 #   arrival order: it prints "lane-gate: run ID of REPO queued N" and exits 0, and its unit takes a seat once no run
 #   queued before it can (deployment/FR-533). A detach of a queued gate and tree prints that run's id. An attached
@@ -339,7 +343,7 @@ for file <- System.argv(), not String.starts_with?(Path.expand(file) <> "/", pat
   System.halt(2)
 end'
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME [--files PATH[,PATH...]]|precommit-step:NAME [--files PATH[,PATH...]]|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--keep-going] [--fallback] [--ticket=ID] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|queue [--json]|killed|seat-health|admission GATE|stats [--since TIME], or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME [--files PATH[,PATH...]]|precommit-step:NAME [--files PATH[,PATH...]]|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--keep-going] [--fallback] [--ticket=ID [--rejoin]] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|queue [--json]|killed|seat-health|admission GATE|stats [--since TIME], or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 # An account with no seats of REPO that may act as their owner runs the gate as that owner (deployment/FR-1937); its
@@ -374,7 +378,7 @@ if [ "$gate" = load ]; then
   printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
   exit 0
 fi
-detach="" load_wait="" named="" class="" urgent="" fallback_claim="" step_files="" keep_going="" ticket=""
+detach="" load_wait="" named="" class="" urgent="" fallback_claim="" step_files="" keep_going="" ticket="" rejoin=""
 hotfix="${LANE_GATE_HOTFIX:-}"
 case "$gate" in
   heavy | attach | status | cancel | killed | seat-health | admission | queue | stats | --stats) ;;
@@ -388,6 +392,7 @@ case "$gate" in
         --hotfix) hotfix=1 ;;
         --fallback) fallback_claim=1 ;;
         --ticket=*) ticket="${!#}" ticket="${ticket#--ticket=}" ;;
+        --rejoin) rejoin=1 ;;
         --commit=*) named="${!#}" named="${named#--commit=}" ;;
         --keep-going) keep_going=1 ;;
         *)
@@ -426,6 +431,7 @@ if [ -n "$urgent" ]; then
 fi
 case "$ticket" in *[!A-Za-z0-9-]*) die "$ticket is not a ticket id" ;; esac
 [ -z "$ticket" ] || [ -z "$detach" ] || die "--ticket goes with an attached run"
+case "$rejoin:$ticket:$gate" in :* | 1:?*:mix:*) ;; *) die "--rejoin goes with a mix gate and its --ticket" ;; esac
 if [ -n "$named" ]; then
   case "$named" in *[!0-9a-f]*) die "$named is not a commit sha" ;; esac
   [ "${#named}" -ge 7 ] || die "$named is not a commit sha"
@@ -2503,8 +2509,15 @@ outside="$(outside_test | head -n 1)"
 [ -z "$outside" ] || git -C "$LANE_GATE_CLONE" show "$tree:mix.exs" 2>/dev/null | grep -q 'test_paths:' ||
   die "$outside is not under a test/ directory"
 key="$tree $gate${step_files:+ --files $step_files}"
-# A mix gate's run is its own: another of the same tree and command needs its own result (deployment/FR-1677).
-case "$gate" in mix:*) key="$tree $gate $$" ;; esac
+# A mix gate's run is its caller's own: another of the same tree and command needs its own result (deployment/FR-1677).
+# The caller is its ticket, so one whose connection ended finds its run, or the result kept, again (deployment/FR-12312).
+kept=""
+case "$gate" in
+  mix:*)
+    key="$tree $gate ${ticket:-$$}"
+    [ -z "$ticket" ] || kept="$LANE_GATE_LOGS/lane-gate-$repo-results/$ticket"
+    ;;
+esac
 [ -z "$detached" ] || printf '%s\n' "$tree" > "$rd/tree"
 
 # A main prove is an attached prepush of the mirror's default branch tip (deployment/FR-1678): it waits for a seat
@@ -2565,7 +2578,35 @@ attach() {
     sleep "$poll"
   done
   stop_copier
+  case "$gate" in mix:*) send_kept "$owner" || true ;; esac
   exit "$code"
+}
+
+# Sends the result this ticket's run left, a tar on the stdout the parse kept aside, once the entry PID that owns the run
+# has kept it; fails when it ended with none.
+send_kept() {
+  while [ ! -s "$kept/out/exit" ] && [ -n "$1" ] && kill -0 "$1" 2> /dev/null; do sleep 1; done
+  [ -s "$kept/out/exit" ] && [ "$(head -n 1 "$kept/key" 2> /dev/null)" = "$key" ] || return 1
+  tar -cf - -C "$kept/out" . >&3
+}
+
+# Takes up again the run of a caller whose connection ended (deployment/FR-12312), or its kept result; exits 75, starting
+# nothing, when the run is gone.
+rejoin_run() {
+  local n owner="" code
+  for n in $(seq 1 "$seats"); do
+    attach "$n" || true
+    [ "$(cat "$(seat_lock "$n")/key" 2> /dev/null)" != "$key" ] ||
+      owner="$(tr -d '[:space:]' 2> /dev/null < "$(seat_lock "$n")/pid")"
+  done
+  if send_kept "$owner"; then
+    code="$(tr -d '[:space:]' < "$kept/out/exit")"
+    printf 'lane-gate: seat %s of %s ran tree %s; this is the result it kept\n' "$(sed -n 2p "$kept/key")" "$repo" "$tree"
+    cat "$kept/run.log"
+    exit "$code"
+  fi
+  printf 'lagrange-lane-gate: no run of %s with ticket %s to rejoin\n' "$repo" "$ticket"
+  exit "$busy"
 }
 
 # Makes the untracked tree of clone DIR writable, so `git clean` can remove what a test left at mode 0555.
@@ -2710,6 +2751,7 @@ sweep_strays() {
   done
 }
 
+[ -z "$rejoin" ] || rejoin_run
 sample_cores
 sweep_strays
 take_claim
@@ -3163,6 +3205,7 @@ case "$gate" in
     ;;
   mix:*)
     mkdir -p "$lock/mix/out"
+    [ -z "$kept" ] || rm -rf "$kept"
     printf '%s' "${gate#mix:}" | tr -- '-_' '+/' | base64 -d > "$lock/mix/spec" 2> /dev/null ||
       die "$gate names no mix command: its SPEC is not base64"
     mix_seat="${LANE_GATE_MIX_SEAT:-$(dirname "$0")/lagrange-mix-seat}"
@@ -3271,6 +3314,12 @@ if [ -z "$detached" ]; then
 fi
 watch_client &
 watchdog=$!
+# Keeps the result OUT for a caller whose connection ended, ten minutes at least; the rename of `out` comes last, so a
+# result found is whole (deployment/FR-12312).
+keep_result() {
+  mkdir -p "$kept" && find "${kept%/*}" -mindepth 1 -maxdepth 1 -mmin +10 -exec rm -rf {} + &&
+    printf '%s\n%s\n' "$key" "$seat" > "$kept/key" && ln -f "$lock/run.log" "$kept/run.log" && mv "$1" "$kept/out"
+}
 set +e
 wait "$child"
 code=$?
@@ -3278,6 +3327,13 @@ set -e
 child=""
 # A mix gate's result, on the stdout the parse kept aside (deployment/FR-1677).
 case "$gate" in
-  mix:*) [ ! -d "$lock/mix/out" ] || tar -cf - -C "$lock/mix/out" . >&3 || true ;;
+  mix:*)
+    out="$lock/mix/out"
+    if [ -d "$out" ]; then
+      printf '%s\n' "$code" > "$out/exit"
+      [ -z "$kept" ] || ! keep_result "$out" || out="$kept/out"
+      tar -cf - -C "$out" . >&3 || true
+    fi
+    ;;
 esac
 exit "$code"

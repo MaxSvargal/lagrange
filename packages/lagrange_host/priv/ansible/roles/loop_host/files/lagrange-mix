@@ -67,6 +67,13 @@
 #   the run cannot start here, the command exits 69 before its first poll and never waits LAGRANGE_MIX_MAX_WAIT_S. Any
 #   other 255 stays a host that does not answer.
 #
+#   A run whose connection ends (ssh's 255 with no result) after a seat took it is not over (deployment/FR-12312). It runs
+#   on without a client for a while and the shim asks the host for it again with `--rejoin`, for LAGRANGE_MIX_REJOIN_S
+#   (300) seconds without an answer: the seat joins it or sends the result it kept. When the run is gone, the shim starts it again
+#   once, from the same sent tree, on the first host that takes it, and after that loss ends with 75, no verdict. A lost run
+#   changed only its seat, and a result is applied here once, at the end. Each run has an ssh connection of its own: the
+#   end of an account's shared one would end every run on it.
+#
 #   A command that reads only the source tree runs at once in the caller's own tree, on the build that tree has
 #   (deployment/FR-9364): `format`, `gatehouse.openspec.task`, `gatehouse.openspec.tree_check`, `gatehouse.passed` of
 #   precommit or prepush, and `gatehouse.step` naming only steps the project's gates declare steady and with no need of a
@@ -139,6 +146,7 @@ poll="${LAGRANGE_MIX_POLL_S:-15}"
 turn="" turn_wait=$((${BASH_DEFAULT_TIMEOUT_MS:-120000} / 4000))
 [ -z "${CLAUDECODE:-}" ] || [ -n "${LAGRANGE_MIX_MAX_WAIT_S:-}" ] || turn=1
 max_wait="${LAGRANGE_MIX_MAX_WAIT_S:-7200}"
+rejoin_s="${LAGRANGE_MIX_REJOIN_S:-300}"
 cache="${LAGRANGE_MIX_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/lagrange-mix}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/lagrange"
 warm="${LAGRANGE_MIX_WARM:-$cache/warm}"
@@ -845,12 +853,59 @@ refused() {
   logged "build:refused:$1 $2"
 }
 
+# Asks host $1's lane gate for the run of SPEC with the further flags; leaves its stdout in $tmp/out.tar, its error output
+# in $tmp/err and its exit in `code`.
+ask() {
+  local h="$1"
+  shift
+  : > "$tmp/out.tar"
+  rm -f "$tmp/ssh.pid" "$tmp/ssh.exit"
+  { {
+    "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes -o ControlPath=none -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+      "$h" lagrange-lane-gate "$repo" "mix:$spec" "--class=$class" \
+      ${urgent:+"$urgent"} ${ticket:+"--ticket=$ticket"} "$@" < "$tmp/in.bundle" 2>&1 1>&3 3>&- &
+    echo $! > "$tmp/ssh.pid"
+    wait $!
+    echo $? > "$tmp/ssh.exit"
+  } | tee "$tmp/err" >&2; } 3> "$tmp/out.tar" &
+  wait $!
+  code="$(cat "$tmp/ssh.exit" 2> /dev/null || echo 1)"
+}
+
+seated() { grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err"; }
+
+# Whether the connection ended before the whole result came. A whole one names the run's own exit, which `code` then is.
+lost() {
+  local own
+  [ "$code" = 255 ] || return 1
+  own="$(tar -xOf "$tmp/out.tar" ./exit 2> /dev/null)" && [ -n "$own" ] || return 0
+  code="$own"
+  return 1
+}
+
+# Takes up again, on host $1, the run whose connection ended (deployment/FR-12312); fails when the host has it no more or
+# does not answer for rejoin_s seconds.
+rejoin() {
+  local from="$SECONDS"
+  [ -n "$ticket" ] || return 1
+  say "the connection to $1 ended during the run; asking it for the run again"
+  while :; do
+    ask "$1" --rejoin
+    if seated; then
+      lost || return 0
+      from="$SECONDS"
+    fi
+    [ "$code" = 255 ] && [ "$((SECONDS - from))" -lt "$rejoin_s" ] || return 1
+    sleep "$poll"
+  done
+}
+
 # Runs SPEC on a seat of the first check host that takes it, the primary first and each other as a fallback, waiting
 # while none does; leaves the seat's result in $tmp/out and returns its exit. A light gate the primary refuses as busy
 # runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot. The loop's
 # VM never does: it leaves its newest cached build in `older`, else waits for a seat (coding-loop/FR-2170).
 remote() {
-  local spec="$1" code waited=0 hold="" asked said="" place="" why pwhy first i h flag rc live rclass
+  local spec="$1" code waited=0 hold="" asked said="" place="" why pwhy first i h flag rc live rclass again=""
   while :; do
     first="" why="" pwhy="" rc=3 live=0 asked="$SECONDS"
     for i in "${!hosts[@]}"; do
@@ -859,18 +914,8 @@ remote() {
       live=$((live + 1))
       if [ "$live" != 1 ]; then flag=(--fallback); elif [ -n "$hold" ] && [ "${#hosts[@]}" = 1 ]; then flag=(--wait); fi
       while :; do
-        : > "$tmp/out.tar"
-        rm -f "$tmp/ssh.pid" "$tmp/ssh.exit"
-        { {
-          "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$h" lagrange-lane-gate "$repo" "mix:$spec" "--class=$class" \
-            ${urgent:+"$urgent"} ${ticket:+"--ticket=$ticket"} ${flag[@]+"${flag[@]}"} < "$tmp/in.bundle" 2>&1 1>&3 3>&- &
-          echo $! > "$tmp/ssh.pid"
-          wait $!
-          echo $? > "$tmp/ssh.exit"
-        } | tee "$tmp/err" >&2; } 3> "$tmp/out.tar" &
-        wait $!
-        code="$(cat "$tmp/ssh.exit" 2> /dev/null || echo 1)"
-        ! grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" || break
+        ask "$h" ${flag[@]+"${flag[@]}"}
+        ! seated || break
         # A seat's entry from before the tickets knows no such flag.
         if [ -n "$ticket" ] && [ "$code" = 2 ] && grep -q '^lagrange-lane-gate: usage' "$tmp/err"; then
           ticket=""
@@ -881,10 +926,16 @@ remote() {
         base="$main_base"
         bundle
       done
-      if grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err"; then
+      if seated; then
         git update-ref "$accepted" "$wc"
         queued="${queued/" $h "/}" where="$h"
         [ "$live" = 1 ] || fell "$h" "$pwhy"
+        ! lost || rejoin "$h" || {
+          [ -z "$again" ] || { say "no verdict: the connection to $h ended and the run is lost, for the second time"; return 75; }
+          say "$h has the run no more or does not answer; the run starts again, once"
+          again=1
+          continue 2
+        }
         break 2
       fi
       rclass=""

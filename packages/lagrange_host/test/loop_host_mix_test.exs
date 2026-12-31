@@ -14,7 +14,8 @@
 # verification/FR-10453 the result file of a task gate reaches the seat; deployment/FR-12274 a commit made on the seat
 # carries the sender's identity, and a repository with an identity of its own keeps it there;
 # coding-loop/FR-2170 the loop's VM and its read-only commands take no fallback slot; coding-loop/FR-2171 a slot past its
-# lease no longer counts and its holder lives
+# lease no longer counts and its holder lives; deployment/FR-12312 a run whose connection ends is joined again or its kept
+# result fetched, started again once when it is gone, and ended with no verdict after a second loss
 # guards: coding-loop/FR-2253 a git-shell refusal (exit 128, "unrecognized command") is a refused host, and a mix
 # inside a lane-gate seat run never leaves the seat
 defmodule LagrangeHost.LoopHostMixTest do
@@ -54,6 +55,8 @@ defmodule LagrangeHost.LoopHostMixTest do
       gaterun) r="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse"; mkdir -p "$r"
         printf '{"gate":"precommit","status":"passed","tree":"%s"}\n' "$(git write-tree)" >> "$r/verdicts.jsonl"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
+      joined) until [ -n "$(ls "${STUB_LOG%/*}/logs/lane-gate-demo-1.lock/clients")" ]; do sleep 0.1; done
+        printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
       elsewhere) d="$(mktemp -d)"; cd "$d" && git init -q . && git config user.name Ana && git config user.email ana@example.com
         git commit -q --allow-empty -m own; git log -1 --format='elsewhere: %an <%ae> %cn <%ce>'
@@ -169,6 +172,26 @@ defmodule LagrangeHost.LoopHostMixTest do
       exit 75
     fi
     exec ssh "${args[@]}"
+    """,
+    # The connection of each run ends as the next line of $STUB_LOG.drops says: after the seat's first line, after the
+    # run, with the run gone, or before any answer.
+    "drop-ssh" => ~S"""
+    #!/bin/bash
+    echo "$*" >> "$STUB_LOG.options"
+    drop="$(head -n 1 "$STUB_LOG.drops")"
+    sed 1d "$STUB_LOG.drops" > "$STUB_LOG.rest" && mv "$STUB_LOG.rest" "$STUB_LOG.drops"
+    case "$drop" in
+      seated | ended)
+        cat > "$STUB_LOG.in"
+        ssh "$@" < "$STUB_LOG.in" > /dev/null 2> "$STUB_LOG.away" &
+        until grep '^lane-gate: seat' "$STUB_LOG.away" >&2; do sleep 0.1; done
+        [ "$drop" = seated ] || wait ;;
+      gone) echo "lane-gate: seat 1 of demo runs tree 0" >&2 ;;
+      silent) ;;
+      *) exec ssh "$@" ;;
+    esac
+    echo "Connection to seat closed by remote host." >&2
+    exit 255
     """,
     "mute-ssh" => ~S"""
     #!/bin/bash
@@ -335,6 +358,53 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.read!(Path.join(work, "_build/dev/keep")) == "local\n"
     assert git(dir, ["-C", work, "status", "--short"]) == "M lib/a.ex\nA  lib/b.ex\n?? lib/c.ex"
     assert git(dir, ["-C", work, "for-each-ref", "refs/lagrange-mix"]) == ""
+  end
+
+  for {scenario, drops, command, text} <- [
+        {"S1", "seated", "joined",
+         "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"},
+        {"S1", "seated\nsilent", "joined",
+         "in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached"},
+        {"S2", "ended", "format", "this is the result it kept"},
+        {"S3", "gone", "format", "the run starts again, once"},
+        {"S3", "gone\nsilent", "format", "the run starts again, once"}
+      ] do
+    @tag scenario: "deployment/FR-12312/#{scenario}"
+    test "a connection that ends #{String.replace(drops, "\n", " then ")} ends no run, #{text}",
+         %{tmp_dir: dir, work: work} do
+      {out, status} = dropped(dir, unquote(drops), unquote(command))
+
+      assert status == 3, out
+      assert out =~ unquote(text), out
+      assert File.read!(Path.join(work, "lib/a.ex")) == "formatted\n"
+      assert [_] = Regex.scan(~r/^seat mix #{unquote(command)} /m, log(dir))
+    end
+  end
+
+  @tag scenario: "deployment/FR-12312/S4"
+  test "a run lost twice ends with no verdict and changes nothing", %{tmp_dir: dir, work: work} do
+    {out, status} = dropped(dir, "gone\nsilent\ngone\nsilent", "format")
+
+    assert status == 75, out
+    assert out =~ "no verdict: the connection to gate@seat ended", out
+    assert File.read!(Path.join(work, "lib/a.ex")) == "old\n"
+    refute log(dir) =~ "seat mix format"
+  end
+
+  @tag scenario: "deployment/FR-12312/S5"
+  test "a run has a connection of its own that notices a dead peer", %{tmp_dir: dir} do
+    {out, 3} = dropped(dir, "", "format")
+    options = File.read!(Path.join(dir, "stub.log.options"))
+
+    for option <- ~w(ControlPath=none ServerAliveInterval=15 ServerAliveCountMax=4),
+        do: assert(options =~ "-o #{option} ", out)
+  end
+
+  defp dropped(dir, drops, command) do
+    File.write!(Path.join(dir, "stub.log.drops"), drops <> "\n")
+    rejoin_s = if drops =~ "gone", do: "0", else: "60"
+    ssh = Path.join(dir, "bin/drop-ssh")
+    mix(dir, [command], [{"LAGRANGE_MIX_SSH", ssh}, {"LAGRANGE_MIX_REJOIN_S", rejoin_s}])
   end
 
   # guards: deployment/FR-2040 a run asks the seat class LAGRANGE_MIX_CLASS names, lane by default, so a

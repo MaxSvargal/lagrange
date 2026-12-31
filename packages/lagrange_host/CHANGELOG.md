@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A mix run on a check host is no longer lost with its ssh connection (`deployment/FR-12312`): `lagrange-mix` joins the run again or fetches the result the host kept, starts a run that is gone again once, and after a second loss ends with 75, no verdict, where it ended with 255. Each run has an ssh connection of its own. On 2026-12-31 a run of 65 files was lost twice, 40 minutes each. Converge the check hosts before the loop hosts.
 - A loop account's row may hold `task_gate: end` (`coding-loop/FR-12494`): each task of the host's loops is checked by its own tests and the full gate runs once, at the finish. Set it only after the host's loops run this version, an older one refuses the profile's key.
 - Each cluster the `databases` role serves is set to `auto` in its `start.conf` on every run (`deployment/FR-372`): after a restart of a host on 2026-12-31 the upgraded cluster stayed down on `manual`. Converge the hosts with databases to apply it.
 - A landing with several check hosts asks each of them at every poll and starts on the first with room, where it waited up to two hours on the first one (`deployment/FR-12308`). Its ticket holds the lane checks back on each host while it waits. A run with no check host waits for room here again; it ended with `hold: unbound variable`. Converge the check hosts before the loop hosts.
