@@ -1,6 +1,6 @@
 schema: lagrange-minimal
 created: 2026-12-31
-status: draft
+status: approved
 level: process
 skip_specs: false
 depends_on: [settle-the-inbox-by-class]
