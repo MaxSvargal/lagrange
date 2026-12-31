@@ -110,7 +110,7 @@ Then:
 
 #### Actions
 
-- **`authenticate`** (`action`) -- **escape hatch:** generic (`Ash.Resource.Action.ImplementationFunction`)
+- **`authenticate`** (`action`) -- **escape hatch:** generic (inline fn)
   - The live token a presented secret names: not revoked, not expired. Records `last_used_at` at most once a minute. 
   - arg `secret`: `String`, nullable no
 - **`issue`** (`create`)

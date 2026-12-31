@@ -184,7 +184,7 @@ Then:
 
 #### Actions
 
-- **`poll_overdue`** (`action`) -- **escape hatch:** generic (`Ash.Resource.Action.ImplementationFunction`)
+- **`poll_overdue`** (`action`) -- **escape hatch:** generic (inline fn)
   - Asks each overdue job's provider for its status; the `:poll` schedule calls it.
 - **`submit`** (`create`)
   - Records a job the provider accepted, with its reservation's estimate.
