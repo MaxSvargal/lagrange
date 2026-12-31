@@ -22,8 +22,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   the proposed tests folder and moves the same way when the contract names it
   (`verification/FR-1117`). A change that already holds a `contract.yaml` is
   amended only when its proposed contract widens the approved one
-  (`verification/FR-1212`): each approved scenario keeps its id, test and
-  app, and the comparator `openspec: [contract_comparator:]` names judges
+  (`verification/FR-1212`): each approved scenario keeps every key
+  it has (`verification/FR-12278`), and the comparator `openspec: [contract_comparator:]` names judges
   each other key and each replaced `contract/` file additive; else
   `approve.narrows`. The commit carries `Approval-Kind: amendment` and
   `Amends: CHANGE`. `openspec: [reapprove_statuses:]` lists the statuses

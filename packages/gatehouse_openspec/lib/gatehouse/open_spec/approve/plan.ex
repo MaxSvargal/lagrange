@@ -8,8 +8,8 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   `approve.proposed_unmoved` (`verification/FR-1210`), and a first approval
   whose test directory's target exists with `approve.contract_dir_exists`.
   When the change already holds a `contract.yaml`, the proposed one only
-  widens it (`verification/FR-1212`): each approved scenario keeps its
-  `id`, `test` and `app`, and each other approved key and each replaced
+  widens it (`verification/FR-1212`): each approved scenario keeps every
+  key it has (`verification/FR-12278`), and each other approved key and each replaced
   `contract/` file is judged additive by the comparator
   `openspec: [contract_comparator:]` names; else `approve.narrows`.
   With `narrow?` (`verification/FR-1213`) a narrowed element, and each
@@ -246,7 +246,7 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   defp compare(comparator, "contract.yaml", approved, proposed) do
     case {Contract.parse(approved), Contract.parse(proposed)} do
       {{:ok, approved}, {:ok, proposed}} ->
-        scenarios(approved.scenarios, proposed.scenarios) ++
+        scenarios(approved, proposed) ++
           keys(comparator, approved.keys, proposed.keys)
 
       {{:error, problems}, _} ->
@@ -265,23 +265,23 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   end
 
   defp scenarios(approved, proposed) do
-    Enum.flat_map(approved, fn was ->
-      case scenario_change(was, Enum.find(proposed, &(&1.id == was.id))) do
-        nil -> []
-        why -> [{"contract.yaml#" <> was.id, why}]
-      end
-    end)
+    for was <- approved.keys["scenarios"] || [],
+        now = Enum.find(proposed.keys["scenarios"] || [], &(&1["id"] == was["id"])),
+        why <- scenario_changes(was, now),
+        do: {"contract.yaml#" <> was["id"], why}
   end
 
-  defp scenario_change(was, nil), do: "drops the scenario #{was.id}"
+  defp scenario_changes(%{"id" => id}, nil), do: ["drops the scenario #{id}"]
 
-  defp scenario_change(%{test: test, app: app}, %{test: test, app: app}), do: nil
-
-  defp scenario_change(%{test: test} = was, %{test: test} = now),
-    do: "moves #{was.id} from the app #{was.app} to #{now.app}"
-
-  defp scenario_change(was, now),
-    do: "moves the test of #{was.id} from #{was.test} to #{now.test}"
+  defp scenario_changes(%{"id" => id} = was, now) do
+    for key <- Enum.uniq(["test", "app" | Enum.sort(Map.keys(was))]), was[key] != now[key] do
+      case key do
+        "test" -> "moves the test of #{id} from #{was[key]} to #{now[key]}"
+        "app" -> "moves #{id} from the app #{was[key]} to #{now[key]}"
+        _ -> "changes `#{key}:` of the scenario #{id}"
+      end
+    end
+  end
 
   defp keys(comparator, approved, proposed) do
     for {key, was} <- Enum.sort(approved),

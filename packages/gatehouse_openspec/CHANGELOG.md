@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An amendment of an approved contract is compared by every key of each approved scenario, `what:` too, not by `id`, `test` and `app` alone (`verification/FR-12278`): a changed or dropped key is the refusal `approve.narrows`, which names the scenario and the key.
 - `openspec: [orchestrator_narrows: [except: NAMES]]` lets `mix gatehouse.openspec.approve CHANGE --narrow --by orchestrator` sign what an accepted SCR covers (`verification/FR-1213`); what the change, its contracts or its SCR mark as the person's stays refused with the reason. Absent by default: every narrowing is a person's.
 - `mix gatehouse.openspec.approve CHANGE... --narrow` signs several narrowings in one commit, or none (`verification/FR-1213`), and the readonly step replays a narrowing, staged or committed, as its signer's (`verification/FR-9156`, `verification/FR-9170`): it named the contract of each as an edit.
 - The rehearsal of an approval runs the clone's hooks with the dependencies of the tree (`verification/FR-9172`): they were refused as not locked.

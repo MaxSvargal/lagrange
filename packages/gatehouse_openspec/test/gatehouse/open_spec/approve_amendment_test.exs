@@ -62,6 +62,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
   @order_appended "defmodule OrderTest do\n  test \"a\" do\n    assert 1\n  end\n\n  test \"b\" do\n    assert 2\n  end\nend\n"
 
   defp fixture(root, status, proposed, settings \\ []) do
+    {approved, settings} = Keyword.pop(settings, :contract, @approved)
     config(root, @dirs ++ [statuses: @statuses] ++ settings)
 
     files =
@@ -70,7 +71,7 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
           ".openspec.yaml" => "status: #{status}\n",
           "proposal.md" => @proposal,
           "specs/verification/spec.md" => @delta,
-          "contract.yaml" => @approved,
+          "contract.yaml" => approved,
           "contract/order_test.exs" => @order_test
         },
         Map.new(proposed, fn {path, body} -> {"proposed/" <> path, body} end)
@@ -161,6 +162,33 @@ defmodule Gatehouse.OpenSpec.ApproveAmendmentTest do
 
     assert {:ok, %{approved: [], fixes: ["approve.narrows"]}} = reapprove(root)
     assert read(root, "contract.yaml") == @approved
+  end
+
+  @tag scenario: "verification/FR-12278/S1"
+  test "an approved scenario whose other key changes or goes is refused", %{tmp_dir: root} do
+    approved = @approved <> "    what: it does\n    owner: demo\n"
+    rewritten = @approved <> "    what: it may do\n" <> @s2
+
+    head =
+      fixture(root, "in-progress", %{"contract.yaml" => rewritten}, contract: approved)
+
+    assert {:ok, %{approved: [], refused: [{"a", reason}], fixes: ["approve.narrows"]}} =
+             reapprove(root)
+
+    assert reason =~ "changes `owner:` of the scenario verification/FR-1008/S1"
+    assert reason =~ "changes `what:` of the scenario verification/FR-1008/S1"
+    assert read(root, "contract.yaml") == approved
+    assert git_out(root, ~w(rev-parse HEAD)) == head
+  end
+
+  @tag scenario: "verification/FR-12278/S2"
+  test "an approved scenario with every key kept is amended beside a new one", %{tmp_dir: root} do
+    approved = @approved <> "    what: it does\n"
+    widened = approved <> @s2 <> "    what: it does again\n"
+    fixture(root, "in-progress", %{"contract.yaml" => widened}, contract: approved)
+
+    assert {:ok, %{approved: ["a"], refused: []}} = reapprove(root)
+    assert read(root, "contract.yaml") == widened
   end
 
   @tag scenario: "verification/FR-1212/S3"

@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-12278/S1
+    test: test/gatehouse/open_spec/approve_amendment_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12278/S2
+    test: test/gatehouse/open_spec/approve_amendment_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12279/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12280/S1
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-12280/S2
+    test: test/gatehouse/open_spec/approve_test.exs
+    app: gatehouse_openspec

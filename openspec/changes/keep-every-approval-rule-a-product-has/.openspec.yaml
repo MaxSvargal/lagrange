@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-31
+status: draft
+level: platform
+skip_specs: false
+depends_on: [let-a-product-approve-through-the-platform-task]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: product_approval_rules_missing lower
