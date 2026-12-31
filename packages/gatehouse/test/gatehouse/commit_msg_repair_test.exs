@@ -53,7 +53,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
     root
   end
 
-  defp commit(root, message, flags \\ []) do
+  defp commit(root, message, flags \\ [], env \\ []) do
     put!(root, "file.txt", message)
     git!(root, ["add", "file.txt"])
     msg = Path.join(root, "MSG")
@@ -61,7 +61,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
     System.cmd("git", @author ++ ["commit", "-q"] ++ flags ++ ["-F", msg],
       cd: root,
-      env: [{"GATEHOUSE_ACTOR", nil}],
+      env: [{"GATEHOUSE_ACTOR", nil} | env],
       stderr_to_stdout: true
     )
   end
@@ -104,6 +104,23 @@ defmodule Gatehouse.CommitMsgRepairTest do
       assert out =~ "repaired: subject capitalised"
       assert out =~ "repaired: final period dropped from the subject"
       assert out =~ "repaired: body rewrapped at 72"
+    end
+
+    # A collating locale sorts "F" between "a" and "z", so an `[a-z]` of the
+    # shell takes it (bash as `sh`); the C locale does not.
+    @tag subject: "gates/FR-1994/a-capital-subject-is-not-lowercase"
+    test "a subject with a capital is neither repaired nor called lowercase in any locale", %{
+      tmp_dir: root
+    } do
+      fixture(root)
+
+      for locale <- ["C", "en_US.UTF-8"], subject <- ["Fix the parser", "Bound the queue"] do
+        assert {out, 0} = commit(root, "#{subject}\n\n#{locale}\n", [], [{"LC_ALL", locale}])
+        refute out =~ "commit-msg", "#{subject} under #{locale}:\n#{out}"
+      end
+
+      assert {out, 0} = commit(root, "fix it\n", [], [{"LC_ALL", "en_US.UTF-8"}])
+      assert out =~ "repaired: subject capitalised"
     end
 
     @tag subject: "verification/FR-1100/S2"

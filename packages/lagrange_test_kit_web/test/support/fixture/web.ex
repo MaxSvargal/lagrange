@@ -177,6 +177,7 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
       live "/screen/shown", Lagrange.TestKitWeb.Fixture.ScreenLive, :shown
       live "/screen/forged", Lagrange.TestKitWeb.Fixture.ScreenLive, :forged
       live "/screen/swapped", Lagrange.TestKitWeb.Fixture.ScreenLive, :swapped
+      live "/screen/task", Lagrange.TestKitWeb.Fixture.ScreenLive, :task
     end
   end
 end

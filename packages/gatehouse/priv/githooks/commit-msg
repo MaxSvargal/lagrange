@@ -79,8 +79,9 @@ case $subject in
   *.) warn commit_msg.subject_period "subject ends in a period; it is a title, not a sentence" ;;
 esac
 
+# A class: the range `[a-z]` holds capitals too where the locale collates aAbB.
 case $subject in
-  [a-z]*) warn commit_msg.subject_lowercase "subject starts lowercase; capitalise it" ;;
+  [[:lower:]]*) warn commit_msg.subject_lowercase "subject starts lowercase; capitalise it" ;;
 esac
 
 # Imperative mood: the subject completes "this commit will ...".

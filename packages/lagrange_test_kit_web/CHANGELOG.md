@@ -37,3 +37,9 @@
   rows leave `api.snapshot`. A module a product needs is tagged
   `@moduledoc tier: :public`; `mix gatehouse.tier --surface` lists what a
   product may name.
+
+### Fixed
+
+- `LagrangeWeb.ScreenActions` counts the actions its own test, its screen and the tasks they start
+  run; a write of another async test during a press no longer fails the screen
+  (`verification/FR-1237`).
