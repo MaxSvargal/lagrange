@@ -1,7 +1,7 @@
 # Close inbox items whose cause is gone
 
 ## Why
-On 31.12.2026 the loop store of host 178 held open items nothing could act on: 45 alerts for failed `session-N.scope` units, one per session; 91 Lagrange and 19 RESHER `failed` items that closed only at an archive; 32 `harness:delivery:` and `harness:finish:` alerts; 27 `oom_killed` items.
+On 31.12.2026 the loop store of host 178 held open items nothing could act on: 45 alerts for failed `session-N.scope` units, one per session; 91 Lagrange and 19 RESHER `failed` items that closed only at an archive; 32 `harness:delivery:` and `harness:finish:` alerts; 27 `oom_killed` items. The family of a unit left a login's scope out (`packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex:365`), and the 48 hours did not reach `oom_killed` (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:28`).
 
 ## What Changes
 - The failed `session-N.scope` units of a scope are one family and one alert.

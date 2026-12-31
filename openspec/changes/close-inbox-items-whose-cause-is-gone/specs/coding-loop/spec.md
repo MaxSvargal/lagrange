@@ -29,7 +29,7 @@ item SHALL NOT close by this rule. An item somebody decided SHALL stay as it is.
 
 Each health pass SHALL close, in one update, every open `wait`, `notice`, `run_ended` and `oom_killed` item opened more than 48 hours before, with `closed_as` `expired`. The first pass after this lands SHALL clean the backlog through the same rule. A wait that still holds SHALL be opened again by the next watch tick.
 
-#### Scenario: an old wait, notice, run_ended and oom_killed item expire {#coding-loop/FR-10303/S1}
+#### Scenario: an old wait, notice and run_ended item expire {#coding-loop/FR-10303/S1}
 - **GIVEN** a `wait`, a `notice`, a `run_ended` and an `oom_killed` item opened 49 hours ago, a `wait` opened now and an alert opened 49 hours ago
 - **WHEN** the expiry runs
 - **THEN** the four old items close as `expired`, the new wait and the alert stay open, and a second run expires nothing
