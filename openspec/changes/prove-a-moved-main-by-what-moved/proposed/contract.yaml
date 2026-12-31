@@ -1,0 +1,14 @@
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: landing/FR-009/S4
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: a main that moved in other files is compiled and guarded again, not judged file by file
+  - id: landing/FR-009/S5
+    test: packages/gatehouse/test/gatehouse/hotfix_land_batch_test.exs
+    what: a main that moved to the proved tree is pushed without a second proof
+non_goals:
+  - the first proof of a batch
+escape_hatches: []
+coverage_keys: []
