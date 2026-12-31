@@ -13,7 +13,7 @@ pre_commit.format_failed	fix the error `mix format` printed above, then commit a
 pre_commit.gate_red	fix each failed step above (its fix is in the summary, the whole run in the log named), stage the fix, then commit again; `mix precommit` runs the same steps on the working tree (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.gate_environment	the machine, not the change, stopped the gate (see the cause above); free what it names, then commit again (docs/agents/gates.md#which-gate-runs-what)
 approve.actor	ask the person, or the orchestrator in its main session, to run `mix gatehouse.openspec.approve CHANGE`; any actor may run it with `--check`
-approve.usage	run `mix gatehouse.openspec.approve CHANGE... [--by person|orchestrator] [--commit | --check]`
+approve.usage	run `mix gatehouse.openspec.approve CHANGE... [--by person|orchestrator] [--commit [--trailer "Co-Authored-By: NAME <EMAIL>"] | --check]`
 approve.no_change	run `openspec list` for the open changes and name one of them by its id
 approve.status_check	run `mix gatehouse.openspec.status --fix`, then set by hand what `mix gatehouse.openspec.status --list` still names
 approve.in_progress	run `mix gatehouse.openspec.approve CHANGE --reapprove` to approve what waits in the proposed folder of a change that is approved or in progress

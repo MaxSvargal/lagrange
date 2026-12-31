@@ -66,6 +66,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   changes, so the commit's gate runs once, on the approval of them all. A
   refused commit puts the files, the index and HEAD back.
 
+  `--trailer "Co-Authored-By: NAME <EMAIL>"`, repeatable, adds that line to
+  the commit; any other key is refused (`verification/FR-12280`).
+
   Each refusal appends a row to the friction ledger (`Gatehouse.Friction`,
   `verification/FR-1106`).
 
@@ -89,7 +92,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
           by: :string,
           check: :boolean,
           reapprove: :boolean,
-          narrow: :boolean
+          narrow: :boolean,
+          trailer: :keep
         ]
       )
 
@@ -112,16 +116,33 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
         other -> refuse("--by is person or orchestrator, not #{other}", "approve.usage")
       end
 
+    trailers = opts |> Keyword.get_values(:trailer) |> Enum.map(&trailer/1)
+
     case Approve.approve(Gatehouse.Config.root(), names,
            by: by,
            actor: actor,
            commit: opts[:commit] || false,
            check: check?,
            reapprove: opts[:reapprove] || false,
-           narrow: narrow?
+           narrow: narrow?,
+           trailers: trailers
          ) do
       {:ok, result} -> report(result, check?)
       {:error, reason} -> refuse(reason, "approve.usage")
+    end
+  end
+
+  # One line only: a second one would be a trailer nobody checked.
+  defp trailer(line) do
+    case Regex.run(~r/\A(Co-Authored-By): (\S[^\r\n]*)\z/, line, capture: :all_but_first) do
+      [key, value] ->
+        {key, value}
+
+      nil ->
+        refuse(
+          "trailer `#{line}` is not one line `Co-Authored-By: ...`; drop it",
+          "approve.usage"
+        )
     end
   end
 

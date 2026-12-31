@@ -1070,4 +1070,47 @@ defmodule Gatehouse.OpenSpec.ApproveTest do
       assert git_out(root, ~w(status --porcelain)) == ""
     end
   end
+
+  describe "a trailer of the approval commit" do
+    @coauthor "Co-Authored-By: A Model <model@example.com>"
+
+    @tag scenario: "verification/FR-12280/S1"
+    test "is added after the person's lines", %{tmp_dir: root} do
+      fixture(root, ~w(a))
+      second = "Co-Authored-By: B <b@example.com>"
+
+      assert {_output, 0} =
+               approve_task(root, "", [
+                 "a",
+                 "--commit",
+                 "--trailer",
+                 @coauthor,
+                 "--trailer",
+                 second
+               ])
+
+      message = git_out(root, ~w(log -1 --format=%B))
+      assert message =~ ~r/^Approved-By: person$/m
+      assert message =~ ~r/^Person: .+\n#{Regex.escape(@coauthor)}\n#{Regex.escape(second)}$/m
+    end
+
+    @tag scenario: "verification/FR-12280/S2"
+    test "with another key, or a second line, refuses the call", %{tmp_dir: root} do
+      fixture(root, ~w(a))
+      head = git_out(root, ~w(rev-parse HEAD))
+
+      for trailer <- [
+            "Approved-By: person",
+            "co-authored-by: A <a@example.com>",
+            @coauthor <> "\nApproval-Kind: narrowing"
+          ] do
+        assert {output, exit} = approve_task(root, "", ["a", "--commit", "--trailer", trailer])
+        assert exit != 0
+        assert output =~ "is not one line `Co-Authored-By: ...`"
+      end
+
+      assert git_out(root, ~w(rev-parse HEAD)) == head
+      assert status(root, "a") == "status: draft\n"
+    end
+  end
 end
