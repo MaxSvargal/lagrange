@@ -33,8 +33,8 @@
 #   stderr once and appends a row to $XDG_STATE_HOME/lagrange/build-fallback.log (coding-loop/FR-1920); HOST is
 #   LAGRANGE_MIX_SELF (the short host name) for a run here.
 #   `mix gatehouse.seat.prune` and `mix gatehouse.lanes.prune` clean this machine, so they ask no seat and wait for neither
-#   room nor a slot: they run here at once, on the newest cached build of the repository when it has one
-#   (coding-loop/FR-2170).
+#   room nor a slot: they run here at once, on the newest cached build of the repository when it has one, one of the
+#   tree's own dependencies first (coding-loop/FR-2170).
 #   A run here uses the deps of its tree's mix.lock, fetched once per lock and directory into
 #   LAGRANGE_MIX_CACHE/REPO/deps-LOCK, never a deps directory the caller names. Before its disk test the shim removes its own
 #   stale-* and *.part directories under LAGRANGE_MIX_CACHE older than an hour.
@@ -87,14 +87,17 @@
 #
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
-#   repository and every build a running VM holds (coding-loop/FR-324). The VM loads its paths with no deps check, so
+#   repository, beside them the newest one on the mix.lock of main, and every build a running VM holds
+#   (coding-loop/FR-324). The VM loads its paths with no deps check, so
 #   it never takes Mix's build lock (coding-loop/FR-2130). With LAGRANGE_MIX_COMMITTED=1 that tree is HEAD's, and the
 #   work tree is not read. It takes no fallback slot (coding-loop/FR-2170): when no seat compiles its build, busy or not
-#   answering, it runs on the newest cached build of the repository and waits for a seat only when there is none.
+#   answering, it runs on the newest cached build whose dependencies are those of the tree's mix.lock and waits for a
+#   seat only when there is none: a build of another platform pin may refuse this host's newer settings.
 #   `mix gatehouse.lane.push` and `mix gatehouse.handback --cheap` run on a seat's build too, since each reads
 #   this checkout's branch, remote and verdict record (coding-loop/FR-495). `mix help` and `mix lagrange.loop` with
 #   status, inbox, metrics, results, roadmap or log run at once with no seat, room or slot, in or outside a work tree, on
-#   that newest cached build, else with the real mix at nice 19. `mix -v`, `mix --version`,
+#   the checkout's own `_build` when its stamps say it is fresh, else on such a cached build, else, with a line on
+#   stderr, on the newest one of any tree, else with the real mix at nice 19. `mix -v`, `mix --version`,
 #   `local.hex`, `local.rebar`, `deps.get` and `archive.*` run here too, with the real mix; they compile nothing.
 #   Inside a lane-gate seat run (LANE_GATE_EXIT or LANE_GATE_RUN set) every command runs here with the real mix: the seat
 #   is the place the run was sent to, never a host to send it on from. So does a command a beam of this shim starts
@@ -348,6 +351,9 @@ behind() {
   [ -n "$lock" ] && [ "$lock" != "$(sha256sum < mix.lock | cut -d' ' -f1)" ]
 }
 
+# The checkout's own build is the one of its HEAD and mix.lock, by the same stamps.
+fresh() { [ "$task" = lagrange.loop ] && [ -f _build/.lagrange-commit ] && [ -d "_build/$menv" ] && ! behind; }
+
 run_here() {
   fell "$self" "$1"
   cleanup
@@ -439,14 +445,28 @@ repo_name() {
 }
 
 menv="${MIX_ENV:-dev}"
-# The newest whole build of repository $1 in the cache for this env; fails with none.
+# The newest whole build of repository $1 in the cache for this env, with $2 only one whose `deps` link leads to the
+# dependencies of the mix.lock of that key; fails with none.
 newest_build() {
   local b
   # shellcheck disable=SC2012
   while IFS= read -r b; do
-    [ ! -e "$b/.done" ] || { printf '%s' "$b"; return 0; }
+    [ -e "$b/.done" ] || continue
+    [ -z "${2:-}" ] || [[ "$(readlink "$b/deps" 2> /dev/null)" == */"deps-$2/deps" ]] || continue
+    printf '%s' "$b"
+    return 0
   done < <(ls -dt "$cache/$1"/build-*-"$menv" 2> /dev/null)
   return 1
+}
+
+# The cached build of repository $1 for a command that waits for no seat: the newest on the dependencies of the tree
+# here, else the newest of any tree, which it says.
+build_at_once() {
+  local key
+  key="$(lock_key)"
+  newest_build "$1" "$key" && return 0
+  newest_build "$1" || return 1
+  say "no cached build of $1 has the dependencies of its mix.lock (deps-$key); $task runs on the newest of another tree"
 }
 
 # Runs the command here as the loop's VM on the cached build $1, whose deps are the cached $2, else those it ran with.
@@ -479,11 +499,14 @@ read_only() {
     lagrange.loop:roadmap | lagrange.loop:log) ;;
     *) return 0 ;;
   esac
-  if [ -f mix.exs ] && git rev-parse --show-toplevel > /dev/null 2>&1 && build="$(newest_build "$(repo_name)")"; then
-    on_build "$build"
-  fi
   run=(nice -n 19 env LAGRANGE_MIX_RUN="local-vm:$$" GATEHOUSE_LOCAL_ONLY=1 "$real")
-  if behind; then run+=("do" deps.loadpaths --no-deps-check +); fi
+  if fresh; then
+    run+=("do" deps.loadpaths --no-deps-check --no-compile +)
+  elif [ -f mix.exs ] && git rev-parse --show-toplevel > /dev/null 2>&1 && build="$(build_at_once "$(repo_name)")"; then
+    on_build "$build"
+  elif behind; then
+    run+=("do" deps.loadpaths --no-deps-check +)
+  fi
   exec "${run[@]}" "${args[@]}"
 }
 read_only
@@ -618,7 +641,7 @@ case "$repo" in '' | *[!A-Za-z0-9._-]*) fallback "no repository name for $top" ;
 # The same command of this work tree takes its kept place again.
 [ -z "$turn" ] || ticket="mix-$(printf '%s\0' "$(id -u)" "$top" "$prefix" "$menv" ${args[@]+"${args[@]}"} | git hash-object --stdin)"
 if makes_room; then
-  build="$(newest_build "$repo")" && on_build "$build"
+  build="$(build_at_once "$repo")" && on_build "$build"
   fallback "$repo has no cached build here"
 fi
 
@@ -657,10 +680,10 @@ fi
 if [ -n "$committed" ]; then wc_tree="$ic_tree"; else wc_tree="$(GIT_INDEX_FILE="$tmp/index" git write-tree)"; fi
 wc="$("${snap[@]}" git commit-tree -p "$ic" -m "lagrange-mix: work tree" "$wc_tree")"
 
-main_base=""
+main_base="" main_ref="$head"
 for r in refs/remotes/origin/main refs/heads/main refs/remotes/origin/HEAD; do
   git rev-parse -q --verify "$r^{commit}" > /dev/null || continue
-  main_base="$(git merge-base "$head" "$r")" && break
+  main_base="$(git merge-base "$head" "$r")" && main_ref="$r" && break
 done
 [ -n "$main_base" ] || main_base="$head"
 accepted=refs/worktree/lagrange-mix/accepted
@@ -903,7 +926,8 @@ rejoin() {
 # Runs SPEC on a seat of the first check host that takes it, the primary first and each other as a fallback, waiting
 # while none does; leaves the seat's result in $tmp/out and returns its exit. A light gate the primary refuses as busy
 # runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot. The loop's
-# VM never does: it leaves its newest cached build in `older`, else waits for a seat (coding-loop/FR-2170).
+# VM never does: it leaves the newest cached build on the dependencies of `lock` in `older`, else waits for a seat
+# (coding-loop/FR-2170).
 remote() {
   local spec="$1" code waited=0 hold="" asked said="" place="" why pwhy first i h flag rc live rclass again=""
   while :; do
@@ -968,8 +992,8 @@ remote() {
     fi
     if [ "$task" = lagrange.loop ]; then
       ! nested || run_here "$pwhy"
-      older="$(newest_build "$repo")" && { say "$pwhy; the loop's VM runs on the cached build $older"; return 0; }
-      room_why="$repo has no cached build here"
+      older="$(newest_build "$repo" "$lock")" && { say "$pwhy; the loop's VM runs on the cached build $older"; return 0; }
+      room_why="$repo has no cached build here with the dependencies of its mix.lock (deps-$lock)"
     else
       [ "$rc" = 2 ] || [ "$rc" = 4 ] || ! admit_here || run_here "$pwhy"
     fi
@@ -984,7 +1008,7 @@ remote() {
       return 75
     fi
     [ -z "$hold" ] || waited=$((waited + SECONDS - asked))
-    [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo; stopped"; return 75; }
+    [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo; stopped${room_why:+ ($room_why)}"; return 75; }
     [ -n "$said" ] || say "$pwhy and $room_why; this run waits for the first free seat"
     said=1
     [ "$class" != land ] || [ -n "$turn" ] || hold=1
@@ -1001,9 +1025,8 @@ remote() {
 }
 
 if [ -n "$vm" ]; then
-  lock="none"
-  if [ -n "$committed" ]; then lock="$(git rev-parse -q --verify "$head:mix.lock")" || lock="none"
-  elif [ -f "$top/mix.lock" ]; then lock="$(git hash-object "$top/mix.lock")"; fi
+  if [ -z "$committed" ]; then lock="$(lock_key)"
+  else lock="$(git rev-parse -q --verify "$head:mix.lock")" || lock=none; fi
   build="$cache/$repo/build-$wc_tree-$menv"
   deps="$cache/$repo/deps-$lock"
   [ ! -e "$deps/.done" ] || touch "$deps"
@@ -1030,9 +1053,14 @@ if [ -n "$vm" ]; then
       mkdir -p "$deps.part"
       tar -xzf "$tmp/out/deps.tgz" -C "$deps.part" && touch "$deps.part/.done" && rm -rf "$deps" && mv "$deps.part" "$deps"
     fi
+    # The newest build on main's mix.lock is the one a busy host falls back to: it stays beside the four newest, unless
+    # the build just made is on that lock itself.
+    main_lock="$(git rev-parse -q --verify "$main_ref:mix.lock")" || main_lock=none
+    keep=""
+    [ "$lock" = "$main_lock" ] || keep="$(newest_build "$repo" "$main_lock")"
     # A build a running VM still loads from is never removed: each VM holds a shared lock on its .done.
     # shellcheck disable=SC2012
-    ls -dt "$cache/$repo"/build-* 2> /dev/null | tail -n +5 | while IFS= read -r old; do
+    ls -dt "$cache/$repo"/build-* 2> /dev/null | grep -vxF -- "$keep" | tail -n +5 | while IFS= read -r old; do
       if [ -e "$old/.done" ]; then flock -n -x "$old/.done" rm -rf "$old"; else rm -rf "$old"; fi
     done
   fi

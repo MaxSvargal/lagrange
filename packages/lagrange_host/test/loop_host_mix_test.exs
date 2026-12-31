@@ -724,6 +724,22 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.stat!(cache, time: :posix).mtime >= now
   end
 
+  @tag scenario: "deployment/FR-1676/S4"
+  test "the newest build on the mix.lock of main outlives the four newest, an older one of it does not",
+       %{tmp_dir: dir, work: work} do
+    older = cached_build(dir, "main1", "none", 1)
+    main = cached_build(dir, "main2", "none", 2)
+    [first | rest] = for n <- 3..6, do: cached_build(dir, "lane#{n}", "lane#{n}", n)
+    File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 2}\n")
+
+    {out, 0} = mix(dir, ["lagrange.loop", "health"])
+
+    assert File.dir?(main), out
+    for build <- rest, do: assert(File.dir?(build), build)
+    for build <- [older, first], do: refute(File.dir?(build), build)
+    assert length(Path.wildcard(Path.join(dir, "cache/demo/build-*"))) == 5
+  end
+
   @tag scenario: "coding-loop/FR-12294/S1"
   test "a loop command in a checkout past its build runs on that build, any other keeps the check of Mix",
        %{tmp_dir: dir, work: work} do
@@ -885,10 +901,13 @@ defmodule LagrangeHost.LoopHostMixTest do
     ]
   end
 
-  defp cached_build(dir) do
-    build = Path.join(dir, "cache/demo/build-old-dev")
+  # A build a seat sent, on the deps of the mix.lock whose key is `lock`; the work tree of the setup has none.
+  defp cached_build(dir, name \\ "old", lock \\ "none", day \\ 1) do
+    build = Path.join(dir, "cache/demo/build-#{name}-dev")
     File.mkdir_p!(Path.join(build, "_build/dev"))
     File.write!(Path.join(build, ".done"), "")
+    File.ln_s!(Path.join(dir, "cache/demo/deps-#{lock}/deps"), Path.join(build, "deps"))
+    File.touch!(build, {{2020, 1, day}, {0, 0, 0}})
     build
   end
 
@@ -920,6 +939,59 @@ defmodule LagrangeHost.LoopHostMixTest do
     {out, 0} = Task.await(watch)
     assert out =~ "the loop's VM runs on the cached build #{build}\n"
     assert log(dir) =~ "lagrange.loop watch run local-vm build #{build}/_build/dev only 1\n"
+  end
+
+  @tag scenario: "coding-loop/FR-2170"
+  test "a loop command with busy seats runs on the newest build of its own dependencies, never on another",
+       %{tmp_dir: dir, work: work} do
+    env = one_slot(dir)
+    File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 2}\n")
+    lock = git(dir, ["-C", work, "hash-object", "mix.lock"])
+    other = cached_build(dir, "other", "none", 9)
+
+    {out, 75} = mix(dir, ["lagrange.loop", "gc"], env)
+
+    assert out =~
+             "demo has no cached build here with the dependencies of its mix.lock (deps-#{lock})"
+
+    refute log(dir) =~ other
+
+    cached_build(dir, "older", lock, 2)
+    build = cached_build(dir, "fits", lock, 3)
+    {out, 0} = mix(dir, ["lagrange.loop", "gc"], env)
+    assert out =~ "the loop's VM runs on the cached build #{build}\n"
+    assert log(dir) =~ "+ lagrange.loop gc run local-vm build #{build}/_build/dev only 1\n"
+  end
+
+  @tag scenario: "coding-loop/FR-2170"
+  test "a read-only command prefers its fresh own build, then one of its dependencies, and says when it has neither",
+       %{tmp_dir: dir, work: work} do
+    env = one_slot(dir)
+    File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 2}\n")
+    lock = git(dir, ["-C", work, "hash-object", "mix.lock"])
+    other = cached_build(dir, "other", "none", 9)
+
+    {out, 0} = mix(dir, ["lagrange.loop", "status"], env)
+    assert out =~ "no cached build of demo has the dependencies of its mix.lock (deps-#{lock})"
+    assert log(dir) =~ "+ lagrange.loop status run local-vm build #{other}/_build/dev only 1\n"
+
+    fits = cached_build(dir, "fits", lock, 3)
+    {out, 0} = mix(dir, ["lagrange.loop", "status"], env)
+    refute out =~ "lagrange-mix:"
+    assert log(dir) =~ "+ lagrange.loop status run local-vm build #{fits}/_build/dev only 1\n"
+
+    built = Path.join(work, "_build/.lagrange-commit")
+    File.write!(built, git(dir, ["-C", work, "rev-parse", "HEAD"]) <> "\n")
+    {out, 0} = mix(dir, ["lagrange.loop", "status"], env)
+    refute out =~ "lagrange-mix:"
+    assert log(dir) =~ "+ lagrange.loop status run local-vm build none only 1\n"
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    File.write!(built, String.duplicate("0", 40) <> "\n")
+    {out, 0} = mix(dir, ["lagrange.loop", "status"], env)
+    refute out =~ "lagrange-mix:"
+    assert log(dir) =~ "+ lagrange.loop status run local-vm build #{fits}/_build/dev only 1\n"
+    refute log(dir) =~ "ssh"
   end
 
   @tag scenario: "coding-loop/FR-2170/S2"
