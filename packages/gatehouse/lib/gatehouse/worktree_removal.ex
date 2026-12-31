@@ -10,6 +10,11 @@ defmodule Gatehouse.WorktreeRemoval do
 
   Options: `:accounts`, `:helper`, `:sudo` (`nil` runs the helper directly)
   and `:owner_of` (a path's owner name, for tests).
+
+  `unblock/3` serves a worktree git removes itself (`testing/FR-12283`):
+  there a file of another account is in the way only where this account may
+  not write its directory. It takes `:helper`, `:sudo`, `:owner_of` and, for
+  tests, `:identity` (`{uid, gids}`).
   """
   @moduledoc tier: :internal
 
@@ -45,6 +50,92 @@ defmodule Gatehouse.WorktreeRemoval do
       {_mine, stuck} ->
         {:error, stuck}
     end
+  end
+
+  @doc """
+  Empties the directories under `path` this account may not write, each as
+  its owner, when all of them lie under `disposable`; else removes nothing
+  and returns those outside with their owners.
+  """
+  @spec unblock(Path.t(), (-> [String.t()]), keyword()) ::
+          :ok | {:error, [{Path.t(), String.t()}]}
+  def unblock(path, disposable, cfg) do
+    me = Keyword.get_lazy(cfg, :identity, &identity/0)
+
+    case blocked(path, me) do
+      [] ->
+        :ok
+
+      found ->
+        roots = Enum.map(disposable.(), &Path.join(path, &1))
+
+        case Enum.reject(found, fn {dir, _names} -> within?(dir, roots) end) do
+          [] -> empty(path, found, me, cfg)
+          outside -> {:error, for({dir, _names} <- outside, do: {dir, owner_of(dir, cfg)})}
+        end
+    end
+  end
+
+  # `found` is deepest first, so an emptied directory can leave its parent.
+  defp empty(path, found, me, cfg) do
+    Enum.each(found, fn {dir, names} ->
+      argv = ["rm", "-rf", "--" | Enum.map(names, &Path.join(dir, &1))]
+      {cmd, argv} = Executable.as(owner_of(dir, cfg), argv, cfg)
+      System.cmd(cmd, argv, stderr_to_stdout: true)
+    end)
+
+    case blocked(path, me) do
+      [] -> :ok
+      left -> {:error, for({dir, _names} <- left, do: {dir, owner_of(dir, cfg)})}
+    end
+  end
+
+  defp within?(dir, roots),
+    do: Enum.any?(roots, &(dir == &1 or String.starts_with?(dir, &1 <> "/")))
+
+  # The non-empty directories `me` may not write, children before parents.
+  defp blocked(dir, {_uid, _gids} = me) do
+    case File.ls(dir) do
+      {:ok, []} ->
+        []
+
+      {:ok, names} ->
+        below =
+          Enum.flat_map(names, fn name ->
+            child = Path.join(dir, name)
+
+            case File.lstat(child) do
+              {:ok, %{type: :directory}} -> blocked(child, me)
+              _ -> []
+            end
+          end)
+
+        if may_write?(dir, me), do: below, else: below ++ [{dir, names}]
+
+      {:error, _} ->
+        [{dir, []}]
+    end
+  end
+
+  defp may_write?(dir, {uid, gids}) do
+    case File.lstat(dir) do
+      {:ok, %{uid: ^uid, mode: mode}} ->
+        Bitwise.band(mode, 0o200) != 0
+
+      {:ok, %{gid: gid, mode: mode}} ->
+        Bitwise.band(mode, if(gid in gids, do: 0o020, else: 0o002)) != 0
+
+      _ ->
+        false
+    end
+  end
+
+  defp identity do
+    {uid, 0} = System.cmd("id", ["-u"])
+    {gids, 0} = System.cmd("id", ["-G"])
+
+    {String.to_integer(String.trim(uid)),
+     gids |> String.split() |> Enum.map(&String.to_integer/1)}
   end
 
   defp drop(root, path) do

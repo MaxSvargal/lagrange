@@ -9,6 +9,11 @@ defmodule Mix.Tasks.Gatehouse.Lanes.Prune do
   a removal. A landing, `mix gatehouse.lane.new` under disk pressure and the
   seat's daily run call the same prune (`Gatehouse.Worktrees.Prune`).
 
+  Each worktree is reported as it is done. Under
+  `GATEHOUSE_PRUNE_BUDGET_SECONDS` no worktree is started after that time:
+  the run names how many are left, exits 0, and the next one starts there
+  (`testing/FR-12283`).
+
       mix gatehouse.lanes.prune --dry-run
       mix gatehouse.lanes.prune
   """
@@ -23,7 +28,7 @@ defmodule Mix.Tasks.Gatehouse.Lanes.Prune do
     root = Config.root()
     before = free(root)
 
-    %{freed: freed} = Prune.run(root, dry_run: dry?)
+    %{freed: freed} = Prune.run(root, dry_run: dry?, budget_ms: budget_ms())
 
     verb = if dry?, do: "would free", else: "freed"
 
@@ -32,6 +37,13 @@ defmodule Mix.Tasks.Gatehouse.Lanes.Prune do
     if dry?,
       do: Mix.shell().info("free: #{before}"),
       else: Mix.shell().info("free: #{before} before, #{free(root)} after")
+  end
+
+  defp budget_ms do
+    case Integer.parse(Config.env("GATEHOUSE_PRUNE_BUDGET_SECONDS") || "") do
+      {seconds, ""} when seconds > 0 -> seconds * 1000
+      _ -> nil
+    end
   end
 
   defp free(root) do

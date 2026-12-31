@@ -11,7 +11,7 @@ defmodule Gatehouse.SeatGarbageTest do
     {:ok, runs} = Agent.start_link(fn -> [] end)
     home = Path.join(dir, "home")
 
-    runner = fn path ->
+    runner = fn path, _env ->
       Agent.update(runs, &[path | &1])
       {"", 0}
     end

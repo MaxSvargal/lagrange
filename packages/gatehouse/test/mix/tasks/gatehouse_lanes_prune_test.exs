@@ -229,4 +229,34 @@ defmodule Mix.Tasks.GatehouseLanesPruneTest do
     assert File.exists?(Path.join(path, "late.txt"))
     assert output() =~ ~r/kept #{Regex.escape(path)}: git refused/
   end
+
+  @tag scenario: "testing/FR-12283/S9"
+  test "the budget of the environment bounds a run, which still succeeds", %{
+    repo: repo,
+    lanes: lanes,
+    tmp_dir: dir
+  } do
+    for name <- ~w(a b) do
+      lane!(repo, lanes, name)
+      land!(repo, name)
+    end
+
+    git = Path.join(dir, "git")
+
+    File.write!(git, """
+    #!/bin/sh
+    if [ "$1" = status ]; then sleep 1.2; fi
+    exec #{System.find_executable("git")} "$@"
+    """)
+
+    File.chmod!(git, 0o755)
+    Config.put_scoped(:git, git)
+    Config.put_scoped(:env, %{"GATEHOUSE_PRUNE_BUDGET_SECONDS" => "1"})
+
+    Prune.run([])
+
+    refute File.exists?(Path.join(lanes, "a"))
+    assert File.exists?(Path.join(lanes, "b"))
+    assert output() =~ "1 worktrees left for the next run (time budget of 1000 ms reached)"
+  end
 end

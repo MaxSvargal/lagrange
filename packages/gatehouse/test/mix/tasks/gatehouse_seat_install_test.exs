@@ -139,7 +139,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
     File.mkdir_p!(Path.dirname(Seat.Prune.registry()))
     File.write!(Seat.Prune.registry(), Enum.join(repos ++ [gone], "\n") <> "\n")
 
-    runner = fn path ->
+    runner = fn path, _env ->
       {:ok, lines} = Agent.start_link(fn -> [] end)
       Prune.run(path, report: fn line -> Agent.update(lines, &[line | &1]) end)
       {lines |> Agent.get(& &1) |> Enum.reverse() |> Enum.join("\n"), 0}
@@ -156,6 +156,54 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
     end
 
     assert output() =~ "skip #{gone}: not a repository"
+  end
+
+  @tag scenario: "testing/FR-12283/S7"
+  test "the repositories share the budget and each still to run gets its part", ctx do
+    repos =
+      for n <- ["one", "two"] do
+        repo = repo!(ctx.dir, n)
+        lane!(repo, repo <> "-lanes", "clean")
+        repo
+      end
+
+    File.mkdir_p!(Path.dirname(Seat.Prune.registry()))
+    File.write!(Seat.Prune.registry(), Enum.join(repos, "\n") <> "\n")
+    Config.put_scoped(:env, %{"GATEHOUSE_PRUNE_BUDGET_SECONDS" => "1000"})
+    test = self()
+
+    runner = fn path, [{"GATEHOUSE_PRUNE_BUDGET_SECONDS", share}] ->
+      send(test, {:share, path, String.to_integer(share)})
+      {"", 0}
+    end
+
+    Config.put_scoped(:seat, Keyword.put(ctx.seat, :runner, runner))
+
+    assert SeatPrune.run([]) == :ok
+
+    assert_received {:share, _, first}
+    assert_received {:share, _, second}
+    assert first in 450..500
+    assert second in 900..1000
+  end
+
+  @tag scenario: "testing/FR-12283/S8"
+  test "the prune of a repository prints as it runs, with its budget", ctx do
+    repo = repo!(ctx.dir, "one")
+    lane!(repo, repo <> "-lanes", "clean")
+    File.mkdir_p!(Path.dirname(Seat.Prune.registry()))
+    File.write!(Seat.Prune.registry(), repo <> "\n")
+    mix = Path.join(ctx.dir, "mix")
+
+    File.write!(mix, "#!/bin/sh\necho \"$1 $GATEHOUSE_PRUNE_BUDGET_SECONDS\"\nexit 3\n")
+    File.chmod!(mix, 0o755)
+    Config.put_scoped(:env, %{"GATEHOUSE_PRUNE_BUDGET_SECONDS" => "77"})
+    Config.put_scoped(:seat, Keyword.put(ctx.seat, :mix, mix))
+
+    live = ExUnit.CaptureIO.capture_io(fn -> assert SeatPrune.run([]) == :ok end)
+
+    assert live =~ ~r/gatehouse\.lanes\.prune 7[0-7]\n/
+    assert output() =~ "#{repo}: exit 3"
   end
 
   @tag scenario: "testing/FR-1342/S4"
