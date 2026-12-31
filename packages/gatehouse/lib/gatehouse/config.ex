@@ -40,6 +40,7 @@ defmodule Gatehouse.Config do
     :source_rules,
     :prompt_names,
     :rule_checks,
+    :unwired,
     :doctests,
     :dsl_examples,
     :dsl_rules,
