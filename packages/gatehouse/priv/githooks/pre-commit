@@ -302,7 +302,7 @@ case "${GATEHOUSE_ACTOR:-}" in
       gate_env=""
       if [ -z "${MIX_ENV:-}" ]; then
         gate_env=$(cat "$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/gate_env" 2>/dev/null || true)
-        case "$gate_env" in *[!a-z0-9_]*) gate_env="" ;; esac
+        case "$gate_env" in *[![:lower:][:digit:]_]*) gate_env="" ;; esac
       fi
       if [ -n "$gate_env" ]; then
         run_step "$out" env GATEHOUSE_ACTOR="$guard_actor" MIX_ENV="$gate_env" GATEHOUSE_GATE_ENV_GUESS=1 mix gatehouse.step readonly,test_integrity || step_status=$?

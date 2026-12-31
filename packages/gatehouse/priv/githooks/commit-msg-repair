@@ -78,7 +78,7 @@ awk -v width=72 -v repairs="$repairs" '
     for (i = 1; i < subject; i++) print line[i]
 
     s = line[subject]
-    if (s ~ /^[a-z]/) { s = toupper(substr(s, 1, 1)) substr(s, 2); said("subject capitalised") }
+    if (s ~ /^[[:lower:]]/) { s = toupper(substr(s, 1, 1)) substr(s, 2); said("subject capitalised") }
     if (s ~ /[^.]\.$/) { s = substr(s, 1, length(s) - 1); said("final period dropped from the subject") }
     folded = ""
     if (length(s) > width) {

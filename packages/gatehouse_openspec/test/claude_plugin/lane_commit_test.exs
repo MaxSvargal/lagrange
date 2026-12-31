@@ -233,6 +233,30 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
     assert File.read!(ctx.log) =~ "|test 1|gatehouse.step readonly,test_integrity\n"
   end
 
+  @tag subject: "testing/FR-2171/a-record-with-a-capital-is-ignored"
+  test "testing/FR-2171 a record no environment is named by is ignored in any locale", ctx do
+    lane!(ctx)
+    common = git!(ctx.project, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    File.mkdir_p!(Path.join(common, "gatehouse"))
+    File.write!(Path.join([common, "gatehouse", "gate_env"]), "Test\n")
+    File.write!(Path.join(ctx.project, "a.txt"), "x\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {_, 0} =
+             System.cmd("git", ["commit", "-q", "-m", "x"],
+               cd: ctx.project,
+               env:
+                 env(ctx, [
+                   {"GATEHOUSE_ACTOR", "agent"},
+                   {"MIX_ENV", nil},
+                   {"LC_ALL", "en_US.UTF-8"}
+                 ]),
+               stderr_to_stdout: true
+             )
+
+    assert File.read!(ctx.log) =~ "|unset unset|gatehouse.step readonly,test_integrity\n"
+  end
+
   @tag scenario: "testing/FR-2064/S3"
   test "testing/FR-2064/S3 the orchestrator's commit is still the gate", ctx do
     lane!(ctx)
