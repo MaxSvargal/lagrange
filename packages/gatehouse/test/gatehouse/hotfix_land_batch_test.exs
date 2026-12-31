@@ -135,6 +135,45 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert Enum.count(calls(ctx), &(&1 =~ "compile")) == 2
   end
 
+  @tag subject: "a moved main costs only the proofs its merge can turn red"
+  test "a main that moved in other files is compiled again, not judged file by file", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+    move_on_compile!(ctx, %{"docs/moved.md" => "moved\n"})
+
+    assert {:ok, lines} = land(ctx, ~w(lane/one))
+
+    assert "proved: the two sides share no file, so format, ash_sections, static hold" in lines
+    assert show(ctx, "docs/moved.md") == "moved\n"
+    assert %{"compile" => 2, "gatehouse.static" => 1, "gatehouse.step" => 2} = tally(ctx)
+  end
+
+  @tag subject: "a moved main costs only the proofs its merge can turn red"
+  test "a main that moved in a file of the batch is judged in full", ctx do
+    lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
+
+    move_on_compile!(ctx, %{
+      "lib/b.ex" => "defmodule B do\nend\n",
+      "lib/c.ex" => "defmodule C do\nend\n"
+    })
+
+    assert {:ok, lines} = land(ctx, ~w(lane/one))
+
+    refute Enum.any?(lines, &(&1 =~ ~r/^proved:/))
+    assert %{"compile" => 2, "gatehouse.static" => 2} = tally(ctx)
+  end
+
+  @tag subject: "a moved main costs only the proofs its merge can turn red"
+  test "a main that moved to the tree already proved is pushed without a second proof", ctx do
+    lane!(ctx, "lane/one", %{"docs/one.md" => "one\n"})
+    move_on_compile!(ctx, %{})
+
+    assert {:ok, lines} = land(ctx, ~w(lane/one))
+
+    assert "proved: the tree is the one proved before the merge" in lines
+    assert Enum.any?(lines, &(&1 =~ ~r/^landed /))
+    assert %{"compile" => 1, "gatehouse.static" => 1, "gatehouse.step" => 1} = tally(ctx)
+  end
+
   @tag scenario: "landing/FR-009/S3"
   test "a red pushes nothing, and so does an unknown branch or a second batch", ctx do
     lane!(ctx, "lane/one", %{"lib/b.ex" => "defmodule B do\nend\n"})
@@ -341,6 +380,19 @@ defmodule Gatehouse.HotfixLandBatchTest do
     assert "HELD lane/one" in lines
     assert "batch: nothing to land" in lines
   end
+
+  # Another landing of `files`, or of an empty commit, reaches main while the batch is compiled.
+  defp move_on_compile!(ctx, files) do
+    other = clone!(ctx.tmp_dir, ctx.remote, "other")
+    for {rel, body} <- files, do: GitFixture.put!(other, rel, body)
+    GitFixture.git!(other, ["add", "-A"])
+    GitFixture.git!(other, ["commit", "-q", "--allow-empty", "-m", "move main"])
+    hook = Path.join(ctx.tmp_dir, "on_compile")
+    File.write!(hook, "#!/bin/sh\nrm #{hook}\ngit -C #{other} push -q origin HEAD:main\n")
+    File.chmod!(hook, 0o755)
+  end
+
+  defp tally(ctx), do: ctx |> calls() |> Enum.frequencies_by(&(&1 |> String.split() |> hd()))
 
   defp lane!(ctx, branch, files) do
     name = Path.basename(branch)
