@@ -58,6 +58,57 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
     assert message =~ "main"
   end
 
+  describe "the count of ticked tasks without a fault record" do
+    @ceiling "docs/unrecorded.ceiling"
+    @recorded """
+    - [x] 1.1 Guard
+      Fault-injection: lib/guard.ex -- dropped it
+    - [x] 1.2 Reword {no-behavior: docs only}
+    - [ ] 1.3 Open
+    """
+
+    defp counted(dir, file \\ @ceiling),
+      do: run(dir, actor: :agent, tick_requires: [], unrecorded_ceiling: file)
+
+    defp with_archive!(dir, limit) do
+      work!(dir, %{
+        @tasks => @recorded,
+        @ceiling => "#{limit}\n",
+        "openspec/changes/archive/2026-01-01-old/tasks.md" => "- [x] 3.1 Old\n- [x] 3.2 Older\n"
+      })
+    end
+
+    @tag scenario: "verification/FR-12284/S2"
+    test "over the number in the file it blocks, naming the count, the number and the diff's own task first",
+         %{tmp_dir: dir} do
+      with_archive!(dir, 2)
+      assert counted(dir) == :ok
+
+      put!(dir, @tasks, @recorded <> "- [x] 1.4 Bare\n")
+
+      assert {:error, message} = counted(dir)
+      assert message =~ "3 ticked tasks"
+      assert message =~ "ceiling 2 in #{@ceiling}"
+      assert message =~ "first: #{@tasks} task 1.4, openspec/changes/archive/"
+    end
+
+    @tag scenario: "verification/FR-12284/S2"
+    test "a missing file reads 0", %{tmp_dir: dir} do
+      with_archive!(dir, 2)
+      File.rm!(Path.join(dir, @ceiling))
+
+      assert {:error, message} = counted(dir)
+      assert message =~ "2 ticked tasks"
+      assert message =~ "ceiling 0"
+    end
+
+    @tag scenario: "verification/FR-12284/S3"
+    test "with no file set nothing is counted", %{tmp_dir: dir} do
+      with_archive!(dir, 0)
+      assert counted(dir, nil) == :ok
+    end
+  end
+
   test "the same diff from a person is reported and ends warned", %{tmp_dir: dir} do
     work!(dir)
     put!(dir, @tasks, String.replace(@base, "- [ ] 2.3 Add the task ledger.\n", ""))
@@ -345,6 +396,33 @@ defmodule Gatehouse.OpenSpec.TaskLedgerNotesTest do
   test "an opt-out that does not close on its line is refused", %{tmp_dir: root} do
     assert [message] = unnoted("- [x] 2.1 Reword the guide {no-behavior: docs\n  only}\n", root)
     assert message =~ "does not close on its line"
+  end
+
+  @tag scenario: "verification/FR-12284/S1"
+  test "a word of `no_behavior:` opens the marker, and only where the product names it", %{
+    tmp_dir: root
+  } do
+    body = "- [x] 2.1 Reword the guide {sans effet: docs only}\n"
+
+    settings = fn words ->
+      File.write!(
+        Path.join(root, ".gatehouse.exs"),
+        inspect(extensions: [Gatehouse.OpenSpec], openspec: [no_behavior: words])
+      )
+
+      File.touch!(Path.join(root, ".gatehouse.exs"), 1_000_000 + length(words))
+    end
+
+    Gatehouse.Config.with_scoped(:root, root, fn ->
+      settings.([])
+      assert [_, _] = unnoted(body, root)
+
+      settings.(["sans effet"])
+      assert unnoted(body, root) == []
+      assert unnoted("- [x] 2.1 Reword the guide {no-behavior: docs only}\n", root) == []
+      assert [message] = unnoted("- [x] 2.1 Reword the guide {sans effet: }\n", root)
+      assert message =~ "task 2.1"
+    end)
   end
 
   test "with no required lines nothing is judged", %{tmp_dir: root} do

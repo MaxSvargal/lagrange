@@ -23,7 +23,9 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A merge that takes a `tasks.md` as its other parent holds it rewrites
   nothing: that parent committed it. That holds for the merge in progress
   and for each merge between the base and HEAD, while the working tree
-  keeps that parent's text. On the base it ends `skipped`.
+  keeps that parent's text. On the base it ends `skipped`. With
+  `openspec: [unrecorded_ceiling: FILE]` it also counts the ticked tasks of the tree
+  with no fault record against the number in FILE (`verification/FR-12284`).
   """
   @moduledoc tier: :public
 
@@ -32,6 +34,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
   @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
+  @named 10
   @deferral ~r/\{(?:later|waits?)\s*:|^waits?(?:_on_task|_on_change)?\b/im
   @untested ~r/\bnone of (?:its|the|these) tests\b|\btests?\b[^.\n]{0,40}?\b(?:not|never|n't)\s+(?:been\s+)?(?:run|ran)\b|тест\w*[^.\n]{0,40}?\bне\s+(?:запуска|запущ|прогоня|прогна|выполня)/iu
 
@@ -78,6 +81,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
           {setting.(:tick_requires), sanctioned, gate_result(opts)}
         )
 
+      findings = findings ++ unrecorded(root, changes, setting)
       "task_ledger" |> Actor.outcome(findings, actor) |> accepted(accepted)
     else
       reason when is_binary(reason) -> {:skipped, reason}
@@ -95,6 +99,50 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   end
 
   defp accepted(outcome, _accepted), do: outcome
+
+  defp unrecorded(root, changes, setting) do
+    if file = setting.(:unrecorded_ceiling) do
+      touched = MapSet.new(changes, &elem(&1, 1))
+
+      found =
+        for path <- task_files(root, setting.(:openspec_root)),
+            task <- parse(File.read!(Path.join(root, path))),
+            task.ticked? and not recorded?(task),
+            do: {path not in touched, path, label(task)}
+
+      over(file, found, limit(Path.join(root, file)))
+    else
+      []
+    end
+  end
+
+  defp recorded?(task) do
+    Enum.any?(task.notes, &String.starts_with?(&1, "Fault-injection:")) or
+      Enum.any?([task.text | task.notes], &(Tier.no_behavior(&1) not in [nil, ""]))
+  end
+
+  defp limit(path) do
+    with {:ok, text} <- File.read(path), {:ok, limit} <- Gatehouse.Ceilings.parse(text) do
+      limit
+    else
+      _ -> 0
+    end
+  end
+
+  defp over(_file, found, limit) when length(found) <= limit, do: []
+
+  defp over(file, found, limit) do
+    named =
+      found
+      |> Enum.sort()
+      |> Enum.take(@named)
+      |> Enum.map_join(", ", fn {_untouched, path, label} -> "#{path} task #{label}" end)
+
+    [
+      "#{length(found)} ticked tasks have no fault record, above the ceiling #{limit} in #{file}, " <>
+        "those this diff touches first: #{named}; add the `Fault-injection:` line or the no-behavior marker"
+    ]
+  end
 
   defp setting(root, :openspec_root), do: Gatehouse.OpenSpec.settings(root)[:root]
   defp setting(root, key), do: Gatehouse.OpenSpec.settings(root)[key]
@@ -471,16 +519,20 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     requires = setting.(:tick_requires) || []
     removed = removed(root, setting.(:removed_files))
 
+    for rel <- task_files(root, openspec),
+        {line, label, path} <- noted_paths(File.read!(Path.join(root, rel)), requires),
+        path not in removed,
+        not present?(root, openspec, path),
+        do: {rel, line, label, path}
+  end
+
+  # Every `tasks.md` under `<openspec>/changes/`, archive included, relative to `root`.
+  defp task_files(root, openspec) do
     for listed <-
           Gatehouse.SourceRules.listed(Path.join(root, openspec), "changes/**/tasks.md",
             excluded: true
           ),
-        file = Path.join([root, openspec, listed]),
-        rel = Path.relative_to(file, root),
-        {line, label, path} <- noted_paths(File.read!(file), requires),
-        path not in removed,
-        not present?(root, openspec, path),
-        do: {rel, line, label, path}
+        do: Path.join(openspec, listed)
   end
 
   defp removed(_root, nil), do: MapSet.new()

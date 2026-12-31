@@ -13,6 +13,7 @@ defmodule Gatehouse.OpenSpec.Tier do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Config
   alias Gatehouse.OpenSpec.{Guards, Metadata, Tasks, Tree}
 
   @type assignment :: %{
@@ -135,16 +136,17 @@ defmodule Gatehouse.OpenSpec.Tier do
   end
 
   # The marker's opening in each form a task line may use (`spec-process/FR-006`):
-  # `{no-behavior: REASON}`, `{no behavior: ...}` or the Russian equivalent. The
+  # `{no-behavior: REASON}`, `{no behavior: ...}`, the Russian equivalent or a word of
+  # `openspec: [no_behavior:]` (`verification/FR-12284`). The
   # package's other readers call these two, so a marker inside backticks is
   # quoted, not set, for all of them.
-  @no_behavior "\\{(?:no[- ]behavior|\u043d\u0435\u0442 \u043f\u043e\u0432\u0435\u0434\u0435\u043d\u0438\u044f):"
+  @no_behavior "\\{(?:no[- ]behavior|\u043d\u0435\u0442 \u043f\u043e\u0432\u0435\u0434\u0435\u043d\u0438\u044f"
 
   # The marker's trimmed reason; `nil` without one.
   @doc false
   @spec no_behavior(String.t()) :: String.t() | nil
   def no_behavior(text) do
-    case Regex.run(~r/#{@no_behavior}([^}]*)\}/u, unquoted(text)) do
+    case Regex.run(~r/#{opening()}([^}]*)\}/u, unquoted(text)) do
       [_, reason] -> String.trim(reason)
       nil -> nil
     end
@@ -153,7 +155,26 @@ defmodule Gatehouse.OpenSpec.Tier do
   # Whether the line opens a marker, closed or not.
   @doc false
   @spec no_behavior_opened?(String.t()) :: boolean()
-  def no_behavior_opened?(text), do: Regex.match?(~r/#{@no_behavior}/u, unquoted(text))
+  def no_behavior_opened?(text), do: Regex.match?(~r/#{opening()}/u, unquoted(text))
+
+  # Cached until `.gatehouse.exs` changes: a reader asks for every task of the tree.
+  defp opening do
+    root = Config.root()
+    stamp = File.stat(Config.path(root), time: :posix)
+
+    case :persistent_term.get({__MODULE__, root}, nil) do
+      {^stamp, opening} ->
+        opening
+
+      _ ->
+        words =
+          Enum.map(Gatehouse.OpenSpec.settings(root)[:no_behavior], &("|" <> Regex.escape(&1)))
+
+        opening = "#{@no_behavior}#{words}):"
+        :persistent_term.put({__MODULE__, root}, {stamp, opening})
+        opening
+    end
+  end
 
   defp unquoted(text), do: Regex.replace(~r/`[^`]*`/, text, "")
 

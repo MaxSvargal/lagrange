@@ -44,6 +44,8 @@ defmodule Gatehouse.OpenSpec do
     tick_requires: [],
     task_families: [],
     task_family_exit: "by hand",
+    unrecorded_ceiling: nil,
+    no_behavior: [],
     removed_files: nil,
     consumer_roots: [],
     metric_from: nil,
@@ -180,6 +182,11 @@ defmodule Gatehouse.OpenSpec do
     modules a declaration replaces (`verification/FR-12283`), and `task_family_exit` --
     the word of the marker `{by hand: NAME, REASON}` that lets a task write one;
     `[]`, none.
+  * `unrecorded_ceiling` -- the file, relative to the root, of the number of ticked
+    tasks allowed with neither a `Fault-injection:` line nor a no-behavior marker, the archive's
+    included, which `task_ledger` counts (`verification/FR-12284`); `nil`, no count.
+  * `no_behavior` -- the words, as `["docs only"]`, that open a task's no-behavior
+    marker beside the built-in ones (`verification/FR-12284`); `[]`, none.
   * `removed_files` -- the file, relative to the root, listing one deliberately
     deleted path per line, which `mix gatehouse.openspec.records` accepts in a
     task record (`verification/FR-1398`); `nil`, none.
