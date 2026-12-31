@@ -281,9 +281,10 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
   end
 
   defp scenarios(approved, proposed) do
+    now = proposed.keys["scenarios"] || []
+
     for was <- approved.keys["scenarios"] || [],
-        now = Enum.find(proposed.keys["scenarios"] || [], &(&1["id"] == was["id"])),
-        why <- scenario_changes(was, now),
+        why <- scenario_changes(was, Enum.find(now, &(&1["id"] == was["id"]))),
         do: {"contract.yaml#" <> was["id"], why}
   end
 
