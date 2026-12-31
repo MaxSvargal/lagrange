@@ -43,7 +43,11 @@
 
 ## 6. Sync
 
-- [ ] 6.1 Write `verification/FR-1222/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_sync_table_test.exs`; red while the region has no checksum or tables. Then render the checksum line, the fact table and the escape-hatch table in `packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_sync.ex` by design D6, add `parse/1`, and report `edited` apart from `stale` in `run/3` and `report/2`. Regenerate Lagrange's own sidecars with `mix gatehouse.openspec.ash_sync` if any exists. Verify S1 to S3 and `ash_sync_test.exs`. Fault-injection plan: hash the whole file instead of the text after the checksum line; S2 fails on `edited`. Second: leave `|` unescaped; S1 fails on a fixture default holding `|`. Oracle: a parse that skips rows whose JSON holds `\|` passes S1 without that fixture and fails with it. {tokens: 40000}
+- [x] 6.1 Write `verification/FR-1222/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_sync_table_test.exs`; red while the region has no checksum or tables. Then render the checksum line, the fact table and the escape-hatch table in `packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_sync.ex` by design D6, add `parse/1`, and report `edited` apart from `stale` in `run/3` and `report/2`. Regenerate Lagrange's own sidecars with `mix gatehouse.openspec.ash_sync` if any exists. Verify S1 to S3 and `ash_sync_test.exs`. Fault-injection plan: hash the whole file instead of the text after the checksum line; S2 fails on `edited`. Second: leave `|` unescaped; S1 fails on a fixture default holding `|`. Oracle: a parse that skips rows whose JSON holds `\|` passes S1 without that fixture and fails with it. {tokens: 40000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_sync/region.ex:19 -- the checksum covers its own line
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_sync_table_test.exs -- "a region that keeps its checksum and not the DSL is stale, prose outside is neither"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_sync/region.ex:55 -- `|` is left unescaped in a cell
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_sync_table_test.exs -- "a region parses back to the facts of its domain"
 
 ## 7. Template
 

@@ -16,6 +16,7 @@ fun Gatehouse.OpenSpec.ArchiveIndex.write/1
 fun Gatehouse.OpenSpec.ArchiveMove.written/3
 fun Gatehouse.OpenSpec.ArchiveReady.reasons/2
 fun Gatehouse.OpenSpec.ArchiveReady.reasons/3
+fun Gatehouse.OpenSpec.AshSync.parse/1
 fun Gatehouse.OpenSpec.AshSync.project_domains/0
 fun Gatehouse.OpenSpec.AshSync.project_domains/1
 fun Gatehouse.OpenSpec.AshSync.report/2
