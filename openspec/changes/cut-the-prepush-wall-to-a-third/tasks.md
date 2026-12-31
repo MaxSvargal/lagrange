@@ -20,12 +20,12 @@
 
 ## 3. A slow lane runs on touch (`testing/FR-2082`)
 
-- [ ] 3.1 Write `testing/FR-2082/S1` to `S4` first in a new `packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs`, with the git checkout fixture of `affected_since_base_test.exs` and a fixture lane table whose lanes run a stub command; S1 is red on the base, which starts every lane. Then read `deferred: [touch: [glob]]` in `Gatehouse.Tests.Lanes`, start a deferred lane only when the base diff touches a glob or its tests' closure (`testing/FR-1066`), print the deferred line, name the deferred lanes in the verdict note, run every lane with no base or `GATEHOUSE_DEFERRED=run`, and refuse a malformed entry at load. Verify the file. {tier: standard}
+- [x] 3.1 Write `testing/FR-2082/S1` to `S4` first in a new `packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs`, with the git checkout fixture of `affected_since_base_test.exs` and a fixture lane table whose lanes run a stub command; S1 is red on the base, which starts every lane. Then read `deferred: [touch: [glob]]` in `Gatehouse.Tests.Lanes`, start a deferred lane only when the base diff touches a glob or its tests' closure (`testing/FR-1066`), print the deferred line, name the deferred lanes in the verdict note, run every lane with no base or `GATEHOUSE_DEFERRED=run`, and refuse a malformed entry at load. Verify the file. {tier: standard}
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- ignore `deferred:`; S1 starts `browser`.
   Caught-by: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs "an untouched slow lane is not started" (testing/FR-2082/S1)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- defer in a run with no base; S3 starts `test` only.
   Caught-by: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs "a run without a base runs every lane" (testing/FR-2082/S3)
-- [ ] 3.2 {no-behavior: docs} Document `deferred:` and `GATEHOUSE_DEFERRED` in `packages/gatehouse/usage-rules.md`, and name in the hand-back RESHER's `committed` lane of `tools/gates/test_lanes.ex` for RESHER's own change (its `browser` lane already runs only at night). Verify `mix openspec.check` passes. {after: 3.1} {tier: mechanical}
+- [x] 3.2 {no-behavior: docs} Document `deferred:` and `GATEHOUSE_DEFERRED` in `packages/gatehouse/usage-rules.md`, and name in the hand-back RESHER's `committed` lane of `tools/gates/test_lanes.ex` for RESHER's own change (its `browser` lane already runs only at night). Verify `mix openspec.check` passes. {after: 3.1} {tier: mechanical}
 
 ## 4. A heavy seat kept for a landing (`deployment/FR-2308`)
 

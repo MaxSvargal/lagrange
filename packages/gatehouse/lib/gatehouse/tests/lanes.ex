@@ -10,7 +10,9 @@ defmodule Gatehouse.Tests.Lanes do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Base
   alias Gatehouse.FailFast
+  alias Gatehouse.Glob
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
   alias Gatehouse.Tests.DepBuilds
@@ -46,6 +48,14 @@ defmodule Gatehouse.Tests.Lanes do
     again as far, `:single` not at all.
     """
     @callback split(name :: String.t()) :: :partitioned | :serial | :single
+
+    @doc """
+    The touch set of the slow base lane `name`, `nil` for a lane every run starts
+    (`testing/FR-2082`): in a run with a base the lane starts only when the diff changes
+    a file one of the globs matches or one of its tests reaches. `GATEHOUSE_DEFERRED=run`
+    and a run with no base start it.
+    """
+    @callback deferred(name :: String.t()) :: [touch: [String.t()]] | nil
 
     @doc "The lanes the run prepares under `dir` before any starts."
     @callback prepare(lanes :: [Gatehouse.Tests.Lanes.lane()], dir :: Path.t()) ::
@@ -99,6 +109,7 @@ defmodule Gatehouse.Tests.Lanes do
     @callback mounted(dir :: Path.t()) :: [String.t()] | nil
 
     @optional_callbacks prepare: 2,
+                        deferred: 1,
                         mounted: 1,
                         compiled: 1,
                         suite_env: 1,
@@ -128,9 +139,109 @@ defmodule Gatehouse.Tests.Lanes do
 
   @machine_global 2
 
-  @doc "The lane table module of the project at `root`, `OneSuite` when it names none."
+  @doc """
+  The lane table module of the project at `root`, `OneSuite` when it names none. A lane
+  whose `c:Table.deferred/1` names no touch set raises.
+  """
   def table(root \\ Gatehouse.Config.root()) do
-    Code.ensure_loaded!(Settings.get(root).lanes || OneSuite)
+    table = Code.ensure_loaded!(Settings.get(root).lanes || OneSuite)
+    deferrable(table)
+    table
+  end
+
+  # testing/FR-2082: the base lanes that declare `deferred:`, each with its globs.
+  defp deferrable(table) do
+    if function_exported?(table, :deferred, 1) do
+      for {name, _dir, _args, _env} = lane <- table.base_lanes(),
+          declared = table.deferred(name),
+          do: {lane, touch!(name, declared)}
+    else
+      []
+    end
+  end
+
+  defp touch!(name, declared) do
+    with [touch: [_ | _] = globs] <- declared, true <- Enum.all?(globs, &is_binary/1) do
+      globs
+    else
+      _malformed ->
+        Mix.raise(
+          "lane #{name}: `deferred:` must be `[touch: [glob]]` with one glob or more, got: #{inspect(declared)}"
+        )
+    end
+  end
+
+  @doc false
+  # The base lanes this run starts, `selection` without what only a deferred lane runs, and the
+  # deferred lanes' names (`testing/FR-2082`). A deferred lane's file that another lane runs too
+  # leaves no pass, since a part of it did not run.
+  def deferring(table, root, selection) do
+    lanes = table.base_lanes()
+    {graph, deferred} = untouched(table, root)
+    started = lanes -- deferred
+    names = Enum.map(deferred, &elem(&1, 0))
+
+    for name <- names,
+        do:
+          Mix.shell().info(
+            "lane #{name} deferred: no file of its touch set changed, the nightly runs it"
+          )
+
+    {started, without(selection, graph, deferred, started), names}
+  end
+
+  defp untouched(table, root) do
+    with [_ | _] = slow <- deferrable(table),
+         false <- Gatehouse.Config.env("GATEHOUSE_DEFERRED") == "run",
+         base = Base.ref(root),
+         nil <- Base.skip(root, base),
+         {:ok, fork} <- Base.fork(root, base),
+         {:ok, [_ | _] = changes} <- Base.changes_since(root, fork),
+         paths = Enum.map(changes, &elem(&1, 1)),
+         [_ | _] = untouched <-
+           for({lane, touch} <- slow, not Enum.any?(paths, &Glob.match?(touch, &1)), do: lane) do
+      graph = Affected.graph(root, Store.default(root))
+      reached = for {test, _cause} <- Affected.since(graph, fork), do: test
+      {graph, Enum.filter(untouched, &(own_tests(graph, &1, reached) == []))}
+    else
+      _every_lane -> {nil, []}
+    end
+  end
+
+  defp own_tests(graph, {_name, app_dir, args, _env}, tests) do
+    tags = OnlyTags.tags(args)
+
+    Enum.filter(tests, fn test ->
+      Affected.in_dir?(test, app_dir) and (tags == [] or OnlyTags.holds?(graph, test, tags))
+    end)
+  end
+
+  defp without(selection, _graph, deferred, _started) when selection == nil or deferred == [],
+    do: selection
+
+  defp without(selection, graph, deferred, started) do
+    {shared, own} =
+      deferred
+      |> Enum.flat_map(&own_tests(graph, &1, selection.tests))
+      |> Enum.split_with(fn test ->
+        Enum.any?(started, fn {_name, dir, _args, _env} -> Affected.in_dir?(test, dir) end)
+      end)
+
+    run = selection.run |> File.read!() |> :erlang.binary_to_term()
+    keys = Map.drop(run.keys, Enum.map(shared, &Path.join(run.root, &1)))
+    File.write!(selection.run, :erlang.term_to_binary(%{run | keys: keys}))
+    %{selection | tests: selection.tests -- own}
+  end
+
+  # Names the deferred lanes in the step's stats, which its summary row prints.
+  defp noting([], fun), do: fun.()
+
+  defp noting(names, fun) do
+    fun.()
+  after
+    stats = Process.get(:gatehouse_step_stats) || %{}
+    names = Enum.map(names, &Gatehouse.Events.key/1)
+    Process.put(:gatehouse_step_stats, Map.put(stats, "deferred_lanes", names))
   end
 
   @doc """
@@ -163,21 +274,28 @@ defmodule Gatehouse.Tests.Lanes do
     if not dry_run? and args in [[], ["--full"]],
       do: Gatehouse.PrepushGrant.refuse!(Enum.join(["mix gatehouse.lanes" | args], " "))
 
-    {lanes, selection} =
+    {lanes, selection, deferred} =
       case args do
         ["--set", name | rest] ->
-          {call(table, :named_lanes, [name, rest], []), nil}
+          {call(table, :named_lanes, [name, rest], []), nil, []}
 
         _ ->
-          if "--full" in args do
-            selection = Affected.full(root)
-            {recorded(side_by_side_lanes(table, args -- ["--full"], root), selection), selection}
-          else
-            {side_by_side_lanes(table, args, root), nil}
-          end
+          selection = if "--full" in args, do: Affected.full(root)
+
+          {base, selection, deferred} =
+            if args in [[], ["--full"]],
+              do: deferring(table, root, selection),
+              else: {table.base_lanes(), selection, []}
+
+          lanes = side_by_side_lanes(table, args -- ["--full"], root, base)
+          {if(selection, do: recorded(lanes, selection), else: lanes), selection, deferred}
       end
 
-    ending_held(dry_run?, fn -> lanes_run(lanes, selection, args, dry_run?, root, table, opts) end)
+    noting(deferred, fn ->
+      ending_held(dry_run?, fn ->
+        lanes_run(lanes, selection, args, dry_run?, root, table, opts)
+      end)
+    end)
   end
 
   defp lanes_run(lanes, selection, args, dry_run?, root, table, opts) do
@@ -239,22 +357,38 @@ defmodule Gatehouse.Tests.Lanes do
 
       {{:run, selection}, gate} ->
         Mix.Task.run("compile")
-        lanes = affected_lanes(table, root, selection)
 
-        case if("--files" not in args, do: Parts.cut(selection, root)) do
-          nil -> run_selected(lanes, table, selection, gate, opts)
-          cut -> Parts.run(cut, root, &run_part(&1, &2, table, root, selection, gate, opts))
-        end
+        {base, selection, deferred} =
+          if "--files" in args,
+            do: {table.base_lanes(), selection, []},
+            else: deferring(table, root, selection)
+
+        noting(deferred, fn ->
+          lanes = affected_lanes(table, root, selection, lanes: base)
+
+          case if("--files" not in args, do: Parts.cut(selection, root)) do
+            nil ->
+              run_selected(lanes, table, selection, gate, opts)
+
+            cut ->
+              Parts.run(cut, root, &run_part(&1, &2, table, root, selection, base, gate, opts))
+          end
+        end)
     end
   end
 
-  defp run_selected(lanes, table, selection, gate, opts),
-    do: run(plan(recorded(lanes, selection), gate, table), selection, opts)
+  defp run_selected(lanes, table, selection, gate, opts) do
+    case plan(recorded(lanes, selection), gate, table) do
+      [] -> Mix.shell().info("lanes: none to run")
+      lanes -> run(lanes, selection, opts)
+    end
+  end
 
-  defp run_part(files, turn, table, root, selection, gate, opts) do
+  defp run_part(files, turn, table, root, selection, base, gate, opts) do
     selection = %{selection | tests: files}
     gate = if turn == :first, do: gate, else: []
-    run_selected(affected_lanes(table, root, selection), table, selection, gate, opts)
+    lanes = affected_lanes(table, root, selection, lanes: base)
+    run_selected(lanes, table, selection, gate, opts)
   end
 
   @doc false
@@ -3053,12 +3187,13 @@ defmodule Gatehouse.Tests.Lanes do
   @doc false
   def affected_lanes(table, root, selection, opts) do
     partitions = partitions(table)
-    lanes = table.base_lanes()
-    dirs = lanes |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
+    all = table.base_lanes()
+    lanes = Keyword.get(opts, :lanes, all)
+    dirs = all |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
     store = Store.default(root)
 
     serial =
-      Enum.find_value(lanes, fn {name, _, _, _} -> table.split(name) == :serial && name end)
+      Enum.find_value(all, fn {name, _, _, _} -> table.split(name) == :serial && name end)
 
     durations = %{
       machine_global: Store.durations(store, :machine_global),
@@ -3459,10 +3594,10 @@ defmodule Gatehouse.Tests.Lanes do
   Every base lane, a partitioned one split into the full run's partitions
   (`full_run_partitions/2` of the project at `root`) and the serial one half
   again as far, the serial lanes first. `args` other than none replace every
-  lane's args, one lane per directory.
+  lane's args, one lane per directory. `base` stands in for the table's base lanes.
   """
-  def side_by_side_lanes(table, args, root \\ Gatehouse.Config.root()) do
-    lanes = table.base_lanes()
+  def side_by_side_lanes(table, args, root \\ Gatehouse.Config.root(), base \\ nil) do
+    lanes = base || table.base_lanes()
     partitions = if args == [], do: full_run_partitions(table, root)
 
     if args == [] do

@@ -99,6 +99,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_COVERAGE_DIR", :path, nil, "Where a coverage run writes each test VM's part."},
     {"GATEHOUSE_DB_CONNECTIONS", :integer, nil,
      "The database connections a run may hold at once on its shared cluster."},
+    {"GATEHOUSE_DEFERRED", :text, nil,
+     "run starts the deferred lanes of a lane table whatever the diff touched."},
     {"GATEHOUSE_DEPS_CACHE", :path, nil,
      "The shared deps/ and dependency builds, one per mix.lock; else <_loop>/deps-cache."},
     {"GATEHOUSE_DISK_FLOOR", :integer, nil,
