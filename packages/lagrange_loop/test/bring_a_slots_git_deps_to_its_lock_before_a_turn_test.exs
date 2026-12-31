@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2241 and coding-loop/FR-10150 (again after an answer merges the base) a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018), what it writes shared with the pool group (coding-loop/FR-10196); coding-loop/FR-10191 each build root's link into a gone deps cache is repointed at the slot's deps/ before a turn
+# protects: coding-loop/FR-12490 a slot's hex deps meet its mix.lock too, before a turn and before the check behind a turn that moved the lock; coding-loop/FR-2241 and coding-loop/FR-10150 (again after an answer merges the base) a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018), what it writes shared with the pool group (coding-loop/FR-10196); coding-loop/FR-10191 each build root's link into a gone deps cache is repointed at the slot's deps/ before a turn
 defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
   @moduledoc """
   On host 178 on 2026-12-08 slot 3 took a branch whose `mix.lock` pinned
@@ -75,6 +75,66 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
 
     assert head(checkout) == new
     assert {:ok, []} = SlotDeps.sync(slot, fetch: fn _ -> flunk("fetched a synced slot") end)
+  end
+
+  # On 178 on 2026-12-31 the slots of Lagrange held 22 and 29 hex packages off the lock (ash
+  # 3.39.1 for 3.42.1); `deps_own` failed, `readonly` was skipped and 11 runs were refused.
+  @tag scenario: "coding-loop/FR-12490/S1"
+  test "a stale hex package is taken from a local source at the locked version", %{dir: dir} do
+    slot = Path.join(dir, "slot")
+    hex!(slot, "1.0.0")
+    File.write!(Path.join([slot, "deps", "pkg", "gone.ex"]), "old")
+    File.write!(Path.join(slot, "mix.lock"), hex_lock("2.0.0"))
+    hex!(Path.join(dir, "other"), "1.5.0")
+    hex!(Path.join(dir, "root"), "2.0.0")
+    sources = [Path.join(dir, "other"), Path.join(dir, "root")]
+
+    assert {:ok, [%{"name" => "pkg", "from" => "1.0.0", "to" => "2.0.0", "via" => via}]} =
+             SlotDeps.sync(slot, sources: sources, fetch: fn _ -> flunk("fetched") end)
+
+    assert via == Path.join([dir, "root", "deps", "pkg"])
+    assert Gatehouse.DepsOwn.hex_version(Path.join([slot, "deps", "pkg"])) == "2.0.0"
+    refute File.exists?(Path.join([slot, "deps", "pkg", "gone.ex"]))
+    assert File.exists?(Path.join([slot, "deps", "pkg", ".fetch"]))
+    assert File.ls!(Path.join(slot, "deps")) == ["pkg"]
+  end
+
+  @tag scenario: "coding-loop/FR-12490/S2"
+  test "a hex package no local source holds goes to the refetch", %{dir: dir} do
+    slot = Path.join(dir, "slot")
+    hex!(slot, "1.0.0")
+    File.write!(Path.join(slot, "mix.lock"), hex_lock("2.0.0"))
+
+    assert {:ok, [%{"to" => "2.0.0", "via" => "deps.get"}]} =
+             SlotDeps.sync(slot, fetch: fn d -> hex!(d, "2.0.0") end)
+
+    File.write!(Path.join(slot, "mix.lock"), hex_lock("3.0.0"))
+    assert {:error, reason} = SlotDeps.sync(slot, fetch: fn _ -> {:error, "offline"} end)
+    assert reason =~ "pkg holds 2.0.0, locked 3.0.0"
+  end
+
+  @tag scenario: "coding-loop/FR-12490/S3"
+  test "a turn that raises the lock is checked with deps at that lock", %{dir: dir} do
+    {upstream, old, new} = upstream!(dir)
+    root = product!(dir, old)
+    clone!(upstream, Path.join([root, "deps", "dep"]), new)
+    test = self()
+
+    turn = %{
+      run: fn r -> clone!(upstream, Path.join([r.cwd, "deps", "dep"]), old) end,
+      write: %{"lib/a.ex" => "a", "mix.lock" => lock(new)}
+    }
+
+    run_loop(root, ["c"], [turn, %{write: %{"lib/b.ex" => "b"}}],
+      check: fn wt, _, _, _ ->
+        send(test, {:checked, head(Path.join([wt, "deps", "dep"]))})
+        check(wt)
+      end
+    )
+
+    # The next turn's own sync would hide a first check that ran at `old`.
+    assert_received {:checked, first}
+    assert first == new
   end
 
   # RESHER slots on 178 on 2026-12-19: 33 to 99 build links each into a deps cache whose key had moved.
@@ -301,6 +361,19 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
 
   defp lock(rev),
     do: ~s(%{\n  "dep": {:git, "https://example.invalid/dep.git", "#{rev}", []},\n}\n)
+
+  defp hex_lock(version),
+    do: ~s(%{\n  "pkg": {:hex, :pkg, "#{version}", "a", [:mix], [], "hexpm", "b"},\n}\n)
+
+  defp hex!(checkout, version) do
+    package = Path.join([checkout, "deps", "pkg"])
+    File.mkdir_p!(package)
+
+    File.write!(
+      Path.join(package, "hex_metadata.config"),
+      ~s({<<"version">>,<<"#{version}">>}.\n)
+    )
+  end
 
   defp clone!(upstream, path, rev) do
     File.mkdir_p!(Path.dirname(path))

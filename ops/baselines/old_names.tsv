@@ -29,16 +29,16 @@ packages/lagrange_storage/lib/lagrange/storage/repository/merge.ex	\.axonn/|\.ax
 packages/lagrange_storage/lib/lagrange/storage/repository/write.ex	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
 packages/lagrange_storage/test/lagrange/storage/repository_build_test.exs	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
 packages/lagrange_storage/test/lagrange/storage/repository_refs_test.exs	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
-packages/lagrange_host/priv/ansible/roles/platform/tasks/caddy.yml	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/ansible/roles/platform/templates/product-wait-ready.j2	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/bin/release.sh	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/UPGRADING.md	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/lib/lagrange/passkeys/strategy/plug.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_web_kit/test/lagrange_web/auth/throttle_known_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_web_kit/test/lagrange_web_kit/serving_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_host/priv/ansible/roles/platform/tasks/caddy.yml	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_host/priv/ansible/roles/platform/templates/product-wait-ready.j2	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_host/priv/bin/release.sh	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_kernel/UPGRADING.md	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_kernel/lib/lagrange/passkeys/strategy/plug.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_web_kit/test/lagrange_web/auth/throttle_known_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_web_kit/test/lagrange_web_kit/serving_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2027-01-31
 packages/lagrange_kernel/UPGRADING.md	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
 packages/lagrange_model_access/lib/lagrange/model_access/tool_names.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
 packages/lagrange_model_access/test/lagrange/model_access/api/platform_server_name_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
@@ -91,9 +91,9 @@ ops/test/promoted/stop_false_greens_and_reds_in_the_gates/stop_false_greens_and_
 packages/gatehouse/test/mix/tasks/gatehouse_prompt_names_test.exs	Axonn	not a read: platform/FR-213/S3 names a line that starts "Axonn:"
 packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs	Axonn	not a read: asserts the shipped principles template names no product (platform/FR-215)
 packages/lagrange_app/lib/lagrange_app/extensions.ex	axonn_extensions	persisted: a table in a generated app's own database
-packages/lagrange_engine/lib/lagrange/tracing/egress.ex	axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	AxonnKit\.Extensions\.Migration|AxonnKit\.Probe\.Form|vendor/axonn_kit|AxonnKit\.Wiring|AxonnKit\.Naming|AxonnKit\.Probe|axonn_kit|AxonnKit	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_engine/lib/lagrange/tracing/egress.ex	axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	AxonnKit\.Extensions\.Migration|AxonnKit\.Probe\.Form|vendor/axonn_kit|AxonnKit\.Wiring|AxonnKit\.Naming|AxonnKit\.Probe|axonn_kit|AxonnKit	window: the rename reads the old names	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2027-01-31
 packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex	axonn	persisted: the HMAC label is an input to a derived secret, changing it rotates every sandbox's sessions
 packages/lagrange_hosting/lib/lagrange/hosting/declaration.ex	axonn\.yaml	persisted: a generated app's source holds the old file name, read second
 packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	/tmp/axonn\-app\.log|_build/\.axonn\-boot|/axonn\-app\.log|axonn\-locked|\-axonn\-slot|axonn\-mark|axonn\-slot|axonn\-app|axonn	persisted: a running server keeps its tag and log, matched second
@@ -109,11 +109,11 @@ packages/lagrange_hosting/priv/templates/migrations/move_hosting_names.exs	Axonn
 packages/lagrange_hosting/priv/templates/migrations/move_the_old_node_hosting_names.exs	Axonn\.Hosting|Axonn\.Routing	persisted: migrations that move stored old names
 packages/lagrange_hosting/usage-rules.md	axonn\-slot|axonn	persisted: says which old wire names stay readable
 packages/lagrange_web_kit/lib/lagrange_web/shell/ui/LICENSE	Axonn	copyright
-packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn	window: the old probe path answered	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	window: not a read: the upgrader rewrites a product's old names until both products have taken it	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn	window: the old probe path answered	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	window: not a read: the upgrader rewrites a product's old names until both products have taken it	port-the-products-to-the-standard-connection	2027-01-31
 packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex	axonn	upgrade: its doc says what it renames
 packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|axonn|AXONN	upgrade: what the upgrader rewrites
-packages/lagrange_storage/config/storage.exs	"axonn-test-assets"|GKaxonndev|axonndevsecretkey	window: the dev object store's defaults, the same in `LagrangeTestKit.Bucket`	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_storage/config/storage.exs	"axonn-test-assets"|GKaxonndev|axonndevsecretkey	window: the dev object store's defaults, the same in `LagrangeTestKit.Bucket`	port-the-products-to-the-standard-connection	2027-01-31
 docs/agents/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, read by a developer of this repository
 docs/measurements/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, moved out of docs/agents with a pointer
 docs/harvest/**	(?i)axonn	history: a harvest record says what was taken from the Axonn product and why, read by a developer of this repository
@@ -125,11 +125,11 @@ packages/lagrange_hosting/test/lagrange/hosting/materialized_app_slots_test.exs	
 packages/lagrange_kernel/test/lagrange/product/slug_test.exs	"Axonn"|"axonn"	persisted: Axonn's derived slug stays its deployed value
 packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	"Axonn"	persisted: a product whose own cookie has the old name
 packages/lagrange_kernel/UPGRADING.md	(?i)axonn	upgrade: what a product does for each renamed value
-packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	lagrange\|axonn	window: sweeps buckets an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	lagrange\|axonn	window: sweeps buckets an old pin left on a machine	port-the-products-to-the-standard-connection	2027-01-31
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	axonn-dev-admin-token|axonn-test-assets|GKaxonndev|axonndevsecretkey	persisted: the dev object store's defaults, the same in `lagrange_storage/config/storage.exs`
-packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_|axonn_tpl_|axonn\.test|axonn\.worktree|`axonn`	window: sweeps the servers, databases and templates an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_test_kit/test/lagrange_test_kit/database_old_pin_test.exs	axonn	window: pins the sweep of what an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_|axonn_tpl_|axonn\.test|axonn\.worktree|`axonn`	window: sweeps the servers, databases and templates an old pin left on a machine	port-the-products-to-the-standard-connection	2027-01-31
+packages/lagrange_test_kit/test/lagrange_test_kit/database_old_pin_test.exs	axonn	window: pins the sweep of what an old pin left on a machine	port-the-products-to-the-standard-connection	2027-01-31
 packages/lagrange_test_kit/test/lagrange_test_kit/renamed_variables_test.exs	AXONN_	not a read: the name the kit no longer reads
 packages/lagrange_host/test/lagrange_status_test.exs	AXONN_ROOT	not a read: the name a host script no longer reads
 packages/lagrange_test_kit/test/lagrange_test_kit/untested_actions_test.exs	no-axonn-paths	not a read: the subject slugs the title of `verification/FR-1075/S1`, which says the task needs no axonn path
@@ -146,7 +146,7 @@ packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_upgrade_test.exs	axonn
 packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs	axonn	not a read: asserts the kit names no product outside its persisted reads
 packages/gatehouse_openspec/test/gatehouse/open_spec/shipped_schema_test.exs	schema: axonn	persisted: a repository's config still names the old schema, which its alias resolves
 packages/lagrange_app/test/lagrange_app/extensions_test.exs	axonn_extensions	persisted: the table a generated app's database already holds
-packages/lagrange_engine/test/lagrange/tracing/framework_names_test.exs	axonn\.	window: the exporter writes the old names	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_engine/test/lagrange/tracing/framework_names_test.exs	axonn\.	window: the exporter writes the old names	port-the-products-to-the-standard-connection	2027-01-31
 packages/lagrange_gen/test/lagrange_gen/extensions_test.exs	axonn_extensions	persisted: the table a generated app's database already holds
 packages/lagrange_gen/test/mix/tasks/lagrange_gen_upgrade_test.exs	AxonnKit|axonn_kit	upgrade: the old kit names the upgrader rewrites
 packages/lagrange_hosting/test/lagrange/hosting/declaration_test.exs	axonn\.yaml	persisted: a generated app's source holds the old file name, read second

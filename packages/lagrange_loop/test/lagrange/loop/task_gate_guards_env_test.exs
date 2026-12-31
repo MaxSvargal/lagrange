@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
   @moduledoc "Every commit guard of a task runs in the test build, whatever the runner's env (`testing/FR-9166`)."
-  # protects: testing/FR-9166, coding-loop/FR-10026
+  # protects: testing/FR-9166, coding-loop/FR-10026, coding-loop/FR-12491
   # guards: a stand-in `mix` on a declared PATH records the env each guard ran in.
   use ExUnit.Case, async: true
 
@@ -86,5 +86,33 @@ defmodule Lagrange.Loop.TaskGateGuardsEnvTest do
     with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH", ""), "GATEHOUSE_ACTOR" => "runner"})
 
     assert %{passed: false, gaming: true, failing: ["readonly"]} = TaskGate.guards(repo, env: [])
+  end
+
+  @tag scenario: "coding-loop/FR-12491/S1"
+  test "a guard skipped for the step it needs is unread, not gaming", %{tmp_dir: dir} do
+    skipped = "skipped: deps_own failed, and this step needs it"
+
+    for {findings, answer} <- [
+          {[skipped], %{passed: true, gaming: false, failing: [], unread: ["readonly"]}},
+          {[skipped, "read-only"],
+           %{passed: false, gaming: true, failing: ["readonly"], unread: []}},
+          {["read-only"], %{passed: false, gaming: true, failing: ["readonly"], unread: []}}
+        ] do
+      rows = Enum.map_join(findings, ",", &~s({"file":null,"message":"#{&1}"}))
+
+      File.write!(Path.join(dir, "mix"), """
+      #!/bin/sh
+      if [ "$2" = readonly ]; then
+        printf '{"step":"readonly","status":"blocked","findings":[#{rows}]}\\n'
+      else
+        printf '{"step":"%s","status":"passed","findings":[]}\\n' "$2"
+      fi
+      """)
+
+      File.chmod!(Path.join(dir, "mix"), 0o755)
+      with_env(%{"PATH" => dir <> ":" <> System.get_env("PATH", "")})
+
+      assert Map.take(TaskGate.guards(dir, env: []), Map.keys(answer)) == answer
+    end
   end
 end
