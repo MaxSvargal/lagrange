@@ -1198,10 +1198,11 @@ coding-loop/FR-12422	eb2bbce6ed47
 coding-loop/FR-12423	2dc1af265da6
 	coding-loop/FR-12423/S1	04beefdb9529
 	coding-loop/FR-12423/S2	62abef8b433c
-coding-loop/FR-12431	c66bf77cdf81
+coding-loop/FR-12431	ab4962feb292
 	coding-loop/FR-12431/S1	a5522625cfd3
 	coding-loop/FR-12431/S2	4339bda583e6
 	coding-loop/FR-12431/S3	40244eeae56f
+	coding-loop/FR-12431/S4	681de997c1db
 coding-loop/FR-12432	29b53086fe89
 	coding-loop/FR-12432/S1	62ce8986c9a4
 	coding-loop/FR-12432/S2	c60a7ca0e51c
@@ -6974,6 +6975,8 @@ testing/FR-1228	51a02c4324fa
 testing/FR-12280	569cc91e7a32
 	testing/FR-12280/S1	1948b7d0d1bd
 	testing/FR-12280/S2	9f04ea65ccc7
+testing/FR-12288	a284abce62eb
+	testing/FR-12288/S1	c542f413b891
 testing/FR-1229	a3b39cf37434
 	testing/FR-1229/S3	7dbf681bff69
 	testing/FR-1229/S4	d71806c716fd
@@ -8652,6 +8655,9 @@ verification/FR-12281	50b2dd2180ef
 	verification/FR-12281/S1	509c6dd8618e
 	verification/FR-12281/S2	ccd034d29bf5
 	verification/FR-12281/S3	5a39b2fa3efe
+verification/FR-12282	6b9b0bf25f54
+	verification/FR-12282/S1	1ab41d7bd097
+	verification/FR-12282/S2	73faeb98cb76
 verification/FR-1233	51591e3f4dfc
 	verification/FR-1233/S1	1f668fef9e4e
 	verification/FR-1233/S2	655a2addb809
