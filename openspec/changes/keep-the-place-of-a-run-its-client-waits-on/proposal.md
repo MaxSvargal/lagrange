@@ -1,6 +1,6 @@
 ## Why
 
-On 2027-01-01 lanes of the loop host waited 2.5 hours for a check seat and got none. The queue told a run "a seat in about 104 min" and dropped it after 3600 s (`LANE_GATE_MAX_QUEUE_S`), and the run sent again went to the end: one fell from place 2 to 22, another expired at place 5. Two more faults sent the same tree again: only the first account could write the client's memory of its runs, and a pipe broken by a long queue ended a run with exit 1 before any test ran, which reads as a red.
+On 2027-01-01 lanes of the loop host waited 2.5 hours for a check seat and got none. The queue told a run "a seat in about 104 min" and dropped it after 3600 s (`LANE_GATE_MAX_QUEUE_S`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:636`), and the run sent again went to the end: one fell from place 2 to 22, another expired at place 5. Two more faults sent the same tree again: only the first account could write the client's memory of its runs, and a pipe broken by a long queue ended a run with exit 1 before any test ran, which reads as a red.
 
 ## What Changes
 

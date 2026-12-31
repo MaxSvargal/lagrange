@@ -455,7 +455,7 @@ defmodule LagrangeHost.LoopHostLaneGateTicketTest do
 
   @goes_first "a landing check waits for the next free seat and goes first"
 
-  for {short, id} <- [{"seats", "S1"}, {"load", "S2"}] do
+  for short <- ["seats", "load"] do
     @tag scenario: ["deployment/FR-12308/S1", "deployment/FR-12308/S2"]
     test "a landing that waits on two hosts, the first short of #{short}, starts on the second once it has room",
          %{tmp_dir: dir, holder: holder} do
