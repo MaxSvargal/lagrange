@@ -50,6 +50,10 @@
       {[Gatehouse.HeavyRun],
        "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>
          "a product has Gatehouse only in dev and test, so a dependency here would diverge"},
+    "packages/gatehouse/lib/gatehouse/step_run.ex" =>
+      {[Gatehouse.OpenSpec.TaskLedger],
+       "`mix gatehouse.step task_ledger` runs the OpenSpec package's step where that package is " <>
+         "loaded; it depends on this one, so a dependency here would be a cycle"},
     "packages/lagrange_kernel/lib/lagrange/platform_release_template.ex" =>
       {[Gatehouse.StaleDependents],
        "the test template marks its stale dependency builds where Gatehouse is loaded; the " <>
