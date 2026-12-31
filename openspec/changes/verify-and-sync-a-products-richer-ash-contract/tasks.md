@@ -11,7 +11,11 @@
 
 ## 2. Vocabulary and claims
 
-- [ ] 2.1 Write `verification/FR-1217/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_vocabulary_test.exs`; red while the keys are ungraded. Then extend `@graded` in `ash_verify/vocabulary.ex` and the claims in `ash_verify/claims.ex` (relationships, state machine, transitions, `removed:` expansion, the new Ash properties, number and `where` canonical forms, prose keys at every level). Verify S1 to S3 and the existing `ash_verify_claims_test.exs` and `ash_verify_test.exs`. Fault-injection plan: expand `removed:` with `present: true`; S2 fails on exit 1. Second: compare `states` as ordered lists; S1 fails when the fixture declares them in another order. Oracle: accepting `note` only on actions passes S1 and fails a `note:` on a scenario added to S1. {tokens: 40000}
+- [x] 2.1 Write `verification/FR-1217/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_vocabulary_test.exs`; red while the keys are ungraded. Then extend `@graded` in `ash_verify/vocabulary.ex` and the claims in `ash_verify/claims.ex` (relationships, state machine, transitions, `removed:` expansion, the new Ash properties, number and `where` canonical forms, prose keys at every level). Verify S1 to S3 and the existing `ash_verify_claims_test.exs` and `ash_verify_test.exs`. Fault-injection plan: expand `removed:` with `present: true`; S2 fails on exit 1. Second: compare `states` as ordered lists; S1 fails when the fixture declares them in another order. Oracle: accepting `note` only on actions passes S1 and fails a `note:` on a scenario added to S1. {tokens: 40000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/claims.ex:154 -- a `removed:` id is claimed present
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_vocabulary_test.exs -- "a declared removal the DSL still holds is remaining work"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify/claims.ex:120 -- `states` is compared as an ordered list
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_vocabulary_test.exs -- "a contract in the wider vocabulary grades 0 with no ungraded key"
 
 ## 3. Implicit facts
 
