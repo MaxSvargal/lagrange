@@ -24,7 +24,8 @@ defmodule Lagrange.Loop.TaskGate do
   and as `GATEHOUSE_ACTOR=agent`, so a guard blocks the agent work it judges (`coding-loop/FR-10390`).
   A step that blocks fails the check, and a blocked
   `readonly` or `test_integrity` marks it gaming. A step whose result cannot
-  be read (a product without it, a crash) blocks nothing.
+  be read (a product without it, a crash) blocks nothing, and so does one that
+  did not run because a step it needs failed (`coding-loop/FR-12491`).
   """
   @spec guards(Path.t(), keyword()) :: map()
   def guards(dir, opts) do
@@ -62,7 +63,9 @@ defmodule Lagrange.Loop.TaskGate do
     |> Enum.find_value(:unread, fn line ->
       case JSON.decode(line) do
         {:ok, %{"step" => _, "status" => "blocked", "findings" => findings}} ->
-          {:blocked, Enum.map(findings, &finding(name, &1))}
+          if findings != [] and Enum.all?(findings, &skipped?/1),
+            do: :unread,
+            else: {:blocked, Enum.map(findings, &finding(name, &1))}
 
         {:ok, %{"step" => _, "status" => _}} ->
           :passed
@@ -72,6 +75,10 @@ defmodule Lagrange.Loop.TaskGate do
       end
     end)
   end
+
+  # The row `Gatehouse.StepRun` writes for a step whose prerequisite failed.
+  defp skipped?(%{"message" => "skipped: " <> _}), do: true
+  defp skipped?(_finding), do: false
 
   defp finding(step, f) do
     %{

@@ -3267,7 +3267,7 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `coding-loop/FR-2241`: a slot's git deps meet its `mix.lock` before any turn.
+  # `coding-loop/FR-2241`, `coding-loop/FR-12490`: a slot's deps meet its `mix.lock`.
   defp sync_deps(%{worktree: wt} = st, run, change) do
     # `coding-loop/FR-2062`
     if match?(%{kind: "slot_owner"}, run), do: Slot.own(wt)
@@ -4497,6 +4497,9 @@ defmodule Lagrange.Loop.Runner do
 
     try do
       a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
+      # `coding-loop/FR-12490`: a turn that merged the base brought its lock. A sync that
+      # fails holds the next turn.
+      _ = sync_deps(st, run, task.change)
       preformat(st, run, task)
       a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
 

@@ -1,8 +1,9 @@
 defmodule Lagrange.Loop.SlotDeps do
   @moduledoc """
   Brings each git dependency checked out under a checkout's `deps/` to the
-  commit its `mix.lock` names before a turn (`coding-loop/FR-2241`): from a
-  local source that holds the commit, else by the runner's own
+  commit its `mix.lock` names (`coding-loop/FR-2241`) and each hex package to
+  its version (`coding-loop/FR-12490`), before a turn and before the check
+  behind it: from a local source that holds it, else by the runner's own
   `mix deps.get`. A dependency `deps/` lacks is left to the preparation. What
   the runner wrote there is shared with the pool group (`Slot.share/2`), so a
   turn run as a pool user writes it (`coding-loop/FR-10196`). First each dangling link of the
@@ -10,6 +11,7 @@ defmodule Lagrange.Loop.SlotDeps do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.{Clone, DepsOwn}
   alias Gatehouse.OpenSpec.{DepsCache, Warm}
   alias Lagrange.Loop.{Git, Prepared, Slot}
 
@@ -18,9 +20,9 @@ defmodule Lagrange.Loop.SlotDeps do
   @type action :: :keep | {:local, Path.t()} | :fetch
 
   @doc """
-  The action for one dependency: `locked` and `held` are the lock's commit
-  and the checkout's HEAD, `source` the first local repository holding
-  `locked`, or nil.
+  The action for one dependency: `locked` is the commit or version the lock
+  names, `held` the one `deps/` holds, `source` the first local checkout
+  holding `locked`, or nil.
   """
   @spec action(String.t(), String.t() | nil, Path.t() | nil) :: action()
   def action(locked, locked, _source), do: :keep
@@ -40,7 +42,7 @@ defmodule Lagrange.Loop.SlotDeps do
   end
 
   @doc """
-  Brings `dir`'s git dependencies to its `mix.lock`: `{:ok, synced}`, one
+  Brings `dir`'s dependencies to its `mix.lock`: `{:ok, synced}`, one
   `%{"name", "from", "to", "via"}` per dependency moved (`via` the source's
   path or `deps.get`), or `{:error, reason}` naming each one still off the
   lock. Options: `:sources` (`sources/3`) and `:fetch`, `fn dir -> :ok | {:error, reason} end`
@@ -74,11 +76,14 @@ defmodule Lagrange.Loop.SlotDeps do
 
     moved =
       for dep <- stale do
-        source = Enum.find(sources, &has?(Path.join([&1, "deps", dep.name]), dep.to))
+        source = Enum.find(sources, &has?(dep.kind, Path.join([&1, "deps", dep.name]), dep.to))
 
         case action(dep.to, dep.from, source) do
-          {:local, source} -> {dep, local(dir, dep, Path.join([source, "deps", dep.name]))}
-          :fetch -> {dep, nil}
+          {:local, source} ->
+            {dep, local(dep.kind, dir, dep, Path.join([source, "deps", dep.name]))}
+
+          :fetch ->
+            {dep, nil}
         end
       end
 
@@ -95,7 +100,7 @@ defmodule Lagrange.Loop.SlotDeps do
            Enum.map_join(
              left,
              ", ",
-             &"#{&1.name} holds #{&1.from || "no commit"}, locked #{&1.to}"
+             &"#{&1.name} holds #{&1.from || "nothing"}, locked #{&1.to}"
            ) <>
            tail(fetch)}
     end
@@ -104,13 +109,33 @@ defmodule Lagrange.Loop.SlotDeps do
   defp synced(dep, via),
     do: %{"name" => dep.name, "from" => dep.from, "to" => dep.to, "via" => via}
 
-  defp local(dir, dep, repo) do
+  defp local(:git, dir, dep, repo) do
     checkout = Path.join([dir, "deps", dep.name])
 
     with {:ok, _} <- dep_git(checkout, ["fetch", "-q", repo, dep.to]),
          {:ok, _} <- dep_git(checkout, ["checkout", "-q", "--detach", dep.to]),
          do: repo,
          else: (_ -> nil)
+  end
+
+  # Copied beside the package and moved into its place, so a copy cut short leaves the old
+  # one. A new `.fetch` makes mix build the package again: the copy keeps its source's times.
+  defp local(:hex, dir, dep, package) do
+    held = Path.join([dir, "deps", dep.name])
+    copy = Path.join([dir, "deps", ".#{dep.name}-to-lock"])
+    File.rm_rf!(copy)
+
+    with {_, 0} <- Clone.copy(package, copy),
+         true <- DepsOwn.hex_version(copy) == dep.to do
+      File.touch!(Path.join(copy, ".fetch"))
+      File.rm_rf!(held)
+      File.rename!(copy, held)
+      package
+    else
+      _ ->
+        File.rm_rf!(copy)
+        nil
+    end
   end
 
   defp deps_get(dir) do
@@ -126,27 +151,35 @@ defmodule Lagrange.Loop.SlotDeps do
 
   defp last(out), do: out |> String.split("\n", trim: true) |> List.last("")
 
-  @doc "The git dependencies of `dir` whose checkout is off its `mix.lock`: `%{name, from, to}` each."
-  @spec behind(Path.t()) :: [%{name: String.t(), from: String.t() | nil, to: String.t()}]
+  @doc """
+  The dependencies of `dir` that `deps/` holds off its `mix.lock`:
+  `%{name, kind, from, to}` each, `kind` `:git` (commits) or `:hex` (versions).
+  """
+  @spec behind(Path.t()) :: [
+          %{name: String.t(), kind: :git | :hex, from: String.t() | nil, to: String.t()}
+        ]
   def behind(dir) do
-    for {name, rev} <- locked(dir),
+    for {name, kind, to} <- locked(dir),
         checkout = Path.join([dir, "deps", name]),
         File.dir?(checkout),
-        held <- [head(checkout)],
-        held != rev,
-        do: %{name: name, from: held, to: rev}
+        held <- [held(kind, checkout)],
+        held != to,
+        do: %{name: name, kind: kind, from: held, to: to}
   end
 
   defp locked(dir) do
     with {:ok, text} <- File.read(Path.join(dir, "mix.lock")),
          {:ok, {:%{}, _, pairs}} <- Code.string_to_quoted(text, emit_warnings: false) do
-      for {name, {:{}, _, [:git, _url, rev, _opts]}} <- pairs,
-          is_binary(rev),
-          do: {to_string(name), rev}
+      for {name, {:{}, _, [kind, _source, to | _]}} <- pairs,
+          kind in [:git, :hex] and is_binary(to),
+          do: {to_string(name), kind, to}
     else
       _ -> []
     end
   end
+
+  defp held(:git, checkout), do: head(checkout)
+  defp held(:hex, checkout), do: DepsOwn.hex_version(checkout)
 
   defp head(checkout) do
     case dep_git(checkout, ["rev-parse", "--verify", "--quiet", "HEAD"]) do
@@ -155,7 +188,9 @@ defmodule Lagrange.Loop.SlotDeps do
     end
   end
 
-  defp has?(repo, rev),
+  defp has?(:hex, package, version), do: DepsOwn.hex_version(package) == version
+
+  defp has?(:git, repo, rev),
     do:
       File.dir?(repo) and match?({:ok, _}, dep_git(repo, ["cat-file", "-e", rev <> "^{commit}"]))
 
