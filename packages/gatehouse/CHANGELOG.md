@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.handback --quick` ends a lane with one check of the files it changed: compile, format, Credo and the static steps of `handback: [quick: [STEP]]`, one line per finding, exit 75 for what it could not check; `--tests` adds the test files the ticked tasks name (`gates/FR-2003`).
 - `Gatehouse.Unwired` counts the `lib/` modules only tests reach against a ceiling that only falls (`verification/FR-12281`); `unwired: [discovery:]` names the places a product finds modules in another way. Off until a product adds its step.
 - `land: [checks_after: [unless: GLOBS]]`: `mix gatehouse.hotfix.land` pushes a range that changed none of `GLOBS` after its build, guards and tests, and leaves the Ash sections, static and OpenSpec checks to the proof of the landed `main` (`landing/FR-015`). The tests of a landing refuse only failures its base does not have; `Gatehouse.Landing.tests/4` (`landing/FR-016`).
 - `mix gatehouse.step task_ledger` runs in a project whose gates do not list it (`coding-loop/FR-12492`).

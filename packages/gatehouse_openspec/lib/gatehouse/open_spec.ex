@@ -99,6 +99,9 @@ defmodule Gatehouse.OpenSpec do
   def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
 
   @impl Gatehouse.Config.Section
+  def task_tests(root, base), do: Gatehouse.OpenSpec.TaskTests.files(root, base)
+
+  @impl Gatehouse.Config.Section
   def readonly_written(root, fork, paths),
     do:
       Enum.reduce(

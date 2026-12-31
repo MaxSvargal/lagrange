@@ -18,6 +18,8 @@ defmodule Mix.Tasks.Gatehouse.Handback do
       mix gatehouse.handback
       mix gatehouse.handback --base develop
       mix gatehouse.handback --cheap   # a lane's own: the static steps and `handback: [cheap: [STEP]]`, no suite
+      mix gatehouse.handback --quick   # `Gatehouse.Handback.Quick`: the static steps over the lane's changed files, in its own tree
+      mix gatehouse.handback --quick --tests   # and the test files the tasks it ticked name
   """
   use Mix.Task
 

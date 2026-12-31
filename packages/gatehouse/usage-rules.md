@@ -233,6 +233,10 @@
   or untracked work, merges the base into a throwaway worktree of the
   lane's head, runs `mix gatehouse.run prepush --json` there and records
   the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  A lane ends its own work with `mix gatehouse.handback --quick` (`gates/FR-2003`): compile with
+  warnings as errors, format, Credo and the steps `handback: [quick: [STEP]]` names, over the files
+  it changed, in its own tree and with no verdict. Exit 1 is a finding, 75 `not checked`. `--tests`
+  adds the test files its ticked tasks name.
   With `handback: [host:, path:, remote:]` in `.gatehouse.exs` it runs
   only `mix gatehouse.run precommit --all --json` there (`fast:` replaces
   it), then `lagrange-prepush BRANCH SHA` on the host over ssh, waits for

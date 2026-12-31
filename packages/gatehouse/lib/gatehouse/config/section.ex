@@ -63,6 +63,12 @@ defmodule Gatehouse.Config.Section do
   @callback readonly_written(root :: Path.t(), fork :: String.t(), paths :: [String.t()]) ::
               [String.t()]
 
+  @doc """
+  The test files, from `root`, that the tasks the lane ticked since `base` name, which
+  `mix gatehouse.handback --quick --tests` runs (`gates/FR-2003`).
+  """
+  @callback task_tests(root :: Path.t(), base :: String.t()) :: [Path.t()]
+
   @optional_callbacks key: 0,
                       validate: 1,
                       paths: 0,
@@ -72,5 +78,6 @@ defmodule Gatehouse.Config.Section do
                       loop_tasks: 2,
                       lane_build: 2,
                       defaults: 0,
-                      readonly_written: 3
+                      readonly_written: 3,
+                      task_tests: 2
 end

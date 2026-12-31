@@ -35,7 +35,7 @@ defmodule Gatehouse.StepRun do
     {name, format, args, files} = parse(argv)
     names = String.split(name, ",", trim: true)
     if names != [name] and (args != [] or files), do: usage()
-    steps = if names -- @guards == [], do: [], else: all_steps(Config.read(root))
+    steps = if names -- @guards == [], do: [], else: steps(Config.read(root))
 
     {statuses, _} =
       Enum.map_reduce(names, %{}, &run_named(&1, steps, root, format, args, files, &2))
@@ -105,9 +105,11 @@ defmodule Gatehouse.StepRun do
   @doc "The names of every step the gates of `root` define."
   @spec names(Path.t()) :: [String.t()]
   def names(root \\ Config.root()),
-    do: root |> Config.read() |> all_steps() |> Enum.map(& &1.name)
+    do: root |> Config.read() |> steps() |> Enum.map(& &1.name)
 
-  defp all_steps(config) do
+  @doc false
+  @spec steps(keyword()) :: [Step.t()]
+  def steps(config) do
     config
     |> gates()
     |> Enum.flat_map(&Gates.steps(&1, config))

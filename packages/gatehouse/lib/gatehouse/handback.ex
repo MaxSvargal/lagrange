@@ -21,11 +21,14 @@ defmodule Gatehouse.Handback do
   With `cheap:` a lane runs it itself (`gates/FR-082`): the base is the remote's, fetched, the
   checks are `mix gatehouse.static` alone, every red is printed with its fix, and the verdict's
   gate is `handback-cheap`.
+
+  With `--quick` a lane ends its work (`gates/FR-2003`, `Gatehouse.Handback.Quick`): no merge, no
+  verdict, the static steps over the files it changed.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.{Base, Config, Gates, LaneReport, PackageSurface, Verdicts}
-  alias Gatehouse.Handback.{Checks, Host, Report, Slot}
+  alias Gatehouse.Handback.{Checks, Host, Quick, Report, Slot}
   alias Gatehouse.HeavyRun.Remote
   alias Gatehouse.Tests.{Lanes, Repeat}
 
@@ -532,14 +535,20 @@ defmodule Gatehouse.Handback do
   end
 
   @doc """
-  Runs the hand-back `argv` names (`[--cheap] [--base REF]`) for the checkout at
-  `root`, printing the verdict, or raises with the refusal or the failure.
+  Runs the hand-back `argv` names (`[--cheap | --quick [--tests]] [--base REF]`) for the
+  checkout at `root`, printing the verdict, or raises with the refusal or the failure.
+  `--quick` is `Gatehouse.Handback.Quick`, which exits with its own status.
   """
   @spec main([String.t()], Path.t(), keyword()) :: :ok
   def main(argv, root \\ Config.root(), opts \\ []) do
-    {parsed, _args} = OptionParser.parse!(argv, strict: [base: :string, cheap: :boolean])
+    strict = [base: :string, cheap: :boolean, quick: :boolean, tests: :boolean]
+    {parsed, _args} = OptionParser.parse!(argv, strict: strict)
+    opts = Keyword.merge(opts, parsed)
+    if opts[:quick], do: Quick.main(root, opts), else: verdict(root, opts)
+  end
 
-    case Report.stoppable(root, fn -> run(root, Keyword.merge(opts, parsed)) end) do
+  defp verdict(root, opts) do
+    case Report.stoppable(root, fn -> run(root, opts) end) do
       {:ok, verdict} -> Mix.shell().info("hand-back: ok on merged tree #{verdict["tree"]}")
       {:error, message} -> Mix.raise(message)
     end

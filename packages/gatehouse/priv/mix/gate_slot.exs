@@ -73,6 +73,8 @@ defmodule Gatehouse.GateSlot do
           do: Keyword.put_new(opts, :offload, true),
           else: opts
 
+      # `gates/FR-2003`: it runs no suite, and with `--tests` only the named files.
+      opts = if "--quick" in more, do: [light: true], else: opts
       gate = if task == "gatehouse.run" and args != [], do: hd(args), else: task
 
       if queued?(opts, more) do
