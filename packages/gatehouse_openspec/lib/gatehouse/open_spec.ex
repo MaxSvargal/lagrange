@@ -42,6 +42,8 @@ defmodule Gatehouse.OpenSpec do
     milestones: [],
     freeze: [],
     tick_requires: [],
+    task_families: [],
+    task_family_exit: "by hand",
     removed_files: nil,
     consumer_roots: [],
     metric_from: nil,
@@ -171,6 +173,10 @@ defmodule Gatehouse.OpenSpec do
     (`verification/FR-1011`).
   * `tick_requires` -- the lines a task ticked in an agent's diff carries
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  * `task_families` -- `{NAME, PATTERN}` tuples, as `{"screens", "*Live"}`, of the
+    modules a declaration replaces (`verification/FR-12283`), and `task_family_exit` --
+    the word of the marker `{by hand: NAME, REASON}` that lets a task write one;
+    `[]`, none.
   * `removed_files` -- the file, relative to the root, listing one deliberately
     deleted path per line, which `mix gatehouse.openspec.records` accepts in a
     task record (`verification/FR-1398`); `nil`, none.
@@ -279,6 +285,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.Effect,
       Gatehouse.OpenSpec.TickedWithoutContract,
+      Gatehouse.OpenSpec.TaskFamilies,
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.ChangePathRefs,
       Gatehouse.OpenSpec.PendingGraders,

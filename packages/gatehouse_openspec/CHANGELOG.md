@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `openspec: [task_families: [{NAME, PATTERN}]]` refuses a new open task that plans a module of a declared family by hand (`verification/FR-12283`); `{by hand: FAMILY, REASON}` is the way out, its word set by `task_family_exit:`. The check is new: a project with an `openspec/check.baseline` adds the row `Gatehouse.OpenSpec.TaskFamilies	0`.
+- `openspec: [unrecorded_ceiling: FILE]` makes the `task_ledger` step count the ticked tasks with neither a `Fault-injection:` line nor a no-behavior marker, and fail above the number in the file; `openspec: [no_behavior: WORDS]` adds a product's words to that marker (`verification/FR-12284`).
 - `mix gatehouse.openspec.status` ends with a fix line for every kind of finding (`verification/FR-12282`): `--list` ended with a `FunctionClauseError` while a finding in a change's metadata existed.
 - The finding for a scenario with no test names the interpolated tag that begins as its id, with its file and line, and says to write the full id as a literal (`testing/FR-12288`).
 - `mix gatehouse.openspec.ash_verify` reads relationships, state machines with their transitions, policies, embedded resources a type reaches, and more properties of attributes, arguments, identities and actions (`verification/FR-1218`).
