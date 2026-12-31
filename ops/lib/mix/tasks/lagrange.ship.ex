@@ -23,7 +23,7 @@ defmodule Mix.Tasks.Lagrange.Ship do
 
     if branches == [], do: Mix.raise("usage: mix lagrange.ship BRANCH... [--log PATH]")
 
-    case Ops.Ship.run(Ops.Gates.root(), branches, opts) do
+    case Ops.Ship.run(root(), branches, opts) do
       {:ok, %{conflicted: [], red: []} = report} ->
         Mix.shell().info(Ops.Ship.format(report))
 
@@ -33,5 +33,12 @@ defmodule Mix.Tasks.Lagrange.Ship do
       {:error, message} ->
         Mix.raise("lagrange.ship: " <> message)
     end
+  end
+
+  # `Ops.Gates.root/0` is the path of the tree that was compiled, which lies on a check host when the build came
+  # from a seat (`coding-loop/FR-12438`); the landing is of the checkout the command stands in.
+  defp root do
+    {top, 0} = System.cmd("git", ["rev-parse", "--show-toplevel"])
+    String.trim(top)
   end
 end
