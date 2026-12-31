@@ -77,7 +77,8 @@ repository's `ops/tiers.exs`.
 | `:gateway_wire` | the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built | `LAGRANGE_GATEWAY_WIRE=1` | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`
-refuses one over 14 days old or on a test the push changed.
+refuses one over 14 days old or on a test the push changed, and with
+`tests: [quarantine_ceiling: :fail]` also a count over the suite's row.
 
 **A tier that runs nowhere is a deleted test with a comment attached.**
 Its "Runs in" must name the job that runs it. (unenforced)

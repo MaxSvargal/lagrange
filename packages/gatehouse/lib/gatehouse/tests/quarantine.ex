@@ -254,12 +254,13 @@ defmodule Gatehouse.Tests.Quarantine do
   @doc """
   The gate step: every suite under `root`, with the lines the working tree and the
   branch added against `base`, as `{failing, reported}`, each a list of
-  `"suite/file:line detail"` strings; the `quarantine` row is a ceiling and is
-  reported.
+  `"suite/file:line detail"` strings; a count over the `quarantine` row is
+  reported, or fails under `tests: [quarantine_ceiling: :fail]` (`testing/FR-12289`).
   """
   @spec main(Path.t(), keyword()) :: {[String.t()], [String.t()]}
   def main(root, opts \\ []) do
     changed = changed_lines(root, Keyword.get(opts, :base))
+    reports? = Gatehouse.Tests.Settings.get(root).quarantine_ceiling == :report
 
     all =
       for suite <- suites(root),
@@ -267,7 +268,9 @@ defmodule Gatehouse.Tests.Quarantine do
             check(Path.join(root, suite), changed: Map.get(changed, suite, %{}), root: root)
           ],
           finding <- findings,
-          do: {finding[:report] == true, "  " <> where(suite, finding) <> " " <> finding.detail}
+          do:
+            {reports? and finding[:report] == true,
+             "  " <> where(suite, finding) <> " " <> finding.detail}
 
     {flake_failing, flake_reported} =
       FlakeBudget.check(root, Keyword.take(opts, [:gate, :flake]) |> flake_opts())

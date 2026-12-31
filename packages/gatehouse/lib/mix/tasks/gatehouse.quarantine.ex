@@ -7,7 +7,7 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
   (`testing/FR-2080`).
 
       mix gatehouse.quarantine           # the report-only lane
-      mix gatehouse.quarantine --check   # tags are owned and dated; the cap is reported
+      mix gatehouse.quarantine --check   # tags are owned and dated; the cap is reported, or fails (`tests: [quarantine_ceiling: :fail]`)
       mix gatehouse.quarantine --check --gate prepush   # a flaky test the push touches fails
   """
   use Mix.Task

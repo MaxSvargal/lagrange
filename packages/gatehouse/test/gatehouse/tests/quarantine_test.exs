@@ -188,6 +188,39 @@ defmodule Gatehouse.Tests.QuarantineTest do
     end
   end
 
+  describe "the product says what a count over the row does" do
+    defp project(dir, tests) do
+      File.write!(Path.join(dir, ".gatehouse.exs"), inspect(tests: tests))
+      File.write!(Path.join(dir, "test.ceiling"), "quarantine 0\n")
+      tag = "@tag quarantine: {\"max\", ~D[#{Date.utc_today()}]}"
+      put(dir, "flip_test.exs", quarantined("FlipTest", tag, "a flip"))
+      Quarantine.main(dir)
+    end
+
+    @tag scenario: "testing/FR-12289/S1"
+    test "`:fail` fails the step and names the test", %{tmp_dir: dir} do
+      assert {[line], []} = project(dir, quarantine_ceiling: :fail)
+      assert line =~ "quarantine 1 > 0"
+      assert line =~ "a flip"
+    end
+
+    @tag scenario: "testing/FR-12289/S2"
+    test "without the setting it is reported", %{tmp_dir: dir} do
+      assert {[], [line]} = project(dir, [])
+      assert line =~ "quarantine 1 > 0"
+    end
+
+    @tag scenario: "testing/FR-12289/S3"
+    test "another value is refused, and the setting changes no test's key", %{tmp_dir: dir} do
+      assert_raise ArgumentError, ~r/quarantine_ceiling/, fn ->
+        project(dir, quarantine_ceiling: :warn)
+      end
+
+      build = &Gatehouse.Tests.Settings.build(dir, &1).digest
+      assert build.(quarantine_ceiling: :fail) == build.([])
+    end
+  end
+
   describe "each test has a duration" do
     @describetag subject: "testing/FR-050/S4"
 

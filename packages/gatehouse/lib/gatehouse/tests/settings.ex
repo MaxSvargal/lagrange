@@ -35,8 +35,10 @@ defmodule Gatehouse.Tests.Settings do
   `key_tags:` less `:subject`, and unset `key_tags:` are `:subject` and them.
   `scenario_results:` (none) names the JSON file `LagrangeTestKit.ScenarioReport`
   merges each run's latest result per scenario into (`testing/FR-1536`); it
-  changes no test's key. `recorded_links:` (`ops/baselines/recorded_links.tsv`)
-  is the file of the links only a run shows (`testing/FR-12206`).
+  changes no test's key. `quarantine_ceiling:` (`:report`, or `:fail`) says what a
+  count over a suite's `quarantine` row does to its step (`testing/FR-12289`).
+  `recorded_links:` (`ops/baselines/recorded_links.tsv`) is the file of the
+  links only a run shows (`testing/FR-12206`).
 
   `partitions:` (`:auto`, or a positive integer; `1` runs unsplit) is how
   many partitions a full run (`mix gatehouse.lanes` with no arguments) splits
@@ -90,6 +92,7 @@ defmodule Gatehouse.Tests.Settings do
     partitions: :auto,
     scenario_tags: [:scenario],
     scenario_results: nil,
+    quarantine_ceiling: :report,
     recorded_links: nil
   ]
 
@@ -131,6 +134,7 @@ defmodule Gatehouse.Tests.Settings do
     partitions: :auto,
     scenario_tags: nil,
     scenario_results: nil,
+    quarantine_ceiling: :report,
     recorded_links: "ops/baselines/recorded_links.tsv",
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
@@ -191,6 +195,7 @@ defmodule Gatehouse.Tests.Settings do
       partitions: partitions!(section[:partitions]),
       scenario_tags: section[:scenario_tags] || key_tags(section) -- [:subject],
       scenario_results: section[:scenario_results],
+      quarantine_ceiling: quarantine_ceiling!(section[:quarantine_ceiling]),
       recorded_links: section[:recorded_links]
     }
   end
@@ -246,6 +251,13 @@ defmodule Gatehouse.Tests.Settings do
           "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
   end
 
+  defp quarantine_ceiling!(mode) when mode in [:report, :fail], do: mode
+
+  defp quarantine_ceiling!(other) do
+    raise ArgumentError,
+          "tests: [quarantine_ceiling:] must be :report or :fail, got: #{inspect(other)}"
+  end
+
   defp fallback_test_ms!(ms) when is_integer(ms) and ms > 0, do: ms
 
   defp fallback_test_ms!(other) do
@@ -275,6 +287,7 @@ defmodule Gatehouse.Tests.Settings do
     :partitions,
     :scenario_tags,
     :scenario_results,
+    :quarantine_ceiling,
     :recorded_links
   ]
 

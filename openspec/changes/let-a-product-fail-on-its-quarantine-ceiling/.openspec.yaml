@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-31
+status: draft
+level: platform
+skip_specs: false
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: quarantined_tests_over_the_ceiling
