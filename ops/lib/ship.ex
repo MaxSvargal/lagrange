@@ -12,8 +12,9 @@ defmodule Ops.Ship do
   chain on a scratch database (`mix test --exclude test`, the test kit's
   template build) and a red names the migration it broke at
   (`coding-loop/FR-10242`); it commits the regenerated Ash sections
-  (`gates/FR-2000`), then the static steps (`gates/FR-1992`); a green
-  head is pushed to `main` alone, leased on the main it
+  (`gates/FR-2000`), then the static steps (`gates/FR-1992`) and the check of the
+  tree's OpenSpec ids and statuses (`testing/FR-1403`); a green
+  head is pushed to `main` alone, past the push hook (`coding-loop/FR-256`), leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
   new main. A branch still conflicted after the drivers and the union of
@@ -161,7 +162,8 @@ defmodule Ops.Ship do
          :ok <- regenerate(ctx, main),
          :ok <- chain(ctx, main),
          :ok <- ash_sections(ctx),
-         :ok <- static(ctx, branch) do
+         :ok <- static(ctx, branch),
+         :ok <- tree_check(ctx, main) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
   end
@@ -292,6 +294,16 @@ defmodule Ops.Ship do
     end
   end
 
+  # testing/FR-1403: the push hook's one check that reads the tree.
+  defp tree_check(ctx, main) do
+    args = ["gatehouse.openspec.tree_check", "HEAD", "--base", main]
+
+    case Land.run_mix(ctx.mix, ctx.dir, args, ctx.env) do
+      0 -> :ok
+      status -> {:red, "`mix #{Enum.join(args, " ")}` exited #{status}; its output is above"}
+    end
+  end
+
   # landing/FR-012
   defp guards(ctx, main, branch) do
     case Gatehouse.Landing.guards(ctx.dir, main, ctx.mix, Land.child_env(ctx.env)) do
@@ -301,9 +313,11 @@ defmodule Ops.Ship do
     end
   end
 
+  # coding-loop/FR-256: the hook asks for a precommit pass, which no landing makes.
   defp push(ctx, head, main) do
     args = [
       "push",
+      "--no-verify",
       "--force-with-lease=refs/heads/main:#{main}",
       "origin",
       "#{head}:refs/heads/main"

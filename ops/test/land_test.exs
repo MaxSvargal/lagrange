@@ -515,6 +515,20 @@ defmodule Ops.LandTest do
     assert why =~ "readonly: frozen/contract.md needs a commit of the person"
   end
 
+  @tag scenario: "coding-loop/FR-256/S2"
+  test "ship: the push asks no recorded pass, the tree check runs before it", ctx do
+    hook = Path.join(ctx.tmp_dir, "pre-push")
+    File.write!(hook, "#!/bin/sh\necho precommit has no recorded pass; exit 1\n")
+    File.chmod!(hook, 0o755)
+
+    assert {{:ok, %{landed: [{"lane/one", _}]}}, _} = ship(ctx, ["lane/one"], [])
+
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "gatehouse.openspec.tree_check"} | &1])
+    assert {{:ok, report}, _} = ship(%{ctx | opts: red}, ["lane/two"], [])
+    assert %{landed: [], red: [{"lane/two", why}]} = report
+    assert why =~ "gatehouse.openspec.tree_check"
+  end
+
   # guards: landing/FR-010
   test "ship: a fresh clone gets its hooks", ctx do
     git(ctx.main, ["config", "--unset", "core.hooksPath"])
