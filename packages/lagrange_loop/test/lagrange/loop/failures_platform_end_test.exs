@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.FailuresPlatformEndTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Failures, Inbox, Limits, Retention}
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   # Withdrawals as stored before the runner marked its own.
   @withdrawn [
@@ -176,6 +176,29 @@ defmodule Lagrange.Loop.FailuresPlatformEndTest do
     assert decision.start == []
     assert {"c", wait} = List.keyfind(decision.waiting, "c", 0)
     assert wait =~ "x"
+    assert items(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-12496/S1"
+  test "a withdrawal the watch makes is its own whatever its reason reads", %{dir: dir} do
+    root = root!(dir)
+    commit = git!(root, ["rev-parse", "HEAD"])
+    attrs = %{repo_root: root, changes: ["c"], base: "main", kind: "code", commit: commit}
+    loop = Ash.create!(Loop, attrs, action: :start)
+
+    TaskRun
+    |> Ash.create!(
+      %{loop_id: loop.id, repo_root: root, change: "c", task: "1.1", branch: "loop/c"},
+      action: :start
+    )
+    |> Ash.update!(%{}, action: :park)
+
+    Ash.update!(loop, %{outcome: :waiting}, action: :finish)
+    assert [_run] = Inbox.withdraw_askless(root, 3600, later(loop, 120))
+
+    assert [%{data: %{"withdrawn" => _} = data} = event] = events(loop, "skipped")
+    assert Failures.class([%{event | data: %{data | "reason" => "a new one"}}]) == "transient"
+    assert tick(root).start == [["c"]]
     assert items(root) == []
   end
 
