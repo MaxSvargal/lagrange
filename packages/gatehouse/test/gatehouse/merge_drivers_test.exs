@@ -167,8 +167,7 @@ defmodule Gatehouse.MergeDriversTest do
     assert length(String.split(git!(repo, ~w(rev-list --parents -n 1 HEAD)))) == 3
   end
 
-  @tag scenario: "coding-loop/FR-358/S3"
-  @tag scenario: "landing/FR-017/S3"
+  @tag scenario: ["coding-loop/FR-358/S3", "landing/FR-017/S3"]
   test "text beside a generated region merges, and conflicts when both sides change it", ctx do
     page = &"#{&1}\n<!-- ash-derived:start -->\n#{&2}\n<!-- ash-derived:end -->\n#{&3}\n"
     repo = repo(ctx.tmp_dir, "*.md merge=regenerate\n", %{"p.md" => page.("top", "old", "end")})
