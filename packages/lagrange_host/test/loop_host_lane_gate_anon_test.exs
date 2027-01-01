@@ -218,6 +218,30 @@ exec "$@"
     assert out =~ "precommit ran", out
   end
 
+  @tag scenario: "deployment/FR-12301/S2"
+  test "one odd run of a kind holds no run of a new gate of it off, two do", %{tmp_dir: dir} do
+    File.mkdir_p!(logs(dir))
+    gate = "files:test/a_test.exs"
+
+    row = fn {anon, n} ->
+      "1764900000\tdemo\tfiles:test/b#{n}_test.exs\tt\t0\t19000\t#{anon}\t10\t20\t0\t0\tfiles\n"
+    end
+
+    kind = fn odd ->
+      rows = List.duplicate(18_369, odd) ++ List.duplicate(3300, 19 - odd)
+      File.write!(Path.join(logs(dir), "runs.tsv"), rows |> Enum.with_index() |> Enum.map(row))
+      entry(dir, [gate])
+    end
+
+    {out, 75} = kind.(2)
+    assert out =~ "under the peak 18369 MB of demo #{gate}", out
+    refute started?(dir), out
+
+    {out, _} = kind.(1)
+    refute out =~ "under the peak", out
+    assert started?(dir), out
+  end
+
   @tag scenario: ["deployment/FR-12307/S1", "deployment/FR-12307/S2"]
   test "a run cut before its end counts at the fallback of its gate at least", %{tmp_dir: dir} do
     cut = fn anon -> {6200, anon, "\t0\t-\tprecommit"} end
