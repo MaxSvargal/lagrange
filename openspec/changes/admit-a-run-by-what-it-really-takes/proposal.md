@@ -1,6 +1,6 @@
 ## Why
 
-MEASURED 2027-01-01 02:30 MSK on the loop host (64 cores, 64 GB, `lagrange-runs.slice` with 47104 MB of `memory.high`): 1 of 12 check seats was held and 18 light runs waited, up to 4 hours, with 23 GB of `MemAvailable` and a memory pressure of 0.01. The refusal read "17480 MB of its 47104 MB less the reserve 4096 MB and 16170 MB still due to admitted runs, under the 6144 MB of resher mix". Three counts were too high or could not be explained:
+MEASURED 2027-01-01 02:30 MSK on the loop host (64 cores, 64 GB, `lagrange-runs.slice` with 47104 MB of `memory.high`): 1 of 12 check seats was held and 18 light runs waited, up to 4 hours, with 23 GB of `MemAvailable` and a memory pressure of 0.01. The refusal read "17480 MB of its 47104 MB less the reserve 4096 MB and 16170 MB still due to admitted runs, under the 6144 MB of resher mix". Three counts of `slice_short` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1971`) were too high or could not be explained:
 
 - Four idle loops of 67 to 230 MB and one answer owed 7500 MB together, each the 1536 MB of a whole turn, though they waited on a gate or a model.
 - The first run of a kind with fewer than ten rows counted at the fixed 6144 MB, while the 95th percentile of all light runs of the same repository was about 1100 MB.
