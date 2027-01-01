@@ -29,9 +29,9 @@ memory floor and the pressure bounds SHALL stay as they are.
 - **THEN** it exits 75 with `less 5000 MB still due to admitted runs`
 
 #### Scenario: the first run of a kind counts as the repository's light runs {#deployment/FR-12301/S4}
-- **GIVEN** `MemAvailable` of 5000 MB, no row of `precommit`, and ten whole `files` runs of 1100 MB beside cut ones and a prepush
+- **GIVEN** `MemAvailable` of 9000 MB, no row of `precommit`, and ten whole light runs of 5200 MB beside a cut one of 5000 MB and a heavy step
 - **WHEN** a `precommit` bundle arrives with a seat free
-- **THEN** it exits 75 with `under the peak 1100 MB`; with nine such rows, or for a prepush, it counts at the fallback; and where the kind's one row is a cut run it counts at 6144 MB
+- **THEN** it exits 75 with `under the peak 5200 MB`; with nine such rows it says 6144 MB, a heavy gate says 8192 MB, and a run of the kind of the cut one says 6144 MB
 
 ### Requirement: `deployment/FR-12307` - a run cut before its end counts at the fallback of its gate at least
 

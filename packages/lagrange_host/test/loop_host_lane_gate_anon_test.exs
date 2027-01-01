@@ -1,4 +1,4 @@
-# protects: deployment/FR-12301/S1 to S3, a lane-gate run and the growth still due of the admitted ones are counted at
+# protects: deployment/FR-12301/S1 to S4, a lane-gate run and the growth still due of the admitted ones are counted at
 # the anonymous memory, by a percentile one odd run does not move; deployment/FR-12302/S1 and S2, while a landing waits
 # for the host a lane claim of the account's other repositories is refused, for a bounded time; deployment/FR-12307/S1
 # to S3, a run cut before its end counts at the fallback of its gate at least, and one the host ended for memory is named
@@ -256,6 +256,32 @@ exec "$@"
 
     {out, 0} = entry(dir, ["stats", "--since", "2020-01-01"])
     assert out =~ ~r/^precommit: 2 runs, .*, 1 OOM-killed$/m, out
+  end
+
+  @tag scenario: "deployment/FR-12301/S4"
+  test "the first run of a kind counts as the light runs of its repository", %{tmp_dir: dir} do
+    File.mkdir_p!(logs(dir))
+
+    row = fn gate, anon, oom ->
+      kind = gate |> String.split(":") |> hd()
+      "1764900000\tdemo\t#{gate}\tt\t0\t9000\t#{anon}\t10\t20\t0\t#{oom}\t#{kind}\n"
+    end
+
+    # none of these is a light run that ended by itself
+    other = [row.("step:suite", 9000, 0), row.("files:test/b_test.exs", 5000, "-")]
+
+    for {[gate | _] = args, whole, peak} <- [
+          {["precommit"], 10, 5200},
+          {["precommit"], 9, 6144},
+          {["prepush", "--grant=orchestrator"], 10, 8192},
+          {["files:test/a_test.exs"], 10, 6144}
+        ] do
+      light = List.duplicate(row.("precommit-step:format", 5200, 0), whole)
+      File.write!(Path.join(logs(dir), "runs.tsv"), light ++ other)
+      {out, 75} = entry(dir, args)
+      assert out =~ "under the peak #{peak} MB of demo #{gate} plus the reserve 4096 MB", out
+      refute started?(dir), out
+    end
   end
 
   @tag scenario: "deployment/FR-12301/S3"

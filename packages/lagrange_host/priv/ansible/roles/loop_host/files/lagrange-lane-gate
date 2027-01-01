@@ -180,8 +180,9 @@
 #   runs leaves F MB, under the peak K MB of REPO GATE plus the reserve R MB; the host is busy" when F is under K plus
 #   LANE_GATE_MEM_RESERVE_MB (4096). K is the 95th percentile of the anon_mb (peak_mb where a row holds none) of the last
 #   20 rows of REPO and GATE in LANE_GATE_LOGS/runs.tsv, never the largest of three or more, else that of the last 40 of
-#   REPO and GATE's kind (a mix gate's task, `files`) once ten are recorded, else LANE_GATE_PEAK_MB_LIGHT (6144) for a
-#   light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a heavy one: the page cache in a peak goes back when another run
+#   REPO and GATE's kind (a mix gate's task, `files`) once ten are recorded, else for a light gate that of REPO's
+#   last 40 whole light runs once ten are recorded, or of the few of its kind, else LANE_GATE_PEAK_MB_LIGHT (6144) for
+#   a light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a heavy one: the page cache in a peak goes back when another run
 #   needs it (deployment/FR-12301). G sums over the admitted runs of the account's repositories their K less the anon of
 #   their unit's memory.stat, else its MemoryCurrent, each admitted/PID holding "GATE COST PID K UNIT". A heavy claim with --wait is not refused for either, as for the
 #   ceiling; an attached landing with --wait refused for the host waits as for seats, saying "place P, this landing
@@ -1812,12 +1813,13 @@ kind_of() {
     *) printf '%s' "$1" ;;
   esac
 }
-# The 95th percentile of the MB of the last N rows of REPO whose column C is KEY, a row's anon or, with none, its peak;
-# empty under MIN rows. Of three rows of a gate or more it is never the largest, so one odd run holds no later one off.
-# A run cut before its end (its OOM column holds `-` or a kill) shows what it had, not what it needs: FLOOR MB at least
-# (deployment/FR-12307).
+# The 95th percentile of the MB of the last N rows of REPO whose column C is KEY (C 0: whose gate matches KEY and that
+# ended by themselves), a row's anon or, with none, its peak; empty under MIN rows. Of three rows of a gate or more
+# it is never the largest, so one odd run holds no later one off. A run cut before its end (its OOM column holds `-` or a kill) shows what it had,
+# not what it needs: FLOOR MB at least (deployment/FR-12307).
 recorded_mb() {
-  awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" -v f="$5" '$2 == r && $c == k && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
+  awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" -v f="$5" '
+    $2 == r && (c ? $c == k : $3 ~ k && $11 !~ /^(-|[1-9])/) && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
     m = ($7 ~ /^[0-9]+$/ && $7 > 0) ? $7 : $6
     if ($11 ~ /^(-|[1-9])/ && m < f) m = f
     printf "%d\n", m }' "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null | tail -n "$3" | sort -n |
@@ -1825,12 +1827,18 @@ recorded_mb() {
       END { i = int(NR * 0.95 + 0.999999); if (c == 3 && NR >= 3 && i == NR) i--; if (NR >= min) print v[i] }'
 }
 # The memory in MB a run of GATE is counted at (deployment/FR-12301): the last 20 runs of REPO and GATE, else the last 40
-# of REPO and GATE's kind once ten are recorded, else the gate's fallback.
+# of REPO and GATE's kind once ten are recorded, for a light gate then the last 40 whole light runs of REPO once ten are
+# recorded, or the few of its kind when they took more, else the gate's fallback.
 expected_peak() {
-  local p f="$peak_heavy"
+  local p q f="$peak_heavy"
   ! light_gate "$1" || f="$peak_light"
   p="$(recorded_mb 3 "$1" 20 1 "$f")"
   [ -n "$p" ] || p="$(recorded_mb 12 "$(kind_of "$1")" 40 10 "$f")"
+  if [ -z "$p" ] && light_gate "$1"; then
+    p="$(recorded_mb 0 '^(precommit$|precommit-step:|files:|mix:)' 40 10 "$f")"
+    q="$(recorded_mb 12 "$(kind_of "$1")" 40 1 "$f")"
+    [ -z "$p" ] || [ "${q:-0}" -le "$p" ] || p="$q"
+  fi
   printf '%s' "${p:-$f}"
 }
 # The MB the admitted runs of the account's repositories may still take: each live one's expected memory less
