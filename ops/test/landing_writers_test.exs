@@ -10,7 +10,7 @@ defmodule Ops.LandingWritersTest do
 
   @root Path.expand("../..", __DIR__)
   @writes ~r{:refs/heads/(main|green|#\{base\})|HEAD:(refs/heads/)?(main|green)\b|:refs/heads/" <> base|"update-ref", "refs/heads/" <> base}
-  @checks ~r/Gatehouse\.Landing\.checks|Gatehouse\.Landing,|Steps\.landing/
+  @checks ~r/\bLanding\.checks\(|Gatehouse\.Landing,|Steps\.landing/
   @exceptions %{
     "packages/lagrange_loop/lib/lagrange/loop/train.ex" =>
       "pushes main only to a merge the land queue made after Steps.landing",
