@@ -241,9 +241,20 @@ defmodule Lagrange.Loop.Land do
     :ok
   end
 
+  # Any fetch in the repository moves `origin`'s ref while the grade runs, so the lease is a
+  # commit M contains; an `origin` past OLD is a moved base, and nothing is pushed over it.
   defp publish(root, base, m, old, push) when push in @pushing do
-    green? = push != :main
     lease = Git.commit(root, "refs/remotes/origin/" <> base) || old
+
+    if ancestor?(root, lease, old),
+      do: push_leased(root, base, m, old, lease, push),
+      else: :moved
+  end
+
+  defp publish(root, base, m, old, _), do: swap(root, base, m, old)
+
+  defp push_leased(root, base, m, old, lease, push) do
+    green? = push != :main
 
     leases =
       ["--force-with-lease=refs/heads/#{base}:#{lease}"] ++
@@ -265,8 +276,6 @@ defmodule Lagrange.Loop.Land do
           else: :moved
     end
   end
-
-  defp publish(root, base, m, old, _), do: swap(root, base, m, old)
 
   defp rebase(worktree, old) do
     if Gatehouse.OpenSpec.Land.Steps.rebased?(worktree, old),

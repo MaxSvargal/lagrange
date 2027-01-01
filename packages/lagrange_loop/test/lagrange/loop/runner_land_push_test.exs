@@ -75,6 +75,42 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     assert git!(ctx.origin, ["rev-parse", "main^1"]) == x
   end
 
+  @tag scenario: "coding-loop/FR-032/S5"
+  test "a base another process fetched during the grade is a moved base; its landing stays",
+       ctx do
+    test = self()
+    other = Path.join(ctx.dir, "other")
+    git!(ctx.dir, ["clone", "-q", ctx.origin, other])
+    old = git!(ctx.origin, ["rev-parse", "main"])
+
+    grade = fn wt ->
+      send(test, {:graded, git!(wt, ["rev-parse", "HEAD~1"])})
+
+      if git!(ctx.origin, ["rev-parse", "main"]) == old do
+        File.write!(Path.join(other, "o.txt"), "o")
+        git!(other, ["add", "-A"])
+        git!(other, ["commit", "-q", "-m", "other landing"])
+        git!(other, ["push", "-q", "origin", "main"])
+        git!(ctx.root, ["fetch", "-q", "origin"])
+      end
+
+      %{passed: true, findings: []}
+    end
+
+    assert {:ok, m} =
+             Land.land(ctx.root, ctx.wt, "loop/c/x", "main",
+               subject: "c",
+               grade: grade,
+               push: :main
+             )
+
+    x = git!(other, ["rev-parse", "HEAD"])
+    assert_received {:graded, ^old}
+    assert_received {:graded, ^x}
+    assert git!(ctx.origin, ["rev-parse", "main"]) == m
+    assert git!(ctx.origin, ["rev-parse", "main^1"]) == x
+  end
+
   describe "coding-loop/FR-600" do
     @req "x/FR-#{200 + 1}"
     @spec_text """
