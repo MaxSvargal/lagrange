@@ -30,6 +30,7 @@ defmodule Ops.LandTest do
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "$GATEHOUSE_ACTOR" "$*" >> "#{dir}/mix.log"
     if [ "$1" = "${STUB_FAIL:-}" ]; then echo "$1 is red"; exit 1; fi
+    if [ "$1" = "${STUB_LOST:-}" ]; then echo "$1 was ended for memory"; exit 75; fi
     if [ "$1" = compile ] && [ -f red.txt ]; then echo "compile is red"; exit 1; fi
     if [ "$1" = test ] && [ -f chain-red.txt ]; then
       echo "** (Postgrex.Error) ERROR 42703 (undefined_column) column \"tenant_id\" does not exist"
@@ -123,6 +124,16 @@ defmodule Ops.LandTest do
     assert gates(ctx) == ["check"]
     assert String.trim(rev(ctx.origin, "main")) == before
     assert String.trim(rev(ctx.origin, "green")) == before
+  end
+
+  @tag subject: "Ops.Land.run/3"
+  test "a gate that ended with no verdict asks for the same command, not for a fix", ctx do
+    lost = Keyword.update!(ctx.opts, :env, &[{"STUB_LOST", "check"} | &1])
+
+    assert {{:error, message}, _} = land(%{ctx | opts: lost}, ["lane/one"])
+    assert message =~ "`mix check` exited 75"
+    assert message =~ "with no verdict; run this command again"
+    refute message =~ "fix:"
   end
 
   @tag scenario: "coding-loop/FR-249/S2"
@@ -347,6 +358,22 @@ defmodule Ops.LandTest do
     refute git(ctx.origin, ["ls-tree", "--name-only", "main"]) =~ "red.txt"
     assert [row] = log |> File.read!() |> String.split("\n", trim: true)
     assert row =~ "land lane/one"
+  end
+
+  @tag scenario: "coding-loop/FR-256/S6"
+  test "ship: a step that ended with no verdict is no red of the branch", ctx do
+    for step <- ["compile", "gatehouse.static", "gatehouse.openspec.tree_check"] do
+      lost = %{ctx | opts: Keyword.update!(ctx.opts, :env, &[{"STUB_LOST", step} | &1])}
+
+      assert {{:ok, %{red: [], landed: [], lost: [{"lane/one", why}]} = report}, _} =
+               ship(lost, ["lane/one"], [])
+
+      assert why =~ "`mix #{step}"
+      assert why =~ "exited 75"
+
+      assert Ops.Ship.format(report) =~
+               "no verdict: lane/one, run `mix lagrange.ship lane/one` again"
+    end
   end
 
   @tag scenario: "gates/FR-1992/S3"

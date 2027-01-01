@@ -41,6 +41,7 @@ defmodule Ops.Ship do
           landed: [{String.t(), String.t()}],
           conflicted: [{String.t(), [String.t()]}],
           red: [{String.t(), String.t()}],
+          lost: [{String.t(), String.t()}],
           full: String.t() | nil,
           doubled: [{String.t(), [String.t()]}]
         }
@@ -67,7 +68,7 @@ defmodule Ops.Ship do
 
     with :ok <- fetch(ctx),
          :ok <- known(root, branches) do
-      empty = %{landed: [], conflicted: [], red: [], full: nil, doubled: []}
+      empty = %{landed: [], conflicted: [], red: [], lost: [], full: nil, doubled: []}
       report = Enum.reduce(branches, empty, &ship(ctx, &1, &2))
       remove(ctx)
       {:ok, %{report | full: full(ctx, report.landed)}}
@@ -79,6 +80,10 @@ defmodule Ops.Ship do
   def format(report) do
     landed = for {branch, sha} <- report.landed, do: "landed: #{branch} at #{sha}"
     red = for {branch, why} <- report.red, do: "red: #{branch}\n" <> indent(why)
+
+    lost =
+      for {branch, why} <- report.lost,
+          do: "no verdict: #{branch}, run `mix lagrange.ship #{branch}` again\n" <> indent(why)
 
     conflicted =
       case report.conflicted do
@@ -108,7 +113,7 @@ defmodule Ops.Ship do
             "doubled: #{branch} also did #{Enum.join(tasks, ", ")}, which main landed first: " <>
               "keep main's, drop the branch's copy"
 
-    Enum.join(landed ++ doubled ++ red ++ conflicted ++ full, "\n")
+    Enum.join(landed ++ doubled ++ red ++ lost ++ conflicted ++ full, "\n")
   end
 
   defp ship(ctx, branch, report, tries \\ 2) do
@@ -147,6 +152,9 @@ defmodule Ops.Ship do
 
       {:red, message} ->
         red(report, branch, message)
+
+      {:lost, message} ->
+        %{report | lost: report.lost ++ [{branch, message}]}
 
       {:error, message} ->
         red(report, branch, message)
@@ -216,19 +224,13 @@ defmodule Ops.Ship do
     end
   end
 
-  defp regenerate(ctx, main) do
-    case MergeDrivers.regenerate(ctx.dir, main, ctx.env) do
-      :ok -> :ok
-      {_red_or_lost, message} -> {:red, message}
-    end
-  end
+  defp regenerate(ctx, main), do: MergeDrivers.regenerate(ctx.dir, main, ctx.env)
 
-  defp ash_sections(ctx) do
-    case MergeDrivers.ash_sections(ctx.dir, ctx.env) do
-      :ok -> :ok
-      {_red_or_lost, message} -> {:red, message}
-    end
-  end
+  defp ash_sections(ctx), do: MergeDrivers.ash_sections(ctx.dir, ctx.env)
+
+  # A child that ended with no verdict says nothing of the branch (`landing/FR-014`).
+  defp failed(status, message),
+    do: {if(StaticCheck.lost?(status), do: :lost, else: :red), message}
 
   defp deps(ctx, main) do
     case Land.deps(ctx.mix, ctx.dir, main, ctx.env) do
@@ -245,8 +247,10 @@ defmodule Ops.Ship do
         :ok
 
       status ->
-        {:red,
-         "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
+        failed(
+          status,
+          "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"
+        )
     end
   end
 
@@ -294,7 +298,10 @@ defmodule Ops.Ship do
         {:red, "#{branch} leaves files that do not parse:\n" <> StaticCheck.format(found)}
 
       status ->
-        {:red, "`mix gatehouse.static` exited #{status} for #{branch}; its output is above"}
+        failed(
+          status,
+          "`mix gatehouse.static` exited #{status} for #{branch}; its output is above"
+        )
     end
   end
 
@@ -303,8 +310,11 @@ defmodule Ops.Ship do
     args = ["gatehouse.openspec.tree_check", "HEAD", "--base", main]
 
     case Land.run_mix(ctx.mix, ctx.dir, args, ctx.env) do
-      0 -> :ok
-      status -> {:red, "`mix #{Enum.join(args, " ")}` exited #{status}; its output is above"}
+      0 ->
+        :ok
+
+      status ->
+        failed(status, "`mix #{Enum.join(args, " ")}` exited #{status}; its output is above")
     end
   end
 
@@ -313,7 +323,7 @@ defmodule Ops.Ship do
     case Gatehouse.Landing.guards(ctx.dir, main, ctx.mix, Land.child_env(ctx.env)) do
       :ok -> :ok
       {:error, found} -> {:red, "#{branch} changes protected paths:\n" <> found}
-      {:lost, out} -> {:red, "the guards gave no verdict on #{branch}:\n" <> out}
+      {:lost, out} -> {:lost, "the guards gave no verdict on #{branch}:\n" <> out}
     end
   end
 
