@@ -38,6 +38,7 @@ defmodule Lagrange.Loop.Verdict do
   @deps_fetch ~r/reference is not a tree|not our ref/
   @template_red ~r{the test template does not build(?: at (\S+\.exs))?}
   @template_lost "** (DBConnection.ConnectionError) the test template build lost its database"
+  @memory_end ~r/^lane-gate: seat \d+ of \S+ ended for memory, /m
   @named [
     disk: ~r/No space left on device|\benospc\b/i,
     port: ~r/eaddrinuse|address already in use/i,
@@ -69,6 +70,10 @@ defmodule Lagrange.Loop.Verdict do
   @spec template_lost?(String.t()) :: boolean()
   def template_lost?(log), do: log =~ @template_lost
 
+  @doc "True when `log` holds the lane gate's line of a run the host ended for memory (`deployment/FR-12307`)."
+  @spec memory_end?(String.t()) :: boolean()
+  def memory_end?(log), do: log =~ @memory_end
+
   @doc "The owner and cause of `run`; a passed run is `{:code, \"green\"}`."
   @spec classify(run()) :: {owner(), String.t()}
   def classify(run) do
@@ -79,6 +84,9 @@ defmodule Lagrange.Loop.Verdict do
     cond do
       run[:passed] == true or (run[:exit] == 0 and Map.get(run, :failing, []) == []) ->
         {:code, "green"}
+
+      memory_end?(log) ->
+        {:harness, "oom-137"}
 
       log =~ "on the base branch" ->
         {:base_red, "base-red"}
