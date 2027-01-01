@@ -8,11 +8,11 @@
 
 ## 2. A round cap per coder turn (target: no reading run past 32 rounds)
 
-- [ ] 2.1 Write `coding-loop/FR-1650/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` over the scripted agent. Then add `Stream.progress?/1`, the `idle_rounds:` setting in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, the round counter, message and `:rounds` wall in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and `Prompt.rounds_message/1` (design D2, D3). Verify: the test file green on 178. {tokens: 90000} {tier: standard}
-  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- an edit does not set the count back; S5 finds a round message in a working turn.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` (`coding-loop/FR-1650/S5`).
-  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- the grace halt is skipped; S4 finds the turn running on.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` (`coding-loop/FR-1650/S4`).
+- [x] 2.1 Write `coding-loop/FR-1650/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs` over the scripted agent. Then add `Stream.progress?/1`, the `idle_rounds:` setting in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, the round counter, message and `:rounds` wall in `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and `Prompt.rounds_message/1` (design D2, D3). Verify: the test file green on 178. {tokens: 90000} {tier: standard}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn.ex:376 -- an edit does not set the count back; S5 finds a round message in a working turn.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs:198 -- an edit sets the rounds back, so a working turn never meets the cap (`coding-loop/FR-1650/S5`).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn.ex:335 -- the grace halt is skipped; S4 finds the turn running on.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/cheap_sessions_test.exs:173 -- a turn that keeps reading past the grace halts and continues fresh (`coding-loop/FR-1650/S4`).
 
 ## 3. Quiet tools in the slot (target: 0 polls of output files and 0 reads of the whole `tasks.md`)
 
