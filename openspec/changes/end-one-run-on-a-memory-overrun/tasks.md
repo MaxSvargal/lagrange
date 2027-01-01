@@ -2,12 +2,13 @@
 
 - [x] 1.1 Judge `lagrange-runs.slice` and not the user manager, order the slice's units for a kill, and class a collected unit's oom end as the platform's (`deployment/FR-9391`, `coding-loop/FR-12291`). {tier: standard}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/crashes.ex -- drop the 'oom-kill' pattern
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs "a collected unit that memory pressure ended is a platform end": left nil, right "platform"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs -- a collected unit that memory pressure ended is a platform end: left nil, right "platform"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/limits.ex -- drop `OOMScoreAdjust=500` from `unit_args/0`
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_slice_test.exs "a run unit lives in the run slice and the watch unit does not": the call lacks `-p OOMScoreAdjust=500`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_slice_test.exs -- a run unit lives in the run slice and the watch unit does not: the call lacks `-p OOMScoreAdjust=500`
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/slices.yml -- drop the user manager's drop-in; S1 of `loop_host_watch_floor_test.exs` fails (not run: a local play refuses on 178).
 - [x] 1.2 Refuse a lane-gate claim without room in the slice (`deployment/FR-9392`). {tier: standard}
-  Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- count `inactive_file` as used in `slice_short`; S1 of `loop_host_lane_gate_mem_pressure_test.exs` refuses at 10144 MB (seen on the extracted function; the test is not run: a local play refuses on 178).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- count `inactive_file` as used in `slice_room` (run on 2027-01-01 on a Mac, which no role converges)
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs -- S1 a run slice without room for the peak refuses, with room it runs: 9143 MB of room where 10143 are right
 - [x] 1.3 Start answers and loops by one reading of the host's memory, answers first (`coding-loop/FR-12466`). {tier: standard}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `deliveries/5` takes the free turns and not the starts the memory pays for
   Caught-by: packages/lagrange_loop/test/lagrange/loop/delivery_share_test.exs -- the host's memory pays for the answers first, then for the loops
