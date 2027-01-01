@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
-  # protects: coding-loop/FR-1992, coding-loop/FR-1993, coding-loop/FR-2046 and
+  # protects: coding-loop/FR-1992, coding-loop/FR-1993, coding-loop/FR-2046, coding-loop/FR-12500 and
   # coding-loop/FR-2047, a run whose unit is gone ends, keeps its work and
   # frees its slot; a live run silent past the silence bound with no agent
   # ends even under the load hold; each such end opens one orchestrator item
@@ -198,6 +198,66 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
 
       Lock.heartbeat(Store.dir(root), lock, %{"branch" => run.branch})
       tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == :failed
+    end
+
+    # A run silent past the turn bound whose branch is queued by this process.
+    defp landing!(dir, silent_stop_after) do
+      root =
+        repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: #{silent_stop_after}]")
+
+      pool = pool(dir)
+      %{loop: loop, unit: unit, slot: slot, run: run} = holder!(root, pool)
+      stub = systemctl!(dir, [unit])
+      paused!(root)
+      {:ok, entry} = Queue.enqueue(slot, run.branch, change: "c", lane: slot, owner: true)
+      beat = [start: :unit, path: stub.bin, slots: pool, cgroups: cgroup!(dir, [])]
+      %{root: root, loop: loop, beat: beat, entry: entry}
+    end
+
+    @tag scenario: "coding-loop/FR-12500/S1"
+    test "is left alone past the turn bound while its own landing lives", %{dir: dir} do
+      %{root: root, loop: loop, beat: beat} = landing!(dir, 3600)
+
+      # Waiting between two tries, no lander holds the queue.
+      tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+
+      {:ok, lock} = Lock.take(Store.dir(root))
+      Lock.heartbeat(Store.dir(root), lock, %{"branch" => hd(Queue.queue(root))["branch"]})
+      tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+      assert items("run_ended") == []
+    end
+
+    @tag scenario: "coding-loop/FR-12500/S2"
+    test "ends past the silence bound though its own landing lives", %{dir: dir} do
+      %{root: root, loop: loop, beat: beat} = landing!(dir, -1)
+
+      tick(root, beat)
+
+      assert Ash.get!(Loop, loop.id).outcome == :failed
+      assert [%{data: %{"reason" => reason}}] = events(loop, "unit_stopped")
+      assert reason =~ "over the silence bound"
+    end
+
+    @tag scenario: "coding-loop/FR-12500/S3"
+    test "ends at the turn bound when the process that queued it is gone", %{dir: dir} do
+      %{root: root, loop: loop, beat: beat, entry: entry} = landing!(dir, 3600)
+      Store.replace(Store.dir(root), %{entry | "owner" => %{"pid" => "999999", "started" => "x"}})
+
+      tick(root, beat)
+
+      assert Ash.get!(Loop, loop.id).outcome == :failed
+    end
+
+    @tag scenario: "coding-loop/FR-12500/S3"
+    test "ends at the turn bound when only another run is queued", %{dir: dir} do
+      %{root: root, loop: loop, beat: beat, entry: entry} = landing!(dir, 3600)
+      Store.replace(Store.dir(root), %{entry | "branch" => "loop/other/12345678"})
+
+      tick(root, beat)
+
       assert Ash.get!(Loop, loop.id).outcome == :failed
     end
 

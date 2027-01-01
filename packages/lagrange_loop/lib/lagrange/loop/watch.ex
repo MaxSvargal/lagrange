@@ -3504,7 +3504,8 @@ defmodule Lagrange.Loop.Watch do
       silent > bound and is_map_key(GateWait.open(now), loop.id) ->
         nil
 
-      silent > bound and not turn_waits?(events, now) and not agent?(unit, path, cgroups) ->
+      silent > bound and not turn_waits?(events, now) and not landing?(loop) and
+          not agent?(unit, path, cgroups) ->
         "no record for #{silent} s, over the turn bound of #{bound} s, and no agent process"
 
       silent > bound and silenced?(silent, Config.silent_stop_after(config), events, now) and
@@ -3518,17 +3519,29 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # `coding-loop/FR-10474`: a run queued behind another branch's live landing waits for it
-  # however long that takes; the landing's own run is judged by its own records.
+  # however long that takes.
   defp behind_landing?(root, run) do
     case Queue.status(root) do
       %{lander: %{} = lander, queue: queue} ->
-        mine = Enum.find(queue, &String.ends_with?(&1["branch"], "/" <> run))
-        mine != nil and mine["branch"] != lander["branch"] and Queue.Lock.live?(mine["owner"])
+        mine = own_entry(queue, run)
+        mine != nil and mine["branch"] != lander["branch"]
 
       _no_lander ->
         false
     end
   end
+
+  # `coding-loop/FR-12500`: a run's own landing, waiting or running, records no event; it is
+  # judged by the silence bound alone while the process that queued it lives.
+  defp landing?(loop),
+    do: own_entry(Queue.queue(loop.repo_root), String.slice(loop.id, 0, 8)) != nil
+
+  defp own_entry(queue, run),
+    do:
+      Enum.find(
+        queue,
+        &(String.ends_with?(&1["branch"], "/" <> run) and Queue.Lock.live?(&1["owner"]))
+      )
 
   # `coding-loop/FR-1993`: the load hold excuses a silent run only up to the
   # silence bound; a usage-limit wait still excuses it until its `limit_until`.
