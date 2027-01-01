@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The lane gate charges a loop that polls for a seat or the land lock no growth, as `Gatehouse.HeavyRun.Room` does (`testing/FR-12282`): on 2027-01-01 six loops owed 3.8 GB while landings waited. Converge the check hosts, then the loop hosts, to apply it.
 - One odd run no longer sets the memory of its kind's next gate: the lane gate leaves the largest of three rows or more out for a kind and for the repository's light runs too (`deployment/FR-12301`). Converge the check hosts to apply it.
 - `lagrange-prepush` asks its heavy queue with the toolchain's `mix` (`deployment/FR-580`): behind the `lagrange-mix` shim the run id went to stderr, so each start queued a ticket and also ran here, and on 2027-01-01 the ticket twice removed the live run's files and a proof of main ended red with no step run. An admitted ticket leaves the files of a live run of its commit alone (`deployment/FR-393`). Converge the loop and check hosts to apply it.
 - The lane gate charges idle loops and answers the growth that can come at once, as `Gatehouse.HeavyRun.Room` does, where five of them held off every claim of a slice with 13 GB free (`testing/FR-12282`). Converge the check hosts, then the loop hosts, to apply it.

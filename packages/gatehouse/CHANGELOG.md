@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A loop or answer unit that waits, its VM beside a `sleep` that polls for a gate or the land lock, owes the run slice no growth: its next turn asks for room itself (`testing/FR-12282`). The loop hosts need the new runtime for it.
 - Idle loop and answer units owe only the growth that can come at once: their largest shortfalls, one more of them than units that hold a turn's memory, or all of them less the reserve when that is more, where each idle loop was charged a whole turn (`testing/FR-12282`). The loop hosts need the new runtime for it.
 - `tests: [quarantine_ceiling: :fail]` makes the `quarantine` step fail on a count over the suite's row, and name the tests; `:report`, the default, prints it as before (`testing/FR-12289`).
 - The commit gate refuses a checkout that tracks `assets/package.json` and has no `assets/node_modules` before it runs a step, names `npm ci --prefix assets` and records no verdict (`testing/FR-1839`): the red a step gave for it stayed on the tree after the install.

@@ -1879,25 +1879,41 @@ admitted_units() {
     done
   done
 }
+# Whether the unit at DIR waits: its one VM, a `sleep` that polls and at most the shells and the client of a gate.
+unit_waits() {
+  local p c vms=0 polls=0
+  while read -r p; do
+    c=""
+    read -r c 2> /dev/null < "$proc_root/$p/comm" || return 1
+    case "$c" in
+      beam.smp) vms=$((vms + 1)) ;;
+      sleep) polls=1 ;;
+      erl_child_setup | inet_gethost | bash | sh | flock | ssh | tee) ;;
+      *) return 1 ;;
+    esac
+  done 2> /dev/null < "$1/cgroup.procs" || return 1
+  [ "$vms$polls" = 11 ]
+}
 # The MB the loops, answers and lanes in the slice at DIR may still take at once, beside a reserve of RESERVE MB: a live
 # unit is short of the median of its kind by the anon it lacks, a loop and an answer one kind that counts the 1536 MB of
-# a turn at least. A turn that starts asks for room itself, so a kind owes its largest shortfalls, one more of them than
-# it has units at that memory, or all of them less RESERVE, so that all together never pass the limit. It is the reading of
+# a turn at least. A turn that starts asks for room itself, so a loop or an answer that waits owes nothing, and a kind owes
+# its largest shortfalls, one more of them than it has units at that memory, or all of them less RESERVE. It is the reading of
 # Gatehouse.HeavyRun.Room (testing/FR-12282); a seat's run counts in growth_due.
 units_due() {
-  local d a k
+  local d a k w
   for d in "$1"/lagrange-loop-*.service "$1"/lagrange-answer-*.service "$1"/lane-*.service; do
     a="$(sed -n 's/^anon //p' "$d/memory.stat" 2> /dev/null || true)"
-    k=1536
-    case "${d##*/}" in lane-*) k=0 ;; esac
-    if [ "${a:-0}" -gt 0 ]; then printf '%d %d\n' "$k" $((a / 1048576)); fi
-  done | sort -k1,1n -k2,2n | awk -v r="$2" '{ v[$1, n[$1]++] = $2 }
+    [ "${a:-0}" -gt 0 ] || continue
+    k=1536 w=0
+    case "${d##*/}" in lane-*) k=0 ;; *) ! unit_waits "$d" || w=1 ;; esac
+    printf '%d %d %d\n' "$k" $((a / 1048576)) "$w"
+  done | sort -k1,1n -k2,2n | awk -v r="$2" '{ w[$1, n[$1] + 0] = $3; v[$1, n[$1]++] = $2 }
     END {
       for (k in n) {
         m = v[k, int(n[k] / 2)]; if (m < k + 0) m = k + 0
-        s = b = 0
-        for (low = 0; low < n[k] && v[k, low] < m; low++) s += m - v[k, low]
-        for (i = 0; i < low && i <= n[k] - low; i++) b += m - v[k, i]
+        s = b = c = 0
+        for (low = 0; low < n[k] && v[k, low] < m; low++) if (!w[k, low]) s += m - v[k, low]
+        for (i = 0; i < low && c <= n[k] - low; i++) if (!w[k, i]) { b += m - v[k, i]; c++ }
         t += (b > s - r) ? b : s - r
       }
       printf "%d", t }'
