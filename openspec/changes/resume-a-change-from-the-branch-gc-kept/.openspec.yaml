@@ -1,6 +1,6 @@
 schema: lagrange-minimal
 created: 2027-01-01
-status: draft
+status: approved
 level: process
 skip_specs: false
 depends_on: []
