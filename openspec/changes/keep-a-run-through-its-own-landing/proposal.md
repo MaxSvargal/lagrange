@@ -2,7 +2,7 @@
 
 On 2027-01-01 the watch of the product loop ended finished runs while they landed, and the change was done and graded again. Run 99b58751 recorded `gate_run` at 14:47:21 and `inherited_red` at 14:47:25, then nothing, and at 15:18:43 got `unit_stopped` and `orphaned`: "no record for 1861 s, over the turn bound of 1800 s, and no agent process". Runs 86fbba05, 8ed3544d and 029cb045 ended the same way, and change 51 was graded three times.
 
-A landing records no event through merge, sections, static checks, grade, push and the pre-push hook, each of which may wait for a seat, and neither does the wait between two tries. `coding-loop/FR-10474` excuses only a run behind another branch's live lander.
+A landing records no event through merge, sections, static checks, grade, push and the pre-push hook, each of which may wait for a seat, and neither does the wait between two tries. `coding-loop/FR-10474` excuses only a run behind another branch's live lander (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:3537`).
 
 ## What Changes
 

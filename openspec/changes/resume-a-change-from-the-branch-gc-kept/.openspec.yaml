@@ -8,4 +8,4 @@ blast_radius: contained
 autonomy: attended
 stream: loop
 origin: agent
-metric: false_run_ends lower
+metric: finished_tasks_redone_after_a_restart lower
