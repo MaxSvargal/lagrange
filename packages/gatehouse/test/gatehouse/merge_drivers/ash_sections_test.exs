@@ -80,7 +80,7 @@ defmodule Gatehouse.MergeDrivers.AshSectionsTest do
 
     git(repo, ~w(config user.email t@example.com))
     git(repo, ~w(config user.name t))
-    MergeDrivers.register(repo, "tasks_merge.exs")
+    MergeDrivers.register(repo, Path.expand("../../../priv/tasks_merge.exs", __DIR__))
     git(repo, ~w(branch -q other))
     File.write!(Path.join(repo, @contract), section.("ours"))
     git(repo, ~w(commit -qam ours))

@@ -129,12 +129,13 @@ defmodule Lagrange.Workspace.MixProject do
     # coding-loop/FR-961: rehearsal records, the side that names the merged tree.
     tasks = "elixir packages/gatehouse/priv/tasks_merge.exs %O %A %B %P %L"
     record = "elixir packages/gatehouse/priv/record_merge.exs %O %A %B %P"
+    regenerate = "elixir packages/gatehouse/priv/regenerate_merge.exs %O %A %B"
 
     for {key, value} <- [
           {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
           {"merge.tasks.driver", tasks},
           {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
-          {"merge.regenerate.driver", "cp %O %A"},
+          {"merge.regenerate.driver", regenerate},
           {"merge.record.name", "generated records, the side that names the merged tree"},
           {"merge.record.driver", record},
           {"merge.po.name", "gettext catalogs, by msgctxt and msgid"},
@@ -144,7 +145,7 @@ defmodule Lagrange.Workspace.MixProject do
     end
 
     Mix.shell().info(
-      "git merge.tasks -> #{tasks}; merge.regenerate -> cp %O %A; merge.record -> #{record}"
+      "git merge.tasks -> #{tasks}; merge.regenerate -> #{regenerate}; merge.record -> #{record}"
     )
   end
 end

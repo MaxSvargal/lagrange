@@ -9,6 +9,7 @@ defmodule Gatehouse.MergeDriversTest do
   # protects: coding-loop/FR-358
   # protects: coding-loop/FR-2690
   # protects: coding-loop/FR-2691
+  # protects: landing/FR-017
   use ExUnit.Case, async: true
 
   alias Gatehouse.MergeDrivers
@@ -167,6 +168,21 @@ defmodule Gatehouse.MergeDriversTest do
   end
 
   @tag scenario: "coding-loop/FR-358/S3"
+  @tag scenario: "landing/FR-017/S3"
+  test "text beside a generated region merges, and conflicts when both sides change it", ctx do
+    page = &"#{&1}\n<!-- ash-derived:start -->\n#{&2}\n<!-- ash-derived:end -->\n#{&3}\n"
+    repo = repo(ctx.tmp_dir, "*.md merge=regenerate\n", %{"p.md" => page.("top", "old", "end")})
+    commit(repo, "a", %{"p.md" => page.("top of a", "a", "end")})
+    commit(repo, "c", %{"p.md" => page.("top of c", "c", "end")})
+    commit(repo, "b", %{"p.md" => page.("top", "b", "end of b")})
+
+    assert {_, 0} = git(repo, ~w(merge -q --no-edit a))
+    assert File.read!(Path.join(repo, "p.md")) == page.("top of a", "old", "end of b")
+
+    assert {_, 1} = git(repo, ~w(merge -q --no-edit c))
+    assert git!(repo, ["diff", "--name-only", "--diff-filter=U"]) == "p.md"
+  end
+
   test "a regenerate path with no writer fails naming it", %{tmp_dir: dir} do
     repo = repo(dir, "gen.txt merge=regenerate\n", %{"gen.txt" => "a\n"})
     before = git!(repo, ~w(rev-parse HEAD))

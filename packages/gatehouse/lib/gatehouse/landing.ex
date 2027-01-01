@@ -9,7 +9,7 @@ defmodule Gatehouse.Landing do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.StaticCheck
+  alias Gatehouse.{MergeDrivers, StaticCheck}
 
   @unset ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @located ~r{((?:[\w.@-]+/)*[\w.@-]+\.(?:exs?|heex|eex|ya?ml|json|md|tsv|sh|js|ts|css))\b:?(\d+)?}
@@ -94,11 +94,17 @@ defmodule Gatehouse.Landing do
   The `readonly` and `test_integrity` steps over the range from `base` to the
   head of `dir`, run by the executable `mix` as an agent's work whoever lands
   it (`landing/FR-012`): `:ok`, `{:error, text}`, a line per finding with
-  its guard and path, or `{:lost, output}` without a verdict.
+  its guard and path, or `{:lost, output}` without a verdict. The generated files
+  stand as `base` holds them first (`Gatehouse.MergeDrivers.put_back/3`), so the
+  caller runs their writers after it.
   """
   @spec guards(Path.t(), String.t(), String.t(), [{String.t(), String.t() | nil}]) ::
           :ok | {:error | :lost, String.t()}
   def guards(dir, base, mix, env) do
+    with :ok <- MergeDrivers.put_back(dir, base, env), do: judge(dir, base, mix, env)
+  end
+
+  defp judge(dir, base, mix, env) do
     env =
       env
       |> List.keystore("GATEHOUSE_BASE", 0, {"GATEHOUSE_BASE", base})

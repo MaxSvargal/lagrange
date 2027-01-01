@@ -1,7 +1,8 @@
 defmodule Gatehouse.HotfixLand do
   @moduledoc """
   Lands the checked-out hotfix branch on a remote's `main` without the gates,
-  as the owner's standing grant for hotfixes allows: merge the remote's main,
+  as the owner's standing grant for hotfixes allows: merge the remote's main, judge the
+  range with its generated files as main has them and rewrite those (`landing/FR-017`),
   compile, commit the regenerated Ash sections (`gates/FR-2000`), run the static steps on the merged tree (`gates/FR-1992`), run the tests the branch's diff reaches when asked, rehearse the loop
   when the `loop.rehearsal` step rejects the tree, check the tree's OpenSpec ids
   and statuses, then push fast-forward (`mix gatehouse.hotfix.land`,
@@ -9,8 +10,7 @@ defmodule Gatehouse.HotfixLand do
 
   With branches named it lands them as one batch from a clean clone
   (`landing/FR-009`): on a detached `main` it merges each branch, a branch that
-  conflicts skipped and named, rewrites the `merge=regenerate` files by their
-  `merge_writers:`, formats, and runs the same checks once over all of them. A
+  conflicts skipped and named, formats, and runs the same checks once over all of them. A
   `main` that moved is merged and proved again, three times in all. A batch that
   is red is merged again one branch at a time, and the branch that turns it red is
   left out (`landing/FR-011`). A step without a verdict, for want of room or by a
@@ -41,7 +41,7 @@ defmodule Gatehouse.HotfixLand do
   ]
   @steps ~w(clean fetch batch merge deps guards regenerate compile format ash_sections static openspec
             tests rehearse refetch tree_check push prove)a
-  @batch ~w(batch deps regenerate format openspec prove)a
+  @batch ~w(batch deps format openspec prove)a
   @proofs ~w(deps guards regenerate compile format ash_sections static openspec)a
   # What a merge of other files cannot turn red.
   @by_file ~w(format ash_sections static)a
