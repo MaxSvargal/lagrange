@@ -119,6 +119,8 @@
       "ops/baselines/memory.tsv" => "mix gatehouse.memory --write"
     }
   ],
+  # The steps a lane's `mix gatehouse.handback --quick` adds to compile, format and Credo (gates/FR-2003).
+  handback: [quick: ["source_rules", "text", "migrations.check", "check_comments"]],
   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
   memory: [baseline: "ops/baselines/memory.tsv"],
   # A step declares what it reads, or is in this shrinking baseline (gates/FR-032).
