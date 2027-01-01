@@ -63,13 +63,14 @@ defmodule LagrangeTestKit.ObjectStore do
     """
   end
 
-  @doc "`env` with the container's endpoints, started if need be; `env` as it is when that fails."
-  @spec container(map()) :: map()
-  def container(env) do
-    with {:ok, _} <- ensure_container(),
-         {:ok, s3} <- port("3900/tcp"),
-         {:ok, admin} <- port("3903/tcp"),
-         :ok <- ready(admin) do
+  @doc "`env` with the endpoints of the container `name`, started if need be; `env` as it is when that fails."
+  @spec container(map(), String.t()) :: map()
+  def container(env, name \\ @name) do
+    with {:ok, _} <- ensure_container(name),
+         :ok <- ensure_network(name),
+         {:ok, s3} <- port(name, "3900/tcp"),
+         {:ok, admin} <- port(name, "3903/tcp"),
+         :ok <- ready(name, admin) do
       env
       |> Map.put("LAGRANGE_OBJECTS_ENDPOINT", "http://127.0.0.1:#{s3}")
       |> Map.put("LAGRANGE_OBJECTS_ADMIN_ENDPOINT", "http://127.0.0.1:#{admin}")
@@ -83,35 +84,44 @@ defmodule LagrangeTestKit.ObjectStore do
     end
   end
 
-  defp ensure_container do
-    case docker(["inspect", "--format", "{{.State.Running}}", @name]) do
+  defp ensure_container(name) do
+    case docker(["inspect", "--format", "{{.State.Running}}", name]) do
       {:ok, "true\n"} ->
         {:ok, :running}
 
       {:ok, _stopped} ->
-        with {:ok, _} <- docker(["start", @name]), do: {:ok, :started}
+        with {:ok, _} <- docker(["start", name]), do: {:ok, :started}
 
       {:error, _absent} ->
-        create()
+        create(name)
     end
   end
 
-  defp create do
+  # ⚠️ A daemon restart can bring the container back running with no network, and so with no port.
+  defp ensure_network(name) do
+    with {:error, _no_port} <- port(name, "3900/tcp") do
+      _ = docker(["network", "connect", "bridge", name])
+    end
+
+    :ok
+  end
+
+  defp create(name) do
     image = LagrangeTestKit.ServicePin.read()["LAGRANGE_GARAGE_IMAGE"]
     if is_nil(image), do: throw({:error, "no LAGRANGE_GARAGE_IMAGE in services.env"})
     file = Path.join(System.tmp_dir!(), "garage-#{System.pid()}.toml")
     File.write!(file, config(Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)))
 
     try do
-      args = ["create", "--name", @name, "--tmpfs", "/var/lib/garage"]
+      args = ["create", "--name", name, "--tmpfs", "/var/lib/garage"]
 
       args =
         args ++ ["-p", "127.0.0.1::3900", "-p", "127.0.0.1::3903", image]
 
       # ⚠️ A parallel run may have created it between the inspect and now: that is fine.
       _ = docker(args)
-      _ = docker(["cp", file, "#{@name}:/etc/garage.toml"])
-      with {:ok, _} <- docker(["start", @name]), do: {:ok, :created}
+      _ = docker(["cp", file, "#{name}:/etc/garage.toml"])
+      with {:ok, _} <- docker(["start", name]), do: {:ok, :created}
     after
       File.rm(file)
     end
@@ -119,8 +129,8 @@ defmodule LagrangeTestKit.ObjectStore do
     {:error, _} = error -> error
   end
 
-  defp port(container_port) do
-    with {:ok, out} <- docker(["port", @name, container_port]),
+  defp port(name, container_port) do
+    with {:ok, out} <- docker(["port", name, container_port]),
          [_, port] <- Regex.run(~r/127\.0\.0\.1:(\d+)/, out) do
       {:ok, String.to_integer(port)}
     else
@@ -129,43 +139,43 @@ defmodule LagrangeTestKit.ObjectStore do
   end
 
   # ⚠️ The node has a role once the layout applied; two runs applying at once is harmless.
-  defp ready(admin_port) do
+  defp ready(name, admin_port) do
     deadline = System.monotonic_time(:millisecond) + @ready_ms
-    wait(admin_port, deadline)
+    wait(name, admin_port, deadline)
   end
 
-  defp wait(admin_port, deadline) do
+  defp wait(name, admin_port, deadline) do
     cond do
       healthy?(admin_port) ->
-        import_key()
+        import_key(name)
 
       System.monotonic_time(:millisecond) > deadline ->
         {:error, "the container did not become healthy"}
 
       true ->
-        _ = lay_out()
+        _ = lay_out(name)
         Process.sleep(300)
-        wait(admin_port, deadline)
+        wait(name, admin_port, deadline)
     end
   end
 
-  defp lay_out do
-    with {:ok, status} <- docker(["exec", @name, "/garage", "status"]),
+  defp lay_out(name) do
+    with {:ok, status} <- docker(["exec", name, "/garage", "status"]),
          [_, id] <- Regex.run(~r/^([0-9a-f]{16})\s.*NO ROLE/m, status),
          {:ok, _} <-
-           docker(["exec", @name, "/garage", "layout", "assign", "-z", "dc1", "-c", "1G", id]) do
-      docker(["exec", @name, "/garage", "layout", "apply", "--version", "1"])
+           docker(["exec", name, "/garage", "layout", "assign", "-z", "dc1", "-c", "1G", id]) do
+      docker(["exec", name, "/garage", "layout", "apply", "--version", "1"])
     end
   end
 
-  defp import_key do
+  defp import_key(name) do
     {id, secret} = @key
 
-    with {:error, _unknown} <- docker(["exec", @name, "/garage", "key", "info", id]),
+    with {:error, _unknown} <- docker(["exec", name, "/garage", "key", "info", id]),
          {:error, out} <-
            docker([
              "exec",
-             @name,
+             name,
              "/garage",
              "key",
              "import",

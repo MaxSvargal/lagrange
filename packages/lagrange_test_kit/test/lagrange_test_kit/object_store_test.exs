@@ -34,4 +34,20 @@ defmodule LagrangeTestKit.ObjectStoreTest do
     assert {:ok, name} = Bucket.provision(config, env)
     assert Bucket.remove(name, config, env) == :ok
   end
+
+  @tag :integration_docker
+  test "a container that runs with no network gets its ports back" do
+    name = "lagrange-test-garage-net-#{System.pid()}"
+    on_exit(fn -> System.cmd("docker", ["rm", "-f", name], stderr_to_stdout: true) end)
+    assert %{"LAGRANGE_OBJECTS_ENDPOINT" => _} = ObjectStore.container(%{}, name)
+
+    assert {_, 0} = System.cmd("docker", ["network", "disconnect", "bridge", name])
+    assert {out, _} = System.cmd("docker", ["port", name], stderr_to_stdout: true)
+    refute out =~ "127.0.0.1:"
+
+    env = ObjectStore.container(%{}, name)
+    config = Bucket.connection([], env)
+    assert {:ok, bucket} = Bucket.provision(config, env)
+    assert Bucket.remove(bucket, config, env) == :ok
+  end
 end

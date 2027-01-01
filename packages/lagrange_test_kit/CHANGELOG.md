@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.ObjectStore` connects its container to the network again when a daemon restart left it running with no port. Before this every run on that host went on with no object store and its asset tests failed with `econnrefused`.
 - The kit's cases refuse a product whose `lagrange_resource` reads no test values, and name `config :lagrange_resource, test_kit: true` for `config/test.exs` (`testing/FR-056`). Affects: a product on `lagrange_resource` adds that line and recompiles the package.
 - `LagrangeTestKit.Property` gives a property that touches the database its run count by gate, from `LAGRANGE_GATE`: 25 cases in precommit, 100 in prepush, 500 nightly, or a pinned count with a reason; `deadline/1,2` is its timeout from cases and queries, scaled by the host load (`testing/FR-1474`, `testing/FR-1475`).
 - `LagrangeTestKit.start/1` preloads the modules of the started applications only; an application that is loaded and never started (credo, sbom) no longer holds its code in each test VM.
