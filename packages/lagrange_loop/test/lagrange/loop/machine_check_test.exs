@@ -88,6 +88,20 @@ defmodule Lagrange.Loop.MachineCheckTest do
   end
 
   @tag scenario: "coding-loop/FR-2061/S2"
+  test "a directory the pool's group may write is no fault, a file in it is", %{dir: dir} do
+    build = Path.join(dir, "_build")
+    File.mkdir_p!(Path.join(build, "test"))
+    Enum.each([build, Path.join(build, "test")], &File.chmod!(&1, 0o2775))
+
+    assert MachineCheck.run(dir, host(uid: "4242")) == :ok
+
+    prepared = Path.join(build, "gatehouse_prepared")
+    File.write!(prepared, "")
+    assert {:fail, "slot_owner", evidence} = MachineCheck.run(dir, host(uid: "4242"))
+    assert evidence =~ prepared
+  end
+
+  @tag scenario: "coding-loop/FR-2061/S2"
   test "a coder's own build root and a link to the shared deps are no fault", %{dir: dir} do
     shared = Path.join(dir, "shared")
     slot = Path.join(dir, "slot")

@@ -74,8 +74,9 @@ defmodule Lagrange.Loop.MachineCheck do
 
     Enum.find_value(["deps", "_build"], fn top ->
       Enum.find_value(level(Path.join(slot, top)), fn path ->
-        with {:ok, %{uid: owner}} <- File.lstat(path),
+        with {:ok, %{uid: owner} = stat} <- File.lstat(path),
              true <- Integer.to_string(owner) != uid,
+             false <- shared_directory?(stat),
              do: "#{path} is owned by uid #{owner}, the run is uid #{uid}",
              else: (_ -> nil)
       end)
@@ -97,6 +98,11 @@ defmodule Lagrange.Loop.MachineCheck do
       _ -> nil
     end
   end
+
+  # A directory the group may write holds this account's files whoever made it; `Slot.own/2`
+  # replaces files, so a fault on such a directory would never lift.
+  defp shared_directory?(%{type: type, mode: mode}),
+    do: type == :directory and Bitwise.band(mode, 0o020) != 0
 
   # A `deps` that links into the shared cache is another account's by design, as a
   # coder's own `_build/as-USER` is.

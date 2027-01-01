@@ -4124,8 +4124,12 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.lander(root, config, start)
   end
 
-  defp lander_unit(root, opts),
-    do: own_unit(root, "lagrange-land-" <> unit_key(root), ["gatehouse.land", "run"], opts)
+  # The gates the lander runs reach a check seat through the host's `lagrange-mix`, which sends a
+  # run with no class as `lane`: a seat kept for landings then refuses the landing itself.
+  defp lander_unit(root, opts) do
+    opts = Keyword.put(opts, :setenv, ["--setenv", "LAGRANGE_MIX_CLASS=land"])
+    own_unit(root, "lagrange-land-" <> unit_key(root), ["gatehouse.land", "run"], opts)
+  end
 
   defp unit_key(root),
     do: :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
@@ -4171,6 +4175,7 @@ defmodule Lagrange.Loop.Watch do
           ["--collect", "--working-directory", root] ++
           Enum.flat_map(env_files(), &["-p", &1]) ++
           Gatehouse.Child.setenv(@passed, &Lagrange.Env.get/1) ++
+          Keyword.get(opts, :setenv, []) ++
           ["--", mix | command]
 
       case Lagrange.Loop.Spawn.cmd(find("systemd-run", path(opts)), args,

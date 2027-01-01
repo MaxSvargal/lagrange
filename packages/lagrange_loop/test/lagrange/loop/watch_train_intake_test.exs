@@ -58,6 +58,38 @@ defmodule Lagrange.Loop.WatchTrainIntakeTest do
   defp items(root), do: Enum.filter(Inbox.items(root), &(&1.kind == "train"))
 
   @tag scenario: "coding-loop/FR-599/S1"
+  test "the unit that lands a pushed lane asks the check seats as a landing", %{dir: dir} do
+    w = world(dir)
+    push!(w, "train/x", "lib/x.ex", "Change: x")
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+    seen = Path.join(dir, "units")
+
+    for {name, body} <- [
+          {"systemd-run", "echo \"$*\" >> #{seen}"},
+          {"systemctl", "exit 3"}
+        ] do
+      File.write!(Path.join(bin, name), "#!/bin/sh\n#{body}\n")
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    tick(w.root,
+      worktrees: w.lanes,
+      prepare: false,
+      start: :unit,
+      path: bin <> ":" <> System.get_env("PATH", "")
+    )
+
+    assert [unit] =
+             seen
+             |> File.read!()
+             |> String.split("\n")
+             |> Enum.filter(&(&1 =~ "gatehouse.land run"))
+
+    assert unit =~ "--setenv LAGRANGE_MIX_CLASS=land"
+  end
+
+  @tag scenario: "coding-loop/FR-599/S1"
   test "coding-loop/FR-599/S1 a pushed lane is queued and landed", %{dir: dir} do
     w = world(dir)
     green = git!(w.mirror, ["rev-parse", "refs/heads/green"])
