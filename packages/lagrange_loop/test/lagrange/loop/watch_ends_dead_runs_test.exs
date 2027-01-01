@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
   # its files, freed and alerted, and the other slots still return.
   use Lagrange.Loop.Case, async: true
 
+  alias Gatehouse.OpenSpec.Land, as: Queue
+  alias Gatehouse.OpenSpec.Land.{Lock, Store}
   alias Lagrange.Loop.{Config, Gc, Slot, Watch, Worktree}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, LoopMove, TaskRun}
 
@@ -177,6 +179,26 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert [item] = items("run_ended")
       assert item.key == "run_ended:c"
       assert item.reason =~ "over the silence bound"
+    end
+
+    @tag scenario: "coding-loop/FR-10474/S2"
+    test "is left alone past every bound while another branch lands before its own", %{dir: dir} do
+      root = repo!(dir, @one, config: "[limit_wait: -1, silent_stop_after: -1]")
+      pool = pool(dir)
+      %{loop: loop, slot: slot, unit: unit, run: run} = holder!(root, pool)
+      stub = systemctl!(dir, [unit])
+      paused!(root)
+      beat = [start: :unit, path: stub.bin, slots: pool, cgroups: cgroup!(dir, [])]
+
+      {:ok, _} = Queue.enqueue(slot, run.branch, change: "c", lane: slot, owner: true)
+      {:ok, lock} = Lock.take(Store.dir(root))
+      lock = Lock.heartbeat(Store.dir(root), lock, %{"branch" => "loop/other/12345678"})
+      tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+
+      Lock.heartbeat(Store.dir(root), lock, %{"branch" => run.branch})
+      tick(root, beat)
+      assert Ash.get!(Loop, loop.id).outcome == :failed
     end
 
     @tag scenario: "coding-loop/FR-1993/S2"

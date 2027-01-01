@@ -3461,7 +3461,8 @@ defmodule Lagrange.Loop.Watch do
         for {unit, id} <- units,
             loop = loops[id],
             loop != nil,
-            reason = unit_end(loop, {unit, path, cgroups}, config) do
+            reason = unit_end(loop, {unit, path, cgroups}, config),
+            not behind_landing?(root, id) do
           stop_unit(unit, path)
           data = %{"unit" => unit, "owner" => loop.owner, "reason" => reason}
           record_unit(root, loop, "unit_stopped", data)
@@ -3513,6 +3514,19 @@ defmodule Lagrange.Loop.Watch do
 
       true ->
         nil
+    end
+  end
+
+  # `coding-loop/FR-10474`: a run queued behind another branch's live landing waits for it
+  # however long that takes; the landing's own run is judged by its own records.
+  defp behind_landing?(root, run) do
+    case Queue.status(root) do
+      %{lander: %{} = lander, queue: queue} ->
+        mine = Enum.find(queue, &String.ends_with?(&1["branch"], "/" <> run))
+        mine != nil and mine["branch"] != lander["branch"] and Queue.Lock.live?(mine["owner"])
+
+      _no_lander ->
+        false
     end
   end
 

@@ -1,8 +1,10 @@
 # protects: coding-loop/FR-155 the loop runner lands through the repository's one land queue
+# protects: coding-loop/FR-12499 a landing that holds the lock asks for a landing's seat
 defmodule Lagrange.Loop.LandQueueTest do
   use Lagrange.Loop.Case, async: true
 
   alias Gatehouse.OpenSpec.Land, as: Queue
+  alias Lagrange.Loop.Land
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @req "x/FR-#{200 + 1}"
@@ -63,5 +65,27 @@ defmodule Lagrange.Loop.LandQueueTest do
     assert_received {:lane_step, :handback, "lane/l"}
     assert_received {:lane_step, :prepush, "lane/l"}
     assert Queue.queue(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-12499/S1"
+  test "the gate of a landing asks for a landing's seat, and nothing after it does", %{dir: dir} do
+    root = repo!(dir, %{})
+    wt = Path.join(dir, "wt")
+    git!(root, ["worktree", "add", "-q", "-b", "loop/c/x", wt, "main"])
+    write!(wt, "lib/c.ex", "c")
+    git!(wt, ["add", "-A"])
+    git!(wt, ["commit", "-q", "-m", "Add c"])
+    test = self()
+
+    grade = fn _wt ->
+      send(test, {:class, System.get_env("LAGRANGE_MIX_CLASS")})
+      %{passed: true, findings: []}
+    end
+
+    assert {:ok, _} =
+             Land.queued(root, wt, "loop/c/x", "main", subject: "c", grade: grade, static: false)
+
+    assert_received {:class, "land"}
+    assert System.get_env("LAGRANGE_MIX_CLASS") == nil
   end
 end

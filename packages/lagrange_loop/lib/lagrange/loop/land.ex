@@ -30,6 +30,7 @@ defmodule Lagrange.Loop.Land do
   @attempts 5
   @queue_poll_ms 1_000
   @pushing [true, :main, :main_and_green]
+  @class "LAGRANGE_MIX_CLASS"
 
   @typedoc "What a landing pushes: nothing, `main` alone, or `main` and `green` (`true`)."
   @type push() :: nil | false | true | :main | :main_and_green
@@ -88,18 +89,40 @@ defmodule Lagrange.Loop.Land do
   `branch` by `land/5` with `opts` under the same lock. `land/5`'s result,
   `{:error, :queue, detail}` when the branch could not be queued or an
   entry before it stopped the queue. A red main refuses nothing here
-  (`coding-loop/FR-10026`).
+  (`coding-loop/FR-10026`). The mix runs of its turn ask for the seat class
+  `land` (`coding-loop/FR-12499`).
   """
   @spec queued(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, atom(), term()}
   def queued(root, worktree, branch, base, opts \\ []) do
     case Queue.enqueue(worktree, branch, change: opts[:subject], lane: worktree, owner: true) do
       {:ok, _entry} ->
-        own = %{branch => fn _entry -> land(root, worktree, branch, base, opts) end}
+        own = %{
+          branch => fn _entry ->
+            as_landing(fn -> land(root, worktree, branch, base, opts) end)
+          end
+        }
+
         turn(root, branch, own: own, wait: true, base: base, steps: opts[:steps])
 
       {:error, message} ->
         {:error, :queue, message}
+    end
+  end
+
+  # `coding-loop/FR-12499`: every mix run of a landing that holds the lock asks the host for a
+  # landing's seat, so the queue behind it does not wait as long as a lane's run does.
+  defp as_landing(fun) do
+    if System.get_env(@class) do
+      fun.()
+    else
+      System.put_env(@class, "land")
+
+      try do
+        fun.()
+      after
+        System.delete_env(@class)
+      end
     end
   end
 

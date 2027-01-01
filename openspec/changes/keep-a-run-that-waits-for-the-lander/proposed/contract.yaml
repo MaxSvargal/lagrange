@@ -1,0 +1,16 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10474/S1
+    test: packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10474/S2
+    test: packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-12499/S1
+    test: packages/lagrange_loop/test/lagrange/loop/land_queue_test.exs
+    app: lagrange_loop
