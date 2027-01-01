@@ -234,6 +234,9 @@ defmodule Gatehouse.Tests.Closure do
 
     cache = opts[:cache] && opts[:cache] <> ".modules"
     modules = module_edges(graph, lookup, sources, scanned, hashes, wiring, cache, raws)
+    # The scans stay live below: a collection copies them, and a heap of this floor beside
+    # the copy takes the gate step over its cap.
+    Process.flag(:min_heap_size, min_heap)
     links = CodeLinks.graph(%Graph{graph | reach: reach, edges: modules.edges}, opts)
     reach = %{reach | edges: Map.new(links.links, fn {from, tos} -> {from, Map.keys(tos)} end)}
 
@@ -251,8 +254,6 @@ defmodule Gatehouse.Tests.Closure do
       Enum.reduce(graph.tree, edges, fn test, edges ->
         Map.update(edges, test, sources, &(&1 ++ sources))
       end)
-
-    Process.flag(:min_heap_size, min_heap)
 
     %Graph{
       graph

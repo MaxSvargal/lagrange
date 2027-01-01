@@ -103,6 +103,27 @@ defmodule Gatehouse.Tests.ClosureModeTest do
     assert_raise ArgumentError, ~r/closure:/, fn -> Settings.build("/none", closure: "module") end
   end
 
+  @tag subject: "verification/FR-904"
+  test "the links are built in a heap of the process's own floor", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/a.ex" => "defmodule ModeA do\n  def go, do: 1\nend\n",
+      "test/a_test.exs" => test_calling("ModeA.go()")
+    })
+
+    parent = self()
+    {:min_heap_size, floor} = Process.info(self(), :min_heap_size)
+
+    links =
+      Stream.flat_map([:links], fn _ ->
+        send(parent, Process.info(self(), :min_heap_size))
+        []
+      end)
+
+    Closure.build(root, mode: :node, ports: %{}, links: links)
+
+    assert_received {:min_heap_size, ^floor}
+  end
+
   @tag scenario: "testing/FR-1298/S4"
   test "a miss names its mode", %{tmp_dir: root} do
     project!(root, %{
