@@ -3,7 +3,8 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
 
   # protects: testing/FR-9330, a start is admitted only while the slice its work runs in has the room it costs,
   # whatever the host's MemAvailable says and wherever the process that decides runs
-  # protects: testing/FR-12282, the growth every admitted run of the slice still owes is no free memory
+  # protects: testing/FR-12282, the growth every admitted run of the slice still owes is no free memory, that of
+  # idle turns as far as it can come at once beside the reserve
 
   alias Gatehouse.HeavyRun.Room
 
@@ -135,13 +136,30 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
        {"lagrange-answer-5", 907},
        {"lagrange-loop-1", 1620}
      ], 175 + 1094 + 381, 2001},
+    # a loop turn asks for room as it starts: of three that hold little one is charged, of four with one grown two
+    {[{"lagrange-loop-1", 100}, {"lagrange-loop-2", 100}, {"lagrange-answer-1", 100}], 1436,
+     1536},
+    {[
+       {"lagrange-loop-1", 2000},
+       {"lagrange-loop-2", 100},
+       {"lagrange-loop-3", 100},
+       {"lagrange-loop-4", 100}
+     ], 2 * 1436, 1536},
+    # the rest is charged past the reserve: 1469 + 1436 + 1386 + 1306 + 1236 less 4096
+    {[
+       {"lagrange-loop-1", 67},
+       {"lagrange-loop-2", 100},
+       {"lagrange-loop-3", 150},
+       {"lagrange-loop-4", 230},
+       {"lagrange-answer-1", 300}
+     ], 2737, 1536},
     # an ended unit owes nothing, a lane and a seat owe what the others of their kind hold
     {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169, 1536},
     {[{"lagrange-lane-gate-demo-1", 300}, {"lagrange-lane-gate-demo-2", 3300}], 3000, 1536},
     {[{"orch-hub", 300}, {"other", 3300}], 0, 1536}
   ]
 
-  @tag scenario: "testing/FR-12282/S1"
+  @tag scenario: ["testing/FR-12282/S1", "testing/FR-12282/S2"]
   test "the growth still due is counted the same for a loop, an answer, a lane and a seat", %{
     tmp_dir: dir
   } do

@@ -4,7 +4,7 @@
 # LANE_GATE_LOAD_WAIT_S; deployment/FR-2638/S3 a run slowed at its own memory cap holds back no other claim, memory pressed
 # past it does; deployment/FR-9391/S2 a landing's run is ended after a lane's; deployment/FR-9392/S1 to S3
 # a claim is refused, and a heavy claim with --wait waits, while lagrange-runs.slice has no room for its peak
-# beside the growth its loops, answers and lanes still owe
+# beside the growth its loops, answers and lanes still owe, testing/FR-12282/S2 that of idle loops as far as it can come at once
 defmodule LagrangeHost.LoopHostLaneGateMemPressureTest do
   use ExUnit.Case, async: true
 
@@ -280,6 +280,21 @@ exec "$@"
   @growth [
     {[{"lagrange-loop-1", 100}], 1436},
     {[{"lagrange-loop-1", 4000}, {"lagrange-answer-1", 4000}, {"lagrange-answer-2", 100}], 3900},
+    {[{"lagrange-loop-1", 100}, {"lagrange-loop-2", 100}, {"lagrange-answer-1", 100}], 1436},
+    {[
+       {"lagrange-loop-1", 2000},
+       {"lagrange-loop-2", 100},
+       {"lagrange-loop-3", 100},
+       {"lagrange-loop-4", 100}
+     ], 2 * 1436},
+    # 1469 + 1436 + 1386 + 1306 + 1236 less the reserve
+    {[
+       {"lagrange-loop-1", 67},
+       {"lagrange-loop-2", 100},
+       {"lagrange-loop-3", 150},
+       {"lagrange-loop-4", 230},
+       {"lagrange-answer-1", 300}
+     ], 2833},
     {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169}
   ]
 

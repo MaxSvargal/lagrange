@@ -124,7 +124,7 @@ defmodule Gatehouse.HeavyRun.Room do
   def group_held(kind, group) do
     if fits(kind, group) == 0 do
       "#{group.name} has #{group.room_mb} MB of its #{group.limit_mb} MB memory limit free " <>
-        "less #{paged(paging(group), group.mem_some)}the reserve #{reserve(group)} MB " <>
+        "less #{paged(paging(group), group.mem_some)}the reserve #{reserve(group.limit_mb)} MB " <>
         "and #{group.due_mb} MB still due to admitted runs, under the #{need(kind, group)} MB of a #{kind}"
     end
   end
@@ -136,7 +136,7 @@ defmodule Gatehouse.HeavyRun.Room do
   def fits(kind, group),
     do:
       div(
-        max(group.room_mb - paging(group) - reserve(group) - group.due_mb, 0),
+        max(group.room_mb - paging(group) - reserve(group.limit_mb) - group.due_mb, 0),
         need(kind, group)
       )
 
@@ -146,8 +146,8 @@ defmodule Gatehouse.HeavyRun.Room do
   end
 
   # The memory a run of each kind grows to is the median of what the live ones hold, for a turn its
-  # cost at least; each run under it still owes the rest. A unit that holds nothing has ended.
-  defp growth(units) do
+  # cost at least; each run under it lacks the rest. A unit that holds nothing has ended.
+  defp growth(units, reserve) do
     held =
       for {name, bytes} <- units,
           bytes > 0,
@@ -156,8 +156,17 @@ defmodule Gatehouse.HeavyRun.Room do
 
     held = held |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)) |> Map.put_new("turn", [])
     peaks = Map.new(held, fn {kind, mbs} -> {kind, peak(kind, Enum.sort(mbs))} end)
-    due = for {kind, mbs} <- held, mb <- mbs, do: max(peaks[kind] - mb, 0)
+    due = for {kind, mbs} <- held, do: due(peaks[kind], mbs, reserve)
     %{due_mb: Enum.sum(due), turn_mb: peaks["turn"]}
+  end
+
+  # A turn that starts asks for room itself, so a kind owes its largest shortfalls, one more of them
+  # than it has units at that memory, or all of them less the reserve, so that all together never
+  # pass the limit.
+  defp due(peak, mbs, reserve) do
+    short = for(mb <- mbs, mb < peak, do: peak - mb) |> Enum.sort(:desc)
+    at_once = Enum.take(short, 1 + length(mbs) - length(short))
+    max(Enum.sum(at_once), Enum.sum(short) - reserve)
   end
 
   defp kind(name) when name in ~w(loop answer), do: "turn"
@@ -168,7 +177,7 @@ defmodule Gatehouse.HeavyRun.Room do
 
   defp median(mbs), do: Enum.at(mbs, div(length(mbs), 2), 0)
 
-  defp reserve(group), do: min(@reserve_mb, div(group.limit_mb, 10))
+  defp reserve(limit_mb), do: min(@reserve_mb, div(limit_mb, 10))
 
   @doc "This host's memory pressure `some avg60`, nil when it cannot be read."
   @spec memory_pressure() :: float() | nil
@@ -185,10 +194,12 @@ defmodule Gatehouse.HeavyRun.Room do
   @spec group(String.t()) :: group() | nil
   def group(kind) do
     with %{} = group <- Gatehouse.Budget.group(Path.dirname(proc()), slice(kind)) do
-      Map.merge(growth(group.units), %{
+      limit = div(group.limit, @mb)
+
+      Map.merge(growth(group.units, reserve(limit)), %{
         name: group.name,
         room_mb: div(group.room, @mb),
-        limit_mb: div(group.limit, @mb),
+        limit_mb: limit,
         swap_mb: div(group.swap, @mb),
         units: for({unit, bytes} <- group.units, do: {Path.rootname(unit), div(bytes, @mb)}),
         mem_some: pressure(group.pressure, "some")

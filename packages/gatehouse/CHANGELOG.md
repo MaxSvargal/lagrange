@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Idle loop and answer units owe only the growth that can come at once: their largest shortfalls, one more of them than units that hold a turn's memory, or all of them less the reserve when that is more, where each idle loop was charged a whole turn (`testing/FR-12282`). The loop hosts need the new runtime for it.
 - `tests: [quarantine_ceiling: :fail]` makes the `quarantine` step fail on a count over the suite's row, and name the tests; `:report`, the default, prints it as before (`testing/FR-12289`).
 - A lane table may answer `deferred(name)` with `[touch: [GLOB]]` for a slow lane: a gate that compares with a base starts it only when the diff changes a file of the globs or one its tests reach, and names it in its summary otherwise. The nightly, and any run under `GATEHOUSE_DEFERRED=run`, runs every lane (`testing/FR-2082`).
 - The `commit-msg` hook no longer calls a capital first letter lowercase under a collating locale such as `en_US.UTF-8` (`gates/FR-1994`), and the `pre-commit` hook drops a recorded gate environment with a capital in every locale (`testing/FR-2171`).
