@@ -1814,12 +1814,12 @@ kind_of() {
 }
 # The 95th percentile of the MB of the last N rows of REPO whose column C is KEY, a row's anon or, with none, its peak;
 # empty under MIN rows. Of three rows of a gate or more it is never the largest, so one odd run holds no later one off.
-# A run cut before its end (its OOM column holds `-`) shows what it had, not what it needs: FLOOR MB at least
+# A run cut before its end (its OOM column holds `-` or a kill) shows what it had, not what it needs: FLOOR MB at least
 # (deployment/FR-12307).
 recorded_mb() {
   awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" -v f="$5" '$2 == r && $c == k && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
     m = ($7 ~ /^[0-9]+$/ && $7 > 0) ? $7 : $6
-    if ($11 == "-" && m < f) m = f
+    if ($11 ~ /^(-|[1-9])/ && m < f) m = f
     printf "%d\n", m }' "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null | tail -n "$3" | sort -n |
     awk -v min="$4" -v c="$1" '{ v[NR] = $1 }
       END { i = int(NR * 0.95 + 0.999999); if (c == 3 && NR >= 3 && i == NR) i--; if (NR >= min) print v[i] }'
@@ -2292,6 +2292,9 @@ run_row() {
   read -r cur anon 2> /dev/null < "$lock/mem" || true
   # A unit stopped before its end read nothing of its own: its highest sample stands for the peak.
   case "$peak" in '' | -) peak="${cur:--}" ;; esac
+  # The kernel or systemd-oomd ends a whole unit, so its shell never writes the kill, and `--wait` answers 1, the exit of a
+  # red; systemd-run's own last lines name it (deployment/FR-12307).
+  [ "${oom:--}" != - ] || ! grep -qx 'Finished with result: oom-kill' "$lock/run.log" || oom=1
   now="$(date +%s)"
   set -- "$1" "$(mb "$peak")" "$(mb "${anon:--}")" \
     "$(awk -v u="${cpu:--}" 'BEGIN { if (u ~ /^[0-9]+$/) printf "%d", u / 1000000; else printf "-" }')" \
@@ -3294,7 +3297,7 @@ mkdir -p "$lock/progress"
 started_at="$(date +%s)"
 oom=(--property=OOMScoreAdjust=500)
 [ "$class" = lane ] || oom=(--property=OOMScoreAdjust=400 --property=ManagedOOMPreference=avoid)
-systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
+systemd-run --user --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   "${oom[@]}" \
   ${limit[@]+"${limit[@]}"} \
   ${fail_fast[@]+"${fail_fast[@]}"} \
