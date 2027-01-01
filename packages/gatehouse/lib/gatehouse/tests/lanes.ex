@@ -227,11 +227,13 @@ defmodule Gatehouse.Tests.Lanes do
         Enum.any?(started, fn {_name, dir, _args, _env} -> Affected.in_dir?(test, dir) end)
       end)
 
-    run = selection.run |> File.read!() |> :erlang.binary_to_term()
+    run = run_file(selection.run)
     keys = Map.drop(run.keys, Enum.map(shared, &Path.join(run.root, &1)))
     File.write!(selection.run, :erlang.term_to_binary(%{run | keys: keys}))
     %{selection | tests: selection.tests -- own}
   end
+
+  defp run_file(path), do: path |> File.read!() |> :erlang.binary_to_term()
 
   # Names the deferred lanes in the step's stats, which its summary row prints.
   defp noting([], fun), do: fun.()
@@ -1806,7 +1808,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp unrecorded?(root, {_name, app_dir, args, env}, log) when is_list(args) do
     with {_, run} <- List.keyfind(env, "GATEHOUSE_TEST_PASSES", 0),
          true <- passed_tests(log) > 0 do
-      %{store: store, keys: keys} = run |> File.read!() |> :erlang.binary_to_term()
+      %{store: store, keys: keys} = run_file(run)
       dir = Path.expand(app_dir, root)
       named = for arg <- args, String.ends_with?(arg, ".exs"), do: Path.expand(arg, dir)
 
