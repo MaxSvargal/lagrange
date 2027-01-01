@@ -42,6 +42,11 @@ defmodule Gatehouse.OpenSpec.AshVerify.Claims do
   @doc false
   def resources(contract), do: contract |> Map.get("resources", []) |> List.wrap()
 
+  @doc "The modules `contract` declares removed."
+  @spec removed_modules(map()) :: [String.t()]
+  def removed_modules(contract),
+    do: for(%{"module" => module, "operation" => "removed"} <- resources(contract), do: module)
+
   defp resource_claims(%{"module" => module} = resource) do
     present = Map.get(resource, "operation") != "removed"
 

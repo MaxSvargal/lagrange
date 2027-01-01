@@ -8,13 +8,18 @@
 #
 #   0  every claim holds and every scenario passes
 #   1  remaining work: declared intent not yet built, or a failing scenario
-#   2  scope creep: built but declared neither here nor in .baseline.json
+#   2  scope creep: a fact added, changed or removed since .baseline.json, a
+#      changed path a non-goal excludes, or an escape hatch, not declared here
 #   3  cannot grade: a missing or unknown capability, an ungraded key, an
-#      unknown module, an ungradeable scenario, or a contract stating nothing
+#      unknown module or coverage key, an ungradeable scenario, or a contract
+#      stating nothing
 #
 # A product enables it with no setting when `ash_codegen: [projects:]` in
 # .gatehouse.exs names its Ash apps; otherwise it sets `openspec: [ash_verify:
-# [domains:, app:, capabilities:, solo_task:, parallel:]]` there.
+# [domains:, app:, capabilities:, solo_task:, parallel:, implicit:,
+# coverage_registry:]]` there. `implicit:` lists modules naming the facts the
+# product's Ash extensions add, which are never creep; `coverage_registry:`
+# is the module `coverage_keys` below are graded against.
 #
 # Two rules that make that grading possible:
 #
@@ -50,10 +55,14 @@ requires: []
 # Resources this change touches. Omit the key entirely for a change that
 # touches no Ash resource -- and prefer the `lagrange-minimal` schema for those.
 resources: []
+# `reason`, `why`, `what` and `note` are prose at every level, graded nowhere.
 #   - module: MyApp.Design.Variant
 #     domain: MyApp.Design          # required: domain-level policies are
 #                                   # invisible without it
 #     operation: modified           # added | modified | removed
+#     data_layer: postgres          # by its short name
+#     removed: ["attribute:old_label", "action:close/argument:force"]
+#                                   # facts that are gone after the change
 #
 #     multitenancy:
 #       strategy: attribute         # attribute | context | none
@@ -70,6 +79,7 @@ resources: []
 #         type: :string
 #         allow_nil?: false
 #         public?: true
+#         primary_key?: false
 #         default: ":draft"          # a static default, by its inspected form
 #         constraints:
 #           one_of: [":draft", ":live"]   # met while each named value is accepted
@@ -77,19 +87,59 @@ resources: []
 #     identities:
 #       - name: one_label_per_tenant
 #         keys: [tenant_id, label]  # graded as a set
+#         nils_distinct?: true
+#         where: "is_nil(archived_at)"   # compared as canonical Elixir text
+#
+#     relationships:
+#       - name: product
+#         type: belongs_to          # belongs_to | has_one | has_many | many_to_many
+#         destination: MyApp.Design.Product
+#         source_attribute: product_id
+#         destination_attribute: id
+#
+#     state_machine:                # an AshStateMachine resource
+#       attribute: state
+#       initial_states: [draft]     # graded as a set, as `states` is
+#       states: [draft, live]
+#       transitions:
+#         - action: publish
+#           from: draft             # one state or a list
+#           to: live
 #
 #     actions:
 #       - name: open
 #         operation: added
 #         type: create              # create | read | update | destroy | action
 #         accept: [label]           # graded as the whole set a write takes
+#         primary?: false
+#         manual?: false
+#         upsert?: false            # `upsert_identity:` names its identity
 #         arguments:
 #           - name: seed
 #             type: :string
 #             allow_nil?: true
+#             constraints:
+#               max_length: 80
 #
 #     policies:
 #       minimum: 1                  # a count, not their content; see below
+
+# What this change leaves alone. A changed path under one of `paths` (`*` stays
+# in a path segment, `**` crosses any number) is scope creep; an entry with no
+# `paths` is only noted.
+# non_goals:
+#   - what: billing
+#     paths: ["lib/my_app/billing/**"]
+
+# Each manual action, inline change, validation, preparation or `run` on a
+# resource this change touches, by the id of the action or calculation; one that
+# is not listed is scope creep.
+# escape_hatches:
+#   - at: resource:MyApp.Design.Variant/action:import
+#     why: the import streams a file
+
+# Keys of the product's coverage registry, when `coverage_registry:` is set.
+# coverage_keys: [design.variant]
 
 # ---------------------------------------------------------------------------
 # WHAT THIS FILE CANNOT SAY
@@ -99,7 +149,7 @@ resources: []
 # author who writes a criterion the grader silently drops is in a worse
 # position than one who wrote no criterion at all.
 #
-# Two keys used to appear here as examples and are not graded. They are gone
+# One key used to appear here as an example and is not graded. It is gone
 # rather than commented, because a commented example is something a reader
 # uncomments:
 #
@@ -110,8 +160,6 @@ resources: []
 #                  touching. `every_resource_declares_multitenancy` and the
 #                  Lagrange.ModelAccess.Credential exception to it are argued in
 #                  that resource's own moduledoc.
-#   escape_hatch:  a manual action, modify_query or inline anonymous
-#                  change/validation. Not introspected. Prose requirement.
 #
 # Two graded keys say less than they seem to:
 #

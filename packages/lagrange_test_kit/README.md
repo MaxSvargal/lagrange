@@ -67,6 +67,8 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Load.exunit/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
 | `LagrangeTestKit.Load.repo/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
+| `LagrangeTestKit.Property.runs/0` | declared-tiers |  | `test/lagrange_test_kit/property_tier_test.exs` |
+| `LagrangeTestKit.Property.deadline/1` | declared-tiers |  | `test/lagrange_test_kit/property_tier_test.exs` |
 | `LagrangeTestKit.Owner.allow/2` | explicit-collaborators | `put_env` | `test/lagrange_test_kit/owner_allow_test.exs` |
 | `LagrangeTestKit.Env.with_env/1` | explicit-environment | `os_env` | `test/examples/with_env_test.exs` |
 | `LagrangeTestKit.Clock.freeze/1` | a-clock-you-move | `wall_clock`, `sleep` | `test/examples/clock_test.exs` |

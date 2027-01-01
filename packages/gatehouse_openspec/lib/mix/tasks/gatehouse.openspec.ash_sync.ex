@@ -5,7 +5,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshSync do
   Renders the Ash domains of the project's own apps into each capability's
   `contract.md` (`verification/FR-074`, `verification/FR-1069`); see
   `Gatehouse.OpenSpec.AshSync`. `--check` writes nothing and fails on a
-  stale file, or on an undescribed-action count over the `ash_sync:
+  stale file, on a region edited by hand (`verification/FR-1222`), or on an
+  undescribed-action count over the `ash_sync:
   [ceiling:]` file; on a checkout that is not the base it regenerates the
   sections first (`gates/FR-2000`).
 

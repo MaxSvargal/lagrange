@@ -42,6 +42,8 @@ defmodule Gatehouse.OpenSpec.AshVerify.Output do
       {:error, "unknown_resources",
        "cannot grade: the contract names resources the DSL does not hold, " <>
          "and does not declare them `operation: added` or `operation: removed`", "?"},
+      {:error, "unknown_coverage_keys",
+       "cannot grade: `coverage_keys:` names keys the coverage registry does not hold", "?"},
       {:error, "states_nothing",
        "cannot grade: the contract states no claim and declares no scenario, " <>
          "so every criterion it has is met by doing nothing", nil},
@@ -61,7 +63,8 @@ defmodule Gatehouse.OpenSpec.AshVerify.Output do
        "in the DSL since this baseline, but a kind of key the baseline " <>
          "predates (grader vocabulary, not creep):", "?"},
       {:info, "scope_creep_known",
-       "scope creep: UNKNOWN (no .baseline.json; run with --snapshot before iterating)", nil}
+       "scope creep: UNKNOWN (no .baseline.json; run with --snapshot before iterating)", nil},
+      {:info, "notes", "notes:", "-"}
     ]
   end
 
@@ -84,7 +87,7 @@ defmodule Gatehouse.OpenSpec.AshVerify.Output do
   defp item(mark, %{"claimed_by" => owners} = item),
     do: "  #{mark} #{item["criterion"]}  <- #{Enum.join(owners, ", ")}"
 
-  defp item(mark, %{"criterion" => criterion, "reason" => reason}) when mark in ["?", "-"],
+  defp item(mark, %{"criterion" => criterion, "reason" => reason}) when mark in ["?", "-", "!"],
     do: "  #{mark} #{criterion}\n      #{reason}"
 
   defp item(mark, %{"criterion" => criterion}), do: "  #{mark} #{criterion}"

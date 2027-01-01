@@ -2,9 +2,10 @@ defmodule Gatehouse.OpenSpec.AshSync do
   @moduledoc """
   Renders what the Ash DSL declares into the generated region of
   `<openspec>/specs/<capability>/contract.md` (`verification/FR-074`,
-  `verification/FR-1069`). The region sits between `ash-derived` fences; a
-  region found in `spec.md` moves to `contract.md` and a pointer line takes
-  its place. Only capabilities with a region in either file are touched.
+  `verification/FR-1069`), under a checksum and with tables of the facts and
+  escape hatches (`verification/FR-1222`). The region sits between
+  `ash-derived` fences; one found in `spec.md` moves to `contract.md` and a
+  pointer line takes its place. Only capabilities with a region are touched.
 
   A domain's capability is the one `openspec: [ash_sync: [capabilities:]]`
   maps it to, else its module's last segment in kebab case. The count of
@@ -18,7 +19,8 @@ defmodule Gatehouse.OpenSpec.AshSync do
 
   @compile {:no_warn_undefined, [Ash.Domain.Info, Ash.Resource.Info, Ash.Policy.Info]}
 
-  alias Gatehouse.OpenSpec.AshVerify.EscapeHatches
+  alias Gatehouse.OpenSpec.AshSync.Region
+  alias Gatehouse.OpenSpec.AshVerify.{EscapeHatches, Facts}
 
   @start_marker "<!-- ash-derived:start"
   @end_marker "<!-- ash-derived:end -->"
@@ -27,7 +29,7 @@ defmodule Gatehouse.OpenSpec.AshSync do
 
   @type result ::
           {:written | :current | :no_markers | :unseeded, String.t()}
-          | {:stale, String.t(), [Path.t()]}
+          | {:stale | :edited, String.t(), [Path.t()]}
 
   @doc """
   The domains of the project's own apps: the umbrella's apps, or the
@@ -63,7 +65,8 @@ defmodule Gatehouse.OpenSpec.AshSync do
 
   @doc """
   Syncs `domains` under `root`. Options: `check: true` writes nothing and
-  marks a differing file `:stale`; `capability:` narrows the run to one.
+  marks a differing file `:stale`, or `:edited` when its region does not
+  have the checksum it states; `capability:` narrows the run to one.
   Returns each capability's result and the ceiling's verdict.
   """
   @spec run(Path.t(), [module()], keyword()) :: {[result()], term()}
@@ -98,39 +101,52 @@ defmodule Gatehouse.OpenSpec.AshSync do
     end)
   end
 
-  @doc "Prints `results` and the ceiling verdict, and raises when `check?` found a stale file or a broken ceiling."
+  @doc "Prints `results` and the ceiling verdict, and raises when `check?` found a stale or edited file or a broken ceiling."
   def report({results, ceiling}, check?) do
     for result <- results do
       case result do
         {:written, cap} -> Mix.shell().info("  synced   #{cap}")
         {:current, cap} -> Mix.shell().info("  current  #{cap}")
         {:stale, cap, paths} -> Mix.shell().error("  STALE    #{cap}: #{Enum.join(paths, ", ")}")
+        {:edited, cap, paths} -> Mix.shell().error("  EDITED   #{cap}: #{Enum.join(paths, ", ")}")
         {:no_markers, cap} -> Mix.shell().info("  skipped  #{cap} (no derived markers)")
         {:unseeded, cap} -> Mix.shell().info("  skipped  #{cap} (not seeded)")
       end
     end
 
-    stale = for {:stale, _cap, paths} <- results, path <- paths, do: path
     broken = report_ceiling(ceiling)
+    if check?, do: refuse(paths(results, :edited), paths(results, :stale))
 
-    cond do
-      check? and stale != [] ->
-        Mix.raise("""
-        derived zone(s) are stale: #{Enum.join(stale, ", ")}
-
-        The Ash DSL and the generated regions disagree, or a region is still in a
-        spec.md rather than its contract.md. Run `#{@task}`; do not edit inside
-        the markers, the next sync overwrites it.
-        """)
-
-      check? and broken ->
-        Mix.raise(
-          "undescribed actions: #{elem(ceiling, 1)} over the ceiling; describe the actions named above"
-        )
-
-      true ->
-        :ok
+    if check? and broken do
+      Mix.raise(
+        "undescribed actions: #{elem(ceiling, 1)} over the ceiling; describe the actions named above"
+      )
     end
+
+    :ok
+  end
+
+  defp paths(results, kind), do: for({^kind, _cap, paths} <- results, path <- paths, do: path)
+
+  defp refuse([], []), do: :ok
+
+  defp refuse([], stale) do
+    Mix.raise("""
+    derived zone(s) are stale: #{Enum.join(stale, ", ")}
+
+    The Ash DSL and the generated regions disagree, or a region is still in a
+    spec.md rather than its contract.md. Run `#{@task}`; do not edit inside
+    the markers, the next sync overwrites it.
+    """)
+  end
+
+  defp refuse(edited, _stale) do
+    Mix.raise("""
+    derived zone(s) edited by hand: #{Enum.join(edited, ", ")}
+
+    Change the Ash DSL, not the text inside the markers, and run `#{@task}`,
+    which overwrites the edit.
+    """)
   end
 
   defp sync(root, dir, domain, capability, check?) do
@@ -155,12 +171,11 @@ defmodule Gatehouse.OpenSpec.AshSync do
         )
 
       marked?(contract) ->
-        write_or_flag(
-          root,
-          capability,
-          [{contract_path, contract, splice(contract, render_domain(domain))}],
-          check?
-        )
+        files = [{contract_path, contract, splice(contract, render_domain(domain))}]
+
+        if check? and contract |> region() |> Region.edited?(),
+          do: {:edited, capability, [contract_path]},
+          else: write_or_flag(root, capability, files, check?)
 
       true ->
         {:no_markers, capability}
@@ -265,6 +280,16 @@ defmodule Gatehouse.OpenSpec.AshSync do
      "# Declared contract\n\n" <> @start_marker <> region <> @end_marker <> "\n"}
   end
 
+  @doc "The facts the tables of a `contract.md` hold, by criterion id (`verification/FR-1222`)."
+  @spec parse(String.t()) :: %{String.t() => map()}
+  defdelegate parse(text), to: Region
+
+  defp region(contract) do
+    [_head, tail] = String.split(contract, @start_marker, parts: 2)
+    {_marker_rest, after_marker} = split_line(tail)
+    after_marker |> String.split(@end_marker, parts: 2) |> hd()
+  end
+
   defp splice(content, rendered) do
     [head | rest] = String.split(content, @start_marker, parts: 2)
 
@@ -293,16 +318,21 @@ defmodule Gatehouse.OpenSpec.AshSync do
   end
 
   defp render_domain(domain) do
-    resources = domain |> Ash.Domain.Info.resources() |> Enum.sort_by(&inspect/1)
+    facts = [domain] |> Facts.state() |> Facts.by_resource()
 
-    IO.iodata_to_binary([
+    resources =
+      [domain] |> Facts.resources() |> Enum.map(&elem(&1, 1)) |> Enum.sort_by(&inspect/1)
+
+    [
       "\n_Generated by `#{@task}` from the Ash DSL. Do not edit._\n\n",
       "**Domain:** `#{inspect(domain)}`\n\n",
-      Enum.map(resources, &render_resource(domain, &1))
-    ])
+      Enum.map(resources, &render_resource(domain, &1, facts["resource:" <> inspect(&1)]))
+    ]
+    |> IO.iodata_to_binary()
+    |> Region.seal()
   end
 
-  defp render_resource(domain, resource) do
+  defp render_resource(domain, resource, facts) do
     hatches = EscapeHatches.list([resource])
 
     IO.iodata_to_binary([
@@ -313,7 +343,9 @@ defmodule Gatehouse.OpenSpec.AshSync do
       render_relationships(resource),
       render_actions(resource, hatches),
       render_resource_steps(resource),
-      render_policies(domain, resource)
+      render_policies(domain, resource),
+      Region.facts(facts),
+      Region.hatches(hatches)
     ])
   end
 

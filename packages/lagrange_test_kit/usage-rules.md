@@ -185,6 +185,10 @@ requirement.
   the test block of `config/runtime.exs`, and `LagrangeTestKit.Load.scale/1` one
   wait of a test's own. The factor is load per CPU from 1 to 8, read once per
   run. A budget a requirement states is not a wait: never scale it (`testing/FR-1484` to `FR-1486`). (advisory: scaling a stated budget is left to review)
+- A property that touches the database takes its count from the gate, `max_runs:
+  Property.runs()`, and its deadline from its queries per case, `@tag timeout:
+  Property.deadline(12)` (`LagrangeTestKit.Property`). `Property.runs(500, "why")` pins a
+  count (`testing/FR-1474`, `testing/FR-1475`). (advisory: no step reads a property's count)
 - Assert a refusal with `LagrangeTestKit.Refusals`: `assert_forbidden(result)` for a
   forbidden error or a page showing the refusal, `assert_invalid(result, field: :title)`
   for an invalid error on a field, with `text:` and `locale:` for its message
