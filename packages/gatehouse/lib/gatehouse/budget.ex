@@ -255,7 +255,8 @@ defmodule Gatehouse.Budget do
   # of the account's user manager, and its ancestors, or of the caller's own group and its ancestors
   # when `slice` is nil, holds the caller, or no user manager runs. `name`, `room` and `limit` are the
   # level with the least room, nil when no level has a numeric limit; `swap`, `pressure`, the text of
-  # `memory.pressure`, and `units`, the anonymous bytes of each service in it, are the work's own group.
+  # `memory.pressure`, `units`, the anonymous bytes of each service in it, and `waiting`, those of them that
+  # run one VM, a `sleep` that polls and at most the shells and the client of a gate, are the work's own group.
   @doc false
   @spec group(Path.t(), String.t() | nil) ::
           %{
@@ -264,7 +265,8 @@ defmodule Gatehouse.Budget do
             limit: non_neg_integer(),
             swap: non_neg_integer(),
             pressure: String.t() | nil,
-            units: [{String.t(), non_neg_integer()}]
+            units: [{String.t(), non_neg_integer()}],
+            waiting: [String.t()]
           }
           | nil
   def group(root, slice \\ nil) do
@@ -275,10 +277,10 @@ defmodule Gatehouse.Budget do
     chain
     |> Enum.flat_map(&level(root, &1))
     |> Enum.min_by(& &1.room, fn -> nil end)
-    |> then(&(&1 && Map.merge(&1, group_use(dir))))
+    |> then(&(&1 && Map.merge(&1, group_use(root, dir))))
   end
 
-  defp group_use(dir) do
+  defp group_use(root, dir) do
     pressure =
       case File.read(Path.join(dir, "memory.pressure")) do
         {:ok, text} -> text
@@ -290,7 +292,32 @@ defmodule Gatehouse.Budget do
           String.ends_with?(unit, ".service"),
           do: {unit, stat(Path.join(dir, unit), "anon")}
 
-    %{swap: List.first(bytes(dir, "memory.swap.current"), 0), pressure: pressure, units: units}
+    %{
+      swap: List.first(bytes(dir, "memory.swap.current"), 0),
+      pressure: pressure,
+      units: units,
+      waiting: for({unit, _} <- units, waits?(root, Path.join(dir, unit)), do: unit)
+    }
+  end
+
+  @client ~w(erl_child_setup inet_gethost bash sh sleep flock ssh tee)
+
+  defp waits?(root, dir) do
+    pids =
+      case File.read(Path.join(dir, "cgroup.procs")) do
+        {:ok, text} -> String.split(text)
+        _ -> []
+      end
+
+    names =
+      for pid <- pids do
+        case File.read(Path.join([root, "proc", pid, "comm"])) do
+          {:ok, name} -> String.trim(name)
+          _ -> nil
+        end
+      end
+
+    "sleep" in names and Enum.reject(names, &(&1 in @client)) == ["beam.smp"]
   end
 
   @doc """

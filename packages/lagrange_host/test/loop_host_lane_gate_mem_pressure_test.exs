@@ -277,6 +277,9 @@ exec "$@"
   end
 
   # {units of the slice with the anonymous MB each holds, MB still due}, the first rows of `Gatehouse.HeavyRun.RoomGroupTest`
+  @idle ~w(beam.smp erl_child_setup)
+  @client @idle ++ ~w(bash sleep ssh tee)
+
   @growth [
     {[{"lagrange-loop-1", 100}], 1436},
     {[{"lagrange-loop-1", 4000}, {"lagrange-answer-1", 4000}, {"lagrange-answer-2", 100}], 3900},
@@ -295,7 +298,21 @@ exec "$@"
        {"lagrange-loop-4", 230},
        {"lagrange-answer-1", 300}
      ], 2833},
-    {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169}
+    {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169},
+    # a loop that waits runs its VM and a poll; a VM alone, any other process, or none to read, is a turn
+    {[{"lagrange-loop-1", 130, @client}, {"lagrange-answer-1", 148, @client ++ ["flock"]}], 0},
+    {[
+       {"lagrange-loop-1", 67, @client},
+       {"lagrange-loop-2", 100, @client ++ ["claude"]},
+       {"lagrange-loop-3", 150, @client},
+       {"lagrange-loop-4", 230, @client},
+       {"lagrange-answer-1", 300, @client}
+     ], 1436},
+    {[{"lagrange-loop-1", 100, @client ++ ["beam.smp"]}], 1436},
+    {[{"lagrange-loop-1", 100, @client ++ [nil]}], 1436},
+    {[{"lagrange-loop-1", 100, @idle}], 1436},
+    {[{"lagrange-loop-1", 100, @client -- ["sleep"]}], 1436},
+    {[{"lane-a", 42, @client}, {"lane-b", 1211, []}, {"lane-c", 1607, []}], 1169}
   ]
 
   @tag scenario: "deployment/FR-9392/S3"
@@ -305,20 +322,29 @@ exec "$@"
     for {units, due} <- @growth do
       group = Path.join(dir, "cgroup/m.slice/lagrange-runs.slice")
       env = slice(dir, 30_857 - due)
+      proc = Path.join(dir, "proc")
 
-      for {unit, mb} <- units do
-        File.mkdir_p!(Path.join(group, unit <> ".service"))
+      for {unit, i} <- Enum.with_index(units) do
+        at = Path.join(group, elem(unit, 0) <> ".service")
+        File.mkdir_p!(at)
+        File.write!(Path.join(at, "memory.stat"), "anon #{elem(unit, 1) * 1_048_576}\n")
 
-        File.write!(
-          Path.join([group, unit <> ".service", "memory.stat"]),
-          "anon #{mb * 1_048_576}\n"
-        )
+        if tuple_size(unit) == 3 do
+          names = unit |> elem(2) |> Enum.with_index(100 * (i + 1))
+          File.write!(Path.join(at, "cgroup.procs"), Enum.map(names, &"#{elem(&1, 1)}\n"))
+
+          for {name, pid} <- names, name do
+            File.mkdir_p!(Path.join(proc, "#{pid}"))
+            File.write!(Path.join(proc, "#{pid}/comm"), "#{name}\n")
+          end
+        end
       end
 
-      {out, 75} = entry(dir, [env], [])
+      {out, 75} = entry(dir, [env, {"LANE_GATE_PROC_ROOT", proc}], [])
       assert out =~ "less the reserve 4000 MB and #{due} MB still due to admitted runs", out
       refute started?(dir), out
       File.rm_rf!(group)
+      File.rm_rf!(proc)
     end
   end
 

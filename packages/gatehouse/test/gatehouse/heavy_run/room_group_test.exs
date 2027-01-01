@@ -118,7 +118,10 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
     assert Room.fits("turn", Room.group("turn")) == 2
   end
 
-  # {units of the slice with the anonymous MB each holds, MB still due, MB a turn is counted at}
+  @idle ~w(beam.smp erl_child_setup)
+  @client @idle ++ ~w(bash sleep ssh tee)
+
+  # {units of the slice with the anonymous MB each holds and its processes, MB still due, MB a turn is counted at}
   @growth [
     {[], 0, 1536},
     # one that just started owes the cost of a turn, a loop and an answer alike
@@ -156,10 +159,25 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
     # an ended unit owes nothing, a lane and a seat owe what the others of their kind hold
     {[{"lagrange-loop-1", 0}, {"lane-a", 42}, {"lane-b", 1211}, {"lane-c", 1607}], 1169, 1536},
     {[{"lagrange-lane-gate-demo-1", 300}, {"lagrange-lane-gate-demo-2", 3300}], 3000, 1536},
-    {[{"orch-hub", 300}, {"other", 3300}], 0, 1536}
+    {[{"orch-hub", 300}, {"other", 3300}], 0, 1536},
+    # a loop that waits runs its VM and a poll; a VM alone, any other process, or none to read, is a turn
+    {[{"lagrange-loop-1", 130, @client}, {"lagrange-answer-1", 148, @client ++ ["flock"]}], 0,
+     1536},
+    {[
+       {"lagrange-loop-1", 67, @client},
+       {"lagrange-loop-2", 100, @client ++ ["claude"]},
+       {"lagrange-loop-3", 150, @client},
+       {"lagrange-loop-4", 230, @client},
+       {"lagrange-answer-1", 300, @client}
+     ], 1436, 1536},
+    {[{"lagrange-loop-1", 100, @client ++ ["beam.smp"]}], 1436, 1536},
+    {[{"lagrange-loop-1", 100, @client ++ [nil]}], 1436, 1536},
+    {[{"lagrange-loop-1", 100, @idle}], 1436, 1536},
+    {[{"lagrange-loop-1", 100, @client -- ["sleep"]}], 1436, 1536},
+    {[{"lane-a", 42, @client}, {"lane-b", 1211, []}, {"lane-c", 1607, []}], 1169, 1536}
   ]
 
-  @tag scenario: ["testing/FR-12282/S1", "testing/FR-12282/S2"]
+  @tag scenario: ["testing/FR-12282/S1", "testing/FR-12282/S2", "testing/FR-12282/S3"]
   test "the growth still due is counted the same for a loop, an answer, a lane and a seat", %{
     tmp_dir: dir
   } do
@@ -175,20 +193,24 @@ defmodule Gatehouse.HeavyRun.RoomGroupTest do
       for {room, fits} <- [{room, 2}, {room - 1, 1}] do
         group!(dir, @runs, [{"memory.high", 50_586}, {"memory.current", 50_586 - room}])
 
-        for {unit, mb} <- units,
-            do:
-              write!(
-                dir,
-                "sys/fs/cgroup/#{@runs}/#{unit}.service/memory.stat",
-                "anon #{mb * 1024 * 1024}\nfile 7\n"
-              )
+        for {unit, i} <- Enum.with_index(units) do
+          at = "sys/fs/cgroup/#{@runs}/#{elem(unit, 0)}.service"
+          write!(dir, "#{at}/memory.stat", "anon #{elem(unit, 1) * 1024 * 1024}\nfile 7\n")
+
+          if tuple_size(unit) == 3 do
+            names = unit |> elem(2) |> Enum.with_index(100 * (i + 1))
+            write!(dir, "#{at}/cgroup.procs", Enum.map(names, &"#{elem(&1, 1)}\n"))
+            for {name, pid} <- names, name, do: write!(dir, "proc/#{pid}/comm", "#{name}\n")
+          end
+        end
 
         group = Room.group("turn")
 
         assert {units, group.due_mb, group.turn_mb, Room.fits("turn", group)} ==
                  {units, due, turn, fits}
 
-        assert Enum.sort(group.units) == Enum.sort(units)
+        assert Enum.sort(group.units) ==
+                 units |> Enum.map(&{elem(&1, 0), elem(&1, 1)}) |> Enum.sort()
       end
     end
   end

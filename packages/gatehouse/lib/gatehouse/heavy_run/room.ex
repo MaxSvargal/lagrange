@@ -147,25 +147,31 @@ defmodule Gatehouse.HeavyRun.Room do
 
   # The memory a run of each kind grows to is the median of what the live ones hold, for a turn its
   # cost at least; each run under it lacks the rest. A unit that holds nothing has ended.
-  defp growth(units, reserve) do
+  defp growth(units, waiting, reserve) do
     held =
       for {name, bytes} <- units,
           bytes > 0,
           [_ | kind] <- [Regex.run(@unit, name)],
-          do: {kind(List.last(kind)), div(bytes, @mb)}
+          do: {kind(List.last(kind)), {div(bytes, @mb), name in waiting}}
 
     held = held |> Enum.group_by(&elem(&1, 0), &elem(&1, 1)) |> Map.put_new("turn", [])
-    peaks = Map.new(held, fn {kind, mbs} -> {kind, peak(kind, Enum.sort(mbs))} end)
-    due = for {kind, mbs} <- held, do: due(peaks[kind], mbs, reserve)
+
+    peaks =
+      Map.new(held, fn {kind, runs} ->
+        {kind, peak(kind, runs |> Enum.map(&elem(&1, 0)) |> Enum.sort())}
+      end)
+
+    due = for {kind, runs} <- held, do: due(kind, peaks[kind], runs, reserve)
     %{due_mb: Enum.sum(due), turn_mb: peaks["turn"]}
   end
 
-  # A turn that starts asks for room itself, so a kind owes its largest shortfalls, one more of them
-  # than it has units at that memory, or all of them less the reserve, so that all together never
-  # pass the limit.
-  defp due(peak, mbs, reserve) do
-    short = for(mb <- mbs, mb < peak, do: peak - mb) |> Enum.sort(:desc)
-    at_once = Enum.take(short, 1 + length(mbs) - length(short))
+  # A turn that starts asks for room itself, so one that waits owes nothing, and a kind owes its
+  # largest shortfalls, one more of them than it has units at that memory, or all of them less the
+  # reserve.
+  defp due(kind, peak, runs, reserve) do
+    low = for {mb, waits} <- runs, mb < peak, do: {peak - mb, kind == "turn" and waits}
+    short = for({mb, false} <- low, do: mb) |> Enum.sort(:desc)
+    at_once = Enum.take(short, 1 + length(runs) - length(low))
     max(Enum.sum(at_once), Enum.sum(short) - reserve)
   end
 
@@ -196,7 +202,7 @@ defmodule Gatehouse.HeavyRun.Room do
     with %{} = group <- Gatehouse.Budget.group(Path.dirname(proc()), slice(kind)) do
       limit = div(group.limit, @mb)
 
-      Map.merge(growth(group.units, reserve(limit)), %{
+      Map.merge(growth(group.units, group.waiting, reserve(limit)), %{
         name: group.name,
         room_mb: div(group.room, @mb),
         limit_mb: limit,
