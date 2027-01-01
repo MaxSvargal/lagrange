@@ -389,6 +389,19 @@ defmodule Ops.LandTest do
     assert List.last(String.split(first, "\t")) =~ "git diff --binary #{one} #{before}"
   end
 
+  @tag scenario: "coding-loop/FR-256/S1"
+  test "ship: branches named on origin land one after another, each archived there", ctx do
+    for name <- ["lane/one", "lane/two"], do: git(ctx.main, ["push", "-q", "origin", name])
+    git(ctx.main, ["fetch", "-q", "origin"])
+
+    assert {{:ok, report}, _} = ship(ctx, ["origin/lane/one", "origin/lane/two"], [])
+
+    assert Enum.map(report.landed, &elem(&1, 0)) == ["origin/lane/one", "origin/lane/two"]
+    assert report.doubled == []
+    assert git(ctx.origin, ["for-each-ref", "--format=%(refname)", "refs/heads/lane"]) == ""
+    assert git(ctx.origin, ["for-each-ref", "--format=%(refname)", "refs/archive"]) =~ "lane/two"
+  end
+
   @tag scenario: "coding-loop/FR-256/S3"
   test "ship: main moving under a branch builds it once more on the new main", ctx do
     moving = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "side"} | &1])

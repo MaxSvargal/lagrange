@@ -116,13 +116,17 @@ defmodule Ops.Ship do
       {:green, head, main} ->
         case push(ctx, head, main) do
           :ok ->
-            landed(ctx, branch, head, main)
-            report = %{report | landed: report.landed ++ [{branch, head}]}
+            # Read before `landed/4`, which archives the branch on origin: a
+            # `origin/lane/NAME` names nothing afterwards.
+            doubled =
+              case doubled(ctx.root, main, branch) do
+                [] -> []
+                tasks -> [{branch, tasks}]
+              end
 
-            case doubled(ctx.root, main, branch) do
-              [] -> report
-              tasks -> %{report | doubled: report.doubled ++ [{branch, tasks}]}
-            end
+            landed(ctx, branch, head, main)
+            landed = report.landed ++ [{branch, head}]
+            %{report | landed: landed, doubled: report.doubled ++ doubled}
 
           :moved when tries > 1 ->
             ship(ctx, branch, report, tries - 1)
