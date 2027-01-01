@@ -11596,3 +11596,31 @@ watch SHALL close it once the unit holds less or has ended. It SHALL stop no uni
 - **GIVEN** a live answer unit of the repository, a lane and an answer unit of another repository
 - **WHEN** the watch ticks while the answer holds 8192 MB and the other two 9000 MB, then 8193, 28545 and 100 MB
 - **THEN** no item is open at first, one item names the unit at 8193 and at 28545 MB, and none is open at 100 MB
+
+### Requirement: `coding-loop/FR-12500` - a run's own landing is not a hung turn
+
+A live run unit whose branch stands in the repository's land queue under a live owner SHALL NOT be ended for silence at the turn bound, whether a lander works on that branch or no lander does. The silence bound of `coding-loop/FR-1993` SHALL still end it.
+
+#### Scenario: a run's own landing inside the silence bound {#coding-loop/FR-12500/S1}
+- **GIVEN** a live run silent past `limit_wait`, inside the silence bound, with no agent process, whose branch is in the land queue under a live owner
+- **WHEN** the watch ticks with no lander, and again while the lander works on the run's branch
+- **THEN** the loop is left alone by both ticks and no `run_ended` item opens
+
+#### Scenario: a landing past the silence bound {#coding-loop/FR-12500/S2}
+- **GIVEN** the same run silent past the silence bound
+- **WHEN** the watch ticks
+- **THEN** the loop is ended and the reason names the silence bound
+
+#### Scenario: no live landing of the run {#coding-loop/FR-12500/S3}
+- **GIVEN** a live run silent past `limit_wait`, inside the silence bound, with no agent process, whose queue entry names a process that is gone, or whose branch is not in the queue
+- **WHEN** the watch ticks
+- **THEN** the loop is ended
+
+### Requirement: `coding-loop/FR-12501` - a change starts again from the branch gc kept
+
+Where the watch starts a change again from the branch of an earlier run and that branch is gone while `refs/loop-attic/<branch>` holds it, the watch SHALL start from the newest such attic ref.
+
+#### Scenario: gc ran between the end and the start {#coding-loop/FR-12501/S1}
+- **GIVEN** an orphaned run whose branch held a finished task commit, and a `gc` that moved the branch to the attic
+- **WHEN** the watch ticks and the change runs
+- **THEN** it starts from the attic ref and only the open task is done
