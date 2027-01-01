@@ -1,6 +1,6 @@
 ## Why
 
-A lane writes code, runs one check without tests and the tests of its own tasks, and leaves everything else to the landing train (owner, 2026-12-31). No command does that. Each lane types its own `mix compile`, `mix format` and `mix credo` with a list of files, and nobody types the product's own static steps, so the train meets findings of `credo`, `source_rules` and the migrations check about an hour later. `mix gatehouse.handback --cheap` (`gates/FR-082`) is no answer: it needs committed work, fetches and merges the base, builds the merged tree and judges all of it.
+A lane writes code, runs one check without tests and the tests of its own tasks, and leaves everything else to the landing train (owner, 2026-12-31). No command does that. Each lane types its own `mix compile`, `mix format` and `mix credo` with a list of files, and nobody types the product's own static steps, so the train meets findings of `credo`, `source_rules` and the migrations check about an hour later. `mix gatehouse.handback --cheap` (`gates/FR-082`, `packages/gatehouse/lib/gatehouse/handback.ex:253`) is no answer: it needs committed work, fetches and merges the base, builds the merged tree and judges all of it.
 
 ## What Changes
 

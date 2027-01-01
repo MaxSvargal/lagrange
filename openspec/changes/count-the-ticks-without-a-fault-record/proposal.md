@@ -1,7 +1,7 @@
 # Count the ticks without a fault record
 
 ## Why
-The task ledger judges only the ticks a diff adds, so a product cannot hold the number of older ticked tasks with no fault record: one product counts them in a script of its own. The no-behavior marker, too, has only the spellings built into the package.
+The task ledger (`packages/gatehouse_openspec/lib/gatehouse/open_spec/task_ledger.ex:65`) judges only the ticks a diff adds, so a product cannot hold the number of older ticked tasks with no fault record: one product counts them in a script of its own. The no-behavior marker (`packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex:148`), too, has only the spellings built into the package.
 
 ## What Changes
 - `openspec: [unrecorded_ceiling:]` names a file with a number. The `task_ledger` step counts the ticked tasks of the tree that hold neither a `Fault-injection:` line nor a no-behavior marker, and gives a finding above that number.

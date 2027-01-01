@@ -8,4 +8,4 @@ blast_radius: contained
 autonomy: attended
 stream: loop
 origin: agent
-metric: ticked_tasks_without_a_fault_record
+metric: ticked_tasks_without_a_fault_record lower
