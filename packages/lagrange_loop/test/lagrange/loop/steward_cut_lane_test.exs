@@ -67,7 +67,10 @@ defmodule Lagrange.Loop.StewardCutLaneTest do
     HandbackLand.check(ctx.root, ctx.reports,
       now: @now,
       ship: fn _root, _refs -> {"", 4} end,
-      egress: fn -> send(me, :asked) && Keyword.get(opts, :egress, :ok) end,
+      egress: fn ->
+        send(me, :asked)
+        Keyword.get(opts, :egress, :ok)
+      end,
       launch: fn _root, dir, name ->
         send(me, {:launch, name, File.read!(Path.join(dir, name <> ".report"))})
         Keyword.get(opts, :launch, :ok)
@@ -106,7 +109,11 @@ defmodule Lagrange.Loop.StewardCutLaneTest do
 
   @tag scenario: "coding-loop/FR-12472/S2"
   test "S2 while the model does not answer no start is spent and one item names the lanes", ctx do
-    for name <- ~w(one two), do: lane(ctx, name) && ends(ctx, name)
+    for name <- ~w(one two) do
+      lane(ctx, name)
+      ends(ctx, name)
+    end
+
     dead = [egress: {:error, "no egress to the agent's API: HTTP 000"}]
 
     for _ <- 1..3 do
@@ -144,7 +151,11 @@ defmodule Lagrange.Loop.StewardCutLaneTest do
   @tag scenario: "coding-loop/FR-12472/S3"
   test "S3 a lane whose task file is closed to the steward is one item, and the next lane starts",
        ctx do
-    for name <- ~w(one two), do: lane(ctx, name) && ends(ctx, name)
+    for name <- ~w(one two) do
+      lane(ctx, name)
+      ends(ctx, name)
+    end
+
     File.chmod!(Path.join(ctx.reports, "one.task"), 0o444)
 
     assert [{"one", "one-FAILED-SEEN cut " <> _}, {"two", "two-RELAUNCHED cut " <> _}] = pass(ctx)
@@ -157,8 +168,10 @@ defmodule Lagrange.Loop.StewardCutLaneTest do
   @tag scenario: "coding-loop/FR-12472/S4"
   test "S4 a lane that ended, works or is long gone is left alone, and the model is not asked",
        ctx do
-    for {name, report} <- [{"ready", "ready-READY abc1234\n"}, {"done", "done-LANDED abc1234\n"}],
-        do: lane(ctx, name, report) && ends(ctx, name)
+    for {name, report} <- [{"ready", "ready-READY abc1234\n"}, {"done", "done-LANDED abc1234\n"}] do
+      lane(ctx, name, report)
+      ends(ctx, name)
+    end
 
     for name <- ~w(finished working fresh old), do: lane(ctx, name)
     ends(ctx, "finished", %{"type" => "result", "is_error" => false, "result" => "done"})

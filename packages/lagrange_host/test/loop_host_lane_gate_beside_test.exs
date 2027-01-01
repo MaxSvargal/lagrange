@@ -150,7 +150,7 @@ defmodule LagrangeHost.LoopHostLaneGateBesideTest do
       ]
   end
 
-  defp gate(dir, args, repo \\ "demo") do
+  defp gate(dir, args, repo) do
     {out, _} =
       System.cmd("bash", [@gate, repo | args],
         env: [{"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "#{repo}.env")} | env(dir)],

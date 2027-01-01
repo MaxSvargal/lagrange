@@ -80,20 +80,20 @@ scenarios:
     test: packages/lagrange_loop/test/lagrange/loop/gate_environment_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-256/S1
-    test: ops/test/land_test.exs
+    test: test/land_test.exs
     app: lagrange_ops
   - id: coding-loop/FR-256/S2
-    test: ops/test/land_test.exs
+    test: test/land_test.exs
     app: lagrange_ops
   - id: coding-loop/FR-256/S3
-    test: ops/test/land_test.exs
+    test: test/land_test.exs
     app: lagrange_ops
   - id: coding-loop/FR-256/S4
-    test: ops/test/land_test.exs
+    test: test/land_test.exs
     app: lagrange_ops
   - id: coding-loop/FR-256/S5
-    test: ops/test/land_test.exs
+    test: test/land_test.exs
     app: lagrange_ops
   - id: coding-loop/FR-256/S6
-    test: ops/test/land_test.exs
+    test: test/land_test.exs
     app: lagrange_ops
