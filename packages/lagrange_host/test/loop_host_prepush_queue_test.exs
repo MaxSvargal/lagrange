@@ -56,7 +56,7 @@ case "$2" in
     n=$(cat "$STUB_ACTIVE.n" 2>/dev/null); n=$(( ${n:-0} + 1 )); echo $n > "$STUB_ACTIVE.n"
     [ $n -ge 3 ] && : > "$STUB_ACTIVE"
     [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
-  is-active) exit 1 ;;
+  is-active) [ "$4" = "$(cat "$STUB_ACTIVE.live" 2>/dev/null)" ] ;;
 esac
 |
   }
@@ -233,6 +233,20 @@ esac
       hold_both_seats(dir)
       {done, 0} = admit(dir)
       assert done =~ "passed", done
+    end
+
+    test "a ticket admitted beside the live run of its commit gives its seat back and leaves that run's files",
+         %{tmp_dir: dir, sha: sha, short: short} do
+      {_, 0} = helper(dir, ["other", "develop", sha])
+      File.write!(Path.join(dir, "active.live"), "lagrange-prepush-#{short}")
+      run = Path.join(logs(dir), "prepush-#{short}.run")
+      File.write!(run, "prepush #{sha} live\n")
+      no_room = Path.join(dir, "no-room")
+
+      {out, 75} = admit(dir, [{"GATEHOUSE_HEAVY_NO_ROOM", no_room}])
+
+      assert File.read!(no_room) =~ "lagrange-prepush-#{short} of the same commit still runs", out
+      assert File.read!(run) == "prepush #{sha} live\n"
     end
 
     test "a queued run holds one heavy seat: the queue's, counted from the account's heavy runs",

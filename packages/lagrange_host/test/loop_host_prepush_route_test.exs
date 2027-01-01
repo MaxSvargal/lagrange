@@ -226,6 +226,23 @@ esac
       assert waited =~ "prepush #{short} passed", waited
     end
 
+    test "a start behind the lagrange-mix shim reads its run id and starts no second run here",
+         %{tmp_dir: dir, sha: sha} do
+      bin = Path.join(dir, "bin")
+      toolchain = Path.join(dir, "toolchain")
+      File.mkdir_p!(toolchain)
+      File.rename!(Path.join(bin, "mix"), Path.join(toolchain, "mix"))
+
+      write_bins(dir, %{
+        "mix" => "#!/bin/sh\nexec #{toolchain}/mix \"$@\" >&2\n",
+        "lagrange-as" => "#!/bin/sh\nshift 2\nPATH=#{toolchain}:$PATH\nexport PATH\nexec \"$@\"\n"
+      })
+
+      {out, 0} = helper(dir, ["other", "develop", sha])
+      assert out =~ ~r/^queued q1$/m, out
+      refute File.read!(Path.join(dir, "log")) =~ "gatehouse.run prepush", out
+    end
+
     test "a routed nightly writes a red green-full row naming the seat and the tiers it did not run",
          %{tmp_dir: dir, sha: sha, short: short} do
       File.write!(Path.join(dir, "route"), "route")

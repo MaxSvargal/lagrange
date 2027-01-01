@@ -108,10 +108,11 @@ fi
 export GATEHOUSE_LOAD_PER_CPU GATEHOUSE_SEAT_CPUS
 queue="${PREPUSH_QUEUE:-}"
 # An empty PREPUSH_QUEUE is the heavy queue of the gatehouse the first seat clone builds, asked there, so a run may go to
-# a remote seat (deployment/FR-580); GATEHOUSE_LOCAL_ONLY=1 keeps a start here at once, as before.
+# a remote seat (deployment/FR-580); GATEHOUSE_LOCAL_ONLY=1 keeps a start here at once, as before. It is asked with the
+# toolchain's mix: the lagrange-mix shim sends the command to a check seat and its output, the run id, to stderr.
 default_queue=""
 if [ -z "$queue" ] && [ "${GATEHOUSE_LOCAL_ONLY:-}" != 1 ]; then
-  queue="env MIX_ENV=test mix gatehouse.heavy" default_queue=1
+  queue="$PREPUSH_AS -e -s env MIX_ENV=test mix gatehouse.heavy" default_queue=1
 fi
 
 short() { printf '%s' "${1:0:8}"; }
@@ -557,7 +558,13 @@ give_back() {
 }
 
 acquire
-if [ -z "$admitted" ]; then attach_same; siblings; fi
+if [ -z "$admitted" ]; then
+  attach_same; siblings
+elif systemctl --user is-active --quiet "lagrange-prepush-$s"; then
+  # The files of the live run of this sha are its own: a ticket admitted beside it touches none (deployment/FR-393).
+  give_back "the run lagrange-prepush-$s of the same commit still runs"
+  attach_same
+fi
 
 # A base refresh starts no earlier than the end of the run it refreshes, which it never cancels (deployment/FR-408).
 kept=""
