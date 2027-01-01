@@ -2836,11 +2836,25 @@ defmodule Lagrange.Loop.Watch do
 
   defp resume_from(root, resume, change, loops) do
     loops
-    |> Enum.map(&Lagrange.Loop.Worktree.branch(change, String.slice(&1.id, 0, 8)))
-    |> Enum.find(&Git.commit(root, "refs/heads/" <> &1))
+    |> Enum.find_value(fn loop ->
+      branch = Lagrange.Loop.Worktree.branch(change, String.slice(loop.id, 0, 8))
+      if Git.commit(root, "refs/heads/" <> branch), do: branch, else: attic(root, branch)
+    end)
     |> case do
       nil -> resume
-      branch -> Map.put(resume, change, branch)
+      from -> Map.put(resume, change, from)
+    end
+  end
+
+  # `coding-loop/FR-12501`: `gc` moves an ended run's unlanded branch to the attic
+  # (`coding-loop/FR-510`); the change still starts from it.
+  defp attic(root, branch) do
+    ref = "refs/loop-attic/" <> branch
+    newest = ["--count=1", "--sort=-committerdate", "--format=%(refname)", ref, ref <> "-*"]
+
+    case Git.run!(root, ["for-each-ref" | newest]) do
+      "" -> nil
+      name -> name
     end
   end
 
@@ -3504,7 +3518,8 @@ defmodule Lagrange.Loop.Watch do
       silent > bound and is_map_key(GateWait.open(now), loop.id) ->
         nil
 
-      silent > bound and not turn_waits?(events, now) and not agent?(unit, path, cgroups) ->
+      silent > bound and not turn_waits?(events, now) and not landing?(loop) and
+          not agent?(unit, path, cgroups) ->
         "no record for #{silent} s, over the turn bound of #{bound} s, and no agent process"
 
       silent > bound and silenced?(silent, Config.silent_stop_after(config), events, now) and
@@ -3518,17 +3533,29 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # `coding-loop/FR-10474`: a run queued behind another branch's live landing waits for it
-  # however long that takes; the landing's own run is judged by its own records.
+  # however long that takes.
   defp behind_landing?(root, run) do
     case Queue.status(root) do
       %{lander: %{} = lander, queue: queue} ->
-        mine = Enum.find(queue, &String.ends_with?(&1["branch"], "/" <> run))
-        mine != nil and mine["branch"] != lander["branch"] and Queue.Lock.live?(mine["owner"])
+        mine = own_entry(queue, run)
+        mine != nil and mine["branch"] != lander["branch"]
 
       _no_lander ->
         false
     end
   end
+
+  # `coding-loop/FR-12500`: a run's own landing, waiting or running, records no event; it is
+  # judged by the silence bound alone while the process that queued it lives.
+  defp landing?(loop),
+    do: own_entry(Queue.queue(loop.repo_root), String.slice(loop.id, 0, 8)) != nil
+
+  defp own_entry(queue, run),
+    do:
+      Enum.find(
+        queue,
+        &(String.ends_with?(&1["branch"], "/" <> run) and Queue.Lock.live?(&1["owner"]))
+      )
 
   # `coding-loop/FR-1993`: the load hold excuses a silent run only up to the
   # silence bound; a usage-limit wait still excuses it until its `limit_until`.

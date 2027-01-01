@@ -1,10 +1,11 @@
 defmodule Lagrange.Loop.WatchOrphanTest do
   # protects: coding-loop/FR-015 a change whose loops were only orphaned
   # starts again from its branch, a bounded number of times, and a refused
-  # loop does not count as run once the base moved.
+  # loop does not count as run once the base moved; coding-loop/FR-12501, a
+  # branch gc removed to the attic is still where the change starts again.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Gc, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
   alias Lagrange.Loop.Worktree
 
@@ -83,6 +84,36 @@ defmodule Lagrange.Loop.WatchOrphanTest do
     assert subjects(root, resumed, tip) == ["C 1.2"]
 
     assert tick(root).start == []
+  end
+
+  @tag scenario: "coding-loop/FR-12501/S1"
+  test "a change whose branch gc kept in the attic starts again from that work", %{dir: dir} do
+    root = repo!(dir, @two)
+    old = loop!(root, ["c"], dead_pid())
+    branch = branch!(root, old, "c")
+    tip = git!(root, ["rev-parse", branch])
+
+    Ash.create!(
+      Event,
+      %{loop_id: old.id, repo_root: root, kind: "orphaned", data: %{"owner" => old.owner}},
+      action: :record
+    )
+
+    LoopMove.finish(old, :failed)
+    wt = Path.join(Path.dirname(root), "old-" <> String.slice(old.id, 0, 8))
+    git!(root, ["worktree", "remove", "--force", wt])
+    Gc.apply(root, Gc.plan(root, "main"))
+    assert git!(root, ["branch", "--list", branch]) == ""
+
+    assert tick(root).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert opts[:from] == %{"c" => "refs/loop-attic/" <> branch}
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/b.ex" => "b"}}], Keyword.take(opts, [:loop, :from]))
+
+    resumed = Worktree.branch("c", String.slice(loop.id, 0, 8))
+    assert subjects(root, resumed, tip) == ["C 1.2"]
   end
 
   @tag scenario: "coding-loop/FR-015/S4"
