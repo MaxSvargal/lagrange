@@ -1,7 +1,8 @@
 # protects: deployment/FR-12301/S1 to S4, a lane-gate run and the growth still due of the admitted ones are counted at
 # the anonymous memory, by a percentile one odd run does not move; deployment/FR-12302/S1 and S2, while a landing waits
 # for the host a lane claim of the account's other repositories is refused, for a bounded time; deployment/FR-12307/S1
-# to S3, a run cut before its end counts at the fallback of its gate at least, and one the host ended for memory is named
+# to S3, a run cut before its end counts at the fallback of its gate at least, and one the host ended for memory
+# is named and is no red
 defmodule LagrangeHost.LoopHostLaneGateAnonTest do
   use ExUnit.Case, async: true
 
@@ -244,8 +245,14 @@ exec "$@"
     File.mkdir_p!(logs(dir))
     meminfo(dir, 30_000)
     ended = fn result -> entry(dir, [], [{"STUB_RESULT", result}]) end
-    {out, 1} = ended.("oom-kill")
+    {out, 75} = ended.("oom-kill")
     assert out =~ "Finished with result: oom-kill", out
+
+    assert out =~
+             ~r/^lane-gate: seat 1 of demo ended for memory, peak (-|\d+) MB, limit the memory of the host; no verdict, run it again$/m,
+           out
+
+    refute out =~ "lane-gate: red step", out
     {_, 1} = ended.("timeout")
 
     # the OOM column of each row

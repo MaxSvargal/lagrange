@@ -916,6 +916,7 @@ defmodule Lagrange.Loop.Gate do
     {findings, environment} =
       cond do
         status == 0 -> {findings, environment}
+        Verdict.memory_end?(out) -> {[], :harness}
         red = Regex.run(@template_red, out) -> {[agent_finding("migrations", hd(red))], nil}
         Verdict.template_lost?(out) -> {[], :harness}
         environment != nil -> {findings, environment}

@@ -142,7 +142,8 @@
 #   The landing mark is `--class land`: a caller's landing check, a hotfix's or a train's, passes it on every gate it
 #   sends. A run of class main or land is a landing: it may take the last LANE_GATE_LAND_SEATS (0) free seats, which a
 #   lane run may not; an attached one refused for seats (with --wait, also for the host) waits while every lane claim
-#   is refused with "a landing check waits for the next free seat and goes first"; a light one runs below its idle
+#   is refused with "a landing check waits for the next free seat and goes first", but for one that fits beside it
+#   (deployment/FR-12315); a light one runs below its idle
 #   floor while a lane run holds another seat; none yields to an aged heavy run; and its heavy run carries GATEHOUSE_HEAVY_CLASS, so it
 #   heads `mix gatehouse.heavy`'s queue and takes a free heavy seat over the load ceiling.
 #   A prepush, `step:gatehouse.lanes` or a mix gate for a prepush or the full suite sent by an agent exits 77, starting
@@ -191,6 +192,12 @@
 #   deployment/FR-12302: while such a landing waits for the host, a lane claim of any other repository of the account is
 #   refused with "a landing of REPO waits for the host and goes first", for LANE_GATE_LAND_HOLD_S (1800) from the start
 #   of that wait; a run that holds a seat goes on.
+#   deployment/FR-12315: while every such landing waits for memory, of the slice or the host, a lane claim starts when its
+#   peak and theirs together fit that memory, counting what the runs admitted before the wait give back, and a free seat
+#   stays for each landing of REPO; for the 95th percentile of the wall time of the last 40 runs in runs.tsv from the
+#   start of the oldest wait, and not at all under ten runs.
+#   deployment/FR-12307: a run the host ended for memory exits 75 with "lane-gate: seat N of REPO ended for memory, peak P
+#   MB, limit L MB of lagrange-runs.slice; no verdict, run it again" in its log, and names no red step.
 #
 #   deployment/FR-2638: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) is readable, a claim is refused
 #   first with "memory pressure P over the bound B (full avg10); the host is busy" while its `full avg10` is over
@@ -853,38 +860,40 @@ land_tickets() {
 # The attached landings waiting for a seat, one file per entry pid, "GATE TREE SINCE CLASS" (GATE `-` for a ticket's run,
 # which REPO's queue lists) and its refusal; lane claims yield while one lives.
 land_wait="$LANE_GATE_LOGS/lane-gate-$repo-land-wait" landing=""
-land_waits() {
-  local f
-  for f in "$land_wait"/*; do
-    [ -e "$f" ] || continue
-    if kill -0 "${f##*/}" 2>/dev/null; then return 0; fi
-    rm -f "$f"
-  done
-  [ -n "$(land_tickets "$queue_dir"/*-ticket-*)" ]
-}
-# The first other repository of the account whose landing has waited for the host under LANE_GATE_LAND_HOLD_S.
-land_ahead() {
-  local f from why
+# The waiting landings a lane claim yields to, a row "REPO SINCE GATE REFUSAL" each: those of REPO, and of the account's
+# other repositories those that wait for the host under LANE_GATE_LAND_HOLD_S (deployment/FR-12302).
+land_holds() {
+  local f g from why
   for f in "$LANE_GATE_LOGS"/lane-gate-*-land-wait/*; do
-    [ -s "$f" ] && [ "${f%/*}" != "$land_wait" ] || continue
-    from="" why=""
-    { read -r _ _ from _ && read -r why; } 2> /dev/null < "$f" || continue
-    case "$from" in '' | *[!0-9]*) continue ;; esac
-    case "$why" in *"; the host is busy") ;; *) continue ;; esac
-    [ $(($(date +%s) - from)) -lt "$land_hold_s" ] && kill -0 "${f##*/}" 2> /dev/null || continue
+    [ -e "$f" ] || continue
+    if ! kill -0 "${f##*/}" 2> /dev/null; then
+      [ "${f%/*}" != "$land_wait" ] || rm -f "$f"
+      continue
+    fi
+    g="" from="" why=""
+    { read -r g _ from _ && read -r why; } 2> /dev/null < "$f" || true
     f="${f%-land-wait/*}"
-    printf '%s' "${f##*/lane-gate-}"
-    return 0
+    hold_row "${f##*/lane-gate-}" "$from" "$g" "$why"
   done
   while IFS= read -r f; do
-    [ -n "$f" ] && [ "${f%/*}" != "$queue_dir" ] || continue
-    case "$(sed -n 2p "$f" 2> /dev/null)" in *"; the host is busy") ;; *) continue ;; esac
-    [ $(($(date +%s) - $(queued_since "$f"))) -lt "$land_hold_s" ] || continue
+    [ -n "$f" ] || continue
+    g="" why=""
+    { read -r g _ && read -r why; } 2> /dev/null < "$f" || true
+    from="$(queued_since "$f")"
     f="${f%-queue/*}"
-    printf '%s' "${f##*/lane-gate-}"
-    return 0
+    hold_row "${f##*/lane-gate-}" "$from" "$g" "$why"
   done <<< "$(land_tickets "$LANE_GATE_LOGS"/lane-gate-*-queue/*-ticket-*)"
 }
+hold_row() {
+  if [ "$1" != "$repo" ]; then
+    case "$2" in '' | *[!0-9]*) return 0 ;; esac
+    case "$4" in *"; the host is busy") ;; *) return 0 ;; esac
+    [ $(($(date +%s) - $2)) -lt "$land_hold_s" ] || return 0
+  fi
+  printf '%s %s %s %s\n' "$1" "${2:--}" "${3:--}" "$4"
+}
+# How many landings of REPO the rows $1 of `land_holds` name, a ticket's mark and its queue file one.
+own_landings() { awk -v r="$repo" '$1 == r && $3 != "-" { n++ } END { print n + 0 }' <<< "$1"; }
 # Whether a lane run holds a seat of REPO other than this run's; a lock from before the class was written is a lane's.
 lane_held() {
   local n c
@@ -1844,23 +1853,31 @@ expected_peak() {
 # The MB the admitted runs of the account's repositories may still take: each live one's expected memory less
 # the anon its unit holds, or its MemoryCurrent when no memory.stat reads, at least 0.
 growth_due() {
-  local d f g c p k u cg cur seen=" " total=0
+  local k u cg cur total=0
+  while read -r _ k u; do
+    [ -n "$u" ] || continue
+    cg="$(systemctl --user show -p ControlGroup --value "$u" 2> /dev/null || true)"
+    cur="$(sed -n 's/^anon //p' "${LAGRANGE_LANE_GATE_CGROUP_ROOT:-/sys/fs/cgroup}${cg:-/none}/memory.stat" 2> /dev/null || true)"
+    [ -n "$cur" ] || cur="$(systemctl --user show -p MemoryCurrent --value "$u" 2> /dev/null || true)"
+    total="$(awk -v t="$total" -v k="$k" -v c="$cur" \
+      'BEGIN { m = (c ~ /^[0-9]+$/) ? c / 1048576 : 0; d = k - m; if (d < 0) d = 0; printf "%d", t + d }')"
+  done <<< "$(admitted_units)"
+  printf '%s' "$total"
+}
+# The live admitted runs of the account's repositories that have a unit, this one left out: "FILE MB UNIT" each.
+admitted_units() {
+  local d f p k u seen=" "
   for d in "$cost_dir/admitted" "$LANE_GATE_LOGS"/lane-gate-*-cost/admitted; do
     case "$seen" in *" $d "*) continue ;; esac
     seen="$seen$d "
     for f in "$d"/*; do
       [ -f "$f" ] && [ "$f" != "${admitted:-}" ] || continue
       k="" u=""
-      read -r g c p k u _ < "$f" || continue
+      read -r _ _ p k u _ < "$f" || continue
       [ -n "$u" ] && kill -0 "$p" 2> /dev/null || continue
-      cg="$(systemctl --user show -p ControlGroup --value "$u" 2> /dev/null || true)"
-      cur="$(sed -n 's/^anon //p' "${LAGRANGE_LANE_GATE_CGROUP_ROOT:-/sys/fs/cgroup}${cg:-/none}/memory.stat" 2> /dev/null || true)"
-      [ -n "$cur" ] || cur="$(systemctl --user show -p MemoryCurrent --value "$u" 2> /dev/null || true)"
-      total="$(awk -v t="$total" -v k="$k" -v c="$cur" \
-        'BEGIN { m = (c ~ /^[0-9]+$/) ? c / 1048576 : 0; d = k - m; if (d < 0) d = 0; printf "%d", t + d }')"
+      printf '%s %s %s\n' "$f" "$k" "$u"
     done
   done
-  printf '%s' "$total"
 }
 # The MB the loops, answers and lanes in the slice at DIR may still take at once, beside a reserve of RESERVE MB: a live
 # unit is short of the median of its kind by the anon it lacks, a loop and an answer one kind that counts the 1536 MB of
@@ -1969,7 +1986,18 @@ memory_floor() {
 # still due to the seats' runs and the slice's other units, is under the peak of a run of GATE or half the limit; empty otherwise and with no limit to read. It is
 # the reading of Gatehouse.HeavyRun.Room (testing/FR-9330).
 slice_short() {
-  local root cg row limit room reserve need due slice
+  local limit room reserve need due
+  read -r room limit reserve due <<< "$(slice_room)"
+  [ -n "$due" ] || return 0
+  need="$(expected_peak "$1")"
+  [ "$need" -le $((limit / 2)) ] || need=$((limit / 2))
+  [ $((room - reserve - due)) -lt "$need" ] || return 0
+  printf 'lagrange-runs.slice has %s MB of its %s MB less the reserve %s MB and %s MB still due to admitted runs, under the %s MB of %s %s; the host is busy' \
+    "$room" "$limit" "$reserve" "$due" "$need" "$repo" "$1"
+}
+# That least room, its limit, the reserve and the growth still due in MB; empty with no limit to read.
+slice_room() {
+  local root cg row limit room reserve slice
   root="${LAGRANGE_LANE_GATE_CGROUP_ROOT:-/sys/fs/cgroup}"
   cg="$(systemctl --user show -p ControlGroup --value lagrange-runs.slice 2> /dev/null || true)"
   case "$cg" in /*) ;; *) return 0 ;; esac
@@ -1989,12 +2017,7 @@ slice_short() {
   [ -n "$row" ] || return 0
   read -r room limit <<< "$row"
   reserve=$((limit / 10 < mem_reserve ? limit / 10 : mem_reserve))
-  need="$(expected_peak "$1")"
-  [ "$need" -le $((limit / 2)) ] || need=$((limit / 2))
-  due=$(($(growth_due) + $(units_due "$slice" "$reserve")))
-  [ $((room - reserve - due)) -lt "$need" ] || return 0
-  printf 'lagrange-runs.slice has %s MB of its %s MB less the reserve %s MB and %s MB still due to admitted runs, under the %s MB of %s %s; the host is busy' \
-    "$room" "$limit" "$reserve" "$due" "$need" "$repo" "$1"
+  printf '%s %s %s %s\n' "$room" "$limit" "$reserve" "$(($(growth_due) + $(units_due "$slice" "$reserve")))"
 }
 # The free memory a run of GATE needs: MemAvailable less the growth still due, at least its peak plus the reserve.
 memory_short() {
@@ -2007,6 +2030,39 @@ memory_short() {
   [ "$left" -lt $((peak + mem_reserve)) ] || return 0
   printf 'MemAvailable %s MB less %s MB still due to admitted runs leaves %s MB, under the peak %s MB of %s %s plus the reserve %s MB; the host is busy' \
     "$avail" "$due" "$left" "$peak" "$repo" "$1" "$mem_reserve"
+}
+# The seconds a landing lets lane runs start beside it: the 95th percentile of the wall time of the last 40 runs of
+# LANE_GATE_LOGS/runs.tsv, 0 under ten of them.
+beside_s() {
+  awk -F '\t' '$9 ~ /^[0-9]+$/ { print $9 }' "$runs_tsv" 2> /dev/null | tail -n 40 | sort -n |
+    awk '{ v[NR] = $1 } END { print NR < 10 ? 0 : v[int(NR * 0.95 + 0.999999)] }'
+}
+# Whether a lane run of GATE fits beside the landings of the rows $2 (deployment/FR-12315): each waits for memory, the
+# oldest for less than `beside_s`, and their peaks with GATE's fit the free memory and what the runs admitted before
+# that wait give back. A run admitted since gives nothing back here, so such runs never take the landings' memory.
+beside() {
+  local name from g why oldest="" need=0 back=0 room="" left reserve due f k at
+  while read -r name from g why; do
+    case "$why" in "lagrange-runs.slice has "*"; the host is busy" | "MemAvailable "*"; the host is busy") ;; *) return 1 ;; esac
+    case "$from" in '' | *[!0-9]*) return 1 ;; esac
+    if [ -z "$oldest" ] || [ "$from" -lt "$oldest" ]; then oldest="$from"; fi
+    [ "$g" = - ] || need=$((need + $(repo="$name"; expected_peak "$g")))
+  done <<< "$2"
+  [ "$need" -gt 0 ] && [ $(($(date +%s) - oldest)) -lt "$(beside_s)" ] || return 1
+  read -r left _ reserve due <<< "$(slice_room)"
+  [ -z "$due" ] || room=$((left - reserve - due))
+  left="$(mem_available)"
+  if [ -n "$left" ]; then
+    left=$((left - $(growth_due) - mem_reserve))
+    if [ -z "$room" ] || [ "$left" -lt "$room" ]; then room="$left"; fi
+  fi
+  [ -n "$room" ] || return 1
+  if [ "$room" -lt "$need" ]; then
+    while read -r f k _; do
+      at="$(stat -c %Y "$f" 2> /dev/null)" && [ "$at" -le "$oldest" ] && back=$((back + k))
+    done <<< "$(admitted_units)"
+  fi
+  [ $(($(expected_peak "$1") + need - back)) -le "$room" ]
 }
 # deployment/FR-9174: with /proc/pressure/memory and two /proc/stat readings, a run of GATE is admitted while the
 # memory pressure full avg10 is under LANE_GATE_MEM_FULL_AVG10, MemAvailable less the reserve holds its peak, and the idle cores less
@@ -2088,7 +2144,7 @@ host_busy() {
 # landings, and to another repository's landing that waits for the host (deployment/FR-12302). A claim another host sends here as its fallback (--fallback) is refused while this host's CPU is
 # LAGRANGE_MIX_CPU_CEIL_PCT busy or more (coding-loop/FR-1919).
 refusal() {
-  local g="$1" cls="${2:-$class}" held n free=0 min name line="" cpu
+  local g="$1" cls="${2:-$class}" held n free=0 min name line="" cpu holds="" own
   read -r min name <<< "$(floor_of "$cls")"
   read_load
   if [ -n "$fallback_claim" ]; then
@@ -2103,12 +2159,13 @@ refusal() {
     printf 'the prove of main %s waits for the next free seat and goes first' "$(awk '{ print $2; exit }' "$prove_mark")"
     return 0
   fi
-  if [ "$cls" = lane ] && land_waits; then
-    printf 'a landing check waits for the next free seat and goes first'
-    return 0
-  fi
-  if [ "$cls" = lane ] && line="$(land_ahead)" && [ -n "$line" ]; then
-    printf 'a landing of %s waits for the host and goes first' "$line"
+  [ "$cls" != lane ] || holds="$(land_holds)"
+  own="$(own_landings "$holds")"
+  if [ -n "$holds" ] && ! beside "$g" "$holds"; then
+    case $'\n'"$holds" in
+      *$'\n'"$repo "*) printf 'a landing check waits for the next free seat and goes first' ;;
+      *) printf 'a landing of %s waits for the host and goes first' "${holds%% *}" ;;
+    esac
     return 0
   fi
   if heavy_gate "$g" && [ "$seats" -gt 1 ] && [ -z "$main_prove" ]; then
@@ -2138,6 +2195,8 @@ refusal() {
   fi
   if [ "$free" -eq 0 ]; then
     printf 'all %s lane-gate seats of %s are busy: %s' "$seats" "$repo" "$(holders)"
+  elif [ "$free" -le "$own" ]; then
+    printf 'a landing check waits for the next free seat and goes first'
   elif [ "$cls" = lane ] && [ "$free" -le "$land_seats" ]; then
     printf '%s free lane-gate seats of %s are kept for landings (LANE_GATE_LAND_SEATS=%s): %s' "$free" "$repo" \
       "$land_seats" "$(holders)"
@@ -2180,8 +2239,10 @@ if [ "$gate" = seats ]; then
   read -r light_floor _ <<< "$(floor_of "$class")"
   ! floor_holds "${idle:-0}" "$class" "$light_floor" || free=0
   if [ "$class" = lane ]; then
-    free=$((free - land_seats))
-    [ "$free" -ge 0 ] && ! land_waits && [ -z "$(land_ahead)" ] || free=0
+    holds="$(land_holds)"
+    own="$(own_landings "$holds")"
+    free=$((free - (own > land_seats ? own : land_seats)))
+    [ "$free" -ge 0 ] && { [ -z "$holds" ] || beside precommit "$holds"; } || free=0
   fi
   printf 'lane-gate: %s of %s seats of %s free\n' "$free" "$seats" "$repo"
   exit 0
@@ -2317,6 +2378,21 @@ run_row() {
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$repo" "$gate" \
     "${tree:--}" "$@" "$(kind_of "$gate")" >> "$runs_tsv"
 }
+# A run the kernel or systemd-oomd ended for memory judged nothing: its exit turns into 75, and its log names the limit
+# (deployment/FR-12307). Sets `code` and `memory_ended`.
+memory_end() {
+  local peak="" cur="" oom="" limit=""
+  [ "$code" != 0 ] && [ -n "${started_at:-}" ] && [ -z "$stopped$memory_ended" ] || return 0
+  read -r peak _ oom 2> /dev/null < "$lock/exit.cost" || true
+  case "$oom" in '' | - | 0) grep -qx 'Finished with result: oom-kill' "$lock/run.log" || return 0 ;; esac
+  read -r cur _ 2> /dev/null < "$lock/mem" || true
+  case "$peak" in '' | -) peak="${cur:--}" ;; esac
+  read -r _ limit _ <<< "$(slice_room)"
+  if [ -n "$limit" ]; then limit="$limit MB of lagrange-runs.slice"; else limit="the memory of the host"; fi
+  printf 'lane-gate: seat %s of %s ended for memory, peak %s MB, limit %s; no verdict, run it again\n' "$seat" "$repo" \
+    "$(mb "$peak")" "$limit" >> "$lock/run.log"
+  memory_ended=1 code="$busy"
+}
 mb() { case "$1" in '' | *[!0-9]*) printf -- - ;; *) printf '%d' "$(($1 / 1048576))" ;; esac; }
 
 # The step a red run's seat is suspect on, empty when it is not (deployment/FR-2028, design D2): a failed step that a
@@ -2338,7 +2414,7 @@ suspect_on() {
 }
 
 seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
-queued_until=0 reason="" stopped="" heavy="" steps="" suspect_step=""
+queued_until=0 reason="" stopped="" heavy="" steps="" suspect_step="" memory_ended=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
 cleanup() {
@@ -2368,8 +2444,9 @@ cleanup() {
     wait "$child" 2>/dev/null
   fi
   if [ -n "$owned" ]; then
+    memory_end
     red=""
-    [ "$code" = 0 ] || red="$(red_step "$lock/run.log")"
+    [ "$code" = 0 ] || [ -n "$memory_ended" ] || red="$(red_step "$lock/run.log")"
     [ -z "$red" ] || printf '%s\n' "$red" >> "$lock/run.log"
     [ -z "$endline" ] || printf '%s\n' "$endline" >> "$lock/run.log"
     # A run the entry stopped takes its heavy run down before the lock goes (deployment/FR-561).
@@ -2389,7 +2466,7 @@ cleanup() {
     fi
     [ -z "${started_at:-}" ] || run_row "$code"
     if [ -n "${tree:-}" ]; then
-      [ "$code" = 0 ] || steps="$(failed_steps)"
+      [ "$code" = 0 ] || [ -n "$memory_ended" ] || steps="$(failed_steps)"
       if [ "$code" != 0 ] && [ -z "$stopped" ] && [ -z "${LANE_GATE_RERUN_OF:-}" ]; then
         case "$code:$gate" in 2:* | 75:* | 77:* | 124:* | 129:* | 130:* | 143:* | *:mix:*) ;; *) suspect_step="$(suspect_on "$steps")" ;; esac
       fi
@@ -2805,10 +2882,12 @@ if [ -n "$why" ] && pause_filler "$why"; then
   done
 fi
 # A train's attached prepush counts only the runs the admission order puts before it (coding-loop/FR-1592).
-ahead="$(queued_runs | awk -v g="$gate" -v now="$(date +%s)" -v w="$lane_wait_s" '
-  g != "prepush" { n++; next }
+# A lane claim counts no landing that holds its place by a ticket: `refusal` has weighed it (deployment/FR-12315).
+ahead="$(queued_runs | awk -v g="$gate" -v c="$class" -v now="$(date +%s)" -v w="$lane_wait_s" '
   { k = split($1, p, "/"); s = substr(p[k], 1, index(p[k], "-") - 1); r = 3 }
   length(s) > 12 { r = substr(s, 1, 1); s = substr(s, 2) }
+  c == "lane" && r < 3 && p[k] ~ /-ticket-/ { next }
+  g != "prepush" { n++; next }
   { t = s + 0 }
   $2 == "prepush" || r == "0" || ($2 ~ /^(precommit|files:|mix:)/ && now - t > w) { n++ }
   END { print n + 0 }')"
@@ -3355,6 +3434,7 @@ keep_result() {
 set +e
 wait "$child"
 code=$?
+memory_end
 set -e
 child=""
 # A mix gate's result, on the stdout the parse kept aside (deployment/FR-1677).

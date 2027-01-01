@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
   # runner waits on it instead of repairing a disk.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Gate
+  alias Lagrange.Loop.{Gate, Verdict}
 
   @gate """
   #!/bin/sh
@@ -27,6 +27,18 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
     assert %{environment: :disk, findings: [], passed: false, failing: []} = Gate.parse(out, 75)
 
     assert %{environment: :unknown, findings: []} = Gate.parse("", 75)
+  end
+
+  @tag scenario: "coding-loop/FR-10398/S5"
+  test "a run the host ended for memory is run again, whatever it printed before" do
+    out =
+      ~s({"name":"format","status":"failed","findings":[{"file":"lib/a.ex","line":1,"message":"x"}]}\n) <>
+        "the test template does not build at priv/repo/migrations/1_a.exs: killed\n" <>
+        "lane-gate: seat 2 of demo ended for memory, peak 9000 MB, limit 47104 MB of " <>
+        "lagrange-runs.slice; no verdict, run it again\n"
+
+    assert %{environment: :harness, findings: [], passed: false} = Gate.parse(out, 75)
+    assert Verdict.classify(%{exit: 75, log: out}) == {:harness, "oom-137"}
   end
 
   # testing/FR-1230: a check that a build race crashed before any step is the

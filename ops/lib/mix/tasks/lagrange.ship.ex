@@ -24,7 +24,7 @@ defmodule Mix.Tasks.Lagrange.Ship do
     if branches == [], do: Mix.raise("usage: mix lagrange.ship BRANCH... [--log PATH]")
 
     case Ops.Ship.run(root(), branches, opts) do
-      {:ok, %{conflicted: [], red: []} = report} ->
+      {:ok, %{conflicted: [], red: [], lost: []} = report} ->
         Mix.shell().info(Ops.Ship.format(report))
 
       {:ok, report} ->

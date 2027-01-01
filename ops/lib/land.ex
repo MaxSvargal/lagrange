@@ -13,6 +13,7 @@ defmodule Ops.Land do
   """
 
   alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.StaticCheck
 
   @unset ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS)
   @rounds 2
@@ -195,11 +196,16 @@ defmodule Ops.Land do
       0 ->
         :ok
 
-      _ ->
-        {:error,
-         "`mix #{step}` failed in #{dir}; its report above names each step's fix.\n" <>
-           "fix: apply it there (`mix fix` takes the mechanical ones), commit, " <>
-           "then run this command again"}
+      status ->
+        if StaticCheck.lost?(status),
+          do:
+            {:error,
+             "`mix #{step}` exited #{status} in #{dir} with no verdict; run this command again"},
+          else:
+            {:error,
+             "`mix #{step}` failed in #{dir}; its report above names each step's fix.\n" <>
+               "fix: apply it there (`mix fix` takes the mechanical ones), commit, " <>
+               "then run this command again"}
     end
   end
 
