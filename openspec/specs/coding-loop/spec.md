@@ -5997,7 +5997,7 @@ unit's `ExecStart` names a `mix` with an executable `elixir` beside it, and SHAL
 An attached `lagrange-lane-gate REPO GATE --wait` claim of class `land` or `main` refused for the host, a refusal line
 ending `the host is busy` (CPU pressure or free memory of `deployment/FR-1586`, the idle floor, the cost), SHALL wait
 as a landing refused for seats waits: it SHALL print `REFUSAL; place P, this landing check waits for the host`, P the
-number of landings waiting, every lane claim SHALL meanwhile be refused with `a landing check waits for the next free
+number of landings waiting, every lane claim but one that `deployment/FR-12315` lets start SHALL meanwhile be refused with `a landing check waits for the next free
 seat and goes first` (`coding-loop/FR-1970`), and it SHALL take a seat once no refusal holds. While the refusal is for
 the host after `LANE_GATE_LOAD_WAIT_S` seconds (default 7200) from the start of its wait, it SHALL exit 75 with
 `waited S s for the host; REFUSAL` and start no unit. A claim without `--wait` or of class `lane` SHALL keep the
@@ -8515,7 +8515,7 @@ Each time the runner drains the task-gate verdicts that arrived, it SHALL absorb
 
 ### Requirement: `coding-loop/FR-10398` - one classifier gives a log its owner
 
-`Lagrange.Loop.Verdict.classify/1` SHALL give a failed gate or train run one owner, `code`, `harness` or `base_red`, and a cause, from its exit status, log, environment, failing steps, findings, failures and memory-pressure reading, by ordered rules where the first match wins. The gate's parse, the run class, the harness verdict and the train class SHALL take the owner from it. A dependency that could not compile, a stop at the wall time or exit 124, an exit 137 or a VM-ceiling halt, and a train red of timeouts over enough shards and files whose memory pressure was not read SHALL be `harness`; a failed run naming no step, finding or failure SHALL be `harness`. No other module of the verdict path SHALL define a `classify` or a `harness?`. A VM-ceiling halt is the harness's because the ceiling is the seat's share (`verification/FR-1179`); `coding-loop/FR-1590` keeping it `real` is retired by SCR-001 of this change.
+`Lagrange.Loop.Verdict.classify/1` SHALL give a failed gate or train run one owner, `code`, `harness` or `base_red`, and a cause, from its exit status, log, environment, failing steps, findings, failures and memory-pressure reading, by ordered rules where the first match wins. The gate's parse, the run class, the harness verdict and the train class SHALL take the owner from it. A dependency that could not compile, a stop at the wall time or exit 124, an exit 137 or a VM-ceiling halt, a run whose log holds the memory end of `deployment/FR-12307`, whatever it printed before, and a train red of timeouts over enough shards and files whose memory pressure was not read SHALL be `harness`; a failed run naming no step, finding or failure SHALL be `harness`. No other module of the verdict path SHALL define a `classify` or a `harness?`. A VM-ceiling halt is the harness's because the ceiling is the seat's share (`verification/FR-1179`); `coding-loop/FR-1590` keeping it `real` is retired by SCR-001 of this change.
 
 #### Scenario: stored incident logs have one owner {#coding-loop/FR-10398/S1}
 - **GIVEN** the stored logs of the 12-04 hostname red, the 12-05 serial exit 137, the 12-13 dependency compile failure, the 12-19 VM-ceiling halt and a 12-19 wall-time stop
@@ -8536,6 +8536,11 @@ Each time the runner drains the task-gate verdicts that arrived, it SHALL absorb
 - **GIVEN** a train halt with status 137 and the ceiling line under pressure 48%
 - **WHEN** the queue classes it
 - **THEN** the class is `harness` and one rerun is queued
+
+#### Scenario: a run the host ended for memory is run again {#coding-loop/FR-10398/S5}
+- **GIVEN** a gate log with a failing test and then the line of `deployment/FR-12307`
+- **WHEN** the gate's parse and `Verdict.classify/1` read it
+- **THEN** both give `harness`, and no finding is kept
 
 ### Requirement: `coding-loop/FR-10399` - a diff verdict holds for its tree and base only
 

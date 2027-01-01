@@ -88,8 +88,9 @@ pushed to `main` alone with ssh keepalives, leased on the main it was built on, 
 with `--log`, one tab-separated row SHALL then be appended to PATH naming the date, the pushed sha, the BRANCH and a
 command that undoes the push. When the lease fails because `main` moved, the BRANCH SHALL be built once more on
 the new main. A BRANCH still conflicted after the drivers SHALL be listed, with its paths, for one agent together
-with the one command that ships those branches again; a BRANCH that does not merge or compile SHALL be named with its failing step; neither
-stops the next BRANCH. After the last BRANCH, when one landed, the whole prepush of the last pushed head SHALL be
+with the one command that ships those branches again; a BRANCH that does not merge or compile SHALL be named with its failing step; a BRANCH whose
+step ended with no verdict (`landing/FR-014`) SHALL be named with the command that ships it again and never as red;
+none of them stops the next BRANCH. After the last BRANCH, when one landed, the whole prepush of the last pushed head SHALL be
 queued on the heavy-run queue and SHALL NOT be waited on; its red SHALL produce fix-forward work or the eject of
 the culprit by its failing tests (`coding-loop/FR-1586`), never a hold of the next landing. The command SHALL start no agent turn, SHALL leave the
 caller's checkout unchanged and SHALL exit non-zero when a BRANCH did not land.
@@ -113,6 +114,10 @@ caller's checkout unchanged and SHALL exit non-zero when a BRANCH did not land.
 #### Scenario: the full suite runs after, not before {#coding-loop/FR-256/S5}
 - **WHEN** two branches landed
 - **THEN** one prepush of the last head is queued with `--branch main --sha HEAD --repo ROOT` and its id printed, nothing waits on it, and a run in which nothing landed queues none
+
+#### Scenario: a step with no verdict is no red {#coding-loop/FR-256/S6}
+- **WHEN** `mix compile` exits 75 on `lane/one`
+- **THEN** the output says `no verdict: lane/one` with `mix lagrange.ship lane/one`, names no red, the command exits non-zero and origin's `main` did not move
 
 ### Requirement: `coding-loop/FR-258` — one table shows the lane worktrees
 

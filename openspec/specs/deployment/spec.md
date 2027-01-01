@@ -5315,7 +5315,11 @@ The log step of `lagrange-disk-keeper` (`deployment/FR-1682`) SHALL look for `*.
 ### Requirement: `deployment/FR-12307` - a run cut before its end counts at the fallback of its gate at least
 
 A run whose unit the host ended for memory SHALL hold `Finished with result: oom-kill` in its log and 1 in the OOM column
-of its row, so that `stats` (`deployment/FR-9335`) counts it.
+of its row, so that `stats` (`deployment/FR-9335`) counts it. Such a run, and one whose own cost counts a process the
+kernel ended for memory while the run itself failed, SHALL exit 75, which is no verdict, with the log line `lane-gate:
+seat N of REPO ended for memory, peak P MB, limit L MB of lagrange-runs.slice; no verdict, run it again`, or `limit the
+memory of the host` where the slice has none to read. It SHALL name no red step, and its seat SHALL not be suspect for
+it. A run that passed and one that the entry stopped SHALL keep their exit.
 
 Where `deployment/FR-12301` reads the rows of `LANE_GATE_LOGS/runs.tsv`, a row whose OOM column holds `-`, which is a run that ended before its unit read its own cost, or a number over 0 SHALL count at its recorded memory or at the fallback of `deployment/FR-1586` for its gate, whichever is larger. A row of a run that ended by itself, and a row without that column, SHALL count as before.
 
@@ -5331,8 +5335,8 @@ Where `deployment/FR-12301` reads the rows of `LANE_GATE_LOGS/runs.tsv`, a row w
 
 #### Scenario: a run the host ended for memory is named {#deployment/FR-12307/S3}
 - **GIVEN** a `precommit` whose unit ends with the result `oom-kill`, and one whose unit ends with `timeout`, both with exit 1 and no cost of their own
-- **WHEN** their rows are written
-- **THEN** the first holds 1 in its OOM column and its log names the result, the second holds `-`, and `stats` says `1 OOM-killed`
+- **WHEN** they end
+- **THEN** the first exits 75, its log names the result, the limit and `no verdict, run it again` and no red step, and its row holds 1 in the OOM column; the second exits 1 and its row holds `-`; `stats` says `1 OOM-killed`
 
 ### Requirement: `deployment/FR-12306` - the steward's commands go through the mix of the loop host
 
@@ -5466,7 +5470,7 @@ memory floor and the pressure bounds SHALL stay as they are.
 
 The mix of a loop host (`deployment/FR-1676`) SHALL ask the first check host again with `--wait` for a run of class
 `land` that no check host took, so the landing waits there as `coding-loop/FR-2229` says instead of asking anew. While
-an attached landing waits for the host, every lane claim of any other repository of the account SHALL be refused with
+an attached landing waits for the host, every lane claim of any other repository of the account, but for one that `deployment/FR-12315` lets start, SHALL be refused with
 `a landing of REPO waits for the host and goes first`, for at most `LANE_GATE_LAND_HOLD_S` seconds (default 1800) from
 the start of that wait. A run that holds a seat SHALL go on.
 
@@ -5650,7 +5654,7 @@ The lane gate SHALL answer an attached landing that carries a ticket (`deploymen
 with exit 75 and its place, whether seats or the host refuse it. While such a ticket is renewed within
 `LANE_GATE_TICKET_S`, it SHALL hold back the lane claims of its repository, and those of the account's other
 repositories where the host refused it, as an attached landing that waits there does (`coding-loop/FR-2229`,
-`deployment/FR-12302`), the latter for at most `LANE_GATE_LAND_HOLD_S` from the ticket's arrival. The time a claim
+`deployment/FR-12302`) and with the exception of `deployment/FR-12315`, the latter for at most `LANE_GATE_LAND_HOLD_S` from the ticket's arrival. The time a claim
 waits inside a check host SHALL count to `LAGRANGE_MIX_MAX_WAIT_S`, and a run with no check host SHALL wait for room
 within the same bound.
 
@@ -5791,3 +5795,49 @@ recorded peaks. A heavy claim with `--wait` SHALL wait in the heavy queue instea
 - **GIVEN** a slice with room for the peak, and a loop that just started and holds 100 MB
 - **WHEN** a precommit arrives
 - **THEN** it exits 75 naming 1436 MB still due to admitted runs
+
+### Requirement: `deployment/FR-12315` - a lane run that fits beside a waiting landing starts
+
+A landing that waits for memory SHALL keep its place and the memory it needs, and a lane run that fits beside that need
+SHALL start. Where `coding-loop/FR-2229`, `deployment/FR-12302` or `deployment/FR-12308` would refuse a lane claim for
+waiting landings, the claim SHALL go on to the other rules of admission while all of these hold:
+
+- every such landing was last refused for the memory of `lagrange-runs.slice` or for `MemAvailable`;
+- the expected memory of the claim and of those landings together is at most the free memory of the slice and of the
+  host, less the reserve and the growth still due, and where the landings alone exceed that, with what the runs
+  admitted before the oldest of those waits are counted at;
+- the oldest of those waits is younger than the 95th percentile of the wall time of the last 40 runs of
+  `LANE_GATE_LOGS/runs.tsv`; with fewer than ten such runs no claim goes on.
+
+A free seat SHALL stay for each waiting landing of the claim's repository. The reserve, the pressure bounds, the cost
+and the number of seats SHALL stay as they are.
+
+#### Scenario: a small run starts, a larger one yields {#deployment/FR-12315/S1}
+- **GIVEN** a landing of `demo` counted at 20000 MB that waits for memory, 20000 MB left, and an earlier run counted at 10000 MB
+- **WHEN** lane claims counted at 2000 MB and at 6000 MB arrive, of `demo` and of `other`
+- **THEN** the small ones are admitted; the larger ones exit 75 with the line of `coding-loop/FR-2229` and of `deployment/FR-12302`
+
+#### Scenario: small runs never add up to the landing's memory {#deployment/FR-12315/S2}
+- **GIVEN** the landing of S1 and lane runs of 2000 MB each admitted since it came
+- **WHEN** one more claim of 2000 MB arrives
+- **THEN** it is admitted beside one such run and refused beside two
+
+#### Scenario: the landing's wait is bounded by a measured time {#deployment/FR-12315/S3}
+- **GIVEN** recorded runs of 600 s each
+- **WHEN** a small claim arrives after the landing waited 500 s, then 600 s, and then with six recorded runs
+- **THEN** only the first is admitted
+
+#### Scenario: a free seat stays for the landing {#deployment/FR-12315/S4}
+- **GIVEN** three seats, one and then two of them held
+- **WHEN** a small claim arrives
+- **THEN** it is admitted with two seats free and refused with one
+
+#### Scenario: a wait for anything else holds every lane run {#deployment/FR-12315/S5}
+- **GIVEN** a landing that waits for the CPU pressure, for a seat, or with no refusal written yet
+- **WHEN** a small claim arrives
+- **THEN** it exits 75 with `a landing check waits for the next free seat and goes first`
+
+#### Scenario: a real landing and a real small check {#deployment/FR-12315/S6}
+- **GIVEN** `precommit --class=land --wait` that waits for memory, with a ticket and without one
+- **WHEN** a small check arrives, and the memory comes free after it
+- **THEN** the small check ends with exit 0 while the landing waits, and then the landing runs
