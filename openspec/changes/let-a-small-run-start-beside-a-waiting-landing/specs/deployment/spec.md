@@ -92,7 +92,7 @@ Where `deployment/FR-12301` reads the rows of `LANE_GATE_LOGS/runs.tsv`, a row w
 - **WHEN** a `precommit` bundle arrives with a seat free
 - **THEN** it is admitted
 
-#### Scenario: a run the host ended for memory is no red {#deployment/FR-12307/S3}
+#### Scenario: a run the host ended for memory is named {#deployment/FR-12307/S3}
 - **GIVEN** a `precommit` whose unit ends with the result `oom-kill`, and one whose unit ends with `timeout`, both with exit 1 and no cost of their own
 - **WHEN** they end
 - **THEN** the first exits 75, its log names the result, the limit and `no verdict, run it again` and no red step, and its row holds 1 in the OOM column; the second exits 1 and its row holds `-`; `stats` says `1 OOM-killed`
