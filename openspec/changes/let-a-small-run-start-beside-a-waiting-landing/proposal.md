@@ -1,9 +1,9 @@
 ## Why
 
-On the loop host 18 to 22 runs waited through the night of 2026-12-31 while 1 or 2 were admitted. Two causes stand in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate` as of main 3e6d05b342:
+On the loop host 18 to 22 runs waited through the night of 2026-12-31 while 1 or 2 were admitted. Two causes stand in the lane gate as of main 3e6d05b342:
 
-- `lagrange-lane-gate:2106`: while one landing waits, every lane claim is refused before its memory is read, and `:2110` does the same for the account's other repositories. A landing that waits for 20 GB so holds back a format check of 2 GB that fits beside it.
-- `lagrange-lane-gate:3357`: the exit of a run whose unit the kernel ended for memory is taken as it is, 1 or 129, and every reader takes it for a red of the code: a lane looks for a fault that is not there, and `mix lagrange.ship` names the branch red.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:2106`: while one landing waits, every lane claim is refused before its memory is read, and the line `:2110` does the same for the account's other repositories. A landing that waits for 20 GB so holds back a format check of 2 GB that fits beside it.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:3357`: the exit of a run whose unit the kernel ended for memory is taken as it is, 1 or 129, and every reader takes it for a red of the code: a lane looks for a fault that is not there, and `mix lagrange.ship` names the branch red.
 
 ## What Changes
 
