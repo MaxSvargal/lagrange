@@ -9,6 +9,7 @@ defmodule Mix.Tasks.Gatehouse.Static do
 
       mix gatehouse.static
       mix gatehouse.static --format json   # one JSON object per step
+      mix gatehouse.static --changed       # `Gatehouse.Handback.Quick.static/1`: a row per step
   """
   use Mix.Task
 
@@ -16,9 +17,12 @@ defmodule Mix.Tasks.Gatehouse.Static do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, _args} = OptionParser.parse!(argv, strict: [format: :string])
+    {opts, _args} = OptionParser.parse!(argv, strict: [format: :string, changed: :boolean])
     root = Gatehouse.Config.root()
+    if opts[:changed], do: Gatehouse.Handback.Quick.static(root), else: whole(root, argv, opts)
+  end
 
+  defp whole(root, argv, opts) do
     case StaticCheck.unparsed(root) do
       [] ->
         if opts[:format] != "json",

@@ -1,0 +1,25 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-2003/S1
+    test: test/gatehouse/handback_quick_test.exs
+    app: gatehouse
+  - id: gates/FR-2003/S2
+    test: test/gatehouse/handback_quick_test.exs
+    app: gatehouse
+  - id: gates/FR-2003/S3
+    test: test/gatehouse/handback_quick_test.exs
+    app: gatehouse
+  - id: gates/FR-2003/S4
+    test: test/gatehouse/handback_quick_test.exs
+    app: gatehouse
+  - id: gates/FR-2003/S5
+    test: test/gatehouse/handback_quick_test.exs
+    app: gatehouse
+  - id: gates/FR-2003/S6
+    test: test/gatehouse/handback_quick_test.exs
+    app: gatehouse
