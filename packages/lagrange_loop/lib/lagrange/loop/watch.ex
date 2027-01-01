@@ -2836,11 +2836,25 @@ defmodule Lagrange.Loop.Watch do
 
   defp resume_from(root, resume, change, loops) do
     loops
-    |> Enum.map(&Lagrange.Loop.Worktree.branch(change, String.slice(&1.id, 0, 8)))
-    |> Enum.find(&Git.commit(root, "refs/heads/" <> &1))
+    |> Enum.find_value(fn loop ->
+      branch = Lagrange.Loop.Worktree.branch(change, String.slice(loop.id, 0, 8))
+      if Git.commit(root, "refs/heads/" <> branch), do: branch, else: attic(root, branch)
+    end)
     |> case do
       nil -> resume
-      branch -> Map.put(resume, change, branch)
+      from -> Map.put(resume, change, from)
+    end
+  end
+
+  # `coding-loop/FR-12501`: `gc` moves an ended run's unlanded branch to the attic
+  # (`coding-loop/FR-510`); the change still starts from it.
+  defp attic(root, branch) do
+    ref = "refs/loop-attic/" <> branch
+    newest = ["--count=1", "--sort=-committerdate", "--format=%(refname)", ref, ref <> "-*"]
+
+    case Git.run!(root, ["for-each-ref" | newest]) do
+      "" -> nil
+      name -> name
     end
   end
 
