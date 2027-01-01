@@ -180,8 +180,9 @@
 #   runs leaves F MB, under the peak K MB of REPO GATE plus the reserve R MB; the host is busy" when F is under K plus
 #   LANE_GATE_MEM_RESERVE_MB (4096). K is the 95th percentile of the anon_mb (peak_mb where a row holds none) of the last
 #   20 rows of REPO and GATE in LANE_GATE_LOGS/runs.tsv, never the largest of three or more, else that of the last 40 of
-#   REPO and GATE's kind (a mix gate's task, `files`) once ten are recorded, else LANE_GATE_PEAK_MB_LIGHT (6144) for a
-#   light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a heavy one: the page cache in a peak goes back when another run
+#   REPO and GATE's kind (a mix gate's task, `files`) once ten are recorded, else for a light gate that of REPO's
+#   last 40 whole light runs once ten are recorded, or of the few of its kind, else LANE_GATE_PEAK_MB_LIGHT (6144) for
+#   a light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a heavy one: the page cache in a peak goes back when another run
 #   needs it (deployment/FR-12301). G sums over the admitted runs of the account's repositories their K less the anon of
 #   their unit's memory.stat, else its MemoryCurrent, each admitted/PID holding "GATE COST PID K UNIT". A heavy claim with --wait is not refused for either, as for the
 #   ceiling; an attached landing with --wait refused for the host waits as for seats, saying "place P, this landing
@@ -1812,25 +1813,32 @@ kind_of() {
     *) printf '%s' "$1" ;;
   esac
 }
-# The 95th percentile of the MB of the last N rows of REPO whose column C is KEY, a row's anon or, with none, its peak;
-# empty under MIN rows. Of three rows of a gate or more it is never the largest, so one odd run holds no later one off.
-# A run cut before its end (its OOM column holds `-`) shows what it had, not what it needs: FLOOR MB at least
-# (deployment/FR-12307).
+# The 95th percentile of the MB of the last N rows of REPO whose column C is KEY (C 0: whose gate matches KEY and that
+# ended by themselves), a row's anon or, with none, its peak; empty under MIN rows. Of three rows of a gate or more
+# it is never the largest, so one odd run holds no later one off. A run cut before its end (its OOM column holds `-` or
+# a kill) shows what it had, not what it needs: FLOOR MB at least (deployment/FR-12307).
 recorded_mb() {
-  awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" -v f="$5" '$2 == r && $c == k && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
+  awk -F '\t' -v r="$repo" -v c="$1" -v k="$2" -v f="$5" '
+    $2 == r && (c ? $c == k : $3 ~ k && $11 !~ /^(-|[1-9])/) && $6 ~ /^[0-9]+(\.[0-9]+)?$/ {
     m = ($7 ~ /^[0-9]+$/ && $7 > 0) ? $7 : $6
-    if ($11 == "-" && m < f) m = f
+    if ($11 ~ /^(-|[1-9])/ && m < f) m = f
     printf "%d\n", m }' "$LANE_GATE_LOGS/runs.tsv" 2> /dev/null | tail -n "$3" | sort -n |
     awk -v min="$4" -v c="$1" '{ v[NR] = $1 }
       END { i = int(NR * 0.95 + 0.999999); if (c == 3 && NR >= 3 && i == NR) i--; if (NR >= min) print v[i] }'
 }
 # The memory in MB a run of GATE is counted at (deployment/FR-12301): the last 20 runs of REPO and GATE, else the last 40
-# of REPO and GATE's kind once ten are recorded, else the gate's fallback.
+# of REPO and GATE's kind once ten are recorded, for a light gate then the last 40 whole light runs of REPO once ten are
+# recorded, or the few of its kind when they took more, else the gate's fallback.
 expected_peak() {
-  local p f="$peak_heavy"
+  local p q f="$peak_heavy"
   ! light_gate "$1" || f="$peak_light"
   p="$(recorded_mb 3 "$1" 20 1 "$f")"
   [ -n "$p" ] || p="$(recorded_mb 12 "$(kind_of "$1")" 40 10 "$f")"
+  if [ -z "$p" ] && light_gate "$1"; then
+    p="$(recorded_mb 0 '^(precommit$|precommit-step:|files:|mix:)' 40 10 "$f")"
+    q="$(recorded_mb 12 "$(kind_of "$1")" 40 1 "$f")"
+    [ -z "$p" ] || [ "${q:-0}" -le "$p" ] || p="$q"
+  fi
   printf '%s' "${p:-$f}"
 }
 # The MB the admitted runs of the account's repositories may still take: each live one's expected memory less
@@ -1854,8 +1862,10 @@ growth_due() {
   done
   printf '%s' "$total"
 }
-# The MB the loops, answers and lanes in the slice at DIR may still take: each live unit's shortfall of anon from the
-# median of its kind, a loop and an answer one kind that counts the 1536 MB of a turn at least. It is the reading of
+# The MB the loops, answers and lanes in the slice at DIR may still take at once, beside a reserve of RESERVE MB: a live
+# unit is short of the median of its kind by the anon it lacks, a loop and an answer one kind that counts the 1536 MB of
+# a turn at least. A turn that starts asks for room itself, so a kind owes its largest shortfalls, one more of them than
+# it has units at that memory, or all of them less RESERVE, so that all together never pass the limit. It is the reading of
 # Gatehouse.HeavyRun.Room (testing/FR-12282); a seat's run counts in growth_due.
 units_due() {
   local d a k
@@ -1864,11 +1874,14 @@ units_due() {
     k=1536
     case "${d##*/}" in lane-*) k=0 ;; esac
     if [ "${a:-0}" -gt 0 ]; then printf '%d %d\n' "$k" $((a / 1048576)); fi
-  done | sort -k1,1n -k2,2n | awk '{ v[$1, n[$1]++] = $2 }
+  done | sort -k1,1n -k2,2n | awk -v r="$2" '{ v[$1, n[$1]++] = $2 }
     END {
       for (k in n) {
         m = v[k, int(n[k] / 2)]; if (m < k + 0) m = k + 0
-        for (i = 0; i < n[k]; i++) if (v[k, i] < m) t += m - v[k, i]
+        s = b = 0
+        for (low = 0; low < n[k] && v[k, low] < m; low++) s += m - v[k, low]
+        for (i = 0; i < low && i <= n[k] - low; i++) b += m - v[k, i]
+        t += (b > s - r) ? b : s - r
       }
       printf "%d", t }'
 }
@@ -1978,7 +1991,7 @@ slice_short() {
   reserve=$((limit / 10 < mem_reserve ? limit / 10 : mem_reserve))
   need="$(expected_peak "$1")"
   [ "$need" -le $((limit / 2)) ] || need=$((limit / 2))
-  due=$(($(growth_due) + $(units_due "$slice")))
+  due=$(($(growth_due) + $(units_due "$slice" "$reserve")))
   [ $((room - reserve - due)) -lt "$need" ] || return 0
   printf 'lagrange-runs.slice has %s MB of its %s MB less the reserve %s MB and %s MB still due to admitted runs, under the %s MB of %s %s; the host is busy' \
     "$room" "$limit" "$reserve" "$due" "$need" "$repo" "$1"
@@ -2292,6 +2305,9 @@ run_row() {
   read -r cur anon 2> /dev/null < "$lock/mem" || true
   # A unit stopped before its end read nothing of its own: its highest sample stands for the peak.
   case "$peak" in '' | -) peak="${cur:--}" ;; esac
+  # The kernel or systemd-oomd ends a whole unit, so its shell never writes the kill, and `--wait` answers 1, the exit of a
+  # red; systemd-run's own last lines name it (deployment/FR-12307).
+  [ "${oom:--}" != - ] || ! grep -qx 'Finished with result: oom-kill' "$lock/run.log" || oom=1
   now="$(date +%s)"
   set -- "$1" "$(mb "$peak")" "$(mb "${anon:--}")" \
     "$(awk -v u="${cpu:--}" 'BEGIN { if (u ~ /^[0-9]+$/) printf "%d", u / 1000000; else printf "-" }')" \
@@ -3294,7 +3310,7 @@ mkdir -p "$lock/progress"
 started_at="$(date +%s)"
 oom=(--property=OOMScoreAdjust=500)
 [ "$class" = lane ] || oom=(--property=OOMScoreAdjust=400 --property=ManagedOOMPreference=avoid)
-systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
+systemd-run --user --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   "${oom[@]}" \
   ${limit[@]+"${limit[@]}"} \
   ${fail_fast[@]+"${fail_fast[@]}"} \

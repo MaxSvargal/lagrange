@@ -274,10 +274,11 @@ exec "$@"
     dear = for n <- 1..12, do: row.("mix:c#{n}", "7000", "mix compile")
 
     File.mkdir_p!(logs(dir))
+    # under ten of its kind: the light runs of the repository, the dear ones among them (FR-12301)
     File.write!(Path.join(logs(dir), "runs.tsv"), [Enum.take(old, 9), dear])
 
     {out, 75} = entry(dir, "5.00 5.00 5.00", env, ["mix:" <> spec.("new")])
-    assert out =~ "under the peak 6144 MB of demo mix:", out
+    assert out =~ "under the peak 7000 MB of demo mix:", out
 
     File.write!(Path.join(logs(dir), "runs.tsv"), [old, dear])
     {out, 75} = entry(dir, "5.00 5.00 5.00", env, ["mix:" <> spec.("new")])

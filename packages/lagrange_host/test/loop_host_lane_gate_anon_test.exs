@@ -1,7 +1,7 @@
-# protects: deployment/FR-12301/S1 to S3, a lane-gate run and the growth still due of the admitted ones are counted at
+# protects: deployment/FR-12301/S1 to S4, a lane-gate run and the growth still due of the admitted ones are counted at
 # the anonymous memory, by a percentile one odd run does not move; deployment/FR-12302/S1 and S2, while a landing waits
 # for the host a lane claim of the account's other repositories is refused, for a bounded time; deployment/FR-12307/S1
-# and S2, a run cut before its end counts at the fallback of its gate at least
+# to S3, a run cut before its end counts at the fallback of its gate at least, and one the host ended for memory is named
 defmodule LagrangeHost.LoopHostLaneGateAnonTest do
   use ExUnit.Case, async: true
 
@@ -35,10 +35,16 @@ while [ "${1#--}" != "$1" ]; do
   case "$1" in
     --working-directory=*) cd "${1#--working-directory=}" ;;
     --setenv=*) export "${1#--setenv=}" ;;
+    --quiet) quiet=1 ;;
   esac
   shift
 done
 echo "systemd-run $*" >> "$STUB_LOG"
+# A unit ended for memory: its shell writes nothing, and systemd-run names the result unless it is quiet.
+if [ -n "${STUB_RESULT:-}" ]; then
+  if [ -z "${quiet:-}" ]; then echo "Finished with result: $STUB_RESULT" >&2; fi
+  exit 1
+fi
 exec "$@"
 |,
     "systemctl" => ~S"""
@@ -220,6 +226,10 @@ exec "$@"
     assert out =~ "under the peak 6144 MB of demo precommit", out
     refute started?(dir), out
 
+    rows(dir, List.duplicate({6200, 3300, "\t0\t1\tprecommit"}, 5))
+    {out, 75} = entry(dir, [])
+    assert out =~ "under the peak 6144 MB of demo precommit", out
+
     rows(dir, List.duplicate(cut.(7000), 5))
     {out, 75} = entry(dir, [])
     assert out =~ "under the peak 7000 MB of demo precommit", out
@@ -227,6 +237,51 @@ exec "$@"
     rows(dir, List.duplicate({6200, 3300, "\t0\t0\tprecommit"}, 5))
     {out, 0} = entry(dir, [])
     assert out =~ "precommit ran", out
+  end
+
+  @tag scenario: "deployment/FR-12307/S3"
+  test "a run the host ended for memory is recorded as one, not as a red", %{tmp_dir: dir} do
+    File.mkdir_p!(logs(dir))
+    meminfo(dir, 30_000)
+    ended = fn result -> entry(dir, [], [{"STUB_RESULT", result}]) end
+    {out, 1} = ended.("oom-kill")
+    assert out =~ "Finished with result: oom-kill", out
+    {_, 1} = ended.("timeout")
+
+    # the OOM column of each row
+    assert ["1", "-"] ==
+             Path.join(logs(dir), "runs.tsv")
+             |> File.stream!()
+             |> Enum.map(&(&1 |> String.split("\t") |> Enum.at(10)))
+
+    {out, 0} = entry(dir, ["stats", "--since", "2020-01-01"])
+    assert out =~ ~r/^precommit: 2 runs, .*, 1 OOM-killed$/m, out
+  end
+
+  @tag scenario: "deployment/FR-12301/S4"
+  test "the first run of a kind counts as the light runs of its repository", %{tmp_dir: dir} do
+    File.mkdir_p!(logs(dir))
+
+    row = fn gate, anon, oom ->
+      kind = gate |> String.split(":") |> hd()
+      "1764900000\tdemo\t#{gate}\tt\t0\t9000\t#{anon}\t10\t20\t0\t#{oom}\t#{kind}\n"
+    end
+
+    # none of these is a light run that ended by itself
+    other = [row.("step:suite", 9000, 0), row.("files:test/b_test.exs", 5000, "-")]
+
+    for {[gate | _] = args, whole, peak} <- [
+          {["precommit"], 10, 5200},
+          {["precommit"], 9, 6144},
+          {["prepush", "--grant=orchestrator"], 10, 8192},
+          {["files:test/a_test.exs"], 10, 6144}
+        ] do
+      light = List.duplicate(row.("precommit-step:format", 5200, 0), whole)
+      File.write!(Path.join(logs(dir), "runs.tsv"), light ++ other)
+      {out, 75} = entry(dir, args)
+      assert out =~ "under the peak #{peak} MB of demo #{gate} plus the reserve 4096 MB", out
+      refute started?(dir), out
+    end
   end
 
   @tag scenario: "deployment/FR-12301/S3"

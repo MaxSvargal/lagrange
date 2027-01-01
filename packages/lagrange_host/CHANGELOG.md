@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The lane gate charges idle loops and answers the growth that can come at once, as `Gatehouse.HeavyRun.Room` does, where five of them held off every claim of a slice with 13 GB free (`testing/FR-12282`). Converge the check hosts, then the loop hosts, to apply it.
+- The first light run of a kind counts at the 95th percentile of its repository's last 40 whole light runs of any kind once it holds ten, no less than the largest row of its kind, where it counted at a fixed 6144 MB (`deployment/FR-12301`). Converge the check hosts to apply it.
+- A lane-gate run the host ended for memory says so: its log holds `Finished with result: oom-kill` and its row 1 in the OOM column, which `stats` counts, where it read as a red with exit 1 (`deployment/FR-12307`). Each run log now ends with the lines of `systemd-run` on its unit. Converge the check hosts to apply it.
 - A detached run a client waits on keeps its place in the queue for a check seat: `LANE_GATE_MAX_QUEUE_S` counts from the last attach, `status` or second send (`deployment/FR-534`), where on 2027-01-01 waiting lanes were dropped after an hour and sent to the end. `lagrange-lane-run` keeps the memory of its runs open to the group's accounts, or says that it is closed (`testing/FR-12290`), and a fault before a seat is 75, never the exit 1 of a red (`deployment/FR-12314`). Converge the check hosts, then the loop hosts.
 - The build a check seat sends to a loop host holds the `priv` of the tree's own packages (`deployment/FR-1676`): their links led nowhere there, and `mix lagrange.ship` ended with `:enoent` on `gatehouse-clone-tree` (2027-01-01). Converge the check hosts to apply it.
 - A landing's push reaches the check hosts before its unit ends: the landing and steward units wait for the mirror's forward (`deployment/FR-1935`).
