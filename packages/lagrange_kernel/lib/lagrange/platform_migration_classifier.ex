@@ -126,7 +126,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
   def analyze(source) when is_binary(source) do
     with {:ok, quoted} <- parse(source),
          {:ok, body} <- forward_body(quoted) do
-      {:ok, body |> statements() |> Enum.flat_map(&entries/1) |> admit_on_created_tables()}
+      {:ok, body |> statements() |> Enum.flat_map(&entries/1) |> admit_additions()}
     end
   end
 
@@ -250,22 +250,18 @@ defmodule Lagrange.Platform.MigrationClassifier do
     end
   end
 
-  # What the migration does to a table it created earlier, by a plain
-  # `create table`, is part of creating it: no serving release reads the table
-  # yet. That covers row level security (`deployment/FR-383`) and, in
-  # `deployment/FR-2310`, `modify` inside `alter table`, and `create constraint`.
-  # The same operations on any other table stay as classified. Partitions of a
-  # created table (`deployment/FR-9341`) count as created from there on.
-  defp admit_on_created_tables(entries) do
-    {admitted, _created} =
-      Enum.map_reduce(entries, MapSet.new(), fn entry, created ->
+  defp admit_additions(entries) do
+    {admitted, _known} =
+      Enum.map_reduce(entries, {MapSet.new(), %{}}, fn entry, {created, added} ->
         case partitions_on(entry, created) do
           {:ok, created} ->
-            {%{entry | category: :additive}, created}
+            {%{entry | category: :additive}, {created, %{}}}
 
           :error ->
-            {if(admitted_on?(entry, created), do: %{entry | category: :additive}, else: entry),
-             remember_created(entry, created)}
+            admitted? = admitted_on?(entry, created) or check_on_added_column?(entry, added)
+            operation = if admitted?, do: %{entry | category: :additive}, else: entry
+
+            {operation, {remember_created(entry, created), remember_column(entry, added)}}
         end
       end)
 
@@ -274,6 +270,112 @@ defmodule Lagrange.Platform.MigrationClassifier do
 
   defp admitted_on?(entry, created),
     do: rls_on?(entry, created) or modify_on?(entry, created) or constraint_on?(entry, created)
+
+  defp remember_column(
+         %Entry{
+           node: {:add, _, [column, type, opts]},
+           container: {:alter, _, [{:table, _, [table]} | _]}
+         },
+         added
+       ) do
+    with {:ok, table} <- identifier(table),
+         {:ok, column} <- identifier(column),
+         {:ok, :text} <- literal(type),
+         {:ok, %{default: default} = options} <- literal_options(opts, [:default, :null]),
+         true <- is_binary(default) and is_boolean(Map.get(options, :null, true)) do
+      Map.put(added, {table, column}, default)
+    else
+      _other -> added
+    end
+  end
+
+  defp remember_column(%Entry{node: {:execute, _, _}}, _added), do: %{}
+
+  defp remember_column(%Entry{category: category}, _added)
+       when category in [:drop, :rename, :narrow_type],
+       do: %{}
+
+  defp remember_column(_entry, added), do: added
+
+  defp check_on_added_column?(
+         %Entry{
+           category: :unclassifiable,
+           container: nil,
+           node: {:create, _, [{:constraint, _, [table, name, opts]}]}
+         },
+         added
+       ) do
+    with {:ok, table} <- identifier(table),
+         {:ok, _name} <- identifier(name),
+         {:ok, %{check: check, validate: false}} <- literal_options(opts, [:check, :validate]),
+         {:ok, column, values} <- enum_check(check),
+         {:ok, default} <- Map.fetch(added, {table, column}) do
+      default in values
+    else
+      _other -> false
+    end
+  end
+
+  defp check_on_added_column?(_entry, _added), do: false
+
+  defp identifier(ast) do
+    with {:ok, value} when is_atom(value) or is_binary(value) <- literal(ast),
+         false <- value in [nil, true, false],
+         name = to_string(value),
+         true <- Regex.match?(~r/\A[a-z_][a-z0-9_]{0,62}\z/, name) do
+      {:ok, name}
+    else
+      _other -> :error
+    end
+  end
+
+  defp literal_options(opts, keys) when is_list(opts) do
+    Enum.reduce_while(opts, {:ok, %{}}, fn
+      {key, value}, {:ok, options} ->
+        with {:ok, key} <- literal(key),
+             true <- key in keys and not Map.has_key?(options, key),
+             {:ok, value} <- option_value(key, value) do
+          {:cont, {:ok, Map.put(options, key, value)}}
+        else
+          _other -> {:halt, :error}
+        end
+
+      _other, _acc ->
+        {:halt, :error}
+    end)
+  end
+
+  defp literal_options(_opts, _keys), do: :error
+
+  defp option_value(:check, {:sigil_s, _, [{:<<>>, _, [sql]}, []]}) when is_binary(sql) do
+    if String.contains?(sql, "\\"), do: :error, else: {:ok, sql}
+  end
+
+  defp option_value(:check, ast), do: rls_sql(ast)
+  defp option_value(_key, ast), do: literal(ast)
+
+  @sql_text ~S{'(?:[^'\\\x00]|'')*'}
+
+  defp enum_check(check) when is_binary(check) do
+    case Regex.run(
+           ~r/\A\s*"([a-z_][a-z0-9_]{0,62})"\s+(?i:IN)\s*\(\s*(#{@sql_text}(?:\s*,\s*#{@sql_text})*)\s*\)\s*\z/,
+           check
+         ) do
+      [_, column, values] ->
+        values =
+          Regex.scan(~r/#{@sql_text}/, values)
+          |> Enum.map(fn [literal] ->
+            literal |> binary_part(1, byte_size(literal) - 2) |> String.replace("''", "'")
+          end)
+
+        {:ok, column, values}
+
+      nil ->
+        :error
+    end
+  end
+
+  defp enum_check(_check), do: :error
 
   defp remember_created(
          %Entry{node: {:create, _, [{:table, _, [table | _] = args} | _]}},
